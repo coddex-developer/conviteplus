@@ -1,0 +1,63 @@
+import dbConnect from "@/lib/mongodb";
+import EventDB from "@/models/EventDB";
+import { NextRequest, NextResponse } from "next/server";
+import * as z from "zod";
+
+const EventSchema = z.object({
+  image: z.string().trim().min(1),
+  eventName: z.string().trim().min(1),
+  dateOfEvent: z.string().trim().min(1),
+  timeOfEvent: z.string().trim().min(1),
+  addressOfEvent: z.string().trim().min(1),
+  city: z.string().trim().min(1),
+  state: z.string().trim().min(1),
+  guests: z.array(z.string()).default([]),
+});
+
+export async function GET() {
+  try {
+    await dbConnect();
+    const events = await EventDB.find().lean();
+    return NextResponse.json(events);
+  } catch (error) {
+    console.error("Erro ao buscar eventos:", error);
+    return NextResponse.json(
+      { message: "Erro interno no servidor" },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  let body: unknown;
+
+  try {
+    body = await req.json();
+  } catch (error) {
+    console.error("Corpo JSON inválido:", error);
+    return NextResponse.json(
+      { message: "Corpo JSON inválido" },
+      { status: 400 },
+    );
+  }
+
+  const result = EventSchema.safeParse(body);
+  if (!result.success) {
+    return NextResponse.json(
+      { message: "Dados inválidos", issues: result.error.issues },
+      { status: 400 },
+    );
+  }
+
+  try {
+    await dbConnect();
+    const event = await EventDB.create(result.data);
+    return NextResponse.json(event, { status: 201 });
+  } catch (error) {
+    console.error("Erro ao salvar evento:", error);
+    return NextResponse.json(
+      { message: "Erro interno no servidor" },
+      { status: 500 },
+    );
+  }
+}
