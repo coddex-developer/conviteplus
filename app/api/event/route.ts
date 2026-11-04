@@ -3,7 +3,7 @@ import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
-const EventSchema = z.object({
+export const EventSchema = z.object({
   image: z.string().trim().min(1),
   eventName: z.string().trim().min(1),
   dateOfEvent: z.string().trim().min(1),
