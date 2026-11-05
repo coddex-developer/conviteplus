@@ -1,5 +1,7 @@
 import dbConnect from "@/lib/mongodb";
+import { adminAuthorizationError } from "@/lib/admin-auth";
 import EventDB from "@/models/EventDB";
+import RSVPDB from "@/models/RSVPDB";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
@@ -11,14 +13,38 @@ export const EventSchema = z.object({
   addressOfEvent: z.string().trim().min(1),
   city: z.string().trim().min(1),
   state: z.string().trim().min(1),
-  guests: z.array(z.string()).default([]),
+  allowCompanions: z.boolean().default(false),
+  rsvpDeadline: z.iso.datetime().nullable().optional(),
 });
 
 export async function GET() {
   try {
     await dbConnect();
     const events = await EventDB.find().lean();
-    return NextResponse.json(events);
+    const rsvpCounts = await RSVPDB.aggregate<{
+      _id: unknown;
+      confirmedPeople: number;
+    }>([
+      { $match: { status: "confirmed" } },
+      {
+        $group: {
+          _id: "$eventId",
+          confirmedPeople: { $sum: { $add: [1, "$companionCount"] } },
+        },
+      },
+    ]);
+    const confirmedPeopleByEvent = new Map(
+      rsvpCounts.map((item) => [String(item._id), item.confirmedPeople]),
+    );
+
+    return NextResponse.json(
+      events.map(({ guests, ...event }) => ({
+        ...event,
+        confirmedPeople:
+          (guests?.length ?? 0) +
+          (confirmedPeopleByEvent.get(String(event._id)) ?? 0),
+      })),
+    );
   } catch (error) {
     console.error("Erro ao buscar eventos:", error);
     return NextResponse.json(
@@ -29,6 +55,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const authorizationError = adminAuthorizationError(req);
+  if (authorizationError) return authorizationError;
+
   let body: unknown;
 
   try {

@@ -41,6 +41,16 @@ const EventDBModelSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+
+    allowCompanions: {
+      type: Boolean,
+      default: false,
+    },
+
+    rsvpDeadline: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

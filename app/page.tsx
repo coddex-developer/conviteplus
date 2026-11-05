@@ -20,7 +20,7 @@ type EventProps = {
   addressOfEvent: string;
   city: string;
   state: string;
-  guests: string[];
+  confirmedPeople: number;
 };
 
 function EventCardSkeleton() {
@@ -313,8 +313,8 @@ export default function Home() {
                   <CardFooter className="gap-2 border-t border-border/70 px-5 py-4 text-sm text-muted-foreground sm:px-6">
                     <UsersIcon />
                     <span>
-                      {event.guests.length}{" "}
-                      {event.guests.length === 1
+                      {event.confirmedPeople}{" "}
+                      {event.confirmedPeople === 1
                         ? "convidado confirmado"
                         : "convidados confirmados"}
                     </span>
