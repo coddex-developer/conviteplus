@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
         hostname: "img.magnific.com",
         pathname: "/**",
       },
+      {
+        protocol: "https",
+        hostname: "img.cdndsgni.com",
+        pathname: "/**"
+      }
     ],
   },
   experimental: {

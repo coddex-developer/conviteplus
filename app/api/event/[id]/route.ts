@@ -4,6 +4,10 @@ import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { EventSchema } from "../route";
 
+const EventSchemaUpdate = EventSchema.omit({
+    guests: true
+})
+
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -17,7 +21,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         return NextResponse.json({ message: "Corpo JSON inválido" }, { status: 400 });
     }
 
-    const EventPatchSchema = EventSchema.partial()
+    const EventPatchSchema = EventSchemaUpdate.partial()
         .strict()
         .refine((data) => Object.keys(data).length > 0, {
             message: "Informe ao menos um campo para atualizar",
@@ -69,7 +73,12 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
 
-        return NextResponse.json({ event });
+        return NextResponse.json(
+            {
+                message: `Evento excluído com sucesso`,
+                status: 200
+            }
+        );
     } catch (error) {
         console.error("Erro ao excluir evento:", error);
         return NextResponse.json(
