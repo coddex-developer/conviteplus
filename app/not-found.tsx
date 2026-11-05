@@ -8,13 +8,7 @@ export const metadata: Metadata = {
     "Não encontramos essa página, mas você ainda pode descobrir eventos especiais na ConvitePlus.",
 };
 
-function Sparkle({
-  className,
-  delay,
-}: {
-  className: string;
-  delay: string;
-}) {
+function Sparkle({ className, delay }: { className: string; delay: string }) {
   return (
     <svg
       aria-hidden="true"
@@ -40,10 +34,22 @@ function PartyIllustration() {
       <div className="absolute inset-[8%] rounded-full border border-dashed border-primary/20" />
       <div className="absolute inset-[18%] rounded-full bg-primary/5" />
 
-      <Sparkle className="animate-pulse absolute top-[13%] left-[20%] size-7 text-amber-400" delay="0ms" />
-      <Sparkle className="animate-pulse absolute top-[27%] right-[12%] size-5 text-primary/70" delay="500ms" />
-      <Sparkle className="animate-pulse absolute right-[19%] bottom-[13%] size-6 text-rose-400" delay="1000ms" />
-      <Sparkle className="animate-pulse absolute bottom-[21%] left-[12%] size-4 text-amber-400" delay="1500ms" />
+      <Sparkle
+        className="animate-pulse absolute top-[13%] left-[20%] size-7 text-amber-400"
+        delay="0ms"
+      />
+      <Sparkle
+        className="animate-pulse absolute top-[27%] right-[12%] size-5 text-primary/70"
+        delay="500ms"
+      />
+      <Sparkle
+        className="animate-pulse absolute right-[19%] bottom-[13%] size-6 text-rose-400"
+        delay="1000ms"
+      />
+      <Sparkle
+        className="animate-pulse absolute bottom-[21%] left-[12%] size-4 text-amber-400"
+        delay="1500ms"
+      />
 
       <div className="relative flex size-[52%] rotate-[-6deg] items-center justify-center rounded-[2rem] border border-white/80 bg-white shadow-2xl shadow-primary/10 ring-1 ring-border/60">
         <div className="absolute inset-2 rounded-[1.5rem] border border-dashed border-primary/20" />
@@ -128,16 +134,16 @@ export default function NotFound() {
             </p>
 
             <h1 className="mt-2 font-heading text-3xl leading-tight font-semibold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
-              Parece que este convite se perdeu.
+              Parece que você se perdeu.
             </h1>
             <p className="mx-auto mt-4 max-w-md text-base leading-7 text-muted-foreground sm:mx-0">
-              O endereço pode estar incorreto ou a página não existe mais. Que
+              Está rota pode estar incorreto ou a página não existe mais. Que
               tal voltar e encontrar seu próximo momento especial?
             </p>
 
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:justify-start">
               <Link
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition hover:-translate-y-0.5 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex h-11 items-center justify-center rounded-xl border border-border bg-background px-5 text-sm font-semibold text-foreground transition hover:border-primary/30 hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 href="/"
               >
                 <svg
@@ -155,12 +161,6 @@ export default function NotFound() {
                   />
                 </svg>
                 Voltar para o início
-              </Link>
-              <Link
-                className="inline-flex h-11 items-center justify-center rounded-xl border border-border bg-background px-5 text-sm font-semibold text-foreground transition hover:border-primary/30 hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                href="/#events-heading"
-              >
-                Explorar eventos
               </Link>
             </div>
           </section>
