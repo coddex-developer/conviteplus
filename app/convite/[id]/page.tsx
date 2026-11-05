@@ -1,0 +1,345 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { Suspense } from "react";
+
+type PublicEvent = {
+  _id: string;
+  image: string;
+  eventName: string;
+  dateOfEvent: string;
+  timeOfEvent: string;
+  addressOfEvent: string;
+  city: string;
+  state: string;
+  allowCompanions: boolean;
+  rsvpDeadline?: string | null;
+};
+type RSVPStatus = "confirmed" | "maybe" | "declined";
+
+const responseOptions: { value: RSVPStatus; label: string; description: string }[] = [
+  { value: "confirmed", label: "Vou", description: "Estarei presente" },
+  { value: "maybe", label: "Talvez", description: "Ainda estou decidindo" },
+  { value: "declined", label: "Não vou", description: "Desta vez não consigo" },
+];
+
+export default function InvitationPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-background px-4">
+          <p className="text-sm text-muted-foreground">Carregando convite...</p>
+        </main>
+      }
+    >
+      <InvitationContent />
+    </Suspense>
+  );
+}
+
+function InvitationContent() {
+  const { id } = useParams<{ id: string }>();
+  const [event, setEvent] = useState<PublicEvent | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(0);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [status, setStatus] = useState<RSVPStatus>("confirmed");
+  const [companionCount, setCompanionCount] = useState(0);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+
+  useEffect(() => {
+    async function loadEvent() {
+      try {
+        const response = await fetch(`/api/event/${id}`, { cache: "no-store" });
+        if (response.status === 404) {
+          setNotFound(true);
+          return;
+        }
+        const data = (await response.json()) as PublicEvent | { message?: string };
+        if (!response.ok) {
+          throw new Error(
+            !("_id" in data) && data.message
+              ? data.message
+              : "Não foi possível carregar o convite.",
+          );
+        }
+        setEvent(data as PublicEvent);
+        setNow(Date.now());
+      } catch (loadError) {
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Não foi possível carregar o convite.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadEvent();
+  }, [id]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const closed =
+    now > 0 &&
+    !!event?.rsvpDeadline &&
+    new Date(event.rsvpDeadline).getTime() <= now;
+
+  async function submitResponse(formEvent: FormEvent<HTMLFormElement>) {
+    formEvent.preventDefault();
+    if (!event) return;
+    setError("");
+    setSaving(true);
+
+    try {
+      const response = await fetch(`/api/rsvp/${event._id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          phone,
+          status,
+          companionCount:
+            event.allowCompanions && status === "confirmed"
+              ? companionCount
+              : 0,
+        }),
+      });
+      const data = (await response.json()) as { message?: string };
+      if (!response.ok) {
+        throw new Error(data.message ?? "Não foi possível enviar sua resposta.");
+      }
+      setSuccess(true);
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Não foi possível enviar sua resposta.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-4">
+        <p className="text-sm text-muted-foreground">Carregando convite...</p>
+      </main>
+    );
+  }
+
+  if (notFound || !event) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="max-w-md rounded-2xl border border-border bg-card p-8 text-center">
+          <h1 className="font-heading text-2xl font-semibold">Convite não encontrado</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Confira se o link recebido está correto.
+          </p>
+          <Link className="mt-5 inline-flex text-sm font-semibold text-primary" href="/">
+            Voltar para a página inicial
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background px-4 py-6 sm:px-6 sm:py-10">
+      <div className="mx-auto w-full max-w-5xl">
+        <header className="mb-6 flex items-center justify-between border-b border-border/70 pb-4">
+          <Link className="flex items-center gap-3" href="/">
+            <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground">
+              C+
+            </span>
+            <span className="font-heading text-lg font-semibold">ConvitePlus</span>
+          </Link>
+          <Link className="text-sm font-medium text-muted-foreground hover:text-primary" href="/presenca">
+            Minhas presenças
+          </Link>
+        </header>
+
+        <div className="grid overflow-hidden rounded-[1.75rem] border border-border/70 bg-card shadow-xl shadow-primary/5 md:grid-cols-[1fr_0.9fr]">
+          <div className="relative min-h-64 bg-muted md:min-h-full">
+            <div
+              aria-label={event.eventName}
+              className="absolute inset-0 bg-cover bg-center"
+              role="img"
+              style={{ backgroundImage: `url("${event.image}")` }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/5" />
+            <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-9">
+              <span className="rounded-full border border-white/30 bg-black/20 px-3 py-1 text-xs font-medium backdrop-blur">
+                Você está convidado
+              </span>
+              <h1 className="mt-4 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
+                {event.eventName}
+              </h1>
+              <p className="mt-3 text-sm text-white/85">
+                {event.dateOfEvent} · {event.timeOfEvent}
+              </p>
+              <p className="mt-1 text-sm text-white/85">
+                {event.addressOfEvent} · {event.city}, {event.state}
+              </p>
+            </div>
+          </div>
+
+          <section className="p-5 sm:p-8 lg:p-10">
+            {success ? (
+              <div className="flex h-full flex-col justify-center py-6">
+                <span className="flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-xl text-emerald-700">
+                  ✓
+                </span>
+                <h2 className="mt-5 font-heading text-2xl font-semibold">
+                  Resposta recebida!
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  Você pode consultar ou alterar sua resposta usando o telefone informado.
+                </p>
+                <Link
+                  className="mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
+                  href="/presenca"
+                >
+                  Acessar minhas presenças
+                </Link>
+              </div>
+            ) : closed ? (
+              <div className="flex h-full flex-col justify-center py-6">
+                <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
+                  Prazo encerrado
+                </p>
+                <h2 className="mt-3 font-heading text-2xl font-semibold">
+                  As confirmações deste evento foram encerradas.
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  O prazo terminou em{" "}
+                  {new Date(event.rsvpDeadline!).toLocaleString("pt-BR", {
+                    dateStyle: "long",
+                    timeStyle: "short",
+                  })}
+                  .
+                </p>
+              </div>
+            ) : (
+              <>
+                <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
+                  Confirme sua presença
+                </p>
+                <h2 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
+                  Vai ser ótimo ter você lá
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  Informe seus dados para o organizador preparar tudo com carinho.
+                </p>
+
+                <form className="mt-6 space-y-5" onSubmit={submitResponse}>
+                  <label className="block space-y-2 text-sm font-medium">
+                    Seu nome
+                    <input
+                      autoComplete="name"
+                      className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                      onChange={(e) => setName(e.target.value)}
+                      required
+                      value={name}
+                    />
+                  </label>
+                  <label className="block space-y-2 text-sm font-medium">
+                    Telefone com DDD
+                    <input
+                      autoComplete="tel"
+                      className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                      inputMode="tel"
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="(11) 99999-9999"
+                      required
+                      type="tel"
+                      value={phone}
+                    />
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      Use este mesmo número para consultar suas confirmações depois.
+                    </span>
+                  </label>
+
+                  <fieldset>
+                    <legend className="mb-2 text-sm font-medium">Sua resposta</legend>
+                    <div className="grid grid-cols-3 gap-2">
+                      {responseOptions.map((option) => (
+                        <button
+                          aria-pressed={status === option.value}
+                          className={`rounded-xl border p-3 text-left transition ${
+                            status === option.value
+                              ? "border-primary bg-primary/5 ring-2 ring-primary/10"
+                              : "border-border hover:border-primary/30"
+                          }`}
+                          key={option.value}
+                          onClick={() => setStatus(option.value)}
+                          type="button"
+                        >
+                          <span className="block text-sm font-semibold">{option.label}</span>
+                          <span className="mt-1 hidden text-[11px] leading-4 text-muted-foreground sm:block">
+                            {option.description}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+
+                  {event.allowCompanions && status === "confirmed" && (
+                    <label className="block space-y-2 text-sm font-medium">
+                      Quantas pessoas vão com você?
+                      <input
+                        className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                        min={0}
+                        onChange={(e) => setCompanionCount(Number(e.target.value))}
+                        type="number"
+                        value={companionCount}
+                      />
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        Informe somente a quantidade de acompanhantes, sem incluir você.
+                      </span>
+                    </label>
+                  )}
+
+                  {error && (
+                    <p className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
+                      {error}
+                    </p>
+                  )}
+
+                  <button
+                    className="h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition hover:opacity-90 disabled:opacity-60"
+                    disabled={saving}
+                    type="submit"
+                  >
+                    {saving ? "Enviando..." : "Enviar minha resposta"}
+                  </button>
+                </form>
+
+                {event.rsvpDeadline && (
+                  <p className="mt-4 text-center text-xs text-muted-foreground">
+                    Responda até{" "}
+                    {new Date(event.rsvpDeadline).toLocaleString("pt-BR", {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    })}
+                    .
+                  </p>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      </div>
+    </main>
+  );
+}
