@@ -1,28 +1,20 @@
 import dbConnect from "@/lib/mongodb";
-import { PhoneSchema } from "@/lib/phone";
+import { getGuestSessionPhone, guestAuthorizationError } from "@/lib/guest-auth";
 import RSVPDB from "@/models/RSVPDB";
 import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
-import * as z from "zod";
-
-const LookupSchema = z.object({ phone: PhoneSchema });
 
 export async function POST(request: NextRequest) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ message: "Corpo JSON inválido" }, { status: 400 });
-  }
-
-  const result = LookupSchema.safeParse(body);
-  if (!result.success) {
-    return NextResponse.json({ message: "Informe um telefone válido" }, { status: 400 });
+  const authorizationError = guestAuthorizationError(request);
+  if (authorizationError) return authorizationError;
+  const phone = getGuestSessionPhone(request);
+  if (!phone) {
+    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
   }
 
   try {
     await dbConnect();
-    const responses = await RSVPDB.find({ phone: result.data.phone })
+    const responses = await RSVPDB.find({ phone })
       .sort({ createdAt: -1 })
       .lean();
     const eventIds = responses.map((response) => response.eventId);

@@ -252,9 +252,13 @@ export default function Home() {
           ) : (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
               {events.map((event) => (
-                <Card
-                  className="gap-0 p-0 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/5"
+                <Link
+                  className="group/card block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                  href={`/event/${event._id}`}
                   key={event._id}
+                >
+                <Card
+                  className="h-full gap-0 p-0 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/5"
                 >
                   <div className="relative aspect-[1.55] overflow-hidden bg-muted">
                     <Image
@@ -327,6 +331,7 @@ export default function Home() {
                     </span>
                   </CardFooter>
                 </Card>
+                </Link>
               ))}
             </div>
           )}

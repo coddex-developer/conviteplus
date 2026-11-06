@@ -133,3 +133,45 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     );
   }
 }
+
+export async function DELETE(request: NextRequest, { params }: RouteContext) {
+  const authorizationError = adminAuthorizationError(request);
+  if (authorizationError) return authorizationError;
+
+  const { id, guestId } = await params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return NextResponse.json({ message: "ID do evento inválido" }, { status: 400 });
+  }
+
+  const legacyMatch = /^legacy-(\d+)$/.exec(guestId);
+  try {
+    await dbConnect();
+    if (legacyMatch) {
+      const event = await EventDB.findById(id);
+      const index = Number(legacyMatch[1]);
+      if (!event || !Number.isSafeInteger(index) || index >= event.guests.length) {
+        return NextResponse.json({ message: "Convidado não encontrado" }, { status: 404 });
+      }
+
+      event.guests.splice(index, 1);
+      await event.save();
+      return NextResponse.json({ message: "Convidado removido" });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(guestId)) {
+      return NextResponse.json({ message: "ID do convidado inválido" }, { status: 400 });
+    }
+
+    const guest = await RSVPDB.findOneAndDelete({ _id: guestId, eventId: id });
+    if (!guest) {
+      return NextResponse.json({ message: "Convidado não encontrado" }, { status: 404 });
+    }
+    return NextResponse.json({ message: "Convidado removido" });
+  } catch (error) {
+    console.error("Erro ao remover convidado:", error);
+    return NextResponse.json(
+      { message: "Não foi possível remover o convidado" },
+      { status: 500 },
+    );
+  }
+}

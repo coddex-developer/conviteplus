@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -95,51 +94,9 @@ export default function DashboardClient() {
     return () => window.clearTimeout(timer);
   }, [debouncedQuery, loadEvents, page]);
 
-  async function logout() {
-    try {
-      const response = await fetch("/api/auth", { method: "DELETE" });
-      if (!response.ok) throw new Error("Não foi possível encerrar a sessão.");
-      router.replace("/login");
-    } catch (error) {
-      toast.error("Erro ao sair", {
-        description:
-          error instanceof Error ? error.message : "Tente novamente.",
-      });
-    }
-  }
-
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
       <div className="mx-auto w-full max-w-7xl px-4 pb-14 pt-5 sm:px-6 sm:pt-8 lg:px-8">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-5">
-          <Link className="flex items-center gap-3" href="/">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-sm shadow-primary/20">
-              C+
-            </span>
-            <span className="font-heading text-lg font-semibold tracking-tight">
-              ConvitePlus
-            </span>
-            <span className="hidden rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary sm:inline-flex">
-              PAINEL
-            </span>
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link
-              className="rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-card hover:text-foreground"
-              href="/"
-            >
-              Ver eventos públicos
-            </Link>
-            <button
-              className="rounded-xl border border-border/80 bg-card px-3.5 py-2 text-sm font-medium transition hover:border-primary/30 hover:text-primary"
-              onClick={logout}
-              type="button"
-            >
-              Sair
-            </button>
-          </div>
-        </header>
-
         <section className="flex flex-col gap-5 pt-9 sm:flex-row sm:items-end sm:justify-between sm:pt-12">
           <div>
             <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-primary uppercase">

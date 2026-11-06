@@ -51,7 +51,7 @@ type Props = {
   onUpdated: () => void;
 };
 
-type ModalMode = "actions" | "edit" | "contact";
+type ModalMode = "actions" | "edit" | "contact" | "delete";
 
 function ActionIcon({ kind }: { kind: "edit" | "contact" }) {
   return kind === "edit" ? (
@@ -231,6 +231,29 @@ export function GuestList({
     onUpdated();
   }
 
+  async function deleteGuest() {
+    if (!selectedGuest) return;
+    try {
+      const response = await fetch(
+        `/api/dashboard/events/${eventId}/guests/${selectedGuest._id}`,
+        { method: "DELETE" },
+      );
+      const data = (await response.json()) as { message?: string };
+      if (!response.ok) {
+        throw new Error(data.message ?? "Não foi possível excluir o convidado.");
+      }
+      toast.success("Convidado removido");
+      setSelectedGuest(null);
+      setRefreshVersion((version) => version + 1);
+      onUpdated();
+    } catch (error) {
+      toast.error("Não foi possível excluir o convidado", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    }
+  }
+
   const whatsappUrl = selectedGuest?.phone
     ? `https://wa.me/55${normalizePhone(selectedGuest.phone)}`
     : null;
@@ -362,6 +385,8 @@ export function GuestList({
                 ? "Editar convidado"
                 : modalMode === "contact"
                   ? "Entrar em contato"
+                  : modalMode === "delete"
+                    ? "Excluir convidado?"
                   : "Opções do convidado"}
             </DialogTitle>
             <DialogDescription>
@@ -369,6 +394,8 @@ export function GuestList({
                 ? `Atualize os dados de ${selectedGuest?.name ?? "este convidado"}.`
                 : modalMode === "contact"
                   ? `Contato de ${selectedGuest?.name ?? "este convidado"}.`
+                  : modalMode === "delete"
+                    ? `Esta ação removerá ${selectedGuest?.name ?? "este convidado"} do evento. Não poderá ser desfeita.`
                   : `O que você deseja fazer com ${selectedGuest?.name ?? "este convidado"}?`}
             </DialogDescription>
           </DialogHeader>
@@ -405,6 +432,29 @@ export function GuestList({
                   </span>
                 </span>
               </button>
+              <button
+                className="flex min-h-16 w-full items-center gap-4 rounded-xl border border-destructive/20 p-3 text-left text-destructive transition hover:border-destructive/40 hover:bg-destructive/5"
+                onClick={() => setModalMode("delete")}
+                type="button"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-destructive/10">
+                  <svg aria-hidden="true" className="size-5" fill="none" viewBox="0 0 24 24">
+                    <path
+                      d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="1.7"
+                    />
+                  </svg>
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold">Excluir convidado</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    Remover este registro do evento
+                  </span>
+                </span>
+              </button>
             </div>
           )}
 
@@ -433,7 +483,6 @@ export function GuestList({
                 </Button>
                 {whatsappUrl && (
                   <Button
-                    onClick={() => setSelectedGuest(null)}
                     render={
                       <a
                         href={whatsappUrl}
@@ -441,12 +490,27 @@ export function GuestList({
                         target="_blank"
                       />
                     }
+                    onClick={() => setSelectedGuest(null)}
                   >
                     Abrir WhatsApp
                   </Button>
                 )}
               </DialogFooter>
             </>
+          )}
+
+          {selectedGuest && modalMode === "delete" && (
+            <DialogFooter>
+              <Button onClick={() => setModalMode("actions")} variant="outline">
+                Cancelar
+              </Button>
+              <Button
+                className="bg-destructive text-white hover:bg-destructive/90"
+                onClick={() => void deleteGuest()}
+              >
+                Excluir convidado
+              </Button>
+            </DialogFooter>
           )}
 
           {selectedGuest && modalMode === "actions" && (

@@ -101,15 +101,28 @@ export function EventDetailClient({ eventId }: Props) {
   }, [details]);
 
   async function shareInvitation() {
-    const url = `${window.location.origin}/convite/${eventId}`;
     try {
+      const response = await fetch(`/api/dashboard/events/${eventId}/invite`, {
+        cache: "no-store",
+      });
+      const data = (await response.json()) as {
+        token?: string;
+        message?: string;
+      };
+      if (!response.ok || !data.token) {
+        throw new Error(data.message ?? "Não foi possível gerar o link.");
+      }
+      const url = `${window.location.origin}/convite/${eventId}?token=${encodeURIComponent(data.token)}`;
       await navigator.clipboard.writeText(url);
       toast.success("Link do convite copiado", {
         description: "Agora é só enviar para seus convidados.",
       });
-    } catch {
+    } catch (error) {
       toast.error("Não foi possível copiar o link", {
-        description: "Confira as permissões da área de transferência do navegador.",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Confira as permissões da área de transferência do navegador.",
       });
     }
   }
@@ -167,22 +180,13 @@ export function EventDetailClient({ eventId }: Props) {
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
       <div className="mx-auto w-full max-w-7xl px-4 pb-14 pt-5 sm:px-6 sm:pt-8 lg:px-8">
-        <header className="flex items-center justify-between border-b border-border/70 pb-5">
-          <Link className="flex items-center gap-3" href="/dashboard">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground">
-              C+
-            </span>
-            <span className="font-heading text-lg font-semibold">ConvitePlus</span>
-            <span className="hidden rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary sm:inline-flex">
-              EVENTO
-            </span>
-          </Link>
+        <div className="mb-5">
           <Button onClick={() => router.push("/dashboard")} variant="outline">
             ← Todos os eventos
           </Button>
-        </header>
+        </div>
 
-        <section className="mt-7 overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
+        <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
           <div
             aria-label={event.eventName}
             className="relative min-h-64 bg-cover bg-center sm:min-h-80"

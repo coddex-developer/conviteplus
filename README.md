@@ -30,12 +30,71 @@ usuário e a senha do painel são definidos pelo responsável pela implantação
 não por um cadastro público.
 
 No painel é possível criar, editar e excluir eventos, copiar o link de convite e
-consultar as respostas. O convite fica disponível em `/convite/[id]`; convidados
-podem consultar e alterar suas respostas em `/presenca` usando o telefone
-informado no convite. O prazo de confirmação e a permissão para acompanhantes
-são configuráveis em cada evento.
+consultar as respostas. O convite fica disponível em `/convite/[id]`. Ao
+responder por um link de convite, o convidado recebe uma sessão JWT HttpOnly por
+8 horas e é direcionado ao `/guest/dashboard`. A rota antiga `/presenca`
+redireciona para a nova área autenticada.
 
-**Atenção:** o acesso do convidado é somente por telefone, sem código de
-verificação. Portanto, qualquer pessoa que conheça esse número pode consultar e
-alterar as respostas vinculadas a ele. Para uso público, prefira adicionar
-verificação por SMS ou WhatsApp.
+O acesso Google dos convidados é opcional e pode ser ativado nas configurações
+administrativas. Para configurar via ambiente, defina `GOOGLE_OAUTH_CLIENT_ID`,
+`GOOGLE_OAUTH_CLIENT_SECRET` e `PUBLIC_APP_URL`. Também é possível informar as
+credenciais na tela de integrações do dashboard; o Client Secret é criptografado
+no banco usando uma chave derivada de `JWT_SECRET`. Cadastre
+`https://seu-dominio.example/api/guest/auth/google/callback` como URI de
+redirecionamento autorizada no Google Cloud Console, substituindo pelo domínio
+definido em `PUBLIC_APP_URL`.
+
+Quando o convidado recebe diretamente um convite, pode responder sem Google e
+usar a sessão de oito horas. Se o OAuth Google estiver ativo, o dashboard
+mostra a opção de vincular a conta Google existente sem remover ou recriar seus
+eventos, respostas e pedidos. Novas contas Google precisam informar um telefone
+que ainda não esteja associado a dados existentes; uma conta já existente deve
+ser vinculada a partir da sessão autenticada para preservar seus dados.
+Nenhum serviço de SMS ou e-mail transacional é utilizado. As solicitações do
+catálogo são notificadas dentro do dashboard administrativo.
+
+O link de convite compartilhado pelo dashboard contém uma assinatura que
+autoriza a resposta direta sem aprovação do catálogo. Links antigos sem essa
+assinatura precisam ser compartilhados novamente. O link permite a resposta
+inicial usando o telefone informado e emite uma sessão de 8 horas; portanto,
+quem tiver acesso ao link pode iniciar essa sessão para o telefone submetido.
+
+Eventos do catálogo público têm uma página detalhada. A solicitação para
+participar exige conta autenticada, aparece no sino do dashboard administrativo
+e só cria uma entrada pendente na lista após aprovação do organizador. Os links
+diretos de convite continuam permitindo resposta sem aprovação do catálogo.
+
+O dashboard administrativo tem uma área de configurações para o perfil,
+notificações internas, Google OAuth 2.0 e Cloudinary. Para permitir o envio de
+imagens de eventos do dispositivo, configure o Cloud name, API Key e API Secret
+em Configurações > Integrações. O API Secret é criptografado no banco com uma
+chave derivada de `JWT_SECRET` e nunca é devolvido ao navegador. Também é possível
+configurar `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e
+`CLOUDINARY_API_SECRET` no ambiente como fallback. O endpoint de upload exige
+sessão administrativa e gera uma assinatura temporária no servidor; o arquivo
+(JPG, PNG ou WebP de até 5 MB) segue diretamente do navegador ao Cloudinary,
+sem atravessar o limite de tamanho das funções da Vercel. O login administrativo
+permanece independente da configuração do Google OAuth.
+
+### Deploy na Vercel
+
+Importe o repositório na Vercel usando o preset Next.js; não é necessário um
+`vercel.json`. Configure as variáveis de ambiente em **Project Settings >
+Environment Variables** antes do primeiro deploy:
+
+- Obrigatórias: `MONGODB_URI`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` e `JWT_SECRET`
+  (com pelo menos 32 bytes aleatórios).
+- Google OAuth: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` e
+  `PUBLIC_APP_URL` (URL HTTPS de produção cadastrada também no Google Cloud).
+- Cloudinary: configure no painel administrativo ou use
+  `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET`.
+
+Associe as variáveis aos ambientes Production e Preview conforme necessário.
+Depois de definir ou alterar variáveis, faça um novo deploy para que tenham
+efeito. O MongoDB deve aceitar conexões de saída do projeto Vercel; prefira
+conectividade privada ou egress estático quando disponível e use um usuário de
+banco com permissões mínimas. Cadastre também a URL de callback OAuth do domínio
+implantado (`https://seu-dominio/api/guest/auth/google/callback`) no Google
+Cloud Console. A Vercel cria deployments Preview para branches quando a
+integração Git está habilitada; o deployment de produção segue a branch
+Production configurada no projeto.

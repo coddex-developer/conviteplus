@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { toast } from "sonner";
@@ -45,6 +45,8 @@ export default function InvitationPage() {
 
 function InvitationContent() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const invitationToken = useSearchParams().get("token") ?? "";
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(0);
@@ -116,6 +118,7 @@ function InvitationContent() {
             willBringCompanion
               ? companionCount
               : 0,
+          invitationToken,
         }),
       });
       const data = (await response.json()) as { message?: string };
@@ -124,8 +127,9 @@ function InvitationContent() {
       }
       setSuccess(true);
       toast.success("Resposta registrada", {
-        description: "Sua presença foi atualizada com sucesso.",
+        description: "Abrindo sua área para acompanhar os eventos.",
       });
+      router.replace("/guest/dashboard");
     } catch (submitError) {
       toast.error("Não foi possível enviar sua resposta", {
         description:
@@ -219,6 +223,11 @@ function InvitationContent() {
                   Acessar minhas presenças
                 </Link>
               </div>
+            ) : !invitationToken ? (
+              <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm leading-6 text-amber-950">
+                Este convite não tem um link válido. Peça ao organizador para
+                compartilhar novamente o link atualizado.
+              </div>
             ) : closed ? (
               <div className="flex h-full flex-col justify-center py-6">
                 <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
@@ -244,9 +253,8 @@ function InvitationContent() {
                 </p>
                 {!event.allowOpenList && (
                   <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm leading-5 text-amber-900">
-                    A lista está fechada para novos convidados. Se o organizador
-                    já adicionou você, use o nome e telefone cadastrados para
-                    confirmar.
+                    A lista pública está fechada. Este convite direto continua
+                    válido para você responder ao evento.
                   </p>
                 )}
 
