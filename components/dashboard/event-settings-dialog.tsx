@@ -85,17 +85,21 @@ export function EventSettingsDialog({
           allowOpenList: !blockOpenList,
         }),
       });
-      const data = (await response.json()) as {
+      const data = (await response.json().catch(() => null)) as {
         message?: string;
         allowRsvpChanges?: boolean;
         allowOpenList?: boolean;
-      };
+      } | null;
       if (
         !response.ok ||
+        !data ||
         typeof data.allowRsvpChanges !== "boolean" ||
         typeof data.allowOpenList !== "boolean"
       ) {
-        throw new Error(data.message ?? "Não foi possível salvar as configurações.");
+        throw new Error(
+          data?.message ??
+            `Não foi possível salvar as configurações (HTTP ${response.status}).`,
+        );
       }
 
       toast.success("Configurações atualizadas");

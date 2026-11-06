@@ -211,17 +211,22 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 
   try {
     await dbConnect();
-    const event = await EventDB.findByIdAndUpdate(id, result.data, {
-      new: true,
-      runValidators: true,
-    });
+    const event = await EventDB.findById(id);
     if (!event) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
 
+    if (result.data.allowRsvpChanges !== undefined) {
+      event.allowRsvpChanges = result.data.allowRsvpChanges;
+    }
+    if (result.data.allowOpenList !== undefined) {
+      event.allowOpenList = result.data.allowOpenList;
+    }
+    await event.save();
+
     return NextResponse.json({
-      allowRsvpChanges: event.allowRsvpChanges,
-      allowOpenList: event.allowOpenList,
+      allowRsvpChanges: event.allowRsvpChanges !== false,
+      allowOpenList: event.allowOpenList !== false,
     });
   } catch (error) {
     console.error("Erro ao atualizar configurações do evento:", error);
