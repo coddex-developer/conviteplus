@@ -24,6 +24,7 @@ export function EventDetailClient({ eventId }: Props) {
   const [guestOpen, setGuestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [guestListKey, setGuestListKey] = useState(0);
 
   const loadDetails = useCallback(async () => {
     const response = await fetch(`/api/dashboard/events/${eventId}`, {
@@ -289,18 +290,19 @@ export function EventDetailClient({ eventId }: Props) {
           <div className="rounded-2xl border border-border/70 bg-card px-5 py-4">
             <p className="text-xs font-medium text-muted-foreground">Acompanhantes confirmados</p>
             <p className="mt-1 font-heading text-xl font-semibold">
-              {guests.reduce(
-                (total, guest) =>
-                  total +
-                  (guest.status === "confirmed" ? guest.companionCount : 0),
-                0,
-              )}
+              {stats.confirmedCompanions ?? 0}
             </p>
           </div>
         </div>
 
         <div className="mt-6">
-          <GuestList guests={guests} />
+          <GuestList
+            allowCompanions={event.allowCompanions}
+            eventId={eventId}
+            guests={guests}
+            key={guestListKey}
+            onUpdated={refreshDetails}
+          />
         </div>
       </div>
 
@@ -323,7 +325,10 @@ export function EventDetailClient({ eventId }: Props) {
       {guestOpen && (
         <AddGuestDialog
           eventId={eventId}
-          onAdded={refreshDetails}
+          onAdded={() => {
+            setGuestListKey((key) => key + 1);
+            refreshDetails();
+          }}
           onOpenChange={setGuestOpen}
           open={guestOpen}
         />

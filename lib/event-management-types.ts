@@ -7,7 +7,27 @@ export type EventStats = {
   maybe: number;
   declined: number;
   confirmedPeople: number;
+  confirmedCompanions?: number;
   legacyConfirmed?: number;
+};
+
+export type Pagination = {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+};
+
+export type DashboardSummary = {
+  events: number;
+  pending: number;
+  confirmedPeople: number;
+};
+
+export type DashboardEventsResponse = {
+  events: ManagedEvent[];
+  pagination: Pagination;
+  summary: DashboardSummary;
 };
 
 export type EventCore = {
@@ -44,6 +64,7 @@ export type EventDetails = {
   event: EventCore;
   guests: ManagedGuest[];
   stats: EventStats;
+  pagination: Pagination;
 };
 
 export type EventDraft = Omit<EventCore, "_id" | "allowRsvpChanges" | "allowOpenList">;

@@ -21,20 +21,40 @@ export function EventPrintClient({ eventId }: Props) {
   const [generatedAt, setGeneratedAt] = useState("");
 
   const loadDetails = useCallback(async () => {
-    const response = await fetch(`/api/dashboard/events/${eventId}`, {
-      cache: "no-store",
-    });
-    const data = (await response.json()) as
+    const firstPageResponse = await fetch(
+      `/api/dashboard/events/${eventId}?page=1`,
+      { cache: "no-store" },
+    );
+    const firstPage = (await firstPageResponse.json()) as
       | EventDetails
       | { message?: string };
-    if (!response.ok || !("event" in data)) {
+    if (!firstPageResponse.ok || !("event" in firstPage)) {
       throw new Error(
-        !("event" in data) && data.message
-          ? data.message
+        !("event" in firstPage) && firstPage.message
+          ? firstPage.message
           : "Não foi possível carregar a lista.",
       );
     }
-    setDetails(data);
+
+    const guests = [...firstPage.guests];
+    for (let page = 2; page <= firstPage.pagination.totalPages; page += 1) {
+      const response = await fetch(
+        `/api/dashboard/events/${eventId}?page=${page}`,
+        { cache: "no-store" },
+      );
+      const data = (await response.json()) as
+        | EventDetails
+        | { message?: string };
+      if (!response.ok || !("event" in data)) {
+        throw new Error(
+          !("event" in data) && data.message
+            ? data.message
+            : `Não foi possível carregar a página ${page} da lista.`,
+        );
+      }
+      guests.push(...data.guests);
+    }
+    setDetails({ ...firstPage, guests });
     setGeneratedAt(
       new Intl.DateTimeFormat("pt-BR", {
         day: "2-digit",

@@ -1,0 +1,135 @@
+import { adminAuthorizationError } from "@/lib/admin-auth";
+import dbConnect from "@/lib/mongodb";
+import { PhoneSchema } from "@/lib/phone";
+import EventDB from "@/models/EventDB";
+import RSVPDB from "@/models/RSVPDB";
+import mongoose from "mongoose";
+import { NextRequest, NextResponse } from "next/server";
+import * as z from "zod";
+
+type RouteContext = {
+  params: Promise<{ id: string; guestId: string }>;
+};
+
+const GuestUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  phone: PhoneSchema,
+  status: z.enum(["pending", "confirmed", "maybe", "declined"]),
+  companionCount: z.number().int().min(0).refine(Number.isSafeInteger),
+});
+
+const LegacyGuestUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+});
+
+export async function PATCH(request: NextRequest, { params }: RouteContext) {
+  const authorizationError = adminAuthorizationError(request);
+  if (authorizationError) return authorizationError;
+
+  const { id, guestId } = await params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return NextResponse.json({ message: "ID do evento inválido" }, { status: 400 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ message: "Corpo JSON inválido" }, { status: 400 });
+  }
+
+  const legacyMatch = /^legacy-(\d+)$/.exec(guestId);
+  if (legacyMatch) {
+    const result = LegacyGuestUpdateSchema.safeParse(body);
+    if (!result.success) {
+      return NextResponse.json(
+        { message: "Informe um nome válido", issues: result.error.issues },
+        { status: 400 },
+      );
+    }
+
+    try {
+      await dbConnect();
+      const event = await EventDB.findById(id);
+      const index = Number(legacyMatch[1]);
+      if (!event || !Number.isSafeInteger(index) || index >= event.guests.length) {
+        return NextResponse.json({ message: "Convidado não encontrado" }, { status: 404 });
+      }
+
+      event.guests[index] = result.data.name;
+      await event.save();
+      return NextResponse.json({ guest: { _id: guestId, name: result.data.name } });
+    } catch (error) {
+      console.error("Erro ao atualizar convidado legado:", error);
+      return NextResponse.json(
+        { message: "Não foi possível atualizar o convidado" },
+        { status: 500 },
+      );
+    }
+  }
+
+  if (!mongoose.Types.ObjectId.isValid(guestId)) {
+    return NextResponse.json({ message: "ID do convidado inválido" }, { status: 400 });
+  }
+
+  const result = GuestUpdateSchema.safeParse(body);
+  if (!result.success) {
+    return NextResponse.json(
+      { message: "Confira os dados do convidado", issues: result.error.issues },
+      { status: 400 },
+    );
+  }
+
+  try {
+    await dbConnect();
+    const event = await EventDB.findById(id).select("allowCompanions");
+    if (!event) {
+      return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
+    }
+
+    const guest = await RSVPDB.findOneAndUpdate(
+      { _id: guestId, eventId: id },
+      {
+        name: result.data.name,
+        phone: result.data.phone,
+        status: result.data.status,
+        companionCount:
+          event.allowCompanions && result.data.status === "confirmed"
+            ? result.data.companionCount
+            : 0,
+      },
+      { new: true, runValidators: true },
+    ).select("_id name phone status companionCount");
+
+    if (!guest) {
+      return NextResponse.json({ message: "Convidado não encontrado" }, { status: 404 });
+    }
+    return NextResponse.json({
+      guest: {
+        _id: String(guest._id),
+        name: guest.name,
+        phone: guest.phone,
+        status: guest.status,
+        companionCount: guest.companionCount,
+      },
+    });
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === 11000
+    ) {
+      return NextResponse.json(
+        { message: "Já existe um convidado com esse telefone neste evento" },
+        { status: 409 },
+      );
+    }
+
+    console.error("Erro ao atualizar convidado:", error);
+    return NextResponse.json(
+      { message: "Não foi possível atualizar o convidado" },
+      { status: 500 },
+    );
+  }
+}

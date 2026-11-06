@@ -8,6 +8,16 @@ import * as z from "zod";
 
 type RouteContext = { params: Promise<{ id: string }> };
 type GuestStatus = "pending" | "confirmed" | "maybe" | "declined";
+const PAGE_SIZE = 10;
+
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function parsePage(value: string | null) {
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
+}
 
 const EventSettingsSchema = z
   .object({
@@ -35,10 +45,96 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
 
-    const guests = await RSVPDB.find({ eventId: event._id })
-      .sort({ status: 1, name: 1 })
-      .lean();
-    const guestList = guests.map((guest) => ({
+    const requestedPage = parsePage(request.nextUrl.searchParams.get("page"));
+    const search = request.nextUrl.searchParams.get("search")?.trim().slice(0, 100) ?? "";
+    const requestedStatus = request.nextUrl.searchParams.get("status") ?? "all";
+    const validStatuses: GuestStatus[] = ["pending", "confirmed", "maybe", "declined"];
+    if (requestedStatus !== "all" && !validStatuses.includes(requestedStatus as GuestStatus)) {
+      return NextResponse.json({ message: "Filtro de status inválido" }, { status: 400 });
+    }
+
+    const legacyGuests: string[] = event.guests ?? [];
+    const searchRegex = search ? new RegExp(escapeRegex(search), "i") : null;
+    const filteredLegacy: { name: string; index: number }[] = legacyGuests
+      .map((name, index) => ({ name, index }))
+      .filter(
+        ({ name }) =>
+          (requestedStatus === "all" || requestedStatus === "confirmed") &&
+          (!searchRegex || searchRegex.test(name)),
+      );
+    const guestQuery: Record<string, unknown> = { eventId: event._id };
+    if (requestedStatus !== "all") guestQuery.status = requestedStatus;
+    if (search) {
+      const searchConditions: Record<string, unknown>[] = [
+        { name: { $regex: escapeRegex(search), $options: "i" } },
+      ];
+      const normalizedPhoneSearch = search.replace(/\D/g, "");
+      if (normalizedPhoneSearch) {
+        searchConditions.push({
+          phone: { $regex: escapeRegex(normalizedPhoneSearch), $options: "i" },
+        });
+      }
+      guestQuery.$or = searchConditions;
+    }
+
+    const counts = await RSVPDB.aggregate<{
+      _id: null;
+      pending: number;
+      confirmed: number;
+      maybe: number;
+      declined: number;
+      confirmedPeople: number;
+      confirmedCompanions: number;
+    }>([
+      { $match: { eventId: event._id } },
+      {
+        $group: {
+          _id: null,
+          pending: { $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] } },
+          confirmed: { $sum: { $cond: [{ $eq: ["$status", "confirmed"] }, 1, 0] } },
+          maybe: { $sum: { $cond: [{ $eq: ["$status", "maybe"] }, 1, 0] } },
+          declined: { $sum: { $cond: [{ $eq: ["$status", "declined"] }, 1, 0] } },
+          confirmedPeople: {
+            $sum: {
+              $cond: [
+                { $eq: ["$status", "confirmed"] },
+                { $add: [1, "$companionCount"] },
+                0,
+              ],
+            },
+          },
+          confirmedCompanions: {
+            $sum: {
+              $cond: [
+                { $eq: ["$status", "confirmed"] },
+                "$companionCount",
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]);
+    const [matchingRsvpCount, allRsvpCount] = await Promise.all([
+      RSVPDB.countDocuments(guestQuery),
+      RSVPDB.countDocuments({ eventId: event._id }),
+    ]);
+    const total = filteredLegacy.length + matchingRsvpCount;
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const page = Math.min(requestedPage, totalPages);
+    const offset = (page - 1) * PAGE_SIZE;
+    const legacyPage = filteredLegacy.slice(offset, offset + PAGE_SIZE);
+    const rsvpSkip = Math.max(0, offset - filteredLegacy.length);
+    const rsvpLimit = PAGE_SIZE - legacyPage.length;
+    const rsvpPage =
+      rsvpLimit > 0
+        ? await RSVPDB.find(guestQuery)
+            .sort({ status: 1, name: 1, _id: 1 })
+            .skip(rsvpSkip)
+            .limit(rsvpLimit)
+            .lean()
+        : [];
+    const guestList = rsvpPage.map((guest) => ({
       _id: String(guest._id),
       name: guest.name,
       phone: guest.phone,
@@ -47,33 +143,19 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       createdAt: guest.createdAt,
       updatedAt: guest.updatedAt,
     }));
-    const legacyGuestList = (event.guests ?? []).map(
-      (name: string, index: number) => ({
+    const legacyGuestList = legacyPage.map(
+      ({ name, index }: { name: string; index: number }) => ({
       _id: `legacy-${index}`,
       name,
       phone: "",
-      status: "confirmed",
+      status: "confirmed" as const,
       companionCount: 0,
       legacy: true,
       }),
     );
-    const counts = guestList.reduce(
-      (total, guest) => {
-        total[guest.status] += 1;
-        if (guest.status === "confirmed") {
-          total.confirmedPeople += 1 + guest.companionCount;
-        }
-        return total;
-      },
-      {
-        pending: 0,
-        confirmed: 0,
-        maybe: 0,
-        declined: 0,
-        confirmedPeople: 0,
-      },
-    );
-    const { guests: legacyGuests, ...eventData } = event;
+    const rsvpStats = counts[0];
+    const legacyCount = legacyGuests.length;
+    const eventData = { ...event, guests: undefined };
 
     return NextResponse.json({
       event: {
@@ -82,14 +164,17 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
         allowOpenList: event.allowOpenList !== false,
       },
       stats: {
-        ...counts,
-        confirmed: counts.confirmed + (legacyGuests?.length ?? 0),
-        confirmedPeople:
-          counts.confirmedPeople + (legacyGuests?.length ?? 0),
-        total: guestList.length + (legacyGuests?.length ?? 0),
-        legacyConfirmed: legacyGuests?.length ?? 0,
+        pending: rsvpStats?.pending ?? 0,
+        confirmed: (rsvpStats?.confirmed ?? 0) + legacyCount,
+        maybe: rsvpStats?.maybe ?? 0,
+        declined: rsvpStats?.declined ?? 0,
+        confirmedPeople: (rsvpStats?.confirmedPeople ?? 0) + legacyCount,
+        confirmedCompanions: rsvpStats?.confirmedCompanions ?? 0,
+        total: allRsvpCount + legacyCount,
+        legacyConfirmed: legacyCount,
       },
       guests: [...legacyGuestList, ...guestList],
+      pagination: { page, pageSize: PAGE_SIZE, total, totalPages },
     });
   } catch (error) {
     console.error("Erro ao carregar detalhes do evento:", error);

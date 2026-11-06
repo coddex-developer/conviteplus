@@ -1,42 +1,74 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { EventCard } from "@/components/dashboard/event-card";
 import { EventFormDialog } from "@/components/dashboard/event-form-dialog";
-import { ManagedEvent } from "@/lib/event-management-types";
+import {
+  DashboardEventsResponse,
+  DashboardSummary,
+  ManagedEvent,
+  Pagination,
+} from "@/lib/event-management-types";
+
+const PAGE_SIZE = 10;
+
+const emptySummary: DashboardSummary = {
+  events: 0,
+  pending: 0,
+  confirmedPeople: 0,
+};
+
+const firstPage: Pagination = {
+  page: 1,
+  pageSize: PAGE_SIZE,
+  total: 0,
+  totalPages: 1,
+};
 
 export default function DashboardClient() {
   const router = useRouter();
   const [events, setEvents] = useState<ManagedEvent[]>([]);
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [summary, setSummary] = useState(emptySummary);
+  const [pagination, setPagination] = useState(firstPage);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
 
-  const loadEvents = useCallback(async () => {
-    const response = await fetch("/api/dashboard/events", { cache: "no-store" });
+  const loadEvents = useCallback(async (requestedPage: number, search: string) => {
+    const searchParams = new URLSearchParams({ page: String(requestedPage) });
+    if (search) searchParams.set("search", search);
+    const response = await fetch(`/api/dashboard/events?${searchParams}`, {
+      cache: "no-store",
+    });
     if (response.status === 401) {
       router.replace("/login");
       return;
     }
 
     const data = (await response.json()) as
-      | ManagedEvent[]
+      | DashboardEventsResponse
       | { message?: string };
-    if (!response.ok || !Array.isArray(data)) {
+    if (!response.ok || !("events" in data)) {
       throw new Error(
-        !Array.isArray(data) && data.message
+        !("events" in data) && data.message
           ? data.message
           : "Não foi possível carregar os eventos.",
       );
     }
-    setEvents(data);
+    setEvents(data.events);
+    setSummary(data.summary);
+    setPagination(data.pagination);
+    if (data.pagination.page !== requestedPage) setPage(data.pagination.page);
   }, [router]);
 
   function refreshEvents() {
-    void loadEvents().catch((error: unknown) => {
+    setPage(1);
+    void loadEvents(1, debouncedQuery).catch((error: unknown) => {
       toast.error("Não foi possível atualizar a lista", {
         description:
           error instanceof Error ? error.message : "Tente novamente.",
@@ -45,8 +77,13 @@ export default function DashboardClient() {
   }
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
     const timer = window.setTimeout(() => {
-      loadEvents()
+      loadEvents(page, debouncedQuery)
         .catch((error: unknown) => {
           toast.error("Erro ao carregar eventos", {
             description:
@@ -56,33 +93,7 @@ export default function DashboardClient() {
         .finally(() => setLoading(false));
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [loadEvents]);
-
-  const filteredEvents = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase("pt-BR");
-    if (!normalizedQuery) return events;
-    return events.filter((event) =>
-      [
-        event.eventName,
-        event.addressOfEvent,
-        event.city,
-        event.state,
-      ].some((value) => value.toLocaleLowerCase("pt-BR").includes(normalizedQuery)),
-    );
-  }, [events, query]);
-
-  const totals = useMemo(
-    () =>
-      events.reduce(
-        (summary, event) => ({
-          confirmedPeople: summary.confirmedPeople + event.stats.confirmedPeople,
-          pending: summary.pending + event.stats.pending,
-          events: summary.events + 1,
-        }),
-        { confirmedPeople: 0, pending: 0, events: 0 },
-      ),
-    [events],
-  );
+  }, [debouncedQuery, loadEvents, page]);
 
   async function logout() {
     try {
@@ -156,9 +167,9 @@ export default function DashboardClient() {
           className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3"
         >
           {[
-            { label: "Eventos criados", value: totals.events, tone: "text-primary" },
-            { label: "Pessoas confirmadas", value: totals.confirmedPeople, tone: "text-emerald-700" },
-            { label: "Convidados pendentes", value: totals.pending, tone: "text-amber-700" },
+            { label: "Eventos criados", value: summary.events, tone: "text-primary" },
+            { label: "Pessoas confirmadas", value: summary.confirmedPeople, tone: "text-emerald-700" },
+            { label: "Convidados pendentes", value: summary.pending, tone: "text-amber-700" },
           ].map((stat) => (
             <article
               className="rounded-2xl border border-border/70 bg-card/90 p-5 shadow-sm shadow-primary/[0.03] sm:p-6"
@@ -192,7 +203,10 @@ export default function DashboardClient() {
               <span className="sr-only">Buscar eventos</span>
               <input
                 className="h-12 w-full rounded-xl border border-border/80 bg-card pl-11 pr-4 text-sm shadow-sm outline-none transition placeholder:text-muted-foreground/80 focus:border-primary focus:ring-4 focus:ring-primary/10"
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPage(1);
+                }}
                 placeholder="Buscar por evento ou local..."
                 type="search"
                 value={query}
@@ -204,22 +218,22 @@ export default function DashboardClient() {
             <div className="rounded-2xl border border-border/70 bg-card p-10 text-center text-sm text-muted-foreground">
               Carregando eventos...
             </div>
-          ) : filteredEvents.length === 0 ? (
+          ) : events.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border bg-card/70 px-5 py-14 text-center">
               <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-xl text-primary">
                 ✦
               </span>
               <h3 className="mt-4 font-heading text-lg font-semibold">
-                {events.length === 0
+                {summary.events === 0 && !query.trim()
                   ? "Seu próximo evento começa aqui"
                   : "Nenhum evento encontrado"}
               </h3>
               <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
-                {events.length === 0
+                {summary.events === 0 && !query.trim()
                   ? "Crie seu primeiro evento e compartilhe o convite com seus convidados."
                   : "Tente buscar por outro nome de evento, cidade ou endereço."}
               </p>
-              {events.length === 0 && (
+              {summary.events === 0 && !query.trim() && (
                 <button
                   className="mt-5 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
                   onClick={() => setFormOpen(true)}
@@ -231,10 +245,43 @@ export default function DashboardClient() {
             </div>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredEvents.map((event) => (
+              {events.map((event) => (
                 <EventCard event={event} key={event._id} />
               ))}
             </div>
+          )}
+
+          {!loading && pagination.totalPages > 1 && (
+            <nav
+              aria-label="Paginação dos eventos"
+              className="mt-6 flex flex-col gap-3 rounded-2xl border border-border/70 bg-card px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+            >
+              <p className="text-xs text-muted-foreground">
+                Exibindo {(page - 1) * PAGE_SIZE + 1}–
+                {Math.min(page * PAGE_SIZE, pagination.total)} de {pagination.total} eventos
+              </p>
+              <div className="flex items-center justify-between gap-2 sm:justify-end">
+                <button
+                  className="rounded-lg border border-border px-3 py-2 text-sm font-medium transition hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+                  disabled={page <= 1}
+                  onClick={() => setPage((current) => current - 1)}
+                  type="button"
+                >
+                  Anterior
+                </button>
+                <span aria-live="polite" className="min-w-24 text-center text-xs text-muted-foreground">
+                  Página {page} de {pagination.totalPages}
+                </span>
+                <button
+                  className="rounded-lg border border-border px-3 py-2 text-sm font-medium transition hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+                  disabled={page >= pagination.totalPages}
+                  onClick={() => setPage((current) => current + 1)}
+                  type="button"
+                >
+                  Próxima
+                </button>
+              </div>
+            </nav>
           )}
         </section>
       </div>
