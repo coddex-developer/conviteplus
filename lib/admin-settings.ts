@@ -78,8 +78,12 @@ export async function getAdminSettingsForClient() {
     },
     integrations: {
       google: {
-        enabled: settings?.googleOAuthEnabled ?? true,
+        enabled: settings?.googleOAuthEnabled ?? false,
         configured: Boolean(googleClientId && googleClientSecret),
+        managedInDashboard: Boolean(
+          settings?.googleClientId &&
+            decryptAdminSecret(settings?.googleClientSecretEncrypted),
+        ),
         clientId: googleClientId,
       },
       cloudinary: {
@@ -101,11 +105,12 @@ export async function getGoogleOAuthSettings() {
     decryptAdminSecret(settings?.googleClientSecretEncrypted) ??
     process.env.GOOGLE_OAUTH_CLIENT_SECRET ??
     "";
+  const configured = Boolean(clientId && clientSecret);
+  const required = settings?.googleOAuthEnabled ?? false;
   return {
-    enabled:
-      (settings?.googleOAuthEnabled ?? true) &&
-      Boolean(clientId && clientSecret),
-    configured: Boolean(clientId && clientSecret),
+    enabled: required && configured,
+    required,
+    configured,
     clientId,
     clientSecret,
   };

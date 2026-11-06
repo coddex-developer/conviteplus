@@ -6,7 +6,7 @@ const AdminSettingsSchema = new mongoose.Schema(
     displayName: { type: String, trim: true, default: "" },
     contactEmail: { type: String, trim: true, lowercase: true, default: "" },
     contactPhone: { type: String, trim: true, default: "" },
-    googleOAuthEnabled: { type: Boolean, default: true },
+    googleOAuthEnabled: { type: Boolean, default: false },
     googleClientId: { type: String, trim: true, default: "" },
     googleClientSecretEncrypted: { type: String, select: false },
     cloudinaryCloudName: { type: String, trim: true, default: "" },

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AddGuestDialog } from "@/components/dashboard/add-guest-dialog";
@@ -25,8 +25,10 @@ export function EventDetailClient({ eventId }: Props) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [guestListKey, setGuestListKey] = useState(0);
+  const detailsRequestId = useRef(0);
 
   const loadDetails = useCallback(async () => {
+    const requestId = ++detailsRequestId.current;
     const response = await fetch(`/api/dashboard/events/${eventId}`, {
       cache: "no-store",
     });
@@ -44,10 +46,23 @@ export function EventDetailClient({ eventId }: Props) {
           : "Não foi possível carregar o evento.",
       );
     }
-    setDetails(data);
+    if (requestId === detailsRequestId.current) setDetails(data);
   }, [eventId, router]);
 
-  function refreshDetails() {
+  function refreshDetails(settings?: {
+    allowRsvpChanges: boolean;
+    allowOpenList: boolean;
+  }) {
+    if (settings) {
+      setDetails((current) =>
+        current
+          ? {
+              ...current,
+              event: { ...current.event, ...settings },
+            }
+          : current,
+      );
+    }
     void loadDetails().catch((error: unknown) => {
       toast.error("Não foi possível atualizar o evento", {
         description:
@@ -321,6 +336,7 @@ export function EventDetailClient({ eventId }: Props) {
       {settingsOpen && (
         <EventSettingsDialog
           event={event}
+          key={`${event._id}-${event.allowRsvpChanges}-${event.allowOpenList}`}
           onOpenChange={setSettingsOpen}
           onSaved={refreshDetails}
           open={settingsOpen}

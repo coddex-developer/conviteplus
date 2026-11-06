@@ -70,6 +70,33 @@ export async function PATCH(request: NextRequest) {
   try {
     const data = result.data;
     const settings = await getAdminSettingsRecord();
+    const isChangingGoogleCredentials = Boolean(
+      data.googleClientSecret ||
+        (data.googleClientId &&
+          data.googleClientId !== settings?.googleClientId),
+    );
+    const effectiveGoogleClientId =
+      data.googleClientId ?? settings?.googleClientId ?? process.env.GOOGLE_OAUTH_CLIENT_ID;
+    const effectiveGoogleClientSecret =
+      data.googleClientSecret ||
+      (settings?.googleClientSecretEncrypted
+        ? true
+        : Boolean(process.env.GOOGLE_OAUTH_CLIENT_SECRET));
+
+    if (
+      (data.googleOAuthEnabled === true || isChangingGoogleCredentials) &&
+      !data.clearGoogleClientSecret &&
+      (!effectiveGoogleClientId || !effectiveGoogleClientSecret)
+    ) {
+      return NextResponse.json(
+        {
+          message:
+            "Informe o OAuth Client ID e o Client Secret para configurar o Google OAuth.",
+        },
+        { status: 400 },
+      );
+    }
+
     const updates: Record<string, string | boolean> = {};
     for (const key of [
       "displayName",
@@ -84,10 +111,15 @@ export async function PATCH(request: NextRequest) {
     }
 
     const unset: Record<string, 1> = {};
-    if (data.clearGoogleClientSecret) unset.googleClientSecretEncrypted = 1;
+    if (data.clearGoogleClientSecret) {
+      unset.googleClientSecretEncrypted = 1;
+      unset.googleClientId = 1;
+      updates.googleOAuthEnabled = false;
+    }
     if (data.googleClientSecret) {
       updates.googleClientSecretEncrypted = encryptAdminSecret(data.googleClientSecret);
       delete unset.googleClientSecretEncrypted;
+      delete unset.googleClientId;
     }
     if (data.clearCloudinaryApiSecret) {
       unset.cloudinaryApiSecretEncrypted = 1;

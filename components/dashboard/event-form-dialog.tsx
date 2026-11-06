@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +18,14 @@ type Props = {
   event?: EventCore | null;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
+};
+
+type ImageSource = "url" | "upload";
+type LocationSource = "manual" | "google-maps";
+
+type PlaceSuggestion = {
+  placeId: string;
+  description: string;
 };
 
 const emptyDraft: EventDraft = {
@@ -60,9 +68,107 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
   );
   const [saving, setSaving] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
+  const [imageSource, setImageSource] = useState<ImageSource>("url");
+  const [locationSource, setLocationSource] =
+    useState<LocationSource>("manual");
+  const [locationQuery, setLocationQuery] = useState("");
+  const [placeSuggestions, setPlaceSuggestions] = useState<PlaceSuggestion[]>(
+    [],
+  );
+  const [searchingPlaces, setSearchingPlaces] = useState(false);
+  const [selectedPlace, setSelectedPlace] = useState("");
+  const [selectingPlace, setSelectingPlace] = useState(false);
 
   function update<K extends keyof EventDraft>(key: K, value: EventDraft[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  useEffect(() => {
+    if (locationSource !== "google-maps" || locationQuery.trim().length < 3) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setSearchingPlaces(true);
+      fetch("/api/dashboard/locations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "search",
+          query: locationQuery.trim(),
+        }),
+        signal: controller.signal,
+      })
+        .then(async (response) => {
+          const data = (await response.json()) as {
+            suggestions?: PlaceSuggestion[];
+            message?: string;
+          };
+          if (!response.ok) {
+            throw new Error(data.message ?? "Não foi possível buscar locais.");
+          }
+          setPlaceSuggestions(data.suggestions ?? []);
+        })
+        .catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === "AbortError") {
+            return;
+          }
+          toast.error("Busca no Google Maps indisponível", {
+            description:
+              error instanceof Error ? error.message : "Tente novamente.",
+          });
+          setPlaceSuggestions([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSearchingPlaces(false);
+        });
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [locationQuery, locationSource]);
+
+  async function selectPlace(place: PlaceSuggestion) {
+    setSelectingPlace(true);
+    setPlaceSuggestions([]);
+    try {
+      const response = await fetch("/api/dashboard/locations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "details", placeId: place.placeId }),
+      });
+      const data = (await response.json()) as {
+        address?: string;
+        city?: string;
+        state?: string;
+        message?: string;
+      };
+      if (!response.ok || !data.address) {
+        throw new Error(data.message ?? "Não foi possível carregar o local.");
+      }
+
+      setForm((current) => ({
+        ...current,
+        addressOfEvent: data.address ?? "",
+        city: data.city ?? "",
+        state: data.state ?? "",
+      }));
+      setLocationQuery(place.description);
+      setSelectedPlace(place.description);
+      toast.success("Local selecionado", {
+        description: "Endereço, cidade e estado foram preenchidos.",
+      });
+    } catch (error) {
+      toast.error("Não foi possível selecionar o local", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    } finally {
+      setSelectingPlace(false);
+    }
   }
 
   async function uploadImage(file: File) {
@@ -153,6 +259,15 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
 
   async function submit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
+    if (!form.image) {
+      toast.error("Imagem obrigatória", {
+        description:
+          imageSource === "url"
+            ? "Informe a URL da imagem do evento."
+            : "Selecione e envie uma imagem do dispositivo.",
+      });
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -217,40 +332,92 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                 value={form.eventName}
               />
             </label>
-            <label className="space-y-2 text-sm font-medium sm:col-span-2">
-              Escolher imagem do dispositivo
-              <input
-                accept="image/jpeg,image/png,image/webp"
-                className={`${inputClass} cursor-pointer py-2`}
-                disabled={imageUploading}
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = "";
-                  if (file) void uploadImage(file);
-                }}
-                type="file"
-              />
-              <span className="block text-xs font-normal text-muted-foreground">
-                JPG, PNG ou WebP, até 5 MB. Configure o Cloudinary em
-                Configurações &gt; Integrações.
-              </span>
-              {imageUploading ? (
-                <span className="block text-xs text-primary" role="status">
-                  Enviando imagem para o Cloudinary...
+            <fieldset className="space-y-3 sm:col-span-2">
+              <legend className="text-sm font-semibold">Imagem do evento</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    ["url", "Usar URL", "Informar o endereço de uma imagem"],
+                    [
+                      "upload",
+                      "Importar do dispositivo",
+                      "Enviar uma imagem para o Cloudinary",
+                    ],
+                  ] as const
+                ).map(([source, title, description]) => (
+                  <label
+                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+                      imageSource === source
+                        ? "border-primary bg-primary/5"
+                        : "border-border/70 hover:bg-muted/40"
+                    }`}
+                    key={source}
+                  >
+                    <input
+                      checked={imageSource === source}
+                      className="mt-1 size-4 accent-primary"
+                      disabled={imageUploading}
+                      name="imageSource"
+                      onChange={() => {
+                        setImageSource(source);
+                        update("image", "");
+                      }}
+                      type="radio"
+                      value={source}
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold">{title}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {description}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {imageSource === "url" ? (
+              <label className="space-y-2 text-sm font-medium sm:col-span-2">
+                URL da imagem
+                <input
+                  className={inputClass}
+                  onChange={(e) => update("image", e.target.value)}
+                  placeholder="https://..."
+                  required
+                  type="url"
+                  value={form.image}
+                />
+              </label>
+            ) : (
+              <label className="space-y-2 text-sm font-medium sm:col-span-2">
+                Importar imagem do dispositivo
+                <input
+                  accept="image/jpeg,image/png,image/webp"
+                  className={`${inputClass} cursor-pointer py-2`}
+                  disabled={imageUploading}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (file) void uploadImage(file);
+                  }}
+                  required={!form.image}
+                  type="file"
+                />
+                <span className="block text-xs font-normal text-muted-foreground">
+                  JPG, PNG ou WebP, até 5 MB. Configure o Cloudinary na aba
+                  Cloudinary das configurações.
                 </span>
-              ) : null}
-            </label>
-            <label className="space-y-2 text-sm font-medium sm:col-span-2">
-              URL da imagem
-              <input
-                className={inputClass}
-                onChange={(e) => update("image", e.target.value)}
-                placeholder="https://..."
-                required
-                type="url"
-                value={form.image}
-              />
-            </label>
+                {imageUploading ? (
+                  <span className="block text-xs text-primary" role="status">
+                    Enviando imagem para o Cloudinary...
+                  </span>
+                ) : null}
+                {form.image ? (
+                  <span className="block text-xs text-emerald-700" role="status">
+                    Imagem enviada e pronta para salvar.
+                  </span>
+                ) : null}
+              </label>
+            )}
             <label className="space-y-2 text-sm font-medium">
               Data
               <input
@@ -271,35 +438,143 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                 value={form.timeOfEvent}
               />
             </label>
-            <label className="space-y-2 text-sm font-medium sm:col-span-2">
-              Endereço
-              <input
-                className={inputClass}
-                onChange={(e) => update("addressOfEvent", e.target.value)}
-                required
-                value={form.addressOfEvent}
-              />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              Cidade
-              <input
-                className={inputClass}
-                onChange={(e) => update("city", e.target.value)}
-                required
-                value={form.city}
-              />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              Estado
-              <input
-                className={inputClass}
-                maxLength={2}
-                onChange={(e) => update("state", e.target.value.toUpperCase())}
-                placeholder="SP"
-                required
-                value={form.state}
-              />
-            </label>
+            <fieldset className="space-y-4 sm:col-span-2">
+              <legend className="text-sm font-semibold">Localização</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    ["manual", "Preencher manualmente"],
+                    ["google-maps", "Selecionar no Google Maps"],
+                  ] as const
+                ).map(([source, label]) => (
+                  <label
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-sm font-medium transition ${
+                      locationSource === source
+                        ? "border-primary bg-primary/5"
+                        : "border-border/70 hover:bg-muted/40"
+                    }`}
+                    key={source}
+                  >
+                    <input
+                      checked={locationSource === source}
+                      className="size-4 accent-primary"
+                      name="locationSource"
+                      onChange={() => {
+                        setLocationSource(source);
+                        setPlaceSuggestions([]);
+                        setSearchingPlaces(false);
+                      }}
+                      type="radio"
+                      value={source}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+
+              {locationSource === "google-maps" ? (
+                <div className="space-y-2">
+                  <label
+                    className="block space-y-2 text-sm font-medium"
+                    htmlFor="event-place-search"
+                  >
+                    Buscar endereço ou local
+                    <input
+                      autoComplete="off"
+                      className={inputClass}
+                      id="event-place-search"
+                      placeholder="Ex.: Espaço de festas, rua ou endereço"
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-controls="event-place-suggestions"
+                      aria-expanded={placeSuggestions.length > 0}
+                      value={locationQuery}
+                      onKeyDown={(keyboardEvent) => {
+                        if (keyboardEvent.key === "Escape") {
+                          setPlaceSuggestions([]);
+                        }
+                      }}
+                      onChange={(inputEvent) => {
+                        setLocationQuery(inputEvent.target.value);
+                        setPlaceSuggestions([]);
+                        setSearchingPlaces(false);
+                        setSelectedPlace("");
+                      }}
+                    />
+                  </label>
+                  {searchingPlaces || selectingPlace ? (
+                    <p className="text-xs text-muted-foreground" role="status">
+                      {selectingPlace
+                        ? "Carregando endereço..."
+                        : "Buscando locais..."}
+                    </p>
+                  ) : null}
+                  {placeSuggestions.length > 0 ? (
+                    <ul
+                      id="event-place-suggestions"
+                      className="max-h-52 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-lg"
+                      role="listbox"
+                    >
+                      {placeSuggestions.map((place) => (
+                        <li key={place.placeId}>
+                          <button
+                            aria-selected={false}
+                            className="w-full rounded-lg px-3 py-2.5 text-left text-sm transition hover:bg-muted"
+                            disabled={selectingPlace}
+                            onClick={() => void selectPlace(place)}
+                            role="option"
+                            type="button"
+                          >
+                            {place.description}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {selectedPlace ? (
+                    <p className="text-xs text-emerald-700" role="status">
+                      Local selecionado: {selectedPlace}
+                    </p>
+                  ) : null}
+                  <p className="text-xs text-muted-foreground">
+                    Selecione uma sugestão para preencher endereço, cidade e
+                    estado. Os campos abaixo continuam editáveis.
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="space-y-2 text-sm font-medium sm:col-span-2">
+                  Endereço
+                  <input
+                    className={inputClass}
+                    onChange={(e) => update("addressOfEvent", e.target.value)}
+                    required
+                    value={form.addressOfEvent}
+                  />
+                </label>
+                <label className="space-y-2 text-sm font-medium">
+                  Cidade
+                  <input
+                    className={inputClass}
+                    onChange={(e) => update("city", e.target.value)}
+                    required
+                    value={form.city}
+                  />
+                </label>
+                <label className="space-y-2 text-sm font-medium">
+                  Estado
+                  <input
+                    className={inputClass}
+                    maxLength={2}
+                    onChange={(e) => update("state", e.target.value.toUpperCase())}
+                    placeholder="SP"
+                    required
+                    value={form.state}
+                  />
+                </label>
+              </div>
+            </fieldset>
             <label className="space-y-2 text-sm font-medium sm:col-span-2">
               Prazo de confirmação
               <input

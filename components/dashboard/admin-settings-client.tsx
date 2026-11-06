@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
@@ -12,22 +12,27 @@ type SettingsData = {
     contactPhone: string;
   };
   integrations: {
-    google: { enabled: boolean; configured: boolean; clientId: string };
-    cloudinary: {
+    google: {
+      enabled: boolean;
       configured: boolean;
-      cloudName: string;
-      apiKey: string;
+      managedInDashboard: boolean;
+      clientId: string;
     };
   };
 };
 
-type SettingsTab = "profile" | "notifications" | "integrations";
+type SettingsTab = "profile" | "notifications" | "oauth" | "cloudinary";
+type SettingsContentTab = Exclude<SettingsTab, "cloudinary">;
 
 const initialSettings: SettingsData = {
   profile: { displayName: "", contactEmail: "", contactPhone: "" },
   integrations: {
-    google: { enabled: false, configured: false, clientId: "" },
-    cloudinary: { configured: false, cloudName: "", apiKey: "" },
+    google: {
+      enabled: false,
+      configured: false,
+      managedInDashboard: false,
+      clientId: "",
+    },
   },
 };
 
@@ -48,10 +53,16 @@ function SettingsIcon({ kind }: { kind: SettingsTab }) {
         <path d="M10 21h4" />
       </>
     ),
-    integrations: (
+    oauth: (
       <>
         <path d="M8 3v4M16 3v4M7 5h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Z" />
         <path d="M8 12h8M8 16h5" />
+      </>
+    ),
+    cloudinary: (
+      <>
+        <path d="M7.5 18.5h9a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.7-1.1 4.6 4.6 0 0 0 1.3 9.1Z" />
+        <path d="m9 13 3-3 3 3M12 10v7" />
       </>
     ),
   };
@@ -77,6 +88,7 @@ function Field({
   name,
   onChange,
   placeholder,
+  required = false,
   type = "text",
   value,
   autoComplete,
@@ -85,6 +97,7 @@ function Field({
   name: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  required?: boolean;
   type?: string;
   value: string;
   autoComplete?: string;
@@ -98,6 +111,7 @@ function Field({
         name={name}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
+        required={required}
         type={type}
         value={value}
       />
@@ -107,8 +121,8 @@ function Field({
 
 export function AdminSettingsClient() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [settings, setSettings] = useState(initialSettings);
-  const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [displayName, setDisplayName] = useState("");
@@ -117,12 +131,12 @@ export function AdminSettingsClient() {
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const [googleClientId, setGoogleClientId] = useState("");
   const [googleClientSecret, setGoogleClientSecret] = useState("");
-  const [clearGoogleClientSecret, setClearGoogleClientSecret] = useState(false);
-  const [cloudinaryCloudName, setCloudinaryCloudName] = useState("");
-  const [cloudinaryApiKey, setCloudinaryApiKey] = useState("");
-  const [cloudinaryApiSecret, setCloudinaryApiSecret] = useState("");
-  const [clearCloudinaryApiSecret, setClearCloudinaryApiSecret] =
-    useState(false);
+
+  const requestedTab = searchParams.get("tab");
+  const activeTab: SettingsContentTab =
+    requestedTab === "notifications" || requestedTab === "oauth"
+      ? requestedTab
+      : "profile";
 
   function applySettings(value: SettingsData) {
     setSettings(value);
@@ -132,11 +146,6 @@ export function AdminSettingsClient() {
     setGoogleOAuthEnabled(value.integrations.google.enabled);
     setGoogleClientId(value.integrations.google.clientId);
     setGoogleClientSecret("");
-    setClearGoogleClientSecret(false);
-    setCloudinaryCloudName(value.integrations.cloudinary.cloudName);
-    setCloudinaryApiKey(value.integrations.cloudinary.apiKey);
-    setCloudinaryApiSecret("");
-    setClearCloudinaryApiSecret(false);
   }
 
   useEffect(() => {
@@ -173,8 +182,7 @@ export function AdminSettingsClient() {
     return () => window.clearTimeout(timer);
   }, [router]);
 
-  async function save(formEvent: FormEvent<HTMLFormElement>, payload: object) {
-    formEvent.preventDefault();
+  async function persist(payload: object, successMessage: string) {
     setSaving(true);
     try {
       const response = await fetch("/api/dashboard/settings", {
@@ -194,7 +202,7 @@ export function AdminSettingsClient() {
         throw new Error(data.message ?? "Não foi possível salvar.");
       }
       applySettings(data.settings);
-      toast.success("Configurações salvas", {
+      toast.success(successMessage, {
         description: "As alterações já estão disponíveis no painel.",
       });
     } catch (error) {
@@ -207,6 +215,11 @@ export function AdminSettingsClient() {
     }
   }
 
+  async function save(formEvent: FormEvent<HTMLFormElement>, payload: object) {
+    formEvent.preventDefault();
+    await persist(payload, "Configurações salvas");
+  }
+
   const tabs: { id: SettingsTab; title: string; description: string }[] = [
     { id: "profile", title: "Perfil", description: "Seus dados de contato" },
     {
@@ -215,9 +228,14 @@ export function AdminSettingsClient() {
       description: "Atividade no dashboard",
     },
     {
-      id: "integrations",
-      title: "Integrações",
-      description: "Google e Cloudinary",
+      id: "oauth",
+      title: "OAuth",
+      description: "Acesso dos convidados com Google",
+    },
+    {
+      id: "cloudinary",
+      title: "Cloudinary",
+      description: "Imagens dos eventos",
     },
   ];
 
@@ -245,16 +263,26 @@ export function AdminSettingsClient() {
           >
             {tabs.map((tab) => (
               <button
-                aria-controls={`settings-panel-${tab.id}`}
-                aria-selected={activeTab === tab.id}
+                aria-controls={
+                  tab.id === "cloudinary"
+                    ? undefined
+                    : `settings-panel-${tab.id}`
+                }
+                aria-selected={tab.id !== "cloudinary" && activeTab === tab.id}
                 className={`flex min-w-max flex-1 items-center gap-3 rounded-xl px-3 py-3 text-left transition lg:w-full lg:flex-none ${
-                  activeTab === tab.id
+                  tab.id !== "cloudinary" && activeTab === tab.id
                     ? "bg-primary/10 text-primary"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
                 id={`settings-tab-${tab.id}`}
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  if (tab.id === "cloudinary") {
+                    router.push("/dashboard/settings/cloudinary");
+                    return;
+                  }
+                  router.replace(`/dashboard/settings?tab=${tab.id}`);
+                }}
                 role="tab"
                 type="button"
               >
@@ -354,11 +382,6 @@ export function AdminSettingsClient() {
                     googleOAuthEnabled,
                     googleClientId,
                     googleClientSecret,
-                    clearGoogleClientSecret,
-                    cloudinaryCloudName,
-                    cloudinaryApiKey,
-                    cloudinaryApiSecret,
-                    clearCloudinaryApiSecret,
                   })
                 }
               >
@@ -378,15 +401,34 @@ export function AdminSettingsClient() {
                       devolvido ao navegador.
                     </p>
                   </div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    settings.integrations.google.configured
-                      ? "bg-emerald-500/10 text-emerald-800"
-                      : "bg-amber-500/10 text-amber-800"
-                  }`}>
-                    {settings.integrations.google.configured
-                      ? "Credenciais configuradas"
-                      : "Configuração pendente"}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                        settings.integrations.google.configured
+                          ? "bg-emerald-500/10 text-emerald-800"
+                          : "bg-amber-500/10 text-amber-800"
+                      }`}
+                    >
+                      {settings.integrations.google.configured
+                        ? "OAuth configurado"
+                        : "Configuração pendente"}
+                    </span>
+                    {settings.integrations.google.managedInDashboard ? (
+                      <Button
+                        disabled={saving}
+                        onClick={() =>
+                          void persist(
+                            { clearGoogleClientSecret: true },
+                            "Credenciais Google excluídas",
+                          )
+                        }
+                        type="button"
+                        variant="destructive"
+                      >
+                        Excluir credenciais
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
 
                 <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4">
@@ -403,6 +445,8 @@ export function AdminSettingsClient() {
                     <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                       O botão de Google e o aviso para vincular uma conta só
                       aparecem quando esta opção está ativa e configurada.
+                      Desativada, o convidado entra somente com telefone, sem
+                      verificação de titularidade do número.
                     </span>
                   </span>
                 </label>
@@ -413,6 +457,10 @@ export function AdminSettingsClient() {
                     name="googleClientId"
                     onChange={setGoogleClientId}
                     placeholder="...apps.googleusercontent.com"
+                    required={
+                      googleOAuthEnabled &&
+                      !settings.integrations.google.configured
+                    }
                     value={googleClientId}
                   />
                   <Field
@@ -425,6 +473,10 @@ export function AdminSettingsClient() {
                         : "Informe o Client Secret do Google Cloud"
                     }
                     type="password"
+                    required={
+                      googleOAuthEnabled &&
+                      !settings.integrations.google.configured
+                    }
                     value={googleClientSecret}
                   />
                 </div>
@@ -442,94 +494,9 @@ export function AdminSettingsClient() {
                   </p>
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-3 text-xs text-muted-foreground">
-                  <input
-                    checked={clearGoogleClientSecret}
-                    className="size-4 accent-primary"
-                    onChange={(event) => setClearGoogleClientSecret(event.target.checked)}
-                    type="checkbox"
-                  />
-                  Remover Client Secret salvo
-                </label>
-
-                <div className="space-y-6 border-t border-border/70 pt-7">
-                  <div>
-                    <h2 className="font-heading text-xl font-semibold">
-                      Cloudinary
-                    </h2>
-                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                      Armazene as imagens dos eventos na nuvem. O servidor
-                      assina os envios e o API Secret nunca chega ao navegador.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-border/70 p-4 sm:p-5">
-                    <div>
-                      <h3 className="font-heading text-lg font-semibold">
-                        Armazenamento de imagens
-                      </h3>
-                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                        Aceita imagens JPG, PNG e WebP de até 5 MB.
-                      </p>
-                    </div>
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                        settings.integrations.cloudinary.configured
-                          ? "bg-emerald-500/10 text-emerald-800"
-                          : "bg-amber-500/10 text-amber-800"
-                      }`}
-                    >
-                      {settings.integrations.cloudinary.configured
-                        ? "Credenciais configuradas"
-                        : "Configuração pendente"}
-                    </span>
-                  </div>
-
-                  <div className="grid gap-5">
-                    <Field
-                      label="Cloud name"
-                      name="cloudinaryCloudName"
-                      onChange={setCloudinaryCloudName}
-                      placeholder="Nome da nuvem Cloudinary"
-                      value={cloudinaryCloudName}
-                    />
-                    <Field
-                      label="API Key"
-                      name="cloudinaryApiKey"
-                      onChange={setCloudinaryApiKey}
-                      placeholder="API Key da sua conta"
-                      value={cloudinaryApiKey}
-                    />
-                    <Field
-                      label="API Secret"
-                      name="cloudinaryApiSecret"
-                      onChange={setCloudinaryApiSecret}
-                      placeholder={
-                        settings.integrations.cloudinary.configured
-                          ? "Já configurado — informe apenas para substituir"
-                          : "Informe o API Secret do Cloudinary"
-                      }
-                      type="password"
-                      value={cloudinaryApiSecret}
-                    />
-                  </div>
-
-                  <label className="flex cursor-pointer items-center gap-3 text-xs text-muted-foreground">
-                    <input
-                      checked={clearCloudinaryApiSecret}
-                      className="size-4 accent-primary"
-                      onChange={(event) =>
-                        setClearCloudinaryApiSecret(event.target.checked)
-                      }
-                      type="checkbox"
-                    />
-                    Remover API Secret salvo
-                  </label>
-                </div>
-
                 <div className="flex justify-end border-t border-border/70 pt-5">
                   <Button disabled={saving} size="lg" type="submit">
-                    {saving ? "Salvando..." : "Salvar integração"}
+                    {saving ? "Salvando..." : "Salvar integração Google"}
                   </Button>
                 </div>
               </form>

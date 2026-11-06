@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 function GuestLoginForm() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next");
   const returnTo =
@@ -14,6 +15,7 @@ function GuestLoginForm() {
       : "/guest/dashboard";
   const [phone, setPhone] = useState("");
   const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [phoneSubmitting, setPhoneSubmitting] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -48,6 +50,33 @@ function GuestLoginForm() {
             ? "Não foi possível concluir o acesso com Google. Tente novamente."
             : "";
 
+  async function submitPhone(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPhoneSubmitting(true);
+    try {
+      const response = await fetch("/api/guest/auth/phone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone }),
+      });
+      const result = (await response.json()) as { message?: string };
+      if (!response.ok) {
+        throw new Error(result.message ?? "Não foi possível acessar a conta.");
+      }
+      toast.success("Acesso realizado", {
+        description: "Você está conectado ao seu dashboard de convidado.",
+      });
+      router.replace(returnTo);
+    } catch (error) {
+      toast.error("Não foi possível acessar", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    } finally {
+      setPhoneSubmitting(false);
+    }
+  }
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background px-4 py-8">
       <section className="w-full max-w-md rounded-[1.75rem] border border-border/70 bg-card p-6 shadow-xl shadow-primary/5 sm:p-9">
@@ -64,7 +93,9 @@ function GuestLoginForm() {
           Acesse sua conta
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Entre com a conta Google vinculada aos seus convites.
+          {googleEnabled
+            ? "Entre com a conta Google vinculada aos seus convites."
+            : "Acesse ou crie sua conta informando seu telefone."}
         </p>
 
         {errorMessage && (
@@ -116,22 +147,40 @@ function GuestLoginForm() {
             </button>
           </form>
         ) : (
-          <div className="mt-6 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4">
-            <p className="text-sm font-semibold text-amber-950">
-              A autenticação Google está desativada
+          <form className="mt-6 space-y-4" onSubmit={submitPhone}>
+            <label className="block space-y-2 text-sm font-medium">
+              Telefone com DDD
+              <input
+                autoComplete="tel"
+                className="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                inputMode="tel"
+                onChange={(event) => setPhone(event.target.value)}
+                placeholder="(11) 99999-9999"
+                required
+                type="tel"
+                value={phone}
+              />
+            </label>
+            <button
+              className="flex h-12 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={phoneSubmitting}
+              type="submit"
+            >
+              {phoneSubmitting ? "Acessando..." : "Acessar ou criar conta"}
+            </button>
+            <p className="text-center text-xs leading-5 text-muted-foreground">
+              O acesso por telefone não verifica a titularidade do número.
+              Qualquer pessoa com o número pode acessar os dados associados.
             </p>
-            <p className="mt-1 text-sm leading-5 text-amber-900">
-              Se você ainda tem uma sessão ativa de convite, abra seu dashboard
-              e vincule sua conta Google. Caso contrário, peça ao organizador
-              para compartilhar novamente o convite.
-            </p>
-          </div>
+          </form>
         )}
 
-        <p className="mt-6 text-center text-xs leading-5 text-muted-foreground">
-          Seus eventos e confirmações são mantidos ao vincular uma conta Google
-          pelo dashboard.
-        </p>
+        {googleEnabled ? (
+          <p className="mt-6 text-center text-xs leading-5 text-muted-foreground">
+            Seus eventos e confirmações são mantidos ao vincular uma conta
+            Google pelo dashboard.
+          </p>
+        ) : null}
       </section>
     </main>
   );

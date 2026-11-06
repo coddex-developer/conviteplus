@@ -65,16 +65,28 @@ e só cria uma entrada pendente na lista após aprovação do organizador. Os li
 diretos de convite continuam permitindo resposta sem aprovação do catálogo.
 
 O dashboard administrativo tem uma área de configurações para o perfil,
-notificações internas, Google OAuth 2.0 e Cloudinary. Para permitir o envio de
-imagens de eventos do dispositivo, configure o Cloud name, API Key e API Secret
-em Configurações > Integrações. O API Secret é criptografado no banco com uma
-chave derivada de `JWT_SECRET` e nunca é devolvido ao navegador. Também é possível
-configurar `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e
-`CLOUDINARY_API_SECRET` no ambiente como fallback. O endpoint de upload exige
-sessão administrativa e gera uma assinatura temporária no servidor; o arquivo
-(JPG, PNG ou WebP de até 5 MB) segue diretamente do navegador ao Cloudinary,
-sem atravessar o limite de tamanho das funções da Vercel. O login administrativo
-permanece independente da configuração do Google OAuth.
+notificações internas e Google OAuth 2.0. Depois de salvar o Client ID e o
+Client Secret, a tela indica que o OAuth está configurado; as credenciais
+salvas no painel podem ser removidas por lá. O login administrativo permanece
+independente da configuração do Google OAuth.
+
+As credenciais do Cloudinary ficam na aba exclusiva
+**Configurações > Cloudinary**. Para permitir o envio
+de imagens de eventos do dispositivo, informe Cloud name, API Key e API Secret.
+O API Secret é criptografado no banco com uma chave derivada de `JWT_SECRET` e
+nunca é devolvido ao navegador. Também é possível configurar
+`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET` no
+ambiente como fallback. O endpoint de upload exige sessão administrativa e
+gera uma assinatura temporária no servidor; o arquivo (JPG, PNG ou WebP de até
+5 MB) segue diretamente do navegador ao Cloudinary, sem atravessar o limite de
+tamanho das funções da Vercel.
+
+No formulário de eventos, o local pode ser informado manualmente ou buscado
+nas sugestões do Google Maps. Para ativar a busca, habilite **Places API
+(New)** no Google Cloud e configure `GOOGLE_MAPS_API_KEY` no ambiente do
+servidor (incluindo os ambientes necessários na Vercel). Restrinja a chave à
+Places API e mantenha-a fora do código e do navegador. A chave não é necessária
+para preencher a localização manualmente.
 
 ### Deploy na Vercel
 
@@ -86,6 +98,7 @@ Environment Variables** antes do primeiro deploy:
   (com pelo menos 32 bytes aleatórios).
 - Google OAuth: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` e
   `PUBLIC_APP_URL` (URL HTTPS de produção cadastrada também no Google Cloud).
+- Busca de locais: `GOOGLE_MAPS_API_KEY` (opcional, Places API (New)).
 - Cloudinary: configure no painel administrativo ou use
   `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET`.
 
