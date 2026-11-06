@@ -9,8 +9,6 @@ function getMongoUri(): string {
   return uri;
 }
 
-const MONGODB_URI = getMongoUri();
-
 interface MongooseCache {
   conn: typeof mongoose | null;
   promise: Promise<typeof mongoose> | null;
@@ -33,7 +31,7 @@ async function dbConnect() {
   }
 
   if (!cached.promise) {
-    cached.promise = mongoose.connect(MONGODB_URI);
+    cached.promise = mongoose.connect(getMongoUri());
   }
 
   try {

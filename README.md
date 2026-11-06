@@ -22,9 +22,12 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 Configure no `.env.local` as variáveis `MONGODB_URI`, `ADMIN_USERNAME`,
 `ADMIN_PASSWORD` e `JWT_SECRET`. O segredo JWT deve ter pelo menos 32 bytes;
 gere um valor aleatório e mantenha-o fora do controle de versão. Acesse
-`/admin/login` para entrar. A sessão administrativa usa um cookie HttpOnly com
-validade de oito horas. O usuário e a senha do painel são definidos pelo
-responsável pela implantação, não por um cadastro público.
+`/login` para entrar. Se já estiver autenticado, essa rota redireciona para
+`/dashboard`; o dashboard também exige sessão válida no servidor. A autenticação
+usa `/api/auth`, e a listagem protegida do painel usa `/api/dashboard/events`.
+A sessão administrativa usa um cookie HttpOnly com validade de oito horas. O
+usuário e a senha do painel são definidos pelo responsável pela implantação,
+não por um cadastro público.
 
 No painel é possível criar, editar e excluir eventos, copiar o link de convite e
 consultar as respostas. O convite fica disponível em `/convite/[id]`; convidados

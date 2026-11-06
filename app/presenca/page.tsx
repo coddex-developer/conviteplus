@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
+import { formatDateTime, formatEventDate } from "@/lib/date-format";
 
 type RSVPStatus = "confirmed" | "maybe" | "declined";
 type LinkedRSVP = {
@@ -205,7 +206,7 @@ export default function MyAttendancePage() {
                       <div>
                         <h2 className="font-heading text-lg font-semibold">{item.event.eventName}</h2>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          {item.event.dateOfEvent} · {item.event.timeOfEvent} · {item.event.city}, {item.event.state}
+                          {formatEventDate(item.event.dateOfEvent)} · {item.event.timeOfEvent} · {item.event.city}, {item.event.state}
                         </p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           Resposta de {item.name}
@@ -238,7 +239,7 @@ export default function MyAttendancePage() {
                         {closed
                           ? "Prazo de confirmação encerrado"
                           : item.event.rsvpDeadline
-                            ? `Até ${new Date(item.event.rsvpDeadline).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`
+                            ? `Até ${formatDateTime(item.event.rsvpDeadline)}`
                             : "Sem prazo de encerramento"}
                       </span>
                     </div>

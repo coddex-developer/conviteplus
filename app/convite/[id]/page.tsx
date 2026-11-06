@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Suspense } from "react";
+import { formatDateTime, formatEventDate } from "@/lib/date-format";
 
 type PublicEvent = {
   _id: string;
@@ -48,6 +49,7 @@ function InvitationContent() {
   const [phone, setPhone] = useState("");
   const [status, setStatus] = useState<RSVPStatus>("confirmed");
   const [companionCount, setCompanionCount] = useState(0);
+  const [willBringCompanion, setWillBringCompanion] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -109,7 +111,9 @@ function InvitationContent() {
           phone,
           status,
           companionCount:
-            event.allowCompanions && status === "confirmed"
+            event.allowCompanions &&
+            status === "confirmed" &&
+            willBringCompanion
               ? companionCount
               : 0,
         }),
@@ -178,15 +182,15 @@ function InvitationContent() {
               style={{ backgroundImage: `url("${event.image}")` }}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/5" />
+            <span className="absolute top-5 left-5 rounded-full border border-white/30 bg-black/25 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur-md">
+              Você está convidado
+            </span>
             <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-9">
-              <span className="rounded-full border border-white/30 bg-black/20 px-3 py-1 text-xs font-medium backdrop-blur">
-                Você está convidado
-              </span>
               <h1 className="mt-4 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
                 {event.eventName}
               </h1>
               <p className="mt-3 text-sm text-white/85">
-                {event.dateOfEvent} · {event.timeOfEvent}
+                {formatEventDate(event.dateOfEvent)} · {event.timeOfEvent}
               </p>
               <p className="mt-1 text-sm text-white/85">
                 {event.addressOfEvent} · {event.city}, {event.state}
@@ -222,12 +226,7 @@ function InvitationContent() {
                   As confirmações deste evento foram encerradas.
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  O prazo terminou em{" "}
-                  {new Date(event.rsvpDeadline!).toLocaleString("pt-BR", {
-                    dateStyle: "long",
-                    timeStyle: "short",
-                  })}
-                  .
+                  O prazo terminou em {formatDateTime(event.rsvpDeadline!)}.
                 </p>
               </div>
             ) : (
@@ -295,19 +294,109 @@ function InvitationContent() {
                   </fieldset>
 
                   {event.allowCompanions && status === "confirmed" && (
-                    <label className="block space-y-2 text-sm font-medium">
-                      Quantas pessoas vão com você?
-                      <input
-                        className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-                        min={0}
-                        onChange={(e) => setCompanionCount(Number(e.target.value))}
-                        type="number"
-                        value={companionCount}
-                      />
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        Informe somente a quantidade de acompanhantes, sem incluir você.
+                    <fieldset className="space-y-3">
+                      <legend className="text-sm font-medium">
+                        Vai levar acompanhante?
+                      </legend>
+                      <div className="grid grid-cols-2 gap-3">
+                        <label
+                          className={`cursor-pointer rounded-xl border p-3 text-left transition focus-within:ring-2 focus-within:ring-primary/20 ${
+                            willBringCompanion
+                              ? "border-primary bg-primary/5 ring-2 ring-primary/10"
+                              : "border-border hover:border-primary/30"
+                          }`}
+                        >
+                          <input
+                            checked={willBringCompanion}
+                            className="sr-only"
+                            name="companion"
+                            onChange={() => {
+                              setWillBringCompanion(true);
+                              setCompanionCount((count) => Math.max(1, count));
+                            }}
+                            type="radio"
+                          />
+                          <span className="block text-sm font-semibold">Vou levar</span>
+                          <span className="mt-1 block text-xs text-muted-foreground">
+                            Vou com acompanhante
+                          </span>
+                        </label>
+                        <label
+                          className={`cursor-pointer rounded-xl border p-3 text-left transition focus-within:ring-2 focus-within:ring-primary/20 ${
+                            !willBringCompanion
+                              ? "border-primary bg-primary/5 ring-2 ring-primary/10"
+                              : "border-border hover:border-primary/30"
+                          }`}
+                        >
+                          <input
+                            checked={!willBringCompanion}
+                            className="sr-only"
+                            name="companion"
+                            onChange={() => {
+                              setWillBringCompanion(false);
+                              setCompanionCount(0);
+                            }}
+                            type="radio"
+                          />
+                          <span className="block text-sm font-semibold">Não vou levar</span>
+                          <span className="mt-1 block text-xs text-muted-foreground">
+                            Vou sem acompanhante
+                          </span>
+                        </label>
+                      </div>
+
+                      {willBringCompanion && (
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 p-3">
+                          <div>
+                            <p className="text-sm font-medium">Quantas pessoas vão com você?</p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              Não inclua você na contagem.
+                            </p>
+                          </div>
+                          <div aria-label="Quantidade de acompanhantes" className="flex items-center gap-3">
+                            <button
+                              aria-label="Diminuir acompanhantes"
+                              className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-xl font-medium transition hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-40"
+                              disabled={companionCount <= 1}
+                              onClick={() => setCompanionCount((count) => Math.max(1, count - 1))}
+                              type="button"
+                            >
+                              −
+                            </button>
+                            <output aria-live="polite" className="min-w-5 text-center text-base font-semibold">
+                              {companionCount}
+                            </output>
+                            <button
+                              aria-label="Adicionar acompanhante"
+                              className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-xl font-medium transition hover:border-primary/40"
+                              onClick={() => setCompanionCount((count) => count + 1)}
+                              disabled={companionCount >= Number.MAX_SAFE_INTEGER}
+                              type="button"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </fieldset>
+                  )}
+
+                  {event.rsvpDeadline && (
+                    <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-primary">
+                      <span aria-hidden="true" className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold">
+                        !
                       </span>
-                    </label>
+                      <div>
+                        <p className="text-sm font-semibold">Prazo para responder</p>
+                        <p className="mt-1 text-sm leading-5 text-foreground">
+                          Responda até{" "}
+                          <time dateTime={event.rsvpDeadline}>
+                            {formatDateTime(event.rsvpDeadline)}
+                          </time>
+                          .
+                        </p>
+                      </div>
+                    </div>
                   )}
 
                   {error && (
@@ -325,16 +414,6 @@ function InvitationContent() {
                   </button>
                 </form>
 
-                {event.rsvpDeadline && (
-                  <p className="mt-4 text-center text-xs text-muted-foreground">
-                    Responda até{" "}
-                    {new Date(event.rsvpDeadline).toLocaleString("pt-BR", {
-                      dateStyle: "short",
-                      timeStyle: "short",
-                    })}
-                    .
-                  </p>
-                )}
               </>
             )}
           </section>

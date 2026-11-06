@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
 const SESSION_COOKIE = "conviteplus_admin_session";
@@ -117,6 +118,18 @@ function isAdminSessionTokenValid(token: string) {
     expectedSignature.length === actualSignature.length &&
     timingSafeEqual(expectedSignature, actualSignature)
   );
+}
+
+export async function hasValidAdminSession() {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return false;
+
+  try {
+    return isAdminSessionTokenValid(token);
+  } catch (error) {
+    if (error instanceof AdminAuthConfigurationError) return false;
+    throw error;
+  }
 }
 
 export function adminAuthorizationError(request: NextRequest) {

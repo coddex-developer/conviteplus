@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { formatEventDate } from "@/lib/date-format";
 import {
   Card,
   CardContent,
@@ -282,7 +283,7 @@ export default function Home() {
                           </span>
                         </div>
                         <p className="truncate text-sm font-medium text-foreground">
-                          {event.dateOfEvent}
+                          {formatEventDate(event.dateOfEvent)}
                         </p>
                       </div>
                       <div className="rounded-xl bg-muted/70 p-3">

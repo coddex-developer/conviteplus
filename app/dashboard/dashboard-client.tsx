@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { formatDateTime, formatEventDate } from "@/lib/date-format";
 
 type RSVPStatus = "confirmed" | "maybe" | "declined";
 type RSVP = {
@@ -61,7 +62,7 @@ function statusStyle(status: RSVPStatus) {
   return "bg-muted text-muted-foreground";
 }
 
-export default function AdminDashboardPage() {
+export default function DashboardClient() {
   const router = useRouter();
   const [events, setEvents] = useState<AdminEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,9 +76,9 @@ export default function AdminDashboardPage() {
   const [copiedId, setCopiedId] = useState("");
 
   const loadEvents = useCallback(async () => {
-    const response = await fetch("/api/admin/events", { cache: "no-store" });
+    const response = await fetch("/api/dashboard/events", { cache: "no-store" });
     if (response.status === 401) {
-      router.replace("/admin/login");
+      router.replace("/login");
       return;
     }
     const data = (await response.json()) as AdminEvent[] | { message?: string };
@@ -230,8 +231,8 @@ export default function AdminDashboardPage() {
   }
 
   async function logout() {
-    await fetch("/api/admin", { method: "DELETE" });
-    router.replace("/admin/login");
+    await fetch("/api/auth", { method: "DELETE" });
+    router.replace("/login");
   }
 
   function updateForm<K extends keyof EventForm>(key: K, value: EventForm[K]) {
@@ -513,7 +514,7 @@ export default function AdminDashboardPage() {
                               {event.eventName}
                             </h3>
                             <p className="mt-1 text-sm text-muted-foreground">
-                              {event.dateOfEvent} · {event.timeOfEvent} · {event.city}, {event.state}
+                              {formatEventDate(event.dateOfEvent)} · {event.timeOfEvent} · {event.city}, {event.state}
                             </p>
                             <p className="mt-1 truncate text-sm text-muted-foreground">{event.addressOfEvent}</p>
                           </div>
@@ -561,10 +562,7 @@ export default function AdminDashboardPage() {
                             <p className="text-xs text-muted-foreground">Prazo</p>
                             <p className="mt-1 truncate text-sm font-semibold">
                               {event.rsvpDeadline
-                                ? new Date(event.rsvpDeadline).toLocaleString("pt-BR", {
-                                    dateStyle: "short",
-                                    timeStyle: "short",
-                                  })
+                                ? formatDateTime(event.rsvpDeadline)
                                 : "Sem prazo"}
                             </p>
                           </div>
