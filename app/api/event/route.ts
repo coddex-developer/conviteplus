@@ -14,6 +14,8 @@ export const EventSchema = z.object({
   city: z.string().trim().min(1),
   state: z.string().trim().min(1),
   allowCompanions: z.boolean().default(false),
+  allowRsvpChanges: z.boolean().default(true),
+  allowOpenList: z.boolean().default(true),
   rsvpDeadline: z.iso.datetime().nullable().optional(),
 });
 
@@ -40,6 +42,8 @@ export async function GET() {
     return NextResponse.json(
       events.map(({ guests, ...event }) => ({
         ...event,
+        allowRsvpChanges: event.allowRsvpChanges !== false,
+        allowOpenList: event.allowOpenList !== false,
         confirmedPeople:
           (guests?.length ?? 0) +
           (confirmedPeopleByEvent.get(String(event._id)) ?? 0),

@@ -62,22 +62,64 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   }
 
   try {
-    const { event, error } = await findOpenEvent(eventId);
-    if (error) return error;
+    await dbConnect();
+    const event = await EventDB.findById(eventId);
+    if (!event) {
+      return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
+    }
+    if (event.rsvpDeadline && event.rsvpDeadline.getTime() <= Date.now()) {
+      return NextResponse.json({ message: "O prazo de confirmação foi encerrado" }, { status: 410 });
+    }
     const companionCount =
       event.allowCompanions && result.data.status === "confirmed"
       ? result.data.companionCount
       : 0;
-    const response = await RSVPDB.create({
+    const existing = await RSVPDB.findOne({
       eventId: event._id,
-      name: result.data.name,
       phone: result.data.phone,
-      status: result.data.status,
-      companionCount,
     });
+
+    if (existing && existing.status !== "pending") {
+      return NextResponse.json(
+        { message: "Este telefone já respondeu ao evento. Use a página de presença para alterar a resposta." },
+        { status: 409 },
+      );
+    }
+
+    if (!existing && event.allowOpenList === false) {
+      return NextResponse.json(
+        { message: "Este evento não está recebendo novas confirmações" },
+        { status: 403 },
+      );
+    }
+
+    const response = existing
+      ? await RSVPDB.findByIdAndUpdate(
+          existing._id,
+          {
+            name: result.data.name,
+            status: result.data.status,
+            companionCount,
+          },
+          { new: true, runValidators: true },
+        )
+      : await RSVPDB.create({
+          eventId: event._id,
+          name: result.data.name,
+          phone: result.data.phone,
+          status: result.data.status,
+          companionCount,
+        });
+    if (!response) {
+      return NextResponse.json(
+        { message: "Não foi possível registrar sua resposta" },
+        { status: 500 },
+      );
+    }
+
     return NextResponse.json(
       { message: "Resposta registrada", responseId: String(response._id) },
-      { status: 201 },
+      { status: existing ? 200 : 201 },
     );
   } catch (error) {
     if (
@@ -123,6 +165,17 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   try {
     const { event, error } = await findOpenEvent(eventId);
     if (error) return error;
+    const phone = normalizePhone(result.data.phone);
+    const existing = await RSVPDB.findOne({
+      eventId: event._id,
+      phone,
+    }).select("status");
+    if (event.allowRsvpChanges === false && existing?.status !== "pending") {
+      return NextResponse.json(
+        { message: "As alterações de confirmação estão desativadas para este evento" },
+        { status: 403 },
+      );
+    }
 
     const update: { status: string; companionCount?: number } = {
       status: result.data.status,
@@ -139,7 +192,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     const response = await RSVPDB.findOneAndUpdate(
       {
         eventId: event._id,
-        phone: normalizePhone(result.data.phone),
+        phone,
       },
       update,
       { new: true, runValidators: true },

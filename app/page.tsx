@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatEventDate } from "@/lib/date-format";
+import { toast } from "sonner";
 import {
   Card,
   CardContent,
@@ -141,10 +142,15 @@ export default function Home() {
         const data: EventProps[] = await response.json();
         setEvents(data);
       } catch (error) {
-        setError(
+        const message =
           error instanceof Error
             ? error.message
-            : "Erro desconhecido ao carregar os eventos.",
+            : "Erro desconhecido ao carregar os eventos.";
+        toast.error("Não foi possível carregar os eventos", {
+          description: message,
+        });
+        setError(
+          message,
         );
       } finally {
         setLoading(false);

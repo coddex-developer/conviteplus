@@ -1,0 +1,87 @@
+import { adminAuthorizationError } from "@/lib/admin-auth";
+import dbConnect from "@/lib/mongodb";
+import { PhoneSchema } from "@/lib/phone";
+import EventDB from "@/models/EventDB";
+import RSVPDB from "@/models/RSVPDB";
+import mongoose from "mongoose";
+import { NextRequest, NextResponse } from "next/server";
+import * as z from "zod";
+
+type RouteContext = { params: Promise<{ id: string }> };
+
+const ManualGuestSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  phone: PhoneSchema,
+});
+
+export async function POST(request: NextRequest, { params }: RouteContext) {
+  const authorizationError = adminAuthorizationError(request);
+  if (authorizationError) return authorizationError;
+
+  const { id } = await params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return NextResponse.json({ message: "ID do evento inválido" }, { status: 400 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ message: "Corpo JSON inválido" }, { status: 400 });
+  }
+
+  const result = ManualGuestSchema.safeParse(body);
+  if (!result.success) {
+    return NextResponse.json(
+      { message: "Informe nome e telefone válido", issues: result.error.issues },
+      { status: 400 },
+    );
+  }
+
+  try {
+    await dbConnect();
+    const event = await EventDB.findById(id).select("_id");
+    if (!event) {
+      return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
+    }
+
+    const guest = await RSVPDB.create({
+      eventId: event._id,
+      name: result.data.name,
+      phone: result.data.phone,
+      status: "pending",
+      companionCount: 0,
+    });
+
+    return NextResponse.json(
+      {
+        guest: {
+          _id: String(guest._id),
+          name: guest.name,
+          phone: guest.phone,
+          status: guest.status,
+          companionCount: guest.companionCount,
+        },
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === 11000
+    ) {
+      return NextResponse.json(
+        { message: "Já existe um convidado com esse telefone neste evento" },
+        { status: 409 },
+      );
+    }
+
+    console.error("Erro ao adicionar convidado manualmente:", error);
+    return NextResponse.json(
+      { message: "Não foi possível adicionar o convidado" },
+      { status: 500 },
+    );
+  }
+}

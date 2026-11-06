@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
+import { toast } from "sonner";
 
-type RSVPStatus = "confirmed" | "maybe" | "declined";
+type RSVPStatus = "pending" | "confirmed" | "maybe" | "declined";
 type LinkedRSVP = {
   _id: string;
   eventId: string;
@@ -18,11 +19,14 @@ type LinkedRSVP = {
     city: string;
     state: string;
     allowCompanions: boolean;
+    allowRsvpChanges: boolean;
+    allowOpenList: boolean;
     rsvpDeadline?: string | null;
   };
 };
 
 const statusLabels: Record<RSVPStatus, string> = {
+  pending: "Pendente",
   confirmed: "Vou",
   maybe: "Talvez",
   declined: "Não vou",
@@ -36,14 +40,10 @@ export default function MyAttendancePage() {
   const [now, setNow] = useState(0);
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [savingId, setSavingId] = useState("");
 
   async function findResponses(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
-    setNotice("");
     setLoading(true);
     try {
       const response = await fetch("/api/rsvp/lookup", {
@@ -52,22 +52,24 @@ export default function MyAttendancePage() {
         body: JSON.stringify({ phone }),
       });
       const data = (await response.json()) as LinkedRSVP[] | { message?: string };
-      if (!response.ok) {
+      if (!response.ok || !Array.isArray(data)) {
         throw new Error(
           !Array.isArray(data) && data.message
             ? data.message
             : "Não foi possível buscar suas respostas.",
         );
       }
-      setResponses(data as LinkedRSVP[]);
+      setResponses(data);
       setNow(Date.now());
       setSearched(true);
+      toast.success("Busca concluída", {
+        description: `${data.length} ${data.length === 1 ? "resposta encontrada" : "respostas encontradas"}.`,
+      });
     } catch (searchError) {
-      setError(
-        searchError instanceof Error
-          ? searchError.message
-          : "Não foi possível buscar suas respostas.",
-      );
+      toast.error("Não foi possível buscar suas respostas", {
+        description:
+          searchError instanceof Error ? searchError.message : "Tente novamente.",
+      });
     } finally {
       setLoading(false);
     }
@@ -79,8 +81,6 @@ export default function MyAttendancePage() {
   }, []);
 
   async function updateResponse(responseItem: LinkedRSVP, status: RSVPStatus) {
-    setError("");
-    setNotice("");
     setSavingId(responseItem._id);
     try {
       const response = await fetch(`/api/rsvp/${responseItem.eventId}`, {
@@ -110,13 +110,12 @@ export default function MyAttendancePage() {
               : item,
         ),
       );
-      setNotice("Sua resposta foi atualizada.");
+      toast.success("Resposta atualizada");
     } catch (updateError) {
-      setError(
-        updateError instanceof Error
-          ? updateError.message
-          : "Não foi possível atualizar sua resposta.",
-      );
+      toast.error("Não foi possível atualizar sua resposta", {
+        description:
+          updateError instanceof Error ? updateError.message : "Tente novamente.",
+      });
     } finally {
       setSavingId("");
     }
@@ -170,17 +169,6 @@ export default function MyAttendancePage() {
             </button>
           </form>
 
-          {error && (
-            <p className="mt-4 rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-700" role="status">
-              {notice}
-            </p>
-          )}
-
           {searched && responses.length === 0 && (
             <div className="mt-7 rounded-2xl border border-dashed border-border px-5 py-10 text-center">
               <h2 className="font-heading text-lg font-semibold">Nenhuma resposta encontrada</h2>
@@ -197,6 +185,8 @@ export default function MyAttendancePage() {
                   now > 0 &&
                   !!item.event.rsvpDeadline &&
                   new Date(item.event.rsvpDeadline).getTime() <= now;
+                const changesDisabled =
+                  !item.event.allowRsvpChanges && item.status !== "pending";
                 return (
                   <article
                     className="rounded-2xl border border-border/70 bg-background/70 p-4 sm:p-5"
@@ -224,12 +214,15 @@ export default function MyAttendancePage() {
                         Alterar resposta
                         <select
                           className="h-10 rounded-xl border border-input bg-card px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-                          disabled={closed || savingId === item._id}
+                          disabled={closed || changesDisabled || savingId === item._id}
                           onChange={(event) =>
                             updateResponse(item, event.target.value as RSVPStatus)
                           }
                           value={item.status}
                         >
+                          {item.status === "pending" && (
+                            <option value="pending">Pendente</option>
+                          )}
                           <option value="confirmed">Vou</option>
                           <option value="maybe">Talvez</option>
                           <option value="declined">Não vou</option>
@@ -238,6 +231,8 @@ export default function MyAttendancePage() {
                       <span className="text-xs text-muted-foreground">
                         {closed
                           ? "Prazo de confirmação encerrado"
+                          : changesDisabled
+                            ? "O organizador desativou alterações"
                           : item.event.rsvpDeadline
                             ? `Até ${formatDateTime(item.event.rsvpDeadline)}`
                             : "Sem prazo de encerramento"}

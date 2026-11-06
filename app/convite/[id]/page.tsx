@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Suspense } from "react";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
+import { toast } from "sonner";
 
 type PublicEvent = {
   _id: string;
@@ -16,6 +17,8 @@ type PublicEvent = {
   city: string;
   state: string;
   allowCompanions: boolean;
+  allowOpenList: boolean;
+  allowRsvpChanges: boolean;
   rsvpDeadline?: string | null;
 };
 type RSVPStatus = "confirmed" | "maybe" | "declined";
@@ -50,7 +53,6 @@ function InvitationContent() {
   const [status, setStatus] = useState<RSVPStatus>("confirmed");
   const [companionCount, setCompanionCount] = useState(0);
   const [willBringCompanion, setWillBringCompanion] = useState(false);
-  const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notFound, setNotFound] = useState(false);
@@ -74,11 +76,10 @@ function InvitationContent() {
         setEvent(data as PublicEvent);
         setNow(Date.now());
       } catch (loadError) {
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "Não foi possível carregar o convite.",
-        );
+        toast.error("Não foi possível carregar o convite", {
+          description:
+            loadError instanceof Error ? loadError.message : "Tente novamente.",
+        });
       } finally {
         setLoading(false);
       }
@@ -99,7 +100,6 @@ function InvitationContent() {
   async function submitResponse(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     if (!event) return;
-    setError("");
     setSaving(true);
 
     try {
@@ -123,12 +123,14 @@ function InvitationContent() {
         throw new Error(data.message ?? "Não foi possível enviar sua resposta.");
       }
       setSuccess(true);
+      toast.success("Resposta registrada", {
+        description: "Sua presença foi atualizada com sucesso.",
+      });
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Não foi possível enviar sua resposta.",
-      );
+      toast.error("Não foi possível enviar sua resposta", {
+        description:
+          submitError instanceof Error ? submitError.message : "Tente novamente.",
+      });
     } finally {
       setSaving(false);
     }
@@ -240,6 +242,13 @@ function InvitationContent() {
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   Informe seus dados para o organizador preparar tudo com carinho.
                 </p>
+                {!event.allowOpenList && (
+                  <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm leading-5 text-amber-900">
+                    A lista está fechada para novos convidados. Se o organizador
+                    já adicionou você, use o nome e telefone cadastrados para
+                    confirmar.
+                  </p>
+                )}
 
                 <form className="mt-6 space-y-5" onSubmit={submitResponse}>
                   <label className="block space-y-2 text-sm font-medium">
@@ -397,12 +406,6 @@ function InvitationContent() {
                         </p>
                       </div>
                     </div>
-                  )}
-
-                  {error && (
-                    <p className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
-                      {error}
-                    </p>
                   )}
 
                   <button

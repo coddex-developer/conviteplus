@@ -47,6 +47,16 @@ const EventDBModelSchema = new mongoose.Schema(
       default: false,
     },
 
+    allowRsvpChanges: {
+      type: Boolean,
+      default: true,
+    },
+
+    allowOpenList: {
+      type: Boolean,
+      default: true,
+    },
+
     rsvpDeadline: {
       type: Date,
       default: null,

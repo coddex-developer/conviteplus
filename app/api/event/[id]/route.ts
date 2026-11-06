@@ -41,6 +41,8 @@ export async function GET(
         const { guests, ...publicEvent } = event;
         return NextResponse.json({
             ...publicEvent,
+            allowRsvpChanges: publicEvent.allowRsvpChanges !== false,
+            allowOpenList: publicEvent.allowOpenList !== false,
             confirmedPeople:
                 (guests?.length ?? 0) + (confirmedResponses[0]?.people ?? 0),
         });
