@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
+import { toast } from "sonner";
 
 type PublicEvent = {
   _id: string;
@@ -16,6 +17,8 @@ type PublicEvent = {
   city: string;
   state: string;
   allowCompanions: boolean;
+  allowOpenList: boolean;
+  allowRsvpChanges: boolean;
   rsvpDeadline?: string | null;
 };
 type RSVPStatus = "confirmed" | "maybe" | "declined";
@@ -42,6 +45,8 @@ export default function InvitationPage() {
 
 function InvitationContent() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const invitationToken = useSearchParams().get("token") ?? "";
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(0);
@@ -50,7 +55,6 @@ function InvitationContent() {
   const [status, setStatus] = useState<RSVPStatus>("confirmed");
   const [companionCount, setCompanionCount] = useState(0);
   const [willBringCompanion, setWillBringCompanion] = useState(false);
-  const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notFound, setNotFound] = useState(false);
@@ -74,11 +78,10 @@ function InvitationContent() {
         setEvent(data as PublicEvent);
         setNow(Date.now());
       } catch (loadError) {
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "Não foi possível carregar o convite.",
-        );
+        toast.error("Não foi possível carregar o convite", {
+          description:
+            loadError instanceof Error ? loadError.message : "Tente novamente.",
+        });
       } finally {
         setLoading(false);
       }
@@ -99,7 +102,6 @@ function InvitationContent() {
   async function submitResponse(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     if (!event) return;
-    setError("");
     setSaving(true);
 
     try {
@@ -116,6 +118,7 @@ function InvitationContent() {
             willBringCompanion
               ? companionCount
               : 0,
+          invitationToken,
         }),
       });
       const data = (await response.json()) as { message?: string };
@@ -123,12 +126,15 @@ function InvitationContent() {
         throw new Error(data.message ?? "Não foi possível enviar sua resposta.");
       }
       setSuccess(true);
+      toast.success("Resposta registrada", {
+        description: "Abrindo sua área para acompanhar os eventos.",
+      });
+      router.replace("/guest/dashboard");
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Não foi possível enviar sua resposta.",
-      );
+      toast.error("Não foi possível enviar sua resposta", {
+        description:
+          submitError instanceof Error ? submitError.message : "Tente novamente.",
+      });
     } finally {
       setSaving(false);
     }
@@ -217,6 +223,11 @@ function InvitationContent() {
                   Acessar minhas presenças
                 </Link>
               </div>
+            ) : !invitationToken ? (
+              <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm leading-6 text-amber-950">
+                Este convite não tem um link válido. Peça ao organizador para
+                compartilhar novamente o link atualizado.
+              </div>
             ) : closed ? (
               <div className="flex h-full flex-col justify-center py-6">
                 <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
@@ -240,6 +251,12 @@ function InvitationContent() {
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   Informe seus dados para o organizador preparar tudo com carinho.
                 </p>
+                {!event.allowOpenList && (
+                  <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm leading-5 text-amber-900">
+                    A lista pública está fechada. Este convite direto continua
+                    válido para você responder ao evento.
+                  </p>
+                )}
 
                 <form className="mt-6 space-y-5" onSubmit={submitResponse}>
                   <label className="block space-y-2 text-sm font-medium">
@@ -397,12 +414,6 @@ function InvitationContent() {
                         </p>
                       </div>
                     </div>
-                  )}
-
-                  {error && (
-                    <p className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
-                      {error}
-                    </p>
                   )}
 
                   <button

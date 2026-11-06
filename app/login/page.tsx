@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
 
@@ -30,11 +30,12 @@ export default function LoginPage() {
         })
         .catch((sessionError: unknown) => {
           if (!active) return;
-          setError(
-            sessionError instanceof Error
-              ? sessionError.message
-              : "Não foi possível verificar sua sessão.",
-          );
+          toast.error("Não foi possível verificar sua sessão", {
+            description:
+              sessionError instanceof Error
+                ? sessionError.message
+                : "Tente novamente.",
+          });
           setCheckingSession(false);
         });
     }, 0);
@@ -47,7 +48,6 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
     setLoading(true);
 
     try {
@@ -58,12 +58,17 @@ export default function LoginPage() {
       });
       const data = (await response.json()) as { message?: string };
       if (!response.ok) {
-        setError(data.message ?? "Não foi possível entrar.");
+        toast.error("Não foi possível entrar", {
+          description: data.message ?? "Confira suas credenciais e tente novamente.",
+        });
         return;
       }
       router.replace("/dashboard");
-    } catch {
-      setError("Não foi possível conectar. Tente novamente.");
+    } catch (error) {
+      toast.error("Não foi possível conectar", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
     } finally {
       setLoading(false);
     }
@@ -149,16 +154,6 @@ export default function LoginPage() {
                       value={password}
                     />
                   </div>
-
-                  {error && (
-                    <p
-                      aria-live="polite"
-                      className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-                      role="alert"
-                    >
-                      {error}
-                    </p>
-                  )}
 
                   <button
                     className="flex h-12 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"

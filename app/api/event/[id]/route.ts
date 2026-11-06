@@ -41,6 +41,11 @@ export async function GET(
         const { guests, ...publicEvent } = event;
         return NextResponse.json({
             ...publicEvent,
+            allowRsvpChanges: publicEvent.allowRsvpChanges !== false,
+            allowOpenList: publicEvent.allowOpenList !== false,
+            deadlinePassed:
+                !!publicEvent.rsvpDeadline &&
+                publicEvent.rsvpDeadline.getTime() <= Date.now(),
             confirmedPeople:
                 (guests?.length ?? 0) + (confirmedResponses[0]?.people ?? 0),
         });

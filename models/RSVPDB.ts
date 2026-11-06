@@ -20,7 +20,7 @@ const RSVPDBModelSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["confirmed", "maybe", "declined"],
+      enum: ["pending", "confirmed", "maybe", "declined"],
       required: true,
     },
     companionCount: {

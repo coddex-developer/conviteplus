@@ -1,6 +1,9 @@
 import dbConnect from "@/lib/mongodb";
+import { getGuestSessionPhone, guestAuthorizationError, createGuestSessionToken, setGuestSessionCookie } from "@/lib/guest-auth";
 import { normalizePhone, PhoneSchema } from "@/lib/phone";
+import { isValidInvitationToken } from "@/lib/invitation-token";
 import EventDB from "@/models/EventDB";
+import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
@@ -19,9 +22,9 @@ const CreateRSVPSchema = z.object({
   phone: PhoneSchema,
   status: RSVPStatusSchema,
   companionCount: CompanionCountSchema.default(0),
+  invitationToken: z.string().optional(),
 });
 const UpdateRSVPSchema = z.object({
-  phone: PhoneSchema,
   status: RSVPStatusSchema,
   companionCount: CompanionCountSchema.optional(),
 });
@@ -62,23 +65,76 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   }
 
   try {
-    const { event, error } = await findOpenEvent(eventId);
-    if (error) return error;
+    await dbConnect();
+    const event = await EventDB.findById(eventId);
+    if (!event) {
+      return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
+    }
+    if (!isValidInvitationToken(eventId, result.data.invitationToken)) {
+      return NextResponse.json(
+        { message: "Use o link de convite enviado pelo organizador" },
+        { status: 403 },
+      );
+    }
+    if (event.rsvpDeadline && event.rsvpDeadline.getTime() <= Date.now()) {
+      return NextResponse.json({ message: "O prazo de confirmação foi encerrado" }, { status: 410 });
+    }
+    const guestToken = createGuestSessionToken(result.data.phone);
+    await GuestAccountDB.findOneAndUpdate(
+      { phone: result.data.phone },
+      { $set: { name: result.data.name } },
+      { upsert: true, runValidators: true },
+    );
     const companionCount =
       event.allowCompanions && result.data.status === "confirmed"
       ? result.data.companionCount
       : 0;
-    const response = await RSVPDB.create({
+    const existing = await RSVPDB.findOne({
       eventId: event._id,
-      name: result.data.name,
       phone: result.data.phone,
-      status: result.data.status,
-      companionCount,
     });
-    return NextResponse.json(
+
+    if (
+      existing &&
+      existing.status !== "pending" &&
+      event.allowRsvpChanges === false
+    ) {
+      return NextResponse.json(
+        { message: "As alterações de confirmação estão desativadas para este evento" },
+        { status: 403 },
+      );
+    }
+
+    const response = existing
+      ? await RSVPDB.findByIdAndUpdate(
+          existing._id,
+          {
+            name: result.data.name,
+            status: result.data.status,
+            companionCount,
+          },
+          { new: true, runValidators: true },
+        )
+      : await RSVPDB.create({
+          eventId: event._id,
+          name: result.data.name,
+          phone: result.data.phone,
+          status: result.data.status,
+          companionCount,
+        });
+    if (!response) {
+      return NextResponse.json(
+        { message: "Não foi possível registrar sua resposta" },
+        { status: 500 },
+      );
+    }
+
+    const responseJson = NextResponse.json(
       { message: "Resposta registrada", responseId: String(response._id) },
-      { status: 201 },
+      { status: existing ? 200 : 201 },
     );
+    setGuestSessionCookie(responseJson, guestToken);
+    return responseJson;
   } catch (error) {
     if (
       typeof error === "object" &&
@@ -100,7 +156,13 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 }
 
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
+  const authorizationError = guestAuthorizationError(request);
+  if (authorizationError) return authorizationError;
   const { eventId } = await params;
+  const phoneFromSession = getGuestSessionPhone(request);
+  if (!phoneFromSession) {
+    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
+  }
   if (!mongoose.Types.ObjectId.isValid(eventId)) {
     return NextResponse.json({ message: "Evento inválido" }, { status: 400 });
   }
@@ -123,6 +185,17 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   try {
     const { event, error } = await findOpenEvent(eventId);
     if (error) return error;
+    const phone = normalizePhone(phoneFromSession);
+    const existing = await RSVPDB.findOne({
+      eventId: event._id,
+      phone,
+    }).select("status");
+    if (event.allowRsvpChanges === false && existing?.status !== "pending") {
+      return NextResponse.json(
+        { message: "As alterações de confirmação estão desativadas para este evento" },
+        { status: 403 },
+      );
+    }
 
     const update: { status: string; companionCount?: number } = {
       status: result.data.status,
@@ -139,7 +212,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     const response = await RSVPDB.findOneAndUpdate(
       {
         eventId: event._id,
-        phone: normalizePhone(result.data.phone),
+        phone,
       },
       update,
       { new: true, runValidators: true },
