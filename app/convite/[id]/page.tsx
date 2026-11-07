@@ -6,8 +6,9 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { toast } from "sonner";
-import { CalendarDays, CircleCheck, CircleUserRound, MapPin } from "lucide-react";
+import { CalendarDays, CircleCheck, MapPin } from "lucide-react";
 import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
+import { PublicNavbar } from "@/components/public-navbar";
 
 type PublicEvent = {
   _id: string;
@@ -184,22 +185,7 @@ function InvitationContent() {
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background px-4 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto w-full max-w-5xl">
-        <header className="mb-6 flex items-center justify-between border-b border-border/70 pb-4">
-          <Link className="flex items-center gap-3" href="/">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground">
-              C+
-            </span>
-            <span className="font-heading text-lg font-semibold">
-              ConvitePlus
-            </span>
-          </Link>
-          <Link
-            className="text-sm flex gap-1 border border-muted-foreground p-1 rounded-md items-center font-medium text-muted-foreground hover:text-primary"
-            href="/presenca"
-          >
-            <CircleUserRound /> Login
-          </Link>
-        </header>
+        <PublicNavbar className="mb-6 border-b border-border/70 pb-4" />
 
         <div className="grid overflow-hidden rounded-[1.75rem] border border-border/70 bg-card shadow-xl shadow-primary/5 md:grid-cols-[1fr_0.9fr]">
           <div className="relative min-h-140 bg-muted md:min-h-full">

@@ -375,7 +375,7 @@ export function GuestList({
       )}
 
       <Dialog onOpenChange={closeModal} open={selectedGuest !== null}>
-        <DialogContent className="max-h-[min(90dvh,48rem)] overflow-y-auto sm:max-w-md">
+        <DialogContent className="max-h-[min(90dvh,48rem)] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
               Lista de convidados

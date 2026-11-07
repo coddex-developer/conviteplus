@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
+import { PublicNavbar } from "@/components/public-navbar";
 
 type PublicEvent = {
   _id: string;
@@ -140,20 +141,10 @@ function EventContent() {
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background px-4 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto w-full max-w-5xl">
-        <header className="mb-6 flex items-center justify-between border-b border-border/70 pb-4">
-          <Link className="flex items-center gap-3" href="/">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground">
-              C+
-            </span>
-            <span className="font-heading text-lg font-semibold">ConvitePlus</span>
-          </Link>
-          <Link
-            className="text-sm font-medium text-muted-foreground hover:text-primary"
-            href={authenticated ? "/guest/dashboard" : "/guest/login"}
-          >
-            {authenticated ? "Minha conta" : "Entrar"}
-          </Link>
-        </header>
+        <PublicNavbar
+          className="mb-6 border-b border-border/70 pb-4"
+          onLogout={() => setAuthenticated(false)}
+        />
 
         <article className="overflow-hidden rounded-[1.75rem] border border-border/70 bg-card shadow-xl shadow-primary/5">
           <div className="relative min-h-64 sm:min-h-96">

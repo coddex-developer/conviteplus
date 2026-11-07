@@ -7,7 +7,27 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "i.imgur.com",
         pathname: "/**",
-      }
+      },
+      {
+        protocol: "https",
+        hostname: "imgur.com",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "res.cloudinary.com",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "img.magnific.com",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "img.cdndsgni.com",
+        pathname: "/**",
+      },
     ],
   },
   experimental: {

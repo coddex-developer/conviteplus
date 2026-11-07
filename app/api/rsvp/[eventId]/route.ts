@@ -202,8 +202,9 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     };
     if (!event.allowCompanions) {
       update.companionCount = 0;
+    } else if (result.data.status !== "confirmed") {
+      update.companionCount = 0;
     } else if (
-      result.data.status === "confirmed" &&
       result.data.companionCount !== undefined
     ) {
       update.companionCount = result.data.companionCount;

@@ -1,19 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import {
+  CalendarDays,
+  ChevronRight,
+  House,
+  LogOut,
+  MapPin,
+  Menu,
+  Search,
+  Settings2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
-import { formatDateTime, formatEventDate } from "@/lib/date-format";
-import { Button } from "@/components/ui/button";
+import { formatEventDate } from "@/lib/date-format";
 import { EventCore, GuestStatus } from "@/lib/event-management-types";
-
-type Account = {
-  name: string;
-  phone: string;
-  email: string | null;
-  googleLinked: boolean;
-};
+import {
+  GuestAccount,
+  GuestAccountSettingsDialog,
+} from "@/components/guest/guest-account-settings-dialog";
+import { GuestResponseDialog } from "@/components/guest/guest-response-dialog";
 
 type GuestResponse = {
   _id: string;
@@ -33,14 +41,14 @@ type ParticipationRequest = {
 };
 
 type GuestDashboardData = {
-  account: Account;
+  account: GuestAccount;
   googleOAuthEnabled: boolean;
   responses: GuestResponse[];
   requests: ParticipationRequest[];
 };
 
 const responseLabels: Record<GuestStatus, string> = {
-  pending: "Pendente — responda abaixo",
+  pending: "Pendente",
   confirmed: "Vou",
   maybe: "Talvez",
   declined: "Não vou",
@@ -52,16 +60,18 @@ const requestLabels: Record<ParticipationRequest["status"], string> = {
   rejected: "Pedido não aprovado",
 };
 
-function isClosed(event: EventCore) {
-  return !!event.rsvpDeadline && new Date(event.rsvpDeadline).getTime() <= Date.now();
-}
-
 export function GuestDashboardClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [data, setData] = useState<GuestDashboardData | null>(null);
-  const [savingResponse, setSavingResponse] = useState("");
   const [loading, setLoading] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [selectedResponse, setSelectedResponse] = useState<GuestResponse | null>(
+    null,
+  );
+  const [searchQuery, setSearchQuery] = useState("");
 
   const loadDashboard = useCallback(async () => {
     const response = await fetch("/api/guest/dashboard", { cache: "no-store" });
@@ -96,40 +106,40 @@ export function GuestDashboardClient() {
     return () => window.clearTimeout(timer);
   }, [loadDashboard]);
 
-  async function updateResponse(item: GuestResponse, status: Exclude<GuestStatus, "pending">) {
-    setSavingResponse(item._id);
+  async function logout() {
+    setLoggingOut(true);
     try {
-      const response = await fetch(`/api/rsvp/${item.eventId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status,
-          companionCount:
-            status === "confirmed" && item.event.allowCompanions
-              ? item.companionCount
-              : 0,
-        }),
+      const response = await fetch("/api/guest/auth/session", {
+        method: "DELETE",
       });
-      const result = (await response.json()) as { message?: string };
-      if (!response.ok) {
-        throw new Error(result.message ?? "Não foi possível atualizar a resposta.");
-      }
-      toast.success("Resposta atualizada");
-      await loadDashboard();
+      if (!response.ok) throw new Error("Não foi possível encerrar a sessão.");
+      router.replace("/guest/login");
     } catch (error) {
-      toast.error("Não foi possível atualizar sua resposta", {
+      toast.error("Não foi possível sair", {
         description:
           error instanceof Error ? error.message : "Tente novamente.",
       });
     } finally {
-      setSavingResponse("");
+      setLoggingOut(false);
     }
   }
 
-  async function logout() {
-    await fetch("/api/guest/auth/session", { method: "DELETE" });
-    router.replace("/guest/login");
-  }
+  const filteredResponses = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase("pt-BR");
+    if (!query || !data) return data?.responses ?? [];
+    return data.responses.filter((item) =>
+      [
+        item.event.eventName,
+        item.event.addressOfEvent,
+        item.event.city,
+        item.event.state,
+        formatEventDate(item.event.dateOfEvent),
+      ]
+        .join(" ")
+        .toLocaleLowerCase("pt-BR")
+        .includes(query),
+    );
+  }, [data, searchQuery]);
 
   if (loading) {
     return (
@@ -146,6 +156,8 @@ export function GuestDashboardClient() {
   const requestsByEvent = new Map(
     data.requests.map((request) => [request.eventId, request]),
   );
+  const closeMenu = () => setMenuOpen(false);
+
   const googleError = searchParams.get("googleError");
   const googleErrorMessage =
     googleError === "already_linked"
@@ -160,28 +172,100 @@ export function GuestDashboardClient() {
 
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background">
-      <div className="mx-auto w-full max-w-5xl px-4 pb-14 pt-5 sm:px-6 sm:pt-8">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-5">
-          <Link className="flex items-center gap-3" href="/">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground">
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 shadow-sm shadow-primary/[0.03] backdrop-blur-xl">
+        <div className="mx-auto flex h-[68px] w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <Link
+            aria-label="ConvitePlus, área do convidado"
+            className="flex min-w-0 items-center gap-3"
+            href="/guest/dashboard"
+            onClick={closeMenu}
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-sm shadow-primary/20">
               C+
             </span>
-            <span className="font-heading text-lg font-semibold">ConvitePlus</span>
+            <span className="truncate font-heading text-base font-semibold tracking-tight sm:text-lg">
+              ConvitePlus
+            </span>
+            <span className="hidden rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold tracking-wide text-primary sm:inline-flex">
+              CONVIDADO
+            </span>
           </Link>
-          <div className="flex items-center gap-2">
-            <Link
-              className="rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-card hover:text-foreground"
-              href="/"
-            >
-              Ver eventos
-            </Link>
-            <Button onClick={logout} variant="outline">
-              Sair
-            </Button>
-          </div>
-        </header>
+          <button
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+            className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            onClick={() => setMenuOpen((open) => !open)}
+            type="button"
+          >
+            {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
+        {menuOpen && (
+          <nav
+            aria-label="Menu do convidado"
+            className="border-t border-border/70 bg-background px-4 py-3 shadow-lg shadow-primary/[0.03]"
+          >
+            <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-5">
+              <Link
+                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                href="/guest/dashboard"
+                onClick={closeMenu}
+              >
+                <House className="size-[18px]" />
+                Home
+              </Link>
+              <button
+                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                onClick={() => {
+                  closeMenu();
+                  document
+                    .getElementById("my-events")
+                    ?.scrollIntoView({ behavior: "smooth" });
+                }}
+                type="button"
+              >
+                <CalendarDays className="size-[18px]" />
+                Meus eventos
+              </button>
+              <button
+                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                onClick={() => {
+                  closeMenu();
+                  setSettingsOpen(true);
+                }}
+                type="button"
+              >
+                <Settings2 className="size-[18px]" />
+                Configurações
+              </button>
+              <Link
+                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                href="/"
+                onClick={closeMenu}
+              >
+                <MapPin className="size-[18px]" />
+                Ver eventos públicos
+                <ChevronRight className="ml-auto size-4" />
+              </Link>
+              <button
+                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={loggingOut}
+                onClick={() => {
+                  closeMenu();
+                  void logout();
+                }}
+                type="button"
+              >
+                <LogOut className="size-[18px]" />
+                {loggingOut ? "Saindo..." : "Sair"}
+              </button>
+            </div>
+          </nav>
+        )}
+      </header>
 
-        <section className="pt-8">
+      <div className="mx-auto w-full max-w-5xl px-4 pb-14 pt-7 sm:px-6 sm:pt-10">
+        <section className="rounded-3xl border border-border/70 bg-card/80 p-5 shadow-sm shadow-primary/[0.03] sm:p-8">
           <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
             Área do convidado
           </p>
@@ -233,95 +317,103 @@ export function GuestDashboardClient() {
           </section>
         )}
 
-        <section className="mt-9">
-          <div className="mb-4 flex items-end justify-between gap-3">
+        <section className="mt-9 scroll-mt-24" id="my-events">
+          <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="font-heading text-2xl font-semibold">Meus eventos</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Respostas associadas ao telefone {data.account.phone}
               </p>
             </div>
+            {data.responses.length > 0 && (
+              <label className="relative block w-full sm:max-w-sm">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  aria-label="Buscar nos meus eventos"
+                  className="h-11 w-full rounded-xl border border-border bg-card pl-10 pr-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Buscar evento, local ou cidade..."
+                  type="search"
+                  value={searchQuery}
+                />
+              </label>
+            )}
           </div>
           {data.responses.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border bg-card/70 px-5 py-10 text-center">
-              <p className="font-medium">Ainda não há respostas vinculadas</p>
+              <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <CalendarDays className="size-5" />
+              </span>
+              <p className="mt-4 font-medium">Ainda não há eventos na sua lista</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Explore os eventos públicos e solicite participação.
               </p>
+              <Link
+                className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+                href="/"
+              >
+                Ver eventos
+              </Link>
+            </div>
+          ) : filteredResponses.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border bg-card/70 px-5 py-10 text-center">
+              <p className="font-medium">Nenhum evento encontrado</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Tente buscar por outro nome, data ou local.
+              </p>
             </div>
           ) : (
-            <div className="grid gap-4">
-              {data.responses.map((item) => {
+            <div className="grid gap-4 sm:grid-cols-2">
+              {filteredResponses.map((item) => {
                 const request = requestsByEvent.get(item.eventId);
-                const closed = isClosed(item.event);
-                const canChange =
-                  !closed &&
-                  item.event.allowRsvpChanges &&
-                  item.status !== "pending";
                 return (
-                  <article
-                    className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm"
+                  <button
+                    aria-label={`Ver detalhes e editar resposta de ${item.event.eventName}`}
+                    className="group w-full overflow-hidden rounded-2xl border border-border/70 bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     key={item._id}
+                    onClick={() => setSelectedResponse(item)}
+                    type="button"
                   >
-                    <Link
-                      className="block p-5 transition hover:bg-muted/30 sm:p-6"
-                      href={`/event/${item.eventId}`}
+                    <div
+                      aria-hidden="true"
+                      className="relative h-36 bg-muted bg-cover bg-center transition duration-500 group-hover:scale-[1.02]"
+                      style={{
+                        backgroundImage: `linear-gradient(0deg, rgb(15 23 42 / 70%), rgb(15 23 42 / 0%)), url("${item.event.image}")`,
+                      }}
                     >
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <h3 className="font-heading text-lg font-semibold">
-                            {item.event.eventName}
-                          </h3>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            {formatEventDate(item.event.dateOfEvent)} · {item.event.timeOfEvent}
-                            {" · "}{item.event.city}, {item.event.state}
-                          </p>
-                          {item.event.rsvpDeadline && (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              Respostas até {formatDateTime(item.event.rsvpDeadline)}
-                            </p>
-                          )}
-                        </div>
-                        <span className="w-fit rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                      <span className="absolute right-3 bottom-3 left-3 line-clamp-1 font-heading text-lg font-semibold text-white">
+                        {item.event.eventName}
+                      </span>
+                    </div>
+                    <div className="space-y-3 p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                          <CalendarDays className="size-4 shrink-0 text-primary" />
+                          <span className="truncate">
+                            {formatEventDate(item.event.dateOfEvent)} ·{" "}
+                            {item.event.timeOfEvent}
+                          </span>
+                        </span>
+                        <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
                           {request?.status === "pending"
-                            ? requestLabels.pending
+                            ? "Aguardando"
                             : responseLabels[item.status]}
                         </span>
                       </div>
-                    </Link>
-                    <div className="flex flex-col gap-3 border-t border-border/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                      <div className="text-sm text-muted-foreground">
-                        {item.status === "confirmed" && item.event.allowCompanions
-                          ? `${item.companionCount + 1} pessoa(s) confirmada(s)`
-                          : item.status === "pending"
-                            ? request?.status === "approved"
-                              ? "Aprovado pelo organizador. Escolha sua resposta."
-                              : "Aguardando sua resposta"
-                            : responseLabels[item.status]}
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {(["confirmed", "maybe", "declined"] as const).map((status) => (
-                          <Button
-                            disabled={
-                              savingResponse === item._id ||
-                              closed ||
-                              (!canChange && item.status !== "pending")
-                            }
-                            key={status}
-                            onClick={() => void updateResponse(item, status)}
-                            size="sm"
-                            variant={item.status === status ? "default" : "outline"}
-                          >
-                            {status === "confirmed"
-                              ? "Vou"
-                              : status === "maybe"
-                                ? "Talvez"
-                                : "Não vou"}
-                          </Button>
-                        ))}
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                          <MapPin className="size-4 shrink-0 text-primary" />
+                          <span className="truncate">
+                            {item.event.city}, {item.event.state}
+                          </span>
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
+                          Detalhes
+                          <ChevronRight className="size-4" />
+                        </span>
                       </div>
                     </div>
-                  </article>
+                  </button>
                 );
               })}
             </div>
@@ -355,6 +447,30 @@ export function GuestDashboardClient() {
           )}
         </section>
       </div>
+      <GuestAccountSettingsDialog
+        account={data.account}
+        key={`${data.account.phone}:${data.account.name}`}
+        onDeleted={() => {
+          setData(null);
+          router.replace("/guest/login");
+        }}
+        onOpenChange={setSettingsOpen}
+        onSaved={(account) =>
+          setData((current) => (current ? { ...current, account } : current))
+        }
+        open={settingsOpen}
+      />
+      {selectedResponse && (
+        <GuestResponseDialog
+          item={selectedResponse}
+          key={selectedResponse._id}
+          onOpenChange={(open) => {
+            if (!open) setSelectedResponse(null);
+          }}
+          onSaved={loadDashboard}
+          requestStatus={requestsByEvent.get(selectedResponse.eventId)?.status}
+        />
+      )}
     </main>
   );
 }

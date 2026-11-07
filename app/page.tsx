@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatEventDate } from "@/lib/date-format";
 import { toast } from "sonner";
+import { PublicNavbar } from "@/components/public-navbar";
 import {
   Card,
   CardContent,
@@ -163,23 +164,10 @@ export default function Home() {
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background">
       <div className="mx-auto w-full max-w-7xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:px-8">
-        <header className="flex items-center justify-between border-b border-border/70 pb-5">
-          <Link
-            aria-label="ConvitePlus, página inicial"
-            className="flex items-center gap-3"
-            href="/"
-          >
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-sm shadow-primary/20">
-              C+
-            </span>
-            <span className="font-heading text-lg font-semibold tracking-tight">
-              ConvitePlus
-            </span>
-          </Link>
-          <span className="rounded-full border border-border/80 bg-background/80 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-sm sm:text-sm">
-            Encontre seu próximo evento
-          </span>
-        </header>
+        <PublicNavbar
+          className="border-b border-border/70 pb-5"
+          tagline="Encontre seu próximo evento"
+        />
 
         <section
           aria-labelledby="events-heading"
