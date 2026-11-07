@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Settings2, Trash2, X } from "lucide-react";
+import { Plus, Settings2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { EventCard } from "@/components/dashboard/event-card";
 import { EventFormDialog } from "@/components/dashboard/event-form-dialog";
@@ -204,7 +204,7 @@ export default function DashboardClient() {
 
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
-      <div className="mx-auto w-full max-w-7xl px-4 pb-14 pt-5 sm:px-6 sm:pt-8 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl px-4 pb-28 pt-5 sm:px-6 sm:pb-24 sm:pt-8 lg:px-8">
         <section className="flex flex-col gap-5 pt-9 sm:flex-row sm:items-end sm:justify-between sm:pt-12">
           <div>
             <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-primary uppercase">
@@ -216,54 +216,6 @@ export default function DashboardClient() {
             <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
               Encontre um evento, acompanhe as confirmações e organize cada detalhe.
             </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!selectionMode ? (
-              <div className="relative">
-                <button
-                  aria-controls="event-adjustments-menu"
-                  aria-expanded={adjustmentsOpen}
-                  aria-label="Ajustes dos eventos"
-                  className="inline-flex size-11 items-center justify-center rounded-xl border border-border/80 bg-card text-foreground shadow-sm transition hover:border-primary/30 hover:bg-muted"
-                  onClick={() => setAdjustmentsOpen((open) => !open)}
-                  type="button"
-                >
-                  <Settings2 aria-hidden="true" className="size-5" />
-                </button>
-                {adjustmentsOpen && (
-                  <div
-                    className="absolute top-full right-0 z-30 mt-2 w-56 rounded-xl border border-border bg-card p-1.5 shadow-xl"
-                    id="event-adjustments-menu"
-                  >
-                    <button
-                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-destructive transition hover:bg-destructive/5"
-                      onClick={startEventSelection}
-                      type="button"
-                    >
-                      <Trash2 aria-hidden="true" className="size-4" />
-                      Excluir eventos
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <button
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border/80 bg-card px-4 text-sm font-semibold transition hover:bg-muted"
-                onClick={cancelEventSelection}
-                type="button"
-              >
-                <X aria-hidden="true" className="size-4" />
-                Cancelar seleção
-              </button>
-            )}
-            <button
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition hover:opacity-90"
-              onClick={() => setFormOpen(true)}
-              type="button"
-            >
-              <span aria-hidden="true" className="text-lg leading-none">+</span>
-              Criar evento
-            </button>
           </div>
         </section>
 
@@ -301,22 +253,62 @@ export default function DashboardClient() {
                 Gerencie seus convites
               </h2>
             </div>
-            <label className="relative block w-full sm:max-w-sm">
-              <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-lg text-muted-foreground">
-                ⌕
-              </span>
-              <span className="sr-only">Buscar eventos</span>
-              <input
-                className="h-12 w-full rounded-xl border border-border/80 bg-card pl-11 pr-4 text-sm shadow-sm outline-none transition placeholder:text-muted-foreground/80 focus:border-primary focus:ring-4 focus:ring-primary/10"
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setPage(1);
-                }}
-                placeholder="Buscar por evento ou local..."
-                type="search"
-                value={query}
-              />
-            </label>
+            <div className="flex w-full items-center gap-2 sm:max-w-lg">
+              {!selectionMode ? (
+                <div className="relative shrink-0">
+                  <button
+                    aria-controls="event-adjustments-menu"
+                    aria-expanded={adjustmentsOpen}
+                    aria-label="Ajustes dos eventos"
+                    className="inline-flex size-12 items-center justify-center rounded-xl border border-border/80 bg-card text-foreground shadow-sm transition hover:border-primary/30 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    onClick={() => setAdjustmentsOpen((open) => !open)}
+                    type="button"
+                  >
+                    <Settings2 aria-hidden="true" className="size-5" />
+                  </button>
+                  {adjustmentsOpen && (
+                    <div
+                      className="absolute top-full left-0 z-30 mt-2 w-56 rounded-xl border border-border bg-card p-1.5 shadow-xl"
+                      id="event-adjustments-menu"
+                    >
+                      <button
+                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-destructive transition hover:bg-destructive/5"
+                        onClick={startEventSelection}
+                        type="button"
+                      >
+                        <Trash2 aria-hidden="true" className="size-4" />
+                        Excluir eventos
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <button
+                  aria-label="Cancelar seleção de eventos"
+                  className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-card text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  onClick={cancelEventSelection}
+                  type="button"
+                >
+                  <X aria-hidden="true" className="size-5" />
+                </button>
+              )}
+              <label className="relative block min-w-0 flex-1">
+                <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-lg text-muted-foreground">
+                  ⌕
+                </span>
+                <span className="sr-only">Buscar eventos</span>
+                <input
+                  className="h-12 w-full rounded-xl border border-border/80 bg-card pl-11 pr-4 text-sm shadow-sm outline-none transition placeholder:text-muted-foreground/80 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Buscar por evento ou local..."
+                  type="search"
+                  value={query}
+                />
+              </label>
+            </div>
           </div>
 
           {selectionMode && !loading && events.length > 0 && (
@@ -389,15 +381,6 @@ export default function DashboardClient() {
                   ? "Crie seu primeiro evento e compartilhe o convite com seus convidados."
                   : "Tente buscar por outro nome de evento, cidade ou endereço."}
               </p>
-              {summary.events === 0 && !query.trim() && (
-                <button
-                  className="mt-5 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
-                  onClick={() => setFormOpen(true)}
-                  type="button"
-                >
-                  Criar meu primeiro evento
-                </button>
-              )}
             </div>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -446,6 +429,16 @@ export default function DashboardClient() {
           )}
         </section>
       </div>
+
+      <button
+        aria-label="Criar evento"
+        className="fixed right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 inline-flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-xl shadow-primary/25 transition hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:right-8 sm:bottom-8"
+        onClick={() => setFormOpen(true)}
+        type="button"
+      >
+        <Plus aria-hidden="true" className="size-5" />
+        <span>Criar evento</span>
+      </button>
 
       {formOpen && (
         <EventFormDialog
