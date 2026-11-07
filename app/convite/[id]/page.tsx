@@ -25,6 +25,7 @@ type PublicEvent = {
   city: string;
   state: string;
   allowCompanions: boolean;
+  maxCompanionsPerGuest: number | null;
   allowOpenList: boolean;
   allowRsvpChanges: boolean;
   rsvpDeadline?: string | null;
@@ -400,6 +401,14 @@ function InvitationContent() {
                       <legend className="text-sm font-medium">
                         Vai levar acompanhante?
                       </legend>
+                      {event.maxCompanionsPerGuest === 0 ? (
+                        <p
+                          className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-950"
+                          role="alert"
+                        >
+                          Este evento não permite acompanhantes.
+                        </p>
+                      ) : (
                       <div className="grid grid-cols-2 gap-3">
                         <label
                           className={`cursor-pointer rounded-xl border p-3 text-left transition focus-within:ring-2 focus-within:ring-primary/20 ${
@@ -450,8 +459,10 @@ function InvitationContent() {
                           </span>
                         </label>
                       </div>
+                      )}
 
-                      {willBringCompanion && (
+                      {willBringCompanion &&
+                        event.maxCompanionsPerGuest !== 0 && (
                         <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 p-3">
                           <div>
                             <p className="text-sm font-medium">
@@ -491,7 +502,9 @@ function InvitationContent() {
                                 setCompanionCount((count) => count + 1)
                               }
                               disabled={
-                                companionCount >= Number.MAX_SAFE_INTEGER
+                                companionCount >=
+                                (event.maxCompanionsPerGuest ??
+                                  Number.MAX_SAFE_INTEGER)
                               }
                               type="button"
                             >
@@ -500,6 +513,19 @@ function InvitationContent() {
                           </div>
                         </div>
                       )}
+                      {willBringCompanion &&
+                        event.maxCompanionsPerGuest != null &&
+                        event.maxCompanionsPerGuest > 0 &&
+                        companionCount >= event.maxCompanionsPerGuest && (
+                          <p
+                            className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-950"
+                            role="alert"
+                          >
+                            Você chegou ao limite de{" "}
+                            {event.maxCompanionsPerGuest} acompanhante(s)
+                            permitido(s) neste evento.
+                          </p>
+                        )}
                     </fieldset>
                   )}
 

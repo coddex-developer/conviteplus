@@ -2,6 +2,7 @@ import dbConnect from "@/lib/mongodb";
 import { getGuestSessionPhone, guestAuthorizationError, createGuestSessionToken, setGuestSessionCookie } from "@/lib/guest-auth";
 import { normalizePhone, PhoneSchema } from "@/lib/phone";
 import { isValidInvitationToken } from "@/lib/invitation-token";
+import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
 import EventDB from "@/models/EventDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -90,6 +91,35 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     const phone = sessionPhone
       ? normalizePhone(sessionPhone)
       : result.data.phone!;
+    const companionCount =
+      event.allowCompanions && result.data.status === "confirmed"
+        ? result.data.companionCount
+        : 0;
+    if (
+      event.maxCompanionsPerGuest != null &&
+      companionCount > event.maxCompanionsPerGuest
+    ) {
+      return NextResponse.json(
+        {
+          message: `O limite deste evento é de ${event.maxCompanionsPerGuest} acompanhante(s) por convidado.`,
+        },
+        { status: 400 },
+      );
+    }
+    const existing = await RSVPDB.findOne({
+      eventId: event._id,
+      phone,
+    });
+    if (
+      existing &&
+      existing.status !== "pending" &&
+      event.allowRsvpChanges === false
+    ) {
+      return NextResponse.json(
+        { message: "As alterações de confirmação estão desativadas para este evento" },
+        { status: 403 },
+      );
+    }
     let name = result.data.name ?? "";
     if (sessionPhone) {
       const account = await GuestAccountDB.findOne({ phone }).select("name");
@@ -108,25 +138,6 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
     const guestToken = createGuestSessionToken(phone);
-    const companionCount =
-      event.allowCompanions && result.data.status === "confirmed"
-      ? result.data.companionCount
-      : 0;
-    const existing = await RSVPDB.findOne({
-      eventId: event._id,
-      phone,
-    });
-
-    if (
-      existing &&
-      existing.status !== "pending" &&
-      event.allowRsvpChanges === false
-    ) {
-      return NextResponse.json(
-        { message: "As alterações de confirmação estão desativadas para este evento" },
-        { status: 403 },
-      );
-    }
 
     const response = existing
       ? await RSVPDB.findByIdAndUpdate(
@@ -150,6 +161,26 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         { message: "Não foi possível registrar sua resposta" },
         { status: 500 },
       );
+    }
+
+    if (existing) {
+      await recordRSVPChanges({
+        eventId: event._id,
+        guestName: name,
+        phone,
+        changes: [
+          ...(existing.name !== name
+            ? [{ field: "name" as const, from: existing.name, to: name }]
+            : []),
+          ...(existing.companionCount !== companionCount
+            ? [{
+                field: "companionCount" as const,
+                from: existing.companionCount,
+                to: companionCount,
+              }]
+            : []),
+        ],
+      });
     }
 
     const responseJson = NextResponse.json(
@@ -212,7 +243,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     const existing = await RSVPDB.findOne({
       eventId: event._id,
       phone,
-    }).select("status");
+    }).select("name phone status companionCount");
     if (event.allowRsvpChanges === false && existing?.status !== "pending") {
       return NextResponse.json(
         { message: "As alterações de confirmação estão desativadas para este evento" },
@@ -232,6 +263,18 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     ) {
       update.companionCount = result.data.companionCount;
     }
+    if (
+      event.maxCompanionsPerGuest != null &&
+      (update.companionCount ?? existing?.companionCount ?? 0) >
+        event.maxCompanionsPerGuest
+    ) {
+      return NextResponse.json(
+        {
+          message: `O limite deste evento é de ${event.maxCompanionsPerGuest} acompanhante(s) por convidado.`,
+        },
+        { status: 400 },
+      );
+    }
 
     const response = await RSVPDB.findOneAndUpdate(
       {
@@ -246,6 +289,21 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         { message: "Não encontramos uma resposta com este telefone para o evento" },
         { status: 404 },
       );
+    }
+    if (
+      existing &&
+      existing.companionCount !== response.companionCount
+    ) {
+      await recordRSVPChanges({
+        eventId: event._id,
+        guestName: response.name,
+        phone,
+        changes: [{
+          field: "companionCount",
+          from: existing.companionCount,
+          to: response.companionCount,
+        }],
+      });
     }
     return NextResponse.json({ message: "Resposta atualizada" });
   } catch (error) {

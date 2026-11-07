@@ -2,9 +2,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Settings2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { EventCard } from "@/components/dashboard/event-card";
 import { EventFormDialog } from "@/components/dashboard/event-form-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   DashboardEventsResponse,
   DashboardSummary,
@@ -37,6 +48,11 @@ export default function DashboardClient() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
+  const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedEvents, setSelectedEvents] = useState<Set<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const loadEvents = useCallback(async (requestedPage: number, search: string) => {
     const searchParams = new URLSearchParams({ page: String(requestedPage) });
@@ -75,6 +91,98 @@ export default function DashboardClient() {
     });
   }
 
+  function setEventSelected(eventId: string, selected: boolean) {
+    if (
+      selected &&
+      !selectedEvents.has(eventId) &&
+      selectedEvents.size >= 100
+    ) {
+      toast.error("Limite de seleção atingido", {
+        description: "Exclua até 100 eventos por vez.",
+      });
+      return;
+    }
+    setSelectedEvents((current) => {
+      const next = new Set(current);
+      if (selected) next.add(eventId);
+      else next.delete(eventId);
+      return next;
+    });
+  }
+
+  function setVisibleEventsSelected(selected: boolean) {
+    const additionalSelections = events.filter(
+      (event) => !selectedEvents.has(event._id),
+    ).length;
+    if (
+      selected &&
+      selectedEvents.size + additionalSelections > 100
+    ) {
+      toast.error("Limite de seleção atingido", {
+        description: "Exclua até 100 eventos por vez.",
+      });
+      return;
+    }
+    setSelectedEvents((current) => {
+      const next = new Set(current);
+      for (const event of events) {
+        if (selected) {
+          next.add(event._id);
+        } else {
+          next.delete(event._id);
+        }
+      }
+      return next;
+    });
+  }
+
+  function startEventSelection() {
+    setSelectedEvents(new Set());
+    setSelectionMode(true);
+    setAdjustmentsOpen(false);
+  }
+
+  function cancelEventSelection() {
+    setSelectedEvents(new Set());
+    setSelectionMode(false);
+  }
+
+  async function deleteSelectedEvents() {
+    if (selectedEvents.size === 0) return;
+    setBulkDeleting(true);
+    try {
+      const response = await fetch("/api/dashboard/events", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: [...selectedEvents] }),
+      });
+      const data = (await response.json()) as {
+        message?: string;
+        deletedCount?: number;
+      };
+      if (!response.ok) {
+        throw new Error(data.message ?? "Não foi possível excluir os eventos.");
+      }
+      toast.success(
+        data.deletedCount === 1
+          ? "Evento excluído"
+          : `${data.deletedCount ?? 0} eventos excluídos`,
+      );
+      setSelectedEvents(new Set());
+      setSelectionMode(false);
+      setBulkDeleteOpen(false);
+      setPage(1);
+      await loadEvents(1, debouncedQuery);
+    } catch (error) {
+      toast.error("Não foi possível excluir os eventos", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 250);
     return () => window.clearTimeout(timer);
@@ -109,14 +217,54 @@ export default function DashboardClient() {
               Encontre um evento, acompanhe as confirmações e organize cada detalhe.
             </p>
           </div>
-          <button
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition hover:opacity-90"
-            onClick={() => setFormOpen(true)}
-            type="button"
-          >
-            <span aria-hidden="true" className="text-lg leading-none">+</span>
-            Criar evento
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {!selectionMode ? (
+              <div className="relative">
+                <button
+                  aria-controls="event-adjustments-menu"
+                  aria-expanded={adjustmentsOpen}
+                  aria-label="Ajustes dos eventos"
+                  className="inline-flex size-11 items-center justify-center rounded-xl border border-border/80 bg-card text-foreground shadow-sm transition hover:border-primary/30 hover:bg-muted"
+                  onClick={() => setAdjustmentsOpen((open) => !open)}
+                  type="button"
+                >
+                  <Settings2 aria-hidden="true" className="size-5" />
+                </button>
+                {adjustmentsOpen && (
+                  <div
+                    className="absolute top-full right-0 z-30 mt-2 w-56 rounded-xl border border-border bg-card p-1.5 shadow-xl"
+                    id="event-adjustments-menu"
+                  >
+                    <button
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-destructive transition hover:bg-destructive/5"
+                      onClick={startEventSelection}
+                      type="button"
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                      Excluir eventos
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border/80 bg-card px-4 text-sm font-semibold transition hover:bg-muted"
+                onClick={cancelEventSelection}
+                type="button"
+              >
+                <X aria-hidden="true" className="size-4" />
+                Cancelar seleção
+              </button>
+            )}
+            <button
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition hover:opacity-90"
+              onClick={() => setFormOpen(true)}
+              type="button"
+            >
+              <span aria-hidden="true" className="text-lg leading-none">+</span>
+              Criar evento
+            </button>
+          </div>
         </section>
 
         <section
@@ -171,6 +319,57 @@ export default function DashboardClient() {
             </label>
           </div>
 
+          {selectionMode && !loading && events.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/[0.03] px-4 py-3">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button
+                  aria-pressed={events.length > 0 && events.every((event) => selectedEvents.has(event._id))}
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-foreground hover:text-primary"
+                  onClick={() =>
+                    setVisibleEventsSelected(
+                      !events.every((event) => selectedEvents.has(event._id)),
+                    )
+                  }
+                  type="button"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-5 items-center justify-center rounded border ${
+                      events.every((event) => selectedEvents.has(event._id))
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background"
+                    }`}
+                  >
+                    {events.every((event) => selectedEvents.has(event._id)) && (
+                      <svg className="size-3.5" fill="none" viewBox="0 0 16 16">
+                        <path d="m3 8 3.2 3.2L13 4.5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                      </svg>
+                    )}
+                  </span>
+                  {events.every((event) => selectedEvents.has(event._id))
+                    ? "Desmarcar página"
+                    : "Selecionar todos desta página"}
+                </button>
+                <span aria-live="polite" className="text-sm text-muted-foreground">
+                  {selectedEvents.size} selecionado(s)
+                  {pagination.total > events.length
+                    ? " · Você pode selecionar eventos de outras páginas também."
+                    : ""}
+                </span>
+              </div>
+              <button
+                className="inline-flex items-center gap-2 rounded-lg bg-destructive px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={selectedEvents.size === 0}
+                onClick={() => setBulkDeleteOpen(true)}
+                type="button"
+              >
+                <Trash2 aria-hidden="true" className="size-4" />
+                Excluir selecionados
+                {selectedEvents.size > 0 ? ` (${selectedEvents.size})` : ""}
+              </button>
+            </div>
+          )}
+
           {loading ? (
             <div className="rounded-2xl border border-border/70 bg-card p-10 text-center text-sm text-muted-foreground">
               Carregando eventos...
@@ -203,7 +402,12 @@ export default function DashboardClient() {
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {events.map((event) => (
-                <EventCard event={event} key={event._id} />
+                <EventCard
+                  event={event}
+                  key={event._id}
+                  onSelect={selectionMode ? setEventSelected : undefined}
+                  selected={selectedEvents.has(event._id)}
+                />
               ))}
             </div>
           )}
@@ -250,6 +454,31 @@ export default function DashboardClient() {
           open={formOpen}
         />
       )}
+      <AlertDialog onOpenChange={setBulkDeleteOpen} open={bulkDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir eventos selecionados?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {selectedEvents.size} evento(s) e todos os respectivos convidados
+              e pedidos serão removidos. Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkDeleting}>
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={bulkDeleting || selectedEvents.size === 0}
+              onClick={(clickEvent) => {
+                clickEvent.preventDefault();
+                void deleteSelectedEvents();
+              }}
+            >
+              {bulkDeleting ? "Excluindo..." : "Excluir eventos"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }

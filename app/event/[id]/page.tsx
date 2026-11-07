@@ -35,6 +35,7 @@ function EventContent() {
   const [participationStatus, setParticipationStatus] = useState<
     PublicEvent["participationStatus"]
   >(null);
+  const [cancellingRequest, setCancellingRequest] = useState(false);
 
   const loadEvent = useCallback(async () => {
     const response = await fetch(`/api/event/${id}`, { cache: "no-store" });
@@ -91,6 +92,7 @@ function EventContent() {
       router.push(`/guest/login?next=${encodeURIComponent(`/evento/${id}`)}`);
       return;
     }
+
     setSubmitting(true);
     try {
       const response = await fetch(`/api/guest/events/${id}/request`, {
@@ -114,6 +116,28 @@ function EventContent() {
       });
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function cancelParticipationRequest() {
+    setCancellingRequest(true);
+    try {
+      const response = await fetch(`/api/guest/events/${id}/request`, {
+        method: "DELETE",
+      });
+      const data = (await response.json()) as { message?: string };
+      if (!response.ok) {
+        throw new Error(data.message ?? "Não foi possível cancelar o pedido.");
+      }
+      setParticipationStatus(null);
+      toast.success("Pedido cancelado", { description: data.message });
+    } catch (error) {
+      toast.error("Não foi possível cancelar o pedido", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    } finally {
+      setCancellingRequest(false);
     }
   }
 
@@ -224,11 +248,20 @@ function EventContent() {
                   </Link>
                 </div>
               ) : participationStatus === "pending" ? (
-                <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm leading-6 text-amber-900">
-                  Seu pedido para participar deste evento já foi enviado e está
-                  aguardando a resposta do organizador. Você pode acompanhar o
-                  status na área do convidado.
-                </p>
+                <div className="mt-4 space-y-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm leading-6 text-amber-900">
+                  <p>
+                    Seu pedido para participar deste evento já foi enviado e
+                    está aguardando a resposta do organizador. Você pode
+                    acompanhar o status na área do convidado.
+                  </p>
+                  <Button
+                    disabled={cancellingRequest}
+                    onClick={() => void cancelParticipationRequest()}
+                    variant="outline"
+                  >
+                    {cancellingRequest ? "Cancelando..." : "Cancelar solicitação"}
+                  </Button>
+                </div>
               ) : !event.allowOpenList || deadlinePassed ? (
                 <p className="mt-4 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
                   {deadlinePassed

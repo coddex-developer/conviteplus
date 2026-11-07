@@ -47,6 +47,13 @@ const EventDBModelSchema = new mongoose.Schema(
       default: false,
     },
 
+    maxCompanionsPerGuest: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: null,
+    },
+
     allowRsvpChanges: {
       type: Boolean,
       default: true,

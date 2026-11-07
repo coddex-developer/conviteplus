@@ -20,6 +20,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   if (!phone) {
     return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
   }
+
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
     return NextResponse.json({ message: "Evento inválido" }, { status: 400 });
@@ -128,6 +129,57 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     console.error("Erro ao solicitar participação no evento:", error);
     return NextResponse.json(
       { message: "Não foi possível enviar o pedido de participação" },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(request: NextRequest, { params }: RouteContext) {
+  const authorizationError = guestAuthorizationError(request);
+  if (authorizationError) return authorizationError;
+  const phone = getGuestSessionPhone(request);
+  if (!phone) {
+    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
+  }
+  const { id } = await params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return NextResponse.json({ message: "Evento inválido" }, { status: 400 });
+  }
+
+  try {
+    await dbConnect();
+    const result = await ParticipationRequestDB.deleteOne({
+      eventId: id,
+      phone,
+      status: "pending",
+    });
+    if (result.deletedCount === 0) {
+      const participationRequest = await ParticipationRequestDB.findOne({
+        eventId: id,
+        phone,
+      }).select("status");
+      if (!participationRequest) {
+        return NextResponse.json(
+          { message: "Não encontramos um pedido pendente para cancelar" },
+          { status: 404 },
+        );
+      }
+      return NextResponse.json(
+        {
+          message:
+            participationRequest.status === "approved"
+              ? "Este pedido já foi aprovado e não pode mais ser cancelado por aqui"
+              : "Este pedido já não está pendente",
+        },
+        { status: 409 },
+      );
+    }
+
+    return NextResponse.json({ message: "Pedido de participação cancelado" });
+  } catch (error) {
+    console.error("Erro ao cancelar pedido de participação:", error);
+    return NextResponse.json(
+      { message: "Não foi possível cancelar seu pedido" },
       { status: 500 },
     );
   }

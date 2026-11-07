@@ -37,6 +37,7 @@ const emptyDraft: EventDraft = {
   city: "",
   state: "",
   allowCompanions: false,
+  maxCompanionsPerGuest: null,
   rsvpDeadline: null,
 };
 
@@ -62,6 +63,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
           city: event.city,
           state: event.state,
           allowCompanions: event.allowCompanions,
+          maxCompanionsPerGuest: event.maxCompanionsPerGuest ?? null,
           rsvpDeadline: toLocalDateTime(event.rsvpDeadline),
         }
       : emptyDraft,
@@ -586,11 +588,15 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
             </label>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 bg-muted/30 p-4">
+          <div className="space-y-4 rounded-xl border border-border/70 bg-muted/30 p-4">
+          <label className="flex cursor-pointer items-start gap-3">
             <input
               checked={form.allowCompanions}
               className="mt-0.5 size-4 accent-primary"
-              onChange={(e) => update("allowCompanions", e.target.checked)}
+              onChange={(e) => {
+                update("allowCompanions", e.target.checked);
+                if (!e.target.checked) update("maxCompanionsPerGuest", null);
+              }}
               type="checkbox"
             />
             <span>
@@ -602,6 +608,32 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
               </span>
             </span>
           </label>
+          {form.allowCompanions && (
+            <label className="block space-y-2 text-sm font-medium">
+              Limite de acompanhantes por convidado
+              <input
+                className={inputClass}
+                min={0}
+                max={100}
+                onChange={(inputEvent) =>
+                  update(
+                    "maxCompanionsPerGuest",
+                    inputEvent.target.value === ""
+                      ? null
+                      : Number(inputEvent.target.value),
+                  )
+                }
+                placeholder="Sem limite"
+                type="number"
+                value={form.maxCompanionsPerGuest ?? ""}
+              />
+              <span className="block text-xs font-normal text-muted-foreground">
+                Deixe vazio para não definir limite. O máximo permitido é 100
+                acompanhantes por convidado.
+              </span>
+            </label>
+          )}
+          </div>
 
           <DialogFooter>
             <Button

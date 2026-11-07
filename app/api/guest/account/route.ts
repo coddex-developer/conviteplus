@@ -9,7 +9,9 @@ import { normalizePhone, PhoneSchema } from "@/lib/phone";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
+import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import RSVPDB from "@/models/RSVPDB";
+import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
@@ -65,6 +67,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     await dbConnect();
+    await RSVPChangeNotificationDB.init();
     const session = await mongoose.startSession();
     let updatedAccount:
       | {
@@ -82,6 +85,16 @@ export async function PATCH(request: NextRequest) {
           .session(session);
         if (!account) throw new AccountNotFoundError();
 
+        const existingResponses = await RSVPDB.find({ phone: currentPhone })
+          .select("eventId name phone companionCount")
+          .session(session)
+          .lean();
+        const existingRequests = await ParticipationRequestDB.find({
+          phone: currentPhone,
+        })
+          .select("eventId guestName phone")
+          .session(session)
+          .lean();
         if (nextPhone !== currentPhone) {
           const phoneAccount = await GuestAccountDB.exists({
             phone: nextPhone,
@@ -96,16 +109,76 @@ export async function PATCH(request: NextRequest) {
             throw new PhoneInUseError();
           }
 
-          await RSVPDB.updateMany(
-            { phone: currentPhone },
-            { $set: { phone: nextPhone } },
-            { session },
-          );
-          await ParticipationRequestDB.updateMany(
-            { phone: currentPhone },
-            { $set: { phone: nextPhone } },
-            { session },
-          );
+        }
+
+        await RSVPDB.updateMany(
+          { phone: currentPhone },
+          { $set: { phone: nextPhone, name: result.data.name } },
+          { session },
+        );
+        await ParticipationRequestDB.updateMany(
+          { phone: currentPhone },
+          {
+            $set: {
+              phone: nextPhone,
+              guestName: result.data.name,
+            },
+          },
+          { session },
+        );
+        for (const response of existingResponses) {
+          await recordRSVPChanges({
+            eventId: response.eventId,
+            guestName: result.data.name,
+            phone: nextPhone,
+            changes: [
+              ...(response.name !== result.data.name
+                ? [{
+                    field: "name" as const,
+                    from: response.name,
+                    to: result.data.name,
+                  }]
+                : []),
+              ...(response.phone !== nextPhone
+                ? [{
+                    field: "phone" as const,
+                    from: response.phone,
+                    to: nextPhone,
+                  }]
+                : []),
+            ],
+            session,
+          });
+        }
+        const responseEventIds = new Set(
+          existingResponses.map((response) => String(response.eventId)),
+        );
+        for (const participationRequest of existingRequests) {
+          if (responseEventIds.has(String(participationRequest.eventId))) {
+            continue;
+          }
+          await recordRSVPChanges({
+            eventId: participationRequest.eventId,
+            guestName: result.data.name,
+            phone: nextPhone,
+            changes: [
+              ...(participationRequest.guestName !== result.data.name
+                ? [{
+                    field: "name" as const,
+                    from: participationRequest.guestName,
+                    to: result.data.name,
+                  }]
+                : []),
+              ...(participationRequest.phone !== nextPhone
+                ? [{
+                    field: "phone" as const,
+                    from: participationRequest.phone,
+                    to: nextPhone,
+                  }]
+                : []),
+            ],
+            session,
+          });
         }
 
         const updated = await GuestAccountDB.findOneAndUpdate(
@@ -201,6 +274,10 @@ export async function DELETE(request: NextRequest) {
           { session },
         );
         await ParticipationRequestDB.deleteMany(
+          { phone: normalizePhone(sessionPhone) },
+          { session },
+        );
+        await RSVPChangeNotificationDB.deleteMany(
           { phone: normalizePhone(sessionPhone) },
           { session },
         );

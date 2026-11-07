@@ -40,6 +40,7 @@ export type EventCore = {
   city: string;
   state: string;
   allowCompanions: boolean;
+  maxCompanionsPerGuest?: number | null;
   allowRsvpChanges: boolean;
   allowOpenList: boolean;
   rsvpDeadline?: string | null;
@@ -67,4 +68,6 @@ export type EventDetails = {
   pagination: Pagination;
 };
 
-export type EventDraft = Omit<EventCore, "_id" | "allowRsvpChanges" | "allowOpenList">;
+export type EventDraft = Omit<EventCore, "_id" | "allowRsvpChanges" | "allowOpenList"> & {
+  maxCompanionsPerGuest: number | null;
+};

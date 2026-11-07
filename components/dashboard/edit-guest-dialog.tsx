@@ -11,6 +11,7 @@ type Props = {
   eventId: string;
   guest: ManagedGuest;
   allowCompanions: boolean;
+  maxCompanionsPerGuest?: number | null;
   onCancel: () => void;
   onSaved: () => void;
 };
@@ -29,6 +30,7 @@ export function EditGuestForm({
   eventId,
   guest,
   allowCompanions,
+  maxCompanionsPerGuest,
   onCancel,
   onSaved,
 }: Props) {
@@ -126,12 +128,24 @@ export function EditGuestForm({
               <input
                 className={inputClass}
                 min={0}
+                max={maxCompanionsPerGuest ?? Number.MAX_SAFE_INTEGER}
                 onChange={(event) =>
                   setCompanionCount(Number(event.target.value))
                 }
                 type="number"
                 value={companionCount}
               />
+              {maxCompanionsPerGuest === 0 ? (
+                <span className="block rounded-lg bg-amber-500/10 p-2 text-xs text-amber-900" role="alert">
+                  Este evento não permite acompanhantes.
+                </span>
+              ) : maxCompanionsPerGuest != null &&
+                maxCompanionsPerGuest > 0 &&
+                companionCount >= maxCompanionsPerGuest ? (
+                <span className="block rounded-lg bg-amber-500/10 p-2 text-xs text-amber-900" role="alert">
+                  Limite de {maxCompanionsPerGuest} acompanhante(s) atingido.
+                </span>
+              ) : null}
             </label>
           )}
         </>

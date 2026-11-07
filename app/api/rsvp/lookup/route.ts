@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
       .lean();
     const eventIds = responses.map((response) => response.eventId);
     const events = await EventDB.find({ _id: { $in: eventIds } })
-      .select("eventName dateOfEvent timeOfEvent city state allowCompanions allowRsvpChanges allowOpenList rsvpDeadline")
+      .select("eventName dateOfEvent timeOfEvent city state allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline")
       .lean();
     const eventsById = new Map(events.map((event) => [String(event._id), event]));
 

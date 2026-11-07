@@ -6,12 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
   ChevronRight,
-  House,
   LogOut,
   MapPin,
   Menu,
   Search,
   Settings2,
+  XCircle,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -69,6 +69,7 @@ export function GuestDashboardClient() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [cancellingRequestId, setCancellingRequestId] = useState("");
   const [selectedResponse, setSelectedResponse] = useState<GuestResponse | null>(
     null,
   );
@@ -122,6 +123,35 @@ export function GuestDashboardClient() {
       });
     } finally {
       setLoggingOut(false);
+    }
+
+  }
+
+  async function cancelParticipationRequest(request: ParticipationRequest) {
+    setCancellingRequestId(request._id);
+    try {
+      const response = await fetch(
+        `/api/guest/events/${request.eventId}/request`,
+        { method: "DELETE" },
+      );
+      const result = (await response.json()) as { message?: string };
+      if (!response.ok) {
+        throw new Error(result.message ?? "Não foi possível cancelar o pedido.");
+      }
+      toast.success("Pedido cancelado", { description: result.message });
+      void loadDashboard().catch((error: unknown) => {
+        toast.error("Pedido cancelado, mas o dashboard não foi atualizado", {
+          description:
+            error instanceof Error ? error.message : "Atualize a página.",
+        });
+      });
+    } catch (error) {
+      toast.error("Não foi possível cancelar o pedido", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    } finally {
+      setCancellingRequestId("");
     }
   }
 
@@ -428,16 +458,33 @@ export function GuestDashboardClient() {
           ) : (
             <div className="mt-4 grid gap-3">
               {data.requests.map((request) => (
-                <Link
-                  className="flex flex-col gap-2 rounded-2xl border border-border/70 bg-card p-5 transition hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between"
-                  href={`/evento/${request.eventId}`}
+                <article
+                  className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
                   key={request._id}
                 >
-                  <span className="font-semibold">{request.event.eventName}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {requestLabels[request.status]}
-                  </span>
-                </Link>
+                  <Link
+                    className="flex min-w-0 flex-col gap-1 transition hover:text-primary"
+                    href={`/evento/${request.eventId}`}
+                  >
+                    <span className="font-semibold">{request.event.eventName}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {requestLabels[request.status]}
+                    </span>
+                  </Link>
+                  {request.status === "pending" && (
+                    <button
+                      className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-destructive/20 px-3 text-sm font-semibold text-destructive transition hover:bg-destructive/5 disabled:cursor-not-allowed disabled:opacity-60"
+                      disabled={cancellingRequestId === request._id}
+                      onClick={() => void cancelParticipationRequest(request)}
+                      type="button"
+                    >
+                      <XCircle className="size-4" />
+                      {cancellingRequestId === request._id
+                        ? "Cancelando..."
+                        : "Cancelar solicitação"}
+                    </button>
+                  )}
+                </article>
               ))}
             </div>
           )}

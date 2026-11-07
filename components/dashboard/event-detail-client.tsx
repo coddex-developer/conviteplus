@@ -317,6 +317,7 @@ export function EventDetailClient({ eventId }: Props) {
         <div className="mt-6">
           <GuestList
             allowCompanions={event.allowCompanions}
+            maxCompanionsPerGuest={event.maxCompanionsPerGuest}
             eventId={eventId}
             guests={guests}
             key={guestListKey}

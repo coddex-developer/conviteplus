@@ -1,9 +1,12 @@
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
+import ParticipationRequestDB from "@/models/ParticipationRequestDB";
+import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
+import * as z from "zod";
 
 const PAGE_SIZE = 10;
 
@@ -14,6 +17,18 @@ function escapeRegex(value: string) {
 function parsePage(value: string | null) {
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
+}
+
+function transactionsUnavailable(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string" &&
+    /transaction numbers are only allowed|transactions are not supported/i.test(
+      error.message,
+    )
+  );
 }
 
 export async function GET(request: NextRequest) {
@@ -132,6 +147,88 @@ export async function GET(request: NextRequest) {
     console.error("Erro ao carregar eventos do administrador:", error);
     return NextResponse.json(
       { message: "Não foi possível carregar os eventos" },
+      { status: 500 },
+    );
+  }
+}
+
+const BulkDeleteSchema = z
+  .object({
+    ids: z.array(z.string().regex(/^[a-f\d]{24}$/i)).min(1).max(100),
+  })
+  .strict();
+
+export async function DELETE(request: NextRequest) {
+  const authorizationError = adminAuthorizationError(request);
+  if (authorizationError) return authorizationError;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ message: "Corpo JSON inválido" }, { status: 400 });
+  }
+  const result = BulkDeleteSchema.safeParse(body);
+  if (!result.success) {
+    return NextResponse.json(
+      { message: "Selecione ao menos um evento válido para excluir" },
+      { status: 400 },
+    );
+  }
+
+  try {
+    await dbConnect();
+    const ids = [...new Set(result.data.ids)];
+    const session = await mongoose.startSession();
+    let deletedCount = 0;
+    try {
+      await session.withTransaction(async () => {
+        const events = await EventDB.find({ _id: { $in: ids } })
+          .select("_id")
+          .session(session)
+          .lean();
+        const eventIds = events.map((event) => event._id);
+        if (eventIds.length === 0) return;
+
+        await RSVPDB.deleteMany({ eventId: { $in: eventIds } }, { session });
+        await ParticipationRequestDB.deleteMany(
+          { eventId: { $in: eventIds } },
+          { session },
+        );
+        await RSVPChangeNotificationDB.deleteMany(
+          { eventId: { $in: eventIds } },
+          { session },
+        );
+        const deletion = await EventDB.deleteMany(
+          { _id: { $in: eventIds } },
+          { session },
+        );
+        deletedCount = deletion.deletedCount;
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    if (deletedCount === 0) {
+      return NextResponse.json(
+        { message: "Nenhum dos eventos selecionados foi encontrado" },
+        { status: 404 },
+      );
+    }
+    return NextResponse.json({ deletedCount });
+  } catch (error) {
+    if (transactionsUnavailable(error)) {
+      return NextResponse.json(
+        {
+          message:
+            "A exclusão em lote exige MongoDB configurado como replica set ou cluster Atlas.",
+        },
+        { status: 503 },
+      );
+    }
+    console.error("Erro ao excluir eventos em lote:", error);
+    return NextResponse.json(
+      { message: "Não foi possível excluir os eventos selecionados" },
       { status: 500 },
     );
   }

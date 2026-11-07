@@ -48,6 +48,7 @@ type Props = {
   guests: ManagedGuest[];
   eventId: string;
   allowCompanions: boolean;
+  maxCompanionsPerGuest?: number | null;
   onUpdated: () => void;
 };
 
@@ -134,6 +135,7 @@ export function GuestList({
   guests: initialGuests,
   eventId,
   allowCompanions,
+  maxCompanionsPerGuest,
   onUpdated,
 }: Props) {
   const router = useRouter();
@@ -461,6 +463,7 @@ export function GuestList({
           {selectedGuest && modalMode === "edit" && (
             <EditGuestForm
               allowCompanions={allowCompanions}
+              maxCompanionsPerGuest={maxCompanionsPerGuest}
               eventId={eventId}
               guest={selectedGuest}
               key={selectedGuest._id}

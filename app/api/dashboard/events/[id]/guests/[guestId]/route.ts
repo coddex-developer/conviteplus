@@ -82,9 +82,24 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 
   try {
     await dbConnect();
-    const event = await EventDB.findById(id).select("allowCompanions");
+    const event = await EventDB.findById(id).select(
+      "allowCompanions maxCompanionsPerGuest",
+    );
     if (!event) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
+    }
+    if (
+      event.allowCompanions &&
+      result.data.status === "confirmed" &&
+      event.maxCompanionsPerGuest != null &&
+      result.data.companionCount > event.maxCompanionsPerGuest
+    ) {
+      return NextResponse.json(
+        {
+          message: `O limite deste evento é de ${event.maxCompanionsPerGuest} acompanhante(s) por convidado.`,
+        },
+        { status: 400 },
+      );
     }
 
     const guest = await RSVPDB.findOneAndUpdate(

@@ -256,7 +256,9 @@ export function GuestResponseDialog({
             </div>
           </section>
 
-          {status === "confirmed" && item.event.allowCompanions && (
+          {status === "confirmed" &&
+            item.event.allowCompanions &&
+            item.event.maxCompanionsPerGuest !== 0 && (
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 bg-muted/30 p-4">
               <div className="flex items-start gap-3">
                 <UsersRound className="mt-0.5 size-5 shrink-0 text-primary" />
@@ -293,7 +295,13 @@ export function GuestResponseDialog({
                 <button
                   aria-label="Adicionar acompanhante"
                   className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition hover:border-primary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-                  disabled={!canEdit || saving || companionCount >= 100}
+                  disabled={
+                    !canEdit ||
+                    saving ||
+                    companionCount >=
+                      (item.event.maxCompanionsPerGuest ??
+                        Number.MAX_SAFE_INTEGER)
+                  }
                   onClick={() => setCompanionCount((count) => count + 1)}
                   type="button"
                 >
@@ -302,6 +310,30 @@ export function GuestResponseDialog({
               </div>
             </div>
           )}
+          {status === "confirmed" &&
+            item.event.allowCompanions &&
+            item.event.maxCompanionsPerGuest === 0 && (
+              <p
+                className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-950"
+                role="alert"
+              >
+                Este evento não permite acompanhantes.
+              </p>
+            )}
+          {status === "confirmed" &&
+            item.event.allowCompanions &&
+            item.event.maxCompanionsPerGuest != null &&
+            item.event.maxCompanionsPerGuest > 0 &&
+            companionCount >= item.event.maxCompanionsPerGuest && (
+              <p
+                className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-950"
+                role="alert"
+              >
+                Você chegou ao limite de{" "}
+                {item.event.maxCompanionsPerGuest} acompanhante(s) permitido(s)
+                neste evento.
+              </p>
+            )}
 
           {!canEdit && (
             <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-900">

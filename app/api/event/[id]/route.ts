@@ -3,6 +3,7 @@ import { adminAuthorizationError } from "@/lib/admin-auth";
 import EventDB from "@/models/EventDB";
 import { getGuestSessionPhone } from "@/lib/guest-auth";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
+import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
@@ -22,7 +23,7 @@ export async function GET(
     try {
         await dbConnect();
         const event = await EventDB.findById(id)
-            .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state allowOpenList rsvpDeadline")
+            .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline")
             .lean();
         if (!event) {
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
@@ -49,6 +50,8 @@ export async function GET(
             city: event.city,
             state: event.state,
             allowOpenList: event.allowOpenList !== false,
+            allowCompanions: event.allowCompanions === true,
+            maxCompanionsPerGuest: event.maxCompanionsPerGuest ?? null,
             rsvpDeadline: event.rsvpDeadline,
             deadlinePassed:
                 !!event.rsvpDeadline &&
@@ -130,11 +133,14 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     try {
         await dbConnect();
         const event = await EventDB.findByIdAndDelete(id);
-        await RSVPDB.deleteMany({ eventId: id });
-
         if (!event) {
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
+        await Promise.all([
+            RSVPDB.deleteMany({ eventId: id }),
+            ParticipationRequestDB.deleteMany({ eventId: id }),
+            RSVPChangeNotificationDB.deleteMany({ eventId: id }),
+        ]);
 
         return NextResponse.json(
             {

@@ -162,6 +162,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
         ...eventData,
         allowRsvpChanges: event.allowRsvpChanges !== false,
         allowOpenList: event.allowOpenList !== false,
+        maxCompanionsPerGuest: event.maxCompanionsPerGuest ?? null,
       },
       stats: {
         pending: rsvpStats?.pending ?? 0,

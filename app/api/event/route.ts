@@ -13,6 +13,7 @@ export const EventSchema = z.object({
   city: z.string().trim().min(1),
   state: z.string().trim().min(1),
   allowCompanions: z.boolean().default(false),
+  maxCompanionsPerGuest: z.number().int().min(0).max(100).nullable().default(null),
   allowRsvpChanges: z.boolean().default(true),
   allowOpenList: z.boolean().default(true),
   rsvpDeadline: z.iso.datetime().nullable().optional(),
