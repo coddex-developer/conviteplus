@@ -4,47 +4,15 @@ import { AdminNotificationBell } from "@/components/dashboard/admin-notification
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import {
+  ArrowUpRight,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Settings2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
-
-function DashboardIcon({ kind }: { kind: "home" | "settings" | "logout" | "menu" | "close" }) {
-  const paths = {
-    home: (
-      <>
-        <path d="m3 10 9-7 9 7" />
-        <path d="M5 9v11h14V9M9 20v-6h6v6" />
-      </>
-    ),
-    settings: (
-      <>
-        <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" />
-        <path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.7Z" />
-      </>
-    ),
-    logout: (
-      <>
-        <path d="M10 17l5-5-5-5M15 12H3" />
-        <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />
-      </>
-    ),
-    menu: <path d="M4 6h16M4 12h16M4 18h16" />,
-    close: <path d="m6 6 12 12M18 6 6 18" />,
-  };
-
-  return (
-    <svg
-      aria-hidden="true"
-      className="size-[18px] shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="1.7"
-      viewBox="0 0 24 24"
-    >
-      {paths[kind]}
-    </svg>
-  );
-}
 
 export function AdminDashboardShell({
   children,
@@ -73,112 +41,136 @@ export function AdminDashboardShell({
     }
   }
 
-  const dashboardClass = onDashboard
-    ? "bg-primary/10 text-primary"
-    : "text-muted-foreground hover:bg-muted hover:text-foreground";
-  const settingsClass = onSettings
-    ? "bg-primary/10 text-primary"
-    : "text-muted-foreground hover:bg-muted hover:text-foreground";
+  const navLinkClass = (active: boolean) =>
+    `group inline-flex min-h-11 items-center gap-2.5 rounded-xl px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+      active
+        ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20"
+        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+    }`;
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 shadow-sm shadow-primary/[0.03] backdrop-blur-xl print:hidden">
-        <div className="mx-auto flex h-[68px] w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <Link aria-label="ConvitePlus, início" className="flex min-w-0 items-center gap-3" href="/dashboard">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-sm shadow-primary/20">
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 shadow-sm shadow-primary/[0.03] backdrop-blur-xl print:hidden supports-backdrop-filter:bg-background/75">
+        <div className="mx-auto flex h-[72px] w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <Link
+            aria-label="ConvitePlus, início do painel administrativo"
+            className="group flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+            href="/dashboard"
+            onClick={() => setMenuOpen(false)}
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary/80 text-sm font-bold text-primary-foreground shadow-md shadow-primary/20 transition-transform group-hover:scale-[1.03]">
               C+
             </span>
-            <span className="truncate font-heading text-base font-semibold tracking-tight sm:text-lg">
-              ConvitePlus
-            </span>
-            <span className="hidden rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold tracking-wide text-primary sm:inline-flex">
-              ADMIN
+            <span className="min-w-0">
+              <span className="block truncate font-heading text-base font-semibold tracking-tight sm:text-lg">
+                ConvitePlus
+              </span>
+              <span className="hidden text-[10px] font-semibold tracking-[0.16em] text-muted-foreground uppercase sm:block">
+                Painel administrativo
+              </span>
             </span>
           </Link>
 
-          <nav aria-label="Navegação administrativa" className="hidden h-full items-center gap-1 sm:flex">
+          <nav
+            aria-label="Navegação administrativa"
+            className="hidden items-center gap-1 rounded-2xl border border-border/70 bg-card/70 p-1 md:flex"
+          >
             <Link
               aria-current={onDashboard ? "page" : undefined}
-              className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition ${dashboardClass}`}
+              className={navLinkClass(onDashboard)}
               href="/dashboard"
             >
-              <DashboardIcon kind="home" />
-              Dashboard
+              <LayoutDashboard aria-hidden="true" className="size-[17px]" />
+              <span>Visão geral</span>
+            </Link>
+            <Link
+              aria-current={onSettings ? "page" : undefined}
+              className={navLinkClass(onSettings)}
+              href="/dashboard/settings"
+            >
+              <Settings2 aria-hidden="true" className="size-[17px]" />
+              <span>Configurações</span>
             </Link>
           </nav>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <AdminNotificationBell />
-            <Link
-              aria-current={onSettings ? "page" : undefined}
-              aria-label="Configurações do administrador"
-              className={`hidden h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition sm:inline-flex ${settingsClass}`}
-              href="/dashboard/settings"
-              title="Configurações"
-            >
-              <DashboardIcon kind="settings" />
-              <span className="hidden lg:inline">Configurações</span>
-            </Link>
             <button
-              className="hidden h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground sm:inline-flex"
+              aria-label={loggingOut ? "Encerrando sessão" : "Sair da conta"}
+              className="hidden h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 lg:inline-flex"
               disabled={loggingOut}
               onClick={logout}
               type="button"
             >
-              <DashboardIcon kind="logout" />
-              <span className="hidden lg:inline">{loggingOut ? "Saindo..." : "Sair"}</span>
+              <LogOut aria-hidden="true" className="size-[17px]" />
+              <span>{loggingOut ? "Saindo..." : "Sair"}</span>
             </button>
             <button
               aria-expanded={menuOpen}
+              aria-controls="admin-mobile-menu"
               aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
-              className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground sm:hidden"
+              className="inline-flex size-11 items-center justify-center rounded-xl border border-border/70 bg-card text-muted-foreground transition hover:border-primary/30 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
               onClick={() => setMenuOpen((open) => !open)}
               type="button"
             >
-              <DashboardIcon kind={menuOpen ? "close" : "menu"} />
+              {menuOpen ? (
+                <X aria-hidden="true" className="size-5" />
+              ) : (
+                <Menu aria-hidden="true" className="size-5" />
+              )}
             </button>
           </div>
         </div>
 
         {menuOpen && (
           <nav
+            id="admin-mobile-menu"
             aria-label="Menu administrativo"
-            className="border-t border-border/70 bg-background px-4 py-3 shadow-lg shadow-primary/[0.03] sm:hidden"
+            className="border-t border-border/70 bg-background/95 px-4 py-4 shadow-lg shadow-primary/[0.06] backdrop-blur-xl md:hidden"
           >
-            <div className="mx-auto grid max-w-7xl gap-1">
+            <div className="mx-auto grid max-w-7xl gap-2">
               <Link
                 aria-current={onDashboard ? "page" : undefined}
-                className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition ${dashboardClass}`}
+                className={`flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                  onDashboard
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
                 href="/dashboard"
                 onClick={() => setMenuOpen(false)}
               >
-                <DashboardIcon kind="home" />
-                Dashboard e eventos
+                <LayoutDashboard aria-hidden="true" className="size-[18px]" />
+                <span>Visão geral e eventos</span>
               </Link>
               <Link
                 aria-current={onSettings ? "page" : undefined}
-                className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition ${settingsClass}`}
+                className={`flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                  onSettings
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
                 href="/dashboard/settings"
                 onClick={() => setMenuOpen(false)}
               >
-                <DashboardIcon kind="settings" />
-                Configurações
+                <Settings2 aria-hidden="true" className="size-[18px]" />
+                <span>Configurações</span>
               </Link>
               <Link
-                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                className="flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 href="/"
                 onClick={() => setMenuOpen(false)}
               >
-                Ver eventos públicos
+                <ArrowUpRight aria-hidden="true" className="size-[18px]" />
+                <span>Ver site público</span>
               </Link>
               <button
-                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60"
+                className="flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-left text-sm font-semibold text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
                 disabled={loggingOut}
                 onClick={logout}
                 type="button"
               >
-                <DashboardIcon kind="logout" />
-                {loggingOut ? "Saindo..." : "Sair"}
+                <LogOut aria-hidden="true" className="size-[18px]" />
+                <span>{loggingOut ? "Encerrando sessão..." : "Sair da conta"}</span>
               </button>
             </div>
           </nav>
