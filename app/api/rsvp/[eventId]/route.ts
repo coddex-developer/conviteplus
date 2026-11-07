@@ -18,8 +18,8 @@ const CompanionCountSchema = z
     error: "Informe uma quantidade válida de acompanhantes",
   });
 const CreateRSVPSchema = z.object({
-  name: z.string().trim().min(2).max(100),
-  phone: PhoneSchema,
+  name: z.string().trim().min(2).max(100).optional(),
+  phone: PhoneSchema.optional(),
   status: RSVPStatusSchema,
   companionCount: CompanionCountSchema.default(0),
   invitationToken: z.string().optional(),
@@ -64,6 +64,14 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     );
   }
 
+  const sessionPhone = getGuestSessionPhone(request);
+  if (!sessionPhone && (!result.data.name || !result.data.phone)) {
+    return NextResponse.json(
+      { message: "Informe seu nome e telefone" },
+      { status: 400 },
+    );
+  }
+
   try {
     await dbConnect();
     const event = await EventDB.findById(eventId);
@@ -79,19 +87,34 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     if (event.rsvpDeadline && event.rsvpDeadline.getTime() <= Date.now()) {
       return NextResponse.json({ message: "O prazo de confirmação foi encerrado" }, { status: 410 });
     }
-    const guestToken = createGuestSessionToken(result.data.phone);
-    await GuestAccountDB.findOneAndUpdate(
-      { phone: result.data.phone },
-      { $set: { name: result.data.name } },
-      { upsert: true, runValidators: true },
-    );
+    const phone = sessionPhone
+      ? normalizePhone(sessionPhone)
+      : result.data.phone!;
+    let name = result.data.name ?? "";
+    if (sessionPhone) {
+      const account = await GuestAccountDB.findOne({ phone }).select("name");
+      if (!account) {
+        return NextResponse.json(
+          { message: "Não encontramos sua conta de convidado. Entre novamente." },
+          { status: 404 },
+        );
+      }
+      name = account.name.trim() || "Convidado";
+    } else {
+      await GuestAccountDB.findOneAndUpdate(
+        { phone },
+        { $set: { name } },
+        { upsert: true, runValidators: true },
+      );
+    }
+    const guestToken = createGuestSessionToken(phone);
     const companionCount =
       event.allowCompanions && result.data.status === "confirmed"
       ? result.data.companionCount
       : 0;
     const existing = await RSVPDB.findOne({
       eventId: event._id,
-      phone: result.data.phone,
+      phone,
     });
 
     if (
@@ -109,7 +132,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       ? await RSVPDB.findByIdAndUpdate(
           existing._id,
           {
-            name: result.data.name,
+            name,
             status: result.data.status,
             companionCount,
           },
@@ -117,8 +140,8 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         )
       : await RSVPDB.create({
           eventId: event._id,
-          name: result.data.name,
-          phone: result.data.phone,
+          name,
+          phone,
           status: result.data.status,
           companionCount,
         });

@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import {
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "next/navigation";
 import { Suspense } from "react";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { toast } from "sonner";
@@ -53,9 +58,14 @@ export default function InvitationPage() {
 function InvitationContent() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const invitationToken = useSearchParams().get("token") ?? "";
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const invitationToken = searchParams.get("token") ?? "";
+  const loginReturnTo = `${pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ""}`;
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [loading, setLoading] = useState(true);
+  const [checkingGuestSession, setCheckingGuestSession] = useState(true);
+  const [loggedIn, setLoggedIn] = useState(false);
   const [now, setNow] = useState(0);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -65,6 +75,46 @@ function InvitationContent() {
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notFound, setNotFound] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadGuestSession() {
+      try {
+        const response = await fetch("/api/guest/auth/session", {
+          cache: "no-store",
+        });
+        if (response.status === 401) return;
+        const account = (await response.json()) as
+          | { name: string; phone: string }
+          | { message?: string };
+        if (!response.ok || !("phone" in account)) {
+          throw new Error(
+            !("phone" in account) && account.message
+              ? account.message
+              : "Não foi possível verificar sua conta.",
+          );
+        }
+        if (active) {
+          setName(account.name || "Convidado");
+          setPhone(account.phone);
+          setLoggedIn(true);
+        }
+      } catch (sessionError) {
+        toast.error("Não foi possível verificar sua conta", {
+          description:
+            sessionError instanceof Error
+              ? sessionError.message
+              : "Tente novamente.",
+        });
+      } finally {
+        if (active) setCheckingGuestSession(false);
+      }
+    }
+    void loadGuestSession();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     async function loadEvent() {
@@ -258,8 +308,9 @@ function InvitationContent() {
                   {event.eventName}
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Informe seus dados para o organizarmos preparar tudo com
-                  carinho.
+                  {loggedIn
+                    ? "Sua conta foi reconhecida. Escolha sua resposta para o evento."
+                    : "Informe seus dados para o organizador preparar tudo com carinho."}
                 </p>
                 {!event.allowOpenList && (
                   <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm leading-5 text-amber-900">
@@ -269,31 +320,52 @@ function InvitationContent() {
                 )}
 
                 <form className="mt-6 space-y-5" onSubmit={submitResponse}>
-                  <label className="block space-y-2 text-sm font-medium">
-                    Seu nome
-                    <input
-                      autoComplete="name"
-                      className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-                      onChange={(e) => setName(e.target.value)}
-                      required
-                      value={name}
-                    />
-                  </label>
-                  <label className="block space-y-2 text-sm font-medium">
-                    Telefone com DDD
-                    <BrazilianPhoneInput
-                      autoComplete="tel"
-                      className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-                      onChange={setPhone}
-                      placeholder="(11) 99999-9999"
-                      required
-                      value={phone}
-                    />
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      Use este mesmo número para consultar suas confirmações
-                      depois.
-                    </span>
-                  </label>
+                  {checkingGuestSession ? (
+                    <p className="rounded-xl border border-border/70 bg-muted/40 p-3 text-sm text-muted-foreground" role="status">
+                      Verificando se você já está conectado...
+                    </p>
+                  ) : loggedIn ? (
+                    <p className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-900">
+                      Conectado como <strong>{name}</strong> · {phone}
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-sm text-muted-foreground">
+                        Já tem uma conta?{" "}
+                        <Link
+                          className="font-semibold text-primary underline-offset-4 hover:underline"
+                          href={`/guest/login?next=${encodeURIComponent(loginReturnTo)}`}
+                        >
+                          Entre e volte para este convite
+                        </Link>
+                      </p>
+                      <label className="block space-y-2 text-sm font-medium">
+                        Seu nome
+                        <input
+                          autoComplete="name"
+                          className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                          onChange={(e) => setName(e.target.value)}
+                          required
+                          value={name}
+                        />
+                      </label>
+                      <label className="block space-y-2 text-sm font-medium">
+                        Telefone com DDD
+                        <BrazilianPhoneInput
+                          autoComplete="tel"
+                          className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                          onChange={setPhone}
+                          placeholder="(11) 99999-9999"
+                          required
+                          value={phone}
+                        />
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          Use este mesmo número para consultar suas confirmações
+                          depois.
+                        </span>
+                      </label>
+                    </>
+                  )}
 
                   <fieldset>
                     <legend className="mb-2 text-sm font-medium">
@@ -456,7 +528,7 @@ function InvitationContent() {
 
                   <button
                     className="h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition hover:opacity-90 disabled:opacity-60"
-                    disabled={saving}
+                    disabled={saving || checkingGuestSession}
                     type="submit"
                   >
                     {saving ? "Enviando..." : "Enviar minha resposta"}

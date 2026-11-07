@@ -22,6 +22,7 @@ import {
   GuestAccountSettingsDialog,
 } from "@/components/guest/guest-account-settings-dialog";
 import { GuestResponseDialog } from "@/components/guest/guest-response-dialog";
+import { GuestNotificationBell } from "@/components/guest/guest-notification-bell";
 
 type GuestResponse = {
   _id: string;
@@ -190,15 +191,18 @@ export function GuestDashboardClient() {
               CONVIDADO
             </span>
           </Link>
-          <button
-            aria-expanded={menuOpen}
-            aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
-            className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
-            onClick={() => setMenuOpen((open) => !open)}
-            type="button"
-          >
-            {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <GuestNotificationBell />
+            <button
+              aria-expanded={menuOpen}
+              aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+              className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              onClick={() => setMenuOpen((open) => !open)}
+              type="button"
+            >
+              {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+            </button>
+          </div>
         </div>
         {menuOpen && (
           <nav
