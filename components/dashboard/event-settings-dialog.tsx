@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -17,7 +17,10 @@ type Props = {
   event: EventCore;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSaved: () => void;
+  onSaved: (settings: {
+    allowRsvpChanges: boolean;
+    allowOpenList: boolean;
+  }) => void;
 };
 
 export function EventSettingsDialog({
@@ -26,11 +29,49 @@ export function EventSettingsDialog({
   onOpenChange,
   onSaved,
 }: Props) {
-  const [allowRsvpChanges, setAllowRsvpChanges] = useState(
-    event.allowRsvpChanges,
+  const [disableRsvpChanges, setDisableRsvpChanges] = useState(
+    !event.allowRsvpChanges,
   );
-  const [allowOpenList, setAllowOpenList] = useState(event.allowOpenList);
+  const [blockOpenList, setBlockOpenList] = useState(!event.allowOpenList);
+  const [loadingSettings, setLoadingSettings] = useState(true);
+  const [settingsLoadFailed, setSettingsLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/dashboard/events/${event._id}`, { cache: "no-store" })
+      .then(async (response) => {
+        const data = (await response.json()) as {
+          event?: {
+            allowRsvpChanges: boolean;
+            allowOpenList: boolean;
+          };
+          message?: string;
+        };
+        if (!response.ok || !data.event) {
+          throw new Error(data.message ?? "Não foi possível carregar as configurações.");
+        }
+        if (active) {
+          setDisableRsvpChanges(!data.event.allowRsvpChanges);
+          setBlockOpenList(!data.event.allowOpenList);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setSettingsLoadFailed(true);
+        toast.error("Não foi possível carregar as configurações", {
+          description:
+            error instanceof Error ? error.message : "Feche e abra novamente.",
+        });
+      })
+      .finally(() => {
+        if (active) setLoadingSettings(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [event._id]);
 
   async function submit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
@@ -39,16 +80,34 @@ export function EventSettingsDialog({
       const response = await fetch(`/api/dashboard/events/${event._id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ allowRsvpChanges, allowOpenList }),
+        body: JSON.stringify({
+          allowRsvpChanges: !disableRsvpChanges,
+          allowOpenList: !blockOpenList,
+        }),
       });
-      const data = (await response.json()) as { message?: string };
-      if (!response.ok) {
-        throw new Error(data.message ?? "Não foi possível salvar as configurações.");
+      const data = (await response.json().catch(() => null)) as {
+        message?: string;
+        allowRsvpChanges?: boolean;
+        allowOpenList?: boolean;
+      } | null;
+      if (
+        !response.ok ||
+        !data ||
+        typeof data.allowRsvpChanges !== "boolean" ||
+        typeof data.allowOpenList !== "boolean"
+      ) {
+        throw new Error(
+          data?.message ??
+            `Não foi possível salvar as configurações (HTTP ${response.status}).`,
+        );
       }
 
       toast.success("Configurações atualizadas");
       onOpenChange(false);
-      onSaved();
+      onSaved({
+        allowRsvpChanges: data.allowRsvpChanges,
+        allowOpenList: data.allowOpenList,
+      });
     } catch (error) {
       toast.error("Erro ao salvar configurações", {
         description:
@@ -77,11 +136,10 @@ export function EventSettingsDialog({
         <form className="space-y-3" onSubmit={submit}>
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 p-4 transition hover:border-primary/30">
             <input
-              checked={!allowRsvpChanges}
+              checked={disableRsvpChanges}
+              disabled={loadingSettings || settingsLoadFailed || saving}
               className="mt-1 size-4 accent-primary"
-              onChange={(change) =>
-                setAllowRsvpChanges(!change.target.checked)
-              }
+              onChange={(change) => setDisableRsvpChanges(change.target.checked)}
               type="checkbox"
             />
             <span>
@@ -98,9 +156,10 @@ export function EventSettingsDialog({
 
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 p-4 transition hover:border-primary/30">
             <input
-              checked={!allowOpenList}
+              checked={blockOpenList}
+              disabled={loadingSettings || settingsLoadFailed || saving}
               className="mt-1 size-4 accent-primary"
-              onChange={(change) => setAllowOpenList(!change.target.checked)}
+              onChange={(change) => setBlockOpenList(change.target.checked)}
               type="checkbox"
             />
             <span>
@@ -123,8 +182,17 @@ export function EventSettingsDialog({
             >
               Cancelar
             </Button>
-            <Button disabled={saving} type="submit">
-              {saving ? "Salvando..." : "Salvar configurações"}
+            <Button
+              disabled={loadingSettings || settingsLoadFailed || saving}
+              type="submit"
+            >
+              {loadingSettings
+                ? "Carregando..."
+                : settingsLoadFailed
+                  ? "Reabra para tentar novamente"
+                  : saving
+                    ? "Salvando..."
+                    : "Salvar configurações"}
             </Button>
           </DialogFooter>
         </form>

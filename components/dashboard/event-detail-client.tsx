@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AddGuestDialog } from "@/components/dashboard/add-guest-dialog";
@@ -24,8 +24,11 @@ export function EventDetailClient({ eventId }: Props) {
   const [guestOpen, setGuestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [guestListKey, setGuestListKey] = useState(0);
+  const detailsRequestId = useRef(0);
 
   const loadDetails = useCallback(async () => {
+    const requestId = ++detailsRequestId.current;
     const response = await fetch(`/api/dashboard/events/${eventId}`, {
       cache: "no-store",
     });
@@ -43,10 +46,23 @@ export function EventDetailClient({ eventId }: Props) {
           : "Não foi possível carregar o evento.",
       );
     }
-    setDetails(data);
+    if (requestId === detailsRequestId.current) setDetails(data);
   }, [eventId, router]);
 
-  function refreshDetails() {
+  function refreshDetails(settings?: {
+    allowRsvpChanges: boolean;
+    allowOpenList: boolean;
+  }) {
+    if (settings) {
+      setDetails((current) =>
+        current
+          ? {
+              ...current,
+              event: { ...current.event, ...settings },
+            }
+          : current,
+      );
+    }
     void loadDetails().catch((error: unknown) => {
       toast.error("Não foi possível atualizar o evento", {
         description:
@@ -100,15 +116,28 @@ export function EventDetailClient({ eventId }: Props) {
   }, [details]);
 
   async function shareInvitation() {
-    const url = `${window.location.origin}/convite/${eventId}`;
     try {
+      const response = await fetch(`/api/dashboard/events/${eventId}/invite`, {
+        cache: "no-store",
+      });
+      const data = (await response.json()) as {
+        token?: string;
+        message?: string;
+      };
+      if (!response.ok || !data.token) {
+        throw new Error(data.message ?? "Não foi possível gerar o link.");
+      }
+      const url = `${window.location.origin}/convite/${eventId}?token=${encodeURIComponent(data.token)}`;
       await navigator.clipboard.writeText(url);
       toast.success("Link do convite copiado", {
         description: "Agora é só enviar para seus convidados.",
       });
-    } catch {
+    } catch (error) {
       toast.error("Não foi possível copiar o link", {
-        description: "Confira as permissões da área de transferência do navegador.",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Confira as permissões da área de transferência do navegador.",
       });
     }
   }
@@ -166,22 +195,13 @@ export function EventDetailClient({ eventId }: Props) {
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
       <div className="mx-auto w-full max-w-7xl px-4 pb-14 pt-5 sm:px-6 sm:pt-8 lg:px-8">
-        <header className="flex items-center justify-between border-b border-border/70 pb-5">
-          <Link className="flex items-center gap-3" href="/dashboard">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground">
-              C+
-            </span>
-            <span className="font-heading text-lg font-semibold">ConvitePlus</span>
-            <span className="hidden rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary sm:inline-flex">
-              EVENTO
-            </span>
-          </Link>
+        <div className="mb-5">
           <Button onClick={() => router.push("/dashboard")} variant="outline">
             ← Todos os eventos
           </Button>
-        </header>
+        </div>
 
-        <section className="mt-7 overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
+        <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
           <div
             aria-label={event.eventName}
             className="relative min-h-64 bg-cover bg-center sm:min-h-80"
@@ -289,18 +309,19 @@ export function EventDetailClient({ eventId }: Props) {
           <div className="rounded-2xl border border-border/70 bg-card px-5 py-4">
             <p className="text-xs font-medium text-muted-foreground">Acompanhantes confirmados</p>
             <p className="mt-1 font-heading text-xl font-semibold">
-              {guests.reduce(
-                (total, guest) =>
-                  total +
-                  (guest.status === "confirmed" ? guest.companionCount : 0),
-                0,
-              )}
+              {stats.confirmedCompanions ?? 0}
             </p>
           </div>
         </div>
 
         <div className="mt-6">
-          <GuestList guests={guests} />
+          <GuestList
+            allowCompanions={event.allowCompanions}
+            eventId={eventId}
+            guests={guests}
+            key={guestListKey}
+            onUpdated={refreshDetails}
+          />
         </div>
       </div>
 
@@ -315,6 +336,7 @@ export function EventDetailClient({ eventId }: Props) {
       {settingsOpen && (
         <EventSettingsDialog
           event={event}
+          key={`${event._id}-${event.allowRsvpChanges}-${event.allowOpenList}`}
           onOpenChange={setSettingsOpen}
           onSaved={refreshDetails}
           open={settingsOpen}
@@ -323,7 +345,10 @@ export function EventDetailClient({ eventId }: Props) {
       {guestOpen && (
         <AddGuestDialog
           eventId={eventId}
-          onAdded={refreshDetails}
+          onAdded={() => {
+            setGuestListKey((key) => key + 1);
+            refreshDetails();
+          }}
           onOpenChange={setGuestOpen}
           open={guestOpen}
         />

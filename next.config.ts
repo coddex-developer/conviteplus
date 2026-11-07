@@ -5,13 +5,8 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "img.magnific.com",
+        hostname: "i.imgur.com",
         pathname: "/**",
-      },
-      {
-        protocol: "https",
-        hostname: "img.cdndsgni.com",
-        pathname: "/**"
       }
     ],
   },

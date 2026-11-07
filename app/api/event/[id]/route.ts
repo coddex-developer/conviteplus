@@ -43,6 +43,9 @@ export async function GET(
             ...publicEvent,
             allowRsvpChanges: publicEvent.allowRsvpChanges !== false,
             allowOpenList: publicEvent.allowOpenList !== false,
+            deadlinePassed:
+                !!publicEvent.rsvpDeadline &&
+                publicEvent.rsvpDeadline.getTime() <= Date.now(),
             confirmedPeople:
                 (guests?.length ?? 0) + (confirmedResponses[0]?.people ?? 0),
         });
