@@ -6,6 +6,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { toast } from "sonner";
+import { CalendarDays, CircleCheck, CircleUserRound, MapPin } from "lucide-react";
 
 type PublicEvent = {
   _id: string;
@@ -23,7 +24,11 @@ type PublicEvent = {
 };
 type RSVPStatus = "confirmed" | "maybe" | "declined";
 
-const responseOptions: { value: RSVPStatus; label: string; description: string }[] = [
+const responseOptions: {
+  value: RSVPStatus;
+  label: string;
+  description: string;
+}[] = [
   { value: "confirmed", label: "Vou", description: "Estarei presente" },
   { value: "maybe", label: "Talvez", description: "Ainda estou decidindo" },
   { value: "declined", label: "Não vou", description: "Desta vez não consigo" },
@@ -67,7 +72,9 @@ function InvitationContent() {
           setNotFound(true);
           return;
         }
-        const data = (await response.json()) as PublicEvent | { message?: string };
+        const data = (await response.json()) as
+          | PublicEvent
+          | { message?: string };
         if (!response.ok) {
           throw new Error(
             !("_id" in data) && data.message
@@ -123,7 +130,9 @@ function InvitationContent() {
       });
       const data = (await response.json()) as { message?: string };
       if (!response.ok) {
-        throw new Error(data.message ?? "Não foi possível enviar sua resposta.");
+        throw new Error(
+          data.message ?? "Não foi possível enviar sua resposta.",
+        );
       }
       setSuccess(true);
       toast.success("Resposta registrada", {
@@ -133,7 +142,9 @@ function InvitationContent() {
     } catch (submitError) {
       toast.error("Não foi possível enviar sua resposta", {
         description:
-          submitError instanceof Error ? submitError.message : "Tente novamente.",
+          submitError instanceof Error
+            ? submitError.message
+            : "Tente novamente.",
       });
     } finally {
       setSaving(false);
@@ -152,11 +163,16 @@ function InvitationContent() {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-4">
         <div className="max-w-md rounded-2xl border border-border bg-card p-8 text-center">
-          <h1 className="font-heading text-2xl font-semibold">Convite não encontrado</h1>
+          <h1 className="font-heading text-2xl font-semibold">
+            Convite não encontrado
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Confira se o link recebido está correto.
           </p>
-          <Link className="mt-5 inline-flex text-sm font-semibold text-primary" href="/">
+          <Link
+            className="mt-5 inline-flex text-sm font-semibold text-primary"
+            href="/"
+          >
             Voltar para a página inicial
           </Link>
         </div>
@@ -172,34 +188,39 @@ function InvitationContent() {
             <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground">
               C+
             </span>
-            <span className="font-heading text-lg font-semibold">ConvitePlus</span>
+            <span className="font-heading text-lg font-semibold">
+              ConvitePlus
+            </span>
           </Link>
-          <Link className="text-sm font-medium text-muted-foreground hover:text-primary" href="/presenca">
-            Minhas presenças
+          <Link
+            className="text-sm flex gap-1 border border-muted-foreground p-1 rounded-md items-center font-medium text-muted-foreground hover:text-primary"
+            href="/presenca"
+          >
+            <CircleUserRound /> Login
           </Link>
         </header>
 
         <div className="grid overflow-hidden rounded-[1.75rem] border border-border/70 bg-card shadow-xl shadow-primary/5 md:grid-cols-[1fr_0.9fr]">
-          <div className="relative min-h-64 bg-muted md:min-h-full">
+          <div className="relative min-h-140 bg-muted md:min-h-full">
             <div
               aria-label={event.eventName}
               className="absolute inset-0 bg-cover bg-center"
               role="img"
               style={{ backgroundImage: `url("${event.image}")` }}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/5" />
-            <span className="absolute top-5 left-5 rounded-full border border-white/30 bg-black/25 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur-md">
-              Você está convidado
+            <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/5 to-black/8" />
+            <span className="flex gap-1 absolute top-5 left-5 animate-pulse  transition-all rounded-full border border-white/30 bg-green-500/50 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur-md">
+              <CircleCheck size={18} /> Você está convidado
             </span>
             <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-9">
-              <h1 className="mt-4 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-                {event.eventName}
-              </h1>
-              <p className="mt-3 text-sm text-white/85">
-                {formatEventDate(event.dateOfEvent)} · {event.timeOfEvent}
+              <p className="mt-3 flex gap-1 items-center text-sm md:text-md lg:text-lg text-white/85">
+                <CalendarDays size={18} /> {formatEventDate(event.dateOfEvent)}{" "}
+                · {event.timeOfEvent}
               </p>
-              <p className="mt-1 text-sm text-white/85">
-                {event.addressOfEvent} · {event.city}, {event.state}
+
+              <p className="mt-1 flex gap-1 items-center text-xs md:text-md lg:text-lg text-white/85">
+                <MapPin size={18} /> {event.addressOfEvent} · {event.city},{" "}
+                {event.state}
               </p>
             </div>
           </div>
@@ -214,7 +235,8 @@ function InvitationContent() {
                   Resposta recebida!
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Você pode consultar ou alterar sua resposta usando o telefone informado.
+                  Você pode consultar ou alterar sua resposta usando o telefone
+                  informado.
                 </p>
                 <Link
                   className="mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
@@ -246,10 +268,11 @@ function InvitationContent() {
                   Confirme sua presença
                 </p>
                 <h2 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
-                  Vai ser ótimo ter você lá
+                  {event.eventName}
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Informe seus dados para o organizador preparar tudo com carinho.
+                  Informe seus dados para o organizarmos preparar tudo com
+                  carinho.
                 </p>
                 {!event.allowOpenList && (
                   <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm leading-5 text-amber-900">
@@ -282,12 +305,15 @@ function InvitationContent() {
                       value={phone}
                     />
                     <span className="block text-xs font-normal text-muted-foreground">
-                      Use este mesmo número para consultar suas confirmações depois.
+                      Use este mesmo número para consultar suas confirmações
+                      depois.
                     </span>
                   </label>
 
                   <fieldset>
-                    <legend className="mb-2 text-sm font-medium">Sua resposta</legend>
+                    <legend className="mb-2 text-sm font-medium">
+                      Sua resposta
+                    </legend>
                     <div className="grid grid-cols-3 gap-2">
                       {responseOptions.map((option) => (
                         <button
@@ -301,7 +327,9 @@ function InvitationContent() {
                           onClick={() => setStatus(option.value)}
                           type="button"
                         >
-                          <span className="block text-sm font-semibold">{option.label}</span>
+                          <span className="block text-sm font-semibold">
+                            {option.label}
+                          </span>
                           <span className="mt-1 hidden text-[11px] leading-4 text-muted-foreground sm:block">
                             {option.description}
                           </span>
@@ -333,7 +361,9 @@ function InvitationContent() {
                             }}
                             type="radio"
                           />
-                          <span className="block text-sm font-semibold">Vou levar</span>
+                          <span className="block text-sm font-semibold">
+                            Vou levar
+                          </span>
                           <span className="mt-1 block text-xs text-muted-foreground">
                             Vou com acompanhante
                           </span>
@@ -355,7 +385,9 @@ function InvitationContent() {
                             }}
                             type="radio"
                           />
-                          <span className="block text-sm font-semibold">Não vou levar</span>
+                          <span className="block text-sm font-semibold">
+                            Não vou levar
+                          </span>
                           <span className="mt-1 block text-xs text-muted-foreground">
                             Vou sem acompanhante
                           </span>
@@ -365,29 +397,45 @@ function InvitationContent() {
                       {willBringCompanion && (
                         <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 p-3">
                           <div>
-                            <p className="text-sm font-medium">Quantas pessoas vão com você?</p>
+                            <p className="text-sm font-medium">
+                              Quantas pessoas vão com você?
+                            </p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
                               Não inclua você na contagem.
                             </p>
                           </div>
-                          <div aria-label="Quantidade de acompanhantes" className="flex items-center gap-3">
+                          <div
+                            aria-label="Quantidade de acompanhantes"
+                            className="flex items-center gap-3"
+                          >
                             <button
                               aria-label="Diminuir acompanhantes"
                               className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-xl font-medium transition hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-40"
                               disabled={companionCount <= 1}
-                              onClick={() => setCompanionCount((count) => Math.max(1, count - 1))}
+                              onClick={() =>
+                                setCompanionCount((count) =>
+                                  Math.max(1, count - 1),
+                                )
+                              }
                               type="button"
                             >
                               −
                             </button>
-                            <output aria-live="polite" className="min-w-5 text-center text-base font-semibold">
+                            <output
+                              aria-live="polite"
+                              className="min-w-5 text-center text-base font-semibold"
+                            >
                               {companionCount}
                             </output>
                             <button
                               aria-label="Adicionar acompanhante"
                               className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-xl font-medium transition hover:border-primary/40"
-                              onClick={() => setCompanionCount((count) => count + 1)}
-                              disabled={companionCount >= Number.MAX_SAFE_INTEGER}
+                              onClick={() =>
+                                setCompanionCount((count) => count + 1)
+                              }
+                              disabled={
+                                companionCount >= Number.MAX_SAFE_INTEGER
+                              }
                               type="button"
                             >
                               +
@@ -400,11 +448,16 @@ function InvitationContent() {
 
                   {event.rsvpDeadline && (
                     <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-primary">
-                      <span aria-hidden="true" className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold">
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold"
+                      >
                         !
                       </span>
                       <div>
-                        <p className="text-sm font-semibold">Prazo para responder</p>
+                        <p className="text-sm font-semibold">
+                          Prazo para responder
+                        </p>
                         <p className="mt-1 text-sm leading-5 text-foreground">
                           Responda até{" "}
                           <time dateTime={event.rsvpDeadline}>
@@ -424,7 +477,6 @@ function InvitationContent() {
                     {saving ? "Enviando..." : "Enviar minha resposta"}
                   </button>
                 </form>
-
               </>
             )}
           </section>
