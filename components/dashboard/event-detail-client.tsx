@@ -3,6 +3,22 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Check,
+  Clock3,
+  Copy,
+  MapPin,
+  Pencil,
+  Printer,
+  Settings2,
+  Trash2,
+  UserPlus,
+  Users,
+  UserRoundCheck,
+  UserRoundX,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AddGuestDialog } from "@/components/dashboard/add-guest-dialog";
 import { EventFormDialog } from "@/components/dashboard/event-form-dialog";
@@ -10,6 +26,13 @@ import { EventSettingsDialog } from "@/components/dashboard/event-settings-dialo
 import { GuestList } from "@/components/dashboard/guest-list";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EventDetails } from "@/lib/event-management-types";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 
@@ -19,6 +42,7 @@ export function EventDetailClient({ eventId }: Props) {
   const router = useRouter();
   const [details, setDetails] = useState<EventDetails | null>(null);
   const [loading, setLoading] = useState(true);
+  const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guestOpen, setGuestOpen] = useState(false);
@@ -89,28 +113,36 @@ export function EventDetailClient({ eventId }: Props) {
     if (!details) return [];
     return [
       {
-        label: "Pessoas confirmadas",
+        label: "Confirmados",
         value: details.stats.confirmedPeople,
         detail: `${details.stats.confirmed} confirmações`,
-        color: "text-emerald-700",
+        icon: UserRoundCheck,
+        color: "text-emerald-800",
+        surface: "bg-emerald-500/10",
       },
       {
         label: "Pendentes",
         value: details.stats.pending,
         detail: "Aguardando resposta",
-        color: "text-amber-700",
+        icon: Clock3,
+        color: "text-amber-800",
+        surface: "bg-amber-500/10",
       },
       {
         label: "Talvez",
         value: details.stats.maybe,
         detail: "Ainda decidindo",
-        color: "text-violet-700",
+        icon: CalendarDays,
+        color: "text-violet-800",
+        surface: "bg-violet-500/10",
       },
       {
         label: "Não vão",
         value: details.stats.declined,
         detail: "Respostas recebidas",
+        icon: UserRoundX,
         color: "text-muted-foreground",
+        surface: "bg-muted",
       },
     ];
   }, [details]);
@@ -194,127 +226,200 @@ export function EventDetailClient({ eventId }: Props) {
 
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
-      <div className="mx-auto w-full max-w-7xl px-4 pb-14 pt-5 sm:px-6 sm:pt-8 lg:px-8">
-        <div className="mb-5">
-          <Button onClick={() => router.push("/dashboard")} variant="outline">
-            ← Todos os eventos
-          </Button>
-        </div>
+      <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-4 sm:px-6 sm:pb-14 sm:pt-7 lg:px-8">
+        <nav
+          aria-label="Navegação do evento"
+          className="mb-4 flex items-center justify-between gap-3"
+        >
+          <Link
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-muted-foreground transition hover:bg-card hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            href="/dashboard"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            <span>Todos os eventos</span>
+          </Link>
+        </nav>
 
-        <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
+        <section
+          aria-labelledby="event-title"
+          className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm shadow-primary/[0.04]"
+        >
           <div
-            aria-label={event.eventName}
-            className="relative min-h-64 bg-cover bg-center sm:min-h-80"
-            role="img"
+            aria-hidden="true"
+            className="relative h-52 bg-cover bg-center sm:h-72 lg:h-80"
             style={{ backgroundImage: `url("${event.image}")` }}
           >
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 flex flex-col gap-5 p-5 text-white sm:flex-row sm:items-end sm:justify-between sm:p-8">
-              <div>
-                <p className="text-xs font-semibold tracking-[0.18em] text-white/75 uppercase">
-                  {formatEventDate(event.dateOfEvent)} · {event.timeOfEvent}
-                </p>
-                <h1 className="mt-2 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-                  {event.eventName}
-                </h1>
-                <p className="mt-2 text-sm text-white/85">
+            <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-8">
+              <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-white/85 uppercase">
+                <CalendarDays aria-hidden="true" className="size-4" />
+                {formatEventDate(event.dateOfEvent)}
+                <span aria-hidden="true">·</span>
+                <Clock3 aria-hidden="true" className="size-4" />
+                {event.timeOfEvent}
+              </p>
+              <h1
+                className="mt-2 max-w-3xl font-heading text-3xl font-semibold tracking-tight sm:text-4xl"
+                id="event-title"
+              >
+                {event.eventName}
+              </h1>
+              <p className="mt-2 flex items-start gap-2 text-sm text-white/90 sm:text-base">
+                <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                <span>
                   {event.addressOfEvent} · {event.city}, {event.state}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2 print:hidden">
-                <Button
-                  className="border-white/30 bg-white/10 text-white hover:bg-white/20"
-                  onClick={shareInvitation}
-                  variant="outline"
-                >
-                  Compartilhar
-                </Button>
-                <Button
-                  className="border-white/30 bg-white/10 text-white hover:bg-white/20"
-                  onClick={() =>
-                    window.open(
-                      `/dashboard/events/${eventId}/print`,
-                      "_blank",
-                      "noopener,noreferrer",
-                    )
-                  }
-                  variant="outline"
-                >
-                  Imprimir lista
-                </Button>
-              </div>
+                </span>
+              </p>
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-border/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div className="flex flex-wrap gap-2">
-              <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${event.allowOpenList ? "bg-emerald-500/10 text-emerald-800" : "bg-amber-500/10 text-amber-800"}`}>
+          <div className="space-y-4 p-4 sm:p-6">
+            <div className="flex flex-wrap gap-2" aria-label="Status do evento">
+              <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${event.allowOpenList ? "bg-emerald-500/10 text-emerald-900" : "bg-amber-500/10 text-amber-900"}`}>
+                <span aria-hidden="true" className={`size-1.5 rounded-full ${event.allowOpenList ? "bg-emerald-600" : "bg-amber-600"}`} />
                 {event.allowOpenList ? "Lista aberta" : "Novas entradas bloqueadas"}
               </span>
-              <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${event.allowRsvpChanges ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+              <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${event.allowRsvpChanges ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+                <Check aria-hidden="true" className="size-3.5" />
                 {event.allowRsvpChanges ? "Alteração de resposta ativa" : "Alteração de resposta desativada"}
               </span>
               {event.rsvpDeadline && (
-                <span className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                  <Clock3 aria-hidden="true" className="size-3.5" />
                   Prazo: {formatDateTime(event.rsvpDeadline)}
                 </span>
               )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => setEditOpen(true)} variant="outline">
-                Editar evento
-              </Button>
-              <Button onClick={() => setSettingsOpen(true)} variant="outline">
-                Configurações
-              </Button>
-              <Button onClick={() => setGuestOpen(true)}>
-                + Adicionar convidado
-              </Button>
-              <Button
-                onClick={() => setDeleteOpen(true)}
-                variant="destructive"
-              >
-                Excluir
-              </Button>
+              {event.allowCompanions && (
+                <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                  <Users aria-hidden="true" className="size-3.5" />
+                  {event.maxCompanionsPerGuest == null
+                    ? "Acompanhantes permitidos"
+                    : `Até ${event.maxCompanionsPerGuest} acompanhante(s)`}
+                </span>
+              )}
             </div>
           </div>
         </section>
 
-        <section aria-label="Estatísticas de convidados" className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {statCards.map((stat) => (
-            <article
-              className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm sm:p-5"
-              key={stat.label}
+        <section aria-label="Ações do evento" className="mt-4">
+          <div className="grid grid-cols-3 gap-2">
+            <Button
+              aria-haspopup="dialog"
+              className="min-h-12 gap-2 rounded-xl bg-card px-3 text-foreground hover:bg-muted"
+              onClick={() => setAdjustmentsOpen(true)}
+              variant="outline"
             >
-              <p className="text-sm font-medium text-muted-foreground">{stat.label}</p>
-              <p className={`mt-2 font-heading text-3xl font-semibold ${stat.color}`}>
-                {stat.value}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">{stat.detail}</p>
-            </article>
-          ))}
+              <Settings2 aria-hidden="true" className="size-4 text-primary" />
+              <span>Ajustes</span>
+            </Button>
+            <Button
+              aria-label="Imprimir lista de convidados"
+              className="min-h-12 gap-2 rounded-xl bg-card px-3 text-foreground hover:bg-muted"
+              onClick={() =>
+                window.open(
+                  `/dashboard/events/${eventId}/print`,
+                  "_blank",
+                  "noopener,noreferrer",
+                )
+              }
+              variant="outline"
+            >
+              <Printer aria-hidden="true" className="size-4 text-primary" />
+              <span>Imprimir</span>
+            </Button>
+            <Button
+              aria-label="Copiar URL do convite"
+              className="min-h-12 gap-2 rounded-xl bg-card px-3 text-foreground hover:bg-muted"
+              onClick={shareInvitation}
+              variant="outline"
+            >
+              <Copy aria-hidden="true" className="size-4 text-primary" />
+              <span>Compartilhar</span>
+            </Button>
+          </div>
         </section>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl border border-border/70 bg-card px-5 py-4">
-            <p className="text-xs font-medium text-muted-foreground">Pessoas na lista</p>
-            <p className="mt-1 font-heading text-xl font-semibold">{stats.total}</p>
+        <section aria-labelledby="attendance-heading" className="mt-8">
+          <div className="mb-3 flex items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase">
+                Acompanhamento
+              </p>
+              <h2
+                className="mt-1 font-heading text-xl font-semibold sm:text-2xl"
+                id="attendance-heading"
+              >
+                Presenças
+              </h2>
+            </div>
           </div>
-          <div className="rounded-2xl border border-border/70 bg-card px-5 py-4">
-            <p className="text-xs font-medium text-muted-foreground">Respostas recebidas</p>
-            <p className="mt-1 font-heading text-xl font-semibold">
-              {stats.total - stats.pending}
-            </p>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {statCards.map((stat) => {
+              const Icon = stat.icon;
+              return (
+                <article
+                  aria-label={`${stat.label}: ${stat.value}. ${stat.detail}`}
+                  className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm shadow-primary/[0.03] sm:p-5"
+                  key={stat.label}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
+                      {stat.label}
+                    </p>
+                    <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${stat.surface} ${stat.color}`}>
+                      <Icon aria-hidden="true" className="size-[18px]" />
+                    </span>
+                  </div>
+                  <p className={`mt-3 font-heading text-3xl font-semibold tracking-tight ${stat.color}`}>
+                    {stat.value}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {stat.detail}
+                  </p>
+                </article>
+              );
+            })}
           </div>
-          <div className="rounded-2xl border border-border/70 bg-card px-5 py-4">
-            <p className="text-xs font-medium text-muted-foreground">Acompanhantes confirmados</p>
-            <p className="mt-1 font-heading text-xl font-semibold">
-              {stats.confirmedCompanions ?? 0}
-            </p>
-          </div>
-        </div>
+        </section>
 
-        <div className="mt-6">
+        <section
+          aria-label="Resumo da lista de convidados"
+          className="mt-3 grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        >
+          <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Users aria-hidden="true" className="size-[18px]" />
+            </span>
+            <p className="text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">{stats.total}</span>
+              {" "}na lista
+            </p>
+          </div>
+          <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-800">
+              <Check aria-hidden="true" className="size-[18px]" />
+            </span>
+            <p className="text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">
+                {stats.total - stats.pending}
+              </span>
+              {" "}respostas recebidas
+            </p>
+          </div>
+          <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-800">
+              <UserPlus aria-hidden="true" className="size-[18px]" />
+            </span>
+            <p className="text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">
+                {stats.confirmedCompanions ?? 0}
+              </span>
+              {" "}acompanhantes confirmados
+            </p>
+          </div>
+        </section>
+
+        <section aria-label="Gerenciamento dos convidados" className="mt-8">
           <GuestList
             allowCompanions={event.allowCompanions}
             maxCompanionsPerGuest={event.maxCompanionsPerGuest}
@@ -323,8 +428,88 @@ export function EventDetailClient({ eventId }: Props) {
             key={guestListKey}
             onUpdated={refreshDetails}
           />
-        </div>
+        </section>
       </div>
+
+      <Button
+        className="fixed right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 h-14 gap-2 rounded-full px-5 shadow-xl shadow-primary/25 sm:right-8 sm:bottom-8"
+        onClick={() => setGuestOpen(true)}
+      >
+        <UserPlus aria-hidden="true" className="size-5" />
+        <span>Adicionar convidado</span>
+      </Button>
+
+      <Dialog onOpenChange={setAdjustmentsOpen} open={adjustmentsOpen}>
+        <DialogContent className="max-h-[min(90dvh,36rem)] w-[calc(100%-1.5rem)] max-w-md rounded-2xl p-5 sm:p-6">
+          <DialogHeader>
+            <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
+              Gerenciar evento
+            </p>
+            <DialogTitle className="font-heading text-2xl font-semibold">
+              Ajustes
+            </DialogTitle>
+            <DialogDescription>
+              Edite os dados e controle as opções deste evento.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            <button
+              className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              onClick={() => {
+                setAdjustmentsOpen(false);
+                setEditOpen(true);
+              }}
+              type="button"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Pencil aria-hidden="true" className="size-[18px]" />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold">Editar evento</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  Atualizar nome, data, local ou imagem
+                </span>
+              </span>
+            </button>
+            <button
+              className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              onClick={() => {
+                setAdjustmentsOpen(false);
+                setSettingsOpen(true);
+              }}
+              type="button"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Settings2 aria-hidden="true" className="size-[18px]" />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold">Configurações</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  Controlar confirmações e lista aberta
+                </span>
+              </span>
+            </button>
+            <button
+              className="flex min-h-14 items-center gap-3 rounded-xl border border-destructive/20 px-4 text-left text-destructive transition hover:bg-destructive/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive"
+              onClick={() => {
+                setAdjustmentsOpen(false);
+                setDeleteOpen(true);
+              }}
+              type="button"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-destructive/10">
+                <Trash2 aria-hidden="true" className="size-[18px]" />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold">Excluir evento</span>
+                <span className="mt-0.5 block text-xs text-destructive/80">
+                  Remover evento e os dados associados
+                </span>
+              </span>
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {editOpen && (
         <EventFormDialog
@@ -359,7 +544,8 @@ export function EventDetailClient({ eventId }: Props) {
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir este evento?</AlertDialogTitle>
             <AlertDialogDescription>
-              O evento e todos os convidados cadastrados serão removidos. Essa ação não pode ser desfeita.
+              O evento, os convidados, os pedidos de participação e as notificações
+              relacionados serão removidos. Essa ação não pode ser desfeita.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
