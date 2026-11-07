@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
 import { toast } from "sonner";
 
 type Props = {
@@ -91,14 +92,12 @@ export function AddGuestDialog({
           </label>
           <label className="block space-y-2 text-sm font-medium">
             Telefone com DDD
-            <input
+            <BrazilianPhoneInput
               autoComplete="tel"
               className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-              inputMode="tel"
-              onChange={(event) => setPhone(event.target.value)}
+              onChange={setPhone}
               placeholder="(11) 99999-9999"
               required
-              type="tel"
               value={phone}
             />
           </label>

@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { toast } from "sonner";
 import { CalendarDays, CircleCheck, CircleUserRound, MapPin } from "lucide-react";
+import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
 
 type PublicEvent = {
   _id: string;
@@ -294,14 +295,12 @@ function InvitationContent() {
                   </label>
                   <label className="block space-y-2 text-sm font-medium">
                     Telefone com DDD
-                    <input
+                    <BrazilianPhoneInput
                       autoComplete="tel"
                       className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-                      inputMode="tel"
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={setPhone}
                       placeholder="(11) 99999-9999"
                       required
-                      type="tel"
                       value={phone}
                     />
                     <span className="block text-xs font-normal text-muted-foreground">

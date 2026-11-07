@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
 import { GuestStatus, ManagedGuest } from "@/lib/event-management-types";
 import { toast } from "sonner";
 
@@ -93,13 +94,11 @@ export function EditGuestForm({
         <>
           <label className="block space-y-2 text-sm font-medium">
             Telefone com DDD
-            <input
+            <BrazilianPhoneInput
               autoComplete="tel"
               className={inputClass}
-              inputMode="tel"
-              onChange={(event) => setPhone(event.target.value)}
+              onChange={setPhone}
               required
-              type="tel"
               value={phone}
             />
           </label>

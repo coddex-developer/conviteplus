@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
 
 function GuestLoginForm() {
   const router = useRouter();
@@ -117,14 +118,12 @@ function GuestLoginForm() {
             <input name="next" type="hidden" value={returnTo} />
             <label className="block space-y-2 text-sm font-medium">
               Telefone com DDD
-              <input
+              <BrazilianPhoneInput
                 autoComplete="tel"
                 className="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-                inputMode="tel"
                 name="phone"
-                onChange={(event) => setPhone(event.target.value)}
+                onChange={setPhone}
                 placeholder="Necessário apenas para criar uma conta nova"
-                type="tel"
                 value={phone}
               />
               <span className="block text-xs font-normal leading-5 text-muted-foreground">
@@ -150,14 +149,12 @@ function GuestLoginForm() {
           <form className="mt-6 space-y-4" onSubmit={submitPhone}>
             <label className="block space-y-2 text-sm font-medium">
               Telefone com DDD
-              <input
+              <BrazilianPhoneInput
                 autoComplete="tel"
                 className="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-                inputMode="tel"
-                onChange={(event) => setPhone(event.target.value)}
+                onChange={setPhone}
                 placeholder="(11) 99999-9999"
                 required
-                type="tel"
                 value={phone}
               />
             </label>
