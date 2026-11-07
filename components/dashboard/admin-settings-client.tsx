@@ -4,6 +4,10 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  SettingsCategoryIcon,
+  type SettingsCategory,
+} from "@/components/dashboard/settings-category-icon";
 
 type SettingsData = {
   profile: {
@@ -21,7 +25,7 @@ type SettingsData = {
   };
 };
 
-type SettingsTab = "profile" | "notifications" | "oauth" | "cloudinary";
+type SettingsTab = SettingsCategory;
 type SettingsContentTab = Exclude<SettingsTab, "cloudinary">;
 
 const initialSettings: SettingsData = {
@@ -38,50 +42,6 @@ const initialSettings: SettingsData = {
 
 const inputClass =
   "h-12 w-full rounded-xl border border-border bg-background px-3.5 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10";
-
-function SettingsIcon({ kind }: { kind: SettingsTab }) {
-  const paths = {
-    profile: (
-      <>
-        <circle cx="12" cy="8" r="3.5" />
-        <path d="M5 20a7 7 0 0 1 14 0" />
-      </>
-    ),
-    notifications: (
-      <>
-        <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-        <path d="M10 21h4" />
-      </>
-    ),
-    oauth: (
-      <>
-        <path d="M8 3v4M16 3v4M7 5h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Z" />
-        <path d="M8 12h8M8 16h5" />
-      </>
-    ),
-    cloudinary: (
-      <>
-        <path d="M7.5 18.5h9a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.7-1.1 4.6 4.6 0 0 0 1.3 9.1Z" />
-        <path d="m9 13 3-3 3 3M12 10v7" />
-      </>
-    ),
-  };
-
-  return (
-    <svg
-      aria-hidden="true"
-      className="size-5 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="1.7"
-      viewBox="0 0 24 24"
-    >
-      {paths[kind]}
-    </svg>
-  );
-}
 
 function Field({
   label,
@@ -286,7 +246,7 @@ export function AdminSettingsClient() {
                 role="tab"
                 type="button"
               >
-                <SettingsIcon kind={tab.id} />
+                <SettingsCategoryIcon category={tab.id} />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{tab.title}</span>
                   <span className="hidden text-xs opacity-75 lg:block">
@@ -367,7 +327,7 @@ export function AdminSettingsClient() {
                   aberto.
                 </p>
                 <div className="mt-6 flex items-start gap-3 rounded-2xl border border-primary/15 bg-primary/5 p-4">
-                  <SettingsIcon kind="notifications" />
+                  <SettingsCategoryIcon category="notifications" />
                   <p className="text-sm leading-6">
                     As notificações internas estão ativas. O sistema não envia
                     e-mails nem SMS.
