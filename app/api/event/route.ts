@@ -1,7 +1,6 @@
 import dbConnect from "@/lib/mongodb";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import EventDB from "@/models/EventDB";
-import RSVPDB from "@/models/RSVPDB";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
@@ -22,31 +21,12 @@ export const EventSchema = z.object({
 export async function GET() {
   try {
     await dbConnect();
-    const events = await EventDB.find().lean();
-    const rsvpCounts = await RSVPDB.aggregate<{
-      _id: unknown;
-      confirmedPeople: number;
-    }>([
-      { $match: { status: "confirmed" } },
-      {
-        $group: {
-          _id: "$eventId",
-          confirmedPeople: { $sum: { $add: [1, "$companionCount"] } },
-        },
-      },
-    ]);
-    const confirmedPeopleByEvent = new Map(
-      rsvpCounts.map((item) => [String(item._id), item.confirmedPeople]),
-    );
-
+    const events = await EventDB.find()
+      .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state")
+      .lean();
     return NextResponse.json(
-      events.map(({ guests, ...event }) => ({
+      events.map((event) => ({
         ...event,
-        allowRsvpChanges: event.allowRsvpChanges !== false,
-        allowOpenList: event.allowOpenList !== false,
-        confirmedPeople:
-          (guests?.length ?? 0) +
-          (confirmedPeopleByEvent.get(String(event._id)) ?? 0),
       })),
     );
   } catch (error) {

@@ -210,14 +210,6 @@ export function GuestDashboardClient() {
             className="border-t border-border/70 bg-background px-4 py-3 shadow-lg shadow-primary/[0.03]"
           >
             <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-5">
-              <Link
-                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                href="/guest/dashboard"
-                onClick={closeMenu}
-              >
-                <House className="size-[18px]" />
-                Home
-              </Link>
               <button
                 className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
                 onClick={() => {
@@ -438,7 +430,7 @@ export function GuestDashboardClient() {
               {data.requests.map((request) => (
                 <Link
                   className="flex flex-col gap-2 rounded-2xl border border-border/70 bg-card p-5 transition hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between"
-                  href={`/event/${request.eventId}`}
+                  href={`/evento/${request.eventId}`}
                   key={request._id}
                 >
                   <span className="font-semibold">{request.event.eventName}</span>

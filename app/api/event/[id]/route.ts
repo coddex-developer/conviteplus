@@ -1,6 +1,8 @@
 import dbConnect from "@/lib/mongodb";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import EventDB from "@/models/EventDB";
+import { getGuestSessionPhone } from "@/lib/guest-auth";
+import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
@@ -19,35 +21,39 @@ export async function GET(
 
     try {
         await dbConnect();
-        const event = await EventDB.findById(id).lean();
+        const event = await EventDB.findById(id)
+            .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state allowOpenList rsvpDeadline")
+            .lean();
         if (!event) {
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
 
-        const confirmedResponses = await RSVPDB.aggregate<{ people: number }>([
-            {
-                $match: {
-                    eventId: new mongoose.Types.ObjectId(id),
-                    status: "confirmed",
-                },
-            },
-            {
-                $group: {
-                    _id: null,
-                    people: { $sum: { $add: [1, "$companionCount"] } },
-                },
-            },
-        ]);
-        const { guests, ...publicEvent } = event;
+        const phone = getGuestSessionPhone(_req);
+        let participationStatus: "pending" | "approved" | "rejected" | null = null;
+        if (phone) {
+            const [rsvp, request] = await Promise.all([
+                RSVPDB.exists({ eventId: id, phone }),
+                ParticipationRequestDB.findOne({ eventId: id, phone })
+                    .select("status")
+                    .lean(),
+            ]);
+            participationStatus = rsvp ? "approved" : request?.status ?? null;
+        }
         return NextResponse.json({
-            ...publicEvent,
-            allowRsvpChanges: publicEvent.allowRsvpChanges !== false,
-            allowOpenList: publicEvent.allowOpenList !== false,
+            _id: String(event._id),
+            image: event.image,
+            eventName: event.eventName,
+            dateOfEvent: event.dateOfEvent,
+            timeOfEvent: event.timeOfEvent,
+            addressOfEvent: event.addressOfEvent,
+            city: event.city,
+            state: event.state,
+            allowOpenList: event.allowOpenList !== false,
+            rsvpDeadline: event.rsvpDeadline,
             deadlinePassed:
-                !!publicEvent.rsvpDeadline &&
-                publicEvent.rsvpDeadline.getTime() <= Date.now(),
-            confirmedPeople:
-                (guests?.length ?? 0) + (confirmedResponses[0]?.people ?? 0),
+                !!event.rsvpDeadline &&
+                event.rsvpDeadline.getTime() <= Date.now(),
+            participationStatus,
         });
     } catch (error) {
         console.error("Erro ao buscar evento:", error);

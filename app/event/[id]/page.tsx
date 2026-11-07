@@ -21,6 +21,7 @@ type PublicEvent = {
   allowOpenList: boolean;
   rsvpDeadline?: string | null;
   deadlinePassed: boolean;
+  participationStatus: "pending" | "approved" | "rejected" | null;
 };
 
 function EventContent() {
@@ -31,7 +32,9 @@ function EventContent() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
-  const [alreadyRequested, setAlreadyRequested] = useState(false);
+  const [participationStatus, setParticipationStatus] = useState<
+    PublicEvent["participationStatus"]
+  >(null);
 
   const loadEvent = useCallback(async () => {
     const response = await fetch(`/api/event/${id}`, { cache: "no-store" });
@@ -44,6 +47,7 @@ function EventContent() {
       );
     }
     setEvent(data);
+    setParticipationStatus(data.participationStatus);
   }, [id]);
 
   useEffect(() => {
@@ -84,7 +88,7 @@ function EventContent() {
   async function requestParticipation(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     if (!authenticated) {
-      router.push(`/guest/login?next=${encodeURIComponent(`/event/${id}`)}`);
+      router.push(`/guest/login?next=${encodeURIComponent(`/evento/${id}`)}`);
       return;
     }
     setSubmitting(true);
@@ -98,10 +102,10 @@ function EventContent() {
         message?: string;
       };
       if (!response.ok) {
-        if (response.status === 409) setAlreadyRequested(true);
+        if (response.status === 409) await loadEvent();
         throw new Error(data.message ?? "Não foi possível solicitar participação.");
       }
-      setAlreadyRequested(true);
+      setParticipationStatus("pending");
       toast.success("Pedido enviado", { description: data.message });
     } catch (error) {
       toast.error("Não foi possível solicitar participação", {
@@ -143,7 +147,10 @@ function EventContent() {
       <div className="mx-auto w-full max-w-5xl">
         <PublicNavbar
           className="mb-6 border-b border-border/70 pb-4"
-          onLogout={() => setAuthenticated(false)}
+          onLogout={() => {
+            setAuthenticated(false);
+            setParticipationStatus(null);
+          }}
         />
 
         <article className="overflow-hidden rounded-[1.75rem] border border-border/70 bg-card shadow-xl shadow-primary/5">
@@ -155,6 +162,7 @@ function EventContent() {
               priority
               sizes="(max-width: 768px) 100vw, 1024px"
               src={event.image}
+              unoptimized
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-10">
@@ -199,16 +207,33 @@ function EventContent() {
                 Se você recebeu um convite direto, use o link do convite para responder sem
                 aguardar aprovação.
               </p>
-              {!event.allowOpenList || deadlinePassed ? (
+              {participationStatus === "approved" ? (
+                <div className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm leading-6 text-emerald-900">
+                  <p className="font-semibold">
+                    Você já participa deste evento.
+                  </p>
+                  <p className="mt-1">
+                    Sua participação está registrada. Você pode acompanhar seus
+                    eventos pela área do convidado.
+                  </p>
+                  <Link
+                    className="mt-3 inline-flex font-semibold text-emerald-900 underline underline-offset-4"
+                    href="/guest/dashboard"
+                  >
+                    Acessar minha área
+                  </Link>
+                </div>
+              ) : participationStatus === "pending" ? (
+                <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm leading-6 text-amber-900">
+                  Seu pedido para participar deste evento já foi enviado e está
+                  aguardando a resposta do organizador. Você pode acompanhar o
+                  status na área do convidado.
+                </p>
+              ) : !event.allowOpenList || deadlinePassed ? (
                 <p className="mt-4 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
                   {deadlinePassed
                     ? "O prazo de confirmação deste evento terminou."
                     : "O organizador encerrou os pedidos pelo catálogo."}
-                </p>
-              ) : alreadyRequested ? (
-                <p className="mt-4 rounded-xl bg-amber-500/10 p-3 text-sm font-medium text-amber-900">
-                  Seu pedido já foi enviado ou você já participa deste evento.
-                  Consulte o status no dashboard do convidado.
                 </p>
               ) : authenticated ? (
                 <form className="mt-4 space-y-3" onSubmit={requestParticipation}>
@@ -230,7 +255,7 @@ function EventContent() {
                 <Button
                   className="mt-4 w-full"
                   onClick={() =>
-                    router.push(`/guest/login?next=${encodeURIComponent(`/event/${id}`)}`)
+                    router.push(`/guest/login?next=${encodeURIComponent(`/evento/${id}`)}`)
                   }
                 >
                   Entrar com meu telefone
