@@ -80,6 +80,7 @@ export async function getAdminSettingsForClient() {
       google: {
         enabled: settings?.googleOAuthEnabled ?? false,
         configured: Boolean(googleClientId && googleClientSecret),
+        publicAppUrl: settings?.publicAppUrl || process.env.PUBLIC_APP_URL || "",
         managedInDashboard: Boolean(
           settings?.googleClientId &&
             decryptAdminSecret(settings?.googleClientSecretEncrypted),
@@ -113,6 +114,7 @@ export async function getGoogleOAuthSettings() {
     configured,
     clientId,
     clientSecret,
+    publicAppUrl: settings?.publicAppUrl || process.env.PUBLIC_APP_URL || "",
   };
 }
 

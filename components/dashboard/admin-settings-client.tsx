@@ -22,6 +22,7 @@ type SettingsData = {
       configured: boolean;
       managedInDashboard: boolean;
       clientId: string;
+      publicAppUrl: string;
     };
   };
 };
@@ -36,6 +37,7 @@ const initialSettings: SettingsData = {
       configured: false,
       managedInDashboard: false,
       clientId: "",
+      publicAppUrl: "",
     },
   },
 };
@@ -91,6 +93,7 @@ export function AdminSettingsClient() {
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const [googleClientId, setGoogleClientId] = useState("");
   const [googleClientSecret, setGoogleClientSecret] = useState("");
+  const [googlePublicAppUrl, setGooglePublicAppUrl] = useState("");
 
   const requestedTab = searchParams.get("tab");
   const activeTab: SettingsTab =
@@ -108,6 +111,9 @@ export function AdminSettingsClient() {
     setGoogleOAuthEnabled(value.integrations.google.enabled);
     setGoogleClientId(value.integrations.google.clientId);
     setGoogleClientSecret("");
+    setGooglePublicAppUrl(
+      value.integrations.google.publicAppUrl || window.location.origin,
+    );
   }
 
   useEffect(() => {
@@ -398,6 +404,7 @@ export function AdminSettingsClient() {
                         {
                           googleClientId,
                           googleClientSecret,
+                          publicAppUrl: googlePublicAppUrl,
                           googleOAuthEnabled: false,
                         },
                         "Credenciais Google salvas",
@@ -430,6 +437,20 @@ export function AdminSettingsClient() {
                       type="password"
                       value={googleClientSecret}
                     />
+                    <Field
+                      autoComplete="url"
+                      label="URL pública do aplicativo"
+                      name="publicAppUrl"
+                      onChange={setGooglePublicAppUrl}
+                      placeholder="https://seu-dominio.com"
+                      required
+                      type="url"
+                      value={googlePublicAppUrl}
+                    />
+                    <p className="-mt-3 text-xs leading-5 text-muted-foreground">
+                      Preenchida com o domínio atual. Use a URL HTTPS do site em
+                      produção, sem caminho adicional.
+                    </p>
                     <div className="flex justify-end border-t border-border/70 pt-4">
                       <Button disabled={saving} type="submit">
                         {saving ? "Salvando..." : "Salvar credenciais"}
@@ -438,10 +459,48 @@ export function AdminSettingsClient() {
                   </form>
                 )}
 
+                {settings.integrations.google.configured && (
+                  <form
+                    className="space-y-5 rounded-2xl border border-border/70 p-4 sm:p-5"
+                    onSubmit={(event) =>
+                      void save(event, { publicAppUrl: googlePublicAppUrl })
+                    }
+                  >
+                    <div>
+                      <h3 className="font-heading text-lg font-semibold">
+                        URL pública do aplicativo
+                      </h3>
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                        Essa URL é usada pelo servidor para montar o callback do
+                        Google. Ela é preenchida automaticamente com o domínio
+                        atual e salva junto às configurações.
+                      </p>
+                    </div>
+                    <Field
+                      autoComplete="url"
+                      label="URL pública"
+                      name="publicAppUrl"
+                      onChange={setGooglePublicAppUrl}
+                      placeholder="https://seu-dominio.com"
+                      required
+                      type="url"
+                      value={googlePublicAppUrl}
+                    />
+                    <div className="flex justify-end border-t border-border/70 pt-4">
+                      <Button disabled={saving} type="submit">
+                        {saving ? "Salvando..." : "Salvar URL pública"}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+
                 <form
                   className="space-y-5"
                   onSubmit={(event) =>
-                    void save(event, { googleOAuthEnabled })
+                    void save(event, {
+                      googleOAuthEnabled,
+                      publicAppUrl: googlePublicAppUrl,
+                    })
                   }
                 >
                   <label
@@ -482,13 +541,13 @@ export function AdminSettingsClient() {
                   <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
                     <p className="text-sm font-semibold">URI de redirecionamento autorizado</p>
                     <code className="mt-2 block overflow-x-auto text-xs text-muted-foreground">
-                      {typeof window === "undefined"
-                        ? "/api/guest/auth/google/callback"
-                        : `${window.location.origin}/api/guest/auth/google/callback`}
+                      {googlePublicAppUrl
+                        ? `${googlePublicAppUrl.replace(/\/+$/, "")}/api/guest/auth/google/callback`
+                        : "/api/guest/auth/google/callback"}
                     </code>
                     <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                      Cadastre essa URL no OAuth Client do Google Cloud e defina
-                      PUBLIC_APP_URL no servidor com o mesmo domínio.
+                      Cadastre essa URL como URI de redirecionamento autorizada
+                      no OAuth Client do Google Cloud.
                     </p>
                   </div>
 

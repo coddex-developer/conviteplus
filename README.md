@@ -36,13 +36,15 @@ responder por um link de convite, o convidado recebe uma sessão JWT HttpOnly po
 redireciona para a nova área autenticada.
 
 O acesso Google dos convidados é opcional e pode ser ativado nas configurações
-administrativas. Para configurar via ambiente, defina `GOOGLE_OAUTH_CLIENT_ID`,
-`GOOGLE_OAUTH_CLIENT_SECRET` e `PUBLIC_APP_URL`. Também é possível informar as
-credenciais na tela de integrações do dashboard; o Client Secret é criptografado
-no banco usando uma chave derivada de `JWT_SECRET`. Cadastre
+administrativas. Informe as credenciais e a URL pública na tela OAuth do
+dashboard; a URL é preenchida inicialmente com o domínio atual e salva no banco.
+O Client Secret é criptografado usando uma chave derivada de `JWT_SECRET`.
+Também é possível configurar `GOOGLE_OAUTH_CLIENT_ID`,
+`GOOGLE_OAUTH_CLIENT_SECRET` e, como alternativa à URL salva no painel,
+`PUBLIC_APP_URL` no ambiente. Cadastre
 `https://seu-dominio.example/api/guest/auth/google/callback` como URI de
 redirecionamento autorizada no Google Cloud Console, substituindo pelo domínio
-definido em `PUBLIC_APP_URL`.
+salvo no painel ou definido em `PUBLIC_APP_URL`.
 
 Quando o convidado recebe diretamente um convite, pode responder sem Google e
 usar a sessão de oito horas. Se o OAuth Google estiver ativo, o dashboard
@@ -118,8 +120,9 @@ Environment Variables** antes do primeiro deploy:
 
 - Obrigatórias: `MONGODB_URI`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` e `JWT_SECRET`
   (com pelo menos 32 bytes aleatórios).
-- Google OAuth: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` e
-  `PUBLIC_APP_URL` (URL HTTPS de produção cadastrada também no Google Cloud).
+- Google OAuth: configure as credenciais e a URL pública na tela OAuth do
+  dashboard ou defina `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` e
+  `PUBLIC_APP_URL` no ambiente.
 - Busca de locais: `GOOGLE_MAPS_API_KEY` (opcional, Places API (New)).
 - Cloudinary: configure no painel administrativo ou use
   `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET`.

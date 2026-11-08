@@ -9,6 +9,7 @@ const AdminSettingsSchema = new mongoose.Schema(
     googleOAuthEnabled: { type: Boolean, default: false },
     googleClientId: { type: String, trim: true, default: "" },
     googleClientSecretEncrypted: { type: String, select: false },
+    publicAppUrl: { type: String, trim: true, default: "" },
     cloudinaryCloudName: { type: String, trim: true, default: "" },
     cloudinaryApiKey: { type: String, trim: true, default: "" },
     cloudinaryApiSecretEncrypted: { type: String, select: false },

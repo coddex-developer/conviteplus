@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
         new URL("/guest/login?googleError=unavailable", request.url),
       );
     }
-    const publicUrl = process.env.PUBLIC_APP_URL;
+    const publicUrl = settings.publicAppUrl;
     if (!publicUrl) {
       throw new Error("PUBLIC_APP_URL não está configurada");
     }

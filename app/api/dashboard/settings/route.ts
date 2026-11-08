@@ -15,6 +15,29 @@ const optionalEmail = z
   .max(254)
   .refine((value) => value === "" || z.email().safeParse(value).success);
 
+const publicAppUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return (
+        (url.protocol === "https:" ||
+          (url.protocol === "http:" &&
+            ["localhost", "127.0.0.1"].includes(url.hostname))) &&
+        url.pathname === "/" &&
+        !url.search &&
+        !url.hash &&
+        !url.username &&
+        !url.password
+      );
+    } catch {
+      return false;
+    }
+  }, "Informe a URL HTTPS do aplicativo, sem caminho adicional")
+  .transform((value) => new URL(value).origin);
+
 const SettingsPatchSchema = z
   .object({
     displayName: z.string().trim().max(100).optional(),
@@ -23,6 +46,7 @@ const SettingsPatchSchema = z
     googleOAuthEnabled: z.boolean().optional(),
     googleClientId: z.string().trim().max(300).optional(),
     googleClientSecret: z.string().trim().max(500).optional(),
+    publicAppUrl: publicAppUrlSchema.optional(),
     clearGoogleClientSecret: z.boolean().optional(),
     cloudinaryCloudName: z.string().trim().max(100).optional(),
     cloudinaryApiKey: z.string().trim().max(200).optional(),
@@ -164,6 +188,7 @@ export async function PATCH(request: NextRequest) {
       "contactPhone",
       "googleOAuthEnabled",
       "googleClientId",
+      "publicAppUrl",
       "cloudinaryCloudName",
       "cloudinaryApiKey",
     ] as const) {

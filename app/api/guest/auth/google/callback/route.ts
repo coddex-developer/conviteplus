@@ -104,7 +104,7 @@ export async function GET(request: NextRequest) {
   try {
     const settings = await getGoogleOAuthSettings();
     if (!settings.enabled) return fail(request, "unavailable", mode);
-    const publicUrl = process.env.PUBLIC_APP_URL;
+    const publicUrl = settings.publicAppUrl;
     if (!publicUrl) throw new Error("PUBLIC_APP_URL não está configurada");
     const publicOrigin = new URL(publicUrl);
     if (
