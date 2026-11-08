@@ -10,7 +10,6 @@ import {
   Clock3,
   Heart,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { formatEventDate } from "@/lib/date-format";
 import { toast } from "sonner";
@@ -121,7 +120,7 @@ export default function Home() {
           <PublicNavbar className="min-h-[72px]" tagline="Celebre bons momentos" />
           <nav
             aria-label="Navegação da página"
-            className="flex items-center justify-center gap-6 border-t border-border/50 py-2 text-xs font-medium text-muted-foreground sm:justify-end sm:gap-8"
+            className="flex items-center justify-center gap-8 border-t border-border/50 py-2 text-xs font-medium text-muted-foreground sm:justify-end sm:gap-8"
           >
             <a className="transition hover:text-primary" href="#events">
               Eventos
@@ -143,10 +142,6 @@ export default function Home() {
         />
         <div className="mx-auto grid min-h-[560px] w-full max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-24">
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-card/80 px-3.5 py-2 text-xs font-semibold tracking-wide text-primary shadow-sm">
-              <Sparkles className="size-4" />
-              Momentos especiais começam aqui
-            </p>
             <h1 className="mt-6 font-heading text-5xl leading-[1.08] font-semibold tracking-tight text-foreground sm:text-6xl lg:text-7xl">
               Bons momentos
               <span className="block text-primary">merecem ser vividos.</span>
@@ -184,68 +179,6 @@ export default function Home() {
                 </span>
                 Feito para celebrar
               </span>
-            </div>
-          </div>
-
-          <div className="relative mx-auto w-full max-w-xl lg:ml-auto">
-            <div
-              aria-hidden="true"
-              className="absolute -inset-5 rounded-[2.5rem] bg-gradient-to-br from-primary/15 via-rose-200/20 to-amber-100/50 blur-2xl"
-            />
-            <div className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-card p-3 shadow-2xl shadow-primary/10 sm:p-4">
-              <div className="relative aspect-[1.12] overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-rose-100 via-amber-50 to-primary/10">
-                {events[0]?.image ? (
-                  <Image
-                    alt=""
-                    className="object-cover"
-                    fill
-                    priority
-                    sizes="(max-width: 1024px) 90vw, 45vw"
-                    src={events[0].image}
-                    unoptimized
-                  />
-                ) : (
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0 flex items-center justify-center"
-                  >
-                    <div className="absolute size-64 rounded-full border border-primary/10 bg-white/40" />
-                    <div className="absolute size-44 rounded-full border border-primary/15 bg-white/40" />
-                    <div className="relative flex size-24 items-center justify-center rounded-[2rem] bg-white/80 text-primary shadow-xl shadow-primary/10">
-                      <Sparkles className="size-10" />
-                    </div>
-                  </div>
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/5" />
-                <div className="absolute top-5 left-5 inline-flex items-center gap-2 rounded-full border border-white/30 bg-black/20 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
-                  <span className="size-2 rounded-full bg-emerald-300" />
-                  Momentos para compartilhar
-                </div>
-                <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-8">
-                  <p className="text-xs font-semibold tracking-[0.18em] text-white/80 uppercase">
-                    Encontre seu próximo encontro
-                  </p>
-                  <p className="mt-2 font-heading text-2xl font-semibold sm:text-3xl">
-                    Cada convite abre espaço para uma boa história.
-                  </p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3 p-2 pt-4 sm:gap-4 sm:p-3 sm:pt-5">
-                <div className="rounded-2xl bg-muted/70 p-4">
-                  <CalendarDays className="size-5 text-primary" />
-                  <p className="mt-3 text-sm font-semibold">Descubra</p>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Veja os detalhes dos eventos publicados.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-muted/70 p-4">
-                  <Heart className="size-5 text-primary" />
-                  <p className="mt-3 text-sm font-semibold">Acompanhe</p>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Tenha seus convites sempre à mão.
-                  </p>
-                </div>
-              </div>
             </div>
           </div>
         </div>

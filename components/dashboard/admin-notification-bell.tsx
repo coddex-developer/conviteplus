@@ -47,7 +47,7 @@ type RSVPChangeNotification = {
   guestName: string;
   phone: string;
   changes: {
-    field: "name" | "phone" | "companionCount";
+    field: "name" | "phone" | "status" | "companionCount";
     from: string | number;
     to: string | number;
   }[];
@@ -63,8 +63,23 @@ type RSVPChangeNotification = {
 const changeLabels: Record<RSVPChangeNotification["changes"][number]["field"], string> = {
   name: "Nome",
   phone: "Telefone",
+  status: "Resposta",
   companionCount: "Acompanhantes",
 };
+
+const responseLabels: Record<string, string> = {
+  confirmed: "Vou",
+  maybe: "Talvez",
+  declined: "Não vou",
+  pending: "Pendente",
+};
+
+function formatChangeValue(
+  field: RSVPChangeNotification["changes"][number]["field"],
+  value: string | number,
+) {
+  return field === "status" ? responseLabels[String(value)] ?? String(value) : value;
+}
 
 export function AdminNotificationBell() {
   const router = useRouter();
@@ -413,7 +428,8 @@ export function AdminNotificationBell() {
                         <li key={item.field}>
                           <span className="font-medium">{changeLabels[item.field]}:</span>{" "}
                           <span className="text-muted-foreground">
-                            {item.from} → {item.to}
+                            {formatChangeValue(item.field, item.from)} →{" "}
+                            {formatChangeValue(item.field, item.to)}
                           </span>
                         </li>
                       ))}

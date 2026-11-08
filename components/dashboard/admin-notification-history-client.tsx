@@ -15,7 +15,7 @@ type HistoryNotification = {
   phone: string;
   status: "pending" | "approved" | "rejected" | null;
   changes: {
-    field: "name" | "phone" | "companionCount";
+    field: "name" | "phone" | "status" | "companionCount";
     from: string | number;
     to: string | number;
   }[];
@@ -28,8 +28,23 @@ type HistoryNotification = {
 const fieldLabels: Record<HistoryNotification["changes"][number]["field"], string> = {
   name: "Nome",
   phone: "Telefone",
+  status: "Resposta",
   companionCount: "Acompanhantes",
 };
+
+const responseLabels: Record<string, string> = {
+  confirmed: "Vou",
+  maybe: "Talvez",
+  declined: "Não vou",
+  pending: "Pendente",
+};
+
+function formatChangeValue(
+  field: HistoryNotification["changes"][number]["field"],
+  value: string | number,
+) {
+  return field === "status" ? responseLabels[String(value)] ?? String(value) : value;
+}
 
 export function AdminNotificationHistoryClient() {
   const router = useRouter();
@@ -318,7 +333,8 @@ export function AdminNotificationDetailClient({
                     <li className="flex justify-between gap-4 py-3 text-sm" key={change.field}>
                       <span className="font-semibold">{fieldLabels[change.field]}</span>
                       <span className="text-right text-muted-foreground">
-                        {String(change.from)} → {String(change.to)}
+                        {formatChangeValue(change.field, change.from)} →{" "}
+                        {formatChangeValue(change.field, change.to)}
                       </span>
                     </li>
                   ))}

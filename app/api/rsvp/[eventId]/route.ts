@@ -172,6 +172,13 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           ...(existing.name !== name
             ? [{ field: "name" as const, from: existing.name, to: name }]
             : []),
+          ...(existing.status !== response.status
+            ? [{
+                field: "status" as const,
+                from: existing.status,
+                to: response.status,
+              }]
+            : []),
           ...(existing.companionCount !== companionCount
             ? [{
                 field: "companionCount" as const,
@@ -290,19 +297,27 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         { status: 404 },
       );
     }
-    if (
-      existing &&
-      existing.companionCount !== response.companionCount
-    ) {
+    if (existing) {
       await recordRSVPChanges({
         eventId: event._id,
         guestName: response.name,
         phone,
-        changes: [{
-          field: "companionCount",
-          from: existing.companionCount,
-          to: response.companionCount,
-        }],
+        changes: [
+          ...(existing.status !== response.status
+            ? [{
+                field: "status" as const,
+                from: existing.status,
+                to: response.status,
+              }]
+            : []),
+          ...(existing.companionCount !== response.companionCount
+            ? [{
+                field: "companionCount" as const,
+                from: existing.companionCount,
+                to: response.companionCount,
+              }]
+            : []),
+        ],
       });
     }
     return NextResponse.json({ message: "Resposta atualizada" });

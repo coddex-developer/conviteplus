@@ -32,7 +32,7 @@ export function GuestDashboardFooter() {
           </Link>
         </div>
         <p className="text-xs text-muted-foreground md:text-right">
-          © {new Date().getFullYear()} ConvitePlus
+          ConvitePlus · Todos os direitos reservados.
         </p>
       </div>
     </footer>

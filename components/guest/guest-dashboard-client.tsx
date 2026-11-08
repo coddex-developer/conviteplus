@@ -452,7 +452,7 @@ export function GuestDashboardClient() {
         </section>
 
         <section className="mt-9">
-          <h2 className="font-heading text-2xl font-semibold">Pedidos de participação</h2>
+          <h2 className="font-heading text-2xl font-semibold">Histórico de pedidos de participação</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Eventos do catálogo precisam de aprovação do organizador.
           </p>
