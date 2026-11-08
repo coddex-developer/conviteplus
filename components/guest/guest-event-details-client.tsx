@@ -217,7 +217,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center px-4">
+      <main className="flex min-h-[calc(100vh-15rem)] items-center justify-center px-4">
         <p className="text-sm text-muted-foreground" role="status">
           Carregando detalhes do evento...
         </p>
@@ -227,7 +227,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
 
   if (!details) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background px-4">
+      <main className="flex min-h-[calc(100vh-15rem)] items-center justify-center bg-background px-4">
         <section className="max-w-md rounded-3xl border border-border/70 bg-card p-8 text-center shadow-lg">
           <h1 className="font-heading text-2xl font-semibold">
             Evento indisponível
@@ -266,7 +266,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
   );
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background">
+    <main className="min-h-[calc(100vh-15rem)] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background">
       <div className="mx-auto w-full max-w-6xl px-4 pb-14 pt-6 sm:px-6 sm:pt-9">
         <Link
           className="mb-5 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-card hover:text-primary"

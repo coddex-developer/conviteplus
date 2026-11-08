@@ -22,6 +22,8 @@ import {
   GuestAccountSettingsDialog,
 } from "@/components/guest/guest-account-settings-dialog";
 import { GuestNotificationBell } from "@/components/guest/guest-notification-bell";
+import { GuestDashboardFooter } from "@/components/guest/guest-dashboard-footer";
+import { GuestDashboardNavigation } from "@/components/guest/guest-dashboard-navigation";
 
 type GuestResponse = {
   _id: string;
@@ -170,10 +172,14 @@ export function GuestDashboardClient() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center px-4">
-        <p className="text-sm text-muted-foreground" role="status">
-          Carregando seu dashboard...
-        </p>
+      <main className="flex min-h-screen flex-col">
+        <GuestDashboardNavigation />
+        <div className="flex flex-1 items-center justify-center px-4">
+          <p className="text-sm text-muted-foreground" role="status">
+            Carregando seu dashboard...
+          </p>
+        </div>
+        <GuestDashboardFooter />
       </main>
     );
   }
@@ -207,7 +213,7 @@ export function GuestDashboardClient() {
                         : "";
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background">
+    <main className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background">
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 shadow-sm shadow-primary/[0.03] backdrop-blur-xl">
         <div className="mx-auto flex h-[68px] w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link
@@ -295,7 +301,7 @@ export function GuestDashboardClient() {
         )}
       </header>
 
-      <div className="mx-auto w-full max-w-5xl px-4 pb-14 pt-7 sm:px-6 sm:pt-10">
+      <div className="mx-auto w-full max-w-5xl flex-1 px-4 pb-14 pt-7 sm:px-6 sm:pt-10">
         <section className="rounded-3xl border border-border/70 bg-card/80 p-5 shadow-sm shadow-primary/[0.03] sm:p-8">
           <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
             Área do convidado
@@ -502,6 +508,7 @@ export function GuestDashboardClient() {
         }
         open={settingsOpen}
       />
+      <GuestDashboardFooter />
     </main>
   );
 }
