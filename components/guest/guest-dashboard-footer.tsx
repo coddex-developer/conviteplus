@@ -16,22 +16,7 @@ export function GuestDashboardFooter() {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <Link
-            className="font-medium text-muted-foreground transition hover:text-primary"
-            href="/guest/dashboard"
-          >
-            Meus eventos
-          </Link>
-          <Link
-            className="inline-flex items-center gap-1 font-medium text-primary transition hover:underline"
-            href="/"
-          >
-            Explorar eventos
-            <ArrowUpRight aria-hidden="true" className="size-4" />
-          </Link>
-        </div>
-        <p className="text-xs text-muted-foreground md:text-right">
+        <p className="text-xs text-muted-foreground text-center md:text-right">
           ConvitePlus · Todos os direitos reservados.
         </p>
       </div>

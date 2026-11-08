@@ -391,32 +391,31 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-amber-400/10 p-4 sm:col-span-2">
-                    <UsersRound className="mt-0.5 size-5 shrink-0 text-primary" />
-                    <div>
-                      <p className="text-xs font-medium text-muted-foreground">
-                        Acompanhantes
-                      </p>
-                      <p className="mt-1 text-sm font-semibold">
-                        {!event.allowCompanions ||
-                        event.maxCompanionsPerGuest === 0
-                          ? "Não permitidos"
-                          : "Permitidos"}
-                        {event.allowCompanions &&
-                        event.maxCompanionsPerGuest != null &&
-                        event.maxCompanionsPerGuest > 0
-                          ? ` · até ${event.maxCompanionsPerGuest} por convidado`
-                          : ""}
-                      </p>
-                      {event.allowCompanions &&
-                        event.maxCompanionsPerGuest !== 0 &&
-                        companionNotice && (
-                          <div className="mt-2 text-muted-foreground">
-                            <MarkdownContent content={companionNotice} />
-                          </div>
-                        )}
+                  {event.allowCompanions && (
+                    <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-amber-400/10 p-4 sm:col-span-2">
+                      <UsersRound className="mt-0.5 size-5 shrink-0 text-primary" />
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground">
+                          Acompanhantes
+                        </p>
+                        <p className="mt-1 text-sm font-semibold">
+                          {event.maxCompanionsPerGuest === 0
+                            ? "Não permitidos"
+                            : "Permitidos"}
+                          {event.maxCompanionsPerGuest != null &&
+                          event.maxCompanionsPerGuest > 0
+                            ? ` · até ${event.maxCompanionsPerGuest} por convidado`
+                            : ""}
+                        </p>
+                        {event.maxCompanionsPerGuest !== 0 &&
+                          companionNotice && (
+                            <div className="mt-2 text-muted-foreground">
+                              <MarkdownContent content={companionNotice} />
+                            </div>
+                          )}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               </section>
 
