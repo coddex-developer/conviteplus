@@ -100,7 +100,15 @@ nas sugestões do Google Maps. Para ativar a busca, habilite **Places API
 (New)** no Google Cloud e configure `GOOGLE_MAPS_API_KEY` no ambiente do
 servidor (incluindo os ambientes necessários na Vercel). Restrinja a chave à
 Places API e mantenha-a fora do código e do navegador. A chave não é necessária
-para preencher a localização manualmente.
+para preencher a localização manualmente. Também é possível informar
+diretamente uma URL compartilhável do Google Maps, sem API key; ela será usada
+para exibir um mapa na página de detalhes do evento na área do convidado.
+Os cartões de eventos dessa área abrem a página detalhada, onde o convidado
+também pode consultar e atualizar sua resposta.
+Ao permitir acompanhantes, o administrador pode limitar a quantidade e
+escolher se o convidado pode levar cônjuge/filhos, qualquer pessoa, seguir um
+aviso personalizado ou não exibir aviso. A orientação aparece no convite e na
+página do evento do convidado.
 
 ### Deploy na Vercel
 

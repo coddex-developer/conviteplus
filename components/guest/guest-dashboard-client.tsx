@@ -21,7 +21,6 @@ import {
   GuestAccount,
   GuestAccountSettingsDialog,
 } from "@/components/guest/guest-account-settings-dialog";
-import { GuestResponseDialog } from "@/components/guest/guest-response-dialog";
 import { GuestNotificationBell } from "@/components/guest/guest-notification-bell";
 
 type GuestResponse = {
@@ -70,9 +69,6 @@ export function GuestDashboardClient() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [cancellingRequestId, setCancellingRequestId] = useState("");
-  const [selectedResponse, setSelectedResponse] = useState<GuestResponse | null>(
-    null,
-  );
   const [searchQuery, setSearchQuery] = useState("");
 
   const loadDashboard = useCallback(async () => {
@@ -184,9 +180,6 @@ export function GuestDashboardClient() {
 
   if (!data) return null;
 
-  const requestsByEvent = new Map(
-    data.requests.map((request) => [request.eventId, request]),
-  );
   const closeMenu = () => setMenuOpen(false);
 
   const googleError = searchParams.get("googleError");
@@ -402,15 +395,12 @@ export function GuestDashboardClient() {
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
-              {filteredResponses.map((item) => {
-                const request = requestsByEvent.get(item.eventId);
-                return (
-                  <button
-                    aria-label={`Ver detalhes e editar resposta de ${item.event.eventName}`}
+              {filteredResponses.map((item) => (
+                  <Link
+                    aria-label={`Ver detalhes do evento ${item.event.eventName}`}
                     className="group w-full overflow-hidden rounded-2xl border border-border/70 bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    href={`/guest/events/${item.eventId}`}
                     key={item._id}
-                    onClick={() => setSelectedResponse(item)}
-                    type="button"
                   >
                     <div
                       aria-hidden="true"
@@ -433,9 +423,7 @@ export function GuestDashboardClient() {
                           </span>
                         </span>
                         <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
-                          {request?.status === "pending"
-                            ? "Aguardando"
-                            : responseLabels[item.status]}
+                          {responseLabels[item.status]}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-3">
@@ -451,9 +439,8 @@ export function GuestDashboardClient() {
                         </span>
                       </div>
                     </div>
-                  </button>
-                );
-              })}
+                  </Link>
+              ))}
             </div>
           )}
         </section>
@@ -515,17 +502,6 @@ export function GuestDashboardClient() {
         }
         open={settingsOpen}
       />
-      {selectedResponse && (
-        <GuestResponseDialog
-          item={selectedResponse}
-          key={selectedResponse._id}
-          onOpenChange={(open) => {
-            if (!open) setSelectedResponse(null);
-          }}
-          onSaved={loadDashboard}
-          requestStatus={requestsByEvent.get(selectedResponse.eventId)?.status}
-        />
-      )}
     </main>
   );
 }

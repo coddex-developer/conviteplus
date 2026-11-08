@@ -36,7 +36,10 @@ const emptyDraft: EventDraft = {
   addressOfEvent: "",
   city: "",
   state: "",
+  locationUrl: "",
   allowCompanions: false,
+  companionPolicy: "anyone",
+  companionNotice: "",
   maxCompanionsPerGuest: null,
   rsvpDeadline: null,
 };
@@ -51,22 +54,27 @@ function toLocalDateTime(value?: string | null) {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
 
+function toEventDraft(value: EventCore): EventDraft {
+  return {
+    image: value.image,
+    eventName: value.eventName,
+    dateOfEvent: value.dateOfEvent,
+    timeOfEvent: value.timeOfEvent,
+    addressOfEvent: value.addressOfEvent,
+    city: value.city,
+    state: value.state,
+    locationUrl: value.locationUrl ?? "",
+    allowCompanions: value.allowCompanions,
+    companionPolicy: value.companionPolicy ?? "anyone",
+    companionNotice: value.companionNotice ?? "",
+    maxCompanionsPerGuest: value.maxCompanionsPerGuest ?? null,
+    rsvpDeadline: toLocalDateTime(value.rsvpDeadline),
+  };
+}
+
 export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
   const [form, setForm] = useState<EventDraft>(() =>
-    event
-      ? {
-          image: event.image,
-          eventName: event.eventName,
-          dateOfEvent: event.dateOfEvent,
-          timeOfEvent: event.timeOfEvent,
-          addressOfEvent: event.addressOfEvent,
-          city: event.city,
-          state: event.state,
-          allowCompanions: event.allowCompanions,
-          maxCompanionsPerGuest: event.maxCompanionsPerGuest ?? null,
-          rsvpDeadline: toLocalDateTime(event.rsvpDeadline),
-        }
-      : emptyDraft,
+    event ? toEventDraft(event) : emptyDraft,
   );
   const [saving, setSaving] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
@@ -349,11 +357,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                 {(
                   [
                     ["url", "Usar URL", "Informar o endereço de uma imagem"],
-                    [
-                      "upload",
-                      "Importar do dispositivo",
-                      "Enviar uma imagem para o Cloudinary",
-                    ],
+                    ["upload", "Importar do dispositivo", "Escolher um arquivo de imagem"],
                   ] as const
                 ).map(([source, title, description]) => (
                   <label
@@ -430,21 +434,15 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                   type="file"
                 />
                 <span className="block text-xs font-normal text-muted-foreground">
-                  JPG, PNG ou WebP, até 5 MB. Configure o Cloudinary na aba
-                  Cloudinary das configurações.
+                  JPG, PNG ou WebP, até 5 MB.
                 </span>
                 {imageUploading ? (
                   <span className="block text-xs text-primary" role="status">
-                    Enviando imagem para o Cloudinary...
+                    Enviando imagem...
                   </span>
                 ) : selectedImage ? (
                   <span className="block text-xs text-emerald-700" role="status">
-                    Imagem selecionada; será enviada ao salvar o evento.
-                  </span>
-                ) : null}
-                {form.image ? (
-                  <span className="block text-xs text-emerald-700" role="status">
-                    Imagem já salva e pronta para usar.
+                    Imagem selecionada: {selectedImage.name}
                   </span>
                 ) : null}
               </label>
@@ -502,6 +500,24 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                   </label>
                 ))}
               </div>
+
+              {locationSource === "manual" ? (
+                <label className="block space-y-2 text-sm font-medium">
+                  URL de localização no Google Maps
+                  <input
+                    className={inputClass}
+                    onChange={(event) =>
+                      update("locationUrl", event.target.value)
+                    }
+                    placeholder="https://www.google.com/maps?q=..."
+                    type="url"
+                    value={form.locationUrl ?? ""}
+                  />
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    Opcional. Cole o link de compartilhamento do local.
+                  </span>
+                </label>
+              ) : null}
 
               {locationSource === "google-maps" ? (
                 <div className="space-y-2">
@@ -624,7 +640,11 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
               className="mt-0.5 size-4 accent-primary"
               onChange={(e) => {
                 update("allowCompanions", e.target.checked);
-                if (!e.target.checked) update("maxCompanionsPerGuest", null);
+                if (!e.target.checked) {
+                  update("maxCompanionsPerGuest", null);
+                  update("companionPolicy", "anyone");
+                  update("companionNotice", "");
+                }
               }}
               type="checkbox"
             />
@@ -638,29 +658,78 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
             </span>
           </label>
           {form.allowCompanions && (
-            <label className="block space-y-2 text-sm font-medium">
-              Limite de acompanhantes por convidado
-              <input
-                className={inputClass}
-                min={0}
-                max={100}
-                onChange={(inputEvent) =>
-                  update(
-                    "maxCompanionsPerGuest",
-                    inputEvent.target.value === ""
-                      ? null
-                      : Number(inputEvent.target.value),
-                  )
-                }
-                placeholder="Sem limite"
-                type="number"
-                value={form.maxCompanionsPerGuest ?? ""}
-              />
-              <span className="block text-xs font-normal text-muted-foreground">
-                Deixe vazio para não definir limite. O máximo permitido é 100
-                acompanhantes por convidado.
-              </span>
-            </label>
+            <>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">
+                  Quem o convidado pode levar?
+                </legend>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {(
+                    [
+                      ["family", "Cônjuge ou filhos"],
+                      ["anyone", "Quem quiser"],
+                      ["custom", "Aviso personalizado"],
+                      ["none", "Sem aviso"],
+                    ] as const
+                  ).map(([policy, label]) => (
+                    <label
+                      className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm transition ${
+                        form.companionPolicy === policy
+                          ? "border-primary bg-primary/5"
+                          : "border-border bg-background hover:border-primary/30"
+                      }`}
+                      key={policy}
+                    >
+                      <input
+                        checked={form.companionPolicy === policy}
+                        className="size-4 accent-primary"
+                        name="companionPolicy"
+                        onChange={() => update("companionPolicy", policy)}
+                        type="radio"
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {form.companionPolicy === "custom" && (
+                <label className="block space-y-2 text-sm font-medium">
+                  Aviso para os convidados
+                  <textarea
+                    className="min-h-20 w-full rounded-xl border border-input bg-background px-3.5 py-3 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                    maxLength={300}
+                    onChange={(inputEvent) =>
+                      update("companionNotice", inputEvent.target.value)
+                    }
+                    required
+                    value={form.companionNotice}
+                  />
+                </label>
+              )}
+              <label className="block space-y-2 text-sm font-medium">
+                Limite de acompanhantes por convidado
+                <input
+                  className={inputClass}
+                  min={0}
+                  max={100}
+                  onChange={(inputEvent) =>
+                    update(
+                      "maxCompanionsPerGuest",
+                      inputEvent.target.value === ""
+                        ? null
+                        : Number(inputEvent.target.value),
+                    )
+                  }
+                  placeholder="Sem limite"
+                  type="number"
+                  value={form.maxCompanionsPerGuest ?? ""}
+                />
+                <span className="block text-xs font-normal text-muted-foreground">
+                  Deixe vazio para não definir limite. O máximo permitido é 100
+                  acompanhantes por convidado.
+                </span>
+              </label>
+            </>
           )}
           </div>
 

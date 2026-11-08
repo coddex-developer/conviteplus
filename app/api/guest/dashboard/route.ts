@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
       ]),
     ];
     const events = await EventDB.find({ _id: { $in: eventIds } })
-      .select("eventName image dateOfEvent timeOfEvent addressOfEvent city state allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline")
+      .select("eventName image dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline")
       .lean();
     const eventById = new Map(events.map((event) => [String(event._id), event]));
 

@@ -14,6 +14,8 @@ import { toast } from "sonner";
 import { CalendarDays, CircleCheck, MapPin } from "lucide-react";
 import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
 import { PublicNavbar } from "@/components/public-navbar";
+import { getCompanionNotice } from "@/lib/companion-policy";
+import type { CompanionPolicy } from "@/lib/event-management-types";
 
 type PublicEvent = {
   _id: string;
@@ -24,6 +26,9 @@ type PublicEvent = {
   addressOfEvent: string;
   city: string;
   state: string;
+  locationUrl?: string;
+  companionPolicy?: CompanionPolicy;
+  companionNotice?: string;
   allowCompanions: boolean;
   maxCompanionsPerGuest: number | null;
   allowOpenList: boolean;
@@ -158,6 +163,9 @@ function InvitationContent() {
     now > 0 &&
     !!event?.rsvpDeadline &&
     new Date(event.rsvpDeadline).getTime() <= now;
+  const companionNotice = event
+    ? getCompanionNotice(event.companionPolicy, event.companionNotice)
+    : null;
 
   async function submitResponse(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
@@ -257,8 +265,21 @@ function InvitationContent() {
               </p>
 
               <p className="mt-1 flex gap-1 items-center text-xs md:text-md lg:text-lg text-white/85">
-                <MapPin size={18} /> {event.addressOfEvent} · {event.city},{" "}
-                {event.state}
+                <MapPin size={18} />
+                {event.locationUrl ? (
+                  <a
+                    className="underline decoration-white/50 underline-offset-4 hover:text-white"
+                    href={event.locationUrl}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    {event.addressOfEvent} · {event.city}, {event.state}
+                  </a>
+                ) : (
+                  <span>
+                    {event.addressOfEvent} · {event.city}, {event.state}
+                  </span>
+                )}
               </p>
             </div>
           </div>
@@ -319,6 +340,18 @@ function InvitationContent() {
                     válido para você responder ao evento.
                   </p>
                 )}
+                {event.allowCompanions && event.maxCompanionsPerGuest === 0 ? (
+                  <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm leading-5 text-amber-900">
+                    Este evento não permite acompanhantes.
+                  </p>
+                ) : event.allowCompanions && companionNotice ? (
+                  <p className="mt-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm leading-5 text-foreground">
+                    {companionNotice}
+                    {event.maxCompanionsPerGuest != null
+                      ? ` Limite: ${event.maxCompanionsPerGuest} acompanhante(s) por convidado.`
+                      : ""}
+                  </p>
+                ) : null}
 
                 <form className="mt-6 space-y-5" onSubmit={submitResponse}>
                   {checkingGuestSession ? (

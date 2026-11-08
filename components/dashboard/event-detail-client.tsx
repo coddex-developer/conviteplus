@@ -267,7 +267,18 @@ export function EventDetailClient({ eventId }: Props) {
               <p className="mt-2 flex items-start gap-2 text-sm text-white/90 sm:text-base">
                 <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 <span>
-                  {event.addressOfEvent} · {event.city}, {event.state}
+                  {event.locationUrl ? (
+                    <a
+                      className="underline decoration-white/50 underline-offset-4 hover:text-white"
+                      href={event.locationUrl}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      {event.addressOfEvent} · {event.city}, {event.state}
+                    </a>
+                  ) : (
+                    `${event.addressOfEvent} · ${event.city}, ${event.state}`
+                  )}
                 </span>
               </p>
             </div>
@@ -513,6 +524,7 @@ export function EventDetailClient({ eventId }: Props) {
 
       {editOpen && (
         <EventFormDialog
+          key={`${event._id}:${event.locationUrl ?? ""}:${event.companionPolicy ?? "anyone"}:${event.companionNotice ?? ""}`}
           event={event}
           onOpenChange={setEditOpen}
           onSaved={refreshDetails}

@@ -37,6 +37,25 @@ const EventDBModelSchema = new mongoose.Schema(
       required: true,
     },
 
+    locationUrl: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    companionPolicy: {
+      type: String,
+      enum: ["family", "anyone", "custom", "none"],
+      default: "anyone",
+    },
+
+    companionNotice: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: "",
+    },
+
     guests: {
       type: [String],
       default: [],
@@ -73,6 +92,23 @@ const EventDBModelSchema = new mongoose.Schema(
     timestamps: true,
   },
 );
+
+const cachedModel = mongoose.models.EventDB;
+const cachedPolicyPath = cachedModel?.schema.path("companionPolicy");
+const cachedPolicyEnumValues =
+  cachedPolicyPath && "enumValues" in cachedPolicyPath
+    ? cachedPolicyPath.enumValues
+    : undefined;
+if (
+  cachedModel &&
+  (!cachedModel.schema.path("locationUrl") ||
+    !cachedPolicyPath ||
+    !Array.isArray(cachedPolicyEnumValues) ||
+    !cachedPolicyEnumValues.includes("none") ||
+    !cachedModel.schema.path("companionNotice"))
+) {
+  mongoose.deleteModel("EventDB");
+}
 
 const EventDB =
   mongoose.models.EventDB || mongoose.model("EventDB", EventDBModelSchema);

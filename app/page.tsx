@@ -9,7 +9,6 @@ import {
   CalendarDays,
   Clock3,
   Heart,
-  MapPin,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -30,9 +29,6 @@ type EventProps = {
   eventName: string;
   dateOfEvent: string;
   timeOfEvent: string;
-  addressOfEvent: string;
-  city: string;
-  state: string;
 };
 
 const benefits = [
@@ -312,9 +308,8 @@ export default function Home() {
           ) : (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
               {events.map((event) => (
-                <Link
+                <article
                   className="group/card block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-                  href={`/evento/${event._id}`}
                   key={event._id}
                 >
                   <Card className="h-full gap-0 overflow-hidden p-0 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/5">
@@ -336,12 +331,10 @@ export default function Home() {
                     <CardContent className="flex flex-1 flex-col gap-5 p-5 sm:p-6">
                       <CardHeader className="gap-1 p-0">
                         <h3 className="font-heading text-xl leading-snug font-semibold tracking-tight text-foreground">
+                          <Link href={`/evento/${event._id}`}>
                           {event.eventName}
+                          </Link>
                         </h3>
-                        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                          <MapPin className="size-4 shrink-0 text-primary" />
-                          {event.city}, {event.state}
-                        </p>
                       </CardHeader>
 
                       <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
@@ -355,26 +348,19 @@ export default function Home() {
                         </span>
                       </div>
 
-                      <div className="flex items-start gap-2.5 text-sm leading-5 text-muted-foreground">
-                        <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
-                        <p className="line-clamp-2">
-                          {event.addressOfEvent}
-                          <span className="text-muted-foreground/80">
-                            {" "}
-                            · {event.city}, {event.state}
-                          </span>
-                        </p>
-                      </div>
                     </CardContent>
 
                     <CardFooter className="justify-between gap-2 border-t border-border/70 px-5 py-4 text-sm sm:px-6">
-                      <span className="font-semibold text-primary">
+                      <Link
+                        className="font-semibold text-primary"
+                        href={`/evento/${event._id}`}
+                      >
                         Ver detalhes do evento
-                      </span>
+                      </Link>
                       <ArrowRight className="size-4 text-primary transition-transform group-hover/card:translate-x-1" />
                     </CardFooter>
                   </Card>
-                </Link>
+                </article>
               ))}
             </div>
           )}

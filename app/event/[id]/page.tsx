@@ -15,9 +15,6 @@ type PublicEvent = {
   eventName: string;
   dateOfEvent: string;
   timeOfEvent: string;
-  addressOfEvent: string;
-  city: string;
-  state: string;
   allowOpenList: boolean;
   rsvpDeadline?: string | null;
   deadlinePassed: boolean;
@@ -200,12 +197,6 @@ function EventContent() {
           </div>
           <div className="grid gap-8 p-5 sm:p-9 md:grid-cols-[1fr_0.8fr]">
             <div className="space-y-4">
-              <div>
-                <p className="text-xs font-semibold tracking-wide text-primary uppercase">Local</p>
-                <p className="mt-1 text-sm leading-6">
-                  {event.addressOfEvent}, {event.city}, {event.state}
-                </p>
-              </div>
               <div>
                 <p className="text-xs font-semibold tracking-wide text-primary uppercase">
                   Data e horário

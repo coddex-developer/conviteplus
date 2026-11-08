@@ -1,5 +1,6 @@
 import dbConnect from "@/lib/mongodb";
 import { adminAuthorizationError } from "@/lib/admin-auth";
+import { isGoogleMapsUrl } from "@/lib/google-maps";
 import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
@@ -12,6 +13,17 @@ export const EventSchema = z.object({
   addressOfEvent: z.string().trim().min(1),
   city: z.string().trim().min(1),
   state: z.string().trim().min(1),
+  locationUrl: z
+    .string()
+    .trim()
+    .max(2048)
+    .refine((value) => value === "" || isGoogleMapsUrl(value), {
+      message: "Informe uma URL válida do Google Maps",
+    })
+    .optional()
+    .default(""),
+  companionPolicy: z.enum(["family", "anyone", "custom", "none"]).default("anyone"),
+  companionNotice: z.string().trim().max(300).optional().default(""),
   allowCompanions: z.boolean().default(false),
   maxCompanionsPerGuest: z.number().int().min(0).max(100).nullable().default(null),
   allowRsvpChanges: z.boolean().default(true),
@@ -23,7 +35,7 @@ export async function GET() {
   try {
     await dbConnect();
     const events = await EventDB.find()
-      .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state")
+      .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl")
       .lean();
     return NextResponse.json(
       events.map((event) => ({
@@ -59,6 +71,16 @@ export async function POST(req: NextRequest) {
   if (!result.success) {
     return NextResponse.json(
       { message: "Dados inválidos", issues: result.error.issues },
+      { status: 400 },
+    );
+  }
+  if (
+    result.data.allowCompanions &&
+    result.data.companionPolicy === "custom" &&
+    !result.data.companionNotice
+  ) {
+    return NextResponse.json(
+      { message: "Informe o aviso personalizado para acompanhantes" },
       { status: 400 },
     );
   }

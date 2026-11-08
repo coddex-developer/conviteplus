@@ -24,7 +24,7 @@ export async function GET(
     try {
         await dbConnect();
         const event = await EventDB.findById(id)
-            .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline")
+            .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline")
             .lean();
         if (!event) {
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
@@ -50,6 +50,8 @@ export async function GET(
             addressOfEvent: event.addressOfEvent,
             city: event.city,
             state: event.state,
+            locationUrl: event.locationUrl ?? "",
+            companionNotice: event.companionNotice ?? "",
             allowOpenList: event.allowOpenList !== false,
             allowCompanions: event.allowCompanions === true,
             maxCompanionsPerGuest: event.maxCompanionsPerGuest ?? null,
@@ -94,6 +96,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!result.success) {
         return NextResponse.json(
             { message: "Dados inválidos", issues: result.error.issues },
+            { status: 400 },
+        );
+    }
+    if (
+        result.data.allowCompanions !== false &&
+        result.data.companionPolicy === "custom" &&
+        !result.data.companionNotice?.trim()
+    ) {
+        return NextResponse.json(
+            { message: "Informe o aviso personalizado para acompanhantes" },
             { status: 400 },
         );
     }

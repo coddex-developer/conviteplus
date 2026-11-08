@@ -1,4 +1,5 @@
 export type GuestStatus = "pending" | "confirmed" | "maybe" | "declined";
+export type CompanionPolicy = "family" | "anyone" | "custom" | "none";
 
 export type EventStats = {
   total: number;
@@ -39,6 +40,9 @@ export type EventCore = {
   addressOfEvent: string;
   city: string;
   state: string;
+  locationUrl?: string;
+  companionPolicy?: CompanionPolicy;
+  companionNotice?: string;
   allowCompanions: boolean;
   maxCompanionsPerGuest?: number | null;
   allowRsvpChanges: boolean;
@@ -70,4 +74,6 @@ export type EventDetails = {
 
 export type EventDraft = Omit<EventCore, "_id" | "allowRsvpChanges" | "allowOpenList"> & {
   maxCompanionsPerGuest: number | null;
+  companionPolicy: CompanionPolicy;
+  companionNotice: string;
 };
