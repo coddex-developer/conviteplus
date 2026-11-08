@@ -142,7 +142,11 @@ export function AdminSettingsClient() {
     return () => window.clearTimeout(timer);
   }, [router]);
 
-  async function persist(payload: object, successMessage: string) {
+  async function persist(
+    payload: object,
+    successMessage: string,
+    successDescription = "As alterações já estão disponíveis no painel.",
+  ) {
     setSaving(true);
     try {
       const response = await fetch("/api/dashboard/settings", {
@@ -163,7 +167,7 @@ export function AdminSettingsClient() {
       }
       applySettings(data.settings);
       toast.success(successMessage, {
-        description: "As alterações já estão disponíveis no painel.",
+        description: successDescription,
       });
     } catch (error) {
       toast.error("Não foi possível salvar", {
@@ -177,7 +181,19 @@ export function AdminSettingsClient() {
 
   async function save(formEvent: FormEvent<HTMLFormElement>, payload: object) {
     formEvent.preventDefault();
-    await persist(payload, "Configurações salvas");
+    const googleConfigured = Boolean(
+      googleClientId.trim() &&
+        (googleClientSecret || settings.integrations.google.configured),
+    );
+    await persist(
+      payload,
+      "Configurações salvas",
+      googleOAuthEnabled && googleConfigured
+        ? "O OAuth está ativado. Faça um login de teste na área do convidado para confirmar a configuração no Google."
+        : googleConfigured
+          ? "As credenciais estão salvas, mas o login com Google continua desativado."
+          : "As configurações foram salvas, mas as credenciais ainda estão incompletas.",
+    );
   }
 
   const tabs: { id: SettingsTab; title: string; description: string }[] = [
@@ -364,14 +380,17 @@ export function AdminSettingsClient() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                        settings.integrations.google.configured
+                        settings.integrations.google.configured &&
+                        settings.integrations.google.enabled
                           ? "bg-emerald-500/10 text-emerald-800"
                           : "bg-amber-500/10 text-amber-800"
                       }`}
                     >
                       {settings.integrations.google.configured
-                        ? "OAuth configurado"
-                        : "Configuração pendente"}
+                        ? settings.integrations.google.enabled
+                          ? "Ativo — teste de login pendente"
+                          : "Credenciais salvas — OAuth desativado"
+                        : "Credenciais pendentes"}
                     </span>
                     {settings.integrations.google.managedInDashboard ? (
                       <Button
@@ -390,6 +409,11 @@ export function AdminSettingsClient() {
                     ) : null}
                   </div>
                 </div>
+                <p className="text-sm leading-6 text-muted-foreground">
+                  Salvar confirma apenas que os dados foram armazenados. A
+                  conexão com o Google só pode ser confirmada ao concluir um
+                  login de teste na área do convidado.
+                </p>
 
                 <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4">
                   <input

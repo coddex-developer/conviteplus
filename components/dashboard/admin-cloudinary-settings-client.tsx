@@ -98,8 +98,9 @@ export function AdminCloudinarySettingsClient() {
         throw new Error(data.message ?? "Não foi possível salvar.");
       }
       applySettings(data.settings);
-      toast.success("Cloudinary configurado", {
-        description: "As credenciais foram salvas com segurança.",
+      toast.success("Conexão com Cloudinary verificada", {
+        description:
+          "As credenciais foram salvas com segurança e o Cloudinary respondeu ao teste de conexão.",
       });
     } catch (error) {
       toast.error("Não foi possível salvar", {
@@ -221,9 +222,13 @@ export function AdminCloudinarySettingsClient() {
                       : "bg-amber-500/10 text-amber-800"
                   }`}
                 >
-                  {configured ? "Cloudinary configurado" : "Configuração pendente"}
+                  {configured ? "Credenciais encontradas" : "Configuração pendente"}
                 </span>
               </div>
+              <p className="text-sm leading-6 text-muted-foreground">
+                Ao salvar, testamos a conexão com o Cloudinary. Depois, envie
+                uma imagem no cadastro do evento para confirmar o fluxo completo.
+              </p>
 
               <label className="block space-y-2">
                 <span className="text-sm font-semibold">Cloud name</span>

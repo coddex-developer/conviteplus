@@ -1,5 +1,6 @@
 import dbConnect from "@/lib/mongodb";
 import { adminAuthorizationError } from "@/lib/admin-auth";
+import { deleteManagedCloudinaryImage } from "@/lib/cloudinary-assets";
 import EventDB from "@/models/EventDB";
 import { getGuestSessionPhone } from "@/lib/guest-auth";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
@@ -132,10 +133,26 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 
     try {
         await dbConnect();
-        const event = await EventDB.findByIdAndDelete(id);
+        const event = await EventDB.findById(id);
         if (!event) {
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
+        try {
+            await deleteManagedCloudinaryImage(event.image);
+        } catch (error) {
+            console.error("Erro ao excluir imagem do Cloudinary:", error);
+            return NextResponse.json(
+                {
+                    message:
+                        error instanceof Error
+                            ? error.message
+                            : "Não foi possível excluir a imagem do Cloudinary.",
+                },
+                { status: 502 },
+            );
+        }
+
+        await event.deleteOne();
         await Promise.all([
             RSVPDB.deleteMany({ eventId: id }),
             ParticipationRequestDB.deleteMany({ eventId: id }),

@@ -47,6 +47,18 @@ function GuestLoginForm() {
         ? "Este telefone já está associado a dados existentes. Entre na conta atual e vincule o Google pelo dashboard para preservar seus eventos."
         : googleError === "unavailable"
           ? "O acesso com Google não está ativo no momento."
+          : googleError === "exchange"
+            ? "O Google recusou a autenticação. Confira o Client ID, o Client Secret, a PUBLIC_APP_URL e a URI de redirecionamento cadastrada no Google Cloud."
+            : googleError === "configuration"
+              ? "A configuração do Google está incompleta no servidor. Verifique a PUBLIC_APP_URL e as credenciais OAuth."
+              : googleError === "identity"
+                ? "O Google não confirmou sua identidade. Tente novamente ou confira a configuração do OAuth."
+                : googleError === "cancelled"
+                  ? "O login com Google foi cancelado."
+                  : googleError === "state"
+                    ? "A tentativa de login expirou ou não é mais válida. Inicie o acesso com Google novamente."
+                    : googleError === "server"
+                      ? "Ocorreu um erro ao concluir o login. Tente novamente em alguns instantes."
           : googleError
             ? "Não foi possível concluir o acesso com Google. Tente novamente."
             : "";

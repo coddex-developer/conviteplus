@@ -1,4 +1,5 @@
 import { adminAuthorizationError } from "@/lib/admin-auth";
+import { deleteManagedCloudinaryImage } from "@/lib/cloudinary-assets";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
@@ -179,6 +180,36 @@ export async function DELETE(request: NextRequest) {
   try {
     await dbConnect();
     const ids = [...new Set(result.data.ids)];
+    const eventsToDelete = await EventDB.find({ _id: { $in: ids } })
+      .select("_id image")
+      .lean();
+    if (eventsToDelete.length === 0) {
+      return NextResponse.json(
+        { message: "Nenhum dos eventos selecionados foi encontrado" },
+        { status: 404 },
+      );
+    }
+
+    for (const event of eventsToDelete) {
+      try {
+        await deleteManagedCloudinaryImage(event.image);
+      } catch (error) {
+        console.error(
+          `Erro ao excluir imagem do Cloudinary para o evento ${event._id}:`,
+          error,
+        );
+        return NextResponse.json(
+          {
+            message:
+              error instanceof Error
+                ? error.message
+                : "Não foi possível excluir uma imagem do Cloudinary. Os eventos não foram removidos.",
+          },
+          { status: 502 },
+        );
+      }
+    }
+
     const session = await mongoose.startSession();
     let deletedCount = 0;
     try {

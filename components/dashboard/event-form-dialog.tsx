@@ -70,6 +70,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
   );
   const [saving, setSaving] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [imageSource, setImageSource] = useState<ImageSource>("url");
   const [locationSource, setLocationSource] =
     useState<LocationSource>("manual");
@@ -83,6 +84,12 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
 
   function update<K extends keyof EventDraft>(key: K, value: EventDraft[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen && saving) return;
+    if (!nextOpen) setSelectedImage(null);
+    onOpenChange(nextOpen);
   }
 
   useEffect(() => {
@@ -175,105 +182,102 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
 
   async function uploadImage(file: File) {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      toast.error("Formato de imagem inválido", {
-        description: "Escolha uma imagem JPG, PNG ou WebP.",
-      });
-      return;
+      throw new Error("Escolha uma imagem JPG, PNG ou WebP.");
     }
     if (file.size === 0 || file.size > 5 * 1024 * 1024) {
-      toast.error("Tamanho de imagem inválido", {
-        description: "A imagem deve ter no máximo 5 MB.",
-      });
-      return;
+      throw new Error("A imagem deve ter no máximo 5 MB.");
     }
 
-    setImageUploading(true);
-    try {
-      const signatureResponse = await fetch("/api/dashboard/uploads/image", {
-        method: "POST",
-        cache: "no-store",
-      });
-      const signatureData = (await signatureResponse.json()) as {
-        cloudName?: string;
-        apiKey?: string;
-        timestamp?: number;
-        folder?: string;
-        publicId?: string;
-        signature?: string;
-        message?: string;
-      };
-      if (
-        !signatureResponse.ok ||
-        !signatureData.cloudName ||
-        !signatureData.apiKey ||
-        !signatureData.timestamp ||
-        !signatureData.folder ||
-        !signatureData.publicId ||
-        !signatureData.signature
-      ) {
-        throw new Error(
-          signatureData.message ?? "Não foi possível preparar o envio.",
-        );
-      }
-
-      const uploadData = new FormData();
-      uploadData.set("file", file);
-      uploadData.set("api_key", signatureData.apiKey);
-      uploadData.set("timestamp", String(signatureData.timestamp));
-      uploadData.set("folder", signatureData.folder);
-      uploadData.set("public_id", signatureData.publicId);
-      uploadData.set("signature", signatureData.signature);
-      const uploadResponse = await fetch(
-        `https://api.cloudinary.com/v1_1/${encodeURIComponent(signatureData.cloudName)}/image/upload`,
-        { method: "POST", body: uploadData },
+    const signatureResponse = await fetch("/api/dashboard/uploads/image", {
+      method: "POST",
+      cache: "no-store",
+    });
+    const signatureData = (await signatureResponse.json()) as {
+      cloudName?: string;
+      apiKey?: string;
+      timestamp?: number;
+      folder?: string;
+      publicId?: string;
+      signature?: string;
+      message?: string;
+    };
+    if (
+      !signatureResponse.ok ||
+      !signatureData.cloudName ||
+      !signatureData.apiKey ||
+      !signatureData.timestamp ||
+      !signatureData.folder ||
+      !signatureData.publicId ||
+      !signatureData.signature
+    ) {
+      throw new Error(
+        signatureData.message ?? "Não foi possível preparar o envio.",
       );
-      const uploadResult = (await uploadResponse.json()) as {
-        secure_url?: string;
-        resource_type?: string;
-        error?: { message?: string };
-      };
-      const imageUrl = uploadResult.secure_url;
+    }
+
+    const uploadData = new FormData();
+    uploadData.set("file", file);
+    uploadData.set("api_key", signatureData.apiKey);
+    uploadData.set("timestamp", String(signatureData.timestamp));
+    uploadData.set("folder", signatureData.folder);
+    uploadData.set("public_id", signatureData.publicId);
+    uploadData.set("signature", signatureData.signature);
+    const uploadResponse = await fetch(
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(signatureData.cloudName)}/image/upload`,
+      { method: "POST", body: uploadData },
+    );
+    const uploadResult = (await uploadResponse.json()) as {
+      secure_url?: string;
+      resource_type?: string;
+      error?: { message?: string };
+    };
+    const imageUrl = uploadResult.secure_url;
+    if (
+      !uploadResponse.ok ||
+      uploadResult.resource_type !== "image" ||
+      typeof imageUrl !== "string" ||
+      !imageUrl.startsWith("https://res.cloudinary.com/")
+    ) {
+      const cloudinaryError = uploadResult.error?.message;
       if (
-        !uploadResponse.ok ||
-        uploadResult.resource_type !== "image" ||
-        typeof imageUrl !== "string" ||
-        !imageUrl.startsWith("https://res.cloudinary.com/")
+        cloudinaryError &&
+        /forbidden|missing permissions|actions\s*=\s*\["?create/i.test(
+          cloudinaryError,
+        )
       ) {
         throw new Error(
-          uploadResult.error?.message ??
-            "O Cloudinary não conseguiu armazenar a imagem.",
+          "O Cloudinary bloqueou a criação do upload por falta de permissão. Peça ao administrador da conta para liberar a permissão de upload/criação para esta API Key ou configure uma chave com esse acesso.",
         );
       }
-
-      update("image", imageUrl);
-      toast.success("Imagem enviada", {
-        description: "A imagem do evento foi armazenada no Cloudinary.",
-      });
-    } catch (error) {
-      toast.error("Não foi possível enviar a imagem", {
-        description:
-          error instanceof Error ? error.message : "Tente novamente.",
-      });
-    } finally {
-      setImageUploading(false);
+      throw new Error(
+        cloudinaryError ?? "O Cloudinary não conseguiu armazenar a imagem.",
+      );
     }
+
+    return imageUrl;
   }
 
   async function submit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
-    if (!form.image) {
+    if (!form.image && !selectedImage) {
       toast.error("Imagem obrigatória", {
         description:
           imageSource === "url"
             ? "Informe a URL da imagem do evento."
-            : "Selecione e envie uma imagem do dispositivo.",
+            : "Selecione uma imagem do dispositivo.",
       });
       return;
     }
     setSaving(true);
+    setImageUploading(Boolean(selectedImage));
     try {
+      const imageUrl = selectedImage
+        ? await uploadImage(selectedImage)
+        : form.image;
+      if (selectedImage) setImageUploading(false);
       const payload = {
         ...form,
+        image: imageUrl,
         rsvpDeadline: form.rsvpDeadline
           ? new Date(form.rsvpDeadline).toISOString()
           : null,
@@ -296,6 +300,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
           ? "As informações foram salvas."
           : "Seu evento já está disponível no painel.",
       });
+      setSelectedImage(null);
       onOpenChange(false);
       onSaved();
     } catch (error) {
@@ -305,11 +310,15 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
       });
     } finally {
       setSaving(false);
+      setImageUploading(false);
     }
   }
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
+    <Dialog
+      onOpenChange={handleOpenChange}
+      open={open}
+    >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
@@ -358,10 +367,11 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     <input
                       checked={imageSource === source}
                       className="mt-1 size-4 accent-primary"
-                      disabled={imageUploading}
+                      disabled={imageUploading || saving}
                       name="imageSource"
                       onChange={() => {
                         setImageSource(source);
+                        setSelectedImage(null);
                         update("image", "");
                       }}
                       type="radio"
@@ -395,13 +405,28 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                 <input
                   accept="image/jpeg,image/png,image/webp"
                   className={`${inputClass} cursor-pointer py-2`}
-                  disabled={imageUploading}
+                  disabled={imageUploading || saving}
                   onChange={(event) => {
                     const file = event.currentTarget.files?.[0];
                     event.currentTarget.value = "";
-                    if (file) void uploadImage(file);
+                    if (!file) return;
+                    setSelectedImage(null);
+                    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                      toast.error("Formato de imagem inválido", {
+                        description: "Escolha uma imagem JPG, PNG ou WebP.",
+                      });
+                      return;
+                    }
+                    if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+                      toast.error("Tamanho de imagem inválido", {
+                        description: "A imagem deve ter no máximo 5 MB.",
+                      });
+                      return;
+                    }
+                    setSelectedImage(file);
+                    update("image", "");
                   }}
-                  required={!form.image}
+                  required={!form.image && !selectedImage}
                   type="file"
                 />
                 <span className="block text-xs font-normal text-muted-foreground">
@@ -412,10 +437,14 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                   <span className="block text-xs text-primary" role="status">
                     Enviando imagem para o Cloudinary...
                   </span>
+                ) : selectedImage ? (
+                  <span className="block text-xs text-emerald-700" role="status">
+                    Imagem selecionada; será enviada ao salvar o evento.
+                  </span>
                 ) : null}
                 {form.image ? (
                   <span className="block text-xs text-emerald-700" role="status">
-                    Imagem enviada e pronta para salvar.
+                    Imagem já salva e pronta para usar.
                   </span>
                 ) : null}
               </label>
@@ -637,14 +666,17 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
 
           <DialogFooter>
             <Button
-              onClick={() => onOpenChange(false)}
+              disabled={saving}
+              onClick={() => handleOpenChange(false)}
               type="button"
               variant="outline"
             >
               Cancelar
             </Button>
             <Button disabled={saving || imageUploading} type="submit">
-              {saving
+              {imageUploading
+                ? "Enviando imagem..."
+                : saving
                 ? "Salvando..."
                 : event
                   ? "Salvar alterações"

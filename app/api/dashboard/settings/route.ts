@@ -1,6 +1,7 @@
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import {
   encryptAdminSecret,
+  getCloudinaryCredentials,
   getAdminSettingsForClient,
   getAdminSettingsRecord,
 } from "@/lib/admin-settings";
@@ -70,6 +71,11 @@ export async function PATCH(request: NextRequest) {
   try {
     const data = result.data;
     const settings = await getAdminSettingsRecord();
+    const isChangingCloudinaryCredentials = Boolean(
+      data.cloudinaryCloudName !== undefined ||
+        data.cloudinaryApiKey !== undefined ||
+        data.cloudinaryApiSecret,
+    );
     const isChangingGoogleCredentials = Boolean(
       data.googleClientSecret ||
         (data.googleClientId &&
@@ -95,6 +101,60 @@ export async function PATCH(request: NextRequest) {
         },
         { status: 400 },
       );
+    }
+
+    if (isChangingCloudinaryCredentials && !data.clearCloudinaryApiSecret) {
+      const currentCloudinaryCredentials = await getCloudinaryCredentials();
+      const cloudName =
+        data.cloudinaryCloudName ?? currentCloudinaryCredentials.cloudName;
+      const apiKey =
+        data.cloudinaryApiKey ?? currentCloudinaryCredentials.apiKey;
+      const apiSecret =
+        data.cloudinaryApiSecret ?? currentCloudinaryCredentials.apiSecret;
+
+      if (!cloudName || !apiKey || !apiSecret) {
+        return NextResponse.json(
+          {
+            message:
+              "Informe o Cloud name, a API Key e o API Secret para validar a conexão.",
+          },
+          { status: 400 },
+        );
+      }
+
+      let cloudinaryResponse: Response;
+      try {
+        cloudinaryResponse = await fetch(
+          `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/ping`,
+          {
+            headers: {
+              Authorization: `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString("base64")}`,
+            },
+            cache: "no-store",
+            signal: AbortSignal.timeout(10_000),
+          },
+        );
+      } catch {
+        return NextResponse.json(
+          {
+            message:
+              "Não foi possível conectar ao Cloudinary. Verifique a conexão do servidor e tente novamente.",
+          },
+          { status: 502 },
+        );
+      }
+
+      if (!cloudinaryResponse.ok) {
+        const message =
+          cloudinaryResponse.status === 401
+            ? "O Cloudinary rejeitou a API Key ou o API Secret. Confira se as credenciais pertencem ao Cloud name informado."
+            : cloudinaryResponse.status === 404
+              ? "Cloud name não encontrado no Cloudinary. Confira o nome da nuvem informado."
+              : cloudinaryResponse.status === 429
+                ? "O Cloudinary limitou as verificações. Aguarde um pouco e tente novamente."
+                : "O Cloudinary não aceitou a verificação. Confira as credenciais e tente novamente.";
+        return NextResponse.json({ message }, { status: 502 });
+      }
     }
 
     const updates: Record<string, string | boolean> = {};

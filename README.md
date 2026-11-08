@@ -66,9 +66,12 @@ diretos de convite continuam permitindo resposta sem aprovação do catálogo.
 
 O dashboard administrativo tem uma área de configurações para o perfil,
 notificações internas e Google OAuth 2.0. Depois de salvar o Client ID e o
-Client Secret, a tela indica que o OAuth está configurado; as credenciais
-salvas no painel podem ser removidas por lá. O login administrativo permanece
-independente da configuração do Google OAuth.
+Client Secret, a tela informa se o OAuth está ativo ou desativado. Salvar não
+valida as credenciais no Google: confirme a integração concluindo um login de
+teste na área do convidado. Falhas de autenticação indicam os itens de
+configuração que devem ser conferidos. As credenciais salvas no painel podem
+ser removidas por lá. O login administrativo permanece independente da
+configuração do Google OAuth.
 
 As credenciais do Cloudinary ficam na aba exclusiva
 **Configurações > Cloudinary**. Para permitir o envio
@@ -78,8 +81,19 @@ nunca é devolvido ao navegador. Também é possível configurar
 `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET` no
 ambiente como fallback. O endpoint de upload exige sessão administrativa e
 gera uma assinatura temporária no servidor; o arquivo (JPG, PNG ou WebP de até
-5 MB) segue diretamente do navegador ao Cloudinary, sem atravessar o limite de
-tamanho das funções da Vercel.
+5 MB) só é enviado do navegador ao Cloudinary depois que o administrador salva
+o evento, sem atravessar o limite de tamanho das funções da Vercel. Ao salvar
+as credenciais no painel, o servidor
+valida a conexão com o Cloudinary; envie também uma imagem de teste para
+confirmar o fluxo completo de upload. Se o upload retornar `forbidden` ou
+`missing permissions (actions=["create"])`, a API Key está sem permissão para
+criar uploads nesse ambiente: peça ao administrador da conta Cloudinary para
+liberar a permissão de upload/criação ou informe uma API Key/Secret autorizada.
+Ao excluir um evento, o servidor também solicita ao Cloudinary a remoção da
+imagem do evento. A API Key precisa ter permissão de exclusão; se o Cloudinary
+recusar, o evento permanece cadastrado para que a permissão possa ser corrigida
+e a exclusão tentada novamente. Imagens que não foram enviadas pelo ConvitePlus
+não são removidas.
 
 No formulário de eventos, o local pode ser informado manualmente ou buscado
 nas sugestões do Google Maps. Para ativar a busca, habilite **Places API

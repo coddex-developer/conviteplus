@@ -88,6 +88,9 @@ export async function GET(request: NextRequest) {
   const verifier = request.cookies.get(VERIFIER_COOKIE)?.value;
   const state = request.nextUrl.searchParams.get("state");
   const code = request.nextUrl.searchParams.get("code");
+  if (request.nextUrl.searchParams.has("error")) {
+    return fail(request, "cancelled", mode);
+  }
   if (
     !stateMatches(stateCookie, state) ||
     !code ||
@@ -96,9 +99,6 @@ export async function GET(request: NextRequest) {
     verifier.length > 128
   ) {
     return fail(request, "state", mode);
-  }
-  if (request.nextUrl.searchParams.has("error")) {
-    return fail(request, "cancelled", mode);
   }
 
   try {

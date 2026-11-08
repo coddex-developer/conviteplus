@@ -197,9 +197,21 @@ export function GuestDashboardClient() {
         ? "O e-mail Google já está associado a outra conta."
         : googleError === "session"
           ? "Sua sessão expirou. Abra novamente seu convite para vincular o Google."
-          : googleError
-            ? "Não foi possível vincular o Google. Tente novamente."
-            : "";
+          : googleError === "exchange"
+            ? "O Google recusou a autenticação. Confira o Client ID, o Client Secret, a PUBLIC_APP_URL e a URI de redirecionamento cadastrada no Google Cloud."
+            : googleError === "configuration"
+              ? "A configuração do Google está incompleta no servidor. Verifique a PUBLIC_APP_URL e as credenciais OAuth."
+              : googleError === "identity"
+                ? "O Google não confirmou sua identidade. Tente novamente ou confira a configuração do OAuth."
+                : googleError === "cancelled"
+                  ? "O vínculo com Google foi cancelado."
+                  : googleError === "state"
+                    ? "A tentativa expirou ou não é mais válida. Inicie o vínculo com Google novamente."
+                    : googleError === "server"
+                      ? "Ocorreu um erro ao vincular sua conta. Tente novamente em alguns instantes."
+                      : googleError
+                        ? "Não foi possível vincular o Google. Tente novamente."
+                        : "";
 
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background">
