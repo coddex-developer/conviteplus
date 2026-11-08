@@ -7,11 +7,15 @@ import {
   ArrowLeft,
   CalendarDays,
   Check,
+  CircleHelp,
   Clock3,
+  ClockExclamationPoint,
   ExternalLink,
+  FireExtinguisherIcon,
   MapPin,
   Minus,
   Plus,
+  X,
   UsersRound,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -46,10 +50,31 @@ const responseLabels: Record<GuestStatus, string> = {
   declined: "Não vou",
 };
 
+const responseStyles: Record<
+  GuestStatus,
+  { className: string; icon: typeof Check }
+> = {
+  pending: {
+    className: "border-amber-200/80 bg-amber-50 text-amber-950",
+    icon: Clock3,
+  },
+  confirmed: {
+    className: "border-emerald-200/80 bg-emerald-50 text-emerald-950",
+    icon: Check,
+  },
+  maybe: {
+    className: "border-sky-200/80 bg-sky-50 text-sky-950",
+    icon: CircleHelp,
+  },
+  declined: {
+    className: "border-rose-200/80 bg-rose-50 text-rose-950",
+    icon: X,
+  },
+};
+
 function isResponseClosed(event: EventCore) {
   return (
-    !!event.rsvpDeadline &&
-    new Date(event.rsvpDeadline).getTime() <= Date.now()
+    !!event.rsvpDeadline && new Date(event.rsvpDeadline).getTime() <= Date.now()
   );
 }
 
@@ -171,7 +196,9 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
       });
       const result = (await response.json()) as { message?: string };
       if (!response.ok) {
-        throw new Error(result.message ?? "Não foi possível atualizar sua resposta.");
+        throw new Error(
+          result.message ?? "Não foi possível atualizar sua resposta.",
+        );
       }
 
       toast.success("Resposta atualizada");
@@ -220,6 +247,8 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
   }
 
   const { event, response } = details;
+  const responseStyle = responseStyles[response.status];
+  const ResponseIcon = responseStyle.icon;
   const responseClosed = isResponseClosed(event);
   const canEditResponse =
     !responseClosed &&
@@ -248,56 +277,94 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
 
         <article className="overflow-hidden rounded-[1.75rem] border border-border/70 bg-card shadow-xl shadow-primary/5">
           <div
-            className="relative flex min-h-72 items-end bg-cover bg-center sm:min-h-[440px]"
+            className="relative flex min-h-140 items-end bg-cover bg-center sm:min-h-[440px]"
             style={{
               backgroundImage: `linear-gradient(0deg, rgb(15 23 42 / 82%), rgb(15 23 42 / 5%)), url("${event.image}")`,
             }}
           >
             <div className="w-full p-6 text-white sm:p-10">
-              <span className="inline-flex rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
-                {responseLabels[response.status]}
+              <span
+                className={`inline-flex items-center gap-3 rounded-2xl border px-3 py-1.5 shadow-lg backdrop-blur-md ${responseStyle.className}`}
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/80 shadow-sm">
+                  <ResponseIcon aria-hidden="true" className="size-5" />
+                </span>
+                <span className="text-left">
+                  <span className="block text-[10px] font-bold tracking-[0.14em] uppercase opacity-70">
+                    Sua resposta
+                  </span>
+                  <span className="mt-0.5 block text-base leading-tight font-bold sm:text-lg">
+                    {responseLabels[response.status]}
+                  </span>
+                </span>
               </span>
-              <p className="mt-4 text-sm font-semibold tracking-wide text-white/80">
-                {formatEventDate(event.dateOfEvent)} · {event.timeOfEvent}
-              </p>
-              <h1 className="mt-2 max-w-4xl font-heading text-3xl font-semibold sm:text-5xl">
-                {event.eventName}
-              </h1>
             </div>
           </div>
 
           <div className="grid gap-8 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(320px,0.8fr)] lg:p-10">
             <div className="space-y-7">
               <section aria-labelledby="event-info-heading">
-                <h2
-                  className="font-heading text-2xl font-semibold"
+                <h1
+                  className="text-xs font-semibold tracking-[0.16em] text-primary uppercase"
                   id="event-info-heading"
                 >
                   Informações do evento
+                </h1>
+                <h2 className="mt-2 max-w-4xl font-heading text-2xl font-semibold sm:text-5xl">
+                  {event.eventName}
                 </h2>
-                <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                  <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4">
-                    <CalendarDays className="mt-0.5 size-5 shrink-0 text-primary" />
-                    <div>
-                      <p className="text-xs font-medium text-muted-foreground">
-                        Data
-                      </p>
-                      <p className="mt-1 text-sm font-semibold">
-                        {formatEventDate(event.dateOfEvent)}
-                      </p>
+
+                <div className="mt-5 grid gap-3 grid-cols-1">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4">
+                      <CalendarDays className="mt-0.5 size-5 shrink-0 text-primary" />
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground">
+                          Data
+                        </p>
+                        <p className="mt-1 text-sm font-semibold">
+                          {formatEventDate(event.dateOfEvent)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4">
+                      <Clock3 className="mt-0.5 size-5 shrink-0 text-primary" />
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground">
+                          Horário
+                        </p>
+                        <p className="mt-1 text-sm font-semibold">
+                          {event.timeOfEvent}
+                        </p>
+                      </div>
                     </div>
                   </div>
-                  <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4">
-                    <Clock3 className="mt-0.5 size-5 shrink-0 text-primary" />
+
+                  <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-red-500/10 p-4 sm:col-span-2">
+                    <ClockExclamationPoint className="mt-0.5 size-5 shrink-0 text-primary" />
                     <div>
                       <p className="text-xs font-medium text-muted-foreground">
-                        Horário
+                        Alteração de resposta
                       </p>
                       <p className="mt-1 text-sm font-semibold">
-                        {event.timeOfEvent}
+                        {responseClosed
+                          ? "Prazo de resposta encerrado"
+                          : event.allowRsvpChanges
+                            ? "Você pode alterar sua resposta"
+                            : response.status === "pending"
+                              ? "Você pode enviar sua primeira resposta"
+                              : "Alterações desativadas pelo organizador"}
                       </p>
+                      {event.allowRsvpChanges &&
+                        !responseClosed &&
+                        event.rsvpDeadline && (
+                          <p className="mt-1 text-sm leading-5 text-muted-foreground">
+                            Até {formatDateTime(event.rsvpDeadline)}.
+                          </p>
+                        )}
                     </div>
                   </div>
+
                   <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4 sm:col-span-2">
                     <MapPin className="mt-0.5 size-5 shrink-0 text-primary" />
                     <div>
@@ -323,44 +390,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                       </p>
                     </div>
                   </div>
-                  {event.rsvpDeadline && (
-                    <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4 sm:col-span-2">
-                      <Clock3 className="mt-0.5 size-5 shrink-0 text-primary" />
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground">
-                          Prazo para responder
-                        </p>
-                        <p className="mt-1 text-sm font-semibold">
-                          {formatDateTime(event.rsvpDeadline)}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4 sm:col-span-2">
-                    <Check className="mt-0.5 size-5 shrink-0 text-primary" />
-                    <div>
-                      <p className="text-xs font-medium text-muted-foreground">
-                        Alteração de resposta
-                      </p>
-                      <p className="mt-1 text-sm font-semibold">
-                        {responseClosed
-                          ? "Prazo de resposta encerrado"
-                          : event.allowRsvpChanges
-                            ? "Você pode alterar sua resposta"
-                            : response.status === "pending"
-                              ? "Você pode enviar sua primeira resposta"
-                              : "Alterações desativadas pelo organizador"}
-                      </p>
-                      {event.allowRsvpChanges &&
-                        !responseClosed &&
-                        event.rsvpDeadline && (
-                          <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                            Até {formatDateTime(event.rsvpDeadline)}.
-                          </p>
-                        )}
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4 sm:col-span-2">
+                  <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-amber-400/10 p-4 sm:col-span-2">
                     <UsersRound className="mt-0.5 size-5 shrink-0 text-primary" />
                     <div>
                       <p className="text-xs font-medium text-muted-foreground">
@@ -384,25 +414,6 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                             {companionNotice}
                           </p>
                         )}
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4 sm:col-span-2">
-                    <Check className="mt-0.5 size-5 shrink-0 text-primary" />
-                    <div>
-                      <p className="text-xs font-medium text-muted-foreground">
-                        Lista de convidados
-                      </p>
-                      <p className="mt-1 text-sm font-semibold">
-                        {event.allowOpenList
-                          ? "Aberta para novos pedidos"
-                          : "Fechada para novos pedidos"}
-                      </p>
-                      {!event.allowOpenList && (
-                        <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                          Seu convite continua válido; você ainda pode atualizar
-                          sua resposta enquanto o prazo estiver aberto.
-                        </p>
-                      )}
                     </div>
                   </div>
                 </div>
