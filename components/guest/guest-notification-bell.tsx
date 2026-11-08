@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell } from "lucide-react";
+import Link from "next/link";
+import { Bell, Check, ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatEventDate } from "@/lib/date-format";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ type GuestNotification = {
   _id: string;
   status: "pending" | "approved" | "rejected";
   updatedAt: string;
+  readAt?: string | null;
   event: {
     _id: string;
     eventName: string;
@@ -27,6 +29,7 @@ type GuestNotification = {
 
 type NotificationsResponse = {
   notifications: GuestNotification[];
+  unreadCount: number;
 };
 
 const statusLabels: Record<GuestNotification["status"], string> = {
@@ -38,7 +41,9 @@ const statusLabels: Record<GuestNotification["status"], string> = {
 export function GuestNotificationBell() {
   const router = useRouter();
   const [notifications, setNotifications] = useState<GuestNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
   const loadNotifications = useCallback(async () => {
     const response = await fetch("/api/guest/notifications", {
@@ -51,7 +56,11 @@ export function GuestNotificationBell() {
       router.replace("/guest/login?next=%2Fguest%2Fdashboard");
       return;
     }
-    if (!response.ok || !("notifications" in data)) {
+    if (
+      !response.ok ||
+      !("notifications" in data) ||
+      !("unreadCount" in data)
+    ) {
       throw new Error(
         !("notifications" in data) && data.message
           ? data.message
@@ -59,7 +68,70 @@ export function GuestNotificationBell() {
       );
     }
     setNotifications(data.notifications);
+    setUnreadCount(data.unreadCount);
+    return data;
   }, [router]);
+
+  async function openNotifications() {
+    setOpen(true);
+    try {
+      const data = await loadNotifications();
+      if (!data) return;
+      const unreadIds = data.notifications
+        .filter(
+          (notification) =>
+            notification.status !== "pending" && !notification.readAt,
+        )
+        .map((notification) => notification._id);
+      if (unreadIds.length === 0) return;
+      const response = await fetch("/api/guest/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: unreadIds }),
+      });
+      const patchData = (await response.json()) as { message?: string };
+      if (!response.ok) {
+        throw new Error(patchData.message ?? "Não foi possível marcar como lidas.");
+      }
+      const readAt = new Date().toISOString();
+      setNotifications((current) =>
+        current.map((notification) =>
+          unreadIds.includes(notification._id)
+            ? { ...notification, readAt }
+            : notification,
+        ),
+      );
+      setUnreadCount((count) => Math.max(0, count - unreadIds.length));
+    } catch (error) {
+      toast.error("Não foi possível atualizar as notificações", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    }
+  }
+
+  async function clearNotifications() {
+    setClearing(true);
+    try {
+      const response = await fetch("/api/guest/notifications", {
+        method: "DELETE",
+      });
+      const data = (await response.json()) as { message?: string };
+      if (!response.ok) {
+        throw new Error(data.message ?? "Não foi possível limpar as notificações.");
+      }
+      setNotifications([]);
+      setUnreadCount(0);
+      toast.success("Notificações limpas");
+    } catch (error) {
+      toast.error("Não foi possível limpar as notificações", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    } finally {
+      setClearing(false);
+    }
+  }
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => {
@@ -81,23 +153,19 @@ export function GuestNotificationBell() {
     };
   }, [loadNotifications]);
 
-  const reviewedCount = notifications.filter(
-    (notification) => notification.status !== "pending",
-  ).length;
-
   return (
     <>
       <Button
-        aria-label={`Notificações${reviewedCount ? `, ${reviewedCount} pedidos analisados` : ""}`}
+        aria-label={`Notificações${unreadCount ? `, ${unreadCount} não lidas` : ""}`}
         className="relative size-10"
-        onClick={() => setOpen(true)}
+        onClick={() => void openNotifications()}
         size="icon"
         variant="outline"
       >
         <Bell aria-hidden="true" className="size-5" />
-        {reviewedCount > 0 && (
+        {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-5 font-bold text-primary-foreground">
-            {reviewedCount > 99 ? "99+" : reviewedCount}
+            {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
       </Button>
@@ -117,6 +185,17 @@ export function GuestNotificationBell() {
             </DialogDescription>
           </DialogHeader>
 
+          <div className="mb-4 flex justify-end">
+            <Button
+              disabled={clearing || notifications.length === 0}
+              onClick={() => void clearNotifications()}
+              size="sm"
+              variant="outline"
+            >
+              <Trash2 aria-hidden="true" className="mr-2 size-4" />
+              {clearing ? "Limpando..." : "Limpar notificações"}
+            </Button>
+          </div>
           <div className="space-y-3">
             {notifications.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
@@ -125,7 +204,11 @@ export function GuestNotificationBell() {
             ) : (
               notifications.map((notification) => (
                 <article
-                  className="rounded-xl border border-border/70 p-4"
+                  className={`rounded-2xl border p-4 transition ${
+                    notification.readAt
+                      ? "border-border/70 bg-card"
+                      : "border-primary/25 bg-primary/[0.03]"
+                  }`}
                   key={notification._id}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -147,12 +230,26 @@ export function GuestNotificationBell() {
                       {statusLabels[notification.status]}
                     </span>
                   </div>
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    Pedido atualizado em{" "}
-                    {new Date(notification.updatedAt).toLocaleDateString(
-                      "pt-BR",
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
+                    <p className="text-xs text-muted-foreground">
+                      Atualizado em{" "}
+                      {new Date(notification.updatedAt).toLocaleString("pt-BR")}
+                    </p>
+                    <Link
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                      href={`/guest/events/${notification.event._id}`}
+                      onClick={() => setOpen(false)}
+                    >
+                      Ver evento
+                      <ExternalLink className="size-3.5" />
+                    </Link>
+                    {notification.readAt && (
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        <Check className="size-3.5" />
+                        Lida
+                      </span>
                     )}
-                  </p>
+                  </div>
                 </article>
               ))
             )}

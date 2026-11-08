@@ -74,6 +74,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     }
 
     application.status = result.data.decision;
+    application.adminReadAt = new Date();
     await application.save();
     return NextResponse.json({
       message:

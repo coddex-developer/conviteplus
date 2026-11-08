@@ -16,11 +16,26 @@ const ParticipationRequestSchema = new mongoose.Schema(
       default: "pending",
       required: true,
     },
+    adminReadAt: { type: Date, default: null },
+    guestReadAt: { type: Date, default: null },
+    adminDismissedAt: { type: Date, default: null },
+    guestDismissedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
 
 ParticipationRequestSchema.index({ eventId: 1, phone: 1 }, { unique: true });
+
+const cachedModel = mongoose.models.ParticipationRequestDB;
+if (
+  cachedModel &&
+  (!cachedModel.schema.path("adminReadAt") ||
+    !cachedModel.schema.path("guestReadAt") ||
+    !cachedModel.schema.path("adminDismissedAt") ||
+    !cachedModel.schema.path("guestDismissedAt"))
+) {
+  mongoose.deleteModel("ParticipationRequestDB");
+}
 
 const ParticipationRequestDB =
   mongoose.models.ParticipationRequestDB ||

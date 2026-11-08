@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { AdminCloudinarySettingsClient } from "@/components/dashboard/admin-cloudinary-settings-client";
 import {
   SettingsCategoryIcon,
   type SettingsCategory,
@@ -26,7 +27,6 @@ type SettingsData = {
 };
 
 type SettingsTab = SettingsCategory;
-type SettingsContentTab = Exclude<SettingsTab, "cloudinary">;
 
 const initialSettings: SettingsData = {
   profile: { displayName: "", contactEmail: "", contactPhone: "" },
@@ -93,8 +93,10 @@ export function AdminSettingsClient() {
   const [googleClientSecret, setGoogleClientSecret] = useState("");
 
   const requestedTab = searchParams.get("tab");
-  const activeTab: SettingsContentTab =
-    requestedTab === "notifications" || requestedTab === "oauth"
+  const activeTab: SettingsTab =
+    requestedTab === "notifications" ||
+    requestedTab === "oauth" ||
+    requestedTab === "cloudinary"
       ? requestedTab
       : "profile";
 
@@ -239,24 +241,16 @@ export function AdminSettingsClient() {
           >
             {tabs.map((tab) => (
               <button
-                aria-controls={
-                  tab.id === "cloudinary"
-                    ? undefined
-                    : `settings-panel-${tab.id}`
-                }
-                aria-selected={tab.id !== "cloudinary" && activeTab === tab.id}
+                aria-controls={`settings-panel-${tab.id}`}
+                aria-selected={activeTab === tab.id}
                 className={`flex min-w-max flex-1 items-center gap-3 rounded-xl px-3 py-3 text-left transition lg:w-full lg:flex-none ${
-                  tab.id !== "cloudinary" && activeTab === tab.id
+                  activeTab === tab.id
                     ? "bg-primary/10 text-primary"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
                 id={`settings-tab-${tab.id}`}
                 key={tab.id}
                 onClick={() => {
-                  if (tab.id === "cloudinary") {
-                    router.push("/dashboard/settings/cloudinary");
-                    return;
-                  }
                   router.replace(`/dashboard/settings?tab=${tab.id}`);
                 }}
                 role="tab"
@@ -350,17 +344,10 @@ export function AdminSettingsClient() {
                   </p>
                 </div>
               </div>
+            ) : activeTab === "cloudinary" ? (
+              <AdminCloudinarySettingsClient />
             ) : (
-              <form
-                className="space-y-7"
-                onSubmit={(event) =>
-                  void save(event, {
-                    googleOAuthEnabled,
-                    googleClientId,
-                    googleClientSecret,
-                  })
-                }
-              >
+              <div className="space-y-7">
                 <div>
                   <h2 className="font-heading text-xl font-semibold">Google OAuth 2.0</h2>
                   <p className="mt-1 text-sm leading-6 text-muted-foreground">
@@ -369,121 +356,157 @@ export function AdminSettingsClient() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-border/70 p-4 sm:p-5">
-                  <div>
-                    <h3 className="font-heading text-lg font-semibold">Autenticação Google</h3>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                      O Client Secret é criptografado no servidor e nunca é
-                      devolvido ao navegador.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                        settings.integrations.google.configured &&
-                        settings.integrations.google.enabled
-                          ? "bg-emerald-500/10 text-emerald-800"
-                          : "bg-amber-500/10 text-amber-800"
-                      }`}
-                    >
-                      {settings.integrations.google.configured
-                        ? settings.integrations.google.enabled
-                          ? "Ativo — teste de login pendente"
-                          : "Credenciais salvas — OAuth desativado"
-                        : "Credenciais pendentes"}
-                    </span>
-                    {settings.integrations.google.managedInDashboard ? (
+                {settings.integrations.google.configured ? (
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4 sm:p-5">
+                    <div className="flex items-center gap-3">
+                      <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700">
+                        <SettingsCategoryIcon category="oauth" />
+                      </span>
+                      <div>
+                        <p className="font-semibold">OAuth configurado</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          As credenciais do Google estão disponíveis para este sistema.
+                        </p>
+                      </div>
+                    </div>
+                    {settings.integrations.google.managedInDashboard && (
                       <Button
                         disabled={saving}
                         onClick={() =>
                           void persist(
-                            { clearGoogleClientSecret: true },
+                            {
+                              clearGoogleClientSecret: true,
+                              googleOAuthEnabled: false,
+                            },
                             "Credenciais Google excluídas",
+                            "O formulário de configuração está disponível novamente.",
                           )
                         }
                         type="button"
                         variant="destructive"
                       >
-                        Excluir credenciais
+                        Excluir OAuth
                       </Button>
-                    ) : null}
+                    )}
                   </div>
-                </div>
-                <p className="text-sm leading-6 text-muted-foreground">
-                  Salvar confirma apenas que os dados foram armazenados. A
-                  conexão com o Google só pode ser confirmada ao concluir um
-                  login de teste na área do convidado.
-                </p>
+                ) : (
+                  <form
+                    className="space-y-5 rounded-2xl border border-border/70 p-4 sm:p-5"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void persist(
+                        {
+                          googleClientId,
+                          googleClientSecret,
+                          googleOAuthEnabled: false,
+                        },
+                        "Credenciais Google salvas",
+                        "Agora você pode ativar o acesso com Google separadamente.",
+                      );
+                    }}
+                  >
+                    <div>
+                      <h3 className="font-heading text-lg font-semibold">
+                        Adicionar credenciais
+                      </h3>
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                        O Client Secret é criptografado e nunca é devolvido ao navegador.
+                      </p>
+                    </div>
+                    <Field
+                      label="OAuth Client ID"
+                      name="googleClientId"
+                      onChange={setGoogleClientId}
+                      placeholder="...apps.googleusercontent.com"
+                      required
+                      value={googleClientId}
+                    />
+                    <Field
+                      label="OAuth Client Secret"
+                      name="googleClientSecret"
+                      onChange={setGoogleClientSecret}
+                      placeholder="Informe o Client Secret do Google Cloud"
+                      required
+                      type="password"
+                      value={googleClientSecret}
+                    />
+                    <div className="flex justify-end border-t border-border/70 pt-4">
+                      <Button disabled={saving} type="submit">
+                        {saving ? "Salvando..." : "Salvar credenciais"}
+                      </Button>
+                    </div>
+                  </form>
+                )}
 
-                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4">
-                  <input
-                    checked={googleOAuthEnabled}
-                    className="mt-1 size-4 accent-primary"
-                    onChange={(event) => setGoogleOAuthEnabled(event.target.checked)}
-                    type="checkbox"
-                  />
-                  <span>
-                    <span className="block text-sm font-semibold">
-                      Ativar cadastro e acesso com Google
-                    </span>
-                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                      O botão de Google e o aviso para vincular uma conta só
-                      aparecem quando esta opção está ativa e configurada.
-                      Desativada, o convidado entra somente com telefone, sem
-                      verificação de titularidade do número.
-                    </span>
-                  </span>
-                </label>
-
-                <div className="grid gap-5">
-                  <Field
-                    label="OAuth Client ID"
-                    name="googleClientId"
-                    onChange={setGoogleClientId}
-                    placeholder="...apps.googleusercontent.com"
-                    required={
-                      googleOAuthEnabled &&
-                      !settings.integrations.google.configured
-                    }
-                    value={googleClientId}
-                  />
-                  <Field
-                    label="OAuth Client Secret"
-                    name="googleClientSecret"
-                    onChange={setGoogleClientSecret}
-                    placeholder={
+                <form
+                  className="space-y-5"
+                  onSubmit={(event) =>
+                    void save(event, { googleOAuthEnabled })
+                  }
+                >
+                  <label
+                    className={`flex items-start gap-3 rounded-2xl border border-border/70 p-4 ${
                       settings.integrations.google.configured
-                        ? "Já configurado — informe apenas para substituir"
-                        : "Informe o Client Secret do Google Cloud"
-                    }
-                    type="password"
-                    required={
-                      googleOAuthEnabled &&
-                      !settings.integrations.google.configured
-                    }
-                    value={googleClientSecret}
-                  />
-                </div>
+                        ? "cursor-pointer bg-muted/30"
+                        : "cursor-not-allowed bg-muted/20 opacity-70"
+                    }`}
+                  >
+                    <input
+                      checked={googleOAuthEnabled}
+                      className="mt-1 size-4 accent-primary"
+                      disabled={!settings.integrations.google.configured || saving}
+                      onChange={(event) =>
+                        setGoogleOAuthEnabled(event.target.checked)
+                      }
+                      type="checkbox"
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold">
+                        Ativar cadastro e acesso com Google
+                      </span>
+                      <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                        O botão de Google e o aviso para vincular uma conta só
+                        aparecem quando esta opção está ativa e configurada.
+                        Desativada, o convidado entra somente com telefone, sem
+                        verificação de titularidade do número.
+                      </span>
+                    </span>
+                  </label>
 
-                <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
-                  <p className="text-sm font-semibold">URI de redirecionamento autorizado</p>
-                  <code className="mt-2 block overflow-x-auto text-xs text-muted-foreground">
-                    {typeof window === "undefined"
-                      ? "/api/guest/auth/google/callback"
-                      : `${window.location.origin}/api/guest/auth/google/callback`}
-                  </code>
-                  <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                    Cadastre essa URL no OAuth Client do Google Cloud e defina
-                    PUBLIC_APP_URL no servidor com o mesmo domínio.
-                  </p>
-                </div>
+                  {!settings.integrations.google.configured && (
+                    <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm text-amber-900">
+                      Adicione as credenciais OAuth antes de ativar esta opção.
+                    </p>
+                  )}
 
-                <div className="flex justify-end border-t border-border/70 pt-5">
-                  <Button disabled={saving} size="lg" type="submit">
-                    {saving ? "Salvando..." : "Salvar integração Google"}
-                  </Button>
-                </div>
-              </form>
+                  <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
+                    <p className="text-sm font-semibold">URI de redirecionamento autorizado</p>
+                    <code className="mt-2 block overflow-x-auto text-xs text-muted-foreground">
+                      {typeof window === "undefined"
+                        ? "/api/guest/auth/google/callback"
+                        : `${window.location.origin}/api/guest/auth/google/callback`}
+                    </code>
+                    <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                      Cadastre essa URL no OAuth Client do Google Cloud e defina
+                      PUBLIC_APP_URL no servidor com o mesmo domínio.
+                    </p>
+                  </div>
+
+                  <div className="flex justify-end border-t border-border/70 pt-5">
+                    <Button
+                      disabled={
+                        saving ||
+                        !settings.integrations.google.configured ||
+                        googleOAuthEnabled === settings.integrations.google.enabled
+                      }
+                      size="lg"
+                      type="submit"
+                    >
+                      {saving ? "Salvando..." : "Salvar acesso com Google"}
+                    </Button>
+                  </div>
+                </form>
+              </div>
             )}
           </section>
         </div>

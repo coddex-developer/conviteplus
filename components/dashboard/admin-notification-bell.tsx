@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +22,7 @@ type AdminNotification = {
   phone: string;
   status: "pending" | "approved" | "rejected";
   createdAt: string;
+  readAt?: string | null;
   event: {
     _id: string;
     eventName: string;
@@ -31,6 +34,7 @@ type NotificationsResponse = {
   notifications: AdminNotification[];
   changes: RSVPChangeNotification[];
   changesUnread: number;
+  requestsUnread: number;
   pending: number;
   pagination: {
     page: number;
@@ -67,11 +71,12 @@ export function AdminNotificationBell() {
   const [notifications, setNotifications] = useState<AdminNotification[]>([]);
   const [changes, setChanges] = useState<RSVPChangeNotification[]>([]);
   const [changesUnread, setChangesUnread] = useState(0);
-  const [pending, setPending] = useState(0);
+  const [requestsUnread, setRequestsUnread] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [open, setOpen] = useState(false);
   const [processingId, setProcessingId] = useState("");
+  const [clearing, setClearing] = useState(false);
 
   const loadNotifications = useCallback(async (requestedPage: number) => {
     const response = await fetch(
@@ -99,53 +104,110 @@ export function AdminNotificationBell() {
     setNotifications(data.notifications);
     setChanges(data.changes);
     setChangesUnread(data.changesUnread);
-    setPending(data.pending);
+    setRequestsUnread(data.requestsUnread);
     setPage(data.pagination.page);
     setTotalPages(data.pagination.totalPages);
+    return data;
   }, [router]);
 
-  async function openNotifications() {
-    setOpen(true);
-    const unreadIds = changes
+  const markRead = useCallback(async (
+    requestsToRead: AdminNotification[],
+    changesToRead: RSVPChangeNotification[],
+  ) => {
+    const requestIds = requestsToRead
+      .filter((item) => !item.readAt)
+      .map((item) => item._id);
+    const changeIds = changesToRead
       .filter((change) => !change.readAt)
       .map((change) => change._id);
-    if (unreadIds.length === 0) return;
+    if (requestIds.length === 0 && changeIds.length === 0) return;
     try {
       const response = await fetch("/api/dashboard/notifications", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: unreadIds }),
+        body: JSON.stringify({ requestIds, changeIds }),
       });
       const data = (await response.json()) as { message?: string };
       if (!response.ok) {
         throw new Error(data.message ?? "Não foi possível marcar as notificações.");
       }
+      const readAt = new Date().toISOString();
+      setNotifications((current) =>
+        current.map((item) =>
+          requestIds.includes(item._id) ? { ...item, readAt } : item,
+        ),
+      );
       setChanges((current) =>
         current.map((change) =>
-          unreadIds.includes(change._id)
-            ? { ...change, readAt: new Date().toISOString() }
+          changeIds.includes(change._id)
+            ? { ...change, readAt }
             : change,
         ),
       );
-      setChangesUnread((count) => Math.max(0, count - unreadIds.length));
+      setRequestsUnread((count) => Math.max(0, count - requestIds.length));
+      setChangesUnread((count) => Math.max(0, count - changeIds.length));
     } catch (error) {
       toast.error("Não foi possível atualizar as notificações", {
         description:
           error instanceof Error ? error.message : "Tente novamente.",
       });
     }
+  }, []);
+
+  async function openNotifications() {
+    setOpen(true);
+    try {
+      const data = await loadNotifications(page);
+      if (data) await markRead(data.notifications, data.changes);
+    } catch (error) {
+      toast.error("Não foi possível carregar as notificações", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    }
+  }
+
+  async function clearNotifications() {
+    setClearing(true);
+    try {
+      const response = await fetch("/api/dashboard/notifications", {
+        method: "DELETE",
+      });
+      const data = (await response.json()) as { message?: string };
+      if (!response.ok) {
+        throw new Error(data.message ?? "Não foi possível limpar as notificações.");
+      }
+      setNotifications([]);
+      setChanges([]);
+      setRequestsUnread(0);
+      setChangesUnread(0);
+      toast.success("Notificações limpas", {
+        description: "O histórico completo continua disponível no painel.",
+      });
+    } catch (error) {
+      toast.error("Não foi possível limpar as notificações", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    } finally {
+      setClearing(false);
+    }
   }
 
   useEffect(() => {
     const update = () => {
-      void loadNotifications(page).catch((error: unknown) => {
-        console.error("Falha ao atualizar notificações do admin:", error);
-      });
+      void loadNotifications(page)
+        .then((data) => {
+          if (open && data) return markRead(data.notifications, data.changes);
+        })
+        .catch((error: unknown) => {
+          console.error("Falha ao atualizar notificações do admin:", error);
+        });
     };
     update();
     const interval = window.setInterval(update, 15_000);
     return () => window.clearInterval(interval);
-  }, [loadNotifications, page]);
+  }, [loadNotifications, markRead, open, page]);
 
   async function decide(notification: AdminNotification, decision: "approved" | "rejected") {
     setProcessingId(notification._id);
@@ -177,7 +239,7 @@ export function AdminNotificationBell() {
   return (
     <>
       <Button
-        aria-label={`Notificações${pending + changesUnread ? `, ${pending + changesUnread} não lidas` : ""}`}
+        aria-label={`Notificações${requestsUnread + changesUnread ? `, ${requestsUnread + changesUnread} não lidas` : ""}`}
         className="relative size-10"
         onClick={() => void openNotifications()}
         size="icon"
@@ -192,9 +254,11 @@ export function AdminNotificationBell() {
             strokeWidth="1.7"
           />
         </svg>
-        {pending + changesUnread > 0 && (
+        {requestsUnread + changesUnread > 0 && (
           <span className="absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-5 font-bold text-primary-foreground">
-            {pending + changesUnread > 99 ? "99+" : pending + changesUnread}
+            {requestsUnread + changesUnread > 99
+              ? "99+"
+              : requestsUnread + changesUnread}
           </span>
         )}
       </Button>
@@ -213,6 +277,25 @@ export function AdminNotificationBell() {
             </DialogDescription>
           </DialogHeader>
 
+          <div className="flex flex-wrap justify-between gap-2">
+            <Link
+              className="inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-semibold text-primary transition hover:bg-primary/5"
+              href="/dashboard/notifications"
+              onClick={() => setOpen(false)}
+            >
+              Ver histórico completo
+            </Link>
+            <Button
+              disabled={clearing || (notifications.length === 0 && changes.length === 0)}
+              onClick={() => void clearNotifications()}
+              size="sm"
+              variant="outline"
+            >
+              <Trash2 aria-hidden="true" className="mr-2 size-4" />
+              {clearing ? "Limpando..." : "Limpar notificações"}
+            </Button>
+          </div>
+
           <div className="space-y-3">
             {notifications.length === 0 && changes.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
@@ -223,12 +306,22 @@ export function AdminNotificationBell() {
                 <h3 className="text-sm font-semibold">Pedidos de participação</h3>
                 {notifications.map((notification) => (
                   <article
-                    className="rounded-xl border border-border/70 p-4"
+                    className={`rounded-xl border p-4 ${
+                      notification.readAt
+                        ? "border-border/70"
+                        : "border-primary/30 bg-primary/[0.03]"
+                    }`}
                     key={`request-${notification._id}`}
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0">
-                        <p className="font-semibold">{notification.guestName}</p>
+                        <Link
+                          className="font-semibold hover:text-primary hover:underline"
+                          href={`/dashboard/notifications/request/${notification._id}`}
+                          onClick={() => setOpen(false)}
+                        >
+                          {notification.guestName}
+                        </Link>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {notification.phone}
                         </p>
@@ -298,7 +391,13 @@ export function AdminNotificationBell() {
                   >
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
                       <div>
-                        <p className="font-semibold">{change.guestName}</p>
+                        <Link
+                          className="font-semibold hover:text-primary hover:underline"
+                          href={`/dashboard/notifications/change/${change._id}`}
+                          onClick={() => setOpen(false)}
+                        >
+                          {change.guestName}
+                        </Link>
                         <p className="text-xs text-muted-foreground">{change.phone}</p>
                         <p className="mt-2 text-sm">{change.event.eventName}</p>
                         <p className="mt-0.5 text-xs text-muted-foreground">

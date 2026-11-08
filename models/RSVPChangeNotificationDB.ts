@@ -23,9 +23,15 @@ const RSVPChangeNotificationSchema = new mongoose.Schema(
       },
     ],
     readAt: { type: Date, default: null },
+    dismissedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
+
+const cachedModel = mongoose.models.RSVPChangeNotificationDB;
+if (cachedModel && !cachedModel.schema.path("dismissedAt")) {
+  mongoose.deleteModel("RSVPChangeNotificationDB");
+}
 
 RSVPChangeNotificationSchema.index({ createdAt: -1 });
 

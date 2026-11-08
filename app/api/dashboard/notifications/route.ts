@@ -18,10 +18,11 @@ export async function GET(request: NextRequest) {
         ? requestedPage
         : 1;
     const pageSize = 10;
-    const [total, pending, applications, changes, changesUnread] = await Promise.all([
-      ParticipationRequestDB.countDocuments(),
+    const [total, pending, applications, changes, changesUnread, requestsUnread] = await Promise.all([
+      ParticipationRequestDB.countDocuments({ adminDismissedAt: null }),
       ParticipationRequestDB.countDocuments({ status: "pending" }),
       ParticipationRequestDB.aggregate([
+        { $match: { adminDismissedAt: null } },
         {
           $addFields: {
             statusOrder: { $cond: [{ $eq: ["$status", "pending"] }, 0, 1] },
@@ -32,10 +33,18 @@ export async function GET(request: NextRequest) {
         { $limit: pageSize },
       ]),
       RSVPChangeNotificationDB.find()
+        .where({ dismissedAt: null })
         .sort({ createdAt: -1 })
         .limit(pageSize)
         .lean(),
-      RSVPChangeNotificationDB.countDocuments({ readAt: null }),
+      RSVPChangeNotificationDB.countDocuments({
+        readAt: null,
+        dismissedAt: null,
+      }),
+      ParticipationRequestDB.countDocuments({
+        adminReadAt: null,
+        adminDismissedAt: null,
+      }),
     ]);
     const eventIds = [
       ...new Set([
@@ -59,6 +68,7 @@ export async function GET(request: NextRequest) {
             phone: application.phone,
             status: application.status,
             createdAt: application.createdAt,
+            readAt: application.adminReadAt ?? null,
             event: {
               _id: String(event._id),
               eventName: event.eventName,
@@ -87,6 +97,7 @@ export async function GET(request: NextRequest) {
         ];
       }),
       changesUnread,
+      requestsUnread,
       pagination: {
         page,
         pageSize,
@@ -106,9 +117,19 @@ export async function GET(request: NextRequest) {
 
 const MarkChangesReadSchema = z
   .object({
-    ids: z.array(z.string().regex(/^[a-f\d]{24}$/i)).min(1).max(50),
+    requestIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).max(100).optional(),
+    changeIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).max(100).optional(),
+    ids: z.array(z.string().regex(/^[a-f\d]{24}$/i)).max(100).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) =>
+      (value.requestIds?.length ?? 0) +
+        (value.changeIds?.length ?? 0) +
+        (value.ids?.length ?? 0) >
+      0,
+    { message: "Informe ao menos uma notificação" },
+  );
 
 export async function PATCH(request: NextRequest) {
   const authorizationError = adminAuthorizationError(request);
@@ -130,15 +151,64 @@ export async function PATCH(request: NextRequest) {
 
   try {
     await dbConnect();
-    await RSVPChangeNotificationDB.updateMany(
-      { _id: { $in: result.data.ids }, readAt: null },
-      { $set: { readAt: new Date() } },
-    );
-    return NextResponse.json({ markedRead: result.data.ids.length });
+    const now = new Date();
+    const changeIds = [
+      ...(result.data.changeIds ?? []),
+      ...(result.data.ids ?? []),
+    ];
+    const [requests, changes] = await Promise.all([
+      result.data.requestIds?.length
+        ? ParticipationRequestDB.updateMany(
+            {
+              _id: { $in: result.data.requestIds },
+              adminReadAt: null,
+            },
+            { $set: { adminReadAt: now } },
+          )
+        : Promise.resolve({ modifiedCount: 0 }),
+      changeIds.length
+        ? RSVPChangeNotificationDB.updateMany(
+            { _id: { $in: changeIds }, readAt: null },
+            { $set: { readAt: now } },
+          )
+        : Promise.resolve({ modifiedCount: 0 }),
+    ]);
+    return NextResponse.json({
+      markedRead: requests.modifiedCount + changes.modifiedCount,
+    });
   } catch (error) {
     console.error("Erro ao marcar notificações como lidas:", error);
     return NextResponse.json(
       { message: "Não foi possível atualizar as notificações" },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const authorizationError = adminAuthorizationError(request);
+  if (authorizationError) return authorizationError;
+
+  try {
+    await dbConnect();
+    const dismissedAt = new Date();
+    const [requests, changes] = await Promise.all([
+      ParticipationRequestDB.updateMany(
+        { adminDismissedAt: null },
+        { $set: { adminDismissedAt: dismissedAt } },
+      ),
+      RSVPChangeNotificationDB.updateMany(
+        { dismissedAt: null },
+        { $set: { dismissedAt } },
+      ),
+    ]);
+    return NextResponse.json({
+      cleared: requests.modifiedCount + changes.modifiedCount,
+    });
+  } catch (error) {
+    console.error("Erro ao limpar notificações administrativas:", error);
+    return NextResponse.json(
+      { message: "Não foi possível limpar as notificações" },
       { status: 500 },
     );
   }
