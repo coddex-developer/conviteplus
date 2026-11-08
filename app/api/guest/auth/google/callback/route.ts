@@ -22,7 +22,21 @@ type GoogleTokenInfo = {
   email?: string;
   email_verified?: string | boolean;
   name?: string;
+  picture?: string;
 };
+
+function googleProfilePicture(value: string | undefined) {
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" &&
+      url.hostname.endsWith(".googleusercontent.com")
+      ? url.toString()
+      : "";
+  } catch {
+    return "";
+  }
+}
 
 function stateMatches(expected: string | undefined, actual: string | null) {
   if (!expected || !actual) return false;
@@ -143,6 +157,7 @@ export async function GET(request: NextRequest) {
     );
     if (!infoResponse.ok) return fail(request, "identity", mode);
     const identity = (await infoResponse.json()) as GoogleTokenInfo;
+    const profilePicture = googleProfilePicture(identity.picture);
     const email = z.email().safeParse(identity.email?.trim().toLowerCase());
     if (
       identity.aud !== settings.clientId ||
@@ -190,7 +205,10 @@ export async function GET(request: NextRequest) {
       account.googleSub = identity.sub;
       account.email = email.data;
       account.emailVerified = true;
-      if (!account.name && identity.name) account.name = identity.name.slice(0, 100);
+      if ((!account.name || account.name === "Convidado") && identity.name) {
+        account.name = identity.name.trim().slice(0, 100);
+      }
+      if (profilePicture) account.googlePicture = profilePicture;
       await account.save();
     } else if (!account) {
       const emailAccount = await GuestAccountDB.findOne({
@@ -202,6 +220,13 @@ export async function GET(request: NextRequest) {
           return fail(request, "email_in_use", mode);
         }
         emailAccount.googleSub = identity.sub;
+        if (
+          (!emailAccount.name || emailAccount.name === "Convidado") &&
+          identity.name
+        ) {
+          emailAccount.name = identity.name.trim().slice(0, 100);
+        }
+        if (profilePicture) emailAccount.googlePicture = profilePicture;
         await emailAccount.save();
         account = emailAccount;
       } else {
@@ -210,11 +235,21 @@ export async function GET(request: NextRequest) {
           email: email.data,
           emailVerified: true,
           googleSub: identity.sub,
+          googlePicture: profilePicture,
         });
       }
     }
 
     if (!account) return fail(request, "account", mode);
+    if (mode !== "link") {
+      if ((!account.name || account.name === "Convidado") && identity.name) {
+        account.name = identity.name.trim().slice(0, 100);
+      }
+      if (profilePicture && account.googlePicture !== profilePicture) {
+        account.googlePicture = profilePicture;
+      }
+      await account.save();
+    }
     const destination =
       mode === "link"
         ? "/guest/dashboard?google=linked"

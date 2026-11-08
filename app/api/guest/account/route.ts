@@ -67,7 +67,7 @@ export async function PATCH(request: NextRequest) {
     const accountQuery = identity.accountId
       ? GuestAccountDB.findById(identity.accountId)
       : GuestAccountDB.findOne({ phone: identity.phone });
-    const currentAccount = await accountQuery.select("name phone email +googleSub");
+    const currentAccount = await accountQuery.select("name phone email googlePicture +googleSub");
     if (!currentAccount) {
       return NextResponse.json(
         { message: "Conta de convidado não encontrada" },
@@ -94,6 +94,7 @@ export async function PATCH(request: NextRequest) {
         name: currentAccount.name,
         phone: currentAccount.phone ?? null,
         email: currentAccount.email ?? null,
+        googlePicture: currentAccount.googlePicture ?? null,
         googleLinked: Boolean(currentAccount.googleSub),
       };
       const response = NextResponse.json({ account });
@@ -118,6 +119,7 @@ export async function PATCH(request: NextRequest) {
           name: string;
           phone: string | null;
           email: string | null;
+          googlePicture: string | null;
           googleLinked: boolean;
           accountId: string;
         }
@@ -232,13 +234,14 @@ export async function PATCH(request: NextRequest) {
           { _id: account._id },
           { $set: { name: result.data.name, phone: nextPhone } },
           { new: true, runValidators: true, session },
-        ).select("name phone email +googleSub");
+        ).select("name phone email googlePicture +googleSub");
         if (!updated) throw new AccountNotFoundError();
 
         updatedAccount = {
           name: updated.name,
           phone: updated.phone,
           email: updated.email ?? null,
+          googlePicture: updated.googlePicture ?? null,
           googleLinked: Boolean(updated.googleSub),
           accountId: String(updated._id),
         };

@@ -17,6 +17,12 @@ type Props = {
   onLogout?: () => void;
 };
 
+type GuestSession = {
+  name: string;
+  email: string | null;
+  googlePicture: string | null;
+};
+
 export function PublicNavbar({
   className = "",
   tagline,
@@ -25,6 +31,7 @@ export function PublicNavbar({
   const [sessionState, setSessionState] = useState<
     "checking" | "signed-in" | "signed-out"
   >("checking");
+  const [guest, setGuest] = useState<GuestSession | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -35,8 +42,10 @@ export function PublicNavbar({
         cache: "no-store",
         signal: controller.signal,
       })
-        .then((response) => {
+        .then(async (response) => {
           if (response.ok) {
+            const account = (await response.json()) as GuestSession;
+            setGuest(account);
             setSessionState("signed-in");
             return;
           }
@@ -120,8 +129,21 @@ export function PublicNavbar({
               onClick={() => setMenuOpen((open) => !open)}
               type="button"
             >
-              <UserRound className="size-[18px]" />
-              <span className="hidden sm:inline">Minha conta</span>
+              {guest?.googlePicture ? (
+                <span
+                  aria-label={`Foto do perfil de ${guest.name || "convidado"}`}
+                  className="size-7 rounded-full border border-primary/20 bg-cover bg-center"
+                  role="img"
+                  style={{
+                    backgroundImage: `url(${JSON.stringify(guest.googlePicture)})`,
+                  }}
+                />
+              ) : (
+                <UserRound className="size-[18px]" />
+              )}
+              <span className="hidden max-w-32 truncate sm:inline">
+                {guest?.name || "Minha conta"}
+              </span>
               <ChevronDown
                 className={`size-4 transition-transform ${
                   menuOpen ? "rotate-180" : ""

@@ -23,8 +23,8 @@ export async function GET(request: NextRequest) {
     await dbConnect();
     const [account, responses, requests, googleSettings] = await Promise.all([
       identity.accountId
-        ? GuestAccountDB.findById(identity.accountId).select("name phone email +googleSub")
-        : GuestAccountDB.findOne({ phone }).select("name phone email +googleSub"),
+        ? GuestAccountDB.findById(identity.accountId).select("name phone email googlePicture +googleSub")
+        : GuestAccountDB.findOne({ phone }).select("name phone email googlePicture +googleSub"),
       phone ? RSVPDB.find({ phone }).sort({ createdAt: -1 }).lean() : [],
       phone
         ? ParticipationRequestDB.find({ phone })
@@ -54,6 +54,7 @@ export async function GET(request: NextRequest) {
         name: account.name,
         phone: account.phone ?? null,
         email: account.email ?? null,
+        googlePicture: account.googlePicture ?? null,
         googleLinked: Boolean(account.googleSub),
       },
       googleOAuthEnabled: googleSettings.enabled,

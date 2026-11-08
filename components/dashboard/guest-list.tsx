@@ -259,6 +259,9 @@ export function GuestList({
   const whatsappUrl = selectedGuest?.phone
     ? `https://wa.me/55${normalizePhone(selectedGuest.phone)}`
     : null;
+  const emailUrl = selectedGuest?.email
+    ? `mailto:${selectedGuest.email}`
+    : null;
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border/70 bg-card">
@@ -323,9 +326,20 @@ export function GuestList({
               key={guest._id}
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 font-heading text-sm font-semibold text-primary">
-                  {guest.name.trim().charAt(0).toLocaleUpperCase("pt-BR")}
-                </span>
+                {guest.googlePicture ? (
+                  <span
+                    aria-label={`Foto do perfil de ${guest.googleName || guest.name}`}
+                    className="size-10 shrink-0 rounded-full border border-border bg-cover bg-center"
+                    role="img"
+                    style={{
+                      backgroundImage: `url(${JSON.stringify(guest.googlePicture)})`,
+                    }}
+                  />
+                ) : (
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 font-heading text-sm font-semibold text-primary">
+                    {guest.name.trim().charAt(0).toLocaleUpperCase("pt-BR")}
+                  </span>
+                )}
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{guest.name}</p>
                   {guest.phone ? (
@@ -403,6 +417,37 @@ export function GuestList({
           </DialogHeader>
 
           {selectedGuest && modalMode === "actions" && (
+            <>
+            <section className="flex items-center gap-4 rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/10 via-primary/5 to-background p-4">
+              {selectedGuest.googlePicture ? (
+                <span
+                  aria-label={`Foto do perfil de ${selectedGuest.googleName || selectedGuest.name}`}
+                  className="size-16 shrink-0 rounded-full border-2 border-background bg-cover bg-center shadow-md"
+                  role="img"
+                  style={{
+                    backgroundImage: `url(${JSON.stringify(selectedGuest.googlePicture)})`,
+                  }}
+                />
+              ) : (
+                <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-primary/10 font-heading text-xl font-semibold text-primary">
+                  {selectedGuest.name.trim().charAt(0).toLocaleUpperCase("pt-BR")}
+                </span>
+              )}
+              <div className="min-w-0">
+                <p className="truncate font-heading text-lg font-semibold">
+                  {selectedGuest.googleName || selectedGuest.name}
+                </p>
+                {selectedGuest.email ? (
+                  <p className="mt-1 truncate text-sm text-muted-foreground">
+                    {selectedGuest.email}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Perfil do convidado
+                  </p>
+                )}
+              </div>
+            </section>
             <div className="grid gap-2">
               <button
                 className="flex min-h-16 w-full items-center gap-4 rounded-xl border border-border/70 p-3 text-left transition hover:border-primary/30 hover:bg-muted/60"
@@ -430,7 +475,7 @@ export function GuestList({
                 <span>
                   <span className="block text-sm font-semibold">Entrar em contato</span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">
-                    Abrir conversa pelo WhatsApp
+                    Abrir WhatsApp ou enviar e-mail
                   </span>
                 </span>
               </button>
@@ -458,6 +503,7 @@ export function GuestList({
                 </span>
               </button>
             </div>
+            </>
           )}
 
           {selectedGuest && modalMode === "edit" && (
@@ -479,26 +525,42 @@ export function GuestList({
                 <p className="mt-1 text-sm text-muted-foreground">
                   {selectedGuest.phone || "Este registro antigo não possui telefone."}
                 </p>
+                {selectedGuest.email && (
+                  <p className="mt-1 break-all text-sm text-muted-foreground">
+                    {selectedGuest.email}
+                  </p>
+                )}
               </div>
-              <DialogFooter>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
                 <Button onClick={() => setModalMode("actions")} variant="outline">
                   Voltar
                 </Button>
-                {whatsappUrl && (
-                  <Button
-                    render={
-                      <a
-                        href={whatsappUrl}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                      />
-                    }
-                    onClick={() => setSelectedGuest(null)}
-                  >
-                    Abrir WhatsApp
-                  </Button>
-                )}
-              </DialogFooter>
+                <div className="flex flex-col gap-2">
+                  {whatsappUrl && (
+                    <Button
+                      render={
+                        <a
+                          href={whatsappUrl}
+                          rel="noopener noreferrer"
+                          target="_blank"
+                        />
+                      }
+                      onClick={() => setSelectedGuest(null)}
+                    >
+                      Abrir WhatsApp
+                    </Button>
+                  )}
+                  {emailUrl && (
+                    <Button
+                      render={<a href={emailUrl} />}
+                      onClick={() => setSelectedGuest(null)}
+                      variant="outline"
+                    >
+                      Enviar e-mail
+                    </Button>
+                  )}
+                </div>
+              </div>
             </>
           )}
 

@@ -31,6 +31,11 @@ const GuestAccountSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    googlePicture: {
+      type: String,
+      trim: true,
+      default: "",
+    },
   },
   { timestamps: true, autoIndex: false },
 );

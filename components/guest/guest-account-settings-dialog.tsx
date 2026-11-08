@@ -34,6 +34,7 @@ export type GuestAccount = {
   name: string;
   phone: string | null;
   email: string | null;
+  googlePicture: string | null;
   googleLinked: boolean;
 };
 

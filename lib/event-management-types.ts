@@ -58,6 +58,9 @@ export type ManagedGuest = {
   _id: string;
   name: string;
   phone: string;
+  email?: string | null;
+  googlePicture?: string | null;
+  googleName?: string | null;
   status: GuestStatus;
   companionCount: number;
   createdAt?: string;

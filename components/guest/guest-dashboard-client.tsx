@@ -306,9 +306,21 @@ export function GuestDashboardClient() {
           <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
             Área do convidado
           </p>
-          <h1 className="mt-2 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-            Olá{data.account.name ? `, ${data.account.name}` : ""}!
-          </h1>
+          <div className="mt-2 flex items-center gap-4">
+            {data.account.googlePicture ? (
+              <span
+                aria-label={`Foto do perfil de ${data.account.name || "convidado"}`}
+                className="size-14 shrink-0 rounded-full border-2 border-background bg-cover bg-center shadow-md"
+                role="img"
+                style={{
+                  backgroundImage: `url(${JSON.stringify(data.account.googlePicture)})`,
+                }}
+              />
+            ) : null}
+            <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
+              Olá{data.account.name ? `, ${data.account.name}` : ""}!
+            </h1>
+          </div>
           <p className="mt-2 text-sm text-muted-foreground">
             Gerencie suas presenças e pedidos de participação.
           </p>

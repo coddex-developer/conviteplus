@@ -1,6 +1,7 @@
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
+import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
@@ -134,23 +135,38 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
             .limit(rsvpLimit)
             .lean()
         : [];
-    const guestList = rsvpPage.map((guest) => ({
-      _id: String(guest._id),
-      name: guest.name,
-      phone: guest.phone,
-      status: guest.status as GuestStatus,
-      companionCount: guest.companionCount,
-      createdAt: guest.createdAt,
-      updatedAt: guest.updatedAt,
-    }));
+    const accountPhones = [...new Set(rsvpPage.map((guest) => guest.phone))];
+    const guestAccounts = accountPhones.length
+      ? await GuestAccountDB.find({ phone: { $in: accountPhones } })
+          .select("phone name email googlePicture")
+          .lean()
+      : [];
+    const accountByPhone = new Map(
+      guestAccounts.map((account) => [account.phone, account]),
+    );
+    const guestList = rsvpPage.map((guest) => {
+      const account = accountByPhone.get(guest.phone);
+      return {
+        _id: String(guest._id),
+        name: account?.name || guest.name,
+        phone: guest.phone,
+        email: account?.email ?? null,
+        googlePicture: account?.googlePicture ?? null,
+        googleName: account?.name ?? null,
+        status: guest.status as GuestStatus,
+        companionCount: guest.companionCount,
+        createdAt: guest.createdAt,
+        updatedAt: guest.updatedAt,
+      };
+    });
     const legacyGuestList = legacyPage.map(
       ({ name, index }: { name: string; index: number }) => ({
-      _id: `legacy-${index}`,
-      name,
-      phone: "",
-      status: "confirmed" as const,
-      companionCount: 0,
-      legacy: true,
+        _id: `legacy-${index}`,
+        name,
+        phone: "",
+        status: "confirmed" as const,
+        companionCount: 0,
+        legacy: true,
       }),
     );
     const rsvpStats = counts[0];

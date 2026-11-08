@@ -92,7 +92,7 @@ function InvitationContent() {
         });
         if (response.status === 401) return;
         const account = (await response.json()) as
-          | { name: string; phone: string }
+          | { name: string; phone: string | null }
           | { message?: string };
         if (!response.ok || !("phone" in account)) {
           throw new Error(
@@ -103,7 +103,7 @@ function InvitationContent() {
         }
         if (active) {
           setName(account.name || "Convidado");
-          setPhone(account.phone);
+          setPhone(account.phone ?? "");
           setLoggedIn(true);
         }
       } catch (sessionError) {
@@ -174,6 +174,22 @@ function InvitationContent() {
     setSaving(true);
 
     try {
+      if (loggedIn && !phone) {
+        const accountResponse = await fetch("/api/guest/account", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, phone }),
+        });
+        const accountResult = (await accountResponse.json()) as {
+          message?: string;
+        };
+        if (!accountResponse.ok) {
+          throw new Error(
+            accountResult.message ?? "Não foi possível salvar seu telefone.",
+          );
+        }
+      }
+
       const response = await fetch(`/api/rsvp/${event._id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -363,9 +379,29 @@ function InvitationContent() {
                       Verificando se você já está conectado...
                     </p>
                   ) : loggedIn ? (
-                    <p className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-900">
-                      Conectado como <strong>{name}</strong> · {phone}
-                    </p>
+                    <div className="space-y-3">
+                      <p className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-900">
+                        Conectado como <strong>{name}</strong>
+                        {phone ? ` · ${phone}` : ""}
+                      </p>
+                      {!phone && (
+                        <label className="block space-y-2 text-sm font-medium">
+                          Telefone com DDD para esta confirmação
+                          <BrazilianPhoneInput
+                            autoComplete="tel"
+                            className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                            onChange={setPhone}
+                            placeholder="(11) 99999-9999"
+                            required
+                            value={phone}
+                          />
+                          <span className="block text-xs font-normal text-muted-foreground">
+                            Ele será salvo no seu perfil para contato e para
+                            acessar suas confirmações pelo telefone.
+                          </span>
+                        </label>
+                      )}
+                    </div>
                   ) : (
                     <>
                       <p className="text-sm text-muted-foreground">
