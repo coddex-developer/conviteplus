@@ -4,8 +4,8 @@ const GuestAccountSchema = new mongoose.Schema(
   {
     phone: {
       type: String,
-      required: true,
       unique: true,
+      sparse: true,
       index: true,
     },
     name: {
@@ -32,7 +32,7 @@ const GuestAccountSchema = new mongoose.Schema(
       default: false,
     },
   },
-  { timestamps: true },
+  { timestamps: true, autoIndex: false },
 );
 
 const GuestAccountDB =

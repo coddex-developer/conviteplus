@@ -323,6 +323,33 @@ export function GuestDashboardClient() {
           </p>
         )}
 
+        {!data.account.phone && (
+          <section
+            aria-labelledby="contact-phone-heading"
+            className="mt-6 flex flex-col gap-4 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+          >
+            <div>
+              <h2
+                className="font-heading text-lg font-semibold"
+                id="contact-phone-heading"
+              >
+                Adicione um telefone para contato
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                Sua conta Google já está pronta. O telefone é opcional e pode
+                ser adicionado agora ou depois nas configurações da conta.
+              </p>
+            </div>
+            <button
+              className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+              onClick={() => setSettingsOpen(true)}
+              type="button"
+            >
+              Adicionar telefone
+            </button>
+          </section>
+        )}
+
         {data.googleOAuthEnabled && !data.account.googleLinked && (
           <section
             aria-labelledby="google-link-heading"
@@ -359,7 +386,9 @@ export function GuestDashboardClient() {
             <div>
               <h2 className="font-heading text-2xl font-semibold">Meus eventos</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Respostas associadas ao telefone {data.account.phone}
+                {data.account.phone
+                  ? `Respostas associadas ao telefone ${data.account.phone}`
+                  : "Respostas associadas à sua conta"}
               </p>
             </div>
             {data.responses.length > 0 && (

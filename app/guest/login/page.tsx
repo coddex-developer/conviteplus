@@ -42,9 +42,9 @@ function GuestLoginForm() {
   const googleError = searchParams.get("googleError");
   const errorMessage =
     googleError === "phone_required"
-      ? "Informe seu telefone com DDD para criar sua conta Google."
+      ? "O cadastro Google pode continuar sem telefone. Tente novamente."
       : googleError === "link_required"
-        ? "Este telefone já está associado a dados existentes. Entre na conta atual e vincule o Google pelo dashboard para preservar seus eventos."
+        ? "Entre usando um dos métodos já vinculados à sua conta e gerencie os vínculos pelo dashboard."
         : googleError === "unavailable"
           ? "O acesso com Google não está ativo no momento."
           : googleError === "exchange"
@@ -106,9 +106,7 @@ function GuestLoginForm() {
           Acesse sua conta
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          {googleEnabled
-            ? "Entre com a conta Google vinculada aos seus convites."
-            : "Acesse ou crie sua conta informando seu telefone."}
+          Acesse ou crie sua conta usando seu telefone ou sua conta Google.
         </p>
 
         {errorMessage && (
@@ -120,76 +118,59 @@ function GuestLoginForm() {
           </p>
         )}
 
-        {googleEnabled ? (
-          <form
-            action="/api/guest/auth/google"
-            className="mt-6 space-y-4"
-            method="get"
+        <form className="mt-6 space-y-4" onSubmit={submitPhone}>
+          <label className="block space-y-2 text-sm font-medium">
+            Telefone com DDD
+            <BrazilianPhoneInput
+              autoComplete="tel"
+              className="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+              onChange={setPhone}
+              placeholder="(11) 99999-9999"
+              required
+              value={phone}
+            />
+          </label>
+          <button
+            className="flex h-12 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={phoneSubmitting}
+            type="submit"
           >
-            <input name="mode" type="hidden" value="login" />
-            <input name="next" type="hidden" value={returnTo} />
-            <label className="block space-y-2 text-sm font-medium">
-              Telefone com DDD
-              <BrazilianPhoneInput
-                autoComplete="tel"
-                className="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-                name="phone"
-                onChange={setPhone}
-                placeholder="Necessário apenas para criar uma conta nova"
-                value={phone}
-              />
-              <span className="block text-xs font-normal leading-5 text-muted-foreground">
-                Se você já vinculou sua conta Google, deixe este campo vazio.
-                Para cadastrar uma conta nova, informe um número ainda não
-                associado a eventos.
-              </span>
-            </label>
-            <button
-              className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border bg-background px-5 text-sm font-semibold shadow-sm transition hover:bg-muted"
-              type="submit"
-            >
-              <svg aria-hidden="true" className="size-5" viewBox="0 0 48 48">
-                <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.2 13.6 17.5 9.5 24 9.5Z" />
-                <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.1 5.4-4.5 7.1l7.3 5.7c4.3-4 6.9-9.9 6.9-17.3Z" />
-                <path fill="#FBBC05" d="M10.4 28.7c-.6-1.4-.9-3-.9-4.7s.3-3.3.9-4.7l-7.8-6.1C.9 16.8 0 20.3 0 24s.9 7.2 2.6 10.8l7.8-6.1Z" />
-                <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.3l-7.3-5.7c-2 1.4-4.6 2.2-7.9 2.2-6.5 0-11.8-4.1-13.6-9.8l-7.8 6.1C6.5 43.6 14.6 48 24 48Z" />
-              </svg>
-              Continuar com Google
-            </button>
-          </form>
-        ) : (
-          <form className="mt-6 space-y-4" onSubmit={submitPhone}>
-            <label className="block space-y-2 text-sm font-medium">
-              Telefone com DDD
-              <BrazilianPhoneInput
-                autoComplete="tel"
-                className="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-                onChange={setPhone}
-                placeholder="(11) 99999-9999"
-                required
-                value={phone}
-              />
-            </label>
-            <button
-              className="flex h-12 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={phoneSubmitting}
-              type="submit"
-            >
-              {phoneSubmitting ? "Acessando..." : "Acessar ou criar conta"}
-            </button>
-            <p className="text-center text-xs leading-5 text-muted-foreground">
-              O acesso por telefone não verifica a titularidade do número.
-              Qualquer pessoa com o número pode acessar os dados associados.
-            </p>
-          </form>
-        )}
-
-        {googleEnabled ? (
-          <p className="mt-6 text-center text-xs leading-5 text-muted-foreground">
-            Seus eventos e confirmações são mantidos ao vincular uma conta
-            Google pelo dashboard.
+            {phoneSubmitting ? "Acessando..." : "Acessar ou criar conta com telefone"}
+          </button>
+          <p className="text-center text-xs leading-5 text-muted-foreground">
+            O acesso por telefone não verifica a titularidade do número.
+            Qualquer pessoa com o número pode acessar os dados associados.
           </p>
-        ) : null}
+        </form>
+
+        {googleEnabled && (
+          <>
+            <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              ou
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <form action="/api/guest/auth/google" method="get">
+              <input name="mode" type="hidden" value="login" />
+              <input name="next" type="hidden" value={returnTo} />
+              <button
+                className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border bg-background px-5 text-sm font-semibold shadow-sm transition hover:bg-muted"
+                type="submit"
+              >
+                <svg aria-hidden="true" className="size-5" viewBox="0 0 48 48">
+                  <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.2 13.6 17.5 9.5 24 9.5Z" />
+                  <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.1 5.4-4.5 7.1l7.3 5.7c4.3-4 6.9-9.9 6.9-17.3Z" />
+                  <path fill="#FBBC05" d="M10.4 28.7c-.6-1.4-.9-3-.9-4.7s.3-3.3.9-4.7l-7.8-6.1C.9 16.8 0 20.3 0 24s.9 7.2 2.6 10.8l7.8-6.1Z" />
+                  <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.3l-7.3-5.7c-2 1.4-4.6 2.2-7.9 2.2-6.5 0-11.8-4.1-13.6-9.8l-7.8 6.1C6.5 43.6 14.6 48 24 48Z" />
+                </svg>
+                Criar conta ou continuar com Google
+              </button>
+            </form>
+            <p className="mt-3 text-center text-xs leading-5 text-muted-foreground">
+              Você pode adicionar um telefone de contato depois, se quiser.
+            </p>
+          </>
+        )}
         <Link
           className="mt-7 inline-flex text-sm font-medium text-muted-foreground transition hover:text-primary"
           href="/"

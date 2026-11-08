@@ -14,7 +14,10 @@ export async function GET(
 
   const phone = getGuestSessionPhone(request);
   if (!phone) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
+    return NextResponse.json(
+      { message: "Adicione um telefone de contato para acessar seus eventos" },
+      { status: 409 },
+    );
   }
 
   const { id } = await params;

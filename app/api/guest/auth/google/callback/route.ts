@@ -1,20 +1,17 @@
 import {
   createGuestSessionToken,
-  getGuestSessionPhone,
+  getGuestSessionIdentity,
   setGuestSessionCookie,
 } from "@/lib/guest-auth";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
-import { normalizePhone, PhoneSchema } from "@/lib/phone";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
-import RSVPDB from "@/models/RSVPDB";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
 const STATE_COOKIE = "conviteplus_google_oauth_state";
 const MODE_COOKIE = "conviteplus_google_oauth_mode";
-const PHONE_COOKIE = "conviteplus_google_oauth_phone";
 const NEXT_COOKIE = "conviteplus_google_oauth_next";
 const VERIFIER_COOKIE = "conviteplus_google_oauth_verifier";
 
@@ -56,7 +53,6 @@ function redirectTo(request: NextRequest, path: string, clearCookies = false) {
     for (const name of [
       STATE_COOKIE,
       MODE_COOKIE,
-      PHONE_COOKIE,
       NEXT_COOKIE,
       VERIFIER_COOKIE,
     ]) {
@@ -169,11 +165,13 @@ export async function GET(request: NextRequest) {
     let account = existingGoogleAccount;
 
     if (mode === "link") {
-      const sessionPhone = getGuestSessionPhone(request);
-      if (!sessionPhone) return fail(request, "session", mode);
-      account = await GuestAccountDB.findOne({ phone: sessionPhone }).select(
-        "+googleSub",
-      );
+      const sessionIdentity = getGuestSessionIdentity(request);
+      if (!sessionIdentity) return fail(request, "session", mode);
+      account = sessionIdentity.accountId
+        ? await GuestAccountDB.findById(sessionIdentity.accountId).select("+googleSub")
+        : sessionIdentity.phone
+          ? await GuestAccountDB.findOne({ phone: sessionIdentity.phone }).select("+googleSub")
+          : null;
       if (!account) return fail(request, "account", mode);
       if (
         existingGoogleAccount &&
@@ -186,7 +184,7 @@ export async function GET(request: NextRequest) {
       }
       const emailOwner = await GuestAccountDB.findOne({
         email: email.data,
-        phone: { $ne: sessionPhone },
+        _id: { $ne: account._id },
       }).select("_id");
       if (emailOwner) return fail(request, "email_in_use", mode);
       account.googleSub = identity.sub;
@@ -207,16 +205,7 @@ export async function GET(request: NextRequest) {
         await emailAccount.save();
         account = emailAccount;
       } else {
-        const phoneCookie = request.cookies.get(PHONE_COOKIE)?.value ?? "";
-        const parsedPhone = PhoneSchema.safeParse(phoneCookie);
-        if (!parsedPhone.success) return fail(request, "phone_required", mode);
-        const phone = normalizePhone(parsedPhone.data);
-        const existingPhoneAccount = await GuestAccountDB.findOne({ phone });
-        if (existingPhoneAccount) return fail(request, "link_required", mode);
-        const existingRsvp = await RSVPDB.exists({ phone });
-        if (existingRsvp) return fail(request, "link_required", mode);
         account = await GuestAccountDB.create({
-          phone,
           name: identity.name?.trim().slice(0, 100) ?? "",
           email: email.data,
           emailVerified: true,
@@ -225,7 +214,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    if (!account?.phone) return fail(request, "link_required", mode);
+    if (!account) return fail(request, "account", mode);
     const destination =
       mode === "link"
         ? "/guest/dashboard?google=linked"
@@ -233,7 +222,7 @@ export async function GET(request: NextRequest) {
     const response = redirectTo(request, destination, true);
     setGuestSessionCookie(
       response,
-      createGuestSessionToken(account.phone),
+      createGuestSessionToken(String(account._id), account.phone),
     );
     return response;
   } catch (error) {

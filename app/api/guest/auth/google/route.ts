@@ -1,12 +1,10 @@
-import { getGuestSessionPhone } from "@/lib/guest-auth";
+import { getGuestSessionIdentity } from "@/lib/guest-auth";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
-import { PhoneSchema } from "@/lib/phone";
 import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 const STATE_COOKIE = "conviteplus_google_oauth_state";
 const MODE_COOKIE = "conviteplus_google_oauth_mode";
-const PHONE_COOKIE = "conviteplus_google_oauth_phone";
 const NEXT_COOKIE = "conviteplus_google_oauth_next";
 const VERIFIER_COOKIE = "conviteplus_google_oauth_verifier";
 const STATE_MAX_AGE = 10 * 60;
@@ -40,17 +38,10 @@ function setFlowCookie(
 
 export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get("mode") === "link" ? "link" : "login";
-  const phone = request.nextUrl.searchParams.get("phone") ?? "";
-  const safePhone = phone ? PhoneSchema.safeParse(phone) : null;
   const nextPath = safeNextPath(request.nextUrl.searchParams.get("next"));
 
-  if (mode === "link" && !getGuestSessionPhone(request)) {
+  if (mode === "link" && !getGuestSessionIdentity(request)) {
     return NextResponse.redirect(new URL("/guest/login", request.url));
-  }
-  if (phone && !safePhone?.success) {
-    return NextResponse.redirect(
-      new URL("/guest/login?googleError=phone_invalid", request.url),
-    );
   }
 
   try {
@@ -96,7 +87,6 @@ export async function GET(request: NextRequest) {
     const response = NextResponse.redirect(authorizationUrl);
     setFlowCookie(response, STATE_COOKIE, state);
     setFlowCookie(response, MODE_COOKIE, mode);
-    setFlowCookie(response, PHONE_COOKIE, safePhone?.success ? safePhone.data : "");
     setFlowCookie(response, NEXT_COOKIE, nextPath);
     setFlowCookie(response, VERIFIER_COOKIE, verifier);
     return response;

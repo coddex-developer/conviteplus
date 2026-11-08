@@ -32,7 +32,7 @@ import {
 
 export type GuestAccount = {
   name: string;
-  phone: string;
+  phone: string | null;
   email: string | null;
   googleLinked: boolean;
 };
@@ -56,7 +56,7 @@ export function GuestAccountSettingsDialog({
   onDeleted,
 }: Props) {
   const [name, setName] = useState(account.name);
-  const [phone, setPhone] = useState(account.phone);
+  const [phone, setPhone] = useState(account.phone ?? "");
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -68,7 +68,7 @@ export function GuestAccountSettingsDialog({
       const response = await fetch("/api/guest/account", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, phone }),
+        body: JSON.stringify({ name, phone: phone || null }),
       });
       const result = (await response.json()) as {
         account?: GuestAccount;
@@ -130,7 +130,7 @@ export function GuestAccountSettingsDialog({
                 Configurações da conta
               </DialogTitle>
               <DialogDescription className="leading-6">
-                Atualize seu nome e telefone usados na área do convidado.
+                Atualize seu nome e, se desejar, informe um telefone para contato.
               </DialogDescription>
             </DialogHeader>
           </div>
@@ -161,13 +161,13 @@ export function GuestAccountSettingsDialog({
                   className={`${inputClass} pl-10`}
                   onChange={setPhone}
                   placeholder="(11) 99999-9999"
-                  required
                   value={phone}
                 />
               </span>
               <span className="block text-xs leading-5 text-muted-foreground">
-                Ao trocar o telefone, suas respostas e pedidos serão
-                transferidos para o novo número.
+                Opcional. Se preferir, você pode adicionar esse número depois.
+                Ao trocar um telefone já cadastrado, suas respostas e pedidos
+                serão transferidos para o novo número.
               </span>
             </label>
 

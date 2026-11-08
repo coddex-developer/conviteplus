@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
 
   const phone = getGuestSessionPhone(request);
   if (!phone) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
+    return NextResponse.json({ notifications: [], unreadCount: 0 });
   }
 
   try {
@@ -76,7 +76,7 @@ export async function PATCH(request: NextRequest) {
   if (authorizationError) return authorizationError;
   const phone = getGuestSessionPhone(request);
   if (!phone) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
+    return NextResponse.json({ markedRead: 0 });
   }
 
   let body: unknown;
@@ -124,7 +124,7 @@ export async function DELETE(request: NextRequest) {
   if (authorizationError) return authorizationError;
   const phone = getGuestSessionPhone(request);
   if (!phone) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
+    return NextResponse.json({ cleared: 0 });
   }
 
   try {

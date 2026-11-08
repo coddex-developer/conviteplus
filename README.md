@@ -46,12 +46,12 @@ Também é possível configurar `GOOGLE_OAUTH_CLIENT_ID`,
 redirecionamento autorizada no Google Cloud Console, substituindo pelo domínio
 salvo no painel ou definido em `PUBLIC_APP_URL`.
 
-Quando o convidado recebe diretamente um convite, pode responder sem Google e
-usar a sessão de oito horas. Se o OAuth Google estiver ativo, o dashboard
-mostra a opção de vincular a conta Google existente sem remover ou recriar seus
-eventos, respostas e pedidos. Novas contas Google precisam informar um telefone
-que ainda não esteja associado a dados existentes; uma conta já existente deve
-ser vinculada a partir da sessão autenticada para preservar seus dados.
+O convidado pode criar e acessar a conta usando o telefone ou o Google,
+independentemente de o outro método estar ativado. O telefone é opcional para
+contas criadas com Google e pode ser adicionado no dashboard. Contas criadas
+com telefone podem vincular o Google opcionalmente no dashboard, preservando
+seus eventos, respostas e pedidos. Uma conta Google existente que já tenha
+telefone pode ser acessada pelos dois métodos.
 Nenhum serviço de SMS ou e-mail transacional é utilizado. As solicitações do
 catálogo são notificadas dentro do dashboard administrativo.
 

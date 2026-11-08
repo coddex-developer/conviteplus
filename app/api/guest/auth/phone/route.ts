@@ -1,4 +1,3 @@
-import { getGoogleOAuthSettings } from "@/lib/admin-settings";
 import {
   createGuestSessionToken,
   setGuestSessionCookie,
@@ -35,20 +34,6 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const googleSettings = await getGoogleOAuthSettings();
-    if (googleSettings.required) {
-      if (!googleSettings.enabled) {
-        return NextResponse.json(
-          { message: "O acesso com Google está ativado, mas não configurado corretamente" },
-          { status: 503 },
-        );
-      }
-      return NextResponse.json(
-        { message: "O acesso por telefone está desativado. Entre com Google." },
-        { status: 403 },
-      );
-    }
-
     await dbConnect();
     let account = await GuestAccountDB.findOne({ phone: result.data.phone });
     let created = false;
@@ -78,7 +63,10 @@ export async function POST(request: NextRequest) {
       created,
       name: account.name,
     });
-    setGuestSessionCookie(response, createGuestSessionToken(result.data.phone));
+    setGuestSessionCookie(
+      response,
+      createGuestSessionToken(String(account._id), account.phone),
+    );
     return response;
   } catch (error) {
     console.error("Erro ao acessar a conta de convidado por telefone:", error);

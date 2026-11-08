@@ -18,7 +18,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   if (authorizationError) return authorizationError;
   const phone = getGuestSessionPhone(request);
   if (!phone) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
+    return NextResponse.json(
+      { message: "Adicione um telefone de contato para solicitar participação" },
+      { status: 409 },
+    );
   }
 
   const { id } = await params;
@@ -139,7 +142,10 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
   if (authorizationError) return authorizationError;
   const phone = getGuestSessionPhone(request);
   if (!phone) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
+    return NextResponse.json(
+      { message: "Adicione um telefone de contato para gerenciar seus pedidos" },
+      { status: 409 },
+    );
   }
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {

@@ -8,6 +8,7 @@ const SESSION_ISSUER = "conviteplus";
 
 type GuestSession = {
   sub: string;
+  phone?: string;
   role: "guest";
   iss: typeof SESSION_ISSUER;
   iat: number;
@@ -26,10 +27,11 @@ function signatureFor(input: string) {
   return createHmac("sha256", getJwtSecret()).update(input).digest("base64url");
 }
 
-export function createGuestSessionToken(phone: string) {
+export function createGuestSessionToken(accountId: string, phone?: string | null) {
   const now = Math.floor(Date.now() / 1000);
   const payload: GuestSession = {
-    sub: phone,
+    sub: accountId,
+    ...(phone ? { phone } : {}),
     role: "guest",
     iss: SESSION_ISSUER,
     iat: now,
@@ -43,7 +45,12 @@ export function createGuestSessionToken(phone: string) {
   return `${unsignedToken}.${signatureFor(unsignedToken)}`;
 }
 
-function verifyGuestSessionToken(token: string): string | null {
+type GuestSessionIdentity = {
+  accountId: string | null;
+  phone: string | null;
+};
+
+function verifyGuestSessionToken(token: string): GuestSessionIdentity | null {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [headerPart, payloadPart, signature] = parts;
@@ -71,7 +78,11 @@ function verifyGuestSessionToken(token: string): string | null {
     const session = payload as Partial<GuestSession>;
     if (
       typeof session.sub !== "string" ||
-      !/^\d{10,11}$/.test(session.sub) ||
+      (!/^\d{10,11}$/.test(session.sub) &&
+        !/^[a-f\d]{24}$/i.test(session.sub)) ||
+      (session.phone !== undefined &&
+        (typeof session.phone !== "string" ||
+          !/^\d{10,11}$/.test(session.phone))) ||
       session.role !== "guest" ||
       session.iss !== SESSION_ISSUER ||
       typeof session.exp !== "number" ||
@@ -88,13 +99,29 @@ function verifyGuestSessionToken(token: string): string | null {
     ) {
       return null;
     }
-    return session.sub;
+    return {
+      accountId: /^[a-f\d]{24}$/i.test(session.sub) ? session.sub : null,
+      phone:
+        typeof session.phone === "string"
+          ? session.phone
+          : /^\d{10,11}$/.test(session.sub)
+            ? session.sub
+            : null,
+    };
   } catch {
     return null;
   }
 }
 
 export function getGuestSessionPhone(request: NextRequest) {
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  return verifyGuestSessionToken(token)?.phone ?? null;
+}
+
+export function getGuestSessionIdentity(
+  request: NextRequest,
+): GuestSessionIdentity | null {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   return verifyGuestSessionToken(token);
@@ -119,7 +146,7 @@ export function guestAuthorizationError(request: NextRequest) {
       { status: 503 },
     );
   }
-  if (getGuestSessionPhone(request)) return null;
+  if (getGuestSessionIdentity(request)) return null;
   return NextResponse.json(
     { message: "Entre na sua conta de convidado para continuar" },
     { status: 401 },

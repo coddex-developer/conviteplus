@@ -1,4 +1,7 @@
-import { getGuestSessionPhone, guestAuthorizationError } from "@/lib/guest-auth";
+import {
+  getGuestSessionIdentity,
+  guestAuthorizationError,
+} from "@/lib/guest-auth";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
@@ -10,20 +13,25 @@ import { NextRequest, NextResponse } from "next/server";
 export async function GET(request: NextRequest) {
   const authorizationError = guestAuthorizationError(request);
   if (authorizationError) return authorizationError;
-  const phone = getGuestSessionPhone(request);
-  if (!phone) {
+  const identity = getGuestSessionIdentity(request);
+  if (!identity) {
     return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
   }
+  const phone = identity.phone;
 
   try {
     await dbConnect();
     const [account, responses, requests, googleSettings] = await Promise.all([
-      GuestAccountDB.findOne({ phone }).select("name phone email googleSub"),
-      RSVPDB.find({ phone }).sort({ createdAt: -1 }).lean(),
-      ParticipationRequestDB.find({ phone })
-        .sort({ updatedAt: -1 })
-        .limit(50)
-        .lean(),
+      identity.accountId
+        ? GuestAccountDB.findById(identity.accountId).select("name phone email +googleSub")
+        : GuestAccountDB.findOne({ phone }).select("name phone email +googleSub"),
+      phone ? RSVPDB.find({ phone }).sort({ createdAt: -1 }).lean() : [],
+      phone
+        ? ParticipationRequestDB.find({ phone })
+            .sort({ updatedAt: -1 })
+            .limit(50)
+            .lean()
+        : [],
       getGoogleOAuthSettings(),
     ]);
     if (!account) {
@@ -44,7 +52,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       account: {
         name: account.name,
-        phone: account.phone,
+        phone: account.phone ?? null,
         email: account.email ?? null,
         googleLinked: Boolean(account.googleSub),
       },

@@ -1,7 +1,7 @@
 import {
   clearGuestSessionCookie,
   createGuestSessionToken,
-  getGuestSessionPhone,
+  getGuestSessionIdentity,
   guestAuthorizationError,
   setGuestSessionCookie,
 } from "@/lib/guest-auth";
@@ -19,7 +19,7 @@ import * as z from "zod";
 const UpdateAccountSchema = z
   .object({
     name: z.string().trim().min(2).max(100),
-    phone: PhoneSchema,
+    phone: PhoneSchema.nullable().optional(),
   })
   .strict();
 
@@ -42,8 +42,8 @@ export async function PATCH(request: NextRequest) {
   const authorizationError = guestAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
-  const sessionPhone = getGuestSessionPhone(request);
-  if (!sessionPhone) {
+  const identity = getGuestSessionIdentity(request);
+  if (!identity) {
     return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
   }
 
@@ -62,26 +62,73 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const currentPhone = normalizePhone(sessionPhone);
-  const nextPhone = result.data.phone;
-
   try {
     await dbConnect();
+    const accountQuery = identity.accountId
+      ? GuestAccountDB.findById(identity.accountId)
+      : GuestAccountDB.findOne({ phone: identity.phone });
+    const currentAccount = await accountQuery.select("name phone email +googleSub");
+    if (!currentAccount) {
+      return NextResponse.json(
+        { message: "Conta de convidado não encontrada" },
+        { status: 404 },
+      );
+    }
+
+    const currentPhone = currentAccount.phone
+      ? normalizePhone(currentAccount.phone)
+      : null;
+    const nextPhone = result.data.phone ?? currentPhone;
+
+    if (!currentPhone) {
+      if (nextPhone && (await GuestAccountDB.exists({ phone: nextPhone }))) {
+        return NextResponse.json(
+          { message: "Este telefone já está associado a outra conta" },
+          { status: 409 },
+        );
+      }
+      currentAccount.name = result.data.name;
+      if (nextPhone) currentAccount.phone = nextPhone;
+      await currentAccount.save();
+      const account = {
+        name: currentAccount.name,
+        phone: currentAccount.phone ?? null,
+        email: currentAccount.email ?? null,
+        googleLinked: Boolean(currentAccount.googleSub),
+      };
+      const response = NextResponse.json({ account });
+      setGuestSessionCookie(
+        response,
+        createGuestSessionToken(String(currentAccount._id), currentAccount.phone),
+      );
+      return response;
+    }
+
+    if (!nextPhone) {
+      return NextResponse.json(
+        { message: "Não é possível remover o telefone desta conta" },
+        { status: 400 },
+      );
+    }
+
     await RSVPChangeNotificationDB.init();
     const session = await mongoose.startSession();
     let updatedAccount:
       | {
           name: string;
-          phone: string;
+          phone: string | null;
           email: string | null;
           googleLinked: boolean;
+          accountId: string;
         }
       | undefined;
 
     try {
       await session.withTransaction(async () => {
-        const account = await GuestAccountDB.findOne({ phone: currentPhone })
-          .select("email googleSub")
+        const account = await (identity.accountId
+          ? GuestAccountDB.findById(identity.accountId)
+          : GuestAccountDB.findOne({ phone: currentPhone }))
+          .select("email +googleSub")
           .session(session);
         if (!account) throw new AccountNotFoundError();
 
@@ -182,10 +229,10 @@ export async function PATCH(request: NextRequest) {
         }
 
         const updated = await GuestAccountDB.findOneAndUpdate(
-          { phone: currentPhone },
+          { _id: account._id },
           { $set: { name: result.data.name, phone: nextPhone } },
           { new: true, runValidators: true, session },
-        ).select("name phone email googleSub");
+        ).select("name phone email +googleSub");
         if (!updated) throw new AccountNotFoundError();
 
         updatedAccount = {
@@ -193,6 +240,7 @@ export async function PATCH(request: NextRequest) {
           phone: updated.phone,
           email: updated.email ?? null,
           googleLinked: Boolean(updated.googleSub),
+          accountId: String(updated._id),
         };
       });
     } finally {
@@ -206,7 +254,7 @@ export async function PATCH(request: NextRequest) {
     const response = NextResponse.json({ account: updatedAccount });
     setGuestSessionCookie(
       response,
-      createGuestSessionToken(updatedAccount.phone),
+      createGuestSessionToken(updatedAccount.accountId, updatedAccount.phone),
     );
     return response;
   } catch (error) {
@@ -254,8 +302,8 @@ export async function DELETE(request: NextRequest) {
   const authorizationError = guestAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
-  const sessionPhone = getGuestSessionPhone(request);
-  if (!sessionPhone) {
+  const identity = getGuestSessionIdentity(request);
+  if (!identity) {
     return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
   }
 
@@ -264,27 +312,21 @@ export async function DELETE(request: NextRequest) {
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
-        const accountExists = await GuestAccountDB.exists({
-          phone: normalizePhone(sessionPhone),
-        }).session(session);
-        if (!accountExists) throw new AccountNotFoundError();
+        const accountFilter = identity.accountId
+          ? { _id: identity.accountId }
+          : { phone: normalizePhone(identity.phone ?? "") };
+        const account = await GuestAccountDB.findOne(accountFilter)
+          .select("phone")
+          .session(session);
+        if (!account) throw new AccountNotFoundError();
 
-        await RSVPDB.deleteMany(
-          { phone: normalizePhone(sessionPhone) },
-          { session },
-        );
-        await ParticipationRequestDB.deleteMany(
-          { phone: normalizePhone(sessionPhone) },
-          { session },
-        );
-        await RSVPChangeNotificationDB.deleteMany(
-          { phone: normalizePhone(sessionPhone) },
-          { session },
-        );
-        await GuestAccountDB.deleteOne(
-          { phone: normalizePhone(sessionPhone) },
-          { session },
-        );
+        if (account.phone) {
+          const phone = normalizePhone(account.phone);
+          await RSVPDB.deleteMany({ phone }, { session });
+          await ParticipationRequestDB.deleteMany({ phone }, { session });
+          await RSVPChangeNotificationDB.deleteMany({ phone }, { session });
+        }
+        await GuestAccountDB.deleteOne({ _id: account._id }, { session });
       });
     } finally {
       await session.endSession();

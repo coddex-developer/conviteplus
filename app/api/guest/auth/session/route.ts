@@ -1,6 +1,6 @@
 import {
   clearGuestSessionCookie,
-  getGuestSessionPhone,
+  getGuestSessionIdentity,
   guestAuthorizationError,
 } from "@/lib/guest-auth";
 import dbConnect from "@/lib/mongodb";
@@ -11,21 +11,21 @@ export async function GET(request: NextRequest) {
   const authorizationError = guestAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
-  const phone = getGuestSessionPhone(request);
-  if (!phone) {
+  const identity = getGuestSessionIdentity(request);
+  if (!identity) {
     return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
   }
   try {
     await dbConnect();
-    const account = await GuestAccountDB.findOne({ phone }).select(
-      "name phone email googleSub",
-    );
+    const account = identity.accountId
+      ? await GuestAccountDB.findById(identity.accountId).select("name phone email +googleSub")
+      : await GuestAccountDB.findOne({ phone: identity.phone }).select("name phone email +googleSub");
     if (!account) {
       return NextResponse.json({ message: "Conta de convidado não encontrada" }, { status: 404 });
     }
     return NextResponse.json({
       name: account.name,
-      phone: account.phone,
+      phone: account.phone ?? null,
       email: account.email ?? null,
       googleLinked: Boolean(account.googleSub),
     });
