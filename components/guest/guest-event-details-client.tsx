@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { MarkdownContent } from "@/components/ui/markdown-content";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { getGoogleMapsEmbedUrl } from "@/lib/google-maps";
 import { getCompanionNotice } from "@/lib/companion-policy";
@@ -410,9 +411,9 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                       {event.allowCompanions &&
                         event.maxCompanionsPerGuest !== 0 &&
                         companionNotice && (
-                          <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                            {companionNotice}
-                          </p>
+                          <div className="mt-2 text-muted-foreground">
+                            <MarkdownContent content={companionNotice} />
+                          </div>
                         )}
                     </div>
                   </div>

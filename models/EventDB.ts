@@ -52,7 +52,7 @@ const EventDBModelSchema = new mongoose.Schema(
     companionNotice: {
       type: String,
       trim: true,
-      maxlength: 300,
+      maxlength: 2000,
       default: "",
     },
 

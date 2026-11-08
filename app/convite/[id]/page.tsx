@@ -13,6 +13,7 @@ import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { toast } from "sonner";
 import { CalendarDays, CircleCheck, MapPin } from "lucide-react";
 import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
+import { MarkdownContent } from "@/components/ui/markdown-content";
 import { PublicNavbar } from "@/components/public-navbar";
 import { getCompanionNotice } from "@/lib/companion-policy";
 import type { CompanionPolicy } from "@/lib/event-management-types";
@@ -345,12 +346,15 @@ function InvitationContent() {
                     Este evento não permite acompanhantes.
                   </p>
                 ) : event.allowCompanions && companionNotice ? (
-                  <p className="mt-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm leading-5 text-foreground">
-                    {companionNotice}
-                    {event.maxCompanionsPerGuest != null
-                      ? ` Limite: ${event.maxCompanionsPerGuest} acompanhante(s) por convidado.`
-                      : ""}
-                  </p>
+                  <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-foreground">
+                    <MarkdownContent content={companionNotice} />
+                    {event.maxCompanionsPerGuest != null && (
+                      <p className="mt-2 text-sm leading-5">
+                        Limite: {event.maxCompanionsPerGuest} acompanhante(s)
+                        por convidado.
+                      </p>
+                    )}
+                  </div>
                 ) : null}
 
                 <form className="mt-6 space-y-5" onSubmit={submitResponse}>

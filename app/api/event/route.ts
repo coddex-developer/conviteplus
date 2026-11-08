@@ -23,7 +23,7 @@ export const EventSchema = z.object({
     .optional()
     .default(""),
   companionPolicy: z.enum(["family", "anyone", "custom", "none"]).default("anyone"),
-  companionNotice: z.string().trim().max(300).optional().default(""),
+  companionNotice: z.string().trim().max(2000).optional().default(""),
   allowCompanions: z.boolean().default(false),
   maxCompanionsPerGuest: z.number().int().min(0).max(100).nullable().default(null),
   allowRsvpChanges: z.boolean().default(true),

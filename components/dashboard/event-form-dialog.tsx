@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { MarkdownTextarea } from "@/components/ui/markdown-textarea";
 import { EventCore, EventDraft } from "@/lib/event-management-types";
 import { toast } from "sonner";
 
@@ -693,18 +694,14 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                 </div>
               </fieldset>
               {form.companionPolicy === "custom" && (
-                <label className="block space-y-2 text-sm font-medium">
-                  Aviso para os convidados
-                  <textarea
-                    className="min-h-20 w-full rounded-xl border border-input bg-background px-3.5 py-3 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-                    maxLength={300}
-                    onChange={(inputEvent) =>
-                      update("companionNotice", inputEvent.target.value)
-                    }
-                    required
-                    value={form.companionNotice}
-                  />
-                </label>
+                <MarkdownTextarea
+                  id="event-companion-notice"
+                  label="Aviso para os convidados"
+                  maxLength={2000}
+                  onChange={(value) => update("companionNotice", value)}
+                  required
+                  value={form.companionNotice}
+                />
               )}
               <label className="block space-y-2 text-sm font-medium">
                 Limite de acompanhantes por convidado
