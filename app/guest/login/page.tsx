@@ -190,6 +190,12 @@ function GuestLoginForm() {
             Google pelo dashboard.
           </p>
         ) : null}
+        <Link
+          className="mt-7 inline-flex text-sm font-medium text-muted-foreground transition hover:text-primary"
+          href="/"
+        >
+          ← Voltar para os eventos
+        </Link>
       </section>
     </main>
   );
