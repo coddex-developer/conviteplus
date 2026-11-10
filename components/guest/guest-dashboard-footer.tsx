@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { ArrowUpRight, CalendarHeart } from "lucide-react";
+import {  CalendarHeart } from "lucide-react";
 
 export function GuestDashboardFooter() {
   return (

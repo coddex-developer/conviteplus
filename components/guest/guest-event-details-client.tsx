@@ -11,7 +11,6 @@ import {
   Clock3,
   ClockExclamationPoint,
   ExternalLink,
-  FireExtinguisherIcon,
   MapPin,
   Minus,
   Plus,
@@ -25,15 +24,7 @@ import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { getGoogleMapsEmbedUrl } from "@/lib/google-maps";
 import { getCompanionNotice } from "@/lib/companion-policy";
 import { EventCore, GuestStatus } from "@/lib/event-management-types";
-
-type GuestEventDetails = {
-  event: EventCore;
-  response: {
-    name: string;
-    status: GuestStatus;
-    companionCount: number;
-  };
-};
+import { GuestEventDetails } from "./types/guestTypes";
 
 const responseChoices: {
   status: Exclude<GuestStatus, "pending">;
@@ -73,7 +64,7 @@ const responseStyles: Record<
   },
 };
 
-function isResponseClosed(event: EventCore) {
+export function isResponseClosed(event: EventCore) {
   return (
     !!event.rsvpDeadline && new Date(event.rsvpDeadline).getTime() <= Date.now()
   );

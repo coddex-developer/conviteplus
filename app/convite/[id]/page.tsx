@@ -11,12 +11,22 @@ import {
 import { Suspense } from "react";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { toast } from "sonner";
-import { CalendarDays, CircleCheck, MapPin } from "lucide-react";
+import {
+  CalendarDays,
+  CircleCheck,
+  CircleExclamationPoint,
+  Clock3,
+  ClockExclamationPoint,
+  MapPin,
+  ShieldCheck,
+  UsersRound,
+} from "lucide-react";
 import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { PublicNavbar } from "@/components/public-navbar";
 import { getCompanionNotice } from "@/lib/companion-policy";
 import type { CompanionPolicy } from "@/lib/event-management-types";
+import { isResponseClosed } from "@/components/guest/guest-event-details-client";
 
 type PublicEvent = {
   _id: string;
@@ -43,9 +53,9 @@ const responseOptions: {
   label: string;
   description: string;
 }[] = [
-  { value: "confirmed", label: "Vou", description: "Estarei presente" },
-  { value: "maybe", label: "Talvez", description: "Ainda estou decidindo" },
-  { value: "declined", label: "Não vou", description: "Desta vez não consigo" },
+  { value: "confirmed", label: "Vou", description: "" },
+  { value: "maybe", label: "Talvez", description: "" },
+  { value: "declined", label: "Não vou", description: "" },
 ];
 
 export default function InvitationPage() {
@@ -258,24 +268,26 @@ function InvitationContent() {
     );
   }
 
+  const responseClosed = isResponseClosed(event);
+
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background px-4 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto w-full max-w-5xl">
         <PublicNavbar className="mb-6 border-b border-border/70 pb-4" />
 
         <div className="grid overflow-hidden rounded-[1.75rem] border border-border/70 bg-card shadow-xl shadow-primary/5 md:grid-cols-[1fr_0.9fr]">
-          <div className="relative min-h-140 bg-muted md:min-h-full">
+          <div className="relative min-h-120 bg-muted md:min-h-full">
             <div
               aria-label={event.eventName}
               className="absolute inset-0 bg-cover bg-center"
               role="img"
               style={{ backgroundImage: `url("${event.image}")` }}
             />
-            <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/5 to-black/8" />
-            <span className="flex gap-1 absolute top-5 left-5 animate-pulse  transition-all rounded-full border border-white/30 bg-green-500/50 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur-md">
+            <div className="absolute inset-0 bg-linear-to-t from-black/100 via-black/5 to-black/8" />
+            <span className="flex gap-1 absolute bottom-5 left-5 rounded-full border border-white/30 bg-green-700 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur-md">
               <CircleCheck size={18} /> Você está convidado
             </span>
-            <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-9">
+            {/* <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-9">
               <p className="mt-3 flex gap-1 items-center text-sm md:text-md lg:text-lg text-white/85">
                 <CalendarDays size={18} /> {formatEventDate(event.dateOfEvent)}{" "}
                 · {event.timeOfEvent}
@@ -298,7 +310,7 @@ function InvitationContent() {
                   </span>
                 )}
               </p>
-            </div>
+            </div> */}
           </div>
 
           <section className="p-5 sm:p-8 lg:p-10">
@@ -346,17 +358,119 @@ function InvitationContent() {
                 <h2 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
                   {event.eventName}
                 </h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+
+                {/* INFORMAÇÕES DO EVENTO */}
+                <div className="mt-5 grid gap-3 grid-cols-1">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4">
+                      <CalendarDays className="mt-0.5 size-5 shrink-0 text-primary" />
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground">
+                          Data
+                        </p>
+                        <p className="mt-1 text-sm font-semibold">
+                          {formatEventDate(event.dateOfEvent)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4">
+                      <Clock3 className="mt-0.5 size-5 shrink-0 text-primary" />
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground">
+                          Horário
+                        </p>
+                        <p className="mt-1 text-sm font-semibold">
+                          {event.timeOfEvent}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-red-500/10 p-4 sm:col-span-2">
+                    <ClockExclamationPoint className="mt-0.5 size-5 shrink-0 text-primary" />
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground">
+                        Alteração de resposta
+                      </p>
+                      {!event.allowRsvpChanges && event.rsvpDeadline && (
+                        <>
+                          <p className="mt-1 text-sm font-semibold">Você pode alterar sua resposta</p>
+                          <p className="mt-1 text-sm leading-5 text-muted-foreground">
+                            Até {' '}
+                            <time dateTime={event.rsvpDeadline}>
+                            {formatDateTime(event.rsvpDeadline)}
+                          </time>.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4 sm:col-span-2">
+                    <MapPin className="mt-0.5 size-5 shrink-0 text-primary" />
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground">
+                        Endereço
+                      </p>
+                      <p className="mt-1 text-sm font-semibold">
+                        {event.locationUrl ? (
+                          <a
+                            className="underline decoration-primary/40 underline-offset-4 hover:text-primary"
+                            href={event.locationUrl}
+                            rel="noopener noreferrer"
+                            target="_blank"
+                          >
+                            {event.addressOfEvent}
+                          </a>
+                        ) : (
+                          event.addressOfEvent
+                        )}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {event.city}, {event.state}
+                      </p>
+                    </div>
+                  </div>
+                  {event.allowCompanions && (
+                    <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-amber-400/10 p-4 sm:col-span-2">
+                      <UsersRound className="mt-0.5 size-5 shrink-0 text-primary" />
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground">
+                          Acompanhantes
+                        </p>
+                        <p className="mt-1 text-sm font-semibold">
+                          {event.maxCompanionsPerGuest === 0
+                            ? "Não permitidos"
+                            : "Permitidos"}
+                          {event.maxCompanionsPerGuest != null &&
+                          event.maxCompanionsPerGuest > 0
+                            ? ` · até ${event.maxCompanionsPerGuest} por convidado`
+                            : ""}
+                        </p>
+                        {event.maxCompanionsPerGuest !== 0 &&
+                          companionNotice && (
+                            <div className="mt-2 text-muted-foreground">
+                              <MarkdownContent content={companionNotice} />
+                            </div>
+                          )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <p className="mt-8 -mb-5 text-md leading-6 font-semibold">
                   {loggedIn
-                    ? "Sua conta foi reconhecida. Escolha sua resposta para o evento."
+                    ? "Sua conta foi reconhecida, escolha sua resposta para o evento."
                     : "Informe seus dados para o organizador preparar tudo com carinho."}
                 </p>
+
                 {!event.allowOpenList && (
                   <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm leading-5 text-amber-900">
                     A lista pública está fechada. Este convite direto continua
                     válido para você responder ao evento.
                   </p>
                 )}
+
                 {event.allowCompanions && event.maxCompanionsPerGuest === 0 ? (
                   <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm leading-5 text-amber-900">
                     Este evento não permite acompanhantes.
@@ -375,13 +489,16 @@ function InvitationContent() {
 
                 <form className="mt-6 space-y-5" onSubmit={submitResponse}>
                   {checkingGuestSession ? (
-                    <p className="rounded-xl border border-border/70 bg-muted/40 p-3 text-sm text-muted-foreground" role="status">
+                    <p
+                      className="rounded-xl border border-border/70 bg-muted/40 p-3 text-sm text-muted-foreground"
+                      role="status"
+                    >
                       Verificando se você já está conectado...
                     </p>
                   ) : loggedIn ? (
                     <div className="space-y-3">
-                      <p className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-900">
-                        Conectado como <strong>{name}</strong>
+                      <p className="flex items-center gap-1 rounded-xl border border-emerald-500/20 bg-green-300/30 p-3 text-md text-emerald-900">
+                        <ShieldCheck /> Conectado como <strong>{name}</strong>
                         {phone ? ` · ${phone}` : ""}
                       </p>
                       {!phone && (
@@ -404,16 +521,8 @@ function InvitationContent() {
                     </div>
                   ) : (
                     <>
-                      <p className="text-sm text-muted-foreground">
-                        Já tem uma conta?{" "}
-                        <Link
-                          className="font-semibold text-primary underline-offset-4 hover:underline"
-                          href={`/guest/login?next=${encodeURIComponent(loginReturnTo)}`}
-                        >
-                          Entre e volte para este convite
-                        </Link>
-                      </p>
-                      <label className="block space-y-2 text-sm font-medium">
+                      
+                      <label className="block space-y-2 mt-10 text-sm font-medium">
                         Seu nome
                         <input
                           autoComplete="name"
@@ -433,23 +542,23 @@ function InvitationContent() {
                           required
                           value={phone}
                         />
-                        <span className="block text-xs font-normal text-muted-foreground">
-                          Use este mesmo número para consultar suas confirmações
-                          depois.
+                        <span className="flex gap-1 ml-1 text-xs font-normal text-muted-foreground">
+                          <CircleExclamationPoint size={15} /> Use este mesmo
+                          número para consultar suas confirmações depois.
                         </span>
                       </label>
                     </>
                   )}
 
                   <fieldset>
-                    <legend className="mb-2 text-sm font-medium">
+                    <legend className="mb-2 text-sm font-semibold">
                       Sua resposta
                     </legend>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-3 gap-3">
                       {responseOptions.map((option) => (
                         <button
                           aria-pressed={status === option.value}
-                          className={`rounded-xl border p-3 text-left transition ${
+                          className={`rounded-xl border p-2.5 text-left transition ${
                             status === option.value
                               ? "border-primary bg-primary/5 ring-2 ring-primary/10"
                               : "border-border hover:border-primary/30"
@@ -458,12 +567,13 @@ function InvitationContent() {
                           onClick={() => setStatus(option.value)}
                           type="button"
                         >
-                          <span className="block text-sm font-semibold">
+                          <span className="block text-center text-md font-semibold">
                             {option.label}
                           </span>
-                          <span className="mt-1 hidden text-[11px] leading-4 text-muted-foreground sm:block">
+                          {/* DESATIVADO */}
+                          {/* <span className="mt-1 hidden text-[11px] leading-4 text-muted-foreground sm:block">
                             {option.description}
-                          </span>
+                          </span> */}
                         </button>
                       ))}
                     </div>
@@ -471,7 +581,7 @@ function InvitationContent() {
 
                   {event.allowCompanions && status === "confirmed" && (
                     <fieldset className="space-y-3">
-                      <legend className="text-sm font-medium">
+                      <legend className="text-sm font-semibold">
                         Vai levar acompanhante?
                       </legend>
                       {event.maxCompanionsPerGuest === 0 ? (
@@ -479,113 +589,109 @@ function InvitationContent() {
                           className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-950"
                           role="alert"
                         >
-                          Este evento não permite acompanhantes.
+                          {/* Este evento não permite acompanhantes. */}
                         </p>
                       ) : (
-                      <div className="grid grid-cols-2 gap-3">
-                        <label
-                          className={`cursor-pointer rounded-xl border p-3 text-left transition focus-within:ring-2 focus-within:ring-primary/20 ${
-                            willBringCompanion
-                              ? "border-primary bg-primary/5 ring-2 ring-primary/10"
-                              : "border-border hover:border-primary/30"
-                          }`}
-                        >
-                          <input
-                            checked={willBringCompanion}
-                            className="sr-only"
-                            name="companion"
-                            onChange={() => {
-                              setWillBringCompanion(true);
-                              setCompanionCount((count) => Math.max(1, count));
-                            }}
-                            type="radio"
-                          />
-                          <span className="block text-sm font-semibold">
-                            Vou levar
-                          </span>
-                          <span className="mt-1 block text-xs text-muted-foreground">
-                            Vou com acompanhante
-                          </span>
-                        </label>
-                        <label
-                          className={`cursor-pointer rounded-xl border p-3 text-left transition focus-within:ring-2 focus-within:ring-primary/20 ${
-                            !willBringCompanion
-                              ? "border-primary bg-primary/5 ring-2 ring-primary/10"
-                              : "border-border hover:border-primary/30"
-                          }`}
-                        >
-                          <input
-                            checked={!willBringCompanion}
-                            className="sr-only"
-                            name="companion"
-                            onChange={() => {
-                              setWillBringCompanion(false);
-                              setCompanionCount(0);
-                            }}
-                            type="radio"
-                          />
-                          <span className="block text-sm font-semibold">
-                            Não vou levar
-                          </span>
-                          <span className="mt-1 block text-xs text-muted-foreground">
-                            Vou sem acompanhante
-                          </span>
-                        </label>
-                      </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <label
+                            className={`cursor-pointer rounded-xl border p-2.5 text-left transition focus-within:ring-2 focus-within:ring-primary/20 ${
+                              willBringCompanion
+                                ? "border-primary bg-primary/5 ring-2 ring-primary/10"
+                                : "border-border hover:border-primary/30"
+                            }`}
+                          >
+                            <input
+                              checked={willBringCompanion}
+                              className="sr-only"
+                              name="companion"
+                              onChange={() => {
+                                setWillBringCompanion(true);
+                                setCompanionCount((count) =>
+                                  Math.max(1, count),
+                                );
+                              }}
+                              type="radio"
+                            />
+                            <span className="text-center block text-sm font-semibold">
+                              Vou levar
+                            </span>
+                          </label>
+                          <label
+                            className={`cursor-pointer rounded-xl border p-2.5 text-left transition focus-within:ring-2 focus-within:ring-primary/20 ${
+                              !willBringCompanion
+                                ? "border-primary bg-primary/5 ring-2 ring-primary/10"
+                                : "border-border hover:border-primary/30"
+                            }`}
+                          >
+                            <input
+                              checked={!willBringCompanion}
+                              className="sr-only"
+                              name="companion"
+                              onChange={() => {
+                                setWillBringCompanion(false);
+                                setCompanionCount(0);
+                              }}
+                              type="radio"
+                            />
+                            <span className="text-center block text-sm font-semibold">
+                              Não vou levar
+                            </span>
+                          </label>
+                        </div>
                       )}
 
                       {willBringCompanion &&
                         event.maxCompanionsPerGuest !== 0 && (
-                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 p-3">
-                          <div>
-                            <p className="text-sm font-medium">
-                              Quantas pessoas vão com você?
-                            </p>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                              Não inclua você na contagem.
-                            </p>
+                          <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 p-3">
+                            <div>
+                              <p className="text-sm font-medium">
+                                Quantas pessoas vão com você?
+                              </p>
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                Não inclua você na contagem.
+                              </p>
+                            </div>
+                            <div
+                              aria-label="Quantidade de acompanhantes"
+                              className="flex items-center gap-3"
+                            >
+                              <button
+                                aria-label="Diminuir acompanhantes"
+                                className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-xl font-medium transition hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-40"
+                                disabled={companionCount <= 1}
+                                onClick={() =>
+                                  setCompanionCount((count) =>
+                                    Math.max(1, count - 1),
+                                  )
+                                }
+                                type="button"
+                              >
+                                −
+                              </button>
+                              <output
+                                aria-live="polite"
+                                className="min-w-5 text-center text-base font-semibold"
+                              >
+                                {companionCount}
+                              </output>
+                              <button
+                                aria-label="Adicionar acompanhante"
+                                className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-xl font-medium transition hover:border-primary/40"
+                                onClick={() =>
+                                  setCompanionCount((count) => count + 1)
+                                }
+                                disabled={
+                                  companionCount >=
+                                  (event.maxCompanionsPerGuest ??
+                                    Number.MAX_SAFE_INTEGER)
+                                }
+                                type="button"
+                              >
+                                +
+                              </button>
+                            </div>
                           </div>
-                          <div
-                            aria-label="Quantidade de acompanhantes"
-                            className="flex items-center gap-3"
-                          >
-                            <button
-                              aria-label="Diminuir acompanhantes"
-                              className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-xl font-medium transition hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-40"
-                              disabled={companionCount <= 1}
-                              onClick={() =>
-                                setCompanionCount((count) =>
-                                  Math.max(1, count - 1),
-                                )
-                              }
-                              type="button"
-                            >
-                              −
-                            </button>
-                            <output
-                              aria-live="polite"
-                              className="min-w-5 text-center text-base font-semibold"
-                            >
-                              {companionCount}
-                            </output>
-                            <button
-                              aria-label="Adicionar acompanhante"
-                              className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-xl font-medium transition hover:border-primary/40"
-                              onClick={() =>
-                                setCompanionCount((count) => count + 1)
-                              }
-                              disabled={
-                                companionCount >=
-                                (event.maxCompanionsPerGuest ??
-                                  Number.MAX_SAFE_INTEGER)
-                              }
-                              type="button"
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
-                      )}
+                        )}
                       {willBringCompanion &&
                         event.maxCompanionsPerGuest != null &&
                         event.maxCompanionsPerGuest > 0 &&
@@ -600,29 +706,6 @@ function InvitationContent() {
                           </p>
                         )}
                     </fieldset>
-                  )}
-
-                  {event.rsvpDeadline && (
-                    <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-primary">
-                      <span
-                        aria-hidden="true"
-                        className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold"
-                      >
-                        !
-                      </span>
-                      <div>
-                        <p className="text-sm font-semibold">
-                          Prazo para responder
-                        </p>
-                        <p className="mt-1 text-sm leading-5 text-foreground">
-                          Responda até{" "}
-                          <time dateTime={event.rsvpDeadline}>
-                            {formatDateTime(event.rsvpDeadline)}
-                          </time>
-                          .
-                        </p>
-                      </div>
-                    </div>
                   )}
 
                   <button
