@@ -67,7 +67,7 @@ export async function PATCH(request: NextRequest) {
     const accountQuery = identity.accountId
       ? GuestAccountDB.findById(identity.accountId)
       : GuestAccountDB.findOne({ phone: identity.phone });
-    const currentAccount = await accountQuery.select("name phone email googlePicture +googleSub");
+    const currentAccount = await accountQuery.select("name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub");
     if (!currentAccount) {
       return NextResponse.json(
         { message: "Conta de convidado não encontrada" },
@@ -94,6 +94,9 @@ export async function PATCH(request: NextRequest) {
         name: currentAccount.name,
         phone: currentAccount.phone ?? null,
         email: currentAccount.email ?? null,
+        emailVerified: currentAccount.emailVerified === true,
+        emailNotificationsEnabled:
+          currentAccount.emailNotificationsEnabled !== false,
         googlePicture: currentAccount.googlePicture ?? null,
         googleLinked: Boolean(currentAccount.googleSub),
       };
@@ -119,6 +122,8 @@ export async function PATCH(request: NextRequest) {
           name: string;
           phone: string | null;
           email: string | null;
+          emailVerified: boolean;
+          emailNotificationsEnabled: boolean;
           googlePicture: string | null;
           googleLinked: boolean;
           accountId: string;
@@ -234,13 +239,15 @@ export async function PATCH(request: NextRequest) {
           { _id: account._id },
           { $set: { name: result.data.name, phone: nextPhone } },
           { new: true, runValidators: true, session },
-        ).select("name phone email googlePicture +googleSub");
+        ).select("name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub");
         if (!updated) throw new AccountNotFoundError();
 
         updatedAccount = {
           name: updated.name,
           phone: updated.phone,
           email: updated.email ?? null,
+          emailVerified: updated.emailVerified === true,
+          emailNotificationsEnabled: updated.emailNotificationsEnabled !== false,
           googlePicture: updated.googlePicture ?? null,
           googleLinked: Boolean(updated.googleSub),
           accountId: String(updated._id),

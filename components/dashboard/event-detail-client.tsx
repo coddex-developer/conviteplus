@@ -9,6 +9,7 @@ import {
   Check,
   Clock3,
   Copy,
+  Mail,
   MapPin,
   Pencil,
   Printer,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AddGuestDialog } from "@/components/dashboard/add-guest-dialog";
+import { EventEmailNotificationsDialog } from "@/components/dashboard/event-email-notifications-dialog";
 import { EventFormDialog } from "@/components/dashboard/event-form-dialog";
 import { EventSettingsDialog } from "@/components/dashboard/event-settings-dialog";
 import { GuestList } from "@/components/dashboard/guest-list";
@@ -45,6 +47,7 @@ export function EventDetailClient({ eventId }: Props) {
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [emailNotificationsOpen, setEmailNotificationsOpen] = useState(false);
   const [guestOpen, setGuestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -501,6 +504,26 @@ export function EventDetailClient({ eventId }: Props) {
               </span>
             </button>
             <button
+              className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              onClick={() => {
+                setAdjustmentsOpen(false);
+                setEmailNotificationsOpen(true);
+              }}
+              type="button"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Mail aria-hidden="true" className="size-[18px]" />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold">
+                  Notificações por e-mail
+                </span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  Ativar envios e personalizar mensagens
+                </span>
+              </span>
+            </button>
+            <button
               className="flex min-h-14 items-center gap-3 rounded-xl border border-destructive/20 px-4 text-left text-destructive transition hover:bg-destructive/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive"
               onClick={() => {
                 setAdjustmentsOpen(false);
@@ -538,6 +561,14 @@ export function EventDetailClient({ eventId }: Props) {
           onOpenChange={setSettingsOpen}
           onSaved={refreshDetails}
           open={settingsOpen}
+        />
+      )}
+      {emailNotificationsOpen && (
+        <EventEmailNotificationsDialog
+          eventId={eventId}
+          onOpenChange={setEmailNotificationsOpen}
+          onSaved={refreshDetails}
+          open={emailNotificationsOpen}
         />
       )}
       {guestOpen && (

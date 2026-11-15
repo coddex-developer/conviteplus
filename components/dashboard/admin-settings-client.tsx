@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AdminCloudinarySettingsClient } from "@/components/dashboard/admin-cloudinary-settings-client";
+import { AdminEmailSettingsClient } from "@/components/dashboard/admin-email-settings-client";
+import { AdminEmailTemplatesClient } from "@/components/dashboard/admin-email-templates-client";
 import {
   SettingsCategoryIcon,
   type SettingsCategory,
@@ -98,6 +100,8 @@ export function AdminSettingsClient() {
   const requestedTab = searchParams.get("tab");
   const activeTab: SettingsTab =
     requestedTab === "notifications" ||
+    requestedTab === "email" ||
+    requestedTab === "templates" ||
     requestedTab === "oauth" ||
     requestedTab === "cloudinary"
       ? requestedTab
@@ -212,6 +216,16 @@ export function AdminSettingsClient() {
       description: "Atividade no dashboard",
     },
     {
+      id: "email",
+      title: "E-mail",
+      description: "Servidor e envio automático",
+    },
+    {
+      id: "templates",
+      title: "Modelos",
+      description: "Mensagens dos e-mails",
+    },
+    {
       id: "oauth",
       title: "OAuth",
       description: "Acesso dos convidados com Google",
@@ -234,8 +248,8 @@ export function AdminSettingsClient() {
             Configurações
           </h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
-            Gerencie seu perfil, os avisos do painel e a autenticação dos
-            convidados.
+            Gerencie seu perfil, os avisos do painel, os e-mails automáticos e a
+            autenticação dos convidados.
           </p>
         </div>
 
@@ -345,11 +359,16 @@ export function AdminSettingsClient() {
                 <div className="mt-6 flex items-start gap-3 rounded-2xl border border-primary/15 bg-primary/5 p-4">
                   <SettingsCategoryIcon category="notifications" />
                   <p className="text-sm leading-6">
-                    As notificações internas estão ativas. O sistema não envia
-                    e-mails nem SMS.
+                    As notificações internas estão ativas. Os e-mails automáticos
+                    para os convidados são configurados na aba{" "}
+                    <span className="font-semibold">E-mail</span>.
                   </p>
                 </div>
               </div>
+            ) : activeTab === "email" ? (
+              <AdminEmailSettingsClient />
+            ) : activeTab === "templates" ? (
+              <AdminEmailTemplatesClient />
             ) : activeTab === "cloudinary" ? (
               <AdminCloudinarySettingsClient />
             ) : (
