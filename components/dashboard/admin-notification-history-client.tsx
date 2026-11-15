@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Bell, Check, Clock3 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, Check, Clock3, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatEventDate } from "@/lib/date-format";
@@ -117,6 +117,13 @@ export function AdminNotificationHistoryClient() {
               Consulte pedidos e alterações enviados pelos convidados, inclusive
               notificações já limpas do sino.
             </p>
+            <Link
+              className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
+              href="/dashboard/notifications/email"
+            >
+              <Mail className="size-4" />
+              Ver e-mails automáticos enviados
+            </Link>
           </div>
         </div>
 

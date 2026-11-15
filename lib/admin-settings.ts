@@ -28,7 +28,7 @@ export function encryptAdminSecret(value: string) {
   ].join(".");
 }
 
-function decryptAdminSecret(value?: string | null) {
+export function decryptAdminSecret(value?: string | null) {
   if (!value) return null;
   const [ivPart, tagPart, encryptedPart] = value.split(".");
   if (!ivPart || !tagPart || !encryptedPart) {
@@ -129,5 +129,41 @@ export async function getCloudinaryCredentials() {
       decryptAdminSecret(settings?.cloudinaryApiSecretEncrypted) ??
       process.env.CLOUDINARY_API_SECRET ??
       "",
+  };
+}
+
+export type SmtpEncryption = "ssl" | "starttls";
+
+export type SmtpSettings = {
+  fromEmail: string;
+  fromName: string;
+  host: string;
+  port: number;
+  encryption: SmtpEncryption;
+  username: string;
+  password: string;
+  testedAt: Date | null;
+  enabled: boolean;
+};
+
+export async function getSmtpSettings(): Promise<SmtpSettings> {
+  const settings = await getAdminSettingsRecord();
+  const port = settings?.smtpPort ?? 465;
+  const encryption = settings?.smtpEncryption === "starttls" ? "starttls" : "ssl";
+  return {
+    fromEmail:
+      settings?.smtpFromEmail || process.env.SMTP_FROM_EMAIL || "coddexdeveloper@conviteplus.online",
+    fromName:
+      settings?.smtpFromName || process.env.SMTP_FROM_NAME || "ConvitePlus",
+    host: settings?.smtpHost || process.env.SMTP_HOST || "",
+    port: Number.isFinite(port) ? port : 465,
+    encryption,
+    username: settings?.smtpUsername || process.env.SMTP_USERNAME || "",
+    password:
+      decryptAdminSecret(settings?.smtpPasswordEncrypted) ??
+      process.env.SMTP_PASSWORD ??
+      "",
+    testedAt: settings?.smtpTestedAt ?? null,
+    enabled: settings?.emailNotificationsEnabled ?? false,
   };
 }

@@ -112,7 +112,112 @@ escolher se o convidado pode levar cônjuge/filhos, qualquer pessoa, seguir um
 aviso personalizado ou não exibir aviso. A orientação aparece no convite e na
 página do evento do convidado.
 
-### Deploy na Vercel
+### E-mail e notificações automáticas
+
+O ConvitePlus envia comunicações automáticas por e-mail de acordo com a
+confirmação de presença (RSVP) de cada convidado. Toda a comunicação SMTP
+acontece exclusivamente no servidor, usando a conta profissional configurada
+pelo administrador.
+
+#### Configuração SMTP (Hostinger)
+
+Em **Configurações > E-mail**, informe:
+
+- **E-mail remetente:** `coddexdeveloper@conviteplus.online`
+- **Nome do remetente:** `ConvitePlus`
+- **Servidor SMTP:** `smtp.hostinger.com`
+- **Porta:** `465` (com criptografia **SSL/TLS**) ou `587` (com **STARTTLS**)
+- **Usuário SMTP:** o endereço completo da conta de e-mail
+- **Senha SMTP:** a senha da própria caixa de e-mail
+
+A senha SMTP é criptografada no banco com AES-256-GCM (chave derivada de
+`JWT_SECRET`) e nunca é devolvida ao navegador, a logs ou a respostas de API.
+
+O botão **Enviar e-mail de teste** envia uma mensagem real usando os dados
+preenchidos naquele momento, **sem salvar** as configurações. Em caso de erro, a
+mensagem indica problemas prováveis de autenticação, conexão, porta ou
+criptografia, sem expor dados sensíveis. Os envios automáticos só podem ser
+**ativados** depois que a conexão SMTP for validada com sucesso; ao salvar com a
+chave de ativação ligada, o servidor refaz a verificação e, se ela falhar, mantém
+os envios desativados. O administrador pode atualizar as configurações e testar
+novamente sempre que necessário.
+
+Como alternativa às variáveis de ambiente, é possível configurar
+`SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` e
+`SMTP_PASSWORD`; a tela do painel continua sendo a forma recomendada.
+
+#### Modelos de mensagens
+
+Em **Configurações > Modelos**, o administrador pode editar o assunto e o
+conteúdo de três modelos independentes, visualizar uma prévia responsiva e
+restaurar o padrão original a qualquer momento:
+
+1. **Lembrete de evento próximo** — convidados confirmados (`Vou`).
+2. **Lembrete de confirmação** — convidados indecisos (`Talvez`).
+3. **Convite ainda disponível** — convidados que não vão (`Não vou`).
+
+As mensagens aceitam variáveis entre chaves duplas, substituídas pelos dados
+reais no momento do envio:
+
+`{{nome_convidado}}`, `{{nome_evento}}`, `{{data_evento}}`,
+`{{horario_evento}}`, `{{local_evento}}`, `{{prazo_confirmacao}}`,
+`{{link_convite}}`, `{{link_dashboard}}`, `{{nome_organizador}}` e
+`{{contato_organizador}}`.
+
+Modelos com variáveis desconhecidas ou com variáveis obrigatórias ausentes não
+são aceitos. Os e-mails são gerados em HTML responsivo com versão em texto
+simples, alinhados à identidade do ConvitePlus.
+
+#### Configurações por evento
+
+Na página do evento (`/dashboard/events/[id]`), em **Ajustes > Notificações por
+e-mail**, é possível:
+
+- Ativar ou desativar os envios automáticos daquele evento (sem alterar as
+  respostas de presença).
+- Usar os modelos padrão das configurações gerais ou personalizar os três
+  modelos exclusivamente para aquele evento.
+- Voltar aos modelos padrão a qualquer momento.
+
+Mudanças nos modelos globais refletem automaticamente nos eventos que usam o
+padrão; personalizações de um evento não afetam os demais.
+
+#### E-mail dos convidados e LGPD
+
+Contas autenticadas pelo Google aproveitam o e-mail verificado da conta. Contas
+criadas por telefone podem adicionar/atualizar um e-mail no dashboard do
+convidado; o endereço precisa ser **verificado** por um link enviado por e-mail
+antes de ser usado. O convidado pode desativar o recebimento de notificações a
+qualquer momento. Convidados sem e-mail válido não recebem mensagens, e a
+situação é registrada no histórico para o administrador. Os e-mails são usados
+apenas para comunicações relacionadas aos eventos, sem publicidade.
+
+#### Agendamento automático (Vercel Cron)
+
+A rotina de envio roda em `GET /api/cron/notifications`, protegida pelo cabeçalho
+`Authorization: Bearer <CRON_SECRET>`. A Vercel chama essa rota conforme o
+`vercel.json` (a cada 15 minutos por padrão). O plano Hobby da Vercel limita o
+Cron a uma execução diária; para intervalos menores, use o plano Pro ou um
+agendador externo que chame o endpoint com o `CRON_SECRET`.
+
+A rotina consulta eventos ativos, identifica convidados elegíveis pelo status
+atual, respeita o prazo de confirmação e o fuso **America/Sao_Paulo**, envia os
+e-mails e registra o resultado. Há controle de idempotência por
+`(evento, convidado, tipo)` para evitar duplicidades, e falhas de SMTP são
+registradas com nova tentativa controlada (até 3 tentativas). Se o status do
+convidado mudar antes do envio, a notificação deixa de ser pertinente e não é
+enviada. Lembretes de convidados "Talvez" só são enviados quando o evento possui
+prazo de confirmação configurado.
+
+#### Histórico de envios
+
+Em **Notificações > E-mails enviados** (`/dashboard/notifications/email`), o
+administrador acompanha nome do convidado, evento, destinatário, tipo de
+notificação, data da tentativa, situação (`Pendente`, `Enviado`, `Falhou` ou
+`Ignorado`) e o motivo da falha. "Enviado" significa que o servidor SMTP aceitou
+a mensagem, não que ela foi entregue ou aberta na caixa de entrada.
+
+
 
 Importe o repositório na Vercel usando o preset Next.js; não é necessário um
 `vercel.json`. Configure as variáveis de ambiente em **Project Settings >
@@ -120,6 +225,12 @@ Environment Variables** antes do primeiro deploy:
 
 - Obrigatórias: `MONGODB_URI`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` e `JWT_SECRET`
   (com pelo menos 32 bytes aleatórios).
+- Agendamento de e-mails: `CRON_SECRET` (valor aleatório com pelo menos 32
+  caracteres) para proteger a rota `/api/cron/notifications` chamada pelo
+  Vercel Cron.
+- E-mail: configure o SMTP na tela **Configurações > E-mail** do painel ou use
+  as variáveis `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_USERNAME` e `SMTP_PASSWORD` como fallback.
 - Google OAuth: configure as credenciais e a URL pública na tela OAuth do
   dashboard ou defina `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` e
   `PUBLIC_APP_URL` no ambiente.

@@ -3,6 +3,7 @@ import { getGuestSessionPhone, guestAuthorizationError, createGuestSessionToken,
 import { normalizePhone, PhoneSchema } from "@/lib/phone";
 import { isValidInvitationToken } from "@/lib/invitation-token";
 import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
+import { sendDeclinedFollowUp } from "@/lib/email-scheduler";
 import EventDB from "@/models/EventDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -190,6 +191,18 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       });
     }
 
+    if (response.status === "declined") {
+      try {
+        await sendDeclinedFollowUp({
+          eventId: String(event._id),
+          phone,
+          guestName: name,
+        });
+      } catch (error) {
+        console.error("Erro ao enviar e-mail de acompanhamento (não vai):", error);
+      }
+    }
+
     const responseJson = NextResponse.json(
       { message: "Resposta registrada", responseId: String(response._id) },
       { status: existing ? 200 : 201 },
@@ -320,6 +333,19 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         ],
       });
     }
+
+    if (response.status === "declined") {
+      try {
+        await sendDeclinedFollowUp({
+          eventId: String(event._id),
+          phone,
+          guestName: response.name,
+        });
+      } catch (error) {
+        console.error("Erro ao enviar e-mail de acompanhamento (não vai):", error);
+      }
+    }
+
     return NextResponse.json({ message: "Resposta atualizada" });
   } catch (error) {
     console.error("Erro ao atualizar confirmação:", error);

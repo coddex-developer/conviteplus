@@ -3,6 +3,8 @@
 import { FormEvent, useState } from "react";
 import {
   AlertTriangle,
+  BadgeCheck,
+  Mail,
   Phone,
   Save,
   Trash2,
@@ -34,6 +36,8 @@ export type GuestAccount = {
   name: string;
   phone: string | null;
   email: string | null;
+  emailVerified: boolean;
+  emailNotificationsEnabled: boolean;
   googlePicture: string | null;
   googleLinked: boolean;
 };
@@ -58,6 +62,12 @@ export function GuestAccountSettingsDialog({
 }: Props) {
   const [name, setName] = useState(account.name);
   const [phone, setPhone] = useState(account.phone ?? "");
+  const [email, setEmail] = useState(account.email ?? "");
+  const [emailNotificationsEnabled, setEmailNotificationsEnabled] = useState(
+    account.emailNotificationsEnabled !== false,
+  );
+  const [emailVerified] = useState(account.emailVerified === true);
+  const [resending, setResending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -66,21 +76,47 @@ export function GuestAccountSettingsDialog({
     event.preventDefault();
     setSaving(true);
     try {
-      const response = await fetch("/api/guest/account", {
+      const accountResponse = await fetch("/api/guest/account", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, phone: phone || null }),
       });
-      const result = (await response.json()) as {
+      const accountResult = (await accountResponse.json()) as {
         account?: GuestAccount;
         message?: string;
       };
-      if (!response.ok || !result.account) {
-        throw new Error(result.message ?? "Não foi possível salvar as alterações.");
+      if (!accountResponse.ok || !accountResult.account) {
+        throw new Error(
+          accountResult.message ?? "Não foi possível salvar as alterações.",
+        );
       }
 
+      const emailResponse = await fetch("/api/guest/account/email", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(account.googleLinked ? {} : { email: email || null }),
+          emailNotificationsEnabled,
+        }),
+      });
+      const emailResult = (await emailResponse.json()) as {
+        account?: GuestAccount;
+        message?: string;
+      };
+      if (!emailResponse.ok || !emailResult.account) {
+        throw new Error(
+          emailResult.message ?? "Não foi possível salvar seu e-mail.",
+        );
+      }
+
+      const merged: GuestAccount = {
+        ...emailResult.account,
+        name: accountResult.account.name,
+        phone: accountResult.account.phone,
+      };
+
       toast.success("Configurações atualizadas");
-      onSaved(result.account);
+      onSaved(merged);
       onOpenChange(false);
     } catch (error) {
       toast.error("Não foi possível atualizar sua conta", {
@@ -89,6 +125,30 @@ export function GuestAccountSettingsDialog({
       });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function resendVerification() {
+    setResending(true);
+    try {
+      const response = await fetch("/api/guest/account/email", {
+        method: "POST",
+      });
+      const result = (await response.json()) as {
+        account?: GuestAccount;
+        message?: string;
+      };
+      if (!response.ok || !result.account) {
+        throw new Error(result.message ?? "Não foi possível reenviar.");
+      }
+      toast.success("E-mail de verificação reenviado");
+    } catch (error) {
+      toast.error("Não foi possível reenviar", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    } finally {
+      setResending(false);
     }
   }
 
@@ -169,6 +229,67 @@ export function GuestAccountSettingsDialog({
                 Opcional. Se preferir, você pode adicionar esse número depois.
                 Ao trocar um telefone já cadastrado, suas respostas e pedidos
                 serão transferidos para o novo número.
+              </span>
+            </label>
+
+            {!account.googleLinked && (
+              <label className="block space-y-2">
+                <span className="text-sm font-semibold">E-mail</span>
+                <span className="relative block">
+                  <Mail className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    autoComplete="email"
+                    className={`${inputClass} pl-10`}
+                    maxLength={254}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="voce@exemplo.com"
+                    type="email"
+                    value={email}
+                  />
+                </span>
+                <span className="block text-xs leading-5 text-muted-foreground">
+                  Usado para enviar lembretes e confirmações dos seus eventos.
+                  O endereço precisa ser verificado antes de receber mensagens.
+                </span>
+                {email && !emailVerified && (
+                  <span className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-900">
+                    E-mail ainda não verificado.
+                    <button
+                      className="font-semibold text-amber-900 underline"
+                      disabled={resending}
+                      onClick={() => void resendVerification()}
+                      type="button"
+                    >
+                      {resending ? "Enviando..." : "Reenviar verificação"}
+                    </button>
+                  </span>
+                )}
+                {email && emailVerified && (
+                  <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                    <BadgeCheck className="size-4" />
+                    E-mail verificado
+                  </span>
+                )}
+              </label>
+            )}
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 p-4">
+              <input
+                checked={emailNotificationsEnabled}
+                className="mt-1 size-4 accent-primary"
+                onChange={(event) =>
+                  setEmailNotificationsEnabled(event.target.checked)
+                }
+                type="checkbox"
+              />
+              <span>
+                <span className="block text-sm font-semibold">
+                  Receber notificações por e-mail
+                </span>
+                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                  Você pode desativar a qualquer momento. Usamos seu e-mail
+                  apenas para comunicações sobre os eventos em que você participa.
+                </span>
               </span>
             </label>
 

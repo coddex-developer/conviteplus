@@ -87,6 +87,31 @@ const EventDBModelSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+
+    emailNotificationsEnabled: {
+      type: Boolean,
+      default: true,
+    },
+
+    emailTemplatesCustom: {
+      type: Boolean,
+      default: false,
+    },
+
+    emailTemplates: {
+      confirmed: {
+        subject: { type: String, trim: true, default: "" },
+        body: { type: String, trim: true, default: "" },
+      },
+      maybe: {
+        subject: { type: String, trim: true, default: "" },
+        body: { type: String, trim: true, default: "" },
+      },
+      declined: {
+        subject: { type: String, trim: true, default: "" },
+        body: { type: String, trim: true, default: "" },
+      },
+    },
   },
   {
     timestamps: true,
@@ -105,7 +130,10 @@ if (
     !cachedPolicyPath ||
     !Array.isArray(cachedPolicyEnumValues) ||
     !cachedPolicyEnumValues.includes("none") ||
-    !cachedModel.schema.path("companionNotice"))
+    !cachedModel.schema.path("companionNotice") ||
+    !cachedModel.schema.path("emailNotificationsEnabled") ||
+    !cachedModel.schema.path("emailTemplatesCustom") ||
+    !cachedModel.schema.path("emailTemplates"))
 ) {
   mongoose.deleteModel("EventDB");
 }

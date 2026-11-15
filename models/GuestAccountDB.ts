@@ -31,6 +31,18 @@ const GuestAccountSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    emailNotificationsEnabled: {
+      type: Boolean,
+      default: true,
+    },
+    emailVerificationTokenHash: {
+      type: String,
+      select: false,
+    },
+    emailVerificationExpiresAt: {
+      type: Date,
+      select: false,
+    },
     googlePicture: {
       type: String,
       trim: true,
