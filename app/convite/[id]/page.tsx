@@ -513,7 +513,7 @@ function InvitationContent() {
                   ) : loggedIn ? (
                     <div className="space-y-3">
                       <div className="flex flex-col items-center gap-1 rounded-xl border border-emerald-500/20 bg-green-300/30 p-3 text-md text-emerald-900">
-                        <p><ShieldCheck /> Conectado como:</p> <p><strong>{name}</strong></p>
+                        <p className="flex gap-1"><ShieldCheck /> Conectado como:</p> <p><strong>{name}</strong></p>
                         {/* {email ? ` · ${email}` : ""} */}
                       </div>
                     </div>
