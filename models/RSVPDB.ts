@@ -8,6 +8,12 @@ const RSVPDBModelSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    accountId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "GuestAccountDB",
+      default: null,
+      index: true,
+    },
     name: {
       type: String,
       required: true,
@@ -15,7 +21,7 @@ const RSVPDBModelSchema = new mongoose.Schema(
     },
     phone: {
       type: String,
-      required: true,
+      default: null,
       index: true,
     },
     status: {
@@ -34,9 +40,19 @@ const RSVPDBModelSchema = new mongoose.Schema(
   },
 );
 
-RSVPDBModelSchema.index({ eventId: 1, phone: 1 }, { unique: true });
+RSVPDBModelSchema.index({ eventId: 1, phone: 1 }, { unique: true, sparse: true });
+RSVPDBModelSchema.index(
+  { eventId: 1, accountId: 1 },
+  { unique: true, sparse: true },
+);
+
+const cachedModel = mongoose.models.RSVPDB;
+if (cachedModel && !cachedModel.schema.path("accountId")) {
+  mongoose.deleteModel("RSVPDB");
+}
 
 const RSVPDB =
   mongoose.models.RSVPDB || mongoose.model("RSVPDB", RSVPDBModelSchema);
 
 export default RSVPDB;
+

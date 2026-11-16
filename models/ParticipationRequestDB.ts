@@ -8,7 +8,13 @@ const ParticipationRequestSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    phone: { type: String, required: true, index: true },
+    accountId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "GuestAccountDB",
+      default: null,
+      index: true,
+    },
+    phone: { type: String, default: null, index: true },
     guestName: { type: String, trim: true, default: "" },
     status: {
       type: String,
@@ -24,9 +30,19 @@ const ParticipationRequestSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-ParticipationRequestSchema.index({ eventId: 1, phone: 1 }, { unique: true });
+ParticipationRequestSchema.index(
+  { eventId: 1, phone: 1 },
+  { unique: true, sparse: true },
+);
+ParticipationRequestSchema.index(
+  { eventId: 1, accountId: 1 },
+  { unique: true, sparse: true },
+);
 
 const cachedModel = mongoose.models.ParticipationRequestDB;
+if (cachedModel && !cachedModel.schema.path("accountId")) {
+  mongoose.deleteModel("ParticipationRequestDB");
+}
 if (
   cachedModel &&
   (!cachedModel.schema.path("adminReadAt") ||

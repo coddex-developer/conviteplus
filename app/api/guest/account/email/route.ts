@@ -4,15 +4,9 @@ import {
 } from "@/lib/guest-auth";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
-import {
-  createEmailVerificationToken,
-  sendEmailVerification,
-} from "@/lib/guest-email";
-import { getAdminSettingsRecord } from "@/lib/admin-settings";
+import { requestOtp } from "@/lib/guest-otp";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
-
-const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 
 const EmailPatchSchema = z
   .object({
@@ -129,29 +123,14 @@ export async function PATCH(request: NextRequest) {
         account.emailVerificationExpiresAt = undefined;
 
         if (!isGoogleEmail) {
-          const { token, hash } = createEmailVerificationToken(
-            String(account._id),
-          );
-          account.emailVerificationTokenHash = hash;
-          account.emailVerificationExpiresAt = new Date(
-            Date.now() + VERIFICATION_TTL_MS,
-          );
           await account.save();
 
-          const settings = await getAdminSettingsRecord();
-          const publicAppUrl =
-            settings?.publicAppUrl ||
-            process.env.PUBLIC_APP_URL ||
-            "http://localhost:3000";
-          try {
-            await sendEmailVerification({
-              email: nextEmail,
-              name: account.name || "Convidado",
-              token,
-              publicAppUrl,
-            });
-          } catch (error) {
-            console.error("Erro ao enviar e-mail de verificação:", error);
+          const outcome = await requestOtp(nextEmail, "verification");
+          if (!outcome.ok) {
+            return NextResponse.json(
+              { message: outcome.message },
+              { status: outcome.status },
+            );
           }
         }
       }
@@ -201,25 +180,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ account: accountForClient(account) });
     }
 
-    const { token, hash } = createEmailVerificationToken(String(account._id));
-    account.emailVerificationTokenHash = hash;
-    account.emailVerificationExpiresAt = new Date(
-      Date.now() + VERIFICATION_TTL_MS,
-    );
-    await account.save();
-
-    const settings = await getAdminSettingsRecord();
-    const publicAppUrl =
-      settings?.publicAppUrl || process.env.PUBLIC_APP_URL || "http://localhost:3000";
-    try {
-      await sendEmailVerification({
-        email: account.email,
-        name: account.name || "Convidado",
-        token,
-        publicAppUrl,
-      });
-    } catch (error) {
-      console.error("Erro ao reenviar e-mail de verificação:", error);
+    const outcome = await requestOtp(account.email, "verification");
+    if (!outcome.ok) {
+      return NextResponse.json({ message: outcome.message }, { status: outcome.status });
     }
 
     return NextResponse.json({ account: accountForClient(account) });

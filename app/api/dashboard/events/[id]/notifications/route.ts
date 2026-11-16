@@ -1,14 +1,12 @@
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
 import {
-  DEFAULT_EMAIL_TEMPLATES,
   EMAIL_TEMPLATE_KEYS,
   EMAIL_VARIABLES,
   validateEmailTemplate,
   type EmailTemplate,
   type EmailTemplateKey,
 } from "@/lib/email-notifications";
-import EmailNotificationTemplateDB from "@/models/EmailNotificationTemplateDB";
 import EventDB from "@/models/EventDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
@@ -20,6 +18,8 @@ const EmailTemplateSchema = z.object({
   subject: z.string().trim().max(300),
   body: z.string().trim().max(10000),
 });
+
+const IntervalSchema = z.coerce.number().int().min(0).max(365);
 
 const PatchSchema = z
   .object({
@@ -33,29 +33,21 @@ const PatchSchema = z
       })
       .strict()
       .optional(),
+    emailConfirmedReminderDays: IntervalSchema.optional(),
+    emailMaybeReminderDays: IntervalSchema.optional(),
+    emailMaybeFinalReminderDays: IntervalSchema.optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {
     message: "Informe ao menos uma configuração",
   });
 
-async function getGlobalTemplates() {
-  const record = await EmailNotificationTemplateDB.findOne({
-    key: "primary",
-  }).lean();
-  const templates = {} as Record<EmailTemplateKey, EmailTemplate>;
-  for (const key of EMAIL_TEMPLATE_KEYS) {
-    const stored = record?.[key];
-    templates[key] = stored?.subject
-      ? { subject: stored.subject, body: stored.body }
-      : DEFAULT_EMAIL_TEMPLATES[key];
-  }
-  return templates;
-}
-
 function serializeEventNotifications(event: {
   emailNotificationsEnabled: boolean;
   emailTemplatesCustom: boolean;
+  emailConfirmedReminderDays: number;
+  emailMaybeReminderDays: number;
+  emailMaybeFinalReminderDays: number;
   emailTemplates?: {
     confirmed?: { subject?: string; body?: string };
     maybe?: { subject?: string; body?: string };
@@ -65,6 +57,9 @@ function serializeEventNotifications(event: {
   return {
     emailNotificationsEnabled: event.emailNotificationsEnabled !== false,
     emailTemplatesCustom: event.emailTemplatesCustom === true,
+    emailConfirmedReminderDays: event.emailConfirmedReminderDays ?? 1,
+    emailMaybeReminderDays: event.emailMaybeReminderDays ?? 3,
+    emailMaybeFinalReminderDays: event.emailMaybeFinalReminderDays ?? 1,
     emailTemplates: {
       confirmed: event.emailTemplates?.confirmed ?? { subject: "", body: "" },
       maybe: event.emailTemplates?.maybe ?? { subject: "", body: "" },
@@ -85,15 +80,17 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
   try {
     await dbConnect();
     const event = await EventDB.findById(id)
-      .select("emailNotificationsEnabled emailTemplatesCustom emailTemplates")
+      .select(
+        "eventName emailNotificationsEnabled emailTemplatesCustom emailTemplates emailConfirmedReminderDays emailMaybeReminderDays emailMaybeFinalReminderDays",
+      )
       .lean();
     if (!event) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
 
     return NextResponse.json({
+      eventName: event.eventName,
       ...serializeEventNotifications(event),
-      globalTemplates: await getGlobalTemplates(),
       variables: EMAIL_VARIABLES,
     });
   } catch (error) {
@@ -142,6 +139,17 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     }
     if (result.data.emailTemplatesCustom !== undefined) {
       event.emailTemplatesCustom = result.data.emailTemplatesCustom;
+    }
+    if (result.data.emailConfirmedReminderDays !== undefined) {
+      event.emailConfirmedReminderDays =
+        result.data.emailConfirmedReminderDays;
+    }
+    if (result.data.emailMaybeReminderDays !== undefined) {
+      event.emailMaybeReminderDays = result.data.emailMaybeReminderDays;
+    }
+    if (result.data.emailMaybeFinalReminderDays !== undefined) {
+      event.emailMaybeFinalReminderDays =
+        result.data.emailMaybeFinalReminderDays;
     }
 
     if (result.data.emailTemplates) {

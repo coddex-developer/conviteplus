@@ -1,7 +1,8 @@
 import {
-  getGuestSessionPhone,
+  getGuestSessionIdentity,
   guestAuthorizationError,
 } from "@/lib/guest-auth";
+import { guestLookupFilter } from "@/lib/guest-account";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
@@ -12,8 +13,9 @@ export async function GET(request: NextRequest) {
   const authorizationError = guestAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
-  const phone = getGuestSessionPhone(request);
-  if (!phone) {
+  const identity = getGuestSessionIdentity(request);
+  const lookup = identity ? guestLookupFilter(identity) : null;
+  if (!lookup) {
     return NextResponse.json({ notifications: [], unreadCount: 0 });
   }
 
@@ -21,14 +23,14 @@ export async function GET(request: NextRequest) {
     await dbConnect();
     const [notifications, unreadCount] = await Promise.all([
       ParticipationRequestDB.find({
-        phone,
+        ...lookup,
         guestDismissedAt: null,
       })
         .sort({ updatedAt: -1 })
         .limit(50)
         .lean(),
       ParticipationRequestDB.countDocuments({
-        phone,
+        ...lookup,
         status: { $in: ["approved", "rejected"] },
         guestReadAt: null,
         guestDismissedAt: null,
@@ -74,8 +76,9 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const authorizationError = guestAuthorizationError(request);
   if (authorizationError) return authorizationError;
-  const phone = getGuestSessionPhone(request);
-  if (!phone) {
+  const identity = getGuestSessionIdentity(request);
+  const lookup = identity ? guestLookupFilter(identity) : null;
+  if (!lookup) {
     return NextResponse.json({ markedRead: 0 });
   }
 
@@ -103,7 +106,7 @@ export async function PATCH(request: NextRequest) {
     const update = await ParticipationRequestDB.updateMany(
       {
         _id: { $in: result.data.ids },
-        phone,
+        ...lookup,
         status: { $in: ["approved", "rejected"] },
         guestReadAt: null,
       },
@@ -122,15 +125,16 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const authorizationError = guestAuthorizationError(request);
   if (authorizationError) return authorizationError;
-  const phone = getGuestSessionPhone(request);
-  if (!phone) {
+  const identity = getGuestSessionIdentity(request);
+  const lookup = identity ? guestLookupFilter(identity) : null;
+  if (!lookup) {
     return NextResponse.json({ cleared: 0 });
   }
 
   try {
     await dbConnect();
     const result = await ParticipationRequestDB.updateMany(
-      { phone, guestDismissedAt: null },
+      { ...lookup, guestDismissedAt: null },
       { $set: { guestDismissedAt: new Date() } },
     );
     return NextResponse.json({ cleared: result.modifiedCount });
@@ -142,3 +146,4 @@ export async function DELETE(request: NextRequest) {
     );
   }
 }
+

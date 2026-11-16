@@ -1,8 +1,10 @@
 import {
+  accountNeedsMigration,
   getGuestSessionIdentity,
   guestAuthorizationError,
 } from "@/lib/guest-auth";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
+import { guestLookupFilter } from "@/lib/guest-account";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
@@ -17,26 +19,57 @@ export async function GET(request: NextRequest) {
   if (!identity) {
     return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
   }
-  const phone = identity.phone;
 
   try {
     await dbConnect();
-    const [account, responses, requests, googleSettings] = await Promise.all([
-      identity.accountId
-        ? GuestAccountDB.findById(identity.accountId).select("name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub")
-        : GuestAccountDB.findOne({ phone }).select("name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub"),
-      phone ? RSVPDB.find({ phone }).sort({ createdAt: -1 }).lean() : [],
-      phone
-        ? ParticipationRequestDB.find({ phone })
+    const account = identity.accountId
+      ? await GuestAccountDB.findById(identity.accountId).select(
+          "name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub",
+        )
+      : await GuestAccountDB.findOne({ phone: identity.phone }).select(
+          "name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub",
+        );
+
+    if (!account) {
+      return NextResponse.json(
+        { message: "Conta de convidado não encontrada" },
+        { status: 404 },
+      );
+    }
+
+    const migrationRequired = accountNeedsMigration(account);
+    const googleSettings = await getGoogleOAuthSettings();
+
+    const accountForClient = {
+      name: account.name,
+      phone: account.phone ?? null,
+      email: account.email ?? null,
+      emailVerified: account.emailVerified === true,
+      emailNotificationsEnabled: account.emailNotificationsEnabled !== false,
+      googlePicture: account.googlePicture ?? null,
+      googleLinked: Boolean(account.googleSub),
+      migrationRequired,
+    };
+
+    if (migrationRequired) {
+      return NextResponse.json({
+        account: accountForClient,
+        googleOAuthEnabled: googleSettings.enabled,
+        responses: [],
+        requests: [],
+      });
+    }
+
+    const lookup = guestLookupFilter(identity);
+    const [responses, requests] = await Promise.all([
+      lookup ? RSVPDB.find(lookup).sort({ createdAt: -1 }).lean() : [],
+      lookup
+        ? ParticipationRequestDB.find(lookup)
             .sort({ updatedAt: -1 })
             .limit(50)
             .lean()
         : [],
-      getGoogleOAuthSettings(),
     ]);
-    if (!account) {
-      return NextResponse.json({ message: "Conta de convidado não encontrada" }, { status: 404 });
-    }
 
     const eventIds = [
       ...new Set([
@@ -45,20 +78,14 @@ export async function GET(request: NextRequest) {
       ]),
     ];
     const events = await EventDB.find({ _id: { $in: eventIds } })
-      .select("eventName image dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline")
+      .select(
+        "eventName image dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline",
+      )
       .lean();
     const eventById = new Map(events.map((event) => [String(event._id), event]));
 
     return NextResponse.json({
-      account: {
-        name: account.name,
-        phone: account.phone ?? null,
-        email: account.email ?? null,
-        emailVerified: account.emailVerified === true,
-        emailNotificationsEnabled: account.emailNotificationsEnabled !== false,
-        googlePicture: account.googlePicture ?? null,
-        googleLinked: Boolean(account.googleSub),
-      },
+      account: accountForClient,
       googleOAuthEnabled: googleSettings.enabled,
       responses: responses.flatMap((response) => {
         const event = eventById.get(String(response.eventId));
@@ -96,3 +123,4 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+

@@ -5,32 +5,10 @@ import {
   getAdminSettingsRecord,
 } from "@/lib/admin-settings";
 import dbConnect from "@/lib/mongodb";
-import {
-  DEFAULT_EMAIL_TEMPLATES,
-  EMAIL_TEMPLATE_KEYS,
-  EMAIL_VARIABLES,
-  validateEmailTemplate,
-  type EmailTemplateKey,
-  type EmailTemplate,
-} from "@/lib/email-notifications";
 import { verifySmtpConnection, type SmtpConfigInput } from "@/lib/smtp";
 import AdminSettingsDB from "@/models/AdminSettingsDB";
-import EmailNotificationTemplateDB from "@/models/EmailNotificationTemplateDB";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
-
-const EmailTemplateSchema = z.object({
-  subject: z.string().trim().max(300),
-  body: z.string().trim().max(10000),
-});
-
-const TemplatesSchema = z
-  .object({
-    confirmed: EmailTemplateSchema.optional(),
-    maybe: EmailTemplateSchema.optional(),
-    declined: EmailTemplateSchema.optional(),
-  })
-  .strict();
 
 const emailString = z
   .string()
@@ -49,35 +27,14 @@ const SettingsPatchSchema = z
     smtpPassword: z.string().max(500).optional(),
     clearSmtpPassword: z.boolean().optional(),
     emailNotificationsEnabled: z.boolean().optional(),
-    emailConfirmedReminderDays: z.coerce.number().int().min(0).max(365).optional(),
-    emailMaybeReminderDays: z.coerce.number().int().min(0).max(365).optional(),
-    emailMaybeFinalReminderDays: z.coerce.number().int().min(0).max(365).optional(),
-    templates: TemplatesSchema.optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {
     message: "Informe ao menos uma configuração",
   });
 
-type TemplateMap = Record<EmailTemplateKey, EmailTemplate>;
-
-async function getTemplatesForClient(): Promise<TemplateMap> {
-  const record = await EmailNotificationTemplateDB.findOne({
-    key: "primary",
-  }).lean();
-  const result = {} as TemplateMap;
-  for (const key of EMAIL_TEMPLATE_KEYS) {
-    const stored = record?.[key];
-    result[key] = stored?.subject
-      ? { subject: stored.subject, body: stored.body }
-      : DEFAULT_EMAIL_TEMPLATES[key];
-  }
-  return result;
-}
-
 async function getEmailSettingsForClient() {
   const settings = await getAdminSettingsRecord();
-  const templates = await getTemplatesForClient();
   const hasPassword = Boolean(
     decryptAdminSecret(settings?.smtpPasswordEncrypted) ??
       process.env.SMTP_PASSWORD,
@@ -97,13 +54,24 @@ async function getEmailSettingsForClient() {
       hasPassword,
       testedAt: settings?.smtpTestedAt ?? null,
       enabled: settings?.emailNotificationsEnabled ?? false,
-      confirmedReminderDays: settings?.emailConfirmedReminderDays ?? 1,
-      maybeReminderDays: settings?.emailMaybeReminderDays ?? 3,
-      maybeFinalReminderDays: settings?.emailMaybeFinalReminderDays ?? 1,
     },
-    templates,
-    variables: EMAIL_VARIABLES,
   };
+}
+
+export async function GET(request: NextRequest) {
+  const authorizationError = adminAuthorizationError(request);
+  if (authorizationError) return authorizationError;
+
+  try {
+    await dbConnect();
+    return NextResponse.json(await getEmailSettingsForClient());
+  } catch (error) {
+    console.error("Erro ao carregar configurações de e-mail:", error);
+    return NextResponse.json(
+      { message: "Não foi possível carregar as configurações de e-mail" },
+      { status: 500 },
+    );
+  }
 }
 
 export async function PATCH(request: NextRequest) {
@@ -139,9 +107,6 @@ export async function PATCH(request: NextRequest) {
       "smtpPort",
       "smtpEncryption",
       "smtpUsername",
-      "emailConfirmedReminderDays",
-      "emailMaybeReminderDays",
-      "emailMaybeFinalReminderDays",
     ] as const;
     for (const key of keys) {
       if (data[key] !== undefined) updates[key] = data[key];
@@ -150,39 +115,16 @@ export async function PATCH(request: NextRequest) {
     const unset: Record<string, 1> = {};
     if (data.clearSmtpPassword) {
       unset.smtpPasswordEncrypted = 1;
+      unset.smtpHost = 1;
+      unset.smtpUsername = 1;
       updates.emailNotificationsEnabled = false;
+      updates.smtpTestedAt = null;
     }
     if (data.smtpPassword) {
       updates.smtpPasswordEncrypted = encryptAdminSecret(data.smtpPassword);
       delete unset.smtpPasswordEncrypted;
-    }
-
-    if (data.templates) {
-      const templateRecord =
-        (await EmailNotificationTemplateDB.findOne({ key: "primary" })) ??
-        new EmailNotificationTemplateDB({ key: "primary" });
-      const issues: string[] = [];
-      for (const key of EMAIL_TEMPLATE_KEYS) {
-        const incoming = data.templates[key];
-        if (!incoming) continue;
-        const validation = validateEmailTemplate(incoming, key);
-        if (!validation.valid) {
-          const label =
-            key === "confirmed"
-              ? "Lembrete de evento próximo"
-              : key === "maybe"
-                ? "Lembrete de confirmação"
-                : "Convite ainda disponível";
-          issues.push(`${label}: ${validation.issues.join(", ")}`);
-          continue;
-        }
-        templateRecord[key].subject = incoming.subject;
-        templateRecord[key].body = incoming.body;
-      }
-      if (issues.length > 0) {
-        return NextResponse.json({ message: issues.join(" · ") }, { status: 400 });
-      }
-      await templateRecord.save();
+      delete unset.smtpHost;
+      delete unset.smtpUsername;
     }
 
     const effective = {

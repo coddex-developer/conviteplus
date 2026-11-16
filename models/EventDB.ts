@@ -112,6 +112,27 @@ const EventDBModelSchema = new mongoose.Schema(
         body: { type: String, trim: true, default: "" },
       },
     },
+
+    emailConfirmedReminderDays: {
+      type: Number,
+      min: 0,
+      max: 365,
+      default: 1,
+    },
+
+    emailMaybeReminderDays: {
+      type: Number,
+      min: 0,
+      max: 365,
+      default: 3,
+    },
+
+    emailMaybeFinalReminderDays: {
+      type: Number,
+      min: 0,
+      max: 365,
+      default: 1,
+    },
   },
   {
     timestamps: true,
@@ -133,7 +154,8 @@ if (
     !cachedModel.schema.path("companionNotice") ||
     !cachedModel.schema.path("emailNotificationsEnabled") ||
     !cachedModel.schema.path("emailTemplatesCustom") ||
-    !cachedModel.schema.path("emailTemplates"))
+    !cachedModel.schema.path("emailTemplates") ||
+    !cachedModel.schema.path("emailConfirmedReminderDays"))
 ) {
   mongoose.deleteModel("EventDB");
 }

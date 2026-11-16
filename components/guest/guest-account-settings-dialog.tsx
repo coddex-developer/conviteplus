@@ -40,6 +40,7 @@ export type GuestAccount = {
   emailNotificationsEnabled: boolean;
   googlePicture: string | null;
   googleLinked: boolean;
+  migrationRequired?: boolean;
 };
 
 type Props = {
@@ -67,6 +68,8 @@ export function GuestAccountSettingsDialog({
     account.emailNotificationsEnabled !== false,
   );
   const [emailVerified] = useState(account.emailVerified === true);
+  const [verificationCode, setVerificationCode] = useState("");
+  const [verifyingCode, setVerifyingCode] = useState(false);
   const [resending, setResending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -149,6 +152,33 @@ export function GuestAccountSettingsDialog({
       });
     } finally {
       setResending(false);
+    }
+  }
+
+  async function confirmEmailCode() {
+    setVerifyingCode(true);
+    try {
+      const response = await fetch("/api/guest/account/email/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: verificationCode }),
+      });
+      const result = (await response.json()) as {
+        account?: GuestAccount;
+        message?: string;
+      };
+      if (!response.ok || !result.account) {
+        throw new Error(result.message ?? "Não foi possível confirmar.");
+      }
+      toast.success("E-mail verificado");
+      onSaved(result.account);
+      onOpenChange(false);
+    } catch (error) {
+      toast.error("Não foi possível confirmar o código", {
+        description: error instanceof Error ? error.message : "Tente novamente.",
+      });
+    } finally {
+      setVerifyingCode(false);
     }
   }
 
@@ -252,16 +282,41 @@ export function GuestAccountSettingsDialog({
                   O endereço precisa ser verificado antes de receber mensagens.
                 </span>
                 {email && !emailVerified && (
-                  <span className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-900">
-                    E-mail ainda não verificado.
-                    <button
-                      className="font-semibold text-amber-900 underline"
-                      disabled={resending}
-                      onClick={() => void resendVerification()}
-                      type="button"
-                    >
-                      {resending ? "Enviando..." : "Reenviar verificação"}
-                    </button>
+                  <span className="mt-2 block space-y-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2">
+                    <span className="flex flex-wrap items-center gap-2 text-xs text-amber-900">
+                      E-mail ainda não verificado.
+                      <button
+                        className="font-semibold text-amber-900 underline"
+                        disabled={resending}
+                        onClick={() => void resendVerification()}
+                        type="button"
+                      >
+                        {resending ? "Enviando..." : "Reenviar código"}
+                      </button>
+                    </span>
+                    <span className="flex gap-2">
+                      <input
+                        autoComplete="one-time-code"
+                        className="h-10 flex-1 rounded-lg border border-amber-500/30 bg-background px-3 text-center text-sm tracking-[0.4em] outline-none focus:border-primary"
+                        inputMode="numeric"
+                        maxLength={6}
+                        onChange={(event) =>
+                          setVerificationCode(
+                            event.target.value.replace(/\D/g, "").slice(0, 6),
+                          )
+                        }
+                        placeholder="000000"
+                        value={verificationCode}
+                      />
+                      <button
+                        className="h-10 rounded-lg bg-amber-900 px-3 text-xs font-semibold text-white transition hover:bg-amber-950 disabled:opacity-60"
+                        disabled={verifyingCode || verificationCode.length !== 6}
+                        onClick={() => void confirmEmailCode()}
+                        type="button"
+                      >
+                        {verifyingCode ? "..." : "Confirmar"}
+                      </button>
+                    </span>
                   </span>
                 )}
                 {email && emailVerified && (
