@@ -371,28 +371,33 @@ export function GuestDashboardClient() {
           </section>
         )}
 
-        {data.googleOAuthEnabled && !data.account.googleLinked && (
-          <section
-            aria-labelledby="google-link-heading"
-            className="mt-6 flex flex-col gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
-          >
-            <div>
-              <h2 className="font-heading text-lg font-semibold" id="google-link-heading">
-                Vincule sua conta Google
-              </h2>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Conecte o Google para entrar novamente após sua sessão expirar.
-                Seus eventos, respostas e pedidos serão preservados.
-              </p>
-            </div>
-            <a
-              className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-              href="/api/guest/auth/google?mode=link"
+        {data.googleOAuthEnabled &&
+          !data.account.googleLinked &&
+          data.account.migrationRequired && (
+            <section
+              aria-labelledby="google-link-heading"
+              className="mt-6 flex flex-col gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
             >
-              Vincular Google
-            </a>
-          </section>
-        )}
+              <div>
+                <h2
+                  className="font-heading text-lg font-semibold"
+                  id="google-link-heading"
+                >
+                  Vincule sua conta Google
+                </h2>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  Conecte o Google para entrar novamente após sua sessão expirar.
+                  Seus eventos, respostas e pedidos serão preservados.
+                </p>
+              </div>
+              <a
+                className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+                href="/api/guest/auth/google?mode=link"
+              >
+                Vincular Google
+              </a>
+            </section>
+          )}
 
         {data.account.googleLinked && (
           <section className="mt-6 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
