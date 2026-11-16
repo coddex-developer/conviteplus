@@ -235,9 +235,10 @@ convidado a adicionar nome e telefone de contato (opcional, sem SMS/OTP).
 
 A rotina de envio roda em `GET /api/cron/notifications`, protegida pelo cabeçalho
 `Authorization: Bearer <CRON_SECRET>`. A Vercel chama essa rota conforme o
-`vercel.json` (a cada 15 minutos por padrão). O plano Hobby da Vercel limita o
-Cron a uma execução diária; para intervalos menores, use o plano Pro ou um
-agendador externo que chame o endpoint com o `CRON_SECRET`.
+`vercel.json` (diariamente às 8h UTC no plano Hobby). O plano Hobby da Vercel
+limita o Cron a uma execução diária; para intervalos menores, use o plano Pro ou
+um agendador externo (ex.: cron-job.org) que chame o endpoint com o
+`CRON_SECRET`.
 
 A rotina consulta eventos ativos, identifica convidados elegíveis pelo status
 atual, respeita o prazo de confirmação e o fuso **America/Sao_Paulo**, envia os
