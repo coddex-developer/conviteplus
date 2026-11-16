@@ -5,6 +5,7 @@ import {
 } from "@/lib/guest-auth";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
 import dbConnect from "@/lib/mongodb";
+import { backfillGuestAccountRecords } from "@/lib/guest-account";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -205,11 +206,13 @@ export async function GET(request: NextRequest) {
       account.googleSub = identity.sub;
       account.email = email.data;
       account.emailVerified = true;
+      if (!account.migratedAt) account.migratedAt = new Date();
       if ((!account.name || account.name === "Convidado") && identity.name) {
         account.name = identity.name.trim().slice(0, 100);
       }
       if (profilePicture) account.googlePicture = profilePicture;
       await account.save();
+      await backfillGuestAccountRecords(String(account._id), account.phone);
     } else if (!account) {
       const emailAccount = await GuestAccountDB.findOne({
         email: email.data,
@@ -220,6 +223,7 @@ export async function GET(request: NextRequest) {
           return fail(request, "email_in_use", mode);
         }
         emailAccount.googleSub = identity.sub;
+        if (!emailAccount.migratedAt) emailAccount.migratedAt = new Date();
         if (
           (!emailAccount.name || emailAccount.name === "Convidado") &&
           identity.name
@@ -236,6 +240,7 @@ export async function GET(request: NextRequest) {
           emailVerified: true,
           googleSub: identity.sub,
           googlePicture: profilePicture,
+          migratedAt: new Date(),
         });
       }
     }
@@ -250,6 +255,7 @@ export async function GET(request: NextRequest) {
       }
       await account.save();
     }
+    await backfillGuestAccountRecords(String(account._id), account.phone);
     const destination =
       mode === "link"
         ? "/guest/dashboard?google=linked"

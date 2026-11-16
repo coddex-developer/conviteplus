@@ -43,6 +43,10 @@ const GuestAccountSchema = new mongoose.Schema(
       type: Date,
       select: false,
     },
+    migratedAt: {
+      type: Date,
+      default: null,
+    },
     googlePicture: {
       type: String,
       trim: true,

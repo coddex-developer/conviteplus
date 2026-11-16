@@ -9,6 +9,7 @@ const SESSION_ISSUER = "conviteplus";
 type GuestSession = {
   sub: string;
   phone?: string;
+  email?: string;
   role: "guest";
   iss: typeof SESSION_ISSUER;
   iat: number;
@@ -27,11 +28,16 @@ function signatureFor(input: string) {
   return createHmac("sha256", getJwtSecret()).update(input).digest("base64url");
 }
 
-export function createGuestSessionToken(accountId: string, phone?: string | null) {
+export function createGuestSessionToken(
+  accountId: string,
+  phone?: string | null,
+  email?: string | null,
+) {
   const now = Math.floor(Date.now() / 1000);
   const payload: GuestSession = {
     sub: accountId,
     ...(phone ? { phone } : {}),
+    ...(email ? { email } : {}),
     role: "guest",
     iss: SESSION_ISSUER,
     iat: now,
@@ -48,6 +54,7 @@ export function createGuestSessionToken(accountId: string, phone?: string | null
 type GuestSessionIdentity = {
   accountId: string | null;
   phone: string | null;
+  email: string | null;
 };
 
 function verifyGuestSessionToken(token: string): GuestSessionIdentity | null {
@@ -107,6 +114,7 @@ function verifyGuestSessionToken(token: string): GuestSessionIdentity | null {
           : /^\d{10,11}$/.test(session.sub)
             ? session.sub
             : null,
+      email: typeof session.email === "string" ? session.email : null,
     };
   } catch {
     return null;
@@ -117,6 +125,19 @@ export function getGuestSessionPhone(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   return verifyGuestSessionToken(token)?.phone ?? null;
+}
+
+export function getGuestSessionAccountId(request: NextRequest) {
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  return verifyGuestSessionToken(token)?.accountId ?? null;
+}
+
+export function accountNeedsMigration(account: {
+  email?: string | null;
+  emailVerified?: boolean | null;
+}) {
+  return !account.email || account.emailVerified !== true;
 }
 
 export function getGuestSessionIdentity(

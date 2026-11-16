@@ -1,4 +1,5 @@
-import { getGuestSessionPhone, guestAuthorizationError } from "@/lib/guest-auth";
+import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
+import { guestLookupFilter } from "@/lib/guest-account";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import EventDB from "@/models/EventDB";
@@ -16,13 +17,13 @@ const RequestSchema = z.object({
 export async function POST(request: NextRequest, { params }: RouteContext) {
   const authorizationError = guestAuthorizationError(request);
   if (authorizationError) return authorizationError;
-  const phone = getGuestSessionPhone(request);
-  if (!phone) {
-    return NextResponse.json(
-      { message: "Adicione um telefone de contato para solicitar participação" },
-      { status: 409 },
-    );
+  const identity = getGuestSessionIdentity(request);
+  if (!identity) {
+    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
   }
+  const accountId = identity.accountId ?? null;
+  const phone = identity.phone ?? null;
+  const lookup = guestLookupFilter(identity);
 
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -44,12 +45,18 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     await dbConnect();
     const [event, existingResponse, account] = await Promise.all([
       EventDB.findById(id).select("eventName dateOfEvent timeOfEvent city state allowOpenList rsvpDeadline"),
-      RSVPDB.findOne({ eventId: id, phone }).select("_id"),
-      GuestAccountDB.findOneAndUpdate(
-        { phone },
-        { $set: { name: result.data.name } },
-        { new: true },
-      ).select("_id email"),
+      RSVPDB.findOne({ eventId: id, ...lookup }).select("_id"),
+      accountId
+        ? GuestAccountDB.findByIdAndUpdate(
+            accountId,
+            { $set: { name: result.data.name } },
+            { new: true },
+          ).select("_id email")
+        : GuestAccountDB.findOneAndUpdate(
+            { phone },
+            { $set: { name: result.data.name } },
+            { new: true },
+          ).select("_id email"),
     ]);
     if (!event) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
@@ -75,7 +82,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
     const priorRequest = await ParticipationRequestDB.findOne({
       eventId: id,
-      phone,
+      ...lookup,
     });
     if (priorRequest?.status === "pending") {
       return NextResponse.json(
@@ -101,6 +108,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         )
       : await ParticipationRequestDB.create({
           eventId: id,
+          accountId,
           phone,
           guestName: result.data.name,
           status: "pending",
@@ -140,13 +148,11 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 export async function DELETE(request: NextRequest, { params }: RouteContext) {
   const authorizationError = guestAuthorizationError(request);
   if (authorizationError) return authorizationError;
-  const phone = getGuestSessionPhone(request);
-  if (!phone) {
-    return NextResponse.json(
-      { message: "Adicione um telefone de contato para gerenciar seus pedidos" },
-      { status: 409 },
-    );
+  const identity = getGuestSessionIdentity(request);
+  if (!identity) {
+    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
   }
+  const lookup = guestLookupFilter(identity);
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
     return NextResponse.json({ message: "Evento inválido" }, { status: 400 });
@@ -156,13 +162,13 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
     await dbConnect();
     const result = await ParticipationRequestDB.deleteOne({
       eventId: id,
-      phone,
+      ...lookup,
       status: "pending",
     });
     if (result.deletedCount === 0) {
       const participationRequest = await ParticipationRequestDB.findOne({
         eventId: id,
-        phone,
+        ...lookup,
       }).select("status");
       if (!participationRequest) {
         return NextResponse.json(

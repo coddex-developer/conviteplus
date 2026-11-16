@@ -24,6 +24,8 @@ import {
 import { GuestNotificationBell } from "@/components/guest/guest-notification-bell";
 import { GuestDashboardFooter } from "@/components/guest/guest-dashboard-footer";
 import { GuestDashboardNavigation } from "@/components/guest/guest-dashboard-navigation";
+import { GuestMigrationModal } from "@/components/guest/guest-migration-modal";
+import { GuestProfileModal } from "@/components/guest/guest-profile-modal";
 
 type GuestResponse = {
   _id: string;
@@ -72,6 +74,7 @@ export function GuestDashboardClient() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [cancellingRequestId, setCancellingRequestId] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     const response = await fetch("/api/guest/dashboard", { cache: "no-store" });
@@ -91,6 +94,12 @@ export function GuestDashboardClient() {
     }
     setData(result);
   }, [router]);
+
+  useEffect(() => {
+    if (data && !data.account.migrationRequired && !data.account.phone) {
+      setProfileOpen(true);
+    }
+  }, [data]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -536,6 +545,29 @@ export function GuestDashboardClient() {
           )}
         </section>
       </div>
+      <GuestMigrationModal
+        open={data.account.migrationRequired === true}
+        onDone={() => void loadDashboard()}
+      />
+      <GuestProfileModal
+        account={data.account}
+        onOpenChange={setProfileOpen}
+        onSaved={(account) =>
+          setData((current) =>
+            current
+              ? {
+                  ...current,
+                  account: {
+                    ...current.account,
+                    name: account.name,
+                    phone: account.phone,
+                  },
+                }
+              : current,
+          )
+        }
+        open={profileOpen}
+      />
       <GuestAccountSettingsDialog
         account={data.account}
         key={`${data.account.phone}:${data.account.name}`}

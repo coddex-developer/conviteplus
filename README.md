@@ -148,9 +148,10 @@ Como alternativa às variáveis de ambiente, é possível configurar
 
 #### Modelos de mensagens
 
-Em **Configurações > Modelos**, o administrador pode editar o assunto e o
-conteúdo de três modelos independentes, visualizar uma prévia responsiva e
-restaurar o padrão original a qualquer momento:
+Os modelos são configurados **individualmente por evento**. Em **Gerenciar
+evento → Ajustes → Modelos de notificações**, o administrador é direcionado para
+`/dashboard/events/[id]/modelos`, onde pode personalizar o assunto e o conteúdo
+de três modelos, visualizar uma prévia responsiva e restaurar o padrão original:
 
 1. **Lembrete de evento próximo** — convidados confirmados (`Vou`).
 2. **Lembrete de confirmação** — convidados indecisos (`Talvez`).
@@ -171,16 +172,17 @@ simples, alinhados à identidade do ConvitePlus.
 #### Configurações por evento
 
 Na página do evento (`/dashboard/events/[id]`), em **Ajustes > Notificações por
-e-mail**, é possível:
+e-mail**, cada evento possui configurações independentes:
 
 - Ativar ou desativar os envios automáticos daquele evento (sem alterar as
   respostas de presença).
-- Usar os modelos padrão das configurações gerais ou personalizar os três
-  modelos exclusivamente para aquele evento.
-- Voltar aos modelos padrão a qualquer momento.
+- **Intervalos de envio** — modal com os dias de antecedência dos lembretes de
+  confirmados, indecisos e do lembrete final.
+- **Modelos de notificações** — página `/dashboard/events/[id]/modelos` para
+  personalizar os três modelos exclusivamente daquele evento ou usar o padrão.
 
-Mudanças nos modelos globais refletem automaticamente nos eventos que usam o
-padrão; personalizações de um evento não afetam os demais.
+As alterações de um evento não afetam os demais. O agendador lê os intervalos e
+modelos do próprio evento no momento de programar os envios.
 
 #### E-mail dos convidados e LGPD
 
@@ -192,7 +194,44 @@ qualquer momento. Convidados sem e-mail válido não recebem mensagens, e a
 situação é registrada no histórico para o administrador. Os e-mails são usados
 apenas para comunicações relacionadas aos eventos, sem publicidade.
 
-#### Agendamento automático (Vercel Cron)
+#### Autenticação por e-mail (OTP) e Google OAuth
+
+O acesso dos convidados agora usa o **e-mail como identificação principal**. O
+telefone deixou de ser credencial e passou a ser apenas contato (WhatsApp).
+
+- **E-mail + código OTP:** o convidado informa o e-mail e recebe um código de 6
+  dígitos enviado pela infraestrutura SMTP já configurada. O código tem validade
+  de 10 minutos, é de uso único, fica armazenado apenas como hash e possui
+  limite de tentativas, intervalo entre reenvios e rate limiting.
+- **Google OAuth 2.0:** permite acesso direto, sem OTP. O backend valida o
+  token, exige `email_verified = true` e vincula a identidade Google (`sub`) à
+  conta quando o e-mail já pertence a uma conta existente — nos dois sentidos.
+- **Sessão de 8 horas:** JWT em cookie `HttpOnly` (Secure em produção,
+  SameSite=Lax), mantido entre abas e reinicializações do navegador. Não há
+  tokens em `localStorage`.
+
+#### Migração das contas antigas por telefone
+
+O acesso por telefone foi descontinuado, mas continua disponível **apenas para
+iniciar a migração**. Ao entrar com telefone, a conta legada é identificada e um
+modal obrigatório bloqueia o dashboard até que o convidado associe um e-mail
+verificado (por OTP) ou vincule o Google. Nada é apagado: o ID da conta, os
+eventos, as respostas, os acompanhantes e o telefone de contato são preservados;
+a migração é idempotente e as respostas antigas são reconectadas à conta pelo
+`accountId`. O simples conhecimento do número não libera dados da conta — a
+migração exige e-mail/Google como comprovação.
+
+#### Convites por e-mail
+
+Na rota `/convite/[id]`, o formulário solicita e-mail e nome (o telefone não é
+mais pedido). A resposta só é registrada após a confirmação do OTP. Um cartão
+flutuante oferece acesso pelo Google diretamente na página do convite,
+preservando o ID do evento ao retornar.
+
+Após o primeiro acesso sem telefone, um modal **Complete seu perfil** convida o
+convidado a adicionar nome e telefone de contato (opcional, sem SMS/OTP).
+
+
 
 A rotina de envio roda em `GET /api/cron/notifications`, protegida pelo cabeçalho
 `Authorization: Bearer <CRON_SECRET>`. A Vercel chama essa rota conforme o

@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, MailWarning, Send } from "lucide-react";
+import { CheckCircle2, Mail, MailWarning, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
@@ -17,12 +17,7 @@ type EmailSettingsData = {
     hasPassword: boolean;
     testedAt: string | null;
     enabled: boolean;
-    confirmedReminderDays: number;
-    maybeReminderDays: number;
-    maybeFinalReminderDays: number;
   };
-  templates: Record<string, { subject: string; body: string }>;
-  variables: { name: string; description: string }[];
 };
 
 type ApiResponse = {
@@ -47,11 +42,9 @@ export function AdminEmailSettingsClient() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [hasPassword, setHasPassword] = useState(false);
+  const [configured, setConfigured] = useState(false);
   const [testedAt, setTestedAt] = useState<string | null>(null);
   const [enabled, setEnabled] = useState(false);
-  const [confirmedReminderDays, setConfirmedReminderDays] = useState("1");
-  const [maybeReminderDays, setMaybeReminderDays] = useState("3");
-  const [maybeFinalReminderDays, setMaybeFinalReminderDays] = useState("1");
   const [testEmail, setTestEmail] = useState("");
 
   useEffect(() => {
@@ -76,18 +69,7 @@ export function AdminEmailSettingsClient() {
         })
         .then((data) => {
           if (!data) return;
-          setFromEmail(data.email.fromEmail);
-          setFromName(data.email.fromName);
-          setHost(data.email.host);
-          setPort(String(data.email.port));
-          setEncryption(data.email.encryption);
-          setUsername(data.email.username);
-          setHasPassword(data.email.hasPassword);
-          setTestedAt(data.email.testedAt);
-          setEnabled(data.email.enabled);
-          setConfirmedReminderDays(String(data.email.confirmedReminderDays));
-          setMaybeReminderDays(String(data.email.maybeReminderDays));
-          setMaybeFinalReminderDays(String(data.email.maybeFinalReminderDays));
+          applySettings(data);
         })
         .catch((error: unknown) => {
           toast.error("Erro ao carregar configurações de e-mail", {
@@ -99,6 +81,52 @@ export function AdminEmailSettingsClient() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [router]);
+
+  function applySettings(data: EmailSettingsData) {
+    setFromEmail(data.email.fromEmail);
+    setFromName(data.email.fromName);
+    setHost(data.email.host);
+    setPort(String(data.email.port));
+    setEncryption(data.email.encryption);
+    setUsername(data.email.username);
+    setHasPassword(data.email.hasPassword);
+    setTestedAt(data.email.testedAt);
+    setEnabled(data.email.enabled);
+    setConfigured(
+      Boolean(data.email.host && data.email.username && data.email.hasPassword),
+    );
+    setPassword("");
+  }
+
+  async function deleteConfig() {
+    setSaving(true);
+    try {
+      const response = await fetch("/api/dashboard/email-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clearSmtpPassword: true }),
+      });
+      const data = (await response.json()) as ApiResponse;
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      if (!response.ok || !data.settings) {
+        throw new Error(data.message ?? "Não foi possível excluir.");
+      }
+      applySettings(data.settings);
+      toast.success("Configuração de e-mail excluída", {
+        description: "O formulário de configuração está disponível novamente.",
+      });
+    } catch (error) {
+      toast.error("Não foi possível excluir", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
 
   function smtpPayload() {
     return {
@@ -162,9 +190,6 @@ export function AdminEmailSettingsClient() {
           smtpUsername: username,
           ...(password ? { smtpPassword: password } : {}),
           emailNotificationsEnabled: enabled,
-          emailConfirmedReminderDays: Number(confirmedReminderDays),
-          emailMaybeReminderDays: Number(maybeReminderDays),
-          emailMaybeFinalReminderDays: Number(maybeFinalReminderDays),
         }),
       });
       const data = (await response.json()) as ApiResponse;
@@ -173,19 +198,10 @@ export function AdminEmailSettingsClient() {
         return;
       }
       if (!response.ok) {
-        if (data.settings) {
-          setEnabled(data.settings.email.enabled);
-          setHasPassword(data.settings.email.hasPassword);
-          setTestedAt(data.settings.email.testedAt);
-        }
+        if (data.settings) applySettings(data.settings);
         throw new Error(data.message ?? "Não foi possível salvar.");
       }
-      if (data.settings) {
-        setEnabled(data.settings.email.enabled);
-        setHasPassword(data.settings.email.hasPassword);
-        setTestedAt(data.settings.email.testedAt);
-      }
-      setPassword("");
+      if (data.settings) applySettings(data.settings);
       toast.success("Configurações de e-mail salvas", {
         description:
           enabled && data.settings?.email.enabled
@@ -241,6 +257,30 @@ export function AdminEmailSettingsClient() {
             </label>
           </div>
 
+          {configured ? (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4 sm:p-5">
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700">
+                  <Mail className="size-5" />
+                </span>
+                <div>
+                  <p className="font-semibold">Servidor de e-mail configurado</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    As credenciais SMTP estão salvas e prontas para enviar os
+                    e-mails automáticos.
+                  </p>
+                </div>
+              </div>
+              <Button
+                disabled={saving}
+                onClick={() => void deleteConfig()}
+                type="button"
+                variant="destructive"
+              >
+                Excluir configuração
+              </Button>
+            </div>
+          ) : (
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="block space-y-2">
               <span className="text-sm font-semibold">E-mail remetente</span>
@@ -327,6 +367,7 @@ export function AdminEmailSettingsClient() {
               />
             </label>
           </div>
+          )}
 
           <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-2">
@@ -372,57 +413,6 @@ export function AdminEmailSettingsClient() {
                 Nenhum teste bem-sucedido registrado ainda.
               </div>
             )}
-          </div>
-
-          <div className="rounded-2xl border border-border/70 bg-muted/20 p-4 sm:p-5">
-            <h3 className="font-semibold">Intervalos de envio</h3>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Defina com quantos dias de antecedência as mensagens automáticas
-              são disparadas.
-            </p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-3">
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold">
-                  Confirmados — dias antes do evento
-                </span>
-                <input
-                  className={inputClass}
-                  max={365}
-                  min={0}
-                  onChange={(event) => setConfirmedReminderDays(event.target.value)}
-                  type="number"
-                  value={confirmedReminderDays}
-                />
-              </label>
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold">
-                  Talvez — dias antes do prazo
-                </span>
-                <input
-                  className={inputClass}
-                  max={365}
-                  min={0}
-                  onChange={(event) => setMaybeReminderDays(event.target.value)}
-                  type="number"
-                  value={maybeReminderDays}
-                />
-              </label>
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold">
-                  Talvez — lembrete final (dias)
-                </span>
-                <input
-                  className={inputClass}
-                  max={365}
-                  min={0}
-                  onChange={(event) =>
-                    setMaybeFinalReminderDays(event.target.value)
-                  }
-                  type="number"
-                  value={maybeFinalReminderDays}
-                />
-              </label>
-            </div>
           </div>
 
           <div className="flex justify-end border-t border-border/70 pt-5">

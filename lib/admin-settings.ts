@@ -49,7 +49,7 @@ export function decryptAdminSecret(value?: string | null) {
 export async function getAdminSettingsRecord() {
   await dbConnect();
   return AdminSettingsDB.findOne({ key: SETTINGS_KEY }).select(
-    "+googleClientSecretEncrypted +cloudinaryApiSecretEncrypted",
+    "+googleClientSecretEncrypted +cloudinaryApiSecretEncrypted +smtpPasswordEncrypted",
   );
 }
 

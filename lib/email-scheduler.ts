@@ -20,7 +20,6 @@ import {
   parseEventDateTime,
 } from "@/lib/timezone";
 import EmailNotificationDB from "@/models/EmailNotificationDB";
-import EmailNotificationTemplateDB from "@/models/EmailNotificationTemplateDB";
 import EventDB from "@/models/EventDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -259,14 +258,8 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
     };
   }
 
-  const [settings, templateRecord] = await Promise.all([
-    getAdminSettingsRecord(),
-    EmailNotificationTemplateDB.findOne({ key: "primary" }).lean(),
-  ]);
+  const settings = await getAdminSettingsRecord();
 
-  const confirmedDays = settings?.emailConfirmedReminderDays ?? 1;
-  const maybeDays = settings?.emailMaybeReminderDays ?? 3;
-  const finalDays = settings?.emailMaybeFinalReminderDays ?? 1;
   const publicAppUrl =
     settings?.publicAppUrl || process.env.PUBLIC_APP_URL || "http://localhost:3000";
   const organizerName = settings?.displayName?.trim() || "ConvitePlus";
@@ -274,28 +267,23 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
     [settings?.contactEmail, settings?.contactPhone].filter(Boolean).join(" · ") ||
     "equipe do ConvitePlus";
 
-  const globalTemplates = {
-    confirmed: templateRecord?.confirmed?.subject
-      ? {
-          subject: templateRecord.confirmed.subject,
-          body: templateRecord.confirmed.body,
-        }
-      : DEFAULT_EMAIL_TEMPLATES.confirmed,
-    maybe: templateRecord?.maybe?.subject
-      ? { subject: templateRecord.maybe.subject, body: templateRecord.maybe.body }
-      : DEFAULT_EMAIL_TEMPLATES.maybe,
-    declined: templateRecord?.declined?.subject
-      ? {
-          subject: templateRecord.declined.subject,
-          body: templateRecord.declined.body,
-        }
-      : DEFAULT_EMAIL_TEMPLATES.declined,
-  };
+  // Migração única: copia os intervalos globais antigos para eventos que ainda
+  // não possuem intervalos próprios (idempotente, sem sobrescrever eventos já configurados).
+  await EventDB.updateMany(
+    { emailConfirmedReminderDays: { $exists: false } },
+    {
+      $set: {
+        emailConfirmedReminderDays: settings?.emailConfirmedReminderDays ?? 1,
+        emailMaybeReminderDays: settings?.emailMaybeReminderDays ?? 3,
+        emailMaybeFinalReminderDays: settings?.emailMaybeFinalReminderDays ?? 1,
+      },
+    },
+  );
 
   const todayStr = dateStringInTimeZone();
   const events = await EventDB.find({ dateOfEvent: { $gte: todayStr } })
     .select(
-      "_id eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline emailNotificationsEnabled emailTemplatesCustom emailTemplates",
+      "_id eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline emailNotificationsEnabled emailTemplatesCustom emailTemplates emailConfirmedReminderDays emailMaybeReminderDays emailMaybeFinalReminderDays",
     )
     .lean();
 
@@ -311,6 +299,10 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
 
   for (const event of events) {
     if (event.emailNotificationsEnabled === false) continue;
+
+    const confirmedDays = event.emailConfirmedReminderDays ?? 1;
+    const maybeDays = event.emailMaybeReminderDays ?? 3;
+    const finalDays = event.emailMaybeFinalReminderDays ?? 1;
 
     const eventDateTime = parseEventDateTime(
       event.dateOfEvent,
@@ -391,7 +383,7 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
       const template = resolveEventTemplate(
         event,
         templateKey,
-        globalTemplates[templateKey],
+        DEFAULT_EMAIL_TEMPLATES[templateKey],
       );
 
       let rendered;
@@ -445,6 +437,7 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
 export async function sendDeclinedFollowUp(input: {
   eventId: string;
   phone: string;
+  accountId?: string;
   guestName: string;
 }): Promise<"sent" | "failed" | "already_sent" | "skipped" | "disabled" | "exhausted"> {
   const smtp = await getSmtpSettings();
@@ -458,7 +451,11 @@ export async function sendDeclinedFollowUp(input: {
     .lean();
   if (!event || event.emailNotificationsEnabled === false) return "disabled";
 
-  const account = await GuestAccountDB.findOne({ phone: input.phone })
+  const account = await GuestAccountDB.findOne(
+    input.accountId
+      ? { _id: input.accountId }
+      : { phone: input.phone },
+  )
     .select("phone email emailVerified emailNotificationsEnabled")
     .lean();
   const email = account?.email ?? null;
@@ -489,10 +486,7 @@ export async function sendDeclinedFollowUp(input: {
     return "skipped";
   }
 
-  const [settings, templateRecord] = await Promise.all([
-    getAdminSettingsRecord(),
-    EmailNotificationTemplateDB.findOne({ key: "primary" }).lean(),
-  ]);
+  const settings = await getAdminSettingsRecord();
 
   const publicAppUrl =
     settings?.publicAppUrl || process.env.PUBLIC_APP_URL || "http://localhost:3000";
@@ -501,10 +495,11 @@ export async function sendDeclinedFollowUp(input: {
     [settings?.contactEmail, settings?.contactPhone].filter(Boolean).join(" · ") ||
     "equipe do ConvitePlus";
 
-  const globalDeclined = templateRecord?.declined?.subject
-    ? { subject: templateRecord.declined.subject, body: templateRecord.declined.body }
-    : DEFAULT_EMAIL_TEMPLATES.declined;
-  const template = resolveEventTemplate(event, "declined", globalDeclined);
+  const template = resolveEventTemplate(
+    event,
+    "declined",
+    DEFAULT_EMAIL_TEMPLATES.declined,
+  );
 
   let rendered;
   try {

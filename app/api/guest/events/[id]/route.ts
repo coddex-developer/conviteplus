@@ -1,4 +1,5 @@
-import { getGuestSessionPhone, guestAuthorizationError } from "@/lib/guest-auth";
+import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
+import { guestLookupFilter } from "@/lib/guest-account";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -12,12 +13,9 @@ export async function GET(
   const authorizationError = guestAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
-  const phone = getGuestSessionPhone(request);
-  if (!phone) {
-    return NextResponse.json(
-      { message: "Adicione um telefone de contato para acessar seus eventos" },
-      { status: 409 },
-    );
+  const identity = getGuestSessionIdentity(request);
+  if (!identity) {
+    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
   }
 
   const { id } = await params;
@@ -27,15 +25,18 @@ export async function GET(
 
   try {
     await dbConnect();
+    const lookup = guestLookupFilter(identity);
     const [event, response] = await Promise.all([
       EventDB.findById(id)
         .select(
           "image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline",
         )
         .lean(),
-      RSVPDB.findOne({ eventId: id, phone })
-        .select("name status companionCount")
-        .lean(),
+      lookup
+        ? RSVPDB.findOne({ eventId: id, ...lookup })
+            .select("name status companionCount")
+            .lean()
+        : null,
     ]);
 
     if (!event || !response) {

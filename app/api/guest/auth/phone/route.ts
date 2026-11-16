@@ -1,4 +1,5 @@
 import {
+  accountNeedsMigration,
   createGuestSessionToken,
   setGuestSessionCookie,
 } from "@/lib/guest-auth";
@@ -19,10 +20,7 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json(
-      { message: "Corpo JSON inválido" },
-      { status: 400 },
-    );
+    return NextResponse.json({ message: "Corpo JSON inválido" }, { status: 400 });
   }
 
   const result = PhoneLoginSchema.safeParse(body);
@@ -35,37 +33,29 @@ export async function POST(request: NextRequest) {
 
   try {
     await dbConnect();
-    let account = await GuestAccountDB.findOne({ phone: result.data.phone });
-    let created = false;
+    const account = await GuestAccountDB.findOne({
+      phone: result.data.phone,
+    }).select("+googleSub");
+
     if (!account) {
-      try {
-        account = await GuestAccountDB.create({
-          phone: result.data.phone,
-          name: "Convidado",
-        });
-        created = true;
-      } catch (error) {
-        if (
-          typeof error !== "object" ||
-          error === null ||
-          !("code" in error) ||
-          error.code !== 11000
-        ) {
-          throw error;
-        }
-        account = await GuestAccountDB.findOne({ phone: result.data.phone });
-        if (!account) throw error;
-      }
+      return NextResponse.json(
+        {
+          message:
+            "Não encontramos uma conta com este telefone. Acesse com seu e-mail ou Google.",
+        },
+        { status: 404 },
+      );
     }
 
+    const migrationRequired = accountNeedsMigration(account);
     const response = NextResponse.json({
       authenticated: true,
-      created,
+      migrationRequired,
       name: account.name,
     });
     setGuestSessionCookie(
       response,
-      createGuestSessionToken(String(account._id), account.phone),
+      createGuestSessionToken(String(account._id), account.phone, account.email),
     );
     return response;
   } catch (error) {
@@ -76,3 +66,4 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+

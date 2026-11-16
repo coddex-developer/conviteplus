@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AdminCloudinarySettingsClient } from "@/components/dashboard/admin-cloudinary-settings-client";
 import { AdminEmailSettingsClient } from "@/components/dashboard/admin-email-settings-client";
-import { AdminEmailTemplatesClient } from "@/components/dashboard/admin-email-templates-client";
 import {
   SettingsCategoryIcon,
   type SettingsCategory,
@@ -101,7 +100,6 @@ export function AdminSettingsClient() {
   const activeTab: SettingsTab =
     requestedTab === "notifications" ||
     requestedTab === "email" ||
-    requestedTab === "templates" ||
     requestedTab === "oauth" ||
     requestedTab === "cloudinary"
       ? requestedTab
@@ -219,11 +217,6 @@ export function AdminSettingsClient() {
       id: "email",
       title: "E-mail",
       description: "Servidor e envio automático",
-    },
-    {
-      id: "templates",
-      title: "Modelos",
-      description: "Mensagens dos e-mails",
     },
     {
       id: "oauth",
@@ -367,8 +360,6 @@ export function AdminSettingsClient() {
               </div>
             ) : activeTab === "email" ? (
               <AdminEmailSettingsClient />
-            ) : activeTab === "templates" ? (
-              <AdminEmailTemplatesClient />
             ) : activeTab === "cloudinary" ? (
               <AdminCloudinarySettingsClient />
             ) : (

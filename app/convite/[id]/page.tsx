@@ -85,13 +85,16 @@ function InvitationContent() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [now, setNow] = useState(0);
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [otpStep, setOtpStep] = useState<"form" | "code">("form");
+  const [otpCode, setOtpCode] = useState("");
   const [status, setStatus] = useState<RSVPStatus>("confirmed");
   const [companionCount, setCompanionCount] = useState(0);
   const [willBringCompanion, setWillBringCompanion] = useState(false);
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  const [dismissGoogleCard, setDismissGoogleCard] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -102,9 +105,9 @@ function InvitationContent() {
         });
         if (response.status === 401) return;
         const account = (await response.json()) as
-          | { name: string; phone: string | null }
+          | { name: string; phone: string | null; email: string | null }
           | { message?: string };
-        if (!response.ok || !("phone" in account)) {
+        if (!response.ok || !("name" in account)) {
           throw new Error(
             !("phone" in account) && account.message
               ? account.message
@@ -113,7 +116,7 @@ function InvitationContent() {
         }
         if (active) {
           setName(account.name || "Convidado");
-          setPhone(account.phone ?? "");
+          setEmail(account.email ?? "");
           setLoggedIn(true);
         }
       } catch (sessionError) {
@@ -181,31 +184,45 @@ function InvitationContent() {
   async function submitResponse(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     if (!event) return;
-    setSaving(true);
 
-    try {
-      if (loggedIn && !phone) {
-        const accountResponse = await fetch("/api/guest/account", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, phone }),
-        });
-        const accountResult = (await accountResponse.json()) as {
-          message?: string;
-        };
-        if (!accountResponse.ok) {
-          throw new Error(
-            accountResult.message ?? "Não foi possível salvar seu telefone.",
-          );
-        }
+    if (!loggedIn && otpStep === "form") {
+      if (!name.trim() || !email.trim()) {
+        toast.error("Informe seu nome e e-mail");
+        return;
       }
+      setSaving(true);
+      try {
+        const otpResponse = await fetch("/api/guest/auth/email/request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, purpose: "login" }),
+        });
+        const otpResult = (await otpResponse.json()) as { message?: string };
+        if (!otpResponse.ok) {
+          throw new Error(otpResult.message ?? "Não foi possível enviar o código.");
+        }
+        setOtpStep("code");
+        toast.success("Código enviado", {
+          description: "Enviamos um código de 6 dígitos para o seu e-mail.",
+        });
+      } catch (error) {
+        toast.error("Não foi possível enviar o código", {
+          description: error instanceof Error ? error.message : "Tente novamente.",
+        });
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
 
+    setSaving(true);
+    try {
       const response = await fetch(`/api/rsvp/${event._id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          phone,
+          ...(loggedIn ? {} : { email, code: otpCode }),
           status,
           companionCount:
             event.allowCompanions &&
@@ -323,7 +340,7 @@ function InvitationContent() {
                   Resposta recebida!
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Você pode consultar ou alterar sua resposta usando o telefone
+                  Você pode consultar ou alterar sua resposta usando o e-mail
                   informado.
                 </p>
                 <Link
@@ -499,29 +516,35 @@ function InvitationContent() {
                     <div className="space-y-3">
                       <p className="flex items-center gap-1 rounded-xl border border-emerald-500/20 bg-green-300/30 p-3 text-md text-emerald-900">
                         <ShieldCheck /> Conectado como <strong>{name}</strong>
-                        {phone ? ` · ${phone}` : ""}
+                        {email ? ` · ${email}` : ""}
                       </p>
-                      {!phone && (
-                        <label className="block space-y-2 text-sm font-medium">
-                          Telefone com DDD para esta confirmação
-                          <BrazilianPhoneInput
-                            autoComplete="tel"
-                            className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-                            onChange={setPhone}
-                            placeholder="(11) 99999-9999"
-                            required
-                            value={phone}
-                          />
-                          <span className="block text-xs font-normal text-muted-foreground">
-                            Ele será salvo no seu perfil para contato e para
-                            acessar suas confirmações pelo telefone.
-                          </span>
-                        </label>
-                      )}
+                    </div>
+                  ) : otpStep === "code" ? (
+                    <div className="space-y-3">
+                      <p className="text-sm text-muted-foreground">
+                        Enviamos um código de 6 dígitos para{" "}
+                        <span className="font-semibold text-foreground">{email}</span>.
+                      </p>
+                      <label className="block space-y-2 text-sm font-medium">
+                        Código de confirmação
+                        <input
+                          autoComplete="one-time-code"
+                          className="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-center text-xl tracking-[0.5em] outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                          inputMode="numeric"
+                          maxLength={6}
+                          onChange={(event) =>
+                            setOtpCode(
+                              event.target.value.replace(/\D/g, "").slice(0, 6),
+                            )
+                          }
+                          placeholder="000000"
+                          required
+                          value={otpCode}
+                        />
+                      </label>
                     </div>
                   ) : (
                     <>
-                      
                       <label className="block space-y-2 mt-10 text-sm font-medium">
                         Seu nome
                         <input
@@ -533,18 +556,19 @@ function InvitationContent() {
                         />
                       </label>
                       <label className="block space-y-2 text-sm font-medium">
-                        Telefone com DDD
-                        <BrazilianPhoneInput
-                          autoComplete="tel"
+                        Seu e-mail
+                        <input
+                          autoComplete="email"
                           className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-                          onChange={setPhone}
-                          placeholder="(11) 99999-9999"
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="voce@exemplo.com"
                           required
-                          value={phone}
+                          type="email"
+                          value={email}
                         />
-                        <span className="flex gap-1 ml-1 text-xs font-normal text-muted-foreground">
-                          <CircleExclamationPoint size={15} /> Use este mesmo
-                          número para consultar suas confirmações depois.
+                        <span className="ml-1 flex gap-1 text-xs font-normal text-muted-foreground">
+                          <CircleExclamationPoint size={15} /> Enviaremos um código
+                          de confirmação para este e-mail.
                         </span>
                       </label>
                     </>
@@ -713,7 +737,13 @@ function InvitationContent() {
                     disabled={saving || checkingGuestSession}
                     type="submit"
                   >
-                    {saving ? "Enviando..." : "Enviar minha resposta"}
+                    {saving
+                      ? "Enviando..."
+                      : loggedIn
+                        ? "Enviar minha resposta"
+                        : otpStep === "form"
+                          ? "Enviar código e resposta"
+                          : "Confirmar resposta"}
                   </button>
                 </form>
               </>
@@ -721,6 +751,57 @@ function InvitationContent() {
           </section>
         </div>
       </div>
+
+      {!loggedIn &&
+        !success &&
+        !dismissGoogleCard &&
+        !checkingGuestSession &&
+        !closed &&
+        !notFound && (
+          <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+            <div className="w-full max-w-sm rounded-2xl border border-border/70 bg-card p-4 shadow-xl shadow-primary/10">
+              <p className="text-sm font-semibold">
+                Quer responder mais rapidamente?
+              </p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                Entre com sua conta Google e confirme sua presença sem precisar
+                receber um código por e-mail.
+              </p>
+              <form action="/api/guest/auth/google" method="get" className="mt-3">
+                <input name="mode" type="hidden" value="login" />
+                <input name="next" type="hidden" value={loginReturnTo} />
+                <button
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold shadow-sm transition hover:bg-muted"
+                  type="submit"
+                >
+                  <svg aria-hidden="true" className="size-5" viewBox="0 0 48 48">
+                    <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.2 13.6 17.5 9.5 24 9.5Z" />
+                    <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.1 5.4-4.5 7.1l7.3 5.7c4.3-4 6.9-9.9 6.9-17.3Z" />
+                    <path fill="#FBBC05" d="M10.4 28.7c-.6-1.4-.9-3-.9-4.7s.3-3.3.9-4.7l-7.8-6.1C.9 16.8 0 20.3 0 24s.9 7.2 2.6 10.8l7.8-6.1Z" />
+                    <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.3l-7.3-5.7c-2 1.4-4.6 2.2-7.9 2.2-6.5 0-11.8-4.1-13.6-9.8l-7.8 6.1C6.5 43.6 14.6 48 24 48Z" />
+                  </svg>
+                  Continuar com Google
+                </button>
+              </form>
+              <div className="mt-2 flex items-center justify-between text-xs font-medium">
+                <button
+                  className="text-muted-foreground transition hover:text-foreground"
+                  onClick={() => setDismissGoogleCard(true)}
+                  type="button"
+                >
+                  Agora não
+                </button>
+                <button
+                  className="text-primary transition hover:underline"
+                  onClick={() => setDismissGoogleCard(true)}
+                  type="button"
+                >
+                  Continuar com e-mail
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
     </main>
   );
 }
