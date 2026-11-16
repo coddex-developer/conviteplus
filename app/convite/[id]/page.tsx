@@ -285,8 +285,6 @@ function InvitationContent() {
     );
   }
 
-  const responseClosed = isResponseClosed(event);
-
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background px-4 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto w-full max-w-5xl">
@@ -516,7 +514,7 @@ function InvitationContent() {
                     <div className="space-y-3">
                       <p className="flex items-center gap-1 rounded-xl border border-emerald-500/20 bg-green-300/30 p-3 text-md text-emerald-900">
                         <ShieldCheck /> Conectado como <strong>{name}</strong>
-                        {email ? ` · ${email}` : ""}
+                        {/* {email ? ` · ${email}` : ""} */}
                       </p>
                     </div>
                   ) : otpStep === "code" ? (
