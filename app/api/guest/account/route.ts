@@ -12,6 +12,7 @@ import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import RSVPDB from "@/models/RSVPDB";
 import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
+import { sendGuestAccountDeletedEmail } from "@/lib/guest-email";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
@@ -320,15 +321,21 @@ export async function DELETE(request: NextRequest) {
   try {
     await dbConnect();
     const session = await mongoose.startSession();
+    let deletedEmail: string | null = null;
+    let deletedName = "";
     try {
       await session.withTransaction(async () => {
         const accountFilter = identity.accountId
           ? { _id: identity.accountId }
           : { phone: normalizePhone(identity.phone ?? "") };
         const account = await GuestAccountDB.findOne(accountFilter)
-          .select("phone")
+          .select("phone name email emailVerified")
           .session(session);
         if (!account) throw new AccountNotFoundError();
+
+        deletedName = account.name ?? "";
+        deletedEmail =
+          account.email && account.emailVerified === true ? account.email : null;
 
         if (account.phone) {
           const phone = normalizePhone(account.phone);
@@ -340,6 +347,15 @@ export async function DELETE(request: NextRequest) {
       });
     } finally {
       await session.endSession();
+    }
+
+    // O e-mail só é enviado após a exclusão ser confirmada. Usamos o endereço
+    // verificado capturado antes da remoção do documento.
+    if (deletedEmail) {
+      await sendGuestAccountDeletedEmail({
+        email: deletedEmail,
+        name: deletedName,
+      });
     }
 
     const response = NextResponse.json({ deleted: true });

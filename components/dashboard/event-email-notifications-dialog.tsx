@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, LayoutTemplate } from "lucide-react";
+import { CalendarClock, LayoutTemplate, Send } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -190,6 +190,24 @@ export function EventEmailNotificationsDialog({
                     </span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">
                       Personalizar as mensagens deste evento
+                    </span>
+                  </span>
+                </Link>
+
+                <Link
+                  className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  href={`/dashboard/events/${eventId}/aviso`}
+                  onClick={() => onOpenChange(false)}
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Send aria-hidden="true" className="size-[18px]" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-semibold">
+                      Enviar aviso em massa
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      Escolher convidados e enviar agora
                     </span>
                   </span>
                 </Link>

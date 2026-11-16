@@ -12,13 +12,12 @@ import {
   type EmailTemplateKey,
   type EmailRenderVariables,
 } from "@/lib/email-notifications";
-import { formatEventDate } from "@/lib/date-format";
 import {
-  dateStringInTimeZone,
-  formatDateTimeInTimeZone,
-  formatEventTime,
-  parseEventDateTime,
-} from "@/lib/timezone";
+  buildEventEmailVariables,
+  resolveOrganizerIdentity,
+  resolvePublicAppUrl,
+} from "@/lib/email-variables";
+import { dateStringInTimeZone, parseEventDateTime } from "@/lib/timezone";
 import EmailNotificationDB from "@/models/EmailNotificationDB";
 import EventDB from "@/models/EventDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
@@ -213,22 +212,7 @@ function buildVariables(input: {
   organizerName: string;
   organizerContact: string;
 }): EmailRenderVariables {
-  const eventId = String(input.event._id);
-  const deadline = input.event.rsvpDeadline
-    ? formatDateTimeInTimeZone(input.event.rsvpDeadline)
-    : "";
-  return {
-    nome_convidado: input.guestName,
-    nome_evento: input.event.eventName,
-    data_evento: formatEventDate(input.event.dateOfEvent),
-    horario_evento: formatEventTime(input.event.timeOfEvent),
-    local_evento: `${input.event.addressOfEvent} — ${input.event.city}, ${input.event.state}`,
-    prazo_confirmacao: deadline,
-    link_convite: `${input.publicAppUrl}/convite/${eventId}`,
-    link_dashboard: `${input.publicAppUrl}/guest/dashboard`,
-    nome_organizador: input.organizerName,
-    contato_organizador: input.organizerContact,
-  };
+  return buildEventEmailVariables(input);
 }
 
 export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
@@ -260,12 +244,10 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
 
   const settings = await getAdminSettingsRecord();
 
-  const publicAppUrl =
-    settings?.publicAppUrl || process.env.PUBLIC_APP_URL || "http://localhost:3000";
-  const organizerName = settings?.displayName?.trim() || "ConvitePlus";
-  const organizerContact =
-    [settings?.contactEmail, settings?.contactPhone].filter(Boolean).join(" · ") ||
-    "equipe do ConvitePlus";
+  const publicAppUrl = resolvePublicAppUrl(settings);
+  const organizer = resolveOrganizerIdentity(settings);
+  const organizerName = organizer.name;
+  const organizerContact = organizer.contact;
 
   // Migração única: copia os intervalos globais antigos para eventos que ainda
   // não possuem intervalos próprios (idempotente, sem sobrescrever eventos já configurados).
@@ -488,12 +470,8 @@ export async function sendDeclinedFollowUp(input: {
 
   const settings = await getAdminSettingsRecord();
 
-  const publicAppUrl =
-    settings?.publicAppUrl || process.env.PUBLIC_APP_URL || "http://localhost:3000";
-  const organizerName = settings?.displayName?.trim() || "ConvitePlus";
-  const organizerContact =
-    [settings?.contactEmail, settings?.contactPhone].filter(Boolean).join(" · ") ||
-    "equipe do ConvitePlus";
+  const publicAppUrl = resolvePublicAppUrl(settings);
+  const organizerIdentity = resolveOrganizerIdentity(settings);
 
   const template = resolveEventTemplate(
     event,
@@ -509,8 +487,8 @@ export async function sendDeclinedFollowUp(input: {
         guestName: input.guestName,
         event,
         publicAppUrl,
-        organizerName,
-        organizerContact,
+        organizerName: organizerIdentity.name,
+        organizerContact: organizerIdentity.contact,
       }),
     );
   } catch (error) {

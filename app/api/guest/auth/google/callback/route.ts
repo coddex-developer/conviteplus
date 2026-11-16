@@ -6,6 +6,7 @@ import {
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
 import dbConnect from "@/lib/mongodb";
 import { backfillGuestAccountRecords } from "@/lib/guest-account";
+import { sendGuestWelcomeEmail } from "@/lib/guest-email";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -179,6 +180,7 @@ export async function GET(request: NextRequest) {
       googleSub: identity.sub,
     }).select("+googleSub");
     let account = existingGoogleAccount;
+    let accountCreated = false;
 
     if (mode === "link") {
       const sessionIdentity = getGuestSessionIdentity(request);
@@ -242,6 +244,7 @@ export async function GET(request: NextRequest) {
           googlePicture: profilePicture,
           migratedAt: new Date(),
         });
+        accountCreated = true;
       }
     }
 
@@ -256,6 +259,12 @@ export async function GET(request: NextRequest) {
       await account.save();
     }
     await backfillGuestAccountRecords(String(account._id), account.phone);
+    if (accountCreated && account.email) {
+      await sendGuestWelcomeEmail({
+        email: account.email,
+        name: account.name,
+      });
+    }
     const destination =
       mode === "link"
         ? "/guest/dashboard?google=linked"

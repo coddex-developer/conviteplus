@@ -6,6 +6,7 @@ import {
 } from "@/lib/guest-auth";
 import { normalizeOtpEmail, verifyOtp } from "@/lib/guest-otp";
 import { backfillGuestAccountRecords } from "@/lib/guest-account";
+import { sendGuestWelcomeEmail } from "@/lib/guest-email";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import { OTP_PURPOSES } from "@/models/GuestOtpDB";
@@ -62,6 +63,7 @@ export async function POST(request: NextRequest) {
     await dbConnect();
 
     let account = null;
+    let created = false;
     const sessionIdentity = getGuestSessionIdentity(request);
 
     if (sessionIdentity?.accountId) {
@@ -108,12 +110,17 @@ export async function POST(request: NextRequest) {
           emailVerified: true,
           migratedAt: new Date(),
         });
+        created = true;
       }
+    }
+
+    if (created) {
+      await sendGuestWelcomeEmail({ email: normalized, name: account.name });
     }
 
     const response = NextResponse.json({
       authenticated: true,
-      created: false,
+      created,
       account: accountForClient(account),
     });
     setGuestSessionCookie(

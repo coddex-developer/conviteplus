@@ -21,12 +21,11 @@ import {
   ShieldCheck,
   UsersRound,
 } from "lucide-react";
-import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { PublicNavbar } from "@/components/public-navbar";
 import { getCompanionNotice } from "@/lib/companion-policy";
 import type { CompanionPolicy } from "@/lib/event-management-types";
-import { isResponseClosed } from "@/components/guest/guest-event-details-client";
+import { readRsvpDraft, writeRsvpDraft } from "@/lib/rsvp-draft";
 
 type PublicEvent = {
   _id: string;
@@ -86,8 +85,6 @@ function InvitationContent() {
   const [now, setNow] = useState(0);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [otpStep, setOtpStep] = useState<"form" | "code">("form");
-  const [otpCode, setOtpCode] = useState("");
   const [status, setStatus] = useState<RSVPStatus>("confirmed");
   const [companionCount, setCompanionCount] = useState(0);
   const [willBringCompanion, setWillBringCompanion] = useState(false);
@@ -173,6 +170,20 @@ function InvitationContent() {
     return () => window.clearInterval(timer);
   }, []);
 
+  // Restaura o rascunho (nome, e-mail e resposta) ao voltar da tela de código.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const draft = readRsvpDraft(id);
+      if (!draft) return;
+      setName(draft.name);
+      setEmail(draft.email);
+      setStatus(draft.status);
+      setCompanionCount(draft.companionCount);
+      setWillBringCompanion(draft.companionCount > 0);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [id]);
+
   const closed =
     now > 0 &&
     !!event?.rsvpDeadline &&
@@ -185,26 +196,74 @@ function InvitationContent() {
     formEvent.preventDefault();
     if (!event) return;
 
-    if (!loggedIn && otpStep === "form") {
+    const codeHref = `/convite/${event._id}/codigo?token=${encodeURIComponent(invitationToken)}`;
+    const effectiveCompanionCount =
+      event.allowCompanions && status === "confirmed" && willBringCompanion
+        ? companionCount
+        : 0;
+
+    if (!loggedIn) {
       if (!name.trim() || !email.trim()) {
         toast.error("Informe seu nome e e-mail");
         return;
       }
+
+      // Se já existe um código válido para este e-mail, reaproveita em vez de
+      // gastar um dos reenvios permitidos.
+      const existingDraft = readRsvpDraft(event._id);
+      if (
+        existingDraft &&
+        existingDraft.expiresAt > Date.now() &&
+        existingDraft.email.trim().toLowerCase() === email.trim().toLowerCase()
+      ) {
+        writeRsvpDraft(event._id, {
+          ...existingDraft,
+          name,
+          email,
+          status,
+          companionCount: effectiveCompanionCount,
+        });
+        toast.success("Código já enviado", {
+          description: `Digite o código enviado para ${email}.`,
+        });
+        router.push(codeHref);
+        return;
+      }
+
       setSaving(true);
       try {
-        const otpResponse = await fetch("/api/guest/auth/email/request", {
+        const codeResponse = await fetch(`/api/rsvp/${event._id}/code`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, purpose: "login" }),
+          body: JSON.stringify({ email, invitationToken }),
         });
-        const otpResult = (await otpResponse.json()) as { message?: string };
-        if (!otpResponse.ok) {
-          throw new Error(otpResult.message ?? "Não foi possível enviar o código.");
+        const codeResult = (await codeResponse.json()) as {
+          message?: string;
+          expiresInSec?: number;
+          resendAvailableInSec?: number;
+          remainingResends?: number;
+        };
+        if (!codeResponse.ok) {
+          throw new Error(
+            codeResult.message ?? "Não foi possível enviar o código.",
+          );
         }
-        setOtpStep("code");
-        toast.success("Código enviado", {
-          description: "Enviamos um código de 6 dígitos para o seu e-mail.",
+        const requestedAt = Date.now();
+        writeRsvpDraft(event._id, {
+          name,
+          email,
+          status,
+          companionCount: effectiveCompanionCount,
+          expiresAt: requestedAt + (codeResult.expiresInSec ?? 600) * 1000,
+          resendAt:
+            requestedAt + (codeResult.resendAvailableInSec ?? 30) * 1000,
+          remainingResends: codeResult.remainingResends ?? 3,
         });
+        toast.success("Código enviado", {
+          description:
+            "Digite o código de 6 dígitos na próxima tela para confirmar sua resposta.",
+        });
+        router.push(codeHref);
       } catch (error) {
         toast.error("Não foi possível enviar o código", {
           description: error instanceof Error ? error.message : "Tente novamente.",
@@ -222,14 +281,8 @@ function InvitationContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          ...(loggedIn ? {} : { email, code: otpCode }),
           status,
-          companionCount:
-            event.allowCompanions &&
-            status === "confirmed" &&
-            willBringCompanion
-              ? companionCount
-              : 0,
+          companionCount: effectiveCompanionCount,
           invitationToken,
         }),
       });
@@ -243,7 +296,7 @@ function InvitationContent() {
       toast.success("Resposta registrada", {
         description: "Abrindo sua área para acompanhar os eventos.",
       });
-      router.replace("/guest/dashboard");
+      window.location.replace("/guest/dashboard");
     } catch (submitError) {
       toast.error("Não foi possível enviar sua resposta", {
         description:
@@ -517,30 +570,6 @@ function InvitationContent() {
                         {/* {email ? ` · ${email}` : ""} */}
                       </p>
                     </div>
-                  ) : otpStep === "code" ? (
-                    <div className="space-y-3">
-                      <p className="text-sm text-muted-foreground">
-                        Enviamos um código de 6 dígitos para{" "}
-                        <span className="font-semibold text-foreground">{email}</span>.
-                      </p>
-                      <label className="block space-y-2 text-sm font-medium">
-                        Código de confirmação
-                        <input
-                          autoComplete="one-time-code"
-                          className="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-center text-xl tracking-[0.5em] outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-                          inputMode="numeric"
-                          maxLength={6}
-                          onChange={(event) =>
-                            setOtpCode(
-                              event.target.value.replace(/\D/g, "").slice(0, 6),
-                            )
-                          }
-                          placeholder="000000"
-                          required
-                          value={otpCode}
-                        />
-                      </label>
-                    </div>
                   ) : (
                     <>
                       <label className="block space-y-2 mt-10 text-sm font-medium">
@@ -739,9 +768,7 @@ function InvitationContent() {
                       ? "Enviando..."
                       : loggedIn
                         ? "Enviar minha resposta"
-                        : otpStep === "form"
-                          ? "Enviar código e resposta"
-                          : "Confirmar resposta"}
+                        : "Enviar código e resposta"}
                   </button>
                 </form>
               </>
