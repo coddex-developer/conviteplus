@@ -512,10 +512,10 @@ function InvitationContent() {
                     </p>
                   ) : loggedIn ? (
                     <div className="space-y-3">
-                      <p className="flex items-center gap-1 rounded-xl border border-emerald-500/20 bg-green-300/30 p-3 text-md text-emerald-900">
-                        <ShieldCheck /> Conectado como <strong>{name}</strong>
+                      <div className="flex flex-col items-center gap-1 rounded-xl border border-emerald-500/20 bg-green-300/30 p-3 text-md text-emerald-900">
+                        <p><ShieldCheck /> Conectado como:</p> <p><strong>{name}</strong></p>
                         {/* {email ? ` · ${email}` : ""} */}
-                      </p>
+                      </div>
                     </div>
                   ) : otpStep === "code" ? (
                     <div className="space-y-3">
