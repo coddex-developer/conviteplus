@@ -1,12 +1,11 @@
 import { adminAuthorizationError } from "@/lib/admin-auth";
-import dbConnect from "@/lib/mongodb";
 import {
   EMAIL_TEMPLATE_KEYS,
   EMAIL_VARIABLES,
   validateEmailTemplate,
-  type EmailTemplate,
-  type EmailTemplateKey,
 } from "@/lib/email-notifications";
+import { getEventEmailPreview } from "@/lib/email-preview";
+import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
@@ -88,10 +87,19 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
 
+    const preview = await getEventEmailPreview(id);
+    if (!preview) {
+      return NextResponse.json(
+        { message: "Evento não encontrado" },
+        { status: 404 },
+      );
+    }
+
     return NextResponse.json({
       eventName: event.eventName,
       ...serializeEventNotifications(event),
       variables: EMAIL_VARIABLES,
+      preview,
     });
   } catch (error) {
     console.error("Erro ao carregar notificações do evento:", error);

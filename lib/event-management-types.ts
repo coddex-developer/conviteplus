@@ -75,6 +75,47 @@ export type EventDetails = {
   pagination: Pagination;
 };
 
+export type BroadcastRecipient = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  status: GuestStatus;
+};
+
+export type BroadcastExcluded = {
+  withoutEmail: number;
+  unverified: number;
+  optedOut: number;
+};
+
+export type BroadcastButton = {
+  enabled: boolean;
+  label: string;
+  url: string;
+};
+
+export type BroadcastPreview = {
+  guestName: string;
+  guestEmail: string | null;
+  variables: Record<string, string>;
+};
+
+export type BroadcastOverview = {
+  eventName: string;
+  smtp: { configured: boolean; enabled: boolean };
+  recipients: BroadcastRecipient[];
+  excluded: BroadcastExcluded;
+  maxRecipients: number;
+  preview: BroadcastPreview;
+};
+
+export type BroadcastResult = {
+  sent: number;
+  failed: number;
+  failures: { email: string; message: string }[];
+};
+
 export type EventDraft = Omit<EventCore, "_id" | "allowRsvpChanges" | "allowOpenList"> & {
   maxCompanionsPerGuest: number | null;
   companionPolicy: CompanionPolicy;

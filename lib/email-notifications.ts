@@ -155,8 +155,22 @@ const PRIMARY_COLOR = "#5b46e0";
 const TEXT_COLOR = "#1a1a1a";
 const MUTED_COLOR = "#6b6b76";
 
-export function buildEmailHtml(bodyHtml: string, linkConvite: string) {
+export const DEFAULT_EMAIL_BUTTON_LABEL = "Acessar meu convite";
+export const DEFAULT_EMAIL_BUTTON_URL = "{{link_convite}}";
+
+export function isValidEmailButtonUrl(value: string) {
+  return /^https?:\/\/[^\s]+$/i.test(value.trim());
+}
+
+export function buildEmailHtml(
+  bodyHtml: string,
+  linkConvite: string,
+  options?: { buttonLabel?: string },
+) {
   const safeLink = escapeHtml(linkConvite || "");
+  const buttonLabel = escapeHtml(
+    options?.buttonLabel?.trim() || DEFAULT_EMAIL_BUTTON_LABEL,
+  );
   return [
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>ConvitePlus</title></head>',
     '<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:' +
@@ -183,7 +197,9 @@ export function buildEmailHtml(bodyHtml: string, linkConvite: string) {
         safeLink +
         '" style="display:inline-block;background-color:' +
         PRIMARY_COLOR +
-        ';color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 22px;border-radius:10px;">Acessar meu convite</a></td></tr>'
+        ';color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 22px;border-radius:10px;">' +
+        buttonLabel +
+        "</a></td></tr>"
       : "",
     '<tr><td style="padding:28px 28px 32px;color:' +
       MUTED_COLOR +

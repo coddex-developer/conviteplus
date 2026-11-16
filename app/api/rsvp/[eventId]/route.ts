@@ -7,6 +7,7 @@ import {
 } from "@/lib/guest-auth";
 import { normalizeOtpEmail, verifyOtp } from "@/lib/guest-otp";
 import { backfillGuestAccountRecords } from "@/lib/guest-account";
+import { sendGuestWelcomeEmail } from "@/lib/guest-email";
 import { PhoneSchema } from "@/lib/phone";
 import { isValidInvitationToken } from "@/lib/invitation-token";
 import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
@@ -111,6 +112,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     migratedAt?: Date | null;
     save: () => Promise<unknown>;
   } | null = null;
+  let accountCreated = false;
 
   if (identity?.accountId || identity?.phone) {
     account = identity.accountId
@@ -130,7 +132,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         { status: 400 },
       );
     }
-    const verification = await verifyOtp(email, "login", result.data.code);
+    const verification = await verifyOtp(email, "rsvp", result.data.code);
     if (!verification.ok) {
       return NextResponse.json({ message: verification.message }, { status: 401 });
     }
@@ -142,6 +144,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         emailVerified: true,
         migratedAt: new Date(),
       });
+      accountCreated = true;
     } else if (account.emailVerified !== true) {
       account.emailVerified = true;
       if (!account.migratedAt) account.migratedAt = new Date();
@@ -223,6 +226,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
 
     await backfillGuestAccountRecords(accountId, phone);
+
+    if (accountCreated && account.email) {
+      await sendGuestWelcomeEmail({ email: account.email, name });
+    }
 
     if (existing) {
       await recordRSVPChanges({

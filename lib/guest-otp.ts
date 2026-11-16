@@ -14,6 +14,13 @@ const OTP_MAX_ATTEMPTS = 5;
 const OTP_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const OTP_RATE_LIMIT_MAX = 10;
 
+// Política específica do fluxo de confirmação de presença no convite:
+// no máximo 4 envios por janela de 2 minutos (o envio inicial + 3 reenvios)
+// com intervalo mínimo de 30s entre cada envio, evitando sobrecarga de e-mail.
+const RSVP_OTP_WINDOW_MS = 2 * 60 * 1000;
+const RSVP_OTP_MAX_PER_WINDOW = 4;
+const RSVP_OTP_MIN_GAP_MS = 30 * 1000;
+
 function getOtpSecret() {
   const secret = process.env.JWT_SECRET;
   if (!secret || Buffer.byteLength(secret) < 32) {
@@ -41,14 +48,26 @@ async function sendOtpEmail(email: string, code: string, purpose: OtpPurpose) {
   const subject =
     purpose === "login"
       ? "Seu código de acesso — ConvitePlus"
-      : "Seu código de verificação — ConvitePlus";
+      : purpose === "rsvp"
+        ? "Seu código de confirmação — ConvitePlus"
+        : "Seu código de verificação — ConvitePlus";
+  const intro =
+    purpose === "rsvp"
+      ? "Use o código abaixo para confirmar sua resposta ao convite:"
+      : "Use o código abaixo para continuar:";
+  const plainIntro =
+    purpose === "rsvp"
+      ? "Seu código de confirmação de presença é"
+      : "Seu código de acesso ao ConvitePlus é";
   const html = [
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/></head>',
     '<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;">',
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">',
     '<tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #e8e8ee;border-radius:14px;overflow:hidden;">',
     '<tr><td style="padding:28px 28px 8px;font-size:20px;font-weight:700;color:#5b46e0;">ConvitePlus</td></tr>',
-    '<tr><td style="padding:16px 28px 8px;font-size:15px;line-height:1.6;">Use o código abaixo para continuar:</td></tr>',
+    '<tr><td style="padding:16px 28px 8px;font-size:15px;line-height:1.6;">' +
+      intro +
+      "</td></tr>",
     '<tr><td style="padding:12px 28px;"><span style="display:inline-block;font-size:28px;font-weight:700;letter-spacing:6px;color:#1a1a1a;background:#f4f4f5;border-radius:12px;padding:16px 24px;">' +
       code +
       "</span></td></tr>",
@@ -59,7 +78,7 @@ async function sendOtpEmail(email: string, code: string, purpose: OtpPurpose) {
   await sendNotificationEmail(smtp, {
     to: email,
     subject,
-    text: `Seu código de acesso ao ConvitePlus é: ${code}. Ele expira em 10 minutos.`,
+    text: `${plainIntro}: ${code}. Ele expira em 10 minutos.`,
     html,
   });
 }
@@ -136,6 +155,122 @@ export async function requestOtp(
   }
 
   return { ok: true, retryAfterSec: OTP_RESEND_COOLDOWN_MS / 1000 };
+}
+
+export type RsvpOtpResult =
+  | {
+      ok: true;
+      expiresInSec: number;
+      resendAvailableInSec: number;
+      remainingResends: number;
+    }
+  | {
+      ok: false;
+      message: string;
+      retryAfterSec?: number;
+      remainingResends?: number;
+      status: 429 | 502 | 503;
+    };
+
+/**
+ * Envia (ou reenvia) o código de confirmação de presença de um convite.
+ *
+ * Diferente do login, este fluxo tem a própria política de reenvio: até 4
+ * envios a cada 2 minutos (o envio inicial + 3 reenvios) e um intervalo mínimo
+ * de 30s entre cada envio, para não sobrecarregar o servidor de e-mail.
+ */
+export async function requestRsvpOtp(email: string): Promise<RsvpOtpResult> {
+  await dbConnect();
+  const normalized = normalizeOtpEmail(email);
+
+  const smtp = await getSmtpSettings();
+  if (!isSmtpConfigured(smtp)) {
+    return {
+      ok: false,
+      message: "O envio de códigos ainda não está configurado.",
+      status: 503,
+    };
+  }
+
+  const now = Date.now();
+  const recent = (await GuestOtpDB.find({
+    email: normalized,
+    purpose: "rsvp",
+    createdAt: { $gte: new Date(now - RSVP_OTP_WINDOW_MS) },
+  })
+    .sort({ createdAt: 1 })
+    .select("createdAt")
+    .lean()) as Array<{ createdAt: Date }>;
+
+  if (recent.length >= RSVP_OTP_MAX_PER_WINDOW) {
+    const oldest = recent[0]?.createdAt?.getTime() ?? now;
+    const retryAfterSec = Math.max(
+      1,
+      Math.ceil((oldest + RSVP_OTP_WINDOW_MS - now) / 1000),
+    );
+    return {
+      ok: false,
+      message: `Você atingiu o limite de reenvios. Tente novamente em ${retryAfterSec}s.`,
+      retryAfterSec,
+      remainingResends: 0,
+      status: 429,
+    };
+  }
+
+  const last = (await GuestOtpDB.findOne({
+    email: normalized,
+    purpose: "rsvp",
+  })
+    .sort({ createdAt: -1 })
+    .select("createdAt")
+    .lean()) as { createdAt?: Date } | null;
+
+  if (last?.createdAt) {
+    const elapsed = now - last.createdAt.getTime();
+    if (elapsed < RSVP_OTP_MIN_GAP_MS) {
+      const retryAfterSec = Math.max(
+        1,
+        Math.ceil((RSVP_OTP_MIN_GAP_MS - elapsed) / 1000),
+      );
+      return {
+        ok: false,
+        message: `Aguarde ${retryAfterSec}s antes de reenviar o código.`,
+        retryAfterSec,
+        remainingResends: Math.max(
+          0,
+          RSVP_OTP_MAX_PER_WINDOW - recent.length,
+        ),
+        status: 429,
+      };
+    }
+  }
+
+  const code = generateOtpCode();
+  await GuestOtpDB.create({
+    email: normalized,
+    purpose: "rsvp",
+    codeHash: hashOtpCode(code),
+    expiresAt: new Date(now + OTP_TTL_MS),
+    resendAt: new Date(now + RSVP_OTP_MIN_GAP_MS),
+    attempts: 0,
+  });
+
+  try {
+    await sendOtpEmail(normalized, code, "rsvp");
+  } catch (error) {
+    console.error("Erro ao enviar código de confirmação:", error);
+    return { ok: false, message: describeSmtpError(error), status: 502 };
+  }
+
+  return {
+    ok: true,
+    expiresInSec: Math.floor(OTP_TTL_MS / 1000),
+    resendAvailableInSec: Math.floor(RSVP_OTP_MIN_GAP_MS / 1000),
+    remainingResends: Math.max(
+      0,
+      RSVP_OTP_MAX_PER_WINDOW - (recent.length + 1),
+    ),
+  };
 }
 
 export type OtpVerifyResult =

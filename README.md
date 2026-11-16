@@ -150,8 +150,11 @@ Como alternativa às variáveis de ambiente, é possível configurar
 
 Os modelos são configurados **individualmente por evento**. Em **Gerenciar
 evento → Ajustes → Modelos de notificações**, o administrador é direcionado para
-`/dashboard/events/[id]/modelos`, onde pode personalizar o assunto e o conteúdo
-de três modelos, visualizar uma prévia responsiva e restaurar o padrão original:
+`/dashboard/events/[id]/modelos`, que organiza os modelos em **abas** (no mesmo
+estilo de `/dashboard/settings`): cada aba traz o assunto, o conteúdo, a prévia e
+o próprio botão **Salvar este modelo**, com gravação individual e indicador de
+alterações não salvas. Também é possível recarregar o padrão do ConvitePlus em
+cada aba:
 
 1. **Lembrete de evento próximo** — convidados confirmados (`Vou`).
 2. **Lembrete de confirmação** — convidados indecisos (`Talvez`).
@@ -169,6 +172,10 @@ Modelos com variáveis desconhecidas ou com variáveis obrigatórias ausentes n�
 são aceitos. Os e-mails são gerados em HTML responsivo com versão em texto
 simples, alinhados à identidade do ConvitePlus.
 
+As prévias (de modelos e de avisos em massa) usam os **dados reais** do evento e
+de um convidado já cadastrado — nome, data, horário, local, prazo, links e dados
+do organizador — em vez de valores fictícios.
+
 #### Configurações por evento
 
 Na página do evento (`/dashboard/events/[id]`), em **Ajustes > Notificações por
@@ -180,9 +187,32 @@ e-mail**, cada evento possui configurações independentes:
   confirmados, indecisos e do lembrete final.
 - **Modelos de notificações** — página `/dashboard/events/[id]/modelos` para
   personalizar os três modelos exclusivamente daquele evento ou usar o padrão.
+- **Enviar aviso em massa** — página `/dashboard/events/[id]/aviso` para enviar
+  uma mensagem avulsa aos convidados selecionados.
 
 As alterações de um evento não afetam os demais. O agendador lê os intervalos e
 modelos do próprio evento no momento de programar os envios.
+
+#### Avisos em massa
+
+Em **Ajustes → Notificações por e-mail → Enviar aviso em massa**, o
+administrador é direcionado para `/dashboard/events/[id]/aviso`, onde o envio
+acontece em **duas etapas na mesma rota**, com troca dinâmica de conteúdo:
+
+1. **Destinatários** — busca por nome ou e-mail, seleção individual e
+   **Selecionar todos** (limite de 200 por envio). A lista traz apenas contas com
+   **e-mail verificado** e notificações ativas; quem não tem e-mail, ainda não
+   verificou o endereço ou optou por não receber aparece somente como contagem,
+   na nota abaixo da lista.
+2. **Mensagem** — assunto, conteúdo com as mesmas variáveis dos modelos, prévia
+   responsiva com os dados reais do evento e de um convidado e confirmação
+   obrigatória antes do disparo.
+
+O botão de link do e-mail é **opcional**: por padrão vem como “Acessar meu
+convite” apontando para o `{{link_convite}}` individual de cada convidado, mas o
+texto do botão e a URL podem ser editados (inclusive com variáveis) ou o botão
+pode ser removido. O envio usa o SMTP configurado, reaproveita uma única conexão
+e o resultado (enviados e falhas por endereço) aparece na própria página.
 
 #### E-mail dos convidados e LGPD
 
@@ -224,12 +254,47 @@ migração exige e-mail/Google como comprovação.
 #### Convites por e-mail
 
 Na rota `/convite/[id]`, o formulário solicita e-mail e nome (o telefone não é
-mais pedido). A resposta só é registrada após a confirmação do OTP. Um cartão
-flutuante oferece acesso pelo Google diretamente na página do convite,
-preservando o ID do evento ao retornar.
+mais pedido). Ao clicar em **Enviar código e resposta**, o convidado é levado
+para `/convite/[id]/codigo`, onde digita o código de 6 dígitos. A resposta
+escolhida (Vou/Talvez/Não vou e acompanhantes) fica preservada em um rascunho da
+sessão do navegador, então basta confirmar o código para registrar o RSVP.
+
+A tela de confirmação mostra um contador em tempo real com o tempo restante do
+código (10 minutos), permite **reenviar o código** (até 3 reenvios a cada 2
+minutos, com intervalo mínimo de 30s) e oferece um link para voltar ao convite,
+que restaura a resposta já escolhida. Um aviso discreto recomenda verificar a
+caixa de spam caso o e-mail não chegue.
+
+O endpoint `POST /api/rsvp/[eventId]/code` valida o link assinado do convite,
+aplica a política de reenvio e envia o OTP com a finalidade `rsvp`; o código é
+validado no `POST /api/rsvp/[eventId]`. Um cartão flutuante oferece acesso pelo
+Google diretamente na página do convite, preservando o ID do evento ao retornar.
 
 Após o primeiro acesso sem telefone, um modal **Complete seu perfil** convida o
 convidado a adicionar nome e telefone de contato (opcional, sem SMS/OTP).
+
+#### E-mails de conta do convidado
+
+Quando uma conta de convidado é criada — pelo código de acesso enviado ao
+e-mail, pelo login com Google ou automaticamente na primeira confirmação de
+presença — o convidado recebe um e-mail de **boas-vindas** com o resumo do que
+pode fazer na área do convidado e um botão para `/guest/dashboard`.
+
+Se o convidado excluir a conta em **Minha conta > Excluir conta**, o servidor
+guarda o e-mail verificado antes de remover o documento e, depois que a
+transação é concluída, envia um e-mail confirmando a exclusão. O botão **Criar
+uma nova conta** leva para `/guest/login`, onde é possível recomeçar com código
+por e-mail ou Google. Endereços não verificados não recebem esse e-mail, para
+evitar mensagens a caixas de terceiros.
+
+Os dois envios usam o SMTP configurado em **Configurações > E-mail**; falhas de
+envio não bloqueiam a criação nem a exclusão da conta (ficam registradas no log
+do servidor).
+
+Os lembretes e o e-mail de acompanhamento ("Seu convite continua de pé") montam
+o botão **Acessar meu convite** com
+`{PUBLIC_APP_URL}/convite/{id}?token={token}`, usando o mesmo token assinado do
+link do convite. Sem o `token`, a página do convite é exibida como inválida.
 
 
 

@@ -142,3 +142,89 @@ export async function sendNotificationEmail(
 export function isSmtpConfigured(config: Pick<SmtpSettings, "host" | "port" | "username" | "password">) {
   return Boolean(config.host && config.port && config.username && config.password);
 }
+
+export type BatchEmailPayload = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+};
+
+export type BatchEmailResult = {
+  to: string;
+  status: "sent" | "failed";
+  error?: string;
+};
+
+const CONNECTION_ERROR_CODES = new Set([
+  "EAUTH",
+  "ECONNECTION",
+  "ECONNREFUSED",
+  "EDNS",
+  "ENOTFOUND",
+  "ESOCKET",
+  "ETIMEDOUT",
+  "ECONNRESET",
+]);
+
+function isConnectionLevelError(error: unknown) {
+  const code =
+    typeof error === "object" && error !== null
+      ? ((error as { code?: string }).code ?? "")
+      : "";
+  return CONNECTION_ERROR_CODES.has(code);
+}
+
+/**
+ * Envia várias mensagens reaproveitando uma única conexão SMTP. Falhas são
+ * registradas por destinatário; erros de conexão/autenticação interrompem a
+ * fila para não repetir a mesma falha em todos os endereços.
+ */
+export async function sendNotificationEmailBatch(
+  config: Pick<
+    SmtpSettings,
+    "fromEmail" | "fromName" | "host" | "port" | "encryption" | "username" | "password"
+  >,
+  payloads: BatchEmailPayload[],
+): Promise<BatchEmailResult[]> {
+  const transporter = createTransporter({
+    fromEmail: config.fromEmail,
+    fromName: config.fromName,
+    host: config.host,
+    port: config.port,
+    encryption: config.encryption,
+    username: config.username,
+    password: config.password,
+  });
+  const results: BatchEmailResult[] = [];
+
+  try {
+    for (let index = 0; index < payloads.length; index += 1) {
+      const payload = payloads[index];
+      try {
+        await transporter.sendMail({
+          from: `"${config.fromName}" <${config.fromEmail}>`,
+          to: payload.to,
+          subject: payload.subject,
+          text: payload.text,
+          html: payload.html,
+        });
+        results.push({ to: payload.to, status: "sent" });
+      } catch (error) {
+        const message = describeSmtpError(error);
+        results.push({ to: payload.to, status: "failed", error: message });
+
+        if (isConnectionLevelError(error)) {
+          for (const pending of payloads.slice(index + 1)) {
+            results.push({ to: pending.to, status: "failed", error: message });
+          }
+          break;
+        }
+      }
+    }
+  } finally {
+    transporter.close();
+  }
+
+  return results;
+}

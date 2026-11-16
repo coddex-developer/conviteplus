@@ -1,6 +1,11 @@
 import mongoose from "mongoose";
 
-export const OTP_PURPOSES = ["login", "verification", "recovery"] as const;
+export const OTP_PURPOSES = [
+  "login",
+  "verification",
+  "recovery",
+  "rsvp",
+] as const;
 export type OtpPurpose = (typeof OTP_PURPOSES)[number];
 
 const GuestOtpSchema = new mongoose.Schema(
