@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { CopyableVariables } from "@/components/ui/copyable-variables";
 import {
   Dialog,
   DialogContent,
@@ -334,7 +335,7 @@ export function EventTemplatesClient({ eventId }: Props) {
 
   return (
 
-    <main className="min-h-[calc(100vh-68px)] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
+    <main className="min-h-[calc(100vh-68px)] bg-app-canvas">
       <div className="mx-auto w-full max-w-6xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
@@ -518,24 +519,11 @@ export function EventTemplatesClient({ eventId }: Props) {
                   />
                 </label>
 
-                <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
-                  <p className="text-sm font-semibold">
-                    Variáveis disponíveis
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {EMAIL_VARIABLES.map((variable) => (
-                      <code
-                        className="rounded-lg bg-card px-2 py-1 text-xs"
-                        key={variable.name}
-                        title={variable.description}
-                      >
-                        {"{{"}
-                        {variable.name}
-                        {"}}"}
-                      </code>
-                    ))}
-                  </div>
-                </div>
+                <CopyableVariables
+                  description="Na mensagem, aceita **negrito** e [texto](https://link)."
+                  toastId="copy-template-variable"
+                  variables={EMAIL_VARIABLES}
+                />
               </div>
 
               <div className="mt-6 flex flex-col-reverse gap-2 border-t border-border/70 pt-5 sm:flex-row sm:items-center sm:justify-between">

@@ -6,14 +6,14 @@ import Link from "next/link";
 import { Bell, Check, ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatEventDate } from "@/lib/date-format";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/button-legacy";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/ui/dialog-legacy";
 
 type GuestNotification = {
   _id: string;

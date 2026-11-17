@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Check } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { ManagedEvent } from "@/lib/event-management-types";
 import { formatEventDate } from "@/lib/date-format";
 
@@ -44,13 +45,13 @@ export function EventCard({
             <p className="mt-0.5 text-[11px] text-muted-foreground">na lista</p>
           </div>
           <div>
-            <p className="font-heading text-xl font-semibold text-emerald-700">
+            <p className="font-heading text-xl font-semibold text-app-success-ink">
               {event.stats.confirmedPeople}
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">confirmados</p>
           </div>
           <div>
-            <p className="font-heading text-xl font-semibold text-amber-700">
+            <p className="font-heading text-xl font-semibold text-app-warning-ink">
               {event.stats.pending}
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">pendentes</p>
@@ -62,9 +63,9 @@ export function EventCard({
           {onSelect ? "Clique para selecionar" : "Ver convidados e estatísticas →"}
         </span>
         {event.published === false && (
-          <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
+          <Badge size="sm" tone="warning">
             Rascunho
-          </span>
+          </Badge>
         )}
       </div>
     </>
@@ -72,8 +73,8 @@ export function EventCard({
 
   return (
     <article
-      className={`group relative overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm shadow-primary/[0.03] transition duration-300 hover:-translate-y-1 hover:border-primary/20 hover:shadow-xl hover:shadow-primary/10 ${
-        selected ? "border-primary ring-2 ring-primary/20" : ""
+      className={`group relative overflow-hidden rounded-app-xl border border-app-line bg-app-surface shadow-app-xs transition duration-300 hover:-translate-y-1 hover:border-app-brand/30 hover:shadow-app-md ${
+        selected ? "border-app-brand ring-2 ring-app-brand/25" : ""
       }`}
     >
       {onSelect && (

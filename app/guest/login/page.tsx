@@ -12,8 +12,8 @@ export default function GuestLoginPage({ searchParams }: GuestLoginPageProps) {
   return (
     <Suspense
       fallback={
-        <main className="flex min-h-screen items-center justify-center px-4">
-          <p className="text-sm text-muted-foreground">Carregando...</p>
+        <main className="flex min-h-screen items-center justify-center bg-app-canvas px-4">
+          <p className="text-sm text-app-ink-muted">Carregando...</p>
         </main>
       }
     >

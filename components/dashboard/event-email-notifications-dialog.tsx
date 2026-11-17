@@ -38,7 +38,7 @@ export function EventEmailNotificationsDialog({
   useEffect(() => {
     if (!open) return;
     let active = true;
-    setLoading(true);
+    const loadingTimer = window.setTimeout(() => setLoading(true), 0);
     fetch(`/api/dashboard/events/${eventId}/notifications`, {
       cache: "no-store",
     })
@@ -74,6 +74,7 @@ export function EventEmailNotificationsDialog({
       });
     return () => {
       active = false;
+      window.clearTimeout(loadingTimer);
     };
   }, [eventId, open, router]);
 

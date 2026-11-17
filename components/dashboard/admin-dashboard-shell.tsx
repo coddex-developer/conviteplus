@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "cn";
 
 export function AdminDashboardShell({
   children,
@@ -23,8 +24,24 @@ export function AdminDashboardShell({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const onDashboard = pathname === "/dashboard" || pathname.startsWith("/dashboard/events");
+  const onDashboard =
+    pathname === "/dashboard" || pathname.startsWith("/dashboard/events");
   const onSettings = pathname.startsWith("/dashboard/settings");
+
+  const navItems = [
+    {
+      href: "/dashboard",
+      label: "Visão geral",
+      icon: LayoutDashboard,
+      active: onDashboard,
+    },
+    {
+      href: "/dashboard/settings",
+      label: "Configurações",
+      icon: Settings2,
+      active: onSettings,
+    },
+  ];
 
   async function logout() {
     setLoggingOut(true);
@@ -41,142 +58,172 @@ export function AdminDashboardShell({
     }
   }
 
-  const navLinkClass = (active: boolean) =>
-    `group inline-flex min-h-11 items-center gap-2.5 rounded-xl px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+  const desktopNavClass = (active: boolean) =>
+    cn(
+      "group flex min-h-10 items-center gap-2.5 rounded-app-md px-3 text-sm font-medium transition-colors",
       active
-        ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20"
-        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-    }`;
+        ? "bg-app-brand text-app-brand-fg shadow-app-xs"
+        : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink"
+    );
 
   return (
-    <>
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 shadow-sm shadow-primary/[0.03] backdrop-blur-xl print:hidden supports-backdrop-filter:bg-background/75">
-        <div className="mx-auto flex h-[72px] w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+    <div className="app-scope min-h-screen bg-app-canvas text-app-ink lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-app-line bg-app-surface lg:flex print:hidden">
+        <div className="flex h-16 shrink-0 items-center border-b border-app-line px-5">
           <Link
             aria-label="ConvitePlus, início do painel administrativo"
-            className="group flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+            className="flex min-w-0 items-center gap-2.5"
             href="/dashboard"
-            onClick={() => setMenuOpen(false)}
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary/80 text-sm font-bold text-primary-foreground shadow-md shadow-primary/20 transition-transform group-hover:scale-[1.03]">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-app-md bg-app-brand text-xs font-bold text-app-brand-fg shadow-app-xs">
               C+
             </span>
             <span className="min-w-0">
-              <span className="block truncate font-heading text-base font-semibold tracking-tight sm:text-lg">
+              <span className="block truncate font-heading text-base font-semibold tracking-tight">
                 ConvitePlus
               </span>
-              <span className="hidden text-[10px] font-semibold tracking-[0.16em] text-muted-foreground uppercase sm:block">
+              <span className="block text-[10px] font-semibold tracking-[0.16em] text-app-ink-muted uppercase">
                 Painel administrativo
               </span>
             </span>
           </Link>
+        </div>
 
-          <nav
-            aria-label="Navegação administrativa"
-            className="hidden items-center gap-1 rounded-2xl border border-border/70 bg-card/70 p-1 md:flex"
-          >
-            <Link
-              aria-current={onDashboard ? "page" : undefined}
-              className={navLinkClass(onDashboard)}
-              href="/dashboard"
-            >
-              <LayoutDashboard aria-hidden="true" className="size-[17px]" />
-              <span>Visão geral</span>
-            </Link>
-            <Link
-              aria-current={onSettings ? "page" : undefined}
-              className={navLinkClass(onSettings)}
-              href="/dashboard/settings"
-            >
-              <Settings2 aria-hidden="true" className="size-[17px]" />
-              <span>Configurações</span>
-            </Link>
+        <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-5">
+          <nav aria-label="Navegação administrativa" className="grid gap-1">
+            {navItems.map(({ href, label, icon: Icon, active }) => (
+              <Link
+                aria-current={active ? "page" : undefined}
+                className={desktopNavClass(active)}
+                href={href}
+                key={href}
+              >
+                <Icon aria-hidden="true" className="size-[18px]" />
+                <span>{label}</span>
+              </Link>
+            ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <AdminNotificationBell />
+          <div className="mt-auto grid gap-1 border-t border-app-line pt-4">
+            <Link
+              className="flex min-h-10 items-center gap-2.5 rounded-app-md px-3 text-sm font-medium text-app-ink-muted transition-colors hover:bg-app-surface-muted hover:text-app-ink"
+              href="/"
+            >
+              <ArrowUpRight aria-hidden="true" className="size-[18px]" />
+              <span>Ver site público</span>
+            </Link>
             <button
-              aria-label={loggingOut ? "Encerrando sessão" : "Sair da conta"}
-              className="hidden h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 lg:inline-flex"
+              className="flex min-h-10 items-center gap-2.5 rounded-app-md px-3 text-left text-sm font-medium text-app-ink-muted transition-colors hover:bg-app-danger-soft hover:text-app-danger-ink disabled:opacity-60"
               disabled={loggingOut}
               onClick={logout}
               type="button"
             >
-              <LogOut aria-hidden="true" className="size-[17px]" />
-              <span>{loggingOut ? "Saindo..." : "Sair"}</span>
-            </button>
-            <button
-              aria-expanded={menuOpen}
-              aria-controls="admin-mobile-menu"
-              aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
-              className="inline-flex size-11 items-center justify-center rounded-xl border border-border/70 bg-card text-muted-foreground transition hover:border-primary/30 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
-              onClick={() => setMenuOpen((open) => !open)}
-              type="button"
-            >
-              {menuOpen ? (
-                <X aria-hidden="true" className="size-5" />
-              ) : (
-                <Menu aria-hidden="true" className="size-5" />
-              )}
+              <LogOut aria-hidden="true" className="size-[18px]" />
+              <span>{loggingOut ? "Saindo..." : "Sair da conta"}</span>
             </button>
           </div>
         </div>
+      </aside>
 
-        {menuOpen && (
-          <nav
-            id="admin-mobile-menu"
-            aria-label="Menu administrativo"
-            className="border-t border-border/70 bg-background/95 px-4 py-4 shadow-lg shadow-primary/[0.06] backdrop-blur-xl md:hidden"
-          >
-            <div className="mx-auto grid max-w-7xl gap-2">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 border-b border-app-line bg-app-canvas/85 backdrop-blur-xl print:hidden">
+          <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-3">
               <Link
-                aria-current={onDashboard ? "page" : undefined}
-                className={`flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                  onDashboard
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
+                aria-label="ConvitePlus, início do painel administrativo"
+                className="flex items-center gap-2.5 lg:hidden"
                 href="/dashboard"
                 onClick={() => setMenuOpen(false)}
               >
-                <LayoutDashboard aria-hidden="true" className="size-[18px]" />
-                <span>Visão geral e eventos</span>
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-app-md bg-app-brand text-xs font-bold text-app-brand-fg shadow-app-xs">
+                  C+
+                </span>
+                <span className="truncate font-heading text-base font-semibold tracking-tight">
+                  ConvitePlus
+                </span>
               </Link>
-              <Link
-                aria-current={onSettings ? "page" : undefined}
-                className={`flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                  onSettings
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-                href="/dashboard/settings"
-                onClick={() => setMenuOpen(false)}
-              >
-                <Settings2 aria-hidden="true" className="size-[18px]" />
-                <span>Configurações</span>
-              </Link>
-              <Link
-                className="flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                href="/"
-                onClick={() => setMenuOpen(false)}
-              >
-                <ArrowUpRight aria-hidden="true" className="size-[18px]" />
-                <span>Ver site público</span>
-              </Link>
+              <div className="hidden min-w-0 lg:block">
+                <p className="text-[10px] font-semibold tracking-[0.16em] text-app-ink-muted uppercase">
+                  Painel administrativo
+                </p>
+                <p className="truncate font-heading text-sm font-semibold">
+                  {onSettings ? "Configurações" : "Visão geral"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <AdminNotificationBell />
               <button
-                className="flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-left text-sm font-semibold text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
-                disabled={loggingOut}
-                onClick={logout}
+                aria-controls="admin-mobile-menu"
+                aria-expanded={menuOpen}
+                aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+                className="inline-flex size-10 items-center justify-center rounded-app-md border border-app-line bg-app-surface text-app-ink-muted transition hover:text-app-ink focus-visible:ring-2 focus-visible:ring-app-ring/45 lg:hidden"
+                onClick={() => setMenuOpen((open) => !open)}
                 type="button"
               >
-                <LogOut aria-hidden="true" className="size-[18px]" />
-                <span>{loggingOut ? "Encerrando sessão..." : "Sair da conta"}</span>
+                {menuOpen ? (
+                  <X aria-hidden="true" className="size-5" />
+                ) : (
+                  <Menu aria-hidden="true" className="size-5" />
+                )}
               </button>
             </div>
-          </nav>
-        )}
-      </header>
-      {children}
-    </>
+          </div>
+
+          {menuOpen && (
+            <nav
+              aria-label="Menu administrativo"
+              className="border-t border-app-line bg-app-surface px-4 py-3 lg:hidden"
+              id="admin-mobile-menu"
+            >
+              <div className="grid gap-1">
+                {navItems.map(({ href, label, icon: Icon, active }) => (
+                  <Link
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-11 items-center gap-3 rounded-app-md px-3 text-sm font-medium transition",
+                      active
+                        ? "bg-app-brand-soft text-app-brand-ink"
+                        : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink"
+                    )}
+                    href={href}
+                    key={href}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <Icon aria-hidden="true" className="size-[18px]" />
+                    <span>{label}</span>
+                  </Link>
+                ))}
+                <Link
+                  className="flex min-h-11 items-center gap-3 rounded-app-md px-3 text-sm font-medium text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink"
+                  href="/"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <ArrowUpRight aria-hidden="true" className="size-[18px]" />
+                  <span>Ver site público</span>
+                </Link>
+                <button
+                  className="flex min-h-11 items-center gap-3 rounded-app-md px-3 text-left text-sm font-medium text-app-ink-muted transition hover:bg-app-danger-soft hover:text-app-danger-ink disabled:opacity-60"
+                  disabled={loggingOut}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void logout();
+                  }}
+                  type="button"
+                >
+                  <LogOut aria-hidden="true" className="size-[18px]" />
+                  <span>
+                    {loggingOut ? "Encerrando sessão..." : "Sair da conta"}
+                  </span>
+                </button>
+              </div>
+            </nav>
+          )}
+        </header>
+
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    </div>
   );
 }

@@ -96,9 +96,9 @@ export function GuestDashboardClient() {
   }, [router]);
 
   useEffect(() => {
-    if (data && !data.account.migrationRequired && !data.account.phone) {
-      setProfileOpen(true);
-    }
+    if (!data || data.account.migrationRequired || data.account.phone) return;
+    const timer = window.setTimeout(() => setProfileOpen(true), 0);
+    return () => window.clearTimeout(timer);
   }, [data]);
 
   useEffect(() => {
@@ -181,7 +181,7 @@ export function GuestDashboardClient() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen flex-col">
+      <main className="app-scope flex min-h-screen flex-col bg-app-canvas text-app-ink">
         <GuestDashboardNavigation />
         <div className="flex flex-1 items-center justify-center px-4">
           <p className="text-sm text-muted-foreground" role="status">
@@ -222,8 +222,8 @@ export function GuestDashboardClient() {
                         : "";
 
   return (
-    <main className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background">
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 shadow-sm shadow-primary/[0.03] backdrop-blur-xl">
+    <main className="app-scope flex min-h-screen flex-col bg-app-canvas text-app-ink">
+      <header className="sticky top-0 z-40 border-b border-app-line bg-app-canvas/85 backdrop-blur-xl">
         <div className="mx-auto flex h-[68px] w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link
             aria-label="ConvitePlus, área do convidado"
@@ -231,13 +231,13 @@ export function GuestDashboardClient() {
             href="/guest/dashboard"
             onClick={closeMenu}
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-sm shadow-primary/20">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-app-md bg-app-brand text-xs font-bold text-app-brand-fg shadow-app-xs">
               C+
             </span>
-            <span className="truncate font-heading text-base font-semibold tracking-tight sm:text-lg">
+            <span className="truncate font-heading text-lg font-semibold tracking-tight">
               ConvitePlus
             </span>
-            <span className="hidden rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold tracking-wide text-primary sm:inline-flex">
+            <span className="hidden rounded-full bg-app-brand-soft px-2.5 py-1 text-[10px] font-bold tracking-wide text-app-brand-ink sm:inline-flex">
               CONVIDADO
             </span>
           </Link>

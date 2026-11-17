@@ -93,8 +93,8 @@ export function AdminNotificationHistoryClient() {
   }, [load]);
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
-      <div className="mx-auto w-full max-w-5xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12">
+    <main className="min-h-[calc(100vh-72px)] bg-app-canvas">
+      <div className="mx-auto w-full max-w-5xl px-4 pt-8 pb-14 sm:px-6 sm:pt-10">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
           href="/dashboard"
@@ -272,8 +272,8 @@ export function AdminNotificationDetailClient({
   }, [notificationId, router, type]);
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
-      <div className="mx-auto w-full max-w-3xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12">
+    <main className="min-h-[calc(100vh-72px)] bg-app-canvas">
+      <div className="mx-auto w-full max-w-3xl px-4 pt-8 pb-14 sm:px-6 sm:pt-10">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
           href="/dashboard/notifications"

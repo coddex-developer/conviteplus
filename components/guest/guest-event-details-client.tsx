@@ -18,7 +18,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/button-legacy";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { getGoogleMapsEmbedUrl } from "@/lib/google-maps";

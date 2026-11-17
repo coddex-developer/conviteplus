@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowLeft, CalendarHeart, Sparkles } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 export const metadata: Metadata = {
@@ -8,109 +10,46 @@ export const metadata: Metadata = {
     "Não encontramos essa página, mas você ainda pode descobrir eventos especiais na ConvitePlus.",
 };
 
-function Sparkle({ className, delay }: { className: string; delay: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      fill="none"
-      style={{ animationDelay: delay }}
-      viewBox="0 0 32 32"
-    >
-      <path
-        d="M16 2.5c1.4 7.4 5.1 11.1 13.5 13.5-8.4 2.4-12.1 6.1-13.5 13.5C14.6 22.1 10.9 18.4 2.5 16 10.9 13.6 14.6 9.9 16 2.5Z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
-
 function PartyIllustration() {
   return (
     <div
       aria-hidden="true"
-      className="relative mx-auto flex aspect-square w-full max-w-[19rem] items-center justify-center sm:max-w-[22rem]"
+      className="relative mx-auto flex aspect-square w-full max-w-[19rem] items-center justify-center sm:max-w-[21rem]"
     >
-      <div className="absolute inset-[8%] rounded-full border border-dashed border-primary/20" />
-      <div className="absolute inset-[18%] rounded-full bg-primary/5" />
+      <div className="absolute inset-[6%] rounded-full border border-dashed border-app-brand/25" />
+      <div className="absolute inset-[16%] rounded-full bg-app-brand-soft" />
 
-      <Sparkle
-        className="animate-pulse absolute top-[13%] left-[20%] size-7 text-amber-400"
-        delay="0ms"
-      />
-      <Sparkle
-        className="animate-pulse absolute top-[27%] right-[12%] size-5 text-primary/70"
-        delay="500ms"
-      />
-      <Sparkle
-        className="animate-pulse absolute right-[19%] bottom-[13%] size-6 text-rose-400"
-        delay="1000ms"
-      />
-      <Sparkle
-        className="animate-pulse absolute bottom-[21%] left-[12%] size-4 text-amber-400"
-        delay="1500ms"
-      />
+      <Sparkles className="absolute top-[12%] left-[18%] size-7 text-app-accent" />
+      <Sparkles className="absolute top-[26%] right-[10%] size-5 text-app-brand/60" />
+      <Sparkles className="absolute right-[16%] bottom-[12%] size-6 text-app-accent/70" />
+      <span className="absolute top-[19%] right-[22%] size-3 rotate-12 rounded-app-xs bg-app-warning" />
+      <span className="absolute bottom-[23%] left-[22%] size-2.5 -rotate-12 rounded-full bg-app-accent/60" />
+      <span className="absolute top-[47%] left-[7%] size-2 rotate-45 rounded-app-xs bg-app-brand/40" />
 
-      <div className="relative flex size-[52%] rotate-[-6deg] items-center justify-center rounded-[2rem] border border-white/80 bg-white shadow-2xl shadow-primary/10 ring-1 ring-border/60">
-        <div className="absolute inset-2 rounded-[1.5rem] border border-dashed border-primary/20" />
-        <div className="flex flex-col items-center text-primary">
-          <svg
-            className="size-16 sm:size-[4.5rem]"
-            fill="none"
-            viewBox="0 0 72 72"
-          >
-            <path
-              d="M36 63s22-16.5 22-36a22 22 0 1 0-44 0c0 19.5 22 36 22 36Z"
-              fill="currentColor"
-              opacity=".12"
-            />
-            <path
-              d="M36 63s22-16.5 22-36a22 22 0 1 0-44 0c0 19.5 22 36 22 36Z"
-              stroke="currentColor"
-              strokeWidth="2.5"
-            />
-            <circle
-              cx="36"
-              cy="27"
-              r="9"
-              stroke="currentColor"
-              strokeWidth="2.5"
-            />
-            <path
-              d="m32.5 27 2.3 2.3 4.8-5"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2.5"
-            />
-          </svg>
-          <span className="mt-1 font-heading text-xs font-semibold tracking-[0.18em] uppercase">
+      <div className="relative flex size-[54%] rotate-[-5deg] items-center justify-center rounded-app-2xl border border-app-line bg-app-surface shadow-app-lg">
+        <div className="absolute inset-2 rounded-app-xl border border-dashed border-app-brand/20" />
+        <div className="flex flex-col items-center text-app-brand">
+          <CalendarHeart className="size-14 sm:size-16" strokeWidth={1.6} />
+          <span className="mt-2 font-heading text-[10px] font-semibold tracking-[0.2em] uppercase">
             ConvitePlus
           </span>
         </div>
       </div>
-
-      <span className="absolute top-[21%] right-[21%] size-3 rotate-12 rounded-sm bg-amber-300" />
-      <span className="absolute bottom-[24%] left-[24%] size-2.5 -rotate-12 rounded-full bg-rose-300" />
-      <span className="absolute top-[47%] left-[8%] size-2 rotate-45 rounded-sm bg-primary/40" />
     </div>
   );
 }
 
 export default function NotFound() {
   return (
-    <main className="relative isolate flex min-h-[calc(100vh-1rem)] flex-1 items-center overflow-hidden bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background px-4 py-10 sm:px-6 lg:px-8">
-      <div className="pointer-events-none absolute -top-32 -right-32 -z-10 size-96 rounded-full bg-primary/5 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-40 -left-32 -z-10 size-[30rem] rounded-full bg-rose-200/20 blur-3xl" />
-
-      <div className="mx-auto w-full max-w-6xl">
-        <header className="mb-8 flex justify-center sm:mb-12">
+    <main className="flex min-h-screen items-center justify-center bg-app-canvas px-4 py-12 text-app-ink sm:px-6">
+      <div className="w-full max-w-5xl">
+        <header className="mb-8 flex justify-center sm:mb-10">
           <Link
             aria-label="ConvitePlus, voltar para a página inicial"
-            className="flex items-center gap-3 rounded-full border border-border/70 bg-background/80 px-4 py-2 shadow-sm backdrop-blur transition hover:border-primary/30 hover:bg-background"
+            className="flex items-center gap-2.5 rounded-full border border-app-line bg-app-surface px-4 py-2 shadow-app-xs transition hover:border-app-brand/30"
             href="/"
           >
-            <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-xs font-bold text-primary-foreground shadow-sm shadow-primary/20">
+            <span className="flex size-8 items-center justify-center rounded-app-md bg-app-brand text-[11px] font-bold text-app-brand-fg">
               C+
             </span>
             <span className="font-heading text-base font-semibold tracking-tight">
@@ -119,48 +58,38 @@ export default function NotFound() {
           </Link>
         </header>
 
-        <Card className="mx-auto grid max-w-5xl items-center gap-2 overflow-hidden border-border/70 bg-card/80 p-6 shadow-xl shadow-primary/5 backdrop-blur sm:grid-cols-[1fr_0.9fr] sm:gap-0 sm:p-10 lg:p-14">
-          <section className="order-2 py-4 text-center sm:order-1 sm:py-8 sm:text-left">
-            <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 text-xs font-semibold tracking-[0.16em] text-primary uppercase">
-              <span className="size-1.5 rounded-full bg-primary" />
+        <Card className="mx-auto grid max-w-4xl items-center gap-8 p-6 sm:grid-cols-[1fr_0.85fr] sm:gap-4 sm:p-10 lg:p-14">
+          <section className="order-2 text-center sm:order-1 sm:text-left">
+            <p className="inline-flex items-center gap-2 rounded-full border border-app-brand/20 bg-app-brand-soft px-3 py-1.5 text-[11px] font-semibold tracking-[0.16em] text-app-brand-ink uppercase">
+              <span className="size-1.5 rounded-full bg-app-brand" />
               Página não encontrada
             </p>
 
             <p
               aria-hidden="true"
-              className="font-heading text-7xl leading-none font-bold tracking-[-0.08em] text-primary/10 sm:text-8xl lg:text-9xl"
+              className="mt-4 font-heading text-7xl leading-none font-bold tracking-[-0.06em] text-app-brand/10 sm:text-8xl"
             >
               404
             </p>
 
-            <h1 className="mt-2 font-heading text-3xl leading-tight font-semibold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+            <h1 className="mt-2 font-heading text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
               Parece que você se perdeu.
             </h1>
-            <p className="mx-auto mt-4 max-w-md text-base leading-7 text-muted-foreground sm:mx-0">
-              Está rota pode estar incorreto ou a página não existe mais. Que
-              tal voltar e encontrar seu próximo momento especial?
+            <p className="mx-auto mt-4 max-w-md text-base leading-7 text-app-ink-muted sm:mx-0">
+              Esta rota pode estar incorreta ou a página não existe mais. Que tal
+              voltar e encontrar seu próximo momento especial?
             </p>
 
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:justify-start">
-              <Link
-                className="inline-flex h-11 items-center justify-center rounded-xl border border-border bg-background px-5 text-sm font-semibold text-foreground transition hover:border-primary/30 hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                href="/"
-              >
-                <svg
-                  aria-hidden="true"
-                  className="size-4"
-                  fill="none"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    d="m8 4-6 6 6 6M2 10h10a6 6 0 0 1 6 6"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="1.7"
-                  />
-                </svg>
+              <Link className={buttonVariants({ size: "lg" })} href="/">
+                <ArrowLeft className="size-4" />
                 Voltar para o início
+              </Link>
+              <Link
+                className={buttonVariants({ variant: "outline", size: "lg" })}
+                href="/guest/login"
+              >
+                Entrar na minha área
               </Link>
             </div>
           </section>
@@ -170,7 +99,7 @@ export default function NotFound() {
           </div>
         </Card>
 
-        <p className="mt-6 text-center text-xs text-muted-foreground">
+        <p className="mt-6 text-center text-xs text-app-ink-muted">
           Um bom evento sempre encontra o caminho de volta.
         </p>
       </div>

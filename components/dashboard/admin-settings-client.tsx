@@ -231,16 +231,16 @@ export function AdminSettingsClient() {
   ];
 
   return (
-    <main className="min-h-[calc(100vh-68px)] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
-      <div className="mx-auto w-full max-w-7xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12 lg:px-8">
+    <main className="min-h-[calc(100vh-68px)] bg-app-canvas">
+      <div className="mx-auto w-full max-w-7xl px-4 pt-8 pb-14 sm:px-6 sm:pt-10 lg:px-8">
         <div className="max-w-3xl">
-          <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-primary uppercase">
+          <p className="text-[11px] font-semibold tracking-[0.18em] text-app-brand uppercase">
             Painel administrativo
           </p>
-          <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1 className="mt-2 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
             Configurações
           </h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-app-ink-muted sm:text-base">
             Gerencie seu perfil, os avisos do painel, os e-mails automáticos e a
             autenticação dos convidados.
           </p>

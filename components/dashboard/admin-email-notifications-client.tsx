@@ -94,7 +94,7 @@ export function AdminEmailNotificationsClient() {
   }, [load]);
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
+    <main className="min-h-[calc(100vh-72px)] bg-app-canvas">
       <div className="mx-auto w-full max-w-5xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"

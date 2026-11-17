@@ -43,7 +43,7 @@ export function EventIntervalsDialog({
   useEffect(() => {
     if (!open) return;
     let active = true;
-    setLoading(true);
+    const loadingTimer = window.setTimeout(() => setLoading(true), 0);
     fetch(`/api/dashboard/events/${eventId}/notifications`, {
       cache: "no-store",
     })
@@ -78,6 +78,7 @@ export function EventIntervalsDialog({
       });
     return () => {
       active = false;
+      window.clearTimeout(loadingTimer);
     };
   }, [eventId, open]);
 

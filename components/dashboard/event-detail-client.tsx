@@ -229,8 +229,8 @@ export function EventDetailClient({ eventId }: Props) {
   const { event, guests, stats } = details;
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
-      <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-4 sm:px-6 sm:pb-14 sm:pt-7 lg:px-8">
+    <main className="min-h-screen bg-app-canvas">
+      <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-24 sm:px-6 sm:pt-7 sm:pb-14 lg:px-8">
         <nav
           aria-label="Navegação do evento"
           className="mb-4 flex items-center justify-between gap-3"
@@ -246,7 +246,7 @@ export function EventDetailClient({ eventId }: Props) {
 
         <section
           aria-labelledby="event-title"
-          className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm shadow-primary/[0.04]"
+          className="overflow-hidden rounded-app-2xl border border-app-line bg-app-surface shadow-app-sm"
         >
           <div
             aria-hidden="true"

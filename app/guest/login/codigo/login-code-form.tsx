@@ -5,10 +5,11 @@ import { FormEvent, useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import {
-  GuestCodePageLoading,
-  GuestCodePageShell,
-} from "@/components/guest/guest-code-page-shell";
-import { EmailCodePanel } from "@/components/guest/email-code-panel";
+  GuestAuthLoading,
+  GuestAuthShell,
+} from "@/components/guest/guest-auth-shell";
+import { GuestAuthCodePanel } from "@/components/guest/guest-auth-code-panel";
+import { buttonVariants } from "@/components/ui/button";
 import {
   clearGuestLoginDraft,
   readGuestLoginDraft,
@@ -126,47 +127,47 @@ export function GuestLoginCodeForm({ returnTo }: { returnTo: string }) {
   }
 
   if (!ready) {
-    return <GuestCodePageLoading label="Carregando acesso..." />;
+    return <GuestAuthLoading label="Carregando acesso..." />;
   }
 
   if (!draft) {
     return (
-      <GuestCodePageShell>
-        <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
+      <GuestAuthShell>
+        <p className="text-[11px] font-semibold tracking-[0.16em] text-app-brand uppercase">
           Acesso por e-mail
         </p>
         <h1 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
           Não encontramos sua solicitação
         </h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+        <p className="mt-2 text-sm leading-6 text-app-ink-muted">
           Sua solicitação pode ter expirado. Informe seu e-mail novamente para
           receber um novo código de acesso.
         </p>
         <Link
-          className="mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
+          className={buttonVariants({ size: "lg", className: "mt-6 w-full" })}
           href={loginHref}
         >
           Voltar para o login
         </Link>
-      </GuestCodePageShell>
+      </GuestAuthShell>
     );
   }
 
   return (
-    <GuestCodePageShell>
-      <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
+    <GuestAuthShell>
+      <p className="text-[11px] font-semibold tracking-[0.16em] text-app-brand uppercase">
         Acesso por e-mail
       </p>
       <h1 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
         Digite o código de acesso
       </h1>
 
-      <p className="mt-5 text-sm leading-6 text-muted-foreground">
+      <p className="mt-3 text-sm leading-6 text-app-ink-muted">
         Enviamos um código de 6 dígitos para{" "}
-        <span className="font-semibold text-foreground">{draft.email}</span>.
+        <span className="font-semibold text-app-ink">{draft.email}</span>.
       </p>
 
-      <EmailCodePanel
+      <GuestAuthCodePanel
         code={code}
         codeLabel="Código de acesso"
         expiresAt={expiresAt}
@@ -182,12 +183,12 @@ export function GuestLoginCodeForm({ returnTo }: { returnTo: string }) {
       />
 
       <Link
-        className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition hover:text-foreground"
+        className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-app-ink-muted transition hover:text-app-ink"
         href={loginHref}
       >
         <ArrowLeft className="size-4" />
         Voltar para o login
       </Link>
-    </GuestCodePageShell>
+    </GuestAuthShell>
   );
 }

@@ -4,10 +4,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  CalendarDays,
+  CalendarX,
+  CircleCheck,
+  Clock3,
+  LogIn,
+  ShieldCheck,
+} from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
-import { PublicNavbar } from "@/components/public-navbar";
+import { PublicSiteHeader } from "@/components/public-site-header";
 
 type PublicEvent = {
   _id: string;
@@ -102,7 +112,9 @@ function EventContent() {
       };
       if (!response.ok) {
         if (response.status === 409) await loadEvent();
-        throw new Error(data.message ?? "Não foi possível solicitar participação.");
+        throw new Error(
+          data.message ?? "Não foi possível solicitar participação.",
+        );
       }
       setParticipationStatus("pending");
       toast.success("Pedido enviado", { description: data.message });
@@ -140,8 +152,8 @@ function EventContent() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center px-4">
-        <p className="text-sm text-muted-foreground" role="status">
+      <main className="flex min-h-screen items-center justify-center bg-app-canvas px-4">
+        <p className="text-sm text-app-ink-muted" role="status">
           Carregando evento...
         </p>
       </main>
@@ -150,10 +162,21 @@ function EventContent() {
 
   if (!event) {
     return (
-      <main className="flex min-h-screen items-center justify-center px-4">
-        <section className="rounded-2xl border border-border bg-card p-8 text-center">
-          <h1 className="font-heading text-2xl font-semibold">Evento não encontrado</h1>
-          <Link className="mt-4 inline-flex text-sm font-semibold text-primary" href="/">
+      <main className="flex min-h-screen items-center justify-center bg-app-canvas px-4 py-10">
+        <section className="w-full max-w-md rounded-app-2xl border border-app-line bg-app-surface p-8 text-center shadow-app-sm">
+          <span className="mx-auto flex size-12 items-center justify-center rounded-app-xl bg-app-brand-soft text-app-brand-ink">
+            <CalendarX className="size-6" />
+          </span>
+          <h1 className="mt-4 font-heading text-2xl font-semibold tracking-tight">
+            Evento não encontrado
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-app-ink-muted">
+            O evento pode ter sido removido ou o link está incorreto.
+          </p>
+          <Link
+            className={buttonVariants({ className: "mt-6 w-full" })}
+            href="/"
+          >
             Voltar aos eventos
           </Link>
         </section>
@@ -164,17 +187,24 @@ function EventContent() {
   const deadlinePassed = event.deadlinePassed;
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background px-4 py-6 sm:px-6 sm:py-10">
-      <div className="mx-auto w-full max-w-5xl">
-        <PublicNavbar
-          className="mb-6 border-b border-border/70 pb-4"
-          onLogout={() => {
-            setAuthenticated(false);
-            setParticipationStatus(null);
-          }}
-        />
+    <main className="min-h-screen bg-app-canvas text-app-ink">
+      <PublicSiteHeader
+        onLogout={() => {
+          setAuthenticated(false);
+          setParticipationStatus(null);
+        }}
+      />
 
-        <article className="overflow-hidden rounded-[1.75rem] border border-border/70 bg-card shadow-xl shadow-primary/5">
+      <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+        <Link
+          className="inline-flex items-center gap-2 text-sm font-medium text-app-ink-muted transition hover:text-app-ink"
+          href="/"
+        >
+          <ArrowLeft className="size-4" />
+          Todos os eventos
+        </Link>
+
+        <article className="mt-5 overflow-hidden rounded-app-2xl border border-app-line bg-app-surface shadow-app-sm">
           <div className="relative min-h-64 sm:min-h-96">
             <Image
               alt={event.eventName}
@@ -185,46 +215,70 @@ function EventContent() {
               src={event.image}
               unoptimized
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-app-ink/85 via-app-ink/25 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-10">
-              <p className="text-xs font-semibold tracking-[0.18em] text-white/75 uppercase">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold tracking-[0.16em] uppercase backdrop-blur">
+                <CalendarDays className="size-3.5" />
                 {formatEventDate(event.dateOfEvent)} · {event.timeOfEvent}
-              </p>
-              <h1 className="mt-2 font-heading text-3xl font-semibold sm:text-5xl">
+              </span>
+              <h1 className="mt-3 font-heading text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
                 {event.eventName}
               </h1>
             </div>
           </div>
-          <div className="grid gap-8 p-5 sm:p-9 md:grid-cols-[1fr_0.8fr]">
-            <div className="space-y-4">
-              <div>
-                <p className="text-xs font-semibold tracking-wide text-primary uppercase">
-                  Data e horário
+
+          <div className="grid gap-8 p-5 sm:p-9 md:grid-cols-[1fr_0.85fr]">
+            <div className="space-y-6">
+              <dl className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-app-xl border border-app-line bg-app-surface-muted/50 p-4">
+                  <dt className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.14em] text-app-ink-muted uppercase">
+                    <CalendarDays className="size-4 text-app-brand" />
+                    Data e horário
+                  </dt>
+                  <dd className="mt-1.5 text-sm font-medium text-app-ink">
+                    {formatEventDate(event.dateOfEvent)} às {event.timeOfEvent}
+                  </dd>
+                </div>
+                {event.rsvpDeadline ? (
+                  <div className="rounded-app-xl border border-app-line bg-app-surface-muted/50 p-4">
+                    <dt className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.14em] text-app-ink-muted uppercase">
+                      <Clock3 className="size-4 text-app-brand" />
+                      Prazo para responder
+                    </dt>
+                    <dd className="mt-1.5 text-sm font-medium text-app-ink">
+                      {formatDateTime(event.rsvpDeadline)}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+
+              <div className="rounded-app-xl border border-app-line p-4">
+                <p className="flex items-center gap-2 text-sm font-semibold text-app-ink">
+                  <ShieldCheck className="size-4 text-app-success" />
+                  Participação acompanhada de perto
                 </p>
-                <p className="mt-1 text-sm">
-                  {formatEventDate(event.dateOfEvent)} às {event.timeOfEvent}
+                <p className="mt-1.5 text-sm leading-6 text-app-ink-muted">
+                  Pedidos feitos pelo catálogo passam pela aprovação do
+                  organizador. Você pode acompanhar cada atualização na sua área
+                  de convidado.
                 </p>
               </div>
-              {event.rsvpDeadline && (
-                <div>
-                  <p className="text-xs font-semibold tracking-wide text-primary uppercase">
-                    Prazo para responder
-                  </p>
-                  <p className="mt-1 text-sm">{formatDateTime(event.rsvpDeadline)}</p>
-                </div>
-              )}
             </div>
 
-            <section className="rounded-2xl border border-border/70 bg-muted/30 p-5">
-              <h2 className="font-heading text-xl font-semibold">Quer participar?</h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Pedidos feitos pelo catálogo precisam ser aprovados pelo organizador.
-                Se você recebeu um convite direto, use o link do convite para responder sem
-                aguardar aprovação.
+            <section className="rounded-app-xl border border-app-line bg-app-surface-muted/40 p-5">
+              <h2 className="font-heading text-xl font-semibold tracking-tight">
+                Quer participar?
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-app-ink-muted">
+                Pedidos feitos pelo catálogo precisam ser aprovados pelo
+                organizador. Se você recebeu um convite direto, use o link do
+                convite para responder sem aguardar aprovação.
               </p>
+
               {participationStatus === "approved" ? (
-                <div className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm leading-6 text-emerald-900">
-                  <p className="font-semibold">
+                <div className="mt-4 rounded-app-lg border border-app-success/30 bg-app-success-soft p-4 text-sm leading-6 text-app-success-ink">
+                  <p className="flex items-center gap-2 font-semibold">
+                    <CircleCheck className="size-4" />
                     Você já participa deste evento.
                   </p>
                   <p className="mt-1">
@@ -232,14 +286,14 @@ function EventContent() {
                     eventos pela área do convidado.
                   </p>
                   <Link
-                    className="mt-3 inline-flex font-semibold text-emerald-900 underline underline-offset-4"
+                    className="mt-3 inline-flex font-semibold underline underline-offset-4"
                     href="/guest/dashboard"
                   >
                     Acessar minha área
                   </Link>
                 </div>
               ) : participationStatus === "pending" ? (
-                <div className="mt-4 space-y-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm leading-6 text-amber-900">
+                <div className="mt-4 space-y-3 rounded-app-lg border border-app-warning/35 bg-app-warning-soft p-4 text-sm leading-6 text-app-warning-ink">
                   <p>
                     Seu pedido para participar deste evento já foi enviado e
                     está aguardando a resposta do organizador. Você pode
@@ -248,29 +302,32 @@ function EventContent() {
                   <Button
                     disabled={cancellingRequest}
                     onClick={() => void cancelParticipationRequest()}
+                    size="sm"
                     variant="outline"
                   >
-                    {cancellingRequest ? "Cancelando..." : "Cancelar solicitação"}
+                    {cancellingRequest
+                      ? "Cancelando..."
+                      : "Cancelar solicitação"}
                   </Button>
                 </div>
               ) : !event.allowOpenList || deadlinePassed ? (
-                <p className="mt-4 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+                <p className="mt-4 rounded-app-lg bg-app-surface-muted p-3 text-sm leading-6 text-app-ink-muted">
                   {deadlinePassed
                     ? "O prazo de confirmação deste evento terminou."
                     : "O organizador encerrou os pedidos pelo catálogo."}
                 </p>
               ) : authenticated ? (
                 <form className="mt-4 space-y-3" onSubmit={requestParticipation}>
-                  <label className="block space-y-2 text-sm font-medium">
-                    Seu nome
-                    <input
+                  <Field htmlFor="guest-name" label="Seu nome" required>
+                    <Input
                       autoComplete="name"
-                      className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                      className="h-11"
+                      id="guest-name"
                       onChange={(inputEvent) => setName(inputEvent.target.value)}
                       required
                       value={name}
                     />
-                  </label>
+                  </Field>
                   <Button className="w-full" disabled={submitting} type="submit">
                     {submitting ? "Enviando..." : "Solicitar participação"}
                   </Button>
@@ -279,10 +336,13 @@ function EventContent() {
                 <Button
                   className="mt-4 w-full"
                   onClick={() =>
-                    router.push(`/guest/login?next=${encodeURIComponent(`/evento/${id}`)}`)
+                    router.push(
+                      `/guest/login?next=${encodeURIComponent(`/evento/${id}`)}`
+                    )
                   }
                 >
-                  Entrar com meu telefone
+                  <LogIn className="size-4" />
+                  Entrar para participar
                 </Button>
               )}
             </section>
@@ -297,8 +357,10 @@ export default function PublicEventPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex min-h-screen items-center justify-center px-4">
-          <p className="text-sm text-muted-foreground">Carregando...</p>
+        <main className="flex min-h-screen items-center justify-center bg-app-canvas px-4">
+          <p className="text-sm text-app-ink-muted" role="status">
+            Carregando...
+          </p>
         </main>
       }
     >

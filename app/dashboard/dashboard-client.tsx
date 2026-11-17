@@ -2,8 +2,21 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Settings2, Trash2, X } from "lucide-react";
+import {
+  CalendarDays,
+  Clock3,
+  Plus,
+  Settings2,
+  Sparkles,
+  Trash2,
+  UserCheck,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { Stat } from "@/components/ui/stat";
 import { EventCard } from "@/components/dashboard/event-card";
 import { EventFormDialog } from "@/components/dashboard/event-form-dialog";
 import {
@@ -203,41 +216,36 @@ export default function DashboardClient() {
   }, [debouncedQuery, loadEvents, page]);
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
-      <div className="mx-auto w-full max-w-7xl px-4 pb-28 pt-5 sm:px-6 sm:pb-24 sm:pt-8 lg:px-8">
-        <section className="flex flex-col gap-5 pt-9 sm:flex-row sm:items-end sm:justify-between sm:pt-12">
-          <div>
-            <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-primary uppercase">
-              Seu espaço de celebração
-            </p>
-            <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-              Seus eventos
-            </h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
-              Encontre um evento, acompanhe as confirmações e organize cada detalhe.
-            </p>
-          </div>
-        </section>
+    <main className="min-h-screen bg-app-canvas">
+      <div className="mx-auto w-full max-w-7xl px-4 pt-8 pb-28 sm:px-6 sm:pt-10 sm:pb-24 lg:px-8">
+        <PageHeader
+          description="Encontre um evento, acompanhe as confirmações e organize cada detalhe."
+          eyebrow="Seu espaço de celebração"
+          title="Seus eventos"
+        />
 
         <section
           aria-label="Resumo dos eventos"
           className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3"
         >
-          {[
-            { label: "Eventos criados", value: summary.events, tone: "text-primary" },
-            { label: "Pessoas confirmadas", value: summary.confirmedPeople, tone: "text-emerald-700" },
-            { label: "Convidados pendentes", value: summary.pending, tone: "text-amber-700" },
-          ].map((stat) => (
-            <article
-              className="rounded-2xl border border-border/70 bg-card/90 p-5 shadow-sm shadow-primary/[0.03] sm:p-6"
-              key={stat.label}
-            >
-              <p className="text-sm font-medium text-muted-foreground">{stat.label}</p>
-              <p className={`mt-3 font-heading text-3xl font-semibold tracking-tight ${stat.tone}`}>
-                {stat.value}
-              </p>
-            </article>
-          ))}
+          <Stat
+            hint="Entre publicados e rascunhos"
+            icon={<CalendarDays className="size-4" />}
+            label="Eventos criados"
+            value={summary.events}
+          />
+          <Stat
+            hint="Presenças já confirmadas"
+            icon={<UserCheck className="size-4" />}
+            label="Pessoas confirmadas"
+            value={summary.confirmedPeople}
+          />
+          <Stat
+            hint="Aguardando resposta dos convidados"
+            icon={<Clock3 className="size-4" />}
+            label="Convidados pendentes"
+            value={summary.pending}
+          />
         </section>
 
         <section aria-labelledby="event-list-heading" className="pt-10">
@@ -367,21 +375,27 @@ export default function DashboardClient() {
               Carregando eventos...
             </div>
           ) : events.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-card/70 px-5 py-14 text-center">
-              <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-xl text-primary">
-                ✦
-              </span>
-              <h3 className="mt-4 font-heading text-lg font-semibold">
-                {summary.events === 0 && !query.trim()
-                  ? "Seu próximo evento começa aqui"
-                  : "Nenhum evento encontrado"}
-              </h3>
-              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
-                {summary.events === 0 && !query.trim()
+            <EmptyState
+              action={
+                summary.events === 0 && !query.trim() ? (
+                  <Button onClick={() => setFormOpen(true)}>
+                    <Plus className="size-4" />
+                    Criar evento
+                  </Button>
+                ) : null
+              }
+              description={
+                summary.events === 0 && !query.trim()
                   ? "Crie seu primeiro evento e compartilhe o convite com seus convidados."
-                  : "Tente buscar por outro nome de evento, cidade ou endereço."}
-              </p>
-            </div>
+                  : "Tente buscar por outro nome de evento, cidade ou endereço."
+              }
+              icon={<Sparkles className="size-5" />}
+              title={
+                summary.events === 0 && !query.trim()
+                  ? "Seu próximo evento começa aqui"
+                  : "Nenhum evento encontrado"
+              }
+            />
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {events.map((event) => (

@@ -3,7 +3,16 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Check, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
+
+const panelHighlights = [
+  "Convidados e confirmações em tempo real",
+  "Convites, modelos e avisos personalizados",
+  "Notificações para acompanhar cada resposta",
+];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -59,7 +68,8 @@ export default function LoginPage() {
       const data = (await response.json()) as { message?: string };
       if (!response.ok) {
         toast.error("Não foi possível entrar", {
-          description: data.message ?? "Confira suas credenciais e tente novamente.",
+          description:
+            data.message ?? "Confira suas credenciais e tente novamente.",
         });
         return;
       }
@@ -75,104 +85,128 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background px-4 py-8 sm:px-6">
-      <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-6xl items-center">
-        <div className="grid w-full overflow-hidden rounded-[2rem] border border-border/70 bg-card shadow-2xl shadow-primary/5 md:grid-cols-[1fr_0.9fr]">
-          <section className="relative hidden min-h-[610px] flex-col justify-between overflow-hidden bg-primary p-10 text-primary-foreground md:flex lg:p-14">
-            <div className="absolute -top-20 -right-16 size-80 rounded-full border border-white/15" />
-            <div className="absolute -right-8 -bottom-28 size-96 rounded-full border border-white/15" />
-            <Link href="/" className="relative flex items-center gap-3">
-              <span className="flex size-11 items-center justify-center rounded-2xl bg-white/15 font-bold">
+    <main className="min-h-screen bg-app-canvas px-4 py-6 text-app-ink sm:px-6 sm:py-10">
+      <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-6xl items-center">
+        <div className="grid w-full overflow-hidden rounded-app-2xl border border-app-line bg-app-surface shadow-app-md md:grid-cols-[0.95fr_1fr]">
+          <section className="relative hidden flex-col justify-between overflow-hidden bg-app-brand p-10 text-app-brand-fg md:flex lg:p-14">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+            >
+              <div className="absolute -top-24 -right-20 size-72 rounded-full border border-app-brand-fg/10" />
+              <div className="absolute -right-12 -bottom-32 size-96 rounded-full border border-app-brand-fg/10" />
+              <div className="absolute bottom-16 left-8 size-40 rounded-full bg-app-brand-fg/5 blur-2xl" />
+            </div>
+
+            <Link className="relative flex items-center gap-3" href="/">
+              <span className="flex size-11 items-center justify-center rounded-app-lg bg-app-brand-fg/12 font-bold">
                 C+
               </span>
-              <span className="font-heading text-xl font-semibold">ConvitePlus</span>
+              <span className="font-heading text-xl font-semibold tracking-tight">
+                ConvitePlus
+              </span>
             </Link>
-            <div className="relative max-w-md">
-              <p className="mb-4 text-xs font-semibold tracking-[0.2em] text-white/70 uppercase">
+
+            <div className="relative">
+              <p className="inline-flex items-center gap-2 rounded-full border border-app-brand-fg/15 px-3 py-1.5 text-[11px] font-semibold tracking-[0.18em] uppercase">
+                <Sparkles className="size-3.5" />
                 Painel do organizador
               </p>
-              <h1 className="font-heading text-4xl leading-tight font-semibold tracking-tight lg:text-5xl">
-                Seus melhores momentos, em boas mãos.
+              <h1 className="mt-5 font-heading text-3xl leading-tight font-semibold tracking-tight text-balance lg:text-4xl">
+                Cada detalhe do seu evento, em um só lugar.
               </h1>
-              <p className="mt-5 text-base leading-7 text-white/75">
-                Crie eventos, compartilhe convites e acompanhe as confirmações em um só lugar.
+              <p className="mt-4 max-w-sm text-sm leading-6 text-app-brand-fg/75">
+                Gerencie convidados, acompanhe confirmações e mantenha tudo
+                pronto para a celebração.
               </p>
+              <ul className="mt-8 space-y-3 text-sm">
+                {panelHighlights.map((item) => (
+                  <li className="flex items-start gap-3" key={item}>
+                    <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-app-brand-fg/12">
+                      <Check className="size-3.5" />
+                    </span>
+                    <span className="text-app-brand-fg/85">{item}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <p className="relative text-sm text-white/60">
-              Organize com carinho. Celebre sem preocupação.
+
+            <p className="relative text-xs text-app-brand-fg/60">
+              ConvitePlus · Celebre bons momentos.
             </p>
           </section>
 
-          <section className="flex min-h-[610px] items-center justify-center p-6 sm:p-10 lg:p-14">
+          <section className="flex items-center justify-center p-6 sm:p-10 lg:p-14">
             <div className="w-full max-w-sm">
-              <Link href="/" className="mb-10 inline-flex items-center gap-3 md:hidden">
-                <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground">
+              <Link
+                className="mb-10 inline-flex items-center gap-2.5 md:hidden"
+                href="/"
+              >
+                <span className="flex size-10 items-center justify-center rounded-app-md bg-app-brand text-sm font-bold text-app-brand-fg">
                   C+
                 </span>
-                <span className="font-heading text-lg font-semibold">ConvitePlus</span>
+                <span className="font-heading text-lg font-semibold tracking-tight">
+                  ConvitePlus
+                </span>
               </Link>
-              <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-primary uppercase">
+
+              <p className="text-[11px] font-semibold tracking-[0.2em] text-app-brand uppercase">
                 Acesso administrativo
               </p>
-              <h2 className="font-heading text-3xl font-semibold tracking-tight">
+              <h2 className="mt-2 font-heading text-3xl font-semibold tracking-tight">
                 Boas-vindas de volta
               </h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              <p className="mt-2 text-sm leading-6 text-app-ink-muted">
                 Entre para gerenciar seus eventos e convidados.
               </p>
 
               {checkingSession ? (
-                <p className="mt-8 text-sm text-muted-foreground" role="status">
+                <p className="mt-8 text-sm text-app-ink-muted" role="status">
                   Verificando sessão...
                 </p>
               ) : (
                 <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium" htmlFor="username">
-                      Usuário
-                    </label>
-                    <input
+                  <Field htmlFor="username" label="Usuário" required>
+                    <Input
                       autoComplete="username"
-                      className="h-12 w-full rounded-xl border border-input bg-background px-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                      className="h-11"
                       id="username"
                       onChange={(event) => setUsername(event.target.value)}
                       required
                       value={username}
                     />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium" htmlFor="password">
-                      Senha
-                    </label>
-                    <input
+                  </Field>
+                  <Field htmlFor="password" label="Senha" required>
+                    <Input
                       autoComplete="current-password"
-                      className="h-12 w-full rounded-xl border border-input bg-background px-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                      className="h-11"
                       id="password"
                       onChange={(event) => setPassword(event.target.value)}
                       required
                       type="password"
                       value={password}
                     />
-                  </div>
+                  </Field>
 
-                  <button
-                    className="flex h-12 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                  <Button
+                    className="h-11 w-full"
                     disabled={loading}
+                    size="lg"
                     type="submit"
                   >
                     {loading ? "Entrando..." : "Entrar no painel"}
-                  </button>
+                  </Button>
                 </form>
               )}
 
-              {!checkingSession && (
+              {!checkingSession ? (
                 <Link
-                  className="mt-7 inline-flex text-sm font-medium text-muted-foreground transition hover:text-primary"
+                  className="mt-7 inline-flex text-sm font-medium text-app-ink-muted transition hover:text-app-brand"
                   href="/"
                 >
                   ← Voltar para os eventos
                 </Link>
-              )}
+              ) : null}
             </div>
           </section>
         </div>

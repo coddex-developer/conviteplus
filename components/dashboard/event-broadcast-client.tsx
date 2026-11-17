@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
   CircleCheck,
   Eye,
+  Info,
   Link2,
   MailWarning,
   RotateCcw,
@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { CopyableVariables } from "@/components/ui/copyable-variables";
+import { StepIndicator } from "@/components/ui/step-indicator";
 import {
   Dialog,
   DialogContent,
@@ -218,6 +220,45 @@ export function EventBroadcastClient({ eventId }: Props) {
     : "";
   const previewGuestEmail = overview?.preview?.guestEmail ?? null;
 
+  const sendChecks: {
+    id: string;
+    done: boolean;
+    label: string;
+    href?: string;
+    hrefLabel?: string;
+  }[] = [
+    {
+      id: "smtp",
+      done: emailsReady,
+      label: overview?.smtp.configured
+        ? "Ativar o envio de e-mails nas configurações gerais"
+        : "Configurar o servidor SMTP",
+      href: "/dashboard/settings?tab=email",
+      hrefLabel: "Abrir configurações",
+    },
+    {
+      id: "recipients",
+      done: canContinue,
+      label: "Selecionar pelo menos um convidado",
+    },
+    {
+      id: "subject",
+      done: subject.trim().length >= 3,
+      label: "Escrever um assunto com pelo menos 3 caracteres",
+    },
+    {
+      id: "message",
+      done: message.trim().length >= 10,
+      label: "Escrever uma mensagem com pelo menos 10 caracteres",
+    },
+    {
+      id: "button",
+      done: buttonLinkValid,
+      label: "Corrigir a URL do botão (http, https ou {{link_convite}})",
+    },
+  ];
+  const pendingChecks = sendChecks.filter((check) => !check.done);
+
   function toggleRecipient(recipient: BroadcastRecipient) {
     setSelected((current) => {
       const next = new Set(current);
@@ -333,7 +374,7 @@ export function EventBroadcastClient({ eventId }: Props) {
 
   return (
 
-    <main className="min-h-[calc(100vh-72px)] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/60 via-background to-background">
+    <main className="min-h-[calc(100vh-72px)] bg-app-canvas">
       <div className="mx-auto w-full max-w-5xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
@@ -403,51 +444,14 @@ export function EventBroadcastClient({ eventId }: Props) {
           </div>
         ) : (
           <>
-            <ol className="mt-8 grid gap-2 sm:grid-cols-2">
-              {STEPS.map((item) => {
-                const isActive = step === item.id;
-                const isDone = step > item.id;
-                return (
-                  <li key={item.id}>
-                    <button
-                      aria-current={isActive ? "step" : undefined}
-                      className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition ${
-                        isActive
-                          ? "border-primary/40 bg-primary/10 text-primary shadow-sm"
-                          : "border-border/70 bg-card/80 text-muted-foreground hover:bg-muted hover:text-foreground"
-                      }`}
-                      disabled={item.id === 2 && !canContinue}
-                      onClick={() => setStep(item.id)}
-                      type="button"
-                    >
-                      <span
-                        className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-                          isActive
-                            ? "bg-primary text-primary-foreground"
-                            : isDone
-                              ? "bg-emerald-500/15 text-emerald-700"
-                              : "bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        {isDone ? (
-                          <Check aria-hidden="true" className="size-4" />
-                        ) : (
-                          item.id
-                        )}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold">
-                          {item.title}
-                        </span>
-                        <span className="mt-0.5 block text-xs opacity-75">
-                          {item.description}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
+            <StepIndicator
+              ariaLabel="Etapas do envio de aviso"
+              className="mt-8"
+              current={step}
+              isStepDisabled={(id) => id === 2 && !canContinue}
+              onStepSelect={setStep}
+              steps={STEPS}
+            />
 
             {result && (
 
@@ -645,28 +649,11 @@ export function EventBroadcastClient({ eventId }: Props) {
                     />
                   </label>
 
-                  <div className="rounded-2xl border border-border/70 bg-muted/20 p-3">
-                    <p className="text-xs font-semibold">
-                      Variáveis disponíveis
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {EMAIL_VARIABLES.map((variable) => (
-                        <code
-                          className="rounded-lg bg-card px-2 py-1 text-[11px]"
-                          key={variable.name}
-                          title={variable.description}
-                        >
-                          {"{{"}
-                          {variable.name}
-                          {"}}"}
-                        </code>
-                      ))}
-                    </div>
-                    <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                      Aceita a mesma formatação dos modelos: **negrito** e
-                      [texto](https://link).
-                    </p>
-                  </div>
+                  <CopyableVariables
+                    description="Aceita a mesma formatação dos modelos: **negrito** e [texto](https://link)."
+                    toastId="copy-broadcast-variable"
+                    variables={EMAIL_VARIABLES}
+                  />
 
                   <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
                     <label className="flex cursor-pointer items-start gap-3">
@@ -756,6 +743,41 @@ export function EventBroadcastClient({ eventId }: Props) {
                     )}
                   </div>
 
+                  {pendingChecks.length > 0 && (
+                    <div className="rounded-app-xl border border-app-warning/35 bg-app-warning-soft/70 p-3.5">
+                      <p className="flex items-center gap-2 text-xs font-semibold text-app-warning-ink">
+                        <Info aria-hidden="true" className="size-3.5" />
+                        {pendingChecks.length === 1
+                          ? "Falta 1 item para liberar o envio"
+                          : `Faltam ${pendingChecks.length} itens para liberar o envio`}
+                      </p>
+                      <ul className="mt-2 space-y-1.5 text-xs leading-5 text-app-warning-ink">
+                        {pendingChecks.map((check) => (
+                          <li className="flex items-start gap-2" key={check.id}>
+                            <span
+                              aria-hidden="true"
+                              className="mt-[7px] size-1.5 shrink-0 rounded-full bg-current"
+                            />
+                            <span>
+                              {check.label}
+                              {check.href ? (
+                                <>
+                                  {" · "}
+                                  <Link
+                                    className="font-semibold underline underline-offset-2"
+                                    href={check.href}
+                                  >
+                                    {check.hrefLabel}
+                                  </Link>
+                                </>
+                              ) : null}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   <div className="flex flex-col-reverse gap-2 border-t border-border/70 pt-4 sm:flex-row sm:items-center sm:justify-end">
                     <Button
                       onClick={() => setStep(1)}
@@ -779,6 +801,13 @@ export function EventBroadcastClient({ eventId }: Props) {
                     <Button
                       disabled={!canSend}
                       onClick={() => setConfirmOpen(true)}
+                      title={
+                        pendingChecks.length > 0
+                          ? `Envio indisponível: ${pendingChecks
+                              .map((check) => check.label)
+                              .join(" · ")}`
+                          : undefined
+                      }
                       type="button"
                     >
                       <Send />
