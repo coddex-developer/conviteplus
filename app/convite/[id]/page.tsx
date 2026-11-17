@@ -20,6 +20,7 @@ import {
   MapPin,
   ShieldCheck,
   UsersRound,
+  X,
 } from "lucide-react";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { PublicNavbar } from "@/components/public-navbar";
@@ -92,6 +93,7 @@ function InvitationContent() {
   const [saving, setSaving] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [dismissGoogleCard, setDismissGoogleCard] = useState(false);
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -164,6 +166,26 @@ function InvitationContent() {
     }
     loadEvent();
   }, [id]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadGoogleOptions() {
+      try {
+        const response = await fetch("/api/guest/auth/google/options", {
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const data = (await response.json()) as { enabled?: boolean };
+        if (active) setGoogleOAuthEnabled(data.enabled === true);
+      } catch {
+        // Se não for possível consultar, mantém o card de Google oculto.
+      }
+    }
+    loadGoogleOptions();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -778,6 +800,7 @@ function InvitationContent() {
       </div>
 
       {!loggedIn &&
+        googleOAuthEnabled &&
         !success &&
         !dismissGoogleCard &&
         !checkingGuestSession &&
@@ -785,13 +808,19 @@ function InvitationContent() {
         !notFound && (
           <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
             <div className="w-full max-w-sm rounded-2xl border border-border/70 bg-card p-4 shadow-xl shadow-primary/10">
-              <p className="text-sm font-semibold">
-                Quer responder mais rapidamente?
-              </p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                Entre com sua conta Google e confirme sua presença sem precisar
-                receber um código por e-mail.
-              </p>
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-sm font-semibold">
+                  Quer responder mais rapidamente?
+                </p>
+                <button
+                  aria-label="Fechar sugestão"
+                  className="-mr-1 -mt-1 inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                  onClick={() => setDismissGoogleCard(true)}
+                  type="button"
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </button>
+              </div>
               <form action="/api/guest/auth/google" method="get" className="mt-3">
                 <input name="mode" type="hidden" value="login" />
                 <input name="next" type="hidden" value={loginReturnTo} />
@@ -808,22 +837,6 @@ function InvitationContent() {
                   Continuar com Google
                 </button>
               </form>
-              <div className="mt-2 flex items-center justify-between text-xs font-medium">
-                <button
-                  className="text-muted-foreground transition hover:text-foreground"
-                  onClick={() => setDismissGoogleCard(true)}
-                  type="button"
-                >
-                  Agora não
-                </button>
-                <button
-                  className="text-primary transition hover:underline"
-                  onClick={() => setDismissGoogleCard(true)}
-                  type="button"
-                >
-                  Continuar com e-mail
-                </button>
-              </div>
             </div>
           </div>
         )}
