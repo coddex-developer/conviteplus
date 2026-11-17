@@ -57,10 +57,15 @@ export function EventCard({
           </div>
         </div>
       </div>
-      <div className="border-t border-border/70 px-5 py-3">
+      <div className="flex items-center justify-between gap-2 border-t border-border/70 px-5 py-3">
         <span className="text-xs font-medium text-primary transition group-hover:underline">
           {onSelect ? "Clique para selecionar" : "Ver convidados e estatísticas →"}
         </span>
+        {event.published === false && (
+          <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
+            Rascunho
+          </span>
+        )}
       </div>
     </>
   );

@@ -24,6 +24,7 @@ const EventSettingsSchema = z
   .object({
     allowRsvpChanges: z.boolean().optional(),
     allowOpenList: z.boolean().optional(),
+    published: z.boolean().optional(),
   })
   .strict()
   .refine((settings) => Object.keys(settings).length > 0, {
@@ -178,6 +179,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
         ...eventData,
         allowRsvpChanges: event.allowRsvpChanges !== false,
         allowOpenList: event.allowOpenList !== false,
+        published: event.published !== false,
         maxCompanionsPerGuest: event.maxCompanionsPerGuest ?? null,
       },
       stats: {
@@ -239,11 +241,15 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     if (result.data.allowOpenList !== undefined) {
       event.allowOpenList = result.data.allowOpenList;
     }
+    if (result.data.published !== undefined) {
+      event.published = result.data.published;
+    }
     await event.save();
 
     return NextResponse.json({
       allowRsvpChanges: event.allowRsvpChanges !== false,
       allowOpenList: event.allowOpenList !== false,
+      published: event.published !== false,
     });
   } catch (error) {
     console.error("Erro ao atualizar configurações do evento:", error);

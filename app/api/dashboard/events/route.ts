@@ -126,6 +126,7 @@ export async function GET(request: NextRequest) {
           ...event,
           allowRsvpChanges: event.allowRsvpChanges !== false,
           allowOpenList: event.allowOpenList !== false,
+          published: event.published !== false,
           stats: {
             total: (eventStats?.total ?? 0) + legacyCount,
             pending: eventStats?.pending ?? 0,

@@ -84,7 +84,7 @@ async function sendOtpEmail(email: string, code: string, purpose: OtpPurpose) {
 }
 
 export type OtpRequestResult =
-  | { ok: true; retryAfterSec: number }
+  | { ok: true; retryAfterSec: number; expiresInSec: number }
   | {
       ok: false;
       message: string;
@@ -154,7 +154,7 @@ export async function requestOtp(
     return { ok: false, message: describeSmtpError(error), status: 502 };
   }
 
-  return { ok: true, retryAfterSec: OTP_RESEND_COOLDOWN_MS / 1000 };
+  return { ok: true, retryAfterSec: OTP_RESEND_COOLDOWN_MS / 1000, expiresInSec: OTP_TTL_MS / 1000 };
 }
 
 export type RsvpOtpResult =

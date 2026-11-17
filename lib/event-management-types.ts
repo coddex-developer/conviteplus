@@ -47,6 +47,7 @@ export type EventCore = {
   maxCompanionsPerGuest?: number | null;
   allowRsvpChanges: boolean;
   allowOpenList: boolean;
+  published: boolean;
   rsvpDeadline?: string | null;
 };
 

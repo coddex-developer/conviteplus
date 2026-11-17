@@ -43,6 +43,7 @@ const emptyDraft: EventDraft = {
   companionNotice: "",
   maxCompanionsPerGuest: null,
   rsvpDeadline: null,
+  published: true,
 };
 
 const inputClass =
@@ -70,6 +71,7 @@ function toEventDraft(value: EventCore): EventDraft {
     companionNotice: value.companionNotice ?? "",
     maxCompanionsPerGuest: value.maxCompanionsPerGuest ?? null,
     rsvpDeadline: toLocalDateTime(value.rsvpDeadline),
+    published: value.published !== false,
   };
 }
 
@@ -307,7 +309,9 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
       toast.success(event ? "Evento atualizado" : "Evento criado", {
         description: event
           ? "As informações foram salvas."
-          : "Seu evento já está disponível no painel.",
+          : payload.published === false
+            ? "Seu evento foi salvo como rascunho e não aparece na página inicial."
+            : "Seu evento já está disponível no painel.",
       });
       setSelectedImage(null);
       onOpenChange(false);
@@ -728,6 +732,28 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
               </label>
             </>
           )}
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-border/70 bg-muted/30 p-4">
+            <p className="text-sm font-semibold">Visibilidade do evento</p>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                checked={form.published}
+                className="mt-0.5 size-4 accent-primary"
+                onChange={(e) => update("published", e.target.checked)}
+                type="checkbox"
+              />
+              <span>
+                <span className="block text-sm font-semibold">
+                  Publicar evento
+                </span>
+                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                  Quando desativado, o evento fica como rascunho e não aparece na
+                  página inicial. O link do convite continua funcionando para
+                  você revisar o convite.
+                </span>
+              </span>
+            </label>
           </div>
 
           <DialogFooter>

@@ -20,6 +20,7 @@ type Props = {
   onSaved: (settings: {
     allowRsvpChanges: boolean;
     allowOpenList: boolean;
+    published: boolean;
   }) => void;
 };
 
@@ -33,6 +34,7 @@ export function EventSettingsDialog({
     !event.allowRsvpChanges,
   );
   const [blockOpenList, setBlockOpenList] = useState(!event.allowOpenList);
+  const [publish, setPublish] = useState(event.published !== false);
   const [loadingSettings, setLoadingSettings] = useState(true);
   const [settingsLoadFailed, setSettingsLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -45,6 +47,7 @@ export function EventSettingsDialog({
           event?: {
             allowRsvpChanges: boolean;
             allowOpenList: boolean;
+            published: boolean;
           };
           message?: string;
         };
@@ -54,6 +57,7 @@ export function EventSettingsDialog({
         if (active) {
           setDisableRsvpChanges(!data.event.allowRsvpChanges);
           setBlockOpenList(!data.event.allowOpenList);
+          setPublish(data.event.published !== false);
         }
       })
       .catch((error: unknown) => {
@@ -83,18 +87,21 @@ export function EventSettingsDialog({
         body: JSON.stringify({
           allowRsvpChanges: !disableRsvpChanges,
           allowOpenList: !blockOpenList,
+          published: publish,
         }),
       });
       const data = (await response.json().catch(() => null)) as {
         message?: string;
         allowRsvpChanges?: boolean;
         allowOpenList?: boolean;
+        published?: boolean;
       } | null;
       if (
         !response.ok ||
         !data ||
         typeof data.allowRsvpChanges !== "boolean" ||
-        typeof data.allowOpenList !== "boolean"
+        typeof data.allowOpenList !== "boolean" ||
+        typeof data.published !== "boolean"
       ) {
         throw new Error(
           data?.message ??
@@ -107,6 +114,7 @@ export function EventSettingsDialog({
       onSaved({
         allowRsvpChanges: data.allowRsvpChanges,
         allowOpenList: data.allowOpenList,
+        published: data.published,
       });
     } catch (error) {
       toast.error("Erro ao salvar configurações", {
@@ -129,7 +137,8 @@ export function EventSettingsDialog({
             Configurações
           </DialogTitle>
           <DialogDescription>
-            Controle como os convidados podem responder ao convite.
+            Controle como os convidados podem responder ao convite e se o
+            evento aparece na página inicial.
           </DialogDescription>
         </DialogHeader>
 
@@ -170,6 +179,23 @@ export function EventSettingsDialog({
                 Novos convidados não poderão entrar pelo link público. Os
                 convidados que você adicionar manualmente ainda poderão
                 confirmar.
+              </span>
+            </span>
+          </label>
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 p-4 transition hover:border-primary/30">
+            <input
+              checked={publish}
+              disabled={loadingSettings || settingsLoadFailed || saving}
+              className="mt-1 size-4 accent-primary"
+              onChange={(change) => setPublish(change.target.checked)}
+              type="checkbox"
+            />
+            <span>
+              <span className="block text-sm font-semibold">Publicar evento</span>
+              <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                Quando desativado, o evento fica como rascunho e não aparece na
+                página inicial.
               </span>
             </span>
           </label>

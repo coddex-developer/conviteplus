@@ -41,5 +41,6 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({
     message: "Código enviado para o seu e-mail",
     retryAfterSec: outcome.retryAfterSec,
+    expiresInSec: outcome.expiresInSec,
   });
 }

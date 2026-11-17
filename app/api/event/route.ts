@@ -1,6 +1,7 @@
 import dbConnect from "@/lib/mongodb";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import { isGoogleMapsUrl } from "@/lib/google-maps";
+import { dateStringInTimeZone } from "@/lib/timezone";
 import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
@@ -28,13 +29,20 @@ export const EventSchema = z.object({
   maxCompanionsPerGuest: z.number().int().min(0).max(100).nullable().default(null),
   allowRsvpChanges: z.boolean().default(true),
   allowOpenList: z.boolean().default(true),
+  published: z.boolean().default(true),
   rsvpDeadline: z.iso.datetime().nullable().optional(),
 });
 
 export async function GET() {
   try {
     await dbConnect();
-    const events = await EventDB.find()
+    // A home pública exibe apenas eventos publicados e que ainda não
+    // aconteceram (o dia do evento continua visível até o fim do dia em
+    // America/Sao_Paulo).
+    const events = await EventDB.find({
+      published: { $ne: false },
+      dateOfEvent: { $gte: dateStringInTimeZone() },
+    })
       .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl")
       .lean();
     return NextResponse.json(

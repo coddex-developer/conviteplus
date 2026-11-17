@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
@@ -11,6 +12,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { readGuestLoginDraft, writeGuestLoginDraft } from "@/lib/guest-login";
+
+const CODE_TTL_SECONDS = 600;
+const RESEND_COOLDOWN_SECONDS = 60;
 
 export function GuestLoginForm({
   googleError,
@@ -19,11 +24,10 @@ export function GuestLoginForm({
   googleError: string | null;
   returnTo: string;
 }) {
+  const router = useRouter();
+  const codeHref = `/guest/login/codigo?next=${encodeURIComponent(returnTo)}`;
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [step, setStep] = useState<"email" | "code">("email");
   const [sending, setSending] = useState(false);
-  const [verifying, setVerifying] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [phoneModalOpen, setPhoneModalOpen] = useState(false);
   const [phone, setPhone] = useState("");
@@ -66,6 +70,22 @@ export function GuestLoginForm({
 
   async function requestCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    // Se já existe um código válido para este e-mail, reaproveita em vez de
+    // gastar um novo envio.
+    const existingDraft = readGuestLoginDraft();
+    if (
+      existingDraft &&
+      existingDraft.expiresAt > Date.now() &&
+      existingDraft.email.trim().toLowerCase() === email.trim().toLowerCase()
+    ) {
+      toast.success("Código já enviado", {
+        description: `Digite o código enviado para ${existingDraft.email}.`,
+      });
+      router.push(codeHref);
+      return;
+    }
+
     setSending(true);
     try {
       const response = await fetch("/api/guest/auth/email/request", {
@@ -73,45 +93,34 @@ export function GuestLoginForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, purpose: "login" }),
       });
-      const result = (await response.json()) as { message?: string };
+      const result = (await response.json()) as {
+        message?: string;
+        expiresInSec?: number;
+        retryAfterSec?: number;
+      };
       if (!response.ok) {
         throw new Error(result.message ?? "Não foi possível enviar o código.");
       }
-      setStep("code");
+
+      const normalizedEmail = email.trim().toLowerCase();
+      const requestedAt = Date.now();
+      writeGuestLoginDraft({
+        email: normalizedEmail,
+        expiresAt:
+          requestedAt + (result.expiresInSec ?? CODE_TTL_SECONDS) * 1000,
+        resendAt:
+          requestedAt + (result.retryAfterSec ?? RESEND_COOLDOWN_SECONDS) * 1000,
+      });
       toast.success("Código enviado", {
         description: "Enviamos um código de 6 dígitos para o seu e-mail.",
       });
+      router.push(codeHref);
     } catch (error) {
       toast.error("Não foi possível enviar o código", {
         description: error instanceof Error ? error.message : "Tente novamente.",
       });
     } finally {
       setSending(false);
-    }
-  }
-
-  async function verifyCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setVerifying(true);
-    try {
-      const response = await fetch("/api/guest/auth/email/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code, purpose: "login" }),
-      });
-      const result = (await response.json()) as { message?: string };
-      if (!response.ok) {
-        throw new Error(result.message ?? "Código inválido.");
-      }
-      // Recarrega a página inteira para o servidor enxergar o cookie de sessão
-      // recém-criado e liberar o acesso ao dashboard via SSR.
-      window.location.replace(returnTo);
-      return;
-    } catch (error) {
-      toast.error("Não foi possível entrar", {
-        description: error instanceof Error ? error.message : "Tente novamente.",
-      });
-      setVerifying(false);
     }
   }
 
@@ -162,65 +171,30 @@ export function GuestLoginForm({
           </p>
         )}
 
-        {step === "email" ? (
-          <form className="mt-6 space-y-4" onSubmit={requestCode}>
-            <label className="block space-y-2 text-sm font-medium">
-              E-mail
-              <input
-                autoComplete="email"
-                className={inputClass}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="voce@exemplo.com"
-                required
-                type="email"
-                value={email}
-              />
-            </label>
-            <button
-              className="flex h-12 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={sending}
-              type="submit"
-            >
-              {sending ? "Enviando código..." : "Receber código de acesso"}
-            </button>
-          </form>
-        ) : (
-          <form className="mt-6 space-y-4" onSubmit={verifyCode}>
-            <p className="text-sm text-muted-foreground">
-              Enviamos um código de 6 dígitos para{" "}
-              <span className="font-semibold text-foreground">{email}</span>.
-            </p>
-            <label className="block space-y-2 text-sm font-medium">
-              Código de acesso
-              <input
-                autoComplete="one-time-code"
-                className={`${inputClass} text-center text-xl tracking-[0.5em]`}
-                inputMode="numeric"
-                maxLength={6}
-                onChange={(event) =>
-                  setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
-                }
-                placeholder="000000"
-                required
-                value={code}
-              />
-            </label>
-            <button
-              className="flex h-12 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={verifying || code.length !== 6}
-              type="submit"
-            >
-              {verifying ? "Verificando..." : "Entrar"}
-            </button>
-            <button
-              className="w-full text-sm font-medium text-muted-foreground transition hover:text-primary"
-              onClick={() => setStep("email")}
-              type="button"
-            >
-              Usar outro e-mail
-            </button>
-          </form>
-        )}
+        <form className="mt-6 space-y-4" onSubmit={requestCode}>
+          <label className="block space-y-2 text-sm font-medium">
+            E-mail
+            <input
+              autoComplete="email"
+              className={inputClass}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="voce@exemplo.com"
+              required
+              type="email"
+              value={email}
+            />
+          </label>
+          <button
+            className="flex h-12 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={sending}
+            type="submit"
+          >
+            {sending ? "Enviando código..." : "Receber código de acesso"}
+          </button>
+          <p className="text-center text-xs leading-5 text-muted-foreground">
+            Você será direcionado para a tela em que digita o código recebido.
+          </p>
+        </form>
 
         {googleEnabled && (
           <>

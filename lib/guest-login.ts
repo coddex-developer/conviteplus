@@ -1,0 +1,68 @@
+const DEFAULT_RETURN_TO = "/guest/dashboard";
+
+export function firstSearchParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/**
+ * Destino seguro após o login do convidado. Só aceita caminhos internos e
+ * evita voltar para a própria tela de login (o que causaria um laço).
+ */
+export function safeGuestReturnTo(value: string | string[] | undefined) {
+  const next = firstSearchParam(value);
+  const valid = next && next.startsWith("/") && !next.startsWith("//");
+  if (!valid || next.startsWith("/guest/login")) {
+    return DEFAULT_RETURN_TO;
+  }
+  return next;
+}
+
+export type GuestLoginDraft = {
+  email: string;
+  /** Momento (epoch ms) em que o código enviado expira. */
+  expiresAt: number;
+  /** Momento (epoch ms) a partir do qual um novo reenvio é permitido. */
+  resendAt: number;
+};
+
+const GUEST_LOGIN_DRAFT_KEY = "conviteplus:guest-login";
+
+function isGuestLoginDraft(value: unknown): value is GuestLoginDraft {
+  if (typeof value !== "object" || value === null) return false;
+  const draft = value as Record<string, unknown>;
+  return (
+    typeof draft.email === "string" &&
+    typeof draft.expiresAt === "number" &&
+    typeof draft.resendAt === "number"
+  );
+}
+
+export function readGuestLoginDraft(): GuestLoginDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(GUEST_LOGIN_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return isGuestLoginDraft(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeGuestLoginDraft(draft: GuestLoginDraft) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(GUEST_LOGIN_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // sessionStorage pode estar indisponível (modo privado/limites); ignoramos.
+  }
+}
+
+export function clearGuestLoginDraft() {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(GUEST_LOGIN_DRAFT_KEY);
+  } catch {
+    // ignorado
+  }
+}

@@ -79,6 +79,7 @@ export function EventDetailClient({ eventId }: Props) {
   function refreshDetails(settings?: {
     allowRsvpChanges: boolean;
     allowOpenList: boolean;
+    published: boolean;
   }) {
     if (settings) {
       setDetails((current) =>
@@ -289,6 +290,10 @@ export function EventDetailClient({ eventId }: Props) {
 
           <div className="space-y-4 p-4 sm:p-6">
             <div className="flex flex-wrap gap-2" aria-label="Status do evento">
+              <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${event.published !== false ? "bg-emerald-500/10 text-emerald-900" : "bg-amber-500/10 text-amber-900"}`}>
+                <span aria-hidden="true" className={`size-1.5 rounded-full ${event.published !== false ? "bg-emerald-600" : "bg-amber-600"}`} />
+                {event.published !== false ? "Publicado" : "Rascunho"}
+              </span>
               <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${event.allowOpenList ? "bg-emerald-500/10 text-emerald-900" : "bg-amber-500/10 text-amber-900"}`}>
                 <span aria-hidden="true" className={`size-1.5 rounded-full ${event.allowOpenList ? "bg-emerald-600" : "bg-amber-600"}`} />
                 {event.allowOpenList ? "Lista aberta" : "Novas entradas bloqueadas"}
@@ -557,7 +562,7 @@ export function EventDetailClient({ eventId }: Props) {
       {settingsOpen && (
         <EventSettingsDialog
           event={event}
-          key={`${event._id}-${event.allowRsvpChanges}-${event.allowOpenList}`}
+          key={`${event._id}-${event.allowRsvpChanges}-${event.allowOpenList}-${event.published !== false}`}
           onOpenChange={setSettingsOpen}
           onSaved={refreshDetails}
           open={settingsOpen}

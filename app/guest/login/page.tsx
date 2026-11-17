@@ -1,4 +1,5 @@
 import { hasValidGuestSession } from "@/lib/guest-auth";
+import { firstSearchParam, safeGuestReturnTo } from "@/lib/guest-login";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { GuestLoginForm } from "./login-form";
@@ -6,19 +7,6 @@ import { GuestLoginForm } from "./login-form";
 type GuestLoginPageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
-
-function firstValue(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-function safeReturnTo(value: string | string[] | undefined) {
-  const next = firstValue(value);
-  const valid = next && next.startsWith("/") && !next.startsWith("//");
-  if (!valid || next.startsWith("/guest/login")) {
-    return "/guest/dashboard";
-  }
-  return next;
-}
 
 export default function GuestLoginPage({ searchParams }: GuestLoginPageProps) {
   return (
@@ -36,7 +24,7 @@ export default function GuestLoginPage({ searchParams }: GuestLoginPageProps) {
 
 async function GuestLoginGate({ searchParams }: GuestLoginPageProps) {
   const params = await searchParams;
-  const returnTo = safeReturnTo(params.next);
+  const returnTo = safeGuestReturnTo(params.next);
 
   // Se o convidado já tem uma sessão válida, não o deixe preso na tela de
   // login: manda direto para o destino (dashboard ou o "next" informado).
@@ -46,7 +34,7 @@ async function GuestLoginGate({ searchParams }: GuestLoginPageProps) {
 
   return (
     <GuestLoginForm
-      googleError={firstValue(params.googleError) ?? null}
+      googleError={firstSearchParam(params.googleError) ?? null}
       returnTo={returnTo}
     />
   );

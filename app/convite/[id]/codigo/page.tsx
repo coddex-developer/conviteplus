@@ -1,17 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, ReactNode, Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
 import {
-  ArrowLeft,
-  Clock3,
-  MailWarning,
-  RefreshCw,
-  ShieldCheck,
-} from "lucide-react";
-import { PublicNavbar } from "@/components/public-navbar";
+  GuestCodePageLoading,
+  GuestCodePageShell,
+} from "@/components/guest/guest-code-page-shell";
+import { EmailCodePanel } from "@/components/guest/email-code-panel";
 import {
   clearRsvpDraft,
   readRsvpDraft,
@@ -25,39 +23,11 @@ const RESPONSE_LABELS: Record<RsvpDraft["status"], string> = {
   declined: "Não vou",
 };
 
-function formatCountdown(ms: number) {
-  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
-
-function LoadingScreen() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
-      <p className="text-sm text-muted-foreground">
-        Carregando confirmação...
-      </p>
-    </main>
-  );
-}
-
-function PageShell({ children }: { children: ReactNode }) {
-  return (
-    <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background px-4 py-6 sm:px-6 sm:py-10">
-      <div className="mx-auto w-full max-w-xl">
-        <PublicNavbar className="mb-6 border-b border-border/70 pb-4" />
-        <div className="rounded-[1.75rem] border border-border/70 bg-card p-6 shadow-xl shadow-primary/5 sm:p-8">
-          {children}
-        </div>
-      </div>
-    </main>
-  );
-}
-
 export default function ConfirmCodePage() {
   return (
-    <Suspense fallback={<LoadingScreen />}>
+    <Suspense
+      fallback={<GuestCodePageLoading label="Carregando confirmação..." />}
+    >
       <ConfirmCodeContent />
     </Suspense>
   );
@@ -75,7 +45,6 @@ function ConfirmCodeContent() {
   const [draft, setDraft] = useState<RsvpDraft | null>(null);
   const [eventName, setEventName] = useState("");
   const [code, setCode] = useState("");
-  const [now, setNow] = useState(0);
   const [expiresAt, setExpiresAt] = useState(0);
   const [resendAt, setResendAt] = useState(0);
   const [remainingResends, setRemainingResends] = useState(0);
@@ -91,14 +60,11 @@ function ConfirmCodeContent() {
         setResendAt(stored.resendAt);
         setRemainingResends(stored.remainingResends);
       }
-      setNow(Date.now());
       setReady(true);
     }, 0);
 
-    const tick = window.setInterval(() => setNow(Date.now()), 1000);
     return () => {
       window.clearTimeout(loadTimer);
-      window.clearInterval(tick);
     };
   }, [id]);
 
@@ -120,14 +86,8 @@ function ConfirmCodeContent() {
     };
   }, [id]);
 
-  const expiresInMs = expiresAt - now;
-  const codeExpired = expiresAt > 0 && expiresInMs <= 0;
-  const resendInMs = resendAt - now;
-  const resendBlocked = resendInMs > 0;
-  const canResend = !resending && !resendBlocked;
-
   async function resendCode() {
-    if (!draft || resending || resendBlocked) return;
+    if (!draft || resending || resendAt > Date.now()) return;
     setResending(true);
     try {
       const response = await fetch(`/api/rsvp/${id}/code`, {
@@ -168,7 +128,6 @@ function ConfirmCodeContent() {
       setExpiresAt(nextExpiresAt);
       setResendAt(nextResendAt);
       setRemainingResends(nextRemaining);
-      setNow(requestedAt);
       setCode("");
       setDraft(updated);
       writeRsvpDraft(id, updated);
@@ -227,11 +186,13 @@ function ConfirmCodeContent() {
     }
   }
 
-  if (!ready) return <LoadingScreen />;
+  if (!ready) {
+    return <GuestCodePageLoading label="Carregando confirmação..." />;
+  }
 
   if (!token) {
     return (
-      <PageShell>
+      <GuestCodePageShell>
         <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
           Link incompleto
         </p>
@@ -248,13 +209,13 @@ function ConfirmCodeContent() {
         >
           Ir para o convite
         </Link>
-      </PageShell>
+      </GuestCodePageShell>
     );
   }
 
   if (!draft) {
     return (
-      <PageShell>
+      <GuestCodePageShell>
         <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
           Confirmação por e-mail
         </p>
@@ -271,7 +232,7 @@ function ConfirmCodeContent() {
         >
           Voltar para o convite
         </Link>
-      </PageShell>
+      </GuestCodePageShell>
     );
   }
 
@@ -281,7 +242,7 @@ function ConfirmCodeContent() {
       : RESPONSE_LABELS[draft.status];
 
   return (
-    <PageShell>
+    <GuestCodePageShell>
       <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
         Confirmação por e-mail
       </p>
@@ -305,94 +266,21 @@ function ConfirmCodeContent() {
         Sua resposta escolhida já está guardada.
       </p>
 
-      <div
-        className={`mt-4 flex items-center gap-3 rounded-2xl border p-4 ${
-          codeExpired
-            ? "border-rose-500/30 bg-rose-500/10"
-            : "border-primary/20 bg-primary/5"
-        }`}
-      >
-        <Clock3
-          className={`size-5 shrink-0 ${
-            codeExpired ? "text-rose-700" : "text-primary"
-          }`}
-        />
-        <div>
-          <p className="text-xs font-medium text-muted-foreground">
-            {codeExpired ? "Código expirado" : "Tempo para usar o código"}
-          </p>
-          <p
-            aria-live="polite"
-            className={`font-mono text-2xl font-semibold tabular-nums ${
-              codeExpired ? "text-rose-700" : "text-foreground"
-            }`}
-          >
-            {formatCountdown(codeExpired ? 0 : expiresInMs)}
-          </p>
-        </div>
-      </div>
-
-      <form className="mt-5 space-y-4" onSubmit={submitCode}>
-        <label className="block space-y-2 text-sm font-medium">
-          Código de confirmação
-          <input
-            autoComplete="one-time-code"
-            autoFocus
-            className="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-center text-xl tracking-[0.5em] outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-            inputMode="numeric"
-            maxLength={6}
-            onChange={(event) =>
-              setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
-            }
-            placeholder="000000"
-            required
-            value={code}
-          />
-        </label>
-
-        <button
-          className="h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition hover:opacity-90 disabled:opacity-60"
-          disabled={submitting || codeExpired || code.length !== 6}
-          type="submit"
-        >
-          {submitting
-            ? "Confirmando..."
-            : codeExpired
-              ? "Código expirado"
-              : "Confirmar resposta"}
-        </button>
-      </form>
-
-      <div className="mt-5 rounded-2xl border border-border/70 bg-muted/30 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold">Não recebeu o código?</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {remainingResends > 0
-                ? `${remainingResends} reenvio(s) restante(s) nesta janela de 2 minutos.`
-                : "Limite de 3 reenvios a cada 2 minutos atingido."}
-            </p>
-          </div>
-          <button
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-semibold transition hover:border-primary/30 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={!canResend}
-            onClick={() => void resendCode()}
-            type="button"
-          >
-            <RefreshCw className={`size-4 ${resending ? "animate-spin" : ""}`} />
-            {resending
-              ? "Reenviando..."
-              : resendBlocked
-                ? `Reenviar em ${formatCountdown(resendInMs)}`
-                : "Reenviar código"}
-          </button>
-        </div>
-        <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
-          <MailWarning className="mt-0.5 size-4 shrink-0" />
-          Se o e-mail não chegar, verifique a caixa de spam ou lixo eletrônico
-          antes de reenviar.
-        </p>
-      </div>
+      <EmailCodePanel
+        code={code}
+        codeLabel="Código de confirmação"
+        expiresAt={expiresAt}
+        expiredLabel="Código expirado"
+        onCodeChange={setCode}
+        onResend={() => void resendCode()}
+        onSubmit={submitCode}
+        remainingResends={remainingResends}
+        resendAt={resendAt}
+        resending={resending}
+        submitLabel="Confirmar resposta"
+        submitting={submitting}
+        submittingLabel="Confirmando..."
+      />
 
       <Link
         className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition hover:text-foreground"
@@ -401,7 +289,7 @@ function ConfirmCodeContent() {
         <ArrowLeft className="size-4" />
         Voltar para o convite
       </Link>
-    </PageShell>
+    </GuestCodePageShell>
   );
 }
 

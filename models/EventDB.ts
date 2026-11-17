@@ -83,6 +83,11 @@ const EventDBModelSchema = new mongoose.Schema(
       default: true,
     },
 
+    published: {
+      type: Boolean,
+      default: true,
+    },
+
     rsvpDeadline: {
       type: Date,
       default: null,
@@ -152,6 +157,7 @@ if (
     !Array.isArray(cachedPolicyEnumValues) ||
     !cachedPolicyEnumValues.includes("none") ||
     !cachedModel.schema.path("companionNotice") ||
+    !cachedModel.schema.path("published") ||
     !cachedModel.schema.path("emailNotificationsEnabled") ||
     !cachedModel.schema.path("emailTemplatesCustom") ||
     !cachedModel.schema.path("emailTemplates") ||
