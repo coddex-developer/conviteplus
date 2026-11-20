@@ -17,6 +17,8 @@ import {
   CircleExclamationPoint,
   Clock3,
   ClockExclamationPoint,
+  ExternalLink,
+  Info,
   MapPin,
   ShieldCheck,
   UsersRound,
@@ -27,6 +29,8 @@ import { PublicNavbar } from "@/components/public-navbar";
 import { getCompanionNotice } from "@/lib/companion-policy";
 import type { CompanionPolicy } from "@/lib/event-management-types";
 import { readRsvpDraft, writeRsvpDraft } from "@/lib/rsvp-draft";
+import { getGoogleMapsEmbedUrl } from "@/lib/google-maps";
+import { guestAuthorizationError } from "@/lib/guest-auth";
 
 type PublicEvent = {
   _id: string;
@@ -288,7 +292,8 @@ function InvitationContent() {
         router.push(codeHref);
       } catch (error) {
         toast.error("Não foi possível enviar o código", {
-          description: error instanceof Error ? error.message : "Tente novamente.",
+          description:
+            error instanceof Error ? error.message : "Tente novamente.",
         });
       } finally {
         setSaving(false);
@@ -359,6 +364,13 @@ function InvitationContent() {
       </main>
     );
   }
+
+  const mapEmbedUrl = event.locationUrl
+    ? getGoogleMapsEmbedUrl(
+        event.locationUrl,
+        `${event.addressOfEvent}, ${event.city}, ${event.state}`,
+      )
+    : null;
 
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background px-4 py-6 sm:px-6 sm:py-10">
@@ -436,9 +448,53 @@ function InvitationContent() {
                 <h2 className="mt-3 font-heading text-2xl font-semibold">
                   As confirmações deste evento foram encerradas.
                 </h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  O prazo terminou em {formatDateTime(event.rsvpDeadline!)}.
+
+                {mapEmbedUrl && (
+                  <section aria-labelledby="event-map-heading">
+                    <div className="mb-3 flex flex-wrap items-end justify-between gap-3 mt-10">
+                      <div>
+                        <h2
+                          className="font-heading text-xl font-semibold"
+                          id="event-map-heading"
+                        >
+                          Como chegar
+                        </h2>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Confira a localização do evento no mapa.
+                        </p>
+                      </div>
+                      <a
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                        href={event.locationUrl || mapEmbedUrl}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        Abrir no Google Maps
+                        <ExternalLink className="size-4" />
+                      </a>
+                    </div>
+                    <div className="overflow-hidden rounded-2xl border border-border/70 bg-muted">
+                      <iframe
+                        allowFullScreen
+                        className="h-64 w-full sm:h-80"
+                        loading="lazy"
+                        referrerPolicy="no-referrer-when-downgrade"
+                        src={mapEmbedUrl}
+                        title={`Mapa do local: ${event.eventName}`}
+                      />
+                    </div>
+                    <div className="py-3">
+                      <h3 className="font-bold">Endereço:</h3>
+                      <span>{event.addressOfEvent}</span>
+                    </div>
+                  </section>
+                )}
+
+                <hr />
+                <p className="flex gap-1 items-center mx-auto bg-red-500/50 rounded-md p-1 w-full text-center mt-2 text-sm leading-6 justify-center">
+                  <Info size={12} /> O prazo para alterar resposta terminou em {formatDateTime(event.rsvpDeadline!)}.
                 </p>
+                <Link href={"/guest/login"} className="bg-blue-600 rounded-xl cursor-pointer text-white text-center py-3 mt-6" type="button">Para os convidados confirmados acesse aqui</Link>
               </div>
             ) : (
               <>
@@ -484,12 +540,15 @@ function InvitationContent() {
                       </p>
                       {!event.allowRsvpChanges && event.rsvpDeadline && (
                         <>
-                          <p className="mt-1 text-sm font-semibold">Você pode alterar sua resposta</p>
+                          <p className="mt-1 text-sm font-semibold">
+                            Você pode alterar sua resposta
+                          </p>
                           <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                            Até {' '}
+                            Até{" "}
                             <time dateTime={event.rsvpDeadline}>
-                            {formatDateTime(event.rsvpDeadline)}
-                          </time>.
+                              {formatDateTime(event.rsvpDeadline)}
+                            </time>
+                            .
                           </p>
                         </>
                       )}
@@ -588,7 +647,12 @@ function InvitationContent() {
                   ) : loggedIn ? (
                     <div className="space-y-3">
                       <div className="flex flex-col items-center gap-1 rounded-xl border border-emerald-500/20 bg-green-300/30 p-3 text-md text-emerald-900">
-                        <p className="flex gap-1"><ShieldCheck /> Conectado como:</p> <p><strong>{name}</strong></p>
+                        <p className="flex gap-1">
+                          <ShieldCheck /> Conectado como:
+                        </p>{" "}
+                        <p>
+                          <strong>{name}</strong>
+                        </p>
                         {/* {email ? ` · ${email}` : ""} */}
                       </div>
                     </div>
@@ -616,8 +680,8 @@ function InvitationContent() {
                           value={email}
                         />
                         <span className="ml-1 flex gap-1 text-xs font-normal text-muted-foreground">
-                          <CircleExclamationPoint size={15} /> Enviaremos um código
-                          de confirmação para este e-mail.
+                          <CircleExclamationPoint size={15} /> Enviaremos um
+                          código de confirmação para este e-mail.
                         </span>
                       </label>
                     </>
@@ -821,18 +885,38 @@ function InvitationContent() {
                   <X aria-hidden="true" className="size-4" />
                 </button>
               </div>
-              <form action="/api/guest/auth/google" method="get" className="mt-3">
+              <form
+                action="/api/guest/auth/google"
+                method="get"
+                className="mt-3"
+              >
                 <input name="mode" type="hidden" value="login" />
                 <input name="next" type="hidden" value={loginReturnTo} />
                 <button
                   className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold shadow-sm transition hover:bg-muted"
                   type="submit"
                 >
-                  <svg aria-hidden="true" className="size-5" viewBox="0 0 48 48">
-                    <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.2 13.6 17.5 9.5 24 9.5Z" />
-                    <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.1 5.4-4.5 7.1l7.3 5.7c4.3-4 6.9-9.9 6.9-17.3Z" />
-                    <path fill="#FBBC05" d="M10.4 28.7c-.6-1.4-.9-3-.9-4.7s.3-3.3.9-4.7l-7.8-6.1C.9 16.8 0 20.3 0 24s.9 7.2 2.6 10.8l7.8-6.1Z" />
-                    <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.3l-7.3-5.7c-2 1.4-4.6 2.2-7.9 2.2-6.5 0-11.8-4.1-13.6-9.8l-7.8 6.1C6.5 43.6 14.6 48 24 48Z" />
+                  <svg
+                    aria-hidden="true"
+                    className="size-5"
+                    viewBox="0 0 48 48"
+                  >
+                    <path
+                      fill="#EA4335"
+                      d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.2 13.6 17.5 9.5 24 9.5Z"
+                    />
+                    <path
+                      fill="#4285F4"
+                      d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.1 5.4-4.5 7.1l7.3 5.7c4.3-4 6.9-9.9 6.9-17.3Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M10.4 28.7c-.6-1.4-.9-3-.9-4.7s.3-3.3.9-4.7l-7.8-6.1C.9 16.8 0 20.3 0 24s.9 7.2 2.6 10.8l7.8-6.1Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M24 48c6.2 0 11.4-2 15.2-5.3l-7.3-5.7c-2 1.4-4.6 2.2-7.9 2.2-6.5 0-11.8-4.1-13.6-9.8l-7.8 6.1C6.5 43.6 14.6 48 24 48Z"
+                    />
                   </svg>
                   Continuar com Google
                 </button>
