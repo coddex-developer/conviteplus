@@ -202,8 +202,8 @@ button {
   --app-line-strong: oklch(0.84 0.008 84);
   --app-ring: oklch(0.55 0.12 295);
 
-  --app-brand: oklch(0.44 0.17 295);
-  --app-brand-strong: oklch(0.38 0.155 295);
+  --app-brand: oklch(45.428% 0.23752 279.565);
+  --app-brand-strong: oklch(38.617% 0.23176 271.546);
   --app-brand-fg: oklch(0.99 0.004 84);
   --app-brand-soft: oklch(0.951 0.026 295);
   --app-brand-ink: oklch(0.38 0.15 295);

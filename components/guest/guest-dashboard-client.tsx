@@ -26,6 +26,7 @@ import { GuestDashboardFooter } from "@/components/guest/guest-dashboard-footer"
 import { GuestDashboardNavigation } from "@/components/guest/guest-dashboard-navigation";
 import { GuestMigrationModal } from "@/components/guest/guest-migration-modal";
 import { GuestProfileModal } from "@/components/guest/guest-profile-modal";
+import Image from "next/image";
 
 type GuestResponse = {
   _id: string;
@@ -231,15 +232,7 @@ export function GuestDashboardClient() {
             href="/guest/dashboard"
             onClick={closeMenu}
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-app-md bg-app-brand text-xs font-bold text-app-brand-fg shadow-app-xs">
-              C+
-            </span>
-            <span className="truncate font-heading text-lg font-semibold tracking-tight">
-              ConvitePlus
-            </span>
-            <span className="hidden rounded-full bg-app-brand-soft px-2.5 py-1 text-[10px] font-bold tracking-wide text-app-brand-ink sm:inline-flex">
-              CONVIDADO
-            </span>
+            <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
           </Link>
           <div className="flex shrink-0 items-center gap-2">
             <GuestNotificationBell />
@@ -312,9 +305,9 @@ export function GuestDashboardClient() {
 
       <div className="mx-auto w-full max-w-5xl flex-1 px-4 pb-14 pt-7 sm:px-6 sm:pt-10">
         <section className="rounded-3xl border border-border/70 bg-card/80 p-5 shadow-sm shadow-primary/[0.03] sm:p-8">
-          <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
-            Área do convidado
-          </p>
+          <span className="rounded-full bg-app-brand-soft px-2.5 py-1 text-[10px] font-bold tracking-wide text-app-brand-ink sm:inline-flex">
+              ÁREA DO CONVIDADO
+            </span>
           <div className="mt-2 flex items-center gap-4">
             {data.account.googlePicture ? (
               <span
@@ -326,7 +319,7 @@ export function GuestDashboardClient() {
                 }}
               />
             ) : null}
-            <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="truncate font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
               Olá{data.account.name ? `, ${data.account.name}` : ""}!
             </h1>
           </div>
@@ -399,24 +392,9 @@ export function GuestDashboardClient() {
             </section>
           )}
 
-        {data.account.googleLinked && (
-          <section className="mt-6 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-            <p className="text-sm font-medium">
-              Conta Google vinculada{data.account.email ? `: ${data.account.email}` : ""}
-            </p>
-          </section>
-        )}
 
         <section className="mt-9 scroll-mt-24" id="my-events">
           <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="font-heading text-2xl font-semibold">Meus eventos</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {data.account.phone
-                  ? `Respostas associadas ao telefone ${data.account.phone}`
-                  : "Respostas associadas à sua conta"}
-              </p>
-            </div>
             {data.responses.length > 0 && (
               <label className="relative block w-full sm:max-w-sm">
                 <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />

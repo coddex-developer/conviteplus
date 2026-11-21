@@ -10,6 +10,8 @@ import {
   UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
+import Image from "next/image";
+import { cn } from "cn";
 
 type Props = {
   className?: string;
@@ -97,19 +99,17 @@ export function PublicNavbar({
 
   return (
     <header
-      className={`relative z-40 flex items-center justify-between gap-4 ${className}`}
+      className={cn(
+        "sticky top-0 z-40 flex border-b border-app-line/80 bg-app-canvas/85 backdrop-blur-xl items-center justify-between",
+        className
+      )}
     >
       <Link
         aria-label="ConvitePlus, página inicial"
         className="flex min-w-0 items-center gap-3"
         href="/"
       >
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-sm shadow-primary/20">
-          C+
-        </span>
-        <span className="truncate font-heading text-lg font-semibold tracking-tight">
-          ConvitePlus
-        </span>
+        <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
       </Link>
 
       {tagline && (

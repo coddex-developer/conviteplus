@@ -7,12 +7,12 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
+  User2,
   UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
-import { envProxy } from "next/dist/build/turborepo-access-trace/env";
 import Image from "next/image";
 
 type GuestSession = {
@@ -213,17 +213,10 @@ export function PublicSiteHeader({
           ) : (
             <>
               <Link
-                className="hidden h-9 items-center gap-1.5 rounded-app-md px-3 text-sm font-medium text-app-ink-muted transition-colors hover:bg-app-surface-muted hover:text-app-ink sm:inline-flex"
-                href="/guest/login"
-              >
-                <LogIn className="size-4" />
-                Entrar
-              </Link>
-              <Link
                 className={cn(buttonVariants({ size: "sm" }), "h-9 px-3.5")}
                 href="/guest/dashboard"
               >
-                Minha área
+               <User2 /> Entrar
               </Link>
             </>
           )}
@@ -233,7 +226,7 @@ export function PublicSiteHeader({
       {showSectionLinks ? (
         <nav
           aria-label="Navegação da página"
-          className="flex items-center gap-6 overflow-x-auto border-t border-app-line/70 px-4 py-2 text-xs font-medium whitespace-nowrap text-app-ink-muted sm:px-6 md:hidden"
+          className="hidden items-center gap-6 overflow-x-auto border-t border-app-line/70 px-4 py-2 text-xs font-medium whitespace-nowrap text-app-ink-muted sm:px-6 md:hidden"
         >
           {sectionLinks.map((link) => (
             <a

@@ -405,22 +405,11 @@ export default function Home() {
             className="flex items-center gap-2.5"
             href="/"
           >
-            <span className="flex size-9 items-center justify-center rounded-app-md bg-app-brand text-xs font-bold text-app-brand-fg">
-              C+
-            </span>
-            <span className="font-heading text-base font-semibold tracking-tight">
-              ConvitePlus
-            </span>
+            <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
           </Link>
           <p className="text-sm text-app-ink-muted">
             Mais perto de quem faz cada momento valer a pena.
           </p>
-          <Link
-            className="text-sm font-semibold text-app-brand transition hover:underline"
-            href="/guest/dashboard"
-          >
-            Minha área de convidado
-          </Link>
         </div>
       </footer>
     </main>

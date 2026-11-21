@@ -90,7 +90,7 @@ export function GuestDashboardNavigation() {
               <CalendarDays className="size-[18px]" />
               Meus eventos
             </Link>
-            <Link
+            {/* <Link
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
               href="/"
               onClick={closeMenu}
@@ -98,7 +98,7 @@ export function GuestDashboardNavigation() {
               <MapPin className="size-[18px]" />
               Ver eventos públicos
               <ChevronRight className="ml-auto size-4" />
-            </Link>
+            </Link> */}
             <button
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
               disabled={loggingOut}
