@@ -124,12 +124,7 @@ export function AdminDashboardShell({
                 href="/dashboard"
                 onClick={() => setMenuOpen(false)}
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-app-md bg-app-brand text-xs font-bold text-app-brand-fg shadow-app-xs">
-                  C+
-                </span>
-                <span className="truncate font-heading text-base font-semibold tracking-tight">
-                  ConvitePlus
-                </span>
+                <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
               </Link>
               <div className="hidden min-w-0 lg:block">
                 <p className="text-[10px] font-semibold tracking-[0.16em] text-app-ink-muted uppercase">
