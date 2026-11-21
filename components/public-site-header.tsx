@@ -12,6 +12,8 @@ import {
 import { toast } from "sonner";
 import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
+import { envProxy } from "next/dist/build/turborepo-access-trace/env";
+import Image from "next/image";
 
 type GuestSession = {
   name: string;
@@ -115,18 +117,14 @@ export function PublicSiteHeader({
         className
       )}
     >
-      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div 
+      className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
           aria-label="ConvitePlus, página inicial"
           className="flex min-w-0 items-center gap-2.5"
           href="/"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-app-md bg-app-brand text-xs font-bold text-app-brand-fg shadow-app-xs">
-            C+
-          </span>
-          <span className="truncate font-heading text-lg font-semibold tracking-tight text-app-ink">
-            ConvitePlus
-          </span>
+          <Image alt="logo-icon" width={1000} height={1000} className="w-24" src={'/images/logo.png'}/>
         </Link>
 
         {showSectionLinks ? (

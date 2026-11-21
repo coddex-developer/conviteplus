@@ -10,13 +10,11 @@ import {
   Clock3,
   Heart,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { formatEventDate } from "@/lib/date-format";
 import { toast } from "sonner";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { buttonVariants } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Card,
@@ -131,10 +129,6 @@ export default function Home() {
 
         <div className="mx-auto grid w-full max-w-7xl items-center gap-14 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-24">
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-2 rounded-full border border-app-line bg-app-surface px-3 py-1.5 text-[11px] font-semibold tracking-[0.16em] text-app-brand uppercase shadow-app-xs">
-              <Sparkles className="size-3.5" />
-              Convites com cuidado
-            </p>
             <h1 className="mt-6 font-heading text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
               Bons momentos
               <span className="block text-app-brand">
@@ -150,13 +144,6 @@ export default function Home() {
                 Explorar eventos
                 <ArrowDown className="size-4" />
               </a>
-              <Link
-                className={buttonVariants({ variant: "outline", size: "lg" })}
-                href="/guest/dashboard"
-              >
-                Acessar minha área
-                <ArrowRight className="size-4" />
-              </Link>
             </div>
             <dl className="mt-10 grid max-w-lg grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-app-lg border border-app-line bg-app-surface/80 p-4">
@@ -245,12 +232,6 @@ export default function Home() {
                 você.
               </p>
             </div>
-            {!loading && !error ? (
-              <Badge tone="brand" size="lg">
-                {events.length}{" "}
-                {events.length === 1 ? "evento publicado" : "eventos publicados"}
-              </Badge>
-            ) : null}
           </div>
 
           <div className="mt-10">
