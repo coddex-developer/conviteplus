@@ -6,13 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
   ChevronRight,
-  LogOut,
   MapPin,
-  Menu,
   Search,
-  Settings2,
   XCircle,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatEventDate } from "@/lib/date-format";
@@ -21,12 +17,10 @@ import {
   GuestAccount,
   GuestAccountSettingsDialog,
 } from "@/components/guest/guest-account-settings-dialog";
-import { GuestNotificationBell } from "@/components/guest/guest-notification-bell";
 import { GuestDashboardFooter } from "@/components/guest/guest-dashboard-footer";
 import { GuestDashboardNavigation } from "@/components/guest/guest-dashboard-navigation";
 import { GuestMigrationModal } from "@/components/guest/guest-migration-modal";
 import { GuestProfileModal } from "@/components/guest/guest-profile-modal";
-import Image from "next/image";
 
 type GuestResponse = {
   _id: string;
@@ -70,9 +64,8 @@ export function GuestDashboardClient() {
   const searchParams = useSearchParams();
   const [data, setData] = useState<GuestDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
+  const [ setLoggingOut] = useState(false);
   const [cancellingRequestId, setCancellingRequestId] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
@@ -132,7 +125,6 @@ export function GuestDashboardClient() {
     } finally {
       setLoggingOut(false);
     }
-
   }
 
   async function cancelParticipationRequest(request: ParticipationRequest) {
@@ -144,7 +136,9 @@ export function GuestDashboardClient() {
       );
       const result = (await response.json()) as { message?: string };
       if (!response.ok) {
-        throw new Error(result.message ?? "Não foi possível cancelar o pedido.");
+        throw new Error(
+          result.message ?? "Não foi possível cancelar o pedido.",
+        );
       }
       toast.success("Pedido cancelado", { description: result.message });
       void loadDashboard().catch((error: unknown) => {
@@ -196,8 +190,6 @@ export function GuestDashboardClient() {
 
   if (!data) return null;
 
-  const closeMenu = () => setMenuOpen(false);
-
   const googleError = searchParams.get("googleError");
   const googleErrorMessage =
     googleError === "already_linked"
@@ -224,90 +216,13 @@ export function GuestDashboardClient() {
 
   return (
     <main className="app-scope flex min-h-screen flex-col bg-app-canvas text-app-ink">
-      <header className="sticky top-0 z-40 border-b border-app-line bg-app-canvas/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-[68px] w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <Link
-            aria-label="ConvitePlus, área do convidado"
-            className="flex min-w-0 items-center gap-3"
-            href="/guest/dashboard"
-            onClick={closeMenu}
-          >
-            <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
-          </Link>
-          <div className="flex shrink-0 items-center gap-2">
-            <GuestNotificationBell />
-            <button
-              aria-expanded={menuOpen}
-              aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
-              className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              onClick={() => setMenuOpen((open) => !open)}
-              type="button"
-            >
-              {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-            </button>
-          </div>
-        </div>
-        {menuOpen && (
-          <nav
-            aria-label="Menu do convidado"
-            className="border-t border-border/70 bg-background px-4 py-3 shadow-lg shadow-primary/[0.03]"
-          >
-            <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-5">
-              <button
-                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                onClick={() => {
-                  closeMenu();
-                  document
-                    .getElementById("my-events")
-                    ?.scrollIntoView({ behavior: "smooth" });
-                }}
-                type="button"
-              >
-                <CalendarDays className="size-[18px]" />
-                Meus eventos
-              </button>
-              <button
-                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                onClick={() => {
-                  closeMenu();
-                  setSettingsOpen(true);
-                }}
-                type="button"
-              >
-                <Settings2 className="size-[18px]" />
-                Configurações
-              </button>
-              <Link
-                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                href="/"
-                onClick={closeMenu}
-              >
-                <MapPin className="size-[18px]" />
-                Ver eventos públicos
-                <ChevronRight className="ml-auto size-4" />
-              </Link>
-              <button
-                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
-                disabled={loggingOut}
-                onClick={() => {
-                  closeMenu();
-                  void logout();
-                }}
-                type="button"
-              >
-                <LogOut className="size-[18px]" />
-                {loggingOut ? "Saindo..." : "Sair"}
-              </button>
-            </div>
-          </nav>
-        )}
-      </header>
+      <GuestDashboardNavigation />
 
       <div className="mx-auto w-full max-w-5xl flex-1 px-4 pb-14 pt-7 sm:px-6 sm:pt-10">
         <section className="rounded-3xl border border-border/70 bg-card/80 p-5 shadow-sm shadow-primary/[0.03] sm:p-8">
           <span className="rounded-full bg-app-brand-soft px-2.5 py-1 text-[10px] font-bold tracking-wide text-app-brand-ink sm:inline-flex">
-              ÁREA DO CONVIDADO
-            </span>
+            ÁREA DO CONVIDADO
+          </span>
           <div className="mt-2 flex items-center gap-4">
             {data.account.googlePicture ? (
               <span
@@ -379,8 +294,8 @@ export function GuestDashboardClient() {
                   Vincule sua conta Google
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Conecte o Google para entrar novamente após sua sessão expirar.
-                  Seus eventos, respostas e pedidos serão preservados.
+                  Conecte o Google para entrar novamente após sua sessão
+                  expirar. Seus eventos, respostas e pedidos serão preservados.
                 </p>
               </div>
               <a
@@ -391,7 +306,6 @@ export function GuestDashboardClient() {
               </a>
             </section>
           )}
-
 
         <section className="mt-9 scroll-mt-24" id="my-events">
           <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -414,7 +328,9 @@ export function GuestDashboardClient() {
               <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                 <CalendarDays className="size-5" />
               </span>
-              <p className="mt-4 font-medium">Ainda não há eventos na sua lista</p>
+              <p className="mt-4 font-medium">
+                Ainda não há eventos na sua lista
+              </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Explore os eventos públicos e solicite participação.
               </p>
@@ -435,57 +351,59 @@ export function GuestDashboardClient() {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               {filteredResponses.map((item) => (
-                  <Link
-                    aria-label={`Ver detalhes do evento ${item.event.eventName}`}
-                    className="group w-full overflow-hidden rounded-2xl border border-border/70 bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    href={`/guest/events/${item.eventId}`}
-                    key={item._id}
+                <Link
+                  aria-label={`Ver detalhes do evento ${item.event.eventName}`}
+                  className="group w-full overflow-hidden rounded-2xl border border-border/70 bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  href={`/guest/events/${item.eventId}`}
+                  key={item._id}
+                >
+                  <div
+                    aria-hidden="true"
+                    className="relative h-36 bg-muted bg-cover bg-center transition duration-500 group-hover:scale-[1.02]"
+                    style={{
+                      backgroundImage: `linear-gradient(0deg, rgb(15 23 42 / 70%), rgb(15 23 42 / 0%)), url("${item.event.image}")`,
+                    }}
                   >
-                    <div
-                      aria-hidden="true"
-                      className="relative h-36 bg-muted bg-cover bg-center transition duration-500 group-hover:scale-[1.02]"
-                      style={{
-                        backgroundImage: `linear-gradient(0deg, rgb(15 23 42 / 70%), rgb(15 23 42 / 0%)), url("${item.event.image}")`,
-                      }}
-                    >
-                      <span className="absolute right-3 bottom-3 left-3 line-clamp-1 font-heading text-lg font-semibold text-white">
-                        {item.event.eventName}
+                    <span className="absolute right-3 bottom-3 left-3 line-clamp-1 font-heading text-lg font-semibold text-white">
+                      {item.event.eventName}
+                    </span>
+                  </div>
+                  <div className="space-y-3 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                        <CalendarDays className="size-4 shrink-0 text-primary" />
+                        <span className="truncate">
+                          {formatEventDate(item.event.dateOfEvent)} ·{" "}
+                          {item.event.timeOfEvent}
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                        {responseLabels[item.status]}
                       </span>
                     </div>
-                    <div className="space-y-3 p-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-                          <CalendarDays className="size-4 shrink-0 text-primary" />
-                          <span className="truncate">
-                            {formatEventDate(item.event.dateOfEvent)} ·{" "}
-                            {item.event.timeOfEvent}
-                          </span>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                        <MapPin className="size-4 shrink-0 text-primary" />
+                        <span className="truncate">
+                          {item.event.city}, {item.event.state}
                         </span>
-                        <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
-                          {responseLabels[item.status]}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-                          <MapPin className="size-4 shrink-0 text-primary" />
-                          <span className="truncate">
-                            {item.event.city}, {item.event.state}
-                          </span>
-                        </span>
-                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
-                          Detalhes
-                          <ChevronRight className="size-4" />
-                        </span>
-                      </div>
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
+                        Detalhes
+                        <ChevronRight className="size-4" />
+                      </span>
                     </div>
-                  </Link>
+                  </div>
+                </Link>
               ))}
             </div>
           )}
         </section>
 
         <section className="mt-9">
-          <h2 className="font-heading text-2xl font-semibold">Histórico de pedidos de participação</h2>
+          <h2 className="font-heading text-2xl font-semibold">
+            Histórico de pedidos de participação
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Eventos do catálogo precisam de aprovação do organizador.
           </p>
@@ -504,7 +422,9 @@ export function GuestDashboardClient() {
                     className="flex min-w-0 flex-col gap-1 transition hover:text-primary"
                     href={`/evento/${request.eventId}`}
                   >
-                    <span className="font-semibold">{request.event.eventName}</span>
+                    <span className="font-semibold">
+                      {request.event.eventName}
+                    </span>
                     <span className="text-sm text-muted-foreground">
                       {requestLabels[request.status]}
                     </span>

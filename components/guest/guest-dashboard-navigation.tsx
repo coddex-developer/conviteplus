@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { GuestNotificationBell } from "@/components/guest/guest-notification-bell";
+import Image from "next/image";
 
 export function GuestDashboardNavigation() {
   const router = useRouter();
@@ -27,7 +28,9 @@ export function GuestDashboardNavigation() {
       });
       if (!response.ok) {
         const result = (await response.json()) as { message?: string };
-        throw new Error(result.message ?? "Não foi possível encerrar a sessão.");
+        throw new Error(
+          result.message ?? "Não foi possível encerrar a sessão.",
+        );
       }
       router.replace("/guest/login");
     } catch (error) {
@@ -45,7 +48,7 @@ export function GuestDashboardNavigation() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 shadow-sm shadow-primary/[0.03] backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-app-line bg-app-canvas/85 backdrop-blur-xl">
       <div className="mx-auto flex h-[68px] w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <Link
           aria-label="ConvitePlus, área do convidado"
@@ -53,15 +56,13 @@ export function GuestDashboardNavigation() {
           href="/guest/dashboard"
           onClick={closeMenu}
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-sm shadow-primary/20">
-            C+
-          </span>
-          <span className="truncate font-heading text-base font-semibold tracking-tight sm:text-lg">
-            ConvitePlus
-          </span>
-          <span className="hidden rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold tracking-wide text-primary sm:inline-flex">
-            CONVIDADO
-          </span>
+          <Image
+            alt="logo-icon"
+            width={720}
+            height={720}
+            className="w-20 rounded bg-transparent"
+            src={"/images/logo.png"}
+          />
         </Link>
         <div className="flex shrink-0 items-center gap-2">
           <GuestNotificationBell />
@@ -81,16 +82,32 @@ export function GuestDashboardNavigation() {
           aria-label="Menu do convidado"
           className="border-t border-border/70 bg-background px-4 py-3 shadow-lg shadow-primary/[0.03]"
         >
-          <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-3">
-            <Link
-              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              href="/guest/dashboard#my-events"
-              onClick={closeMenu}
+          <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-5">
+            <button
+              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              onClick={() => {
+                closeMenu();
+                document
+                  .getElementById("my-events")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }}
+              type="button"
             >
               <CalendarDays className="size-[18px]" />
               Meus eventos
-            </Link>
-            {/* <Link
+            </button>
+            <button
+              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              onClick={() => {
+                closeMenu();
+                setSettingsOpen(true);
+              }}
+              type="button"
+            >
+              <Settings2 className="size-[18px]" />
+              Configurações
+            </button>
+            <Link
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
               href="/"
               onClick={closeMenu}
@@ -98,7 +115,7 @@ export function GuestDashboardNavigation() {
               <MapPin className="size-[18px]" />
               Ver eventos públicos
               <ChevronRight className="ml-auto size-4" />
-            </Link> */}
+            </Link>
             <button
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
               disabled={loggingOut}
