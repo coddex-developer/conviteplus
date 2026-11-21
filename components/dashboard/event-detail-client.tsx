@@ -253,15 +253,8 @@ export function EventDetailClient({ eventId }: Props) {
             className="relative h-52 bg-cover bg-center sm:h-72 lg:h-80"
             style={{ backgroundImage: `url("${event.image}")` }}
           >
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-8">
-              <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-white/85 uppercase">
-                <CalendarDays aria-hidden="true" className="size-4" />
-                {formatEventDate(event.dateOfEvent)}
-                <span aria-hidden="true">·</span>
-                <Clock3 aria-hidden="true" className="size-4" />
-                {event.timeOfEvent}
-              </p>
               <h1
                 className="mt-2 max-w-3xl font-heading text-3xl font-semibold tracking-tight sm:text-4xl"
                 id="event-title"
@@ -294,10 +287,7 @@ export function EventDetailClient({ eventId }: Props) {
                 <span aria-hidden="true" className={`size-1.5 rounded-full ${event.published !== false ? "bg-emerald-600" : "bg-amber-600"}`} />
                 {event.published !== false ? "Publicado" : "Rascunho"}
               </span>
-              <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${event.allowOpenList ? "bg-emerald-500/10 text-emerald-900" : "bg-amber-500/10 text-amber-900"}`}>
-                <span aria-hidden="true" className={`size-1.5 rounded-full ${event.allowOpenList ? "bg-emerald-600" : "bg-amber-600"}`} />
-                {event.allowOpenList ? "Lista aberta" : "Novas entradas bloqueadas"}
-              </span>
+              
               <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${event.allowRsvpChanges ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
                 <Check aria-hidden="true" className="size-3.5" />
                 {event.allowRsvpChanges ? "Alteração de resposta ativa" : "Alteração de resposta desativada"}
