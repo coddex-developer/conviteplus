@@ -124,7 +124,7 @@ export function PublicSiteHeader({
           className="flex min-w-0 items-center gap-2.5"
           href="/"
         >
-          <Image alt="logo-icon" width={1000} height={1000} className="w-24" src={'/images/logo.png'}/>
+          <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
         </Link>
 
         {showSectionLinks ? (

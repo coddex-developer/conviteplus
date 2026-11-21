@@ -19,6 +19,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  icons: {
+    icon: '/images.logoIcon.png',
+    apple: '/images.logoIcon.png',
+    shortcut: '/images.logoIcon.png'
+  },
   title: "ConvitePlus | Eventos para celebrar",
   description: "Descubra eventos especiais e celebre cada momento com a ConvitePlus.",
 };
