@@ -179,14 +179,7 @@ export function AdminDashboardShell({
                     <span>{label}</span>
                   </Link>
                 ))}
-                <Link
-                  className="flex min-h-11 items-center gap-3 rounded-app-md px-3 text-sm font-medium text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink"
-                  href="/"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  <ArrowUpRight aria-hidden="true" className="size-[18px]" />
-                  <span>Ver site público</span>
-                </Link>
+                
                 <button
                   className="flex min-h-11 items-center gap-3 rounded-app-md px-3 text-left text-sm font-medium text-app-ink-muted transition hover:bg-app-danger-soft hover:text-app-danger-ink disabled:opacity-60"
                   disabled={loggingOut}
