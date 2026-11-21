@@ -226,25 +226,13 @@ export default function DashboardClient() {
 
         <section
           aria-label="Resumo dos eventos"
-          className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3"
+          className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-1"
         >
           <Stat
             hint="Entre publicados e rascunhos"
             icon={<CalendarDays className="size-4" />}
             label="Eventos criados"
             value={summary.events}
-          />
-          <Stat
-            hint="Presenças já confirmadas"
-            icon={<UserCheck className="size-4" />}
-            label="Pessoas confirmadas"
-            value={summary.confirmedPeople}
-          />
-          <Stat
-            hint="Aguardando resposta dos convidados"
-            icon={<Clock3 className="size-4" />}
-            label="Convidados pendentes"
-            value={summary.pending}
           />
         </section>
 

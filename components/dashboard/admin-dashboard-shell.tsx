@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import Image from "next/image";
 
 export function AdminDashboardShell({
   children,
@@ -72,18 +73,13 @@ export function AdminDashboardShell({
         <div className="flex h-16 shrink-0 items-center border-b border-app-line px-5">
           <Link
             aria-label="ConvitePlus, início do painel administrativo"
-            className="flex min-w-0 items-center gap-2.5"
+            className="flex justify-between w-full min-w-0 items-center gap-2.5"
             href="/dashboard"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-app-md bg-app-brand text-xs font-bold text-app-brand-fg shadow-app-xs">
-              C+
-            </span>
+            <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
             <span className="min-w-0">
-              <span className="block truncate font-heading text-base font-semibold tracking-tight">
-                ConvitePlus
-              </span>
-              <span className="block text-[10px] font-semibold tracking-[0.16em] text-app-ink-muted uppercase">
-                Painel administrativo
+              <span className="block bg-muted shadow p-0.5 rounded-full text-xs font-semibold tracking-[0.16em] text-link-muted uppercase">
+                Admin
               </span>
             </span>
           </Link>
@@ -105,13 +101,6 @@ export function AdminDashboardShell({
           </nav>
 
           <div className="mt-auto grid gap-1 border-t border-app-line pt-4">
-            <Link
-              className="flex min-h-10 items-center gap-2.5 rounded-app-md px-3 text-sm font-medium text-app-ink-muted transition-colors hover:bg-app-surface-muted hover:text-app-ink"
-              href="/"
-            >
-              <ArrowUpRight aria-hidden="true" className="size-[18px]" />
-              <span>Ver site público</span>
-            </Link>
             <button
               className="flex min-h-10 items-center gap-2.5 rounded-app-md px-3 text-left text-sm font-medium text-app-ink-muted transition-colors hover:bg-app-danger-soft hover:text-app-danger-ink disabled:opacity-60"
               disabled={loggingOut}
