@@ -10,11 +10,19 @@ export function firstSearchParam(value: string | string[] | undefined) {
  */
 export function safeGuestReturnTo(value: string | string[] | undefined) {
   const next = firstSearchParam(value);
-  const valid = next && next.startsWith("/") && !next.startsWith("//");
-  if (!valid || next.startsWith("/guest/login")) {
+  if (!next?.startsWith("/") || next.length > 2048) return DEFAULT_RETURN_TO;
+
+  const origin = "https://conviteplus.invalid";
+  let cleaned: URL;
+  try {
+    cleaned = new URL(next, origin);
+  } catch {
     return DEFAULT_RETURN_TO;
   }
-  return next;
+  if (cleaned.origin !== origin || cleaned.pathname.startsWith("//") || cleaned.pathname.startsWith("/guest/login")) {
+    return DEFAULT_RETURN_TO;
+  }
+  return cleaned.pathname + cleaned.search + cleaned.hash;
 }
 
 export type GuestLoginDraft = {

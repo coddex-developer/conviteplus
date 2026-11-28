@@ -2,7 +2,6 @@ import {
   getGuestSessionIdentity,
   guestAuthorizationError,
 } from "@/lib/guest-auth";
-import { guestLookupFilter } from "@/lib/guest-account";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
@@ -14,7 +13,7 @@ export async function GET(request: NextRequest) {
   if (authorizationError) return authorizationError;
 
   const identity = getGuestSessionIdentity(request);
-  const lookup = identity ? guestLookupFilter(identity) : null;
+  const lookup = identity ? { accountId: identity.accountId } : null;
   if (!lookup) {
     return NextResponse.json({ notifications: [], unreadCount: 0 });
   }
@@ -77,7 +76,7 @@ export async function PATCH(request: NextRequest) {
   const authorizationError = guestAuthorizationError(request);
   if (authorizationError) return authorizationError;
   const identity = getGuestSessionIdentity(request);
-  const lookup = identity ? guestLookupFilter(identity) : null;
+  const lookup = identity ? { accountId: identity.accountId } : null;
   if (!lookup) {
     return NextResponse.json({ markedRead: 0 });
   }
@@ -126,7 +125,7 @@ export async function DELETE(request: NextRequest) {
   const authorizationError = guestAuthorizationError(request);
   if (authorizationError) return authorizationError;
   const identity = getGuestSessionIdentity(request);
-  const lookup = identity ? guestLookupFilter(identity) : null;
+  const lookup = identity ? { accountId: identity.accountId } : null;
   if (!lookup) {
     return NextResponse.json({ cleared: 0 });
   }

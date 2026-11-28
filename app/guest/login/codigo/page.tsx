@@ -1,4 +1,4 @@
-import { hasValidGuestSession } from "@/lib/guest-auth";
+import { hasActiveGuestAccount } from "@/lib/guest-account";
 import { safeGuestReturnTo } from "@/lib/guest-login";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -29,7 +29,7 @@ async function GuestLoginCodeGate({ searchParams }: GuestLoginCodePageProps) {
   const returnTo = safeGuestReturnTo(params.next);
 
   // Com a sessão já criada, o código não é mais necessário.
-  if (await hasValidGuestSession()) {
+  if (await hasActiveGuestAccount()) {
     redirect(returnTo);
   }
 

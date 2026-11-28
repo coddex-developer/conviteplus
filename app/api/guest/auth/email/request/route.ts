@@ -1,5 +1,4 @@
 import { requestOtp } from "@/lib/guest-otp";
-import { OTP_PURPOSES } from "@/models/GuestOtpDB";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
@@ -11,7 +10,7 @@ const RequestOtpSchema = z.object({
     .refine((value) => z.email().safeParse(value).success, {
       message: "Informe um e-mail válido",
     }),
-  purpose: z.enum(OTP_PURPOSES).default("login"),
+  purpose: z.literal("login").default("login"),
 });
 
 export async function POST(request: NextRequest) {
@@ -30,7 +29,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const outcome = await requestOtp(result.data.email, result.data.purpose);
+  const outcome = await requestOtp(result.data.email, "login");
   if (!outcome.ok) {
     return NextResponse.json(
       { message: outcome.message, retryAfterSec: outcome.retryAfterSec },

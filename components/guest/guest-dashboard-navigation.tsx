@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -9,29 +10,39 @@ import {
   LogOut,
   MapPin,
   Menu,
+  Settings2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { GuestNotificationBell } from "@/components/guest/guest-notification-bell";
 import Image from "next/image";
+import { useGuestSettings } from "./contexts/GuestSettingsContext";
 
 export function GuestDashboardNavigation() {
   const router = useRouter();
+  const { openSettings } = useGuestSettings();
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function logout() {
     setLoggingOut(true);
+
     try {
       const response = await fetch("/api/guest/auth/session", {
         method: "DELETE",
       });
+
       if (!response.ok) {
-        const result = (await response.json()) as { message?: string };
+        const result = (await response.json()) as {
+          message?: string;
+        };
+
         throw new Error(
-          result.message ?? "Não foi possível encerrar a sessão.",
+          result.message ?? "Não foi possível encerrar a sessão."
         );
       }
+
       router.replace("/guest/login");
     } catch (error) {
       toast.error("Não foi possível sair", {
@@ -61,11 +72,13 @@ export function GuestDashboardNavigation() {
             width={720}
             height={720}
             className="w-20 rounded bg-transparent"
-            src={"/images/logo.png"}
+            src="/images/logo.png"
           />
         </Link>
+
         <div className="flex shrink-0 items-center gap-2">
           <GuestNotificationBell />
+
           <button
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
@@ -73,40 +86,39 @@ export function GuestDashboardNavigation() {
             onClick={() => setMenuOpen((open) => !open)}
             type="button"
           >
-            {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+            {menuOpen ? (
+              <X className="size-5" />
+            ) : (
+              <Menu className="size-5" />
+            )}
           </button>
         </div>
       </div>
+
       {menuOpen && (
         <nav
           aria-label="Menu do convidado"
           className="border-t border-border/70 bg-background px-4 py-3 shadow-lg shadow-primary/[0.03]"
         >
           <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-5">
-            <button
+            <Link
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              onClick={() => {
-                closeMenu();
-                document
-                  .getElementById("my-events")
-                  ?.scrollIntoView({ behavior: "smooth" });
-              }}
-              type="button"
+              href="/guest/dashboard#my-events"
+              onClick={closeMenu}
             >
               <CalendarDays className="size-[18px]" />
               Meus eventos
-            </button>
+            </Link>
+
             <button
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              onClick={() => {
-                closeMenu();
-                setSettingsOpen(true);
-              }}
+              onClick={openSettings}
               type="button"
             >
               <Settings2 className="size-[18px]" />
               Configurações
             </button>
+
             <Link
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
               href="/"
@@ -116,6 +128,7 @@ export function GuestDashboardNavigation() {
               Ver eventos públicos
               <ChevronRight className="ml-auto size-4" />
             </Link>
+
             <button
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
               disabled={loggingOut}

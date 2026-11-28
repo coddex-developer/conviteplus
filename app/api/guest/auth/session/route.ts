@@ -3,8 +3,7 @@ import {
   getGuestSessionIdentity,
   guestAuthorizationError,
 } from "@/lib/guest-auth";
-import dbConnect from "@/lib/mongodb";
-import GuestAccountDB from "@/models/GuestAccountDB";
+import { getGuestAccount } from "@/lib/guest-account";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -16,17 +15,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
   }
   try {
-    await dbConnect();
-    const account = identity.accountId
-      ? await GuestAccountDB.findById(identity.accountId).select("name phone email googlePicture +googleSub")
-      : await GuestAccountDB.findOne({ phone: identity.phone }).select("name phone email googlePicture +googleSub");
+    const account = await getGuestAccount(identity.accountId);
     if (!account) {
       return NextResponse.json({ message: "Conta de convidado não encontrada" }, { status: 404 });
     }
     return NextResponse.json({
       name: account.name,
       phone: account.phone ?? null,
-      email: account.email ?? null,
+      email: account.emailVerified ? account.email ?? null : null,
       googlePicture: account.googlePicture ?? null,
       googleLinked: Boolean(account.googleSub),
     });

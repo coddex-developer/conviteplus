@@ -1,5 +1,4 @@
 import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
-import { guestLookupFilter } from "@/lib/guest-account";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -25,7 +24,7 @@ export async function GET(
 
   try {
     await dbConnect();
-    const lookup = guestLookupFilter(identity);
+    const lookup = { accountId: identity.accountId };
     const [event, response] = await Promise.all([
       EventDB.findById(id)
         .select(

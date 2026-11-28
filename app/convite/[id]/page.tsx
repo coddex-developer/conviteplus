@@ -30,7 +30,6 @@ import { getCompanionNotice } from "@/lib/companion-policy";
 import type { CompanionPolicy } from "@/lib/event-management-types";
 import { readRsvpDraft, writeRsvpDraft } from "@/lib/rsvp-draft";
 import { getGoogleMapsEmbedUrl } from "@/lib/google-maps";
-import { guestAuthorizationError } from "@/lib/guest-auth";
 
 type PublicEvent = {
   _id: string;
@@ -83,7 +82,10 @@ function InvitationContent() {
   const searchParams = useSearchParams();
   const invitationToken = searchParams.get("token") ?? "";
   const loginReturnTo = `${pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ""}`;
-  const [event, setEvent] = useState<PublicEvent | null>(null);
+  const [loadedInvite, setLoadedInvite] = useState<{ event: PublicEvent; token: string } | null>(null);
+  const event = loadedInvite?.token === invitationToken && loadedInvite.event._id === id
+    ? loadedInvite.event
+    : null;
   const [loading, setLoading] = useState(true);
   const [checkingGuestSession, setCheckingGuestSession] = useState(true);
   const [loggedIn, setLoggedIn] = useState(false);
@@ -140,9 +142,15 @@ function InvitationContent() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     async function loadEvent() {
       try {
-        const response = await fetch(`/api/event/${id}`, { cache: "no-store" });
+        if (!invitationToken) return;
+        const response = await fetch(`/api/rsvp/${id}/invitation`, {
+          cache: "no-store",
+          headers: { "X-Invitation-Token": invitationToken },
+        });
+        if (!active) return;
         if (response.status === 404) {
           setNotFound(true);
           return;
@@ -157,19 +165,24 @@ function InvitationContent() {
               : "Não foi possível carregar o convite.",
           );
         }
-        setEvent(data as PublicEvent);
+        setNotFound(false);
+        setLoadedInvite({ event: data as PublicEvent, token: invitationToken });
         setNow(Date.now());
       } catch (loadError) {
+        if (!active) return;
         toast.error("Não foi possível carregar o convite", {
           description:
             loadError instanceof Error ? loadError.message : "Tente novamente.",
         });
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
-    loadEvent();
-  }, [id]);
+    void loadEvent();
+    return () => {
+      active = false;
+    };
+  }, [id, invitationToken]);
 
   useEffect(() => {
     let active = true;

@@ -5,11 +5,12 @@ import { NextRequest, NextResponse } from "next/server";
 const SESSION_COOKIE = "conviteplus_guest_session";
 const SESSION_DURATION_SECONDS = 60 * 60 * 8;
 const SESSION_ISSUER = "conviteplus";
+// Sessions issued before this version do not identify how the guest signed in.
+const SESSION_VERSION = 2;
 
 type GuestSession = {
   sub: string;
-  phone?: string;
-  email?: string;
+  version: typeof SESSION_VERSION;
   role: "guest";
   iss: typeof SESSION_ISSUER;
   iat: number;
@@ -28,16 +29,11 @@ function signatureFor(input: string) {
   return createHmac("sha256", getJwtSecret()).update(input).digest("base64url");
 }
 
-export function createGuestSessionToken(
-  accountId: string,
-  phone?: string | null,
-  email?: string | null,
-) {
+export function createGuestSessionToken(accountId: string) {
   const now = Math.floor(Date.now() / 1000);
   const payload: GuestSession = {
     sub: accountId,
-    ...(phone ? { phone } : {}),
-    ...(email ? { email } : {}),
+    version: SESSION_VERSION,
     role: "guest",
     iss: SESSION_ISSUER,
     iat: now,
@@ -52,9 +48,7 @@ export function createGuestSessionToken(
 }
 
 type GuestSessionIdentity = {
-  accountId: string | null;
-  phone: string | null;
-  email: string | null;
+  accountId: string;
 };
 
 function verifyGuestSessionToken(token: string): GuestSessionIdentity | null {
@@ -85,11 +79,8 @@ function verifyGuestSessionToken(token: string): GuestSessionIdentity | null {
     const session = payload as Partial<GuestSession>;
     if (
       typeof session.sub !== "string" ||
-      (!/^\d{10,11}$/.test(session.sub) &&
-        !/^[a-f\d]{24}$/i.test(session.sub)) ||
-      (session.phone !== undefined &&
-        (typeof session.phone !== "string" ||
-          !/^\d{10,11}$/.test(session.phone))) ||
+      !/^[a-f\d]{24}$/i.test(session.sub) ||
+      session.version !== SESSION_VERSION ||
       session.role !== "guest" ||
       session.iss !== SESSION_ISSUER ||
       typeof session.exp !== "number" ||
@@ -106,31 +97,10 @@ function verifyGuestSessionToken(token: string): GuestSessionIdentity | null {
     ) {
       return null;
     }
-    return {
-      accountId: /^[a-f\d]{24}$/i.test(session.sub) ? session.sub : null,
-      phone:
-        typeof session.phone === "string"
-          ? session.phone
-          : /^\d{10,11}$/.test(session.sub)
-            ? session.sub
-            : null,
-      email: typeof session.email === "string" ? session.email : null,
-    };
+    return { accountId: session.sub };
   } catch {
     return null;
   }
-}
-
-export function getGuestSessionPhone(request: NextRequest) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (!token) return null;
-  return verifyGuestSessionToken(token)?.phone ?? null;
-}
-
-export function getGuestSessionAccountId(request: NextRequest) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (!token) return null;
-  return verifyGuestSessionToken(token)?.accountId ?? null;
 }
 
 export function accountNeedsMigration(account: {
@@ -148,15 +118,13 @@ export function getGuestSessionIdentity(
   return verifyGuestSessionToken(token);
 }
 
-export async function hasValidGuestSession() {
+export async function getGuestSessionFromCookies() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) return false;
-  try {
-    return verifyGuestSessionToken(token) !== null;
-  } catch (error) {
-    console.error("Não foi possível verificar a sessão do convidado:", error);
-    return false;
-  }
+  return token ? verifyGuestSessionToken(token) : null;
+}
+
+export async function hasValidGuestSession() {
+  return (await getGuestSessionFromCookies()) !== null;
 }
 
 export function guestAuthorizationError(request: NextRequest) {

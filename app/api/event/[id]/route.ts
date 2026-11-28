@@ -2,7 +2,7 @@ import dbConnect from "@/lib/mongodb";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import { deleteManagedCloudinaryImage } from "@/lib/cloudinary-assets";
 import EventDB from "@/models/EventDB";
-import { getGuestSessionPhone } from "@/lib/guest-auth";
+import { getGuestSessionIdentity } from "@/lib/guest-auth";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -23,19 +23,20 @@ export async function GET(
 
     try {
         await dbConnect();
-        const event = await EventDB.findById(id)
+        const event = await EventDB.findOne({ _id: id, published: { $ne: false } })
             .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline")
             .lean();
         if (!event) {
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
 
-        const phone = getGuestSessionPhone(_req);
+        const identity = getGuestSessionIdentity(_req);
         let participationStatus: "pending" | "approved" | "rejected" | null = null;
-        if (phone) {
+        if (identity) {
+            const lookup = { eventId: id, accountId: identity.accountId };
             const [rsvp, request] = await Promise.all([
-                RSVPDB.exists({ eventId: id, phone }),
-                ParticipationRequestDB.findOne({ eventId: id, phone })
+                RSVPDB.exists(lookup),
+                ParticipationRequestDB.findOne(lookup)
                     .select("status")
                     .lean(),
             ]);
@@ -60,7 +61,7 @@ export async function GET(
                 !!event.rsvpDeadline &&
                 event.rsvpDeadline.getTime() <= Date.now(),
             participationStatus,
-        });
+        }, { headers: { "Cache-Control": "private, no-store" } });
     } catch (error) {
         console.error("Erro ao buscar evento:", error);
         return NextResponse.json(

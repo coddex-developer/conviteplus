@@ -13,13 +13,8 @@ import {
 import { toast } from "sonner";
 import { formatEventDate } from "@/lib/date-format";
 import { EventCore, GuestStatus } from "@/lib/event-management-types";
-import {
-  GuestAccount,
-  GuestAccountSettingsDialog,
-} from "@/components/guest/guest-account-settings-dialog";
-import { GuestDashboardFooter } from "@/components/guest/guest-dashboard-footer";
-import { GuestDashboardNavigation } from "@/components/guest/guest-dashboard-navigation";
-import { GuestMigrationModal } from "@/components/guest/guest-migration-modal";
+import type { GuestAccount } from "@/components/guest/guest-account-settings-dialog";
+import { useGuestSettings } from "@/components/guest/contexts/GuestSettingsContext";
 import { GuestProfileModal } from "@/components/guest/guest-profile-modal";
 
 type GuestResponse = {
@@ -31,15 +26,15 @@ type GuestResponse = {
   event: EventCore & { image: string };
 };
 
-type ParticipationRequest = {
+export type ParticipationRequest = {
   _id: string;
   eventId: string;
   status: "pending" | "approved" | "rejected";
   updatedAt: string;
-  event: EventCore & { image: string };
+  event: { eventName: string; published: boolean };
 };
 
-type GuestDashboardData = {
+export type GuestDashboardData = {
   account: GuestAccount;
   googleOAuthEnabled: boolean;
   responses: GuestResponse[];
@@ -62,10 +57,10 @@ const requestLabels: Record<ParticipationRequest["status"], string> = {
 export function GuestDashboardClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { account, setAccount, openSettings } = useGuestSettings();
   const [data, setData] = useState<GuestDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [ setLoggingOut] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [cancellingRequestId, setCancellingRequestId] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
@@ -90,42 +85,27 @@ export function GuestDashboardClient() {
   }, [router]);
 
   useEffect(() => {
-    if (!data || data.account.migrationRequired || data.account.phone) return;
+    if (account.migrationRequired || account.phone) return;
     const timer = window.setTimeout(() => setProfileOpen(true), 0);
     return () => window.clearTimeout(timer);
-  }, [data]);
+  }, [account.migrationRequired, account.phone]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      loadDashboard()
-        .catch((error: unknown) => {
-          toast.error("Não foi possível carregar sua conta", {
-            description:
-              error instanceof Error ? error.message : "Tente novamente.",
-          });
-        })
-        .finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+  const refreshDashboard = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      await loadDashboard();
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Tente novamente.");
+    } finally {
+      setLoading(false);
+    }
   }, [loadDashboard]);
 
-  async function logout() {
-    setLoggingOut(true);
-    try {
-      const response = await fetch("/api/guest/auth/session", {
-        method: "DELETE",
-      });
-      if (!response.ok) throw new Error("Não foi possível encerrar a sessão.");
-      router.replace("/guest/login");
-    } catch (error) {
-      toast.error("Não foi possível sair", {
-        description:
-          error instanceof Error ? error.message : "Tente novamente.",
-      });
-    } finally {
-      setLoggingOut(false);
-    }
-  }
+  useEffect(() => {
+    const timer = window.setTimeout(() => void refreshDashboard(), 0);
+    return () => window.clearTimeout(timer);
+  }, [refreshDashboard]);
 
   async function cancelParticipationRequest(request: ParticipationRequest) {
     setCancellingRequestId(request._id);
@@ -176,19 +156,26 @@ export function GuestDashboardClient() {
 
   if (loading) {
     return (
-      <main className="app-scope flex min-h-screen flex-col bg-app-canvas text-app-ink">
-        <GuestDashboardNavigation />
-        <div className="flex flex-1 items-center justify-center px-4">
-          <p className="text-sm text-muted-foreground" role="status">
-            Carregando seu dashboard...
-          </p>
-        </div>
-        <GuestDashboardFooter />
+      <main className="flex min-h-[50vh] items-center justify-center px-4">
+        <p className="text-sm text-muted-foreground" role="status">
+          Carregando seu dashboard...
+        </p>
       </main>
     );
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <main className="mx-auto max-w-lg px-4 py-12 text-center">
+        <p role="status">{loadError ?? "Verificando sua sessão…"}</p>
+        {loadError && (
+          <button className="mt-4 rounded-xl border px-4 py-2" onClick={() => void refreshDashboard()} type="button">
+            Tentar novamente
+          </button>
+        )}
+      </main>
+    );
+  }
 
   const googleError = searchParams.get("googleError");
   const googleErrorMessage =
@@ -199,9 +186,9 @@ export function GuestDashboardClient() {
         : googleError === "session"
           ? "Sua sessão expirou. Abra novamente seu convite para vincular o Google."
           : googleError === "exchange"
-            ? "O Google recusou a autenticação. Confira o Client ID, o Client Secret, a PUBLIC_APP_URL e a URI de redirecionamento cadastrada no Google Cloud."
+            ? "O Google recusou a autenticação. Tente novamente ou entre com um código de e-mail."
             : googleError === "configuration"
-              ? "A configuração do Google está incompleta no servidor. Verifique a PUBLIC_APP_URL e as credenciais OAuth."
+              ? "O acesso com Google está indisponível. Tente novamente ou entre com um código de e-mail."
               : googleError === "identity"
                 ? "O Google não confirmou sua identidade. Tente novamente ou confira a configuração do OAuth."
                 : googleError === "cancelled"
@@ -215,8 +202,7 @@ export function GuestDashboardClient() {
                         : "";
 
   return (
-    <main className="app-scope flex min-h-screen flex-col bg-app-canvas text-app-ink">
-      <GuestDashboardNavigation />
+    <main>
 
       <div className="mx-auto w-full max-w-5xl flex-1 px-4 pb-14 pt-7 sm:px-6 sm:pt-10">
         <section className="rounded-3xl border border-border/70 bg-card/80 p-5 shadow-sm shadow-primary/[0.03] sm:p-8">
@@ -224,18 +210,18 @@ export function GuestDashboardClient() {
             ÁREA DO CONVIDADO
           </span>
           <div className="mt-2 flex items-center gap-4">
-            {data.account.googlePicture ? (
+            {account.googlePicture ? (
               <span
-                aria-label={`Foto do perfil de ${data.account.name || "convidado"}`}
+                aria-label={`Foto do perfil de ${account.name || "convidado"}`}
                 className="size-14 shrink-0 rounded-full border-2 border-background bg-cover bg-center shadow-md"
                 role="img"
                 style={{
-                  backgroundImage: `url(${JSON.stringify(data.account.googlePicture)})`,
+                  backgroundImage: `url(${JSON.stringify(account.googlePicture)})`,
                 }}
               />
             ) : null}
             <h1 className="truncate font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-              Olá{data.account.name ? `, ${data.account.name}` : ""}!
+              Olá{account.name ? `, ${account.name}` : ""}!
             </h1>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -252,7 +238,7 @@ export function GuestDashboardClient() {
           </p>
         )}
 
-        {!data.account.phone && (
+        {!account.phone && (
           <section
             aria-labelledby="contact-phone-heading"
             className="mt-6 flex flex-col gap-4 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
@@ -271,7 +257,7 @@ export function GuestDashboardClient() {
             </div>
             <button
               className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-              onClick={() => setSettingsOpen(true)}
+              onClick={openSettings}
               type="button"
             >
               Adicionar telefone
@@ -280,8 +266,7 @@ export function GuestDashboardClient() {
         )}
 
         {data.googleOAuthEnabled &&
-          !data.account.googleLinked &&
-          data.account.migrationRequired && (
+          !account.googleLinked && (
             <section
               aria-labelledby="google-link-heading"
               className="mt-6 flex flex-col gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
@@ -418,17 +403,16 @@ export function GuestDashboardClient() {
                   className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
                   key={request._id}
                 >
-                  <Link
-                    className="flex min-w-0 flex-col gap-1 transition hover:text-primary"
-                    href={`/evento/${request.eventId}`}
-                  >
-                    <span className="font-semibold">
-                      {request.event.eventName}
-                    </span>
-                    <span className="text-sm text-muted-foreground">
-                      {requestLabels[request.status]}
-                    </span>
-                  </Link>
+                  <div className="flex min-w-0 flex-col gap-1">
+                    {request.event.published ? (
+                      <Link className="font-semibold hover:text-primary" href={`/evento/${request.eventId}`}>
+                        {request.event.eventName}
+                      </Link>
+                    ) : (
+                      <span className="font-semibold">{request.event.eventName}</span>
+                    )}
+                    <span className="text-sm text-muted-foreground">{requestLabels[request.status]}</span>
+                  </div>
                   {request.status === "pending" && (
                     <button
                       className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-destructive/20 px-3 text-sm font-semibold text-destructive transition hover:bg-destructive/5 disabled:cursor-not-allowed disabled:opacity-60"
@@ -448,43 +432,12 @@ export function GuestDashboardClient() {
           )}
         </section>
       </div>
-      <GuestMigrationModal
-        open={data.account.migrationRequired === true}
-        onDone={() => void loadDashboard()}
-      />
       <GuestProfileModal
-        account={data.account}
+        account={account}
         onOpenChange={setProfileOpen}
-        onSaved={(account) =>
-          setData((current) =>
-            current
-              ? {
-                  ...current,
-                  account: {
-                    ...current.account,
-                    name: account.name,
-                    phone: account.phone,
-                  },
-                }
-              : current,
-          )
-        }
+        onSaved={(profile) => setAccount({ ...account, ...profile })}
         open={profileOpen}
       />
-      <GuestAccountSettingsDialog
-        account={data.account}
-        key={`${data.account.phone}:${data.account.name}`}
-        onDeleted={() => {
-          setData(null);
-          router.replace("/guest/login");
-        }}
-        onOpenChange={setSettingsOpen}
-        onSaved={(account) =>
-          setData((current) => (current ? { ...current, account } : current))
-        }
-        open={settingsOpen}
-      />
-      <GuestDashboardFooter />
     </main>
   );
 }

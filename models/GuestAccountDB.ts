@@ -27,6 +27,7 @@ const GuestAccountSchema = new mongoose.Schema(
       unique: true,
       select: false,
     },
+    pendingEmail: { type: String, trim: true, lowercase: true },
     emailVerified: {
       type: Boolean,
       default: false,

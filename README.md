@@ -46,20 +46,13 @@ Também é possível configurar `GOOGLE_OAUTH_CLIENT_ID`,
 redirecionamento autorizada no Google Cloud Console, substituindo pelo domínio
 salvo no painel ou definido em `PUBLIC_APP_URL`.
 
-O convidado pode criar e acessar a conta usando o telefone ou o Google,
-independentemente de o outro método estar ativado. O telefone é opcional para
-contas criadas com Google e pode ser adicionado no dashboard. Contas criadas
-com telefone podem vincular o Google opcionalmente no dashboard, preservando
-seus eventos, respostas e pedidos. Uma conta Google existente que já tenha
-telefone pode ser acessada pelos dois métodos.
-Nenhum serviço de SMS ou e-mail transacional é utilizado. As solicitações do
-catálogo são notificadas dentro do dashboard administrativo.
+Convidados entram com um código por e-mail ou com o Google, quando disponível.
+O telefone é opcional e serve como contato. As solicitações do catálogo aparecem
+no painel administrativo.
 
-O link de convite compartilhado pelo dashboard contém uma assinatura que
-autoriza a resposta direta sem aprovação do catálogo. Links antigos sem essa
-assinatura precisam ser compartilhados novamente. O link permite a resposta
-inicial usando o telefone informado e emite uma sessão de 8 horas; portanto,
-quem tiver acesso ao link pode iniciar essa sessão para o telefone submetido.
+O link de convite permite consultar o evento e responder sem aprovação do
+catálogo. Use o link completo enviado pelo organizador e confirme seu e-mail
+quando solicitado.
 
 Eventos do catálogo público têm uma página detalhada. A solicitação para
 participar exige conta autenticada, aparece no sino do dashboard administrativo
@@ -242,14 +235,10 @@ telefone deixou de ser credencial e passou a ser apenas contato (WhatsApp).
 
 #### Migração das contas antigas por telefone
 
-O acesso por telefone foi descontinuado, mas continua disponível **apenas para
-iniciar a migração**. Ao entrar com telefone, a conta legada é identificada e um
-modal obrigatório bloqueia o dashboard até que o convidado associe um e-mail
-verificado (por OTP) ou vincule o Google. Nada é apagado: o ID da conta, os
-eventos, as respostas, os acompanhantes e o telefone de contato são preservados;
-a migração é idempotente e as respostas antigas são reconectadas à conta pelo
-`accountId`. O simples conhecimento do número não libera dados da conta — a
-migração exige e-mail/Google como comprovação.
+Se você já tinha um e-mail verificado ou o Google vinculado, entre com essa
+credencial para acessar seus eventos. Se a conta antiga só tinha telefone ou
+algum evento deixou de aparecer, peça ajuda ao organizador. Os registros antigos
+são preservados para conferência.
 
 #### Convites por e-mail
 

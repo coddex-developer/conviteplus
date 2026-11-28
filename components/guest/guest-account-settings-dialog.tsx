@@ -105,6 +105,7 @@ export function GuestAccountSettingsDialog({
       const emailResult = (await emailResponse.json()) as {
         account?: GuestAccount;
         message?: string;
+        verificationMessage?: string;
       };
       if (!emailResponse.ok || !emailResult.account) {
         throw new Error(
@@ -118,7 +119,13 @@ export function GuestAccountSettingsDialog({
         phone: accountResult.account.phone,
       };
 
-      toast.success("Configurações atualizadas");
+      if (emailResult.verificationMessage) {
+        toast.warning("Configurações salvas. Reenvie o código de verificação.", {
+          description: emailResult.verificationMessage,
+        });
+      } else {
+        toast.success("Configurações atualizadas");
+      }
       onSaved(merged);
       onOpenChange(false);
     } catch (error) {

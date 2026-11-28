@@ -58,19 +58,29 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         );
       }
 
-      const existing = await RSVPDB.findOne({
-        eventId: application.eventId,
-        phone: application.phone,
-      });
-      if (!existing) {
-        await RSVPDB.create({
-          eventId: application.eventId,
-          phone: application.phone,
-          name: application.guestName,
-          status: "pending",
-          companionCount: 0,
-        });
+      if (!application.accountId && !application.phone) {
+        return NextResponse.json(
+          { message: "O pedido não tem um convidado vinculado." },
+          { status: 409 },
+        );
       }
+      await RSVPDB.updateOne(
+        {
+          eventId: application.eventId,
+          ...(application.accountId
+            ? { accountId: application.accountId }
+            : { accountId: null, phone: application.phone }),
+        },
+        {
+          $setOnInsert: {
+            name: application.guestName,
+            ...(application.accountId ? { phone: application.phone } : {}),
+            status: "pending",
+            companionCount: 0,
+          },
+        },
+        { upsert: true, runValidators: true },
+      );
     }
 
     application.status = result.data.decision;

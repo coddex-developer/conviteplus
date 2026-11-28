@@ -46,18 +46,18 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   }
 
   try {
+    if (!isValidInvitationToken(eventId, result.data.invitationToken)) {
+      return NextResponse.json(
+        { message: "Use o link de convite enviado pelo organizador" },
+        { status: 403 },
+      );
+    }
     await dbConnect();
     const event = await EventDB.findById(eventId).select("rsvpDeadline");
     if (!event) {
       return NextResponse.json(
         { message: "Evento não encontrado" },
         { status: 404 },
-      );
-    }
-    if (!isValidInvitationToken(eventId, result.data.invitationToken)) {
-      return NextResponse.json(
-        { message: "Use o link de convite enviado pelo organizador" },
-        { status: 403 },
       );
     }
     if (event.rsvpDeadline && event.rsvpDeadline.getTime() <= Date.now()) {
@@ -67,7 +67,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const outcome = await requestRsvpOtp(result.data.email);
+    const outcome = await requestRsvpOtp(result.data.email, eventId);
     if (!outcome.ok) {
       return NextResponse.json(
         {

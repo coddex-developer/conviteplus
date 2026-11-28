@@ -1,4 +1,4 @@
-import { hasValidGuestSession } from "@/lib/guest-auth";
+import { hasActiveGuestAccount } from "@/lib/guest-account";
 import { firstSearchParam, safeGuestReturnTo } from "@/lib/guest-login";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -28,7 +28,7 @@ async function GuestLoginGate({ searchParams }: GuestLoginPageProps) {
 
   // Se o convidado já tem uma sessão válida, não o deixe preso na tela de
   // login: manda direto para o destino (dashboard ou o "next" informado).
-  if (await hasValidGuestSession()) {
+  if (await hasActiveGuestAccount()) {
     redirect(returnTo);
   }
 

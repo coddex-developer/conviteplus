@@ -3,9 +3,9 @@ import {
   getGuestSessionIdentity,
   setGuestSessionCookie,
 } from "@/lib/guest-auth";
+import { safeGuestReturnTo } from "@/lib/guest-login";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
 import dbConnect from "@/lib/mongodb";
-import { backfillGuestAccountRecords } from "@/lib/guest-account";
 import { sendGuestWelcomeEmail } from "@/lib/guest-email";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import { timingSafeEqual } from "node:crypto";
@@ -48,19 +48,6 @@ function stateMatches(expected: string | undefined, actual: string | null) {
     expectedBuffer.length === actualBuffer.length &&
     timingSafeEqual(expectedBuffer, actualBuffer)
   );
-}
-
-function safeNextPath(value: string | undefined) {
-  if (!value || value.length > 2048) return "/guest/dashboard";
-  try {
-    const target = new URL(value, "https://conviteplus.invalid");
-    if (target.origin !== "https://conviteplus.invalid") {
-      return "/guest/dashboard";
-    }
-    return `${target.pathname}${target.search}${target.hash}`;
-  } catch {
-    return "/guest/dashboard";
-  }
 }
 
 function redirectTo(request: NextRequest, path: string, clearCookies = false) {
@@ -185,11 +172,7 @@ export async function GET(request: NextRequest) {
     if (mode === "link") {
       const sessionIdentity = getGuestSessionIdentity(request);
       if (!sessionIdentity) return fail(request, "session", mode);
-      account = sessionIdentity.accountId
-        ? await GuestAccountDB.findById(sessionIdentity.accountId).select("+googleSub")
-        : sessionIdentity.phone
-          ? await GuestAccountDB.findOne({ phone: sessionIdentity.phone }).select("+googleSub")
-          : null;
+      account = await GuestAccountDB.findById(sessionIdentity.accountId).select("+googleSub");
       if (!account) return fail(request, "account", mode);
       if (
         existingGoogleAccount &&
@@ -208,13 +191,13 @@ export async function GET(request: NextRequest) {
       account.googleSub = identity.sub;
       account.email = email.data;
       account.emailVerified = true;
+      account.pendingEmail = undefined;
       if (!account.migratedAt) account.migratedAt = new Date();
       if ((!account.name || account.name === "Convidado") && identity.name) {
         account.name = identity.name.trim().slice(0, 100);
       }
       if (profilePicture) account.googlePicture = profilePicture;
       await account.save();
-      await backfillGuestAccountRecords(String(account._id), account.phone);
     } else if (!account) {
       const emailAccount = await GuestAccountDB.findOne({
         email: email.data,
@@ -258,7 +241,6 @@ export async function GET(request: NextRequest) {
       }
       await account.save();
     }
-    await backfillGuestAccountRecords(String(account._id), account.phone);
     if (accountCreated && account.email) {
       await sendGuestWelcomeEmail({
         email: account.email,
@@ -268,11 +250,11 @@ export async function GET(request: NextRequest) {
     const destination =
       mode === "link"
         ? "/guest/dashboard?google=linked"
-        : safeNextPath(request.cookies.get(NEXT_COOKIE)?.value);
+        : safeGuestReturnTo(request.cookies.get(NEXT_COOKIE)?.value);
     const response = redirectTo(request, destination, true);
     setGuestSessionCookie(
       response,
-      createGuestSessionToken(String(account._id), account.phone),
+      createGuestSessionToken(String(account._id)),
     );
     return response;
   } catch (error) {

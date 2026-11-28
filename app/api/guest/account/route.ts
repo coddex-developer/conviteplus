@@ -65,10 +65,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     await dbConnect();
-    const accountQuery = identity.accountId
-      ? GuestAccountDB.findById(identity.accountId)
-      : GuestAccountDB.findOne({ phone: identity.phone });
-    const currentAccount = await accountQuery.select("name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub");
+    const currentAccount = await GuestAccountDB.findById(identity.accountId).select("name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub");
     if (!currentAccount) {
       return NextResponse.json(
         { message: "Conta de convidado não encontrada" },
@@ -104,7 +101,7 @@ export async function PATCH(request: NextRequest) {
       const response = NextResponse.json({ account });
       setGuestSessionCookie(
         response,
-        createGuestSessionToken(String(currentAccount._id), currentAccount.phone),
+        createGuestSessionToken(String(currentAccount._id)),
       );
       return response;
     }
@@ -133,19 +130,17 @@ export async function PATCH(request: NextRequest) {
 
     try {
       await session.withTransaction(async () => {
-        const account = await (identity.accountId
-          ? GuestAccountDB.findById(identity.accountId)
-          : GuestAccountDB.findOne({ phone: currentPhone }))
+        const account = await GuestAccountDB.findById(identity.accountId)
           .select("email +googleSub")
           .session(session);
         if (!account) throw new AccountNotFoundError();
 
-        const existingResponses = await RSVPDB.find({ phone: currentPhone })
+        const existingResponses = await RSVPDB.find({ accountId: identity.accountId })
           .select("eventId name phone companionCount")
           .session(session)
           .lean();
         const existingRequests = await ParticipationRequestDB.find({
-          phone: currentPhone,
+          accountId: identity.accountId,
         })
           .select("eventId guestName phone")
           .session(session)
@@ -167,12 +162,12 @@ export async function PATCH(request: NextRequest) {
         }
 
         await RSVPDB.updateMany(
-          { phone: currentPhone },
+          { accountId: identity.accountId },
           { $set: { phone: nextPhone, name: result.data.name } },
           { session },
         );
         await ParticipationRequestDB.updateMany(
-          { phone: currentPhone },
+          { accountId: identity.accountId },
           {
             $set: {
               phone: nextPhone,
@@ -265,7 +260,7 @@ export async function PATCH(request: NextRequest) {
     const response = NextResponse.json({ account: updatedAccount });
     setGuestSessionCookie(
       response,
-      createGuestSessionToken(updatedAccount.accountId, updatedAccount.phone),
+      createGuestSessionToken(updatedAccount.accountId),
     );
     return response;
   } catch (error) {
@@ -325,10 +320,7 @@ export async function DELETE(request: NextRequest) {
     let deletedName = "";
     try {
       await session.withTransaction(async () => {
-        const accountFilter = identity.accountId
-          ? { _id: identity.accountId }
-          : { phone: normalizePhone(identity.phone ?? "") };
-        const account = await GuestAccountDB.findOne(accountFilter)
+        const account = await GuestAccountDB.findById(identity.accountId)
           .select("phone name email emailVerified")
           .session(session);
         if (!account) throw new AccountNotFoundError();
@@ -337,12 +329,8 @@ export async function DELETE(request: NextRequest) {
         deletedEmail =
           account.email && account.emailVerified === true ? account.email : null;
 
-        if (account.phone) {
-          const phone = normalizePhone(account.phone);
-          await RSVPDB.deleteMany({ phone }, { session });
-          await ParticipationRequestDB.deleteMany({ phone }, { session });
-          await RSVPChangeNotificationDB.deleteMany({ phone }, { session });
-        }
+        await RSVPDB.deleteMany({ accountId: account._id }, { session });
+        await ParticipationRequestDB.deleteMany({ accountId: account._id }, { session });
         await GuestAccountDB.deleteOne({ _id: account._id }, { session });
       });
     } finally {

@@ -1,4 +1,5 @@
 import { getGuestSessionIdentity } from "@/lib/guest-auth";
+import { safeGuestReturnTo } from "@/lib/guest-login";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
 import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -8,19 +9,6 @@ const MODE_COOKIE = "conviteplus_google_oauth_mode";
 const NEXT_COOKIE = "conviteplus_google_oauth_next";
 const VERIFIER_COOKIE = "conviteplus_google_oauth_verifier";
 const STATE_MAX_AGE = 10 * 60;
-
-function safeNextPath(value: string | null) {
-  if (!value || value.length > 2048) return "/guest/dashboard";
-  try {
-    const target = new URL(value, "https://conviteplus.invalid");
-    if (target.origin !== "https://conviteplus.invalid") {
-      return "/guest/dashboard";
-    }
-    return `${target.pathname}${target.search}${target.hash}`;
-  } catch {
-    return "/guest/dashboard";
-  }
-}
 
 function setFlowCookie(
   response: NextResponse,
@@ -38,7 +26,7 @@ function setFlowCookie(
 
 export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get("mode") === "link" ? "link" : "login";
-  const nextPath = safeNextPath(request.nextUrl.searchParams.get("next"));
+  const nextPath = safeGuestReturnTo(request.nextUrl.searchParams.get("next") ?? undefined);
 
   if (mode === "link" && !getGuestSessionIdentity(request)) {
     return NextResponse.redirect(new URL("/guest/login", request.url));

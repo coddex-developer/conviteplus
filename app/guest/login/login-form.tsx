@@ -3,26 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
-import { ArrowLeft, Mail, Smartphone } from "lucide-react";
+import { ArrowLeft, Mail } from "lucide-react";
 import { toast } from "sonner";
-import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/field";
 import { GuestAuthShell } from "@/components/guest/guest-auth-shell";
 import { readGuestLoginDraft, writeGuestLoginDraft } from "@/lib/guest-login";
 
 const CODE_TTL_SECONDS = 600;
 const RESEND_COOLDOWN_SECONDS = 60;
-
-const phoneInputClass =
-  "h-11 w-full rounded-app-md border border-app-line-strong bg-app-surface px-3 text-sm text-app-ink outline-none transition focus:border-app-brand focus:ring-2 focus:ring-app-brand/25";
 
 export function GuestLoginForm({
   googleError,
@@ -36,9 +25,6 @@ export function GuestLoginForm({
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState(false);
-  const [phoneModalOpen, setPhoneModalOpen] = useState(false);
-  const [phone, setPhone] = useState("");
-  const [phoneSubmitting, setPhoneSubmitting] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -133,29 +119,6 @@ export function GuestLoginForm({
     }
   }
 
-  async function submitPhone(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPhoneSubmitting(true);
-    try {
-      const response = await fetch("/api/guest/auth/phone", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
-      });
-      const result = (await response.json()) as { message?: string };
-      if (!response.ok) {
-        throw new Error(result.message ?? "Não foi possível acessar a conta.");
-      }
-      window.location.replace("/guest/dashboard");
-      return;
-    } catch (error) {
-      toast.error("Não foi possível acessar", {
-        description: error instanceof Error ? error.message : "Tente novamente.",
-      });
-      setPhoneSubmitting(false);
-    }
-  }
-
   return (
     <GuestAuthShell>
       <div className="text-center">
@@ -242,49 +205,10 @@ export function GuestLoginForm({
         </>
       ) : null}
 
-      <div className="mt-6 border-t border-app-line pt-4">
-        <button
-          className="mx-auto flex items-center justify-center gap-1.5 text-center text-xs font-medium text-app-ink-muted transition hover:text-app-brand"
-          onClick={() => setPhoneModalOpen(true)}
-          type="button"
-        >
-          <Smartphone className="size-3.5" />
-          Ainda uso o acesso por telefone
-        </button>
-      </div>
-
-      <Dialog open={phoneModalOpen} onOpenChange={setPhoneModalOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Acesso por telefone</DialogTitle>
-            <DialogDescription>
-              O acesso por telefone foi descontinuado. Você poderá usá-lo apenas
-              para iniciar a migração da sua conta para o e-mail.
-            </DialogDescription>
-          </DialogHeader>
-          <form className="space-y-4" onSubmit={submitPhone}>
-            <Field htmlFor="guest-phone" label="Telefone com DDD" required>
-              <BrazilianPhoneInput
-                autoComplete="tel"
-                className={phoneInputClass}
-                id="guest-phone"
-                onChange={setPhone}
-                placeholder="(11) 99999-9999"
-                required
-                value={phone}
-              />
-            </Field>
-            <Button
-              className="h-11 w-full"
-              disabled={phoneSubmitting}
-              size="lg"
-              type="submit"
-            >
-              {phoneSubmitting ? "Verificando..." : "Continuar com telefone"}
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <p className="mt-6 border-t border-app-line pt-4 text-center text-xs leading-5 text-app-ink-muted">
+        Se sua conta antiga só tinha telefone, peça ajuda ao organizador do
+        evento para recuperar o acesso aos seus convites.
+      </p>
 
       <Link
         className="mt-6 flex items-center justify-center gap-2 text-sm font-medium text-app-ink-muted transition hover:text-app-ink"

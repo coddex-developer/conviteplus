@@ -72,7 +72,11 @@ function ConfirmCodeContent() {
     let active = true;
     async function loadEvent() {
       try {
-        const response = await fetch(`/api/event/${id}`, { cache: "no-store" });
+        if (!token) return;
+        const response = await fetch(`/api/rsvp/${id}/invitation`, {
+          cache: "no-store",
+          headers: { "X-Invitation-Token": token },
+        });
         if (!response.ok) return;
         const data = (await response.json()) as { eventName?: string };
         if (active && data.eventName) setEventName(data.eventName);
@@ -84,7 +88,7 @@ function ConfirmCodeContent() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, token]);
 
   async function resendCode() {
     if (!draft || resending || resendAt > Date.now()) return;

@@ -23,6 +23,7 @@ const GuestOtpSchema = new mongoose.Schema(
       required: true,
       default: "login",
     },
+    eventId: { type: String },
     codeHash: { type: String, required: true, select: false },
     expiresAt: { type: Date, required: true },
     resendAt: { type: Date, default: null },
