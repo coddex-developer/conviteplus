@@ -1,0 +1,62 @@
+import { z } from "zod";
+import { isGoogleMapsUrl } from "@/lib/google-maps";
+
+export const EventSchema = z.object({
+  image: z.string().trim().min(1),
+  eventName: z.string().trim().min(1),
+  dateOfEvent: z.string().trim().min(1),
+  timeOfEvent: z.string().trim().min(1),
+  addressOfEvent: z.string().trim().min(1),
+  city: z.string().trim().min(1),
+  state: z.string().trim().min(1),
+  locationUrl: z
+    .string()
+    .trim()
+    .max(2048)
+    .refine((value) => value === "" || isGoogleMapsUrl(value), {
+      message: "Informe uma URL válida do Google Maps",
+    })
+    .optional()
+    .default(""),
+  companionPolicy: z.enum(["family", "anyone", "custom", "none"]).default("anyone"),
+  companionNotice: z.string().trim().max(2000).optional().default(""),
+  allowCompanions: z.boolean().default(false),
+  maxCompanionsPerGuest: z.number().int().min(0).max(100).nullable().default(null),
+  allowRsvpChanges: z.boolean().default(true),
+  allowOpenList: z.boolean().default(true),
+  published: z.boolean().default(true),
+  rsvpDeadline: z.iso.datetime().nullable().optional(),
+});
+
+export const EventUpdateSchema = EventSchema.partial().strict().refine(
+  (values) => Object.keys(values).length > 0,
+  { message: "Informe ao menos um campo para atualizar" },
+);
+
+export function parseEventUpdate(body: unknown) {
+  const parsed = EventUpdateSchema.safeParse(body);
+  if (!parsed.success) return parsed;
+
+  // Zod can include a field's default when an optional key was omitted.
+  const data = { ...parsed.data };
+  for (const key of Object.keys(data) as Array<keyof typeof data>) {
+    if (!Object.hasOwn(body as object, key)) delete data[key];
+  }
+  if (Object.keys(data).length === 0) {
+    return {
+      success: false as const,
+      error: new z.ZodError([{ code: "custom", path: [], message: "Informe ao menos um campo para atualizar" }]),
+    };
+  }
+  return { success: true as const, data };
+}
+
+export function validOrganizerImage(value: string) {
+  if (value === "/images/logo.png") return true;
+  try {
+    const image = new URL(value);
+    return image.protocol === "https:" && !image.username && !image.password;
+  } catch {
+    return false;
+  }
+}

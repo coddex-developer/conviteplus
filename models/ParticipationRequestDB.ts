@@ -27,16 +27,16 @@ const ParticipationRequestSchema = new mongoose.Schema(
     adminDismissedAt: { type: Date, default: null },
     guestDismissedAt: { type: Date, default: null },
   },
-  { timestamps: true },
+  { timestamps: true, autoIndex: false },
 );
 
 ParticipationRequestSchema.index(
   { eventId: 1, phone: 1 },
-  { unique: true, sparse: true },
+  { name: "event_phone_present", unique: true, partialFilterExpression: { phone: { $type: "string" } } },
 );
 ParticipationRequestSchema.index(
   { eventId: 1, accountId: 1 },
-  { unique: true, sparse: true },
+  { name: "event_account_present", unique: true, partialFilterExpression: { accountId: { $type: "objectId" } } },
 );
 
 const cachedModel = mongoose.models.ParticipationRequestDB;

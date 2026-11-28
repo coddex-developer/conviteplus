@@ -1,5 +1,6 @@
 import dbConnect from "@/lib/mongodb";
-import { isValidInvitationToken } from "@/lib/invitation-token";
+import { resolveInvitation } from "@/lib/individual-invitations";
+import { invitationDesignForClient } from "@/lib/invitation-design";
 import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -9,21 +10,22 @@ export async function GET(
 ) {
   const { eventId } = await params;
   const headers = { "Cache-Control": "private, no-store" };
-  if (!isValidInvitationToken(eventId, request.headers.get("X-Invitation-Token"))) {
-    return NextResponse.json({ message: "Link de convite inválido" }, { status: 404, headers });
-  }
-
   try {
+    if (!(await resolveInvitation(eventId, request.headers.get("X-Invitation-Token")))) {
+      return NextResponse.json({ message: "Link de convite inválido" }, { status: 404, headers });
+    }
     await dbConnect();
-    const event = await EventDB.findById(eventId)
-      .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline")
+    const event = await EventDB.findOne({ _id: eventId, archivedAt: null })
+      .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline invitationPublished allowRsvpChanges")
       .lean();
     if (!event) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404, headers });
     }
 
+    const { invitationPublished, ...publicEvent } = event;
     return NextResponse.json({
-      ...event,
+      ...publicEvent,
+      invitationDesign: invitationDesignForClient(invitationPublished),
       _id: String(event._id),
       locationUrl: event.locationUrl ?? "",
       companionNotice: event.companionNotice ?? "",

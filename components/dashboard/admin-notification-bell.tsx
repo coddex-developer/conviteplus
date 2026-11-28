@@ -102,7 +102,7 @@ export function AdminNotificationBell() {
       | NotificationsResponse
       | { message?: string };
     if (response.status === 401) {
-      router.replace("/login");
+      router.replace("/admin/entrar");
       return;
     }
     if (
@@ -295,7 +295,7 @@ export function AdminNotificationBell() {
           <div className="flex flex-wrap justify-between gap-2">
             <Link
               className="inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-semibold text-primary transition hover:bg-primary/5"
-              href="/dashboard/notifications"
+              href="/admin/notificacoes"
               onClick={() => setOpen(false)}
             >
               Ver histórico completo
@@ -332,7 +332,7 @@ export function AdminNotificationBell() {
                       <div className="min-w-0">
                         <Link
                           className="font-semibold hover:text-primary hover:underline"
-                          href={`/dashboard/notifications/request/${notification._id}`}
+                          href={`/admin/notificacoes/request/${notification._id}`}
                           onClick={() => setOpen(false)}
                         >
                           {notification.guestName}
@@ -408,7 +408,7 @@ export function AdminNotificationBell() {
                       <div>
                         <Link
                           className="font-semibold hover:text-primary hover:underline"
-                          href={`/dashboard/notifications/change/${change._id}`}
+                          href={`/admin/notificacoes/change/${change._id}`}
                           onClick={() => setOpen(false)}
                         >
                           {change.guestName}

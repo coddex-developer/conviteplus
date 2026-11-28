@@ -2,6 +2,12 @@ import mongoose from "mongoose";
 
 const EventDBModelSchema = new mongoose.Schema(
   {
+    organizationId: { type: mongoose.Schema.Types.ObjectId, ref: "OrganizationDB", default: null },
+    archivedAt: { type: Date, default: null },
+    slug: { type: String },
+    invitationVersion: { type: Number, default: 0 },
+    invitationDraft: { type: mongoose.Schema.Types.Mixed },
+    invitationPublished: { type: mongoose.Schema.Types.Mixed },
     image: {
       type: String,
       required: true,
@@ -144,6 +150,9 @@ const EventDBModelSchema = new mongoose.Schema(
   },
 );
 
+EventDBModelSchema.index({ organizationId: 1, _id: -1 });
+EventDBModelSchema.index({ slug: 1 }, { unique: true, sparse: true });
+
 const cachedModel = mongoose.models.EventDB;
 const cachedPolicyPath = cachedModel?.schema.path("companionPolicy");
 const cachedPolicyEnumValues =
@@ -152,7 +161,11 @@ const cachedPolicyEnumValues =
     : undefined;
 if (
   cachedModel &&
-  (!cachedModel.schema.path("locationUrl") ||
+  (!cachedModel.schema.path("organizationId") ||
+    !cachedModel.schema.path("archivedAt") ||
+    !cachedModel.schema.path("slug") ||
+    !cachedModel.schema.path("invitationVersion") ||
+    !cachedModel.schema.path("locationUrl") ||
     !cachedPolicyPath ||
     !Array.isArray(cachedPolicyEnumValues) ||
     !cachedPolicyEnumValues.includes("none") ||

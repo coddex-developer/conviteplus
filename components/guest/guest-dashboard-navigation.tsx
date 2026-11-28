@@ -3,8 +3,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
+  Bell,
   CalendarDays,
   ChevronRight,
   LogOut,
@@ -16,11 +17,10 @@ import {
 import { toast } from "sonner";
 import { GuestNotificationBell } from "@/components/guest/guest-notification-bell";
 import Image from "next/image";
-import { useGuestSettings } from "./contexts/GuestSettingsContext";
 
 export function GuestDashboardNavigation() {
   const router = useRouter();
-  const { openSettings } = useGuestSettings();
+  const pathname = usePathname();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -43,7 +43,7 @@ export function GuestDashboardNavigation() {
         );
       }
 
-      router.replace("/guest/login");
+      router.replace("/convidado/entrar");
     } catch (error) {
       toast.error("Não foi possível sair", {
         description:
@@ -64,7 +64,7 @@ export function GuestDashboardNavigation() {
         <Link
           aria-label="ConvitePlus, área do convidado"
           className="flex min-w-0 items-center gap-3"
-          href="/guest/dashboard"
+          href="/convidado"
           onClick={closeMenu}
         >
           <Image
@@ -77,7 +77,7 @@ export function GuestDashboardNavigation() {
         </Link>
 
         <div className="flex shrink-0 items-center gap-2">
-          <GuestNotificationBell />
+          {pathname !== "/convidado/notificacoes" && <GuestNotificationBell />}
 
           <button
             aria-expanded={menuOpen}
@@ -103,21 +103,25 @@ export function GuestDashboardNavigation() {
           <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-5">
             <Link
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              href="/guest/dashboard#my-events"
+              href="/convidado/convites"
               onClick={closeMenu}
             >
               <CalendarDays className="size-[18px]" />
               Meus eventos
             </Link>
 
-            <button
+            <Link
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              onClick={openSettings}
-              type="button"
+              href="/convidado/conta" onClick={closeMenu}
             >
               <Settings2 className="size-[18px]" />
-              Configurações
-            </button>
+              Minha conta
+            </Link>
+            <Link className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted"
+              href="/convidado/notificacoes" onClick={closeMenu}>
+              <Bell className="size-[18px]" />
+              Notificações
+            </Link>
 
             <Link
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"

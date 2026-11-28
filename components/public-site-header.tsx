@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import {
   ChevronDown,
   LayoutDashboard,
-  LogIn,
   LogOut,
   User2,
   UserRound,
@@ -145,6 +144,9 @@ export function PublicSiteHeader({
         ) : null}
 
         <div className="relative flex shrink-0 items-center gap-2">
+          <Link href="/entrar" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "min-h-10")}>
+            Organizador
+          </Link>
           {sessionState === "checking" ? (
             <span
               aria-hidden="true"
@@ -190,7 +192,7 @@ export function PublicSiteHeader({
                 >
                   <Link
                     className="flex min-h-10 items-center gap-3 rounded-app-md px-3 text-sm font-medium text-app-ink transition hover:bg-app-surface-muted"
-                    href="/guest/dashboard"
+                    href="/convidado"
                     onClick={() => setMenuOpen(false)}
                     role="menuitem"
                   >
@@ -214,9 +216,9 @@ export function PublicSiteHeader({
             <>
               <Link
                 className={cn(buttonVariants({ size: "sm" }), "h-9 px-3.5")}
-                href="/guest/dashboard"
+                href="/convidado/entrar"
               >
-               <User2 /> Entrar
+               <User2 /> Convidado
               </Link>
             </>
           )}

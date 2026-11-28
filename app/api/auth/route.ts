@@ -1,24 +1,22 @@
 import {
   AdminAuthConfigurationError,
-  adminAuthorizationError,
-  clearAdminSessionCookie,
-  createAdminSessionToken,
-  setAdminSessionCookie,
-  verifyAdminCredentials,
+  authenticateAdmin,
+  getAdminSession,
 } from "@/lib/admin-auth";
+import { recordAudit } from "@/lib/audit";
+import { clearSessionCookie, endSession, issueSession, revokeSubjectSessions } from "@/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
 const LoginSchema = z.object({
-  username: z.string().trim().min(1),
-  password: z.string().min(1),
+  username: z.string().trim().min(1).max(150),
+  password: z.string().min(1).max(512),
 });
 
 export async function GET(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-
-  return NextResponse.json({ authenticated: true });
+  const actor = await getAdminSession(request);
+  if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
+  return NextResponse.json({ authenticated: true, actorId: actor.id });
 }
 
 export async function POST(request: NextRequest) {
@@ -35,7 +33,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    if (!verifyAdminCredentials(result.data.username, result.data.password)) {
+    const actor = await authenticateAdmin(result.data.username, result.data.password);
+    if (!actor) {
       return NextResponse.json(
         { message: "Usuário ou senha inválidos" },
         { status: 401 },
@@ -43,7 +42,8 @@ export async function POST(request: NextRequest) {
     }
 
     const response = NextResponse.json({ authenticated: true });
-    setAdminSessionCookie(response, createAdminSessionToken());
+    await recordAudit({ actorId: actor.id, role: "admin", resourceId: actor.id, action: "session.login" });
+    await issueSession(response, "admin", actor.id);
     return response;
   } catch (error) {
     if (error instanceof AdminAuthConfigurationError) {
@@ -53,12 +53,21 @@ export async function POST(request: NextRequest) {
         { status: 503 },
       );
     }
-    throw error;
+    console.error("Não foi possível iniciar a sessão administrativa", error);
+    return NextResponse.json({ message: "Autenticação indisponível" }, { status: 503 });
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
   const response = NextResponse.json({ authenticated: false });
-  clearAdminSessionCookie(response);
+  if (request.nextUrl.searchParams.get("scope") === "all") {
+    const actor = await getAdminSession(request);
+    if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
+    await revokeSubjectSessions("admin", actor.id);
+    await recordAudit({ actorId: actor.id, role: "admin", resourceId: actor.id, action: "session.revoke_all" });
+    clearSessionCookie(response, "admin");
+  } else {
+    await endSession(request, response, "admin");
+  }
   return response;
 }

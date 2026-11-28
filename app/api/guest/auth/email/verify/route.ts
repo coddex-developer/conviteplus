@@ -1,13 +1,12 @@
 import {
   accountNeedsMigration,
-  createGuestSessionToken,
-  setGuestSessionCookie,
 } from "@/lib/guest-auth";
 import { normalizeOtpEmail, verifyOtp } from "@/lib/guest-otp";
 import { sendGuestWelcomeEmail } from "@/lib/guest-email";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import { NextRequest, NextResponse } from "next/server";
+import { issueSession } from "@/lib/session";
 import * as z from "zod";
 
 const VerifyOtpSchema = z.object({
@@ -86,10 +85,7 @@ export async function POST(request: NextRequest) {
       created,
       account: accountForClient(account),
     });
-    setGuestSessionCookie(
-      response,
-      createGuestSessionToken(String(account._id)),
-    );
+    await issueSession(response, "guest", String(account._id));
     return response;
   } catch (error) {
     if (

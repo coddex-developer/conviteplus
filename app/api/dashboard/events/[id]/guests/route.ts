@@ -15,7 +15,7 @@ const ManualGuestSchema = z.object({
 });
 
 export async function POST(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   const { id } = await params;

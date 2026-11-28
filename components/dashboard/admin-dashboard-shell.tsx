@@ -5,7 +5,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  ArrowUpRight,
+  BookOpen,
+  CalendarDays,
+  CreditCard,
+  LifeBuoy,
+  ClipboardList,
+  UsersRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -25,19 +30,54 @@ export function AdminDashboardShell({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const onDashboard =
-    pathname === "/dashboard" || pathname.startsWith("/dashboard/events");
-  const onSettings = pathname.startsWith("/dashboard/settings");
+  const onDashboard = pathname === "/admin";
+  const onSettings = pathname.startsWith("/admin/configuracoes");
 
   const navItems = [
     {
-      href: "/dashboard",
+      href: "/admin",
       label: "Visão geral",
       icon: LayoutDashboard,
       active: onDashboard,
     },
     {
-      href: "/dashboard/settings",
+      href: "/admin/eventos",
+      label: "Eventos",
+      icon: CalendarDays,
+      active: pathname.startsWith("/admin/eventos"),
+    },
+    {
+      href: "/admin/organizadores",
+      label: "Organizadores",
+      icon: UsersRound,
+      active: pathname.startsWith("/admin/organizadores"),
+    },
+    {
+      href: "/admin/planos",
+      label: "Cobrança",
+      icon: CreditCard,
+      active: ["/admin/planos", "/admin/assinaturas", "/admin/pagamentos"].includes(pathname),
+    },
+    {
+      href: "/admin/documentacao",
+      label: "Central de Ajuda",
+      icon: BookOpen,
+      active: pathname.startsWith("/admin/documentacao"),
+    },
+    {
+      href: "/admin/suporte",
+      label: "Suporte",
+      icon: LifeBuoy,
+      active: pathname.startsWith("/admin/suporte"),
+    },
+    {
+      href: "/admin/logs",
+      label: "Auditoria",
+      icon: ClipboardList,
+      active: pathname.startsWith("/admin/logs"),
+    },
+    {
+      href: "/admin/configuracoes",
       label: "Configurações",
       icon: Settings2,
       active: onSettings,
@@ -49,7 +89,7 @@ export function AdminDashboardShell({
     try {
       const response = await fetch("/api/auth", { method: "DELETE" });
       if (!response.ok) throw new Error("Não foi possível encerrar a sessão.");
-      router.replace("/login");
+      router.replace("/admin/entrar");
     } catch (error) {
       toast.error("Erro ao sair", {
         description:
@@ -74,7 +114,7 @@ export function AdminDashboardShell({
           <Link
             aria-label="ConvitePlus, início do painel administrativo"
             className="flex justify-between w-full min-w-0 items-center gap-2.5"
-            href="/dashboard"
+            href="/admin"
           >
             <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
             <span className="min-w-0">
@@ -121,7 +161,7 @@ export function AdminDashboardShell({
               <Link
                 aria-label="ConvitePlus, início do painel administrativo"
                 className="flex items-center gap-2.5 lg:hidden"
-                href="/dashboard"
+                href="/admin"
                 onClick={() => setMenuOpen(false)}
               >
                 <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>

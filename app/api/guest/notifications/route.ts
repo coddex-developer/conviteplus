@@ -9,14 +9,9 @@ import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
 export async function GET(request: NextRequest) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-
-  const identity = getGuestSessionIdentity(request);
-  const lookup = identity ? { accountId: identity.accountId } : null;
-  if (!lookup) {
-    return NextResponse.json({ notifications: [], unreadCount: 0 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
+  const lookup = { accountId: identity.accountId };
 
   try {
     await dbConnect();
@@ -39,7 +34,7 @@ export async function GET(request: NextRequest) {
       ...new Set(notifications.map((notification) => String(notification.eventId))),
     ];
     const events = await EventDB.find({ _id: { $in: eventIds } })
-      .select("eventName dateOfEvent")
+      .select("eventName dateOfEvent published archivedAt")
       .lean();
     const eventById = new Map(events.map((event) => [String(event._id), event]));
 
@@ -57,6 +52,7 @@ export async function GET(request: NextRequest) {
               _id: String(event._id),
               eventName: event.eventName,
               dateOfEvent: event.dateOfEvent,
+              published: event.published !== false && !event.archivedAt,
             },
           },
         ];
@@ -73,13 +69,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-  const identity = getGuestSessionIdentity(request);
-  const lookup = identity ? { accountId: identity.accountId } : null;
-  if (!lookup) {
-    return NextResponse.json({ markedRead: 0 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
+  const lookup = { accountId: identity.accountId };
 
   let body: unknown;
   try {
@@ -122,13 +114,9 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-  const identity = getGuestSessionIdentity(request);
-  const lookup = identity ? { accountId: identity.accountId } : null;
-  if (!lookup) {
-    return NextResponse.json({ cleared: 0 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
+  const lookup = { accountId: identity.accountId };
 
   try {
     await dbConnect();

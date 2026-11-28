@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 export const OTP_PURPOSES = [
   "login",
+  "organizer_login",
   "verification",
   "recovery",
   "rsvp",
@@ -24,6 +25,7 @@ const GuestOtpSchema = new mongoose.Schema(
       default: "login",
     },
     eventId: { type: String },
+    invitationScope: { type: String, default: null },
     codeHash: { type: String, required: true, select: false },
     expiresAt: { type: Date, required: true },
     resendAt: { type: Date, default: null },

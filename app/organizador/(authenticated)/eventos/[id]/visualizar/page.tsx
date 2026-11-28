@@ -1,0 +1,30 @@
+import Link from "next/link";
+import { CalendarDays, MapPin } from "lucide-react";
+import { InvitationAppearance } from "@/components/invitation-appearance";
+import { invitationDesignForClient } from "@/lib/invitation-design";
+import { formatEventDate } from "@/lib/date-format";
+import { getOrganizerPageEvent } from "@/lib/organizer-page";
+
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const event = await getOrganizerPageEvent(id);
+  const design = invitationDesignForClient(event.invitationDraft ?? event.invitationPublished);
+  const image = event.image || "/images/logo.png";
+
+  return (
+    <section className="mx-auto max-w-3xl space-y-5">
+      <Link href={`/organizador/eventos/${id}`} className="text-sm underline underline-offset-4">Voltar ao evento</Link>
+      <h1 className="font-heading text-2xl font-semibold">Prévia do convite</h1>
+      <article className="overflow-hidden rounded-app-xl border border-app-line bg-app-surface">
+        <div className="aspect-[2/1] bg-app-brand-soft bg-contain bg-center bg-no-repeat"
+          style={{ backgroundImage: `url(${JSON.stringify(image)})` }} />
+        {design ? <div className="p-4"><InvitationAppearance design={design} event={event} /></div> : <div className="space-y-3 p-5 sm:p-7">
+          <h2 className="font-heading text-3xl font-semibold">{event.eventName}</h2>
+          <p className="flex items-center gap-2 text-sm"><CalendarDays size={16} aria-hidden="true" />{formatEventDate(event.dateOfEvent)} · {event.timeOfEvent}</p>
+          <p className="flex items-center gap-2 text-sm"><MapPin size={16} aria-hidden="true" />{event.addressOfEvent}, {event.city} · {event.state}</p>
+          {event.allowCompanions && event.companionNotice && <p className="text-sm">{event.companionNotice}</p>}
+        </div>}
+      </article>
+    </section>
+  );
+}

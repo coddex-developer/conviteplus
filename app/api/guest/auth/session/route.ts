@@ -1,19 +1,14 @@
 import {
-  clearGuestSessionCookie,
   getGuestSessionIdentity,
   guestAuthorizationError,
 } from "@/lib/guest-auth";
+import { endSession } from "@/lib/session";
 import { getGuestAccount } from "@/lib/guest-account";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
   try {
     const account = await getGuestAccount(identity.accountId);
     if (!account) {
@@ -35,8 +30,8 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
   const response = NextResponse.json({ authenticated: false });
-  clearGuestSessionCookie(response);
+  await endSession(request, response, "guest");
   return response;
 }

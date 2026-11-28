@@ -1,3 +1,5 @@
+import { getAdminSession } from "@/lib/admin-auth";
+import { oauthTestProof } from "@/lib/oauth-test";
 import { getGuestSessionIdentity } from "@/lib/guest-auth";
 import { safeGuestReturnTo } from "@/lib/guest-login";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
@@ -8,6 +10,9 @@ const STATE_COOKIE = "conviteplus_google_oauth_state";
 const MODE_COOKIE = "conviteplus_google_oauth_mode";
 const NEXT_COOKIE = "conviteplus_google_oauth_next";
 const VERIFIER_COOKIE = "conviteplus_google_oauth_verifier";
+const LINK_SESSION_COOKIE = "conviteplus_google_oauth_link_session";
+const REVISION_COOKIE = "conviteplus_google_oauth_revision";
+const TEST_PROOF_COOKIE = "conviteplus_google_oauth_test_proof";
 const STATE_MAX_AGE = 10 * 60;
 
 function setFlowCookie(
@@ -25,18 +30,23 @@ function setFlowCookie(
 }
 
 export async function GET(request: NextRequest) {
-  const mode = request.nextUrl.searchParams.get("mode") === "link" ? "link" : "login";
+  const requestedMode = request.nextUrl.searchParams.get("mode");
+  const mode = requestedMode === "test" || requestedMode === "link" ? requestedMode : "login";
   const nextPath = safeGuestReturnTo(request.nextUrl.searchParams.get("next") ?? undefined);
 
-  if (mode === "link" && !getGuestSessionIdentity(request)) {
-    return NextResponse.redirect(new URL("/guest/login", request.url));
-  }
-
   try {
-    const settings = await getGoogleOAuthSettings();
+    const linkSession = mode === "link" ? await getGuestSessionIdentity(request) : null;
+    if (mode === "link" && !linkSession) {
+      return NextResponse.redirect(new URL("/convidado/entrar", request.url));
+    }
+    if (mode === "test" && !(await getAdminSession(request))) {
+      return NextResponse.redirect(new URL("/admin/entrar", request.url));
+    }
+    const revision = mode === "test" ? request.nextUrl.searchParams.get("revision") ?? "" : undefined;
+    const settings = await getGoogleOAuthSettings(false, revision, mode === "test");
     if (!settings.enabled) {
       return NextResponse.redirect(
-        new URL("/guest/login?googleError=unavailable", request.url),
+        new URL(mode === "test" ? "/admin/configuracoes/oauth?teste=falha" : "/convidado/entrar?googleError=unavailable", request.url),
       );
     }
     const publicUrl = settings.publicAppUrl;
@@ -77,14 +87,21 @@ export async function GET(request: NextRequest) {
     setFlowCookie(response, MODE_COOKIE, mode);
     setFlowCookie(response, NEXT_COOKIE, nextPath);
     setFlowCookie(response, VERIFIER_COOKIE, verifier);
+    setFlowCookie(response, LINK_SESSION_COOKIE, linkSession?.sessionId ?? "");
+    setFlowCookie(response, REVISION_COOKIE, settings.revision);
+    const startedAt = Date.now();
+    setFlowCookie(response, TEST_PROOF_COOKIE, mode === "test"
+      ? `${startedAt}.${oauthTestProof(settings.revision, state, startedAt)}`
+      : "");
     return response;
   } catch (error) {
     console.error("Não foi possível iniciar o Google OAuth:", error);
     return NextResponse.redirect(
       new URL(
-        mode === "link"
-          ? "/guest/dashboard?googleError=configuration"
-          : "/guest/login?googleError=configuration",
+        mode === "test" ? "/admin/configuracoes/oauth?teste=falha"
+          : mode === "link"
+          ? "/convidado?googleError=configuration"
+          : "/convidado/entrar?googleError=configuration",
         request.url,
       ),
     );

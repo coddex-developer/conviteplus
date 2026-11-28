@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 type RouteContext = { params: Promise<{ type: string; id: string }> };
 
 export async function GET(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
   const { type, id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {

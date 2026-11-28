@@ -29,7 +29,7 @@ export default function GuestSettingDialog({
       onSaved={onSaved}
       onDeleted={() => {
         onOpenChange(false);
-        router.replace("/guest/login");
+        router.replace("/convidado/entrar");
       }}
     />
   );

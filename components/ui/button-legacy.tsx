@@ -6,7 +6,7 @@ import { cn } from "cn"
  * Cópia congelada do `Button` original.
  *
  * Existe apenas para manter intacta a aparência das rotas preservadas
- * (`/guest/events/[id]`). Não use em telas redesenhadas — prefira
+ * (`/convidado/convites/[id]`). Não use em telas redesenhadas — prefira
  * `@/components/ui/button`.
  */
 const buttonVariants = cva(

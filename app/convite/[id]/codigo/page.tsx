@@ -181,7 +181,7 @@ function ConfirmCodeContent() {
       toast.success("Resposta registrada", {
         description: "Abrindo sua área para acompanhar os eventos.",
       });
-      window.location.replace("/guest/dashboard");
+      window.location.replace("/convidado");
     } catch (error) {
       toast.error("Não foi possível confirmar sua resposta", {
         description: error instanceof Error ? error.message : "Tente novamente.",

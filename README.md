@@ -17,13 +17,20 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
+## Acesso à plataforma
+
+Organizadores cadastrados pela administração entram em `/entrar` com um código
+por e-mail. O espaço da organização reúne eventos, convidados, confirmações e
+pedidos de participação. Convidados entram pela opção **Convidado** no site ou
+abrem diretamente o link de convite que receberam.
+
 ## Painel administrativo
 
 Configure no `.env.local` as variáveis `MONGODB_URI`, `ADMIN_USERNAME`,
 `ADMIN_PASSWORD` e `JWT_SECRET`. O segredo JWT deve ter pelo menos 32 bytes;
 gere um valor aleatório e mantenha-o fora do controle de versão. Acesse
-`/login` para entrar. Se já estiver autenticado, essa rota redireciona para
-`/dashboard`; o dashboard também exige sessão válida no servidor. A autenticação
+`/admin/entrar` para entrar. Se já estiver autenticado, essa rota redireciona para
+`/admin`; o dashboard também exige sessão válida no servidor. A autenticação
 usa `/api/auth`, e a listagem protegida do painel usa `/api/dashboard/events`.
 A sessão administrativa usa um cookie HttpOnly com validade de oito horas. O
 usuário e a senha do painel são definidos pelo responsável pela implantação,
@@ -31,8 +38,8 @@ não por um cadastro público.
 
 No painel é possível criar, editar e excluir eventos, copiar o link de convite e
 consultar as respostas. O convite fica disponível em `/convite/[id]`. Ao
-responder por um link de convite, o convidado recebe uma sessão JWT HttpOnly por
-8 horas e é direcionado ao `/guest/dashboard`. A rota antiga `/presenca`
+responder por um link de convite, o convidado recebe uma sessão em cookie HttpOnly por
+8 horas e é direcionado ao `/convidado`. A rota antiga `/presenca`
 redireciona para a nova área autenticada.
 
 O acesso Google dos convidados é opcional e pode ser ativado nas configurações
@@ -143,8 +150,8 @@ Como alternativa às variáveis de ambiente, é possível configurar
 
 Os modelos são configurados **individualmente por evento**. Em **Gerenciar
 evento → Ajustes → Modelos de notificações**, o administrador é direcionado para
-`/dashboard/events/[id]/modelos`, que organiza os modelos em **abas** (no mesmo
-estilo de `/dashboard/settings`): cada aba traz o assunto, o conteúdo, a prévia e
+`/admin/eventos/[id]/modelos`, que organiza os modelos em **abas** (no mesmo
+estilo de `/admin/configuracoes`): cada aba traz o assunto, o conteúdo, a prévia e
 o próprio botão **Salvar este modelo**, com gravação individual e indicador de
 alterações não salvas. Também é possível recarregar o padrão do ConvitePlus em
 cada aba:
@@ -171,16 +178,16 @@ do organizador — em vez de valores fictícios.
 
 #### Configurações por evento
 
-Na página do evento (`/dashboard/events/[id]`), em **Ajustes > Notificações por
+Na página do evento (`/admin/eventos/[id]`), em **Ajustes > Notificações por
 e-mail**, cada evento possui configurações independentes:
 
 - Ativar ou desativar os envios automáticos daquele evento (sem alterar as
   respostas de presença).
 - **Intervalos de envio** — modal com os dias de antecedência dos lembretes de
   confirmados, indecisos e do lembrete final.
-- **Modelos de notificações** — página `/dashboard/events/[id]/modelos` para
+- **Modelos de notificações** — página `/admin/eventos/[id]/modelos` para
   personalizar os três modelos exclusivamente daquele evento ou usar o padrão.
-- **Enviar aviso em massa** — página `/dashboard/events/[id]/aviso` para enviar
+- **Enviar aviso em massa** — página `/admin/eventos/[id]/aviso` para enviar
   uma mensagem avulsa aos convidados selecionados.
 
 As alterações de um evento não afetam os demais. O agendador lê os intervalos e
@@ -189,7 +196,7 @@ modelos do próprio evento no momento de programar os envios.
 #### Avisos em massa
 
 Em **Ajustes → Notificações por e-mail → Enviar aviso em massa**, o
-administrador é direcionado para `/dashboard/events/[id]/aviso`, onde o envio
+administrador é direcionado para `/admin/eventos/[id]/aviso`, onde o envio
 acontece em **duas etapas na mesma rota**, com troca dinâmica de conteúdo:
 
 1. **Destinatários** — busca por nome ou e-mail, seleção individual e
@@ -229,9 +236,8 @@ telefone deixou de ser credencial e passou a ser apenas contato (WhatsApp).
 - **Google OAuth 2.0:** permite acesso direto, sem OTP. O backend valida o
   token, exige `email_verified = true` e vincula a identidade Google (`sub`) à
   conta quando o e-mail já pertence a uma conta existente — nos dois sentidos.
-- **Sessão de 8 horas:** JWT em cookie `HttpOnly` (Secure em produção,
-  SameSite=Lax), mantido entre abas e reinicializações do navegador. Não há
-  tokens em `localStorage`.
+- **Sessão de 8 horas:** mantida entre abas e reinicializações do navegador.
+  Ao sair da conta, a sessão é encerrada no servidor.
 
 #### Migração das contas antigas por telefone
 
@@ -267,12 +273,12 @@ convidado a adicionar nome e telefone de contato (opcional, sem SMS/OTP).
 Quando uma conta de convidado é criada — pelo código de acesso enviado ao
 e-mail, pelo login com Google ou automaticamente na primeira confirmação de
 presença — o convidado recebe um e-mail de **boas-vindas** com o resumo do que
-pode fazer na área do convidado e um botão para `/guest/dashboard`.
+pode fazer na área do convidado e um botão para `/convidado`.
 
 Se o convidado excluir a conta em **Minha conta > Excluir conta**, o servidor
 guarda o e-mail verificado antes de remover o documento e, depois que a
 transação é concluída, envia um e-mail confirmando a exclusão. O botão **Criar
-uma nova conta** leva para `/guest/login`, onde é possível recomeçar com código
+uma nova conta** leva para `/convidado/entrar`, onde é possível recomeçar com código
 por e-mail ou Google. Endereços não verificados não recebem esse e-mail, para
 evitar mensagens a caixas de terceiros.
 
@@ -305,7 +311,7 @@ prazo de confirmação configurado.
 
 #### Histórico de envios
 
-Em **Notificações > E-mails enviados** (`/dashboard/notifications/email`), o
+Em **Notificações > E-mails enviados** (`/admin/notificacoes/emails`), o
 administrador acompanha nome do convidado, evento, destinatário, tipo de
 notificação, data da tentativa, situação (`Pendente`, `Enviado`, `Falhou` ou
 `Ignorado`) e o motivo da falha. "Enviado" significa que o servidor SMTP aceitou

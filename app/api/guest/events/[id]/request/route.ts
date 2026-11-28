@@ -14,12 +14,8 @@ const RequestSchema = z.object({
 });
 
 export async function POST(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
   const { accountId } = identity;
 
   const { id } = await params;
@@ -41,7 +37,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   try {
     await dbConnect();
     const [event, existingResponse, account] = await Promise.all([
-      EventDB.findOne({ _id: id, published: { $ne: false } }).select("allowOpenList rsvpDeadline"),
+      EventDB.findOne({ _id: id, published: { $ne: false }, archivedAt: null }).select("allowOpenList rsvpDeadline"),
       RSVPDB.exists({ eventId: id, accountId }),
       GuestAccountDB.findById(accountId).select("phone emailVerified").lean(),
     ]);
@@ -134,12 +130,8 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 }
 
 export async function DELETE(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
   const { accountId } = identity;
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {

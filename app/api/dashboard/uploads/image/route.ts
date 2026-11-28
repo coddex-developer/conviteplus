@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 const uploadFolder = "conviteplus/events";
 
 export async function POST(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   try {

@@ -9,13 +9,8 @@ import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
 export async function POST(request: NextRequest) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
 
   let body: unknown;
   try {

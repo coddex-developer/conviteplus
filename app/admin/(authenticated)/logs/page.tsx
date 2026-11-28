@@ -1,0 +1,42 @@
+import { redirect } from "next/navigation";
+import { hasValidAdminSession } from "@/lib/admin-auth";
+import { formatDateTime } from "@/lib/date-format";
+import { EmptyState } from "@/components/ui/empty-state";
+import AuditLogDB from "@/models/AuditLogDB";
+
+const labels: Record<string, string> = {
+  "event.create": "Evento criado",
+  "event.update": "Evento editado",
+  "event.settings_update": "Configurações de evento alteradas",
+  "event.archive": "Evento arquivado",
+  "event.restore": "Evento restaurado",
+  "event.delete": "Evento excluído",
+  "organizer.provision": "Organizador cadastrado",
+  "organizer.suspend": "Organizador suspenso",
+  "organizer.reactivate": "Organizador reativado",
+  "session.login": "Acesso autenticado",
+  "session.revoke_all": "Sessões revogadas",
+  "event.owner_migrate": "Evento atribuído à organização",
+};
+
+export default async function Page() {
+  if (!(await hasValidAdminSession())) redirect("/admin/entrar");
+  const entries = await AuditLogDB.find().sort({ createdAt: -1, _id: -1 }).limit(100).lean();
+  return (
+    <section className="mx-auto max-w-5xl space-y-5 p-4 sm:p-7">
+      <div><h1 className="font-heading text-3xl font-semibold">Auditoria</h1><p className="mt-2 text-sm text-app-ink-muted">Até 100 ações recentes.</p></div>
+      {entries.length === 0 ? <EmptyState title="Nenhuma ação registrada" /> : (
+        <ul className="divide-y divide-app-line rounded-app-xl border border-app-line bg-app-surface">
+          {entries.map((entry) => (
+            <li className="space-y-1 p-4" key={String(entry._id)}>
+              <p className="font-medium">{labels[entry.action] ?? entry.action}</p>
+              <p className="text-sm text-app-ink-muted">{formatDateTime(entry.createdAt.toISOString())} · {entry.role === "admin" ? "Administrador" : "Organizador"}</p>
+              <p className="break-all text-xs text-app-ink-muted">Responsável {String(entry.actorId)} · Registro {String(entry.resourceId)}</p>
+              {entry.reason && <p className="break-words text-sm">Motivo: {entry.reason}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

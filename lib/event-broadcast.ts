@@ -1,3 +1,4 @@
+import { featureEnabled } from "@/lib/feature-flags";
 import { getAdminSettingsRecord, getSmtpSettings } from "@/lib/admin-settings";
 import {
   DEFAULT_EMAIL_BUTTON_LABEL,
@@ -106,10 +107,11 @@ async function readOrganizerContext(): Promise<OrganizerContext> {
   }
 }
 
+
 async function readSmtpStatus() {
   try {
     const smtp = await getSmtpSettings();
-    return { configured: isSmtpConfigured(smtp), enabled: smtp.enabled };
+    return { configured: isSmtpConfigured(smtp), enabled: smtp.enabled && await featureEnabled("emailBroadcasts") };
   } catch (error) {
     console.error("Erro ao carregar as configurações de SMTP:", error);
     return { configured: false, enabled: false };
@@ -143,7 +145,7 @@ async function collectRecipients(
   eventId: string,
 ): Promise<CollectedRecipients | null> {
   await dbConnect();
-  const event = await EventDB.findById(eventId)
+  const event = await EventDB.findOne({ _id: eventId, archivedAt: null })
     .select(
       "_id eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline",
     )
@@ -157,32 +159,12 @@ async function collectRecipients(
   const accountIds = rsvps
     .map((rsvp) => rsvp.accountId)
     .filter((value): value is mongoose.Types.ObjectId => Boolean(value));
-  const phones = [
-    ...new Set(
-      rsvps
-        .map((rsvp) => rsvp.phone)
-        .filter((value): value is string => Boolean(value)),
-    ),
-  ];
-
-  const accountFilters: Record<string, unknown>[] = [];
-  if (accountIds.length > 0) accountFilters.push({ _id: { $in: accountIds } });
-  if (phones.length > 0) accountFilters.push({ phone: { $in: phones } });
-
-  const accounts = accountFilters.length
-    ? await GuestAccountDB.find({ $or: accountFilters })
-        .select("name phone email emailVerified emailNotificationsEnabled")
+  const accounts = accountIds.length
+    ? await GuestAccountDB.find({ _id: { $in: accountIds } })
+        .select("name email emailVerified emailNotificationsEnabled")
         .lean()
     : [];
-
-  const accountById = new Map(
-    accounts.map((account) => [String(account._id), account]),
-  );
-  const accountByPhone = new Map(
-    accounts
-      .filter((account) => Boolean(account.phone))
-      .map((account) => [String(account.phone), account]),
-  );
+  const accountById = new Map(accounts.map((account) => [String(account._id), account]));
 
   const excluded: BroadcastExcluded = {
     withoutEmail: 0,
@@ -193,9 +175,7 @@ async function collectRecipients(
   const recipients: BroadcastRecipient[] = [];
 
   for (const rsvp of rsvps) {
-    const account =
-      (rsvp.accountId ? accountById.get(String(rsvp.accountId)) : undefined) ??
-      (rsvp.phone ? accountByPhone.get(String(rsvp.phone)) : undefined);
+    const account = rsvp.accountId ? accountById.get(String(rsvp.accountId)) : undefined;
     const email = account?.email?.trim().toLowerCase() ?? "";
 
     if (!email) {
@@ -275,7 +255,7 @@ export async function sendEventBroadcast(input: {
   if (!isSmtpConfigured(smtp)) {
     return { status: "unavailable", reason: "smtp_not_configured" };
   }
-  if (!smtp.enabled) {
+  if (!smtp.enabled || !(await featureEnabled("emailBroadcasts"))) {
     return { status: "unavailable", reason: "smtp_disabled" };
   }
 

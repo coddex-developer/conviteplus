@@ -169,7 +169,7 @@ export function GuestList({
             | EventDetails
             | { message?: string };
           if (response.status === 401) {
-            router.replace("/login");
+            router.replace("/admin/entrar");
             return null;
           }
           if (!response.ok || !("event" in data)) {

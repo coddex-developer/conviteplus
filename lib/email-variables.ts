@@ -63,7 +63,7 @@ export function buildEventEmailVariables(input: {
       ? formatDateTimeInTimeZone(input.event.rsvpDeadline)
       : "",
     link_convite: buildEventInviteUrl(input.publicAppUrl, eventId),
-    link_dashboard: `${input.publicAppUrl}/guest/dashboard`,
+    link_dashboard: `${input.publicAppUrl}/convidado`,
     nome_organizador: input.organizerName,
     contato_organizador: input.organizerContact,
   };

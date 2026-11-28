@@ -2,8 +2,8 @@ import Link from "next/link";
 import { ReactNode } from "react";
 
 /**
- * Estrutura das telas de acesso do convidado (`/guest/login` e
- * `/guest/login/codigo`).
+ * Estrutura das telas de acesso do convidado (`/convidado/entrar` e
+ * `/convidado/entrar/codigo`).
  *
  * O shell do fluxo de convite (`GuestCodePageShell`) permanece intacto para
  * preservar `/convite/[id]/codigo`.

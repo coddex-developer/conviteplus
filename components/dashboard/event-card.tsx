@@ -105,7 +105,7 @@ export function EventCard({
         <Link
           aria-label={`Abrir detalhes do evento ${event.eventName}`}
           className="block"
-          href={`/dashboard/events/${event._id}`}
+          href={`/admin/eventos/${event._id}`}
         >
           {content}
         </Link>

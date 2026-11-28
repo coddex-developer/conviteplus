@@ -45,7 +45,7 @@ function getAddressComponent(
 }
 
 export async function POST(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   let body: unknown;

@@ -6,6 +6,8 @@ const AdminSettingsSchema = new mongoose.Schema(
     displayName: { type: String, trim: true, default: "" },
     contactEmail: { type: String, trim: true, lowercase: true, default: "" },
     contactPhone: { type: String, trim: true, default: "" },
+    googleOAuthRevisionId: { type: mongoose.Schema.Types.ObjectId, ref: "OAuthRevisionDB", default: null },
+    googleLegacyUntil: { type: Date, default: null },
     googleOAuthEnabled: { type: Boolean, default: false },
     googleClientId: { type: String, trim: true, default: "" },
     googleClientSecretEncrypted: { type: String, select: false },

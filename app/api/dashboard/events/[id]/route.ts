@@ -1,4 +1,6 @@
-import { adminAuthorizationError } from "@/lib/admin-auth";
+import { recordAudit } from "@/lib/audit";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { adminAuthorizationError, getAdminSession } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
@@ -32,7 +34,7 @@ const EventSettingsSchema = z
   });
 
 export async function GET(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   const { id } = await params;
@@ -205,8 +207,8 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 }
 
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = adminAuthorizationError(request);
-  if (authorizationError) return authorizationError;
+  const actor = await getAdminSession(request);
+  if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
 
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -229,22 +231,25 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   }
 
   try {
-    await dbConnect();
-    const event = await EventDB.findById(id);
+    const event = await withDbTransaction(async (session) => {
+      const updated = await EventDB.findOneAndUpdate(
+        { _id: id, ...(result.data.published === true ? { archivedAt: null } : {}) },
+        { $set: result.data },
+        { new: true, runValidators: true, session },
+      );
+      if (!updated) return null;
+      await recordAudit({
+        actorId: actor.id,
+        role: "admin",
+        organizationId: updated.organizationId,
+        resourceId: updated._id,
+        action: "event.settings_update",
+      }, session);
+      return updated;
+    });
     if (!event) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
-
-    if (result.data.allowRsvpChanges !== undefined) {
-      event.allowRsvpChanges = result.data.allowRsvpChanges;
-    }
-    if (result.data.allowOpenList !== undefined) {
-      event.allowOpenList = result.data.allowOpenList;
-    }
-    if (result.data.published !== undefined) {
-      event.published = result.data.published;
-    }
-    await event.save();
 
     return NextResponse.json({
       allowRsvpChanges: event.allowRsvpChanges !== false,

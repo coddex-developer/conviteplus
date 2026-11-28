@@ -16,11 +16,18 @@ export type SmtpTestResult = {
   message: string;
 };
 
+export function isAllowedSmtpDestination(host: string, port: number, encryption: SmtpEncryption) {
+  const allowed = ["smtp.hostinger.com", process.env.SMTP_HOST, ...(process.env.SMTP_ALLOWED_HOSTS ?? "").split(",")]
+    .map((value) => value?.trim().toLowerCase()).filter(Boolean);
+  return allowed.includes(host.trim().toLowerCase()) && (encryption === "ssl" ? port === 465 : port === 587);
+}
+
 function baseTransporterOptions(config: SmtpConfigInput) {
   return {
     host: config.host,
     port: config.port,
     secure: config.encryption === "ssl",
+    requireTLS: config.encryption === "starttls",
     auth: config.username
       ? { user: config.username, pass: config.password }
       : undefined,
@@ -31,6 +38,7 @@ function baseTransporterOptions(config: SmtpConfigInput) {
 }
 
 function createTransporter(config: SmtpConfigInput) {
+  if (!isAllowedSmtpDestination(config.host, config.port, config.encryption)) throw new Error("Transporte SMTP não autorizado.");
   return nodemailer.createTransport(baseTransporterOptions(config));
 }
 
@@ -70,7 +78,7 @@ export function describeSmtpError(error: unknown) {
   if (/certificate|self.signed|tls/i.test(err.message ?? "")) {
     return "Problema no certificado TLS do servidor SMTP. Verifique o tipo de criptografia.";
   }
-  return err.message || "Não foi possível enviar o e-mail. Tente novamente.";
+  return "O servidor SMTP recusou ou não confirmou a operação. Confira o transporte e tente novamente.";
 }
 
 export async function sendTestEmail(
@@ -81,7 +89,7 @@ export async function sendTestEmail(
   try {
     await transporter.verify();
     const info = await transporter.sendMail({
-      from: `"${config.fromName}" <${config.fromEmail}>`,
+      from: { name: config.fromName, address: config.fromEmail },
       to: testEmail,
       subject: "Teste de e-mail — ConvitePlus",
       text: "Este é um e-mail de teste do ConvitePlus. Se você recebeu esta mensagem, o servidor SMTP está configurado corretamente.",
@@ -101,6 +109,9 @@ export async function sendTestEmail(
 export async function verifySmtpConnection(
   config: SmtpConfigInput,
 ): Promise<SmtpTestResult> {
+  if (!isAllowedSmtpDestination(config.host, config.port, config.encryption)) {
+    return { success: false, message: "Configure um servidor SMTP autorizado e sua porta TLS." };
+  }
   const transporter = createTransporter(config);
   try {
     await transporter.verify();
@@ -127,7 +138,7 @@ export async function sendNotificationEmail(
   });
   try {
     const info = await transporter.sendMail({
-      from: `"${config.fromName}" <${config.fromEmail}>`,
+      from: { name: config.fromName, address: config.fromEmail },
       to: payload.to,
       subject: payload.subject,
       text: payload.text,
@@ -203,7 +214,7 @@ export async function sendNotificationEmailBatch(
       const payload = payloads[index];
       try {
         await transporter.sendMail({
-          from: `"${config.fromName}" <${config.fromEmail}>`,
+          from: { name: config.fromName, address: config.fromEmail },
           to: payload.to,
           subject: payload.subject,
           text: payload.text,

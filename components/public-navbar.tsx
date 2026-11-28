@@ -118,7 +118,9 @@ export function PublicNavbar({
         </span>
       )}
 
-      <div className="relative shrink-0">
+      <div className="ml-auto flex shrink-0 items-center gap-2 px-2 sm:gap-4">
+        <Link href="/ajuda" className="inline-flex min-h-11 items-center px-2 text-sm font-medium underline-offset-4 hover:underline">Ajuda</Link>
+        <div className="relative shrink-0">
         {sessionState === "signed-in" ? (
           <>
             <button
@@ -158,7 +160,7 @@ export function PublicNavbar({
               >
                 <Link
                   className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition hover:bg-muted"
-                  href="/guest/dashboard"
+                  href="/convidado"
                   onClick={() => setMenuOpen(false)}
                   role="menuitem"
                 >
@@ -181,12 +183,13 @@ export function PublicNavbar({
         ) : (
           <Link
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/80 bg-background/80 px-3 text-sm font-semibold text-muted-foreground shadow-sm transition hover:border-primary/20 hover:bg-primary/5 hover:text-primary"
-            href="/guest/login"
+            href="/convidado/entrar"
           >
             <LogIn className="size-[18px]" />
             Entrar
           </Link>
         )}
+        </div>
       </div>
     </header>
   );

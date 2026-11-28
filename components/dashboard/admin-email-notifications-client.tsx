@@ -14,7 +14,7 @@ type EmailNotificationItem = {
   guestPhone: string;
   email: string;
   type: string;
-  status: "pending" | "sent" | "failed" | "skipped";
+  status: "pending" | "processing" | "unknown" | "sent" | "failed" | "skipped";
   error: string;
   accepted: boolean;
   attemptCount: number;
@@ -34,6 +34,8 @@ const typeLabels: Record<string, string> = {
 
 const statusLabels: Record<EmailNotificationItem["status"], string> = {
   pending: "Pendente",
+  processing: "Em envio",
+  unknown: "Sem confirmação",
   sent: "Enviado",
   failed: "Falhou",
   skipped: "Ignorado",
@@ -65,7 +67,7 @@ export function AdminEmailNotificationsClient() {
         }
       | { message?: string };
     if (response.status === 401) {
-      router.replace("/login");
+      router.replace("/admin/entrar");
       return;
     }
     if (!response.ok || !("notifications" in data)) {
@@ -98,7 +100,7 @@ export function AdminEmailNotificationsClient() {
       <div className="mx-auto w-full max-w-5xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
-          href="/dashboard/notifications"
+          href="/admin/notificacoes"
         >
           <ArrowLeft className="size-4" />
           Notificações internas

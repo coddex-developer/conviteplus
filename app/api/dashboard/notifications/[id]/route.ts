@@ -13,7 +13,7 @@ const DecisionSchema = z.object({
 });
 
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -45,7 +45,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     }
 
     if (result.data.decision === "approved") {
-      const event = await EventDB.findById(application.eventId).select(
+      const event = await EventDB.findOne({ _id: application.eventId, archivedAt: null }).select(
         "allowCompanions rsvpDeadline",
       );
       if (!event) {

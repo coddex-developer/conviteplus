@@ -1,13 +1,13 @@
 import dbConnect from "@/lib/mongodb";
 import {
-  createGuestSessionToken,
   getGuestSessionIdentity,
   guestAuthorizationError,
-  setGuestSessionCookie,
 } from "@/lib/guest-auth";
 import { normalizeOtpEmail, verifyOtp } from "@/lib/guest-otp";
 import { sendGuestWelcomeEmail } from "@/lib/guest-email";
-import { isValidInvitationToken } from "@/lib/invitation-token";
+import { invitationMayUseEmail, resolveInvitation } from "@/lib/individual-invitations";
+import { withDbTransaction } from "@/lib/db-transaction";
+import IndividualInvitationDB from "@/models/IndividualInvitationDB";
 import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
 import { sendDeclinedFollowUp } from "@/lib/email-scheduler";
 import EventDB from "@/models/EventDB";
@@ -15,6 +15,7 @@ import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
+import { issueSession } from "@/lib/session";
 import * as z from "zod";
 
 const RSVPStatusSchema = z.enum(["confirmed", "maybe", "declined"]);
@@ -31,7 +32,7 @@ const CreateRSVPSchema = z.object({
   code: z.string().trim().regex(/^\d{6}$/).optional(),
   status: RSVPStatusSchema,
   companionCount: CompanionCountSchema.default(0),
-  invitationToken: z.string().optional(),
+  invitationToken: z.string().max(60).optional(),
 });
 const UpdateRSVPSchema = z.object({
   status: RSVPStatusSchema,
@@ -41,7 +42,7 @@ const UpdateRSVPSchema = z.object({
 type RouteContext = { params: Promise<{ eventId: string }> };
 
 async function findOpenEvent(eventId: string) {
-  const event = await EventDB.findById(eventId);
+  const event = await EventDB.findOne({ _id: eventId, archivedAt: null });
   if (!event) {
     return { error: NextResponse.json({ message: "Evento não encontrado" }, { status: 404 }) };
   }
@@ -50,6 +51,8 @@ async function findOpenEvent(eventId: string) {
   }
   return { event };
 }
+
+class InvitationChangedError extends Error {}
 
 function isDuplicateKeyError(error: unknown) {
   return (
@@ -83,14 +86,15 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   }
 
   try {
-    if (!isValidInvitationToken(eventId, result.data.invitationToken)) {
+    const invitation = await resolveInvitation(eventId, result.data.invitationToken);
+    if (!invitation) {
       return NextResponse.json(
         { message: "Use o link de convite enviado pelo organizador" },
         { status: 403 },
       );
     }
     await dbConnect();
-    const event = await EventDB.findById(eventId);
+    const event = await EventDB.findOne({ _id: eventId, archivedAt: null });
     if (!event) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
@@ -98,7 +102,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ message: "O prazo de confirmação foi encerrado" }, { status: 410 });
     }
 
-    const identity = getGuestSessionIdentity(request);
+    const identity = await getGuestSessionIdentity(request);
     let account;
     let accountCreated = false;
 
@@ -118,7 +122,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           { status: 400 },
         );
       }
-      const verification = await verifyOtp(email, "rsvp", result.data.code, eventId);
+      if (!invitationMayUseEmail(invitation, email)) {
+        return NextResponse.json({ message: "Use o e-mail do destinatário do convite." }, { status: 403 });
+      }
+      const verification = await verifyOtp(email, "rsvp", result.data.code, eventId, invitation.kind === "individual" ? invitation.tokenHash : undefined);
       if (!verification.ok) {
         return NextResponse.json({ message: verification.message }, { status: 401 });
       }
@@ -139,6 +146,12 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       }
     }
 
+    if (!account.emailVerified) {
+      return NextResponse.json({ message: "Verifique seu e-mail para responder ao convite." }, { status: 403 });
+    }
+    if (!invitationMayUseEmail(invitation, account.email ?? "")) {
+      return NextResponse.json({ message: "Entre com o e-mail verificado do destinatário do convite." }, { status: 403 });
+    }
     const accountId = String(account._id);
     const phone = account.phone ?? null;
     const name = (result.data.name?.trim() || account.name?.trim() || "Convidado").slice(0, 100);
@@ -160,8 +173,11 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
     const existing = await RSVPDB.findOne({
       eventId: event._id,
-      accountId,
+      ...(invitation.kind === "individual" ? { _id: invitation.guestId, accountId: { $in: [null, accountId] } } : { accountId }),
     });
+    if (invitation.kind === "individual" && !existing) {
+      return NextResponse.json({ message: "Este convite já não está vinculado a um destinatário disponível." }, { status: 409 });
+    }
     if (
       existing &&
       existing.status !== "pending" &&
@@ -173,30 +189,26 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const response = existing
-      ? await RSVPDB.findOneAndUpdate(
-          {
-            _id: existing._id,
-            accountId,
+    const fields = { name, accountId, phone, status: result.data.status, companionCount };
+    const response = invitation.kind === "individual" && existing
+      ? await withDbTransaction(async (session) => {
+          const valid = await IndividualInvitationDB.updateOne({
+            _id: invitation._id, tokenHash: invitation.tokenHash, revokedAt: null, expiresAt: { $gt: new Date() },
+          }, { $inc: { uses: 1 } }, { session });
+          if (!valid.modifiedCount) return null;
+          const updated = await RSVPDB.findOneAndUpdate({
+            _id: existing._id, eventId: event._id, accountId: { $in: [null, accountId] },
             ...(event.allowRsvpChanges === false ? { status: "pending" } : {}),
-          },
-          {
-            name,
-            accountId,
-            phone,
-            status: result.data.status,
-            companionCount,
-          },
-          { new: true, runValidators: true },
-        )
-      : await RSVPDB.create({
-          eventId: event._id,
-          accountId,
-          name,
-          phone,
-          status: result.data.status,
-          companionCount,
-        });
+          }, fields, { session, new: true, runValidators: true });
+          if (!updated) throw new InvitationChangedError();
+          return updated;
+        })
+      : existing
+        ? await RSVPDB.findOneAndUpdate({
+            _id: existing._id, eventId: event._id, accountId,
+            ...(event.allowRsvpChanges === false ? { status: "pending" } : {}),
+          }, fields, { new: true, runValidators: true })
+        : await RSVPDB.create({ eventId: event._id, ...fields });
     if (!response) {
       return NextResponse.json(
         { message: "A resposta mudou enquanto você preenchia o convite. Recarregue a página." },
@@ -257,12 +269,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       { message: "Resposta registrada", responseId: String(response._id) },
       { status: existing ? 200 : 201 },
     );
-    setGuestSessionCookie(
-      responseJson,
-      createGuestSessionToken(accountId),
-    );
+    if (!identity) await issueSession(responseJson, "guest", accountId);
     return responseJson;
   } catch (error) {
+    if (error instanceof InvitationChangedError) return NextResponse.json({ message: "O destinatário mudou. Recarregue a página." }, { status: 409 });
     if (isDuplicateKeyError(error)) {
       return NextResponse.json(
         { message: "Sua resposta para este evento já foi registrada." },
@@ -278,13 +288,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 }
 
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
   const { eventId } = await params;
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
   if (!mongoose.Types.ObjectId.isValid(eventId)) {
     return NextResponse.json({ message: "Evento inválido" }, { status: 400 });
   }

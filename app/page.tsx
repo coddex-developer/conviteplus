@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 type EventProps = {
   _id: string;
+  slug?: string;
   image: string;
   eventName: string;
   dateOfEvent: string;
@@ -287,7 +288,7 @@ export default function Home() {
                       <CardContent className="flex flex-1 flex-col gap-5 p-5 sm:p-6">
                         <CardHeader className="gap-1 p-0">
                           <h3 className="font-heading text-xl leading-snug font-semibold tracking-tight">
-                            <Link href={`/evento/${event._id}`}>
+                            <Link href={`/e/${event.slug ?? event._id}`}>
                               {event.eventName}
                             </Link>
                           </h3>
@@ -308,7 +309,7 @@ export default function Home() {
                       <CardFooter className="justify-between gap-2 px-5 py-4 sm:px-6">
                         <Link
                           className="text-sm font-semibold text-app-brand"
-                          href={`/evento/${event._id}`}
+                          href={`/e/${event.slug ?? event._id}`}
                         >
                           Ver detalhes do evento
                         </Link>

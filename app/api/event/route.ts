@@ -1,37 +1,12 @@
 import dbConnect from "@/lib/mongodb";
-import { adminAuthorizationError } from "@/lib/admin-auth";
-import { isGoogleMapsUrl } from "@/lib/google-maps";
+import { recordAudit } from "@/lib/audit";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { getAdminSession } from "@/lib/admin-auth";
+import { EventSchema } from "@/lib/event-schema";
+import { eventSlug } from "@/lib/event-slug";
 import { dateStringInTimeZone } from "@/lib/timezone";
 import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
-import * as z from "zod";
-
-export const EventSchema = z.object({
-  image: z.string().trim().min(1),
-  eventName: z.string().trim().min(1),
-  dateOfEvent: z.string().trim().min(1),
-  timeOfEvent: z.string().trim().min(1),
-  addressOfEvent: z.string().trim().min(1),
-  city: z.string().trim().min(1),
-  state: z.string().trim().min(1),
-  locationUrl: z
-    .string()
-    .trim()
-    .max(2048)
-    .refine((value) => value === "" || isGoogleMapsUrl(value), {
-      message: "Informe uma URL válida do Google Maps",
-    })
-    .optional()
-    .default(""),
-  companionPolicy: z.enum(["family", "anyone", "custom", "none"]).default("anyone"),
-  companionNotice: z.string().trim().max(2000).optional().default(""),
-  allowCompanions: z.boolean().default(false),
-  maxCompanionsPerGuest: z.number().int().min(0).max(100).nullable().default(null),
-  allowRsvpChanges: z.boolean().default(true),
-  allowOpenList: z.boolean().default(true),
-  published: z.boolean().default(true),
-  rsvpDeadline: z.iso.datetime().nullable().optional(),
-});
 
 export async function GET() {
   try {
@@ -41,9 +16,10 @@ export async function GET() {
     // America/Sao_Paulo).
     const events = await EventDB.find({
       published: { $ne: false },
+      archivedAt: null,
       dateOfEvent: { $gte: dateStringInTimeZone() },
     })
-      .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl")
+      .select("slug image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl")
       .lean();
     return NextResponse.json(
       events.map((event) => ({
@@ -60,8 +36,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const authorizationError = adminAuthorizationError(req);
-  if (authorizationError) return authorizationError;
+  const actor = await getAdminSession(req);
+  if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
 
   let body: unknown;
 
@@ -94,8 +70,13 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await dbConnect();
-    const event = await EventDB.create(result.data);
+    const event = await withDbTransaction(async (session) => {
+      const created = new EventDB(result.data);
+      created.slug = eventSlug(created.eventName, String(created._id));
+      await created.save({ session });
+      await recordAudit({ actorId: actor.id, role: "admin", resourceId: created._id, action: "event.create" }, session);
+      return created;
+    });
     return NextResponse.json(event, { status: 201 });
   } catch (error) {
     console.error("Erro ao salvar evento:", error);

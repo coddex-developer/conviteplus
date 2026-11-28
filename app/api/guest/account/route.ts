@@ -1,10 +1,8 @@
 import {
-  clearGuestSessionCookie,
-  createGuestSessionToken,
   getGuestSessionIdentity,
   guestAuthorizationError,
-  setGuestSessionCookie,
 } from "@/lib/guest-auth";
+import { clearSessionCookie, revokeSubjectSessions } from "@/lib/session";
 import { normalizePhone, PhoneSchema } from "@/lib/phone";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
@@ -40,13 +38,8 @@ function transactionsUnavailable(error: unknown) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
 
   let body: unknown;
   try {
@@ -99,10 +92,6 @@ export async function PATCH(request: NextRequest) {
         googleLinked: Boolean(currentAccount.googleSub),
       };
       const response = NextResponse.json({ account });
-      setGuestSessionCookie(
-        response,
-        createGuestSessionToken(String(currentAccount._id)),
-      );
       return response;
     }
 
@@ -258,10 +247,6 @@ export async function PATCH(request: NextRequest) {
     }
 
     const response = NextResponse.json({ account: updatedAccount });
-    setGuestSessionCookie(
-      response,
-      createGuestSessionToken(updatedAccount.accountId),
-    );
     return response;
   } catch (error) {
     if (error instanceof AccountNotFoundError) {
@@ -305,13 +290,8 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
 
   try {
     await dbConnect();
@@ -331,6 +311,7 @@ export async function DELETE(request: NextRequest) {
 
         await RSVPDB.deleteMany({ accountId: account._id }, { session });
         await ParticipationRequestDB.deleteMany({ accountId: account._id }, { session });
+        await revokeSubjectSessions("guest", account._id, session);
         await GuestAccountDB.deleteOne({ _id: account._id }, { session });
       });
     } finally {
@@ -347,7 +328,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     const response = NextResponse.json({ deleted: true });
-    clearGuestSessionCookie(response);
+    clearSessionCookie(response, "guest");
     return response;
   } catch (error) {
     if (error instanceof AccountNotFoundError) {

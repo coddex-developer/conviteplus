@@ -31,7 +31,11 @@ import type { CompanionPolicy } from "@/lib/event-management-types";
 import { readRsvpDraft, writeRsvpDraft } from "@/lib/rsvp-draft";
 import { getGoogleMapsEmbedUrl } from "@/lib/google-maps";
 
+import { InvitationAppearance } from "@/components/invitation-appearance";
+import type { InvitationDesign } from "@/lib/invitation-design";
+
 type PublicEvent = {
+  invitationDesign?: InvitationDesign | null;
   _id: string;
   image: string;
   eventName: string;
@@ -336,7 +340,7 @@ function InvitationContent() {
       toast.success("Resposta registrada", {
         description: "Abrindo sua área para acompanhar os eventos.",
       });
-      window.location.replace("/guest/dashboard");
+      window.location.replace("/convidado");
     } catch (submitError) {
       toast.error("Não foi possível enviar sua resposta", {
         description:
@@ -429,6 +433,7 @@ function InvitationContent() {
           </div>
 
           <section className="p-5 sm:p-8 lg:p-10">
+            {event.invitationDesign && <div className="mb-6"><InvitationAppearance design={event.invitationDesign} event={event} /></div>}
             {success ? (
               <div className="flex h-full flex-col justify-center py-6">
                 <span className="flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-xl text-emerald-700">
@@ -507,7 +512,7 @@ function InvitationContent() {
                 <p className="flex gap-1 items-center mx-auto bg-red-500/50 rounded-md p-1 w-full text-center mt-2 text-sm leading-6 justify-center">
                   <Info size={12} /> O prazo para alterar resposta terminou em {formatDateTime(event.rsvpDeadline!)}.
                 </p>
-                <Link href={"/guest/login"} className="bg-blue-600 rounded-xl cursor-pointer text-white text-center py-3 mt-6" type="button">Para os convidados confirmados acesse aqui</Link>
+                <Link href={"/convidado/entrar"} className="bg-blue-600 rounded-xl cursor-pointer text-white text-center py-3 mt-6" type="button">Para os convidados confirmados acesse aqui</Link>
               </div>
             ) : (
               <>

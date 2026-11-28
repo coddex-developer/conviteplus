@@ -228,7 +228,7 @@ export async function sendGuestWelcomeEmail(input: {
   if (!isSmtpConfigured(smtp)) return "disabled";
 
   const appUrl = await getPublicAppUrl();
-  const dashboardUrl = `${appUrl}/guest/dashboard`;
+  const dashboardUrl = `${appUrl}/convidado`;
   const name = input.name?.trim() ?? "";
   const greeting = name ? `Olá, ${name}!` : "Olá!";
   const intro =
@@ -291,7 +291,7 @@ export async function sendGuestAccountDeletedEmail(input: {
   if (!isSmtpConfigured(smtp)) return "disabled";
 
   const appUrl = await getPublicAppUrl();
-  const loginUrl = `${appUrl}/guest/login`;
+  const loginUrl = `${appUrl}/convidado/entrar`;
   const name = input.name?.trim() ?? "";
   const greeting = name ? `Olá, ${name}.` : "Olá.";
 

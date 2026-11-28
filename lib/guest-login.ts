@@ -1,4 +1,4 @@
-const DEFAULT_RETURN_TO = "/guest/dashboard";
+const DEFAULT_RETURN_TO = "/convidado";
 
 export function firstSearchParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -19,7 +19,7 @@ export function safeGuestReturnTo(value: string | string[] | undefined) {
   } catch {
     return DEFAULT_RETURN_TO;
   }
-  if (cleaned.origin !== origin || cleaned.pathname.startsWith("//") || cleaned.pathname.startsWith("/guest/login")) {
+  if (cleaned.origin !== origin || cleaned.pathname.startsWith("//") || (cleaned.pathname.startsWith("/convidado/entrar") || cleaned.pathname.startsWith("/guest/login"))) {
     return DEFAULT_RETURN_TO;
   }
   return cleaned.pathname + cleaned.search + cleaned.hash;

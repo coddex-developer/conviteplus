@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 const PAGE_SIZE = 20;
 
 export async function GET(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   const parsedPage = Number(request.nextUrl.searchParams.get("page") ?? 1);

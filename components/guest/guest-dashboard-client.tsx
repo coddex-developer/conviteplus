@@ -54,7 +54,7 @@ const requestLabels: Record<ParticipationRequest["status"], string> = {
   rejected: "Pedido não aprovado",
 };
 
-export function GuestDashboardClient() {
+export function GuestDashboardClient({ view = "overview" }: { view?: "overview" | "events" } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { account, setAccount, openSettings } = useGuestSettings();
@@ -71,7 +71,7 @@ export function GuestDashboardClient() {
       | GuestDashboardData
       | { message?: string };
     if (response.status === 401) {
-      router.replace("/guest/login");
+      router.replace("/convidado/entrar");
       return;
     }
     if (!response.ok || !("account" in result)) {
@@ -85,10 +85,10 @@ export function GuestDashboardClient() {
   }, [router]);
 
   useEffect(() => {
-    if (account.migrationRequired || account.phone) return;
+    if (view === "events" || account.migrationRequired || account.phone) return;
     const timer = window.setTimeout(() => setProfileOpen(true), 0);
     return () => window.clearTimeout(timer);
-  }, [account.migrationRequired, account.phone]);
+  }, [account.migrationRequired, account.phone, view]);
 
   const refreshDashboard = useCallback(async () => {
     setLoading(true);
@@ -205,92 +205,98 @@ export function GuestDashboardClient() {
     <main>
 
       <div className="mx-auto w-full max-w-5xl flex-1 px-4 pb-14 pt-7 sm:px-6 sm:pt-10">
-        <section className="rounded-3xl border border-border/70 bg-card/80 p-5 shadow-sm shadow-primary/[0.03] sm:p-8">
-          <span className="rounded-full bg-app-brand-soft px-2.5 py-1 text-[10px] font-bold tracking-wide text-app-brand-ink sm:inline-flex">
-            ÁREA DO CONVIDADO
-          </span>
-          <div className="mt-2 flex items-center gap-4">
-            {account.googlePicture ? (
-              <span
-                aria-label={`Foto do perfil de ${account.name || "convidado"}`}
-                className="size-14 shrink-0 rounded-full border-2 border-background bg-cover bg-center shadow-md"
-                role="img"
-                style={{
-                  backgroundImage: `url(${JSON.stringify(account.googlePicture)})`,
-                }}
-              />
-            ) : null}
-            <h1 className="truncate font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-              Olá{account.name ? `, ${account.name}` : ""}!
-            </h1>
-          </div>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Gerencie suas presenças e pedidos de participação.
-          </p>
-        </section>
-
-        {googleErrorMessage && (
-          <p
-            className="mt-5 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm leading-5 text-amber-950"
-            role="alert"
-          >
-            {googleErrorMessage}
-          </p>
-        )}
-
-        {!account.phone && (
-          <section
-            aria-labelledby="contact-phone-heading"
-            className="mt-6 flex flex-col gap-4 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
-          >
-            <div>
-              <h2
-                className="font-heading text-lg font-semibold"
-                id="contact-phone-heading"
-              >
-                Adicione um telefone para contato
-              </h2>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Sua conta Google já está pronta. O telefone é opcional e pode
-                ser adicionado agora ou depois nas configurações da conta.
-              </p>
-            </div>
-            <button
-              className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-              onClick={openSettings}
-              type="button"
-            >
-              Adicionar telefone
-            </button>
-          </section>
-        )}
-
-        {data.googleOAuthEnabled &&
-          !account.googleLinked && (
-            <section
-              aria-labelledby="google-link-heading"
-              className="mt-6 flex flex-col gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
-            >
-              <div>
-                <h2
-                  className="font-heading text-lg font-semibold"
-                  id="google-link-heading"
-                >
-                  Vincule sua conta Google
-                </h2>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Conecte o Google para entrar novamente após sua sessão
-                  expirar. Seus eventos, respostas e pedidos serão preservados.
-                </p>
+        {view === "events" ? (
+          <h1 className="font-heading text-3xl font-semibold tracking-tight">Meus convites</h1>
+        ) : (
+          <>
+            <section className="rounded-3xl border border-border/70 bg-card/80 p-5 shadow-sm shadow-primary/[0.03] sm:p-8">
+              <span className="rounded-full bg-app-brand-soft px-2.5 py-1 text-[10px] font-bold tracking-wide text-app-brand-ink sm:inline-flex">
+                ÁREA DO CONVIDADO
+              </span>
+              <div className="mt-2 flex items-center gap-4">
+                {account.googlePicture ? (
+                  <span
+                    aria-label={`Foto do perfil de ${account.name || "convidado"}`}
+                    className="size-14 shrink-0 rounded-full border-2 border-background bg-cover bg-center shadow-md"
+                    role="img"
+                    style={{
+                      backgroundImage: `url(${JSON.stringify(account.googlePicture)})`,
+                    }}
+                  />
+                ) : null}
+                <h1 className="truncate font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
+                  Olá{account.name ? `, ${account.name}` : ""}!
+                </h1>
               </div>
-              <a
-                className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-                href="/api/guest/auth/google?mode=link"
-              >
-                Vincular Google
-              </a>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Gerencie suas presenças e pedidos de participação.
+              </p>
             </section>
-          )}
+
+            {googleErrorMessage && (
+              <p
+                className="mt-5 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm leading-5 text-amber-950"
+                role="alert"
+              >
+                {googleErrorMessage}
+              </p>
+            )}
+
+            {!account.phone && (
+              <section
+                aria-labelledby="contact-phone-heading"
+                className="mt-6 flex flex-col gap-4 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+              >
+                <div>
+                  <h2
+                    className="font-heading text-lg font-semibold"
+                    id="contact-phone-heading"
+                  >
+                    Adicione um telefone para contato
+                  </h2>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    O telefone é opcional e pode
+                    ser adicionado agora ou depois nas configurações da conta.
+                  </p>
+                </div>
+                <button
+                  className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+                  onClick={openSettings}
+                  type="button"
+                >
+                  Adicionar telefone
+                </button>
+              </section>
+            )}
+
+            {data.googleOAuthEnabled &&
+              !account.googleLinked && (
+                <section
+                  aria-labelledby="google-link-heading"
+                  className="mt-6 flex flex-col gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+                >
+                  <div>
+                    <h2
+                      className="font-heading text-lg font-semibold"
+                      id="google-link-heading"
+                    >
+                      Vincule sua conta Google
+                    </h2>
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                      Conecte o Google para entrar novamente após sua sessão
+                      expirar. Seus eventos, respostas e pedidos serão preservados.
+                    </p>
+                  </div>
+                  <a
+                    className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+                    href="/api/guest/auth/google?mode=link"
+                  >
+                    Vincular Google
+                  </a>
+                </section>
+              )}
+          </>
+        )}
 
         <section className="mt-9 scroll-mt-24" id="my-events">
           <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -339,7 +345,7 @@ export function GuestDashboardClient() {
                 <Link
                   aria-label={`Ver detalhes do evento ${item.event.eventName}`}
                   className="group w-full overflow-hidden rounded-2xl border border-border/70 bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  href={`/guest/events/${item.eventId}`}
+                  href={`/convidado/convites/${item.eventId}`}
                   key={item._id}
                 >
                   <div
@@ -405,7 +411,7 @@ export function GuestDashboardClient() {
                 >
                   <div className="flex min-w-0 flex-col gap-1">
                     {request.event.published ? (
-                      <Link className="font-semibold hover:text-primary" href={`/evento/${request.eventId}`}>
+                      <Link className="font-semibold hover:text-primary" href={`/e/${request.eventId}`}>
                         {request.event.eventName}
                       </Link>
                     ) : (

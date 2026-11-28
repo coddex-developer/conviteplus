@@ -47,7 +47,7 @@ export function AdminCloudinarySettingsClient() {
             | (SettingsData & { profile: object })
             | { message?: string };
           if (response.status === 401) {
-            router.replace("/login");
+            router.replace("/admin/entrar");
             return null;
           }
           if (!response.ok || !("integrations" in data)) {
@@ -89,7 +89,7 @@ export function AdminCloudinarySettingsClient() {
       });
       const data = (await response.json()) as ApiResponse;
       if (response.status === 401) {
-        router.replace("/login");
+        router.replace("/admin/entrar");
         return;
       }
       if (!response.ok || !data.settings) {

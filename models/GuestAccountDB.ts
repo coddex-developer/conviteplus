@@ -4,9 +4,6 @@ const GuestAccountSchema = new mongoose.Schema(
   {
     phone: {
       type: String,
-      unique: true,
-      sparse: true,
-      index: true,
     },
     name: {
       type: String,
@@ -17,14 +14,10 @@ const GuestAccountSchema = new mongoose.Schema(
       type: String,
       lowercase: true,
       trim: true,
-      sparse: true,
-      unique: true,
       default: undefined,
     },
     googleSub: {
       type: String,
-      sparse: true,
-      unique: true,
       select: false,
     },
     pendingEmail: { type: String, trim: true, lowercase: true },
@@ -56,6 +49,13 @@ const GuestAccountSchema = new mongoose.Schema(
   },
   { timestamps: true, autoIndex: false },
 );
+
+for (const field of ["phone", "email", "googleSub"]) {
+  GuestAccountSchema.index(
+    { [field]: 1 },
+    { name: `guest_${field}_present`, unique: true, partialFilterExpression: { [field]: { $type: "string" } } },
+  );
+}
 
 const GuestAccountDB =
   mongoose.models.GuestAccountDB ||

@@ -1,4 +1,5 @@
-import { adminAuthorizationError } from "@/lib/admin-auth";
+import AuditLogDB from "@/models/AuditLogDB";
+import { adminAuthorizationError, getAdminSession } from "@/lib/admin-auth";
 import { deleteManagedCloudinaryImage } from "@/lib/cloudinary-assets";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
@@ -33,7 +34,7 @@ function transactionsUnavailable(error: unknown) {
 }
 
 export async function GET(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   try {
@@ -161,8 +162,8 @@ const BulkDeleteSchema = z
   .strict();
 
 export async function DELETE(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
-  if (authorizationError) return authorizationError;
+  const actor = await getAdminSession(request);
+  if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
 
   let body: unknown;
   try {
@@ -216,7 +217,7 @@ export async function DELETE(request: NextRequest) {
     try {
       await session.withTransaction(async () => {
         const events = await EventDB.find({ _id: { $in: ids } })
-          .select("_id")
+          .select("_id organizationId")
           .session(session)
           .lean();
         const eventIds = events.map((event) => event._id);
@@ -233,6 +234,16 @@ export async function DELETE(request: NextRequest) {
         );
         const deletion = await EventDB.deleteMany(
           { _id: { $in: eventIds } },
+          { session },
+        );
+        await AuditLogDB.insertMany(
+          events.map((event) => ({
+            actorId: actor.id,
+            role: "admin",
+            organizationId: event.organizationId,
+            resourceId: event._id,
+            action: "event.delete",
+          })),
           { session },
         );
         deletedCount = deletion.deletedCount;
