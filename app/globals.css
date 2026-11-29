@@ -281,32 +281,32 @@ body {
 }
 
 :root {
-  --app-canvas: oklch(0.982 0.004 84);
-  --app-surface: oklch(0.997 0.002 84);
-  --app-surface-muted: oklch(0.964 0.005 84);
-  --app-ink: oklch(0.205 0.016 290);
-  --app-ink-muted: oklch(0.52 0.014 290);
-  --app-line: oklch(0.9 0.006 84);
-  --app-line-strong: oklch(0.84 0.008 84);
-  --app-ring: oklch(0.55 0.12 295);
+  --app-canvas: #f7f8fc;
+  --app-surface: #ffffff;
+  --app-surface-muted: #eaeef8;
+  --app-ink: #30364b;
+  --app-ink-muted: #73798b;
+  --app-line: #dde3ef;
+  --app-line-strong: #cbd4e6;
+  --app-ring: #315bb1;
 
-  --app-brand: oklch(45.428% 0.23752 279.565);
-  --app-brand-strong: oklch(38.617% 0.23176 271.546);
-  --app-brand-fg: oklch(0.99 0.004 84);
-  --app-brand-soft: oklch(0.951 0.026 295);
-  --app-brand-ink: oklch(0.38 0.15 295);
+  --app-brand: #315bb1;
+  --app-brand-strong: #25478f;
+  --app-brand-fg: #ffffff;
+  --app-brand-soft: #dce6ff;
+  --app-brand-ink: #213c76;
 
-  --app-accent: oklch(0.635 0.15 25);
-  --app-accent-fg: oklch(0.99 0.004 84);
-  --app-accent-soft: oklch(0.955 0.032 25);
-  --app-accent-ink: oklch(0.45 0.14 25);
+  --app-accent: #6f72ae;
+  --app-accent-fg: #ffffff;
+  --app-accent-soft: #eee2fa;
+  --app-accent-ink: #5d4a78;
 
-  --app-success: oklch(0.55 0.12 156);
-  --app-success-soft: oklch(0.952 0.04 156);
-  --app-success-ink: oklch(0.4 0.1 156);
-  --app-warning: oklch(0.7 0.13 78);
-  --app-warning-soft: oklch(0.96 0.05 85);
-  --app-warning-ink: oklch(0.45 0.1 68);
+  --app-success: #708c69;
+  --app-success-soft: #e0efdc;
+  --app-success-ink: #4a6545;
+  --app-warning: #bd9256;
+  --app-warning-soft: #faebd4;
+  --app-warning-ink: #725936;
   --app-danger: oklch(0.56 0.19 25);
   --app-danger-soft: oklch(0.952 0.04 25);
   --app-danger-ink: oklch(0.45 0.17 25);

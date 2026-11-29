@@ -38,7 +38,7 @@ export function OrganizerHeader({ organization }: { organization: string }) {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-app-line bg-app-surface/95 lg:flex print:hidden">
+      <aside className="sticky top-3 ml-3 hidden h-[calc(100vh-1.5rem)] w-64 shrink-0 flex-col rounded-[1.75rem] border border-app-line bg-app-surface-muted/75 lg:flex print:hidden">
         <Link href="/organizador" aria-label="ConvitePlus, visão geral" className="flex h-20 items-center gap-3 border-b border-app-line px-5">
           <span className="grid size-11 place-items-center rounded-full bg-app-brand-soft">
             <Image src="/images/logoIcon.ico" alt="" width={30} height={30} className="size-8 rounded-xl" />
