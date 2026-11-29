@@ -8,6 +8,8 @@ const schema = new mongoose.Schema(
     active: { type: Boolean, default: true, required: true },
     emailVerifiedAt: { type: Date, default: null },
     googleSub: { type: String, select: false },
+    googleName: { type: String, trim: true, maxlength: 100 },
+    googlePicture: { type: String, maxlength: 2048 },
   },
   { timestamps: true },
 );

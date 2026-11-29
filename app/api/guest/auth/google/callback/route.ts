@@ -10,6 +10,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { issueSession } from "@/lib/session";
 import { authenticateGoogleOrganizer } from "@/lib/organizer-google";
+import { googleProfileName, googleProfilePicture } from "@/lib/google-profile";
 import * as z from "zod";
 
 const STATE_COOKIE = "conviteplus_google_oauth_state";
@@ -31,17 +32,28 @@ type GoogleTokenInfo = {
   picture?: string;
 };
 
-function googleProfilePicture(value: string | undefined) {
-  if (!value) return "";
+async function readOrganizerProfile(identity: GoogleTokenInfo, accessToken?: string) {
+  const name = googleProfileName(identity.name);
+  const picture = googleProfilePicture(identity.picture);
+  if ((name && picture) || !accessToken) return { name, picture };
+
   try {
-    const url = new URL(value);
-    return url.protocol === "https:" &&
-      url.hostname.endsWith(".googleusercontent.com")
-      ? url.toString()
-      : "";
+    const response = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(2000),
+    });
+    if (response.ok) {
+      const profile = await response.json() as Pick<GoogleTokenInfo, "sub" | "name" | "picture">;
+      if (profile.sub === identity.sub) {
+        return { name: name || googleProfileName(profile.name), picture: picture || googleProfilePicture(profile.picture) };
+      }
+    }
   } catch {
-    return "";
+    // O perfil é complementar à identidade já validada para entrar.
   }
+  return { name, picture };
 }
 
 function stateMatches(expected: string | undefined, actual: string | null) {
@@ -150,7 +162,7 @@ export async function GET(request: NextRequest) {
       console.error("Google OAuth recusou a troca do código:", tokenResponse.status);
       return fail(request, "exchange", mode);
     }
-    const tokenData = (await tokenResponse.json()) as { id_token?: string };
+    const tokenData = (await tokenResponse.json()) as { id_token?: string; access_token?: string };
     if (!tokenData.id_token || tokenData.id_token.length > 16_384) {
       return fail(request, "identity", mode);
     }
@@ -183,8 +195,9 @@ export async function GET(request: NextRequest) {
       return redirectTo(request, result.matchedCount ? "/admin/configuracoes/oauth?teste=ok" : "/admin/configuracoes/oauth?teste=falha", true);
     }
     if (mode === "organizer") {
+      const profile = await readOrganizerProfile(identity, tokenData.access_token);
       const scope = await authenticateGoogleOrganizer({
-        sub: identity.sub, email: email.data, name: typeof identity.name === "string" ? identity.name : undefined, hd: identity.hd,
+        sub: identity.sub, email: email.data, ...profile, hd: identity.hd,
       });
       if (!scope) return fail(request, "organizer_account", mode);
       const response = redirectTo(request, safeOrganizerReturnTo(request.cookies.get(NEXT_COOKIE)?.value), true);

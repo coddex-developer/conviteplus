@@ -4,8 +4,8 @@ import { z } from "zod";
 import { getSupportViewer } from "@/lib/support-auth";
 import { supportIdleMs } from "@/lib/support-display";
 import { sendSupportEmail } from "@/lib/support-email";
+import { getSupportOrganizerProfiles } from "@/lib/support-organizer-profile";
 import SupportTicketDB from "@/models/SupportTicketDB";
-import UserDB from "@/models/UserDB";
 
 const ticketSchema = z.object({
   role: z.enum(["guest", "organizer"]),
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
     }
 
     const requesterName = viewer.role === "guest" ? viewer.guestName :
-      (await UserDB.findById(viewer.id).select("name").lean<{ name?: string }>())?.name;
+      (await getSupportOrganizerProfiles([viewer.id])).get(viewer.id)?.name;
     const now = new Date();
     const ticket = await SupportTicketDB.create({
       ...viewer.scope,

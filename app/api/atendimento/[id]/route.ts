@@ -5,6 +5,7 @@ import { withDbTransaction } from "@/lib/db-transaction";
 import { getSupportViewer } from "@/lib/support-auth";
 import { supportId, supportIdleMs, supportRoles } from "@/lib/support-display";
 import { sendSupportEmail } from "@/lib/support-email";
+import { getSupportOrganizerProfiles } from "@/lib/support-organizer-profile";
 import SupportMessageDB from "@/models/SupportMessageDB";
 import SupportTicketDB from "@/models/SupportTicketDB";
 
@@ -48,9 +49,13 @@ export async function GET(request: NextRequest, context: Context) {
     ...(ticket.answer ? [{ id: "answer", senderRole: "admin", text: ticket.answer, sentAt: null }] : []),
   ] : [];
   const isAdmin = result.viewer.role === "admin";
+  const profile = isAdmin && ticket.requesterRole === "organizer"
+    ? (await getSupportOrganizerProfiles([ticket.requesterId])).get(String(ticket.requesterId))
+    : undefined;
   return NextResponse.json({
     subject: ticket.subject,
-    name: ticket.requesterName || (ticket.requesterRole === "guest" ? "Convidado" : "Organizador"),
+    name: profile?.name || ticket.requesterName || (ticket.requesterRole === "guest" ? "Convidado" : "Organizador"),
+    picture: profile?.picture ?? null,
     status: ticket.status,
     expiresAt: ticket.chatExpiresAt ?? null,
     serverNow: Date.now(),

@@ -112,6 +112,7 @@ test("Google organizer login rejects suspended accounts and third-party email cl
   const { authenticateGoogleOrganizer } = loadSource("lib/organizer-google.ts", {
     "@/lib/audit": { recordAudit: () => assert.fail("Rejected logins must not write audit entries") },
     "@/lib/db-transaction": { withDbTransaction: (work) => work({}) },
+    "@/lib/google-profile": loadSource("lib/google-profile.ts", {}),
     "@/models/OrganizationDB": {},
     "@/models/OrganizationMemberDB": {},
     "@/models/UserDB": {
@@ -122,6 +123,51 @@ test("Google organizer login rejects suspended accounts and third-party email cl
   assert.equal(await authenticateGoogleOrganizer({ sub: "first", email: "owner@gmail.com" }), null);
   user = { active: true, login: "owner@example.com" };
   assert.equal(await authenticateGoogleOrganizer({ sub: "first", email: "owner@example.com" }), null);
+});
+
+test("Google organizer login refreshes the support profile without changing the registered name", async () => {
+  const picture = "https://lh3.googleusercontent.com/profile";
+  let saves = 0;
+  const user = {
+    _id: owner.userId, active: true, login: "owner@gmail.com", name: "Cadastro administrativo",
+    googleSub: "verified-sub", emailVerifiedAt: new Date(), save: async () => { saves++; },
+  };
+  const googleProfile = loadSource("lib/google-profile.ts", {});
+  const { authenticateGoogleOrganizer } = loadSource("lib/organizer-google.ts", {
+    "@/lib/audit": { recordAudit: async () => {} },
+    "@/lib/db-transaction": { withDbTransaction: (work) => work({}) },
+    "@/lib/google-profile": googleProfile,
+    "@/models/OrganizationDB": {
+      findOne: () => ({ sort: () => ({ session: async () => ({ _id: owner.organizationId }) }) }),
+    },
+    "@/models/OrganizationMemberDB": {
+      find: () => ({ select: () => ({ session: async () => [{ organizationId: owner.organizationId }] }) }),
+    },
+    "@/models/UserDB": {
+      init: async () => {},
+      findOne: () => ({ select: () => ({ session: async () => user }) }),
+    },
+  });
+  const login = (profile) => authenticateGoogleOrganizer({ sub: user.googleSub, email: user.login, ...profile });
+  assert.deepEqual(await login({ name: "  Nome do Google ", picture }), owner);
+  await login({ name: "Nome do Google", picture: "https://example.com/photo" });
+  assert.equal(saves, 1);
+  assert.equal(user.name, "Cadastro administrativo");
+  assert.equal(user.googleName, "Nome do Google");
+  assert.equal(user.googlePicture, picture);
+
+  const { getSupportOrganizerProfiles } = loadSource("lib/support-organizer-profile.ts", {
+    "@/lib/google-profile": googleProfile,
+    "@/models/UserDB": {
+      find: (filter) => {
+        assert.deepEqual(filter, { _id: { $in: [owner.userId] }, role: "organizer" });
+        return { select: () => ({ lean: async () => [user] }) };
+      },
+    },
+  });
+  assert.deepEqual((await getSupportOrganizerProfiles([owner.userId, owner.userId])).get(owner.userId), {
+    name: "Nome do Google", picture,
+  });
 });
 
 test("organizer code requests report failed delivery and keep unknown addresses generic", async () => {
@@ -1151,6 +1197,11 @@ test("support conversations expire after two minutes, preserve history and notif
     },
     "@/lib/support-display": support,
     "@/lib/support-email": { sendSupportEmail: async (_row, kind) => emails.push(kind) },
+    "@/lib/support-organizer-profile": {
+      getSupportOrganizerProfiles: async () => new Map([[requester.id, {
+        name: "John Doe", picture: "https://lh3.googleusercontent.com/profile",
+      }]]),
+    },
     "@/models/SupportMessageDB": {
       init: async () => {},
       exists: (key) => query(entries.find((row) => Object.entries(key).every(([field, value]) => row[field] === value))),
@@ -1194,6 +1245,10 @@ test("support conversations expire after two minutes, preserve history and notif
   assert.deepEqual(emails, ["admin_message"]);
 
   const view = await (await GET(request("organizer", "GET"), context)).json();
+  const adminView = await (await GET(request("admin", "GET"), context)).json();
+  assert.equal(adminView.name, "John Doe");
+  assert.equal(adminView.picture, "https://lh3.googleusercontent.com/profile");
+  assert.equal(view.picture, null);
   assert.deepEqual(view.messages.map((row) => row.text), [ticket.message, ticket.answer, message.text]);
   await PATCH(request("organizer", "PATCH", { action: "read", at: new Date(0).toISOString() }), context);
   assert.equal(ticket.requesterUnread, true);

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, Inbox, MessageCircle } from "lucide-react";
+import { SupportAvatar } from "@/components/support/support-avatar";
 import { SupportChat } from "@/components/support/support-chat";
 import { SupportForm } from "@/components/support/support-form";
 import { SupportInboxRefresh } from "@/components/support/support-inbox-refresh";
@@ -8,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import type { SupportScope } from "@/lib/support-auth";
+import { getSupportOrganizerProfiles } from "@/lib/support-organizer-profile";
 import { supportId, supportLabels, supportPath, type SupportRole } from "@/lib/support-display";
 import { formatDateTimeInTimeZone } from "@/lib/timezone";
 import SupportTicketDB from "@/models/SupportTicketDB";
@@ -31,6 +33,9 @@ export async function SupportCenter({ role, scope, before, selected, status }: {
     ...(cursor && { $or: [{ updatedAt: { $lt: cursor.updatedAt } }, { updatedAt: cursor.updatedAt, _id: { $lt: cursor._id } }] }),
   }).sort({ updatedAt: -1, _id: -1 }).limit(26).lean();
   const tickets = rows.slice(0, 25);
+  const profiles = await getSupportOrganizerProfiles(isAdmin
+    ? tickets.filter((ticket) => ticket.requesterRole === "organizer").map((ticket) => ticket.requesterId)
+    : []);
   const activeId = typeof selected === "string" && supportId.test(selected) ? selected.toLowerCase() : undefined;
 
   function getHref(ticket?: string, previous?: string, filtered = status) {
@@ -80,13 +85,15 @@ export async function SupportCenter({ role, scope, before, selected, status }: {
               {tickets.map((ticket) => {
                 const id = String(ticket._id);
                 const unread = isAdmin ? ticket.adminUnread : ticket.requesterUnread;
-                const name = ticket.requesterName || (ticket.requesterRole === "guest" ? "Convidado" : "Organizador");
+                const profile = ticket.requesterRole === "organizer" ? profiles.get(String(ticket.requesterId)) : undefined;
+                const name = profile?.name || ticket.requesterName || (ticket.requesterRole === "guest" ? "Convidado" : "Organizador");
                 return <li key={id}>
                   <Link aria-current={activeId === id ? "page" : undefined} href={getHref(id, beforeId)}
                     className={`flex min-w-0 items-start gap-3 px-4 py-3.5 outline-none transition hover:bg-app-surface-muted/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-app-ring ${activeId === id ? "bg-app-brand-soft/65" : ""}`}>
-                    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-app-brand-soft text-xs font-semibold text-app-brand-ink">
-                      {isAdmin ? name.slice(0, 2).toUpperCase() : <MessageCircle className="size-4" />}
-                    </span>
+                    {isAdmin ? <SupportAvatar name={name} picture={profile?.picture} size={36} /> :
+                      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-app-brand-soft text-app-brand-ink">
+                        <MessageCircle className="size-4" />
+                      </span>}
                     <span className="min-w-0 flex-1 space-y-1">
                       <span className="block truncate text-sm font-semibold text-app-ink">{ticket.subject}</span>
                       {isAdmin && <span className="block truncate text-xs text-app-ink-muted">{name}</span>}

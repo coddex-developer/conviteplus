@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
+import { SupportAvatar } from "@/components/support/support-avatar";
 import { notifySupport, useSupportUpdates } from "@/components/support/use-support-updates";
 import { supportLabels, type SupportRole } from "@/lib/support-display";
 import { formatDateTimeInTimeZone } from "@/lib/timezone";
@@ -12,6 +13,7 @@ import { formatDateTimeInTimeZone } from "@/lib/timezone";
 type Message = { id: string; text: string; sentAt: string | null; senderRole: SupportRole };
 type Conversation = {
   name: string;
+  picture?: string | null;
   subject: string;
   status: keyof typeof supportLabels;
   expiresAt: string | null;
@@ -139,7 +141,8 @@ export function SupportChat({ ticketId, role }: { ticketId: string; role: Suppor
     <section aria-label="Conversa do chamado" className="premium-surface flex min-w-0 flex-col overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-app-line p-4 sm:p-5">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink"><MessageCircle aria-hidden="true" className="size-5" /></span>
+          {role === "admin" ? <SupportAvatar name={conversation.name} picture={conversation.picture} size={40} /> :
+            <span className="grid size-10 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink"><MessageCircle aria-hidden="true" className="size-5" /></span>}
           <div className="min-w-0">
             <h2 className="font-heading text-lg font-semibold break-words">{conversation.subject}</h2>
             <p className="text-sm text-app-ink-muted">{role === "admin" ? conversation.name : "Equipe de suporte"}</p>
