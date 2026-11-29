@@ -164,7 +164,7 @@ export function AdminDashboardShell({
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div data-dashboard-column className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-app-line bg-app-canvas/85 backdrop-blur-xl print:hidden">
           <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
@@ -249,9 +249,9 @@ export function AdminDashboardShell({
           )}
         </header>
 
-        <div className="min-w-0 flex-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
+        <div data-dashboard-content className="min-w-0 flex-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
       </div>
-      <nav aria-label="Navegação rápida administrativa"
+      <nav data-dashboard-quick-nav aria-label="Navegação rápida administrativa"
         className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-[1.5rem] border border-app-line bg-app-surface/95 p-1.5 shadow-app-lg backdrop-blur-xl lg:hidden print:hidden">
         {mobileNavItems.map(({ href, label, icon: Icon, active }) => (
           <Link key={href} href={href} aria-label={label} aria-current={active ? "page" : undefined}

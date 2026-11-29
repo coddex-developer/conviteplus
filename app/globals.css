@@ -259,6 +259,44 @@ body {
   }
 }
 
+@media screen and (width < 64rem) {
+  [data-support-chat-open] .app-scope:has([data-support-conversation]) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 24rem;
+
+    :is([data-dashboard-quick-nav], [data-dashboard-footer]) {
+      display: none;
+    }
+
+    :is([data-dashboard-column], [data-dashboard-content], [data-support-conversation], [data-support-conversation-body]) {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    :is([data-dashboard-content], [data-support-conversation]) {
+      width: 100%;
+      max-width: none;
+      padding: 0;
+    }
+
+    [data-support-conversation-body] {
+      align-items: stretch;
+    }
+
+    [data-support-chat] {
+      flex: 1;
+      min-height: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
+}
+
 .app-scope h1,
 .app-scope h2,
 .app-scope h3,

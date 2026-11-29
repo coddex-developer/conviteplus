@@ -1,8 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { GuestDashboardFooter } from "@/components/guest/guest-dashboard-footer";
-import { GuestDashboardNavigation } from "@/components/guest/guest-dashboard-navigation";
-import { GuestSettingsProvider } from "@/components/guest/contexts/GuestSettingsContext";
+import { GuestDashboardShell } from "@/components/guest/guest-dashboard-shell";
 import { getGuestAccount, guestAccountForClient } from "@/lib/guest-account";
 import { getGuestSessionFromCookies } from "@/lib/guest-auth";
 
@@ -21,13 +19,5 @@ async function GuestShell({ children }: { children: ReactNode }) {
   const account = await getGuestAccount(session.accountId);
   if (!account) redirect("/convidado/entrar");
 
-  return (
-    <GuestSettingsProvider account={guestAccountForClient(account)}>
-      <div className="app-scope flex min-h-screen flex-col bg-app-canvas text-app-ink">
-        <GuestDashboardNavigation />
-        <div className="flex-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
-        <GuestDashboardFooter />
-      </div>
-    </GuestSettingsProvider>
-  );
+  return <GuestDashboardShell account={guestAccountForClient(account)}>{children}</GuestDashboardShell>;
 }

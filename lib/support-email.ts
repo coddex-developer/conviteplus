@@ -41,13 +41,14 @@ export async function sendSupportEmail(ticket: TicketForEmail, event: "opened" |
     if (!["https:", "http:"].includes(link.protocol)) return;
     const title = event === "opened" ? `${name} abriu um novo chamado` :
       toAdmin ? `${name} enviou uma nova mensagem` : "O suporte enviou uma nova mensagem";
-    const button = "Abrir conversa";
+    const button = role === "guest" ? "Abrir chat no meu painel" : "Abrir conversa";
+    const action = `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#315bb1" style="border-radius:9px"><a href="${escapeHtml(link.href)}" style="display:inline-block;border:12px solid #315bb1;color:#fff;font-size:16px;text-decoration:none;font-weight:bold">${button}</a></td></tr></table>`;
 
     await sendNotificationEmail(smtp, {
       to,
       subject: event === "opened" ? "Novo chamado de suporte · ConvitePlus" : "Nova mensagem de suporte · ConvitePlus",
       text: `${title}\n\n${ticket.subject}\n\n${button}: ${link.href}`,
-      html: `<div style="background:#f4f6fb;padding:28px 12px;font-family:Arial,sans-serif;color:#25324b"><div style="max-width:540px;margin:auto;background:#fff;border:1px solid #dfe5f0;border-radius:18px;padding:28px"><p style="color:#315bb1;font-weight:bold;margin:0 0 18px">ConvitePlus</p><h1 style="font-size:22px;margin:0 0 12px">${escapeHtml(title)}</h1><p style="line-height:1.5;margin:0 0 22px">${escapeHtml(ticket.subject)}</p><a style="display:inline-block;background:#315bb1;color:#fff;border-radius:9px;padding:12px 18px;text-decoration:none;font-weight:bold" href="${escapeHtml(link.href)}">${button}</a></div></div>`,
+      html: `<div style="background:#f4f6fb;padding:28px 12px;font-family:Arial,sans-serif;color:#25324b"><div style="max-width:540px;margin:auto;background:#fff;border:1px solid #dfe5f0;border-radius:18px;padding:28px"><p style="color:#315bb1;font-weight:bold;margin:0 0 18px">ConvitePlus</p><h1 style="font-size:22px;margin:0 0 12px">${escapeHtml(title)}</h1><p style="line-height:1.5;margin:0 0 22px">${escapeHtml(ticket.subject)}</p>${action}</div></div>`,
     });
   } catch {
     console.error("Não foi possível enviar o aviso de suporte por e-mail.");

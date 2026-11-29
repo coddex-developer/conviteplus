@@ -15,7 +15,7 @@ async function OrganizerShell({ children }: { children: ReactNode }) {
   return (
     <div className="app-scope min-h-dvh bg-app-canvas text-app-ink lg:flex">
       <OrganizerHeader organization={organization?.name ?? "Organização"} availableCredits={billing.availableCredits} />
-      <main id="main-content" className="mx-auto min-w-0 flex-1 px-4 py-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-9 lg:max-w-none lg:px-8 lg:pb-9 print:py-0">
+      <main data-dashboard-content id="main-content" className="mx-auto min-w-0 flex-1 px-4 py-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-9 lg:max-w-none lg:px-8 lg:pb-9 print:py-0">
         {children}
       </main>
     </div>

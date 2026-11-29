@@ -150,7 +150,7 @@ export function GuestDashboardNavigation() {
         </nav>
       )}
     </header>
-    <nav aria-label="Navegação rápida do convidado"
+    <nav data-dashboard-quick-nav aria-label="Navegação rápida do convidado"
       className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-4 rounded-[1.5rem] border border-app-line bg-app-surface/95 p-1.5 shadow-app-lg backdrop-blur-xl lg:hidden print:hidden">
       {[
         { href: "/convidado", label: "Início", icon: CalendarDays },

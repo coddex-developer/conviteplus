@@ -16,7 +16,8 @@ export function supportReturnTo(role: "admin" | "organizer", next: string | unde
 }
 
 export function supportEmailPath(role: SupportRole, ticketId: string) {
-  const login = role === "admin" ? "/admin/entrar" : role === "guest" ? "/convidado/entrar" : "/entrar";
+  if (role === "guest") return supportPath(role, ticketId);
+  const login = role === "admin" ? "/admin/entrar" : "/entrar";
   return `${login}?next=${encodeURIComponent(supportPath(role, ticketId))}`;
 }
 

@@ -47,7 +47,8 @@ export async function SupportCenter({ role, scope, before, selected, status }: {
   }
 
   return (
-    <section className={`premium-page space-y-4 sm:space-y-5 ${role === "organizer" ? "" : "p-4 sm:p-7"}`}>
+    <section data-support-conversation={activeId ? "" : undefined}
+      className={`premium-page ${activeId ? "lg:space-y-5" : "space-y-4 sm:space-y-5"} ${role === "organizer" ? "" : "p-4 sm:p-7"}`}>
       <SupportInboxRefresh role={role} />
       <div className={activeId ? "hidden xl:block" : undefined}>
         <PageHeader
@@ -62,11 +63,11 @@ export async function SupportCenter({ role, scope, before, selected, status }: {
         />
       </div>
 
-      {activeId && <Link className={buttonVariants({ variant: "ghost", className: "xl:hidden" })} href={getHref(undefined, beforeId)}>
+      {activeId && <Link className={buttonVariants({ variant: "ghost", className: "max-lg:m-2 max-lg:shrink-0 max-lg:self-start xl:hidden" })} href={getHref(undefined, beforeId)}>
         <ArrowLeft aria-hidden="true" /> Voltar aos chamados
       </Link>}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(17rem,0.8fr)_minmax(0,1.7fr)]">
+      <div data-support-conversation-body className="grid items-start gap-4 xl:grid-cols-[minmax(17rem,0.8fr)_minmax(0,1.7fr)]">
         <aside className={`premium-surface min-w-0 overflow-hidden ${activeId ? "hidden xl:block" : ""}`} aria-label="Caixa de entrada">
           <div className="space-y-3 border-b border-app-line p-4">
             <h2 className="flex items-center gap-2 font-heading text-base font-semibold">

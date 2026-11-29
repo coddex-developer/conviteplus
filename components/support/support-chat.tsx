@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleCheck, Clock3, MessageCircle, RotateCcw, Send } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
@@ -38,6 +38,12 @@ export function SupportChat({ ticketId, role }: { ticketId: string; role: Suppor
   const scroll = useRef<HTMLDivElement>(null);
   const shouldScroll = useRef(true);
   const readAttempt = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-support-chat-open", "");
+    return () => root.removeAttribute("data-support-chat-open");
+  }, []);
 
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
@@ -131,15 +137,15 @@ export function SupportChat({ ticketId, role }: { ticketId: string; role: Suppor
     }
   }
 
-  if (!conversation) return <div className="premium-surface p-6 text-sm text-app-ink-muted" role="status">{error || "Carregando conversa…"}</div>;
+  if (!conversation) return <div data-support-chat className="premium-surface p-6 text-sm text-app-ink-muted" role="status">{error || "Carregando conversa…"}</div>;
 
   const resolved = conversation.status === "resolved";
   const active = !resolved && seconds > 0;
   const cursor = history ? history.before : conversation.before;
   const messages = [...new Map([...(history?.messages ?? []), ...conversation.messages].map((item) => [item.id, item])).values()];
   return (
-    <section aria-label="Conversa do chamado" className="premium-surface flex min-w-0 flex-col overflow-hidden">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-app-line p-4 sm:p-5">
+    <section data-support-chat aria-label="Conversa do chamado" className="premium-surface flex min-w-0 flex-col overflow-hidden">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-app-line p-4 sm:p-5">
         <div className="flex min-w-0 items-start gap-3">
           {role === "admin" ? <SupportAvatar name={conversation.name} picture={conversation.picture} size={40} /> :
             <span className="grid size-10 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink"><MessageCircle aria-hidden="true" className="size-5" /></span>}
@@ -162,7 +168,7 @@ export function SupportChat({ ticketId, role }: { ticketId: string; role: Suppor
       <div ref={scroll} onScroll={(event) => {
         const area = event.currentTarget;
         shouldScroll.current = area.scrollHeight - area.scrollTop - area.clientHeight < 120;
-      }} className="h-[min(42dvh,28rem)] min-h-52 overflow-y-auto bg-app-surface-muted/40 p-4 sm:h-[min(51dvh,34rem)] sm:p-5">
+      }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-app-surface-muted/40 p-4 sm:p-5 lg:h-[min(51dvh,34rem)] lg:min-h-52 lg:flex-none">
         {cursor && <Button type="button" variant="outline" disabled={loadingHistory} className="mx-auto mb-4 flex"
           onClick={() => void loadHistory(cursor)}>{loadingHistory ? "Carregando…" : "Carregar mensagens anteriores"}</Button>}
         <ol className="space-y-3" aria-label="Histórico de mensagens">
@@ -183,7 +189,7 @@ export function SupportChat({ ticketId, role }: { ticketId: string; role: Suppor
         </ol>
       </div>
 
-      <div className="space-y-2 border-t border-app-line p-4 sm:p-5">
+      <div className="shrink-0 space-y-2 border-t border-app-line p-4 sm:p-5 max-lg:pb-[calc(1rem+env(safe-area-inset-bottom))]">
         {error && <p role="alert" className="text-sm text-app-danger-ink">{error}</p>}
         {active ? (
           <form onSubmit={send} className="flex items-end gap-2">
