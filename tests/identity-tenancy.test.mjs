@@ -32,6 +32,15 @@ const otherEventId = "507f1f77bcf86cd799439014";
 const legacyEventId = "507f1f77bcf86cd799439015";
 const origin = "https://conviteplus.test";
 
+test("RSVP change notifications accept an email-verified guest without a phone", async () => {
+  const { default: Notification } = loadSource("models/RSVPChangeNotificationDB.ts", {});
+  const change = { field: "status", from: "pending", to: "confirmed" };
+  const notification = new Notification({ eventId: ownEventId, guestName: "Convidado", phone: "", changes: [change] });
+  await notification.validate();
+  assert.equal(notification.phone, "");
+  assert.equal(notification.changes[0].to, "confirmed");
+});
+
 test("sessions use independent cookies, check expiration and end on the server", async () => {
   let stored;
   const db = {
