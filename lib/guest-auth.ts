@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { readSession } from "@/lib/session";
 
 export function accountNeedsMigration(account: {
@@ -19,6 +19,7 @@ export function getGuestSessionIdentity(request: NextRequest) {
 }
 
 export async function getGuestSessionFromCookies() {
+  await connection();
   return guestIdentity(await cookies());
 }
 

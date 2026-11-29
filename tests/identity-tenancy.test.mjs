@@ -5,7 +5,7 @@ import { test } from "node:test";
 import ts from "typescript";
 import nextServer from "next/server.js";
 import { ObjectId } from "mongodb";
-import { processPlan } from "../scripts/migrate-identities.mjs";
+import { matchesLegacyIndex, processPlan } from "../scripts/migrate-identities.mjs";
 
 const { NextRequest, NextResponse } = nextServer;
 const loadPackage = createRequire(import.meta.url);
@@ -31,6 +31,16 @@ const ownEventId = "507f1f77bcf86cd799439013";
 const otherEventId = "507f1f77bcf86cd799439014";
 const legacyEventId = "507f1f77bcf86cd799439015";
 const origin = "https://conviteplus.test";
+
+test("migration recognizes both historical event phone indexes and rejects custom indexes", () => {
+  const eventPhone = { legacy: "eventId_1_phone_1", key: { eventId: 1, phone: 1 } };
+  const ordinary = { unique: true, key: eventPhone.key };
+  assert.equal(matchesLegacyIndex(ordinary, eventPhone), true);
+  assert.equal(matchesLegacyIndex({ ...ordinary, sparse: true }, eventPhone), true);
+  assert.equal(matchesLegacyIndex({ ...ordinary, unique: false }, eventPhone), false);
+  assert.equal(matchesLegacyIndex({ ...ordinary, partialFilterExpression: { active: true } }, eventPhone), false);
+  assert.equal(matchesLegacyIndex({ unique: true, key: { email: 1 } }, { legacy: "email_1", key: { email: 1 } }), false);
+});
 
 test("RSVP change notifications accept an email-verified guest without a phone", async () => {
   const { default: Notification } = loadSource("models/RSVPChangeNotificationDB.ts", {});

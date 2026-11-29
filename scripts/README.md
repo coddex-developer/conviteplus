@@ -48,8 +48,10 @@ auditoria registra as atribuições efetivas.
 
 Planeje uma janela sem versões antigas gravando para usar
 `--apply --replace-legacy-indexes`. Essa opção libera múltiplos registros sem
-telefone ou conta por evento. O comando só retira índices esparsos que
-reconhece depois de criar todos os substitutos. A criação dos índices ocorre
+telefone ou conta por evento. O comando só retira os índices legados que
+reconhece depois de criar todos os substitutos. Isso inclui os índices únicos
+de evento e telefone criados pelas primeiras versões, com ou sem a opção
+esparsa. A criação dos índices ocorre
 fora da transação de vínculos e pode ser repetida. Revalide a criação e as
 contagens em homologação antes da implantação.
 

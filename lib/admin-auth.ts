@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import { readSession } from "@/lib/session";
 import UserDB from "@/models/UserDB";
@@ -50,7 +50,10 @@ export async function getAdminSession(request: NextRequest) {
   return activeAdminSession(request.cookies);
 }
 
-export const hasValidAdminSession = cache(async () => (await activeAdminSession(await cookies())) !== null);
+export const hasValidAdminSession = cache(async () => {
+  await connection();
+  return (await activeAdminSession(await cookies())) !== null;
+});
 
 export async function adminAuthorizationError(request: NextRequest) {
   try {

@@ -55,7 +55,18 @@ Aplicação no banco informado em MONGODB_URI
   node scripts/migrate-identities.mjs --database <banco> [--file <mapeamento.json>] --apply [--replace-legacy-indexes]
 
 A prévia só consulta. --apply cria índices parciais e grava os vínculos revisados.
---replace-legacy-indexes também retira os índices esparsos conhecidos após validar seus substitutos.`;
+--replace-legacy-indexes também retira os índices legados conhecidos após validar seus substitutos.`;
+
+export function matchesLegacyIndex(legacy, index) {
+  const supportsNonSparse = index.legacy === "eventId_1_phone_1";
+  return legacy.unique === true &&
+    JSON.stringify(legacy.key) === JSON.stringify(index.key) &&
+    (legacy.sparse === true || supportsNonSparse) &&
+    !legacy.partialFilterExpression &&
+    !legacy.collation &&
+    legacy.expireAfterSeconds === undefined &&
+    legacy.hidden !== true;
+}
 
 async function inspectIndexes(db, replaceLegacy) {
   for (const index of indexes) {
@@ -80,7 +91,7 @@ async function inspectIndexes(db, replaceLegacy) {
         JSON.stringify(replacement.partialFilterExpression) !== JSON.stringify(filter))) {
       throw new Error(`O índice ${index.name} não tem a configuração esperada.`);
     }
-    if (replaceLegacy && legacy && (!legacy.unique || !legacy.sparse || !sameKey(legacy))) {
+    if (replaceLegacy && legacy && !matchesLegacyIndex(legacy, index)) {
       throw new Error(`O índice ${index.legacy} exige revisão manual.`);
     }
     console.log(`${index.collection}.${index.name}: ${replacement ? "pronto" : "a criar"}${legacy ? " (índice legado presente)" : ""}`);
@@ -97,12 +108,12 @@ async function ensureIndexes(db, replaceLegacy) {
     });
   }
   if (!replaceLegacy) return;
-  // Todos os substitutos já existem. Só retira os índices esparsos reconhecidos.
+  // Os substitutos existem antes da retirada dos índices legados reconhecidos.
   for (const index of indexes) {
     const collection = db.collection(index.collection);
     const legacy = (await collection.indexes()).find((item) => item.name === index.legacy);
     if (!legacy) continue;
-    if (!legacy.unique || !legacy.sparse || JSON.stringify(legacy.key) !== JSON.stringify(index.key)) {
+    if (!matchesLegacyIndex(legacy, index)) {
       throw new Error(`A configuração do índice legado ${index.legacy} mudou. Confira antes de prosseguir.`);
     }
     await collection.dropIndex(legacy.name);

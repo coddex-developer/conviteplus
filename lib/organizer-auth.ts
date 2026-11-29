@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { readSession } from "@/lib/session";
 import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
@@ -24,7 +24,10 @@ export function getOrganizerScope(request: NextRequest) {
   return activeOrganizerScope(request.cookies);
 }
 
-export const getOrganizerPageScope = cache(async () => activeOrganizerScope(await cookies()));
+export const getOrganizerPageScope = cache(async () => {
+  await connection();
+  return activeOrganizerScope(await cookies());
+});
 
 export function organizerAuthorizationError() {
   return NextResponse.json({ message: "Entre como organizador para continuar." }, { status: 401 });
