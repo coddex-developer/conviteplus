@@ -7,6 +7,7 @@ import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
+import { isEventPublicationActive } from "@/lib/billing";
 
 type RouteContext = { params: Promise<{ id: string }> };
 const RequestSchema = z.object({
@@ -37,11 +38,11 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   try {
     await dbConnect();
     const [event, existingResponse, account] = await Promise.all([
-      EventDB.findOne({ _id: id, published: { $ne: false }, archivedAt: null }).select("allowOpenList rsvpDeadline"),
+      EventDB.findOne({ _id: id, published: true, archivedAt: null }).select("organizationId billingGrant published allowOpenList rsvpDeadline"),
       RSVPDB.exists({ eventId: id, accountId }),
       GuestAccountDB.findById(accountId).select("phone emailVerified").lean(),
     ]);
-    if (!event) {
+    if (!event || !(await isEventPublicationActive(event))) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
     if (event.allowOpenList === false) {

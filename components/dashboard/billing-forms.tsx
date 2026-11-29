@@ -54,7 +54,9 @@ export function PlanForm() {
     const data = new FormData(form);
     if (await send({ action: "create", name: String(data.get("name")), description: String(data.get("description")),
       priceCents: moneyToCents(data.get("price")), periodDays: kind === "manual" ? Number(data.get("days")) : 30, maxActiveEvents: Number(data.get("limit")),
-      purchaseKind: kind, ...(kind !== "manual" ? { peoplePerEvent: Number(data.get("people")) } : {}) },
+      purchaseKind: kind,
+      ...(kind === "package" ? { creditValidityDays: Number(data.get("creditDays")), publicationPeriodDays: Number(data.get("publicationDays")) } : {}),
+      ...(kind !== "manual" ? { peoplePerEvent: Number(data.get("people")) } : {}) },
     "Plano criado")) { form.reset(); setKind("manual"); }
   }
   return <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
@@ -67,6 +69,14 @@ export function PlanForm() {
     {kind === "manual" && <Field label="Período em dias" htmlFor="plan-days" required>
       <Input id="plan-days" name="days" type="number" min={1} max={3660} defaultValue={30} required />
     </Field>}
+    {kind === "package" && <>
+      <Field label="Validade dos créditos" htmlFor="plan-credit-days" required>
+        <Input id="plan-credit-days" name="creditDays" type="number" min={1} max={3660} defaultValue={30} required />
+      </Field>
+      <Field label="Validade da publicação" htmlFor="plan-publication-days" required>
+        <Input id="plan-publication-days" name="publicationDays" type="number" min={1} max={3660} defaultValue={30} required />
+      </Field>
+    </>}
     <Field label={kind === "package" ? "Créditos de publicação" : "Limite de eventos ativos"} htmlFor="plan-limit" required><Input id="plan-limit" name="limit" type="number" min={1} max={10000} required /></Field>
     {kind !== "manual" && <Field label="Pessoas por evento" htmlFor="plan-people" required><Input id="plan-people" name="people" type="number" min={1} max={100000} required /></Field>}
     <div className="sm:col-span-3"><Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Criar plano"}</Button></div>

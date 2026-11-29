@@ -5,6 +5,7 @@ import EventDB from "@/models/EventDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
+import { isEventPublicationActive } from "@/lib/billing";
 
 const RequestCodeSchema = z.object({
   email: z
@@ -54,8 +55,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
     await dbConnect();
-    const event = await EventDB.findOne({ _id: eventId, archivedAt: null }).select("rsvpDeadline");
-    if (!event) {
+    const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true })
+      .select("organizationId billingGrant published rsvpDeadline");
+    if (!event || !(await isEventPublicationActive(event))) {
       return NextResponse.json(
         { message: "Evento não encontrado" },
         { status: 404 },

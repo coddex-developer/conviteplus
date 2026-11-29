@@ -4,6 +4,7 @@ import EventDB from "@/models/EventDB";
 import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
+import { isEventPublicationActive } from "@/lib/billing";
 
 export async function GET(
   request: NextRequest,
@@ -23,7 +24,7 @@ export async function GET(
     const [event, response] = await Promise.all([
       EventDB.findById(id)
         .select(
-          "image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline",
+          "organizationId billingGrant published image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline",
         )
         .lean(),
       lookup
@@ -33,7 +34,7 @@ export async function GET(
         : null,
     ]);
 
-    if (!event || !response) {
+    if (!event || event.published === false || !(await isEventPublicationActive(event)) || !response) {
       return NextResponse.json(
         { message: "Este evento não está na sua lista" },
         { status: 404 },

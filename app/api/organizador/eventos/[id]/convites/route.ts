@@ -10,6 +10,7 @@ import IndividualInvitationDB from "@/models/IndividualInvitationDB";
 import EventDB from "@/models/EventDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
+import { isEventPublicationActive } from "@/lib/billing";
 
 const idSchema = z.string().regex(/^[a-f0-9]{24}$/i);
 const issueSchema = z.object({ guestId: idSchema, email: z.email().trim().toLowerCase().max(254), days: z.number().int().min(1).max(90) }).strict();
@@ -29,8 +30,13 @@ export async function POST(request: NextRequest, { params }: Context) {
     const token = individualInvitationToken();
     const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
     const outcome = await withDbTransaction(async (session) => {
-      const event = await EventDB.exists({ _id: id, organizationId: scope.organizationId, archivedAt: null }).session(session);
-      if (!event) return "missing";
+      const event = await EventDB.findOne({
+        _id: id,
+        organizationId: scope.organizationId,
+        archivedAt: null,
+        published: true,
+      }).select("organizationId billingGrant published").session(session).lean();
+      if (!event || !(await isEventPublicationActive(event))) return "missing";
       const guest = await RSVPDB.findOne({ _id: guestId, eventId: event._id }).select("accountId").session(session);
       if (!guest) return "missing";
       if (guest.accountId && !(await GuestAccountDB.exists({ _id: guest.accountId, email, emailVerified: true }).session(session))) return "email";

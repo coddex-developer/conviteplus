@@ -4,6 +4,10 @@ import { lockOrganizationBilling } from "@/lib/billing";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
 import SubscriptionDB from "@/models/SubscriptionDB";
+import BillingLedgerDB from "@/models/BillingLedgerDB";
+import EventPublicationDB from "@/models/EventPublicationDB";
+import EventDB from "@/models/EventDB";
+import { activateEventPublication } from "@/lib/billing";
 
 const providerId = z.union([z.number().int().positive(), z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/)]).transform(String);
 const providerDate = z.string().transform((value) => new Date(value)).refine((value) => Number.isFinite(value.getTime()));
@@ -21,11 +25,14 @@ export const recurringAgreement = z.object({
   auto_recurring: z.object({ frequency: z.number(), frequency_type: z.string(), currency_id: z.string(), transaction_amount: z.coerce.number() }),
 });
 
-export function paidInterval(approvedAt: Date, kind: "monthly" | "package", periodDays: number) {
+export function paidInterval(approvedAt: Date, kind: "monthly" | "package", periodDays: number, existingExpiresAt?: Date) {
   const end = new Date(approvedAt);
   if (kind === "package") {
     end.setUTCDate(end.getUTCDate() + periodDays);
     return end;
+  }
+  if (existingExpiresAt && existingExpiresAt.getTime() > approvedAt.getTime()) {
+    end.setTime(existingExpiresAt.getTime());
   }
   const day = end.getUTCDate();
   end.setUTCDate(1);
@@ -48,44 +55,215 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
     const filter = { mode: order.mode, providerPaymentId: payment.id };
     const existing = await CheckoutChargeDB.findOne(filter).session(session).lean();
     if (existing && (String(existing.checkoutId) !== checkoutId || existing.providerUpdatedAt > payment.date_last_updated)) return;
-    const revoked = !!payment.transaction_amount_refunded || ["charged_back", "refunded", "cancelled", "in_mediation"].includes(payment.status);
+    const refundedAmount = Math.round((payment.transaction_amount_refunded ?? 0) * 100);
+    const totalRevoked = ["charged_back", "refunded", "cancelled", "in_mediation"].includes(payment.status);
+    const partiallyRefunded = !totalRevoked && payment.status === "approved" && refundedAmount > 0;
+    const revoked = totalRevoked;
     const approved = payment.status === "approved" && payment.date_approved && !revoked;
+    const paymentState = revoked
+      ? "refunded"
+      : partiallyRefunded
+        ? "partially_refunded"
+        : payment.status === "approved"
+          ? "approved"
+          : payment.status === "rejected"
+            ? "rejected"
+            : payment.status === "in_process"
+              ? "processing"
+              : "awaiting_payment";
+
+    await CheckoutOrderDB.updateOne(
+      { _id: order._id },
+      { $set: { paymentState, checkoutState: approved ? "ready" : "uncertain", providerSubscriptionUpdatedAt: payment.date_last_updated } },
+      { session },
+    );
+
     if (approved && order.kind === "package" && !order.packagePaidBy) {
       order.packagePaidBy = payment.id;
       await order.save({ session });
     }
     const awarded = approved && (order.kind === "monthly" || order.packagePaidBy === payment.id);
+    const creditValidityDays = order.creditValidityDays ?? order.periodDays;
+    const publicationPeriodDays = order.publicationPeriodDays ?? 30;
     await CheckoutChargeDB.findOneAndUpdate(filter, { $set: {
       checkoutId: order._id, organizationId: order.organizationId, status: revoked && payment.status === "approved" ? "refunded" : payment.status,
       providerUpdatedAt: payment.date_last_updated, paidAt: payment.date_approved ?? null,
-      validUntil: awarded ? paidInterval(payment.date_approved!, order.kind, order.periodDays) : null,
+      paymentState,
+      refundedAmountCents: refundedAmount,
+      creditValidityDays,
+      publicationPeriodDays,
+      validUntil: awarded
+        ? paidInterval(payment.date_approved!, order.kind, order.kind === "package" ? creditValidityDays : order.periodDays)
+        : null,
       packageCreditGrant: awarded && order.kind === "package" ? order.eventLimit : 0,
       monthlyEventLimit: awarded && order.kind === "monthly" ? order.eventLimit : 0,
       peoplePerEvent: awarded ? order.peoplePerEvent : 0,
     } }, { upsert: true, session, runValidators: true });
 
+    if (revoked) {
+      const affectedCharge = await CheckoutChargeDB.findOne(filter).session(session).lean();
+      if (affectedCharge) {
+        await EventPublicationDB.updateMany(
+          {
+            organizationId: order.organizationId,
+            status: "active",
+            $or: [{ chargeId: affectedCharge._id }, { creditChargeId: affectedCharge._id }],
+          },
+          { $set: { status: "revoked", suspendedAt: payment.date_last_updated, suspendedReason: "payment_refunded" } },
+          { session },
+        );
+        await EventDB.updateMany(
+          {
+            organizationId: order.organizationId,
+            published: true,
+            "billingGrant.chargeId": affectedCharge._id,
+          },
+          { $set: { published: false, "billingGrant.status": "revoked" } },
+          { session },
+        );
+      }
+    }
+
+    if (approved) {
+      await BillingLedgerDB.create([{
+        organizationId: order.organizationId,
+        kind: "charge_approved",
+        mode: order.mode,
+        orderId: order._id,
+        eventId: order.eventId ?? null,
+        providerPaymentId: payment.id,
+        amountCents: order.amountCents,
+        currency: "BRL",
+        state: "approved",
+        metadata: { kind: order.kind, planId: order.planId, planName: order.planName },
+        actorRole: "organizer",
+        actorId: order.buyerId,
+      }], { session });
+    } else if (revoked) {
+      await BillingLedgerDB.create([{
+        organizationId: order.organizationId,
+        kind: "charge_refunded",
+        mode: order.mode,
+        orderId: order._id,
+        eventId: order.eventId ?? null,
+        providerPaymentId: payment.id,
+        amountCents: refundedAmount,
+        currency: "BRL",
+        state: payment.status,
+        metadata: { kind: order.kind, planId: order.planId },
+        actorRole: "system",
+      }], { session });
+    }
+
     if (order.kind === "monthly") {
       if (approved) {
-        const validUntil = paidInterval(payment.date_approved!, "monthly", order.periodDays);
+        const existingSubscription = await SubscriptionDB.findOne({ organizationId: order.organizationId }).session(session).lean();
+        const validUntil = paidInterval(
+          payment.date_approved!,
+          "monthly",
+          order.periodDays,
+          existingSubscription?.expiresAt,
+        );
+        const nextPlan = existingSubscription?.pendingPlanId
+          ? {
+              planId: existingSubscription.pendingPlanId,
+              planName: existingSubscription.pendingPlanName ?? order.planName,
+              priceCents: existingSubscription.pendingPriceCents ?? order.amountCents,
+              maxActiveEvents: existingSubscription.pendingMaxActiveEvents ?? order.eventLimit,
+              peoplePerEvent: existingSubscription.pendingPeoplePerEvent ?? order.peoplePerEvent,
+            }
+          : {
+              planId: order.planId,
+              planName: order.planName,
+              priceCents: order.amountCents,
+              maxActiveEvents: order.eventLimit,
+              peoplePerEvent: order.peoplePerEvent,
+            };
         await SubscriptionDB.findOneAndUpdate(
           { organizationId: order.organizationId },
           { $set: {
-            planId: order.planId,
-            planName: order.planName,
-            priceCents: order.amountCents,
-            maxActiveEvents: order.eventLimit,
+            planId: nextPlan.planId,
+            planName: nextPlan.planName,
+            priceCents: nextPlan.priceCents,
+            maxActiveEvents: nextPlan.maxActiveEvents,
+            peoplePerEvent: nextPlan.peoplePerEvent,
             startedAt: payment.date_approved!,
             expiresAt: validUntil,
             revokedAt: null,
+            status: "active",
+            providerSubscriptionId: order.providerResourceId ?? null,
+            providerSubscriptionState: "authorized",
+            cancellationScheduledAt: null,
+            pastDueAt: null,
+            suspendedReason: null,
+            nextChargeAt: validUntil,
+            pendingPlanId: null,
+            pendingPlanName: null,
+            pendingPriceCents: null,
+            pendingMaxActiveEvents: null,
+            pendingPeoplePerEvent: null,
+            pendingChangeEffectiveAt: null,
           } },
           { upsert: true, session, runValidators: true },
         );
+        await BillingLedgerDB.create([{
+          organizationId: order.organizationId,
+          kind: "subscription_renewed",
+          mode: order.mode,
+          orderId: order._id,
+          subscriptionId: existingSubscription?._id ?? null,
+          providerPaymentId: payment.id,
+          amountCents: order.amountCents,
+          currency: "BRL",
+          state: "active",
+          metadata: { validUntil, planName: order.planName },
+          actorRole: "system",
+        }], { session });
       } else if (revoked) {
         await SubscriptionDB.updateOne(
           { organizationId: order.organizationId },
-          { $set: { revokedAt: payment.date_last_updated } },
+          { $set: { revokedAt: payment.date_last_updated, status: "cancelled", suspendedReason: "charge_refunded" } },
           { session },
         );
+      } else if (payment.status === "rejected") {
+        await SubscriptionDB.updateOne(
+          { organizationId: order.organizationId },
+          { $set: { status: "past_due", pastDueAt: payment.date_last_updated, suspendedReason: "renewal_payment_rejected" } },
+          { session },
+        );
+      }
+    }
+
+    if (approved && order.autoPublishRequested && order.eventId) {
+      await CheckoutChargeDB.updateOne(
+        { mode: order.mode, providerPaymentId: payment.id },
+        { $set: { autoPublishAttempted: true } },
+        { session },
+      );
+      try {
+        await activateEventPublication(
+          order.organizationId,
+          order.eventId,
+          session,
+          order.kind,
+        );
+        await CheckoutChargeDB.updateOne(
+          { mode: order.mode, providerPaymentId: payment.id },
+          { $set: { autoPublishedAt: new Date() } },
+          { session },
+        );
+      } catch (error) {
+        await BillingLedgerDB.create([{
+          organizationId: order.organizationId,
+          kind: "publication_suspended",
+          mode: order.mode,
+          orderId: order._id,
+          eventId: order.eventId,
+          providerPaymentId: payment.id,
+          state: "failed",
+          metadata: { message: error instanceof Error ? error.message : "Publicação automática não concluída." },
+          actorRole: "system",
+        }], { session });
       }
     }
   });

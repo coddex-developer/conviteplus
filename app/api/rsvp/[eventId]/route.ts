@@ -7,7 +7,7 @@ import { normalizeOtpEmail, verifyOtp } from "@/lib/guest-otp";
 import { sendGuestWelcomeEmail } from "@/lib/guest-email";
 import { invitationMayUseEmail, resolveInvitation } from "@/lib/individual-invitations";
 import { withDbTransaction } from "@/lib/db-transaction";
-import { EventPlanLimitError, requireGuestCapacity } from "@/lib/billing";
+import { BillingError, EventPlanLimitError, isEventPublicationActive, requireGuestCapacity } from "@/lib/billing";
 import IndividualInvitationDB from "@/models/IndividualInvitationDB";
 import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
 import { sendDeclinedFollowUp } from "@/lib/email-scheduler";
@@ -43,8 +43,9 @@ const UpdateRSVPSchema = z.object({
 type RouteContext = { params: Promise<{ eventId: string }> };
 
 async function findOpenEvent(eventId: string) {
-  const event = await EventDB.findOne({ _id: eventId, archivedAt: null });
-  if (!event) {
+  const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true })
+    .select("organizationId billingGrant published rsvpDeadline archivedAt allowCompanions maxCompanionsPerGuest allowRsvpChanges");
+  if (!event || !(await isEventPublicationActive(event))) {
     return { error: NextResponse.json({ message: "Evento não encontrado" }, { status: 404 }) };
   }
   if (event.rsvpDeadline && event.rsvpDeadline.getTime() <= Date.now()) {
@@ -95,8 +96,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
     await dbConnect();
-    const event = await EventDB.findOne({ _id: eventId, archivedAt: null });
-    if (!event) {
+    const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true })
+      .select("organizationId billingGrant published rsvpDeadline archivedAt allowCompanions maxCompanionsPerGuest allowRsvpChanges");
+    if (!event || !(await isEventPublicationActive(event))) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
     if (event.rsvpDeadline && event.rsvpDeadline.getTime() <= Date.now()) {
@@ -265,6 +267,13 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           guestName: name,
         });
       } catch (error) {
+        if (error instanceof BillingError) {
+          return NextResponse.json({
+            code: error.code,
+            message: error.message,
+            ...error.details,
+          }, { status: error.status });
+        }
         console.error("Erro ao enviar e-mail de acompanhamento (não vai):", error);
       }
     }
@@ -276,6 +285,13 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     if (!identity) await issueSession(responseJson, "guest", accountId);
     return responseJson;
   } catch (error) {
+    if (error instanceof BillingError) {
+      return NextResponse.json({
+        code: error.code,
+        message: error.message,
+        ...error.details,
+      }, { status: error.status });
+    }
     if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
     if (error instanceof InvitationChangedError) return NextResponse.json({ message: "O destinatário mudou. Recarregue a página." }, { status: 409 });
     if (isDuplicateKeyError(error)) {

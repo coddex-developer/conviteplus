@@ -1,4 +1,4 @@
-import { EventPlanLimitError } from "@/lib/billing";
+import { BillingError, EventPlanLimitError } from "@/lib/billing";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { EventSchema, validOrganizerImage } from "@/lib/event-schema";
@@ -40,6 +40,13 @@ export async function GET(request: NextRequest) {
     });
     return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (error instanceof BillingError) {
+      return NextResponse.json({
+        code: error.code,
+        message: error.message,
+        ...error.details,
+      }, { status: error.status });
+    }
     console.error("Não foi possível listar os eventos do organizador", error);
     return NextResponse.json({ message: "Não foi possível listar os eventos." }, { status: 500 });
   }

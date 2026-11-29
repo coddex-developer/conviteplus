@@ -35,6 +35,10 @@ export function CheckoutButton({ planId, monthly, testMode }: { planId: string; 
       <Input id={emailId} type="email" required autoComplete="email" maxLength={254} value={email} disabled={pending} onChange={(e) => { setEmail(e.target.value); setNonce(undefined); }} />
     </Field>}
     {message && <p role="alert" className="text-sm">{message}</p>}
-    <Button type="submit" disabled={pending}>{pending ? "Abrindo checkout…" : monthly ? "Testar assinatura" : "Testar compra"}</Button>
+    <Button type="submit" disabled={pending}>
+      {pending ? "Abrindo checkout…" : testMode
+        ? monthly ? "Testar assinatura" : "Testar compra"
+        : monthly ? "Assinar plano" : "Comprar publicação"}
+    </Button>
   </form>;
 }

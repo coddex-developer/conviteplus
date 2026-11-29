@@ -7,8 +7,43 @@ import CheckoutChargeDB from "@/models/CheckoutChargeDB";
 import EventPublicationDB from "@/models/EventPublicationDB";
 import RSVPDB from "@/models/RSVPDB";
 import { Types as MongoTypes } from "mongoose";
+import BillingLedgerDB from "@/models/BillingLedgerDB";
+import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
 
-export class EventPlanLimitError extends Error {}
+export type BillingErrorCode =
+  | "PLAN_REQUIRED"
+  | "NO_PUBLICATION_CREDITS"
+  | "PLAN_LIMIT_REACHED"
+  | "SUBSCRIPTION_EXPIRED"
+  | "SUBSCRIPTION_PAST_DUE"
+  | "GUEST_LIMIT_EXCEEDED"
+  | "PUBLICATION_EXPIRED"
+  | "EVENT_NOT_READY"
+  | "EVENT_ALREADY_PUBLISHED"
+  | "PUBLICATION_ALLOWED"
+  | "FREE_DRAFT_LIMIT_REACHED"
+  | "OFFER_UNAVAILABLE"
+  | "CHECKOUT_ALREADY_OPEN";
+
+export class BillingError extends Error {
+  code: BillingErrorCode;
+  status: number;
+  details: Record<string, unknown>;
+
+  constructor(code: BillingErrorCode, message: string, status = 409, details: Record<string, unknown> = {}) {
+    super(message);
+    this.name = "BillingError";
+    this.code = code;
+    this.status = status;
+    this.details = details;
+  }
+}
+
+export class EventPlanLimitError extends BillingError {
+  constructor(message: string, code: BillingErrorCode = "PLAN_LIMIT_REACHED", status = 409, details: Record<string, unknown> = {}) {
+    super(code, message, status, details);
+  }
+}
 
 export async function lockOrganizationBilling(organizationId: string | Types.ObjectId, session: ClientSession) {
   const update = await OrganizationDB.updateOne({ _id: organizationId, active: true },
@@ -22,99 +57,589 @@ export async function requireEventCapacity(organizationId: Types.ObjectId, sessi
   }
   const subscription = await SubscriptionDB.findOne({ organizationId }).session(session).lean();
   if (subscription && !subscription.revokedAt && subscription.expiresAt.getTime() > Date.now()) {
-    const total = await EventDB.countDocuments({ organizationId, archivedAt: null }).session(session);
-    if (total >= subscription.maxActiveEvents) {
-      throw new EventPlanLimitError("Sua organização atingiu o limite de eventos ativos do plano.");
-    }
     return;
   }
 
-  const now = new Date();
-  const activePackageCharges = await CheckoutChargeDB.find({
+  const rawLimit = Number(process.env.CONVITEPLUS_FREE_DRAFT_LIMIT ?? "1");
+  const draftLimit = Number.isInteger(rawLimit) && rawLimit >= 1 ? rawLimit : 1;
+  const draftCount = await EventDB.countDocuments({
     organizationId,
-    status: "approved",
-    validUntil: { $gt: now },
-    packageCreditGrant: { $gt: 0 },
-  }).session(session).lean();
-  const packageTotal = activePackageCharges.reduce(
-    (total, charge) => total + charge.packageCreditGrant,
-    0,
-  );
-  const activeEventCount = await EventDB.countDocuments({ organizationId, archivedAt: null }).session(session);
-
-  const eventCapacity = packageTotal > 0 ? packageTotal : 1;
-  if (activeEventCount >= eventCapacity) {
-    throw new EventPlanLimitError("Publique o evento atual ou contrate um plano para criar outro evento.");
+    archivedAt: null,
+    published: false,
+  }).session(session);
+  if (draftCount >= draftLimit) {
+    throw new EventPlanLimitError(
+      "Publique o rascunho atual ou contrate um plano antes de criar outro evento.",
+      "FREE_DRAFT_LIMIT_REACHED",
+    );
   }
 }
 
-export async function countEventPeople(eventId: Types.ObjectId | string, session: ClientSession, excluding?: Types.ObjectId) {
-  const event = await EventDB.findById(eventId).select("guests").session(session).lean();
-  const totals = await RSVPDB.aggregate<{ count: number }>([
+export async function countEventPeople(eventId: Types.ObjectId | string, session?: ClientSession, excluding?: Types.ObjectId) {
+  const eventQuery = EventDB.findById(eventId).select("guests");
+  const event = session ? await eventQuery.session(session).lean() : await eventQuery.lean();
+  const aggregation = RSVPDB.aggregate<{ count: number }>([
       { $match: { eventId: new MongoTypes.ObjectId(String(eventId)), status: { $ne: "declined" }, ...(excluding ? { _id: { $ne: excluding } } : {}) } },
       { $group: { _id: null, count: { $sum: { $add: [1, { $cond: [{ $eq: ["$status", "confirmed"] }, { $ifNull: ["$companionCount", 0] }, 0] }] } } } },
-    ]).session(session);
+    ]);
+  const totals = session ? await aggregation.session(session) : await aggregation;
   return (event?.guests?.length ?? 0) + (totals[0]?.count ?? 0);
 }
 
 export async function requireGuestCapacity(eventId: Types.ObjectId | string, session: ClientSession, seats: number, excluding?: Types.ObjectId) {
-  const event = await EventDB.findOneAndUpdate({ _id: eventId, archivedAt: null }, { $inc: { guestQuotaGuard: 1 } }, { session }).select("billingGrant");
+  const event = await EventDB.findOneAndUpdate({ _id: eventId, archivedAt: null, published: true }, { $inc: { guestQuotaGuard: 1 } }, { session })
+    .select("organizationId billingGrant published");
   if (!event) throw new EventPlanLimitError("Evento indisponível.");
+  if (!(await isEventPublicationActive(event))) {
+    throw new EventPlanLimitError(
+      "A publicação deste evento está indisponível.",
+      "PUBLICATION_EXPIRED",
+      409,
+    );
+  }
   if (seats > 0 && event.billingGrant && await countEventPeople(eventId, session, excluding) + seats > event.billingGrant.peoplePerEvent) {
     throw new EventPlanLimitError("Este evento atingiu o limite de pessoas, incluindo acompanhantes.");
   }
 }
 
-export async function publicationGrant(organizationId: Types.ObjectId, eventId: Types.ObjectId, session: ClientSession) {
-  if (!(await lockOrganizationBilling(organizationId, session))) throw new EventPlanLimitError("Organização indisponível.");
-  const active = { organizationId, status: "approved", validUntil: { $gt: new Date() } };
-  const previous = await EventPublicationDB.findOne({ eventId, organizationId }).session(session).lean();
-  await EventDB.updateOne({ _id: eventId }, { $inc: { guestQuotaGuard: 1 } }, { session });
-  const people = await countEventPeople(eventId, session);
-  if (previous?.kind === "package") {
-    const paid = await CheckoutChargeDB.exists({ _id: previous.chargeId, organizationId, status: "approved", validUntil: { $gt: new Date() } }).session(session);
-    if (!paid || people > previous.peoplePerEvent) throw new EventPlanLimitError("Confira o pagamento original e o limite de pessoas do evento.");
-    return { kind: previous.kind, chargeId: previous.chargeId, peoplePerEvent: previous.peoplePerEvent };
+export type PublicationGrant = {
+  kind: "package" | "monthly";
+  chargeId: Types.ObjectId;
+  peoplePerEvent: number;
+  mode: "test" | "production";
+  status: "active";
+  validUntil: Date | null;
+  subscriptionId?: Types.ObjectId;
+  creditChargeId?: Types.ObjectId;
+  activatedAt: Date;
+};
+
+export type AvailableCredit = {
+  chargeId: Types.ObjectId;
+  available: number;
+  peoplePerEvent: number;
+  validUntil: Date;
+};
+
+export type BillingEntitlements = {
+  code: BillingErrorCode;
+  message: string;
+  publicationAllowed: boolean;
+  benefitKind: "monthly" | "package" | null;
+  subscriptionStatus: "inactive" | "pending" | "active" | "past_due" | "cancellation_scheduled" | "cancelled" | "expired" | "suspended";
+  subscription: {
+    planName?: string;
+    expiresAt?: Date;
+    maxActiveEvents?: number;
+    peoplePerEvent?: number;
+  } | null;
+  availableCredits: number;
+  creditOptions: AvailableCredit[];
+  monthlyUsage: { used: number; limit: number };
+  currentPeopleCapacity: number;
+  requiredPeopleCapacity: number;
+  eventId: string | null;
+};
+
+function publicationPeriodEnd(base: Date | null | undefined, periodDays: number) {
+  const end = new Date(base ?? new Date());
+  end.setUTCDate(end.getUTCDate() + (Number.isInteger(periodDays) && periodDays > 0 ? periodDays : 30));
+  return end;
+}
+
+export async function getAvailablePublicationCredits(
+  organizationId: Types.ObjectId,
+  requiredPeople = 0,
+) {
+  const mode = mercadoPagoActiveMode();
+  const now = new Date();
+  const charges = await CheckoutChargeDB.find({
+    organizationId,
+    mode,
+    status: "approved",
+    validUntil: { $gt: now },
+    packageCreditGrant: { $gt: 0 },
+    peoplePerEvent: { $gte: requiredPeople },
+  }).sort({ validUntil: 1, _id: 1 }).lean();
+  const options: AvailableCredit[] = [];
+  let available = 0;
+  for (const charge of charges) {
+    const used = await EventPublicationDB.countDocuments({
+      organizationId,
+      kind: "package",
+      $or: [{ creditChargeId: charge._id }, { chargeId: charge._id }],
+      status: { $ne: "revoked" },
+    });
+    const remaining = Math.max(0, charge.packageCreditGrant - used);
+    if (remaining > 0 && charge.validUntil) {
+      available += remaining;
+      options.push({
+        chargeId: charge._id,
+        available: remaining,
+        peoplePerEvent: charge.peoplePerEvent,
+        validUntil: charge.validUntil,
+      });
+    }
   }
-  const monthly = await CheckoutChargeDB.find({ ...active, monthlyEventLimit: { $gt: 0 }, peoplePerEvent: { $gte: people } })
-    .sort({ monthlyEventLimit: -1, peoplePerEvent: -1 }).session(session).lean();
-  const published = await EventDB.countDocuments({
-    organizationId, archivedAt: null, published: true, "billingGrant.kind": "monthly", _id: { $ne: eventId },
-  }).session(session);
-  const plan = monthly.find((charge) => charge.monthlyEventLimit > published);
-  const grant = plan ? { kind: "monthly" as const, chargeId: plan._id, peoplePerEvent: plan.peoplePerEvent } : undefined;
-  if (!grant && !previous) {
-    const packs = await CheckoutChargeDB.find({ ...active, packageCreditGrant: { $gt: 0 }, peoplePerEvent: { $gte: people } })
-      .sort({ validUntil: 1, _id: 1 }).session(session).lean();
-    for (const pack of packs) {
-      const used = await EventPublicationDB.countDocuments({ chargeId: pack._id, kind: "package" }).session(session);
-      if (used < pack.packageCreditGrant) {
-        await new EventPublicationDB({ organizationId, eventId, kind: "package", chargeId: pack._id, peoplePerEvent: pack.peoplePerEvent }).save({ session });
-        return { kind: "package" as const, chargeId: pack._id, peoplePerEvent: pack.peoplePerEvent };
+  return { available, options, mode };
+}
+
+export async function getBillingEntitlements(
+  organizationId: Types.ObjectId,
+  eventId?: Types.ObjectId | null,
+): Promise<BillingEntitlements> {
+  const mode = mercadoPagoActiveMode();
+  const now = new Date();
+  const subscription = await SubscriptionDB.findOne({ organizationId }).lean();
+  let subscriptionStatus: BillingEntitlements["subscriptionStatus"] = "inactive";
+  if (subscription) {
+    if (subscription.revokedAt) subscriptionStatus = "cancelled";
+    else if (subscription.expiresAt.getTime() <= now.getTime()) subscriptionStatus = "expired";
+    else if (subscription.status === "past_due" || subscription.pastDueAt) subscriptionStatus = "past_due";
+    else if (subscription.status === "cancellation_scheduled" || subscription.cancellationScheduledAt) subscriptionStatus = "cancellation_scheduled";
+    else subscriptionStatus = "active";
+  }
+
+  let currentPeopleCapacity = 0;
+  let event = null;
+  if (eventId) {
+    event = await EventDB.findById(eventId).select("organizationId guests published archivedAt billingGrant").lean();
+  }
+  if (event && String(event.organizationId) === String(organizationId)) {
+    currentPeopleCapacity = await countEventPeople(eventId!);
+  }
+  const people = currentPeopleCapacity;
+  const credit = await getAvailablePublicationCredits(organizationId, people);
+  const monthlyUsed = await EventDB.countDocuments({
+    organizationId,
+    archivedAt: null,
+    published: true,
+    "billingGrant.kind": "monthly",
+  });
+  const monthlyLimit = subscriptionStatus === "active" || subscriptionStatus === "cancellation_scheduled"
+    ? subscription?.maxActiveEvents ?? 0
+    : 0;
+  let existingRight = false;
+  if (eventId) {
+    const publication = await EventPublicationDB.findOne({ organizationId, eventId }).lean();
+    if (publication?.status === "active") {
+      if (publication.kind === "package") {
+        const charge = await CheckoutChargeDB.findOne({
+          _id: publication.creditChargeId ?? publication.chargeId,
+          organizationId,
+          mode,
+          status: "approved",
+        }).lean();
+        existingRight = Boolean(charge && (!publication.validUntil || publication.validUntil > now));
+      } else {
+        existingRight = (subscriptionStatus === "active" || subscriptionStatus === "cancellation_scheduled") &&
+          Boolean(subscription && subscription.expiresAt > now);
       }
     }
   }
-  if (!grant) throw new EventPlanLimitError("Escolha uma oferta com saldo e capacidade para publicar este convite.");
-  if (!previous) await new EventPublicationDB({ organizationId, eventId, ...grant }).save({ session });
-  return grant;
+
+  if (existingRight) {
+    return {
+      code: "PUBLICATION_ALLOWED",
+      message: "Este evento já possui um direito de publicação válido.",
+      publicationAllowed: true,
+      benefitKind: event?.billingGrant?.kind ?? null,
+      subscriptionStatus,
+      subscription: subscription ? {
+        planName: subscription.planName,
+        expiresAt: subscription.expiresAt,
+        maxActiveEvents: subscription.maxActiveEvents,
+        peoplePerEvent: subscription.peoplePerEvent,
+      } : null,
+      availableCredits: credit.available,
+      creditOptions: credit.options,
+      monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
+      currentPeopleCapacity: people,
+      requiredPeopleCapacity: event?.billingGrant?.peoplePerEvent ?? people,
+      eventId: eventId ? String(eventId) : null,
+    };
+  }
+
+  if (subscriptionStatus === "active" || subscriptionStatus === "cancellation_scheduled") {
+    const requiredCapacity = people;
+    const peopleCapacity = subscription?.peoplePerEvent ?? 0;
+    if (requiredCapacity > peopleCapacity) {
+      return {
+        code: "GUEST_LIMIT_EXCEEDED",
+        message: "O plano atual não comporta a quantidade de pessoas deste evento.",
+        publicationAllowed: false,
+        benefitKind: null,
+        subscriptionStatus,
+        subscription: { planName: subscription?.planName, expiresAt: subscription?.expiresAt, maxActiveEvents: subscription?.maxActiveEvents, peoplePerEvent: subscription?.peoplePerEvent },
+        availableCredits: credit.available,
+        creditOptions: credit.options,
+        monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
+        currentPeopleCapacity: people,
+        requiredPeopleCapacity: requiredCapacity,
+        eventId: eventId ? String(eventId) : null,
+      };
+    }
+    if (monthlyUsed < monthlyLimit) {
+      return {
+        code: "PUBLICATION_ALLOWED",
+        message: "Sua assinatura possui uma vaga disponível para publicar este convite.",
+        publicationAllowed: true,
+        benefitKind: "monthly",
+        subscriptionStatus,
+        subscription: { planName: subscription?.planName, expiresAt: subscription?.expiresAt, maxActiveEvents: subscription?.maxActiveEvents, peoplePerEvent: subscription?.peoplePerEvent },
+        availableCredits: credit.available,
+        creditOptions: credit.options,
+        monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
+        currentPeopleCapacity: people,
+        requiredPeopleCapacity: people,
+        eventId: eventId ? String(eventId) : null,
+      };
+    }
+    if (credit.available > 0) {
+      return {
+        code: "PLAN_LIMIT_REACHED",
+        message: "Sua assinatura atingiu o limite mensal. Você pode usar um crédito avulso.",
+        publicationAllowed: false,
+        benefitKind: null,
+        subscriptionStatus,
+        subscription: { planName: subscription?.planName, expiresAt: subscription?.expiresAt, maxActiveEvents: subscription?.maxActiveEvents, peoplePerEvent: subscription?.peoplePerEvent },
+        availableCredits: credit.available,
+        creditOptions: credit.options,
+        monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
+        currentPeopleCapacity: people,
+        requiredPeopleCapacity: people,
+        eventId: eventId ? String(eventId) : null,
+      };
+    }
+  }
+
+  if (credit.available > 0) {
+    return {
+      code: "PUBLICATION_ALLOWED",
+      message: "Você possui créditos avulsos disponíveis.",
+      publicationAllowed: true,
+      benefitKind: "package",
+      subscriptionStatus,
+      subscription: subscription ? { planName: subscription.planName, expiresAt: subscription.expiresAt, maxActiveEvents: subscription.maxActiveEvents, peoplePerEvent: subscription.peoplePerEvent } : null,
+      availableCredits: credit.available,
+      creditOptions: credit.options,
+      monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
+      currentPeopleCapacity: people,
+      requiredPeopleCapacity: people,
+      eventId: eventId ? String(eventId) : null,
+    };
+  }
+
+  const code: BillingErrorCode = subscriptionStatus === "past_due"
+    ? "SUBSCRIPTION_PAST_DUE"
+    : subscriptionStatus === "expired"
+      ? "SUBSCRIPTION_EXPIRED"
+      : "PLAN_REQUIRED";
+  return {
+    code,
+    message: code === "SUBSCRIPTION_PAST_DUE"
+      ? "Regularize sua assinatura para continuar publicando."
+      : code === "SUBSCRIPTION_EXPIRED"
+        ? "Sua assinatura terminou. Contrate um plano ou compre uma publicação avulsa."
+        : "Escolha uma publicação avulsa, um pacote ou um plano mensal.",
+    publicationAllowed: false,
+    benefitKind: null,
+    subscriptionStatus,
+    subscription: subscription ? { planName: subscription.planName, expiresAt: subscription.expiresAt, maxActiveEvents: subscription.maxActiveEvents, peoplePerEvent: subscription.peoplePerEvent } : null,
+    availableCredits: 0,
+    creditOptions: [],
+    monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
+    currentPeopleCapacity: people,
+    requiredPeopleCapacity: people,
+    eventId: eventId ? String(eventId) : null,
+  };
+}
+
+export async function activateEventPublication(
+  organizationId: Types.ObjectId,
+  eventId: Types.ObjectId,
+  session: ClientSession,
+  preferredKind?: "monthly" | "package",
+): Promise<PublicationGrant> {
+  if (!(await lockOrganizationBilling(organizationId, session))) {
+    throw new EventPlanLimitError("Organização indisponível.");
+  }
+
+  const mode = mercadoPagoActiveMode();
+  const now = new Date();
+  const event = await EventDB.findOne({ _id: eventId, organizationId, archivedAt: null }).session(session);
+  if (!event) throw new EventPlanLimitError("Evento não encontrado.", "EVENT_NOT_READY", 404);
+  if (!event.eventName || !event.dateOfEvent || !event.timeOfEvent || !event.addressOfEvent || !event.city || !event.state) {
+    throw new EventPlanLimitError("Complete as informações do evento antes de publicar.", "EVENT_NOT_READY", 400);
+  }
+
+  await EventDB.updateOne({ _id: eventId }, { $inc: { guestQuotaGuard: 1 } }, { session });
+  const people = await countEventPeople(eventId, session);
+  if (event.billingGrant?.peoplePerEvent && people > event.billingGrant.peoplePerEvent) {
+    throw new EventPlanLimitError(
+      "A quantidade atual de pessoas excede a capacidade deste direito de publicação.",
+      "GUEST_LIMIT_EXCEEDED",
+      409,
+      { currentPeopleCapacity: people, requiredPeopleCapacity: event.billingGrant.peoplePerEvent },
+    );
+  }
+
+  const previous = await EventPublicationDB.findOne({ eventId, organizationId }).session(session).lean();
+  if (previous?.status === "active") {
+    if (previous.kind === "package") {
+      const chargeId = previous.creditChargeId ?? previous.chargeId;
+      const charge = await CheckoutChargeDB.findOne({
+        _id: chargeId,
+        organizationId,
+        mode,
+        status: "approved",
+        validUntil: { $gt: now },
+      }).session(session).lean();
+      if (charge && people <= previous.peoplePerEvent) {
+        const validUntil = previous.validUntil
+          ?? publicationPeriodEnd(charge.paidAt, charge.publicationPeriodDays ?? 30);
+        if (!validUntil || validUntil > now) {
+          return {
+            kind: "package",
+            chargeId: previous.chargeId,
+            peoplePerEvent: previous.peoplePerEvent,
+            mode,
+            status: "active",
+            validUntil,
+            creditChargeId: chargeId,
+            activatedAt: previous.activatedAt ?? previous.createdAt ?? now,
+          };
+        }
+      }
+    } else {
+      const subscription = await SubscriptionDB.findOne({ organizationId }).session(session).lean();
+      if (subscription &&
+        !subscription.revokedAt &&
+        subscription.expiresAt.getTime() > now.getTime() &&
+        people <= (subscription.peoplePerEvent ?? previous.peoplePerEvent)) {
+        return {
+          kind: "monthly",
+          chargeId: previous.chargeId,
+          peoplePerEvent: previous.peoplePerEvent,
+          mode,
+          status: "active",
+          validUntil: subscription.expiresAt,
+          subscriptionId: subscription._id,
+          activatedAt: previous.activatedAt ?? previous.createdAt ?? now,
+        };
+      }
+    }
+  }
+
+  const subscription = await SubscriptionDB.findOne({ organizationId }).session(session).lean();
+  const subscriptionActive = Boolean(
+    subscription &&
+    !subscription.revokedAt &&
+    subscription.expiresAt.getTime() > now.getTime() &&
+    (subscription.status !== "past_due"),
+  );
+
+  if (preferredKind !== "package" && subscriptionActive && subscription) {
+    const peopleCapacity = subscription.peoplePerEvent ?? 100000;
+    if (people > peopleCapacity) {
+      throw new EventPlanLimitError(
+        "O plano atual não comporta a quantidade de pessoas deste evento.",
+        "GUEST_LIMIT_EXCEEDED",
+        409,
+        { currentPeopleCapacity: people, requiredPeopleCapacity: people, currentPlanCapacity: peopleCapacity },
+      );
+    }
+    const publishedMonthly = await EventDB.countDocuments({
+      organizationId,
+      archivedAt: null,
+      published: true,
+      "billingGrant.kind": "monthly",
+      _id: { $ne: eventId },
+    }).session(session);
+    if (publishedMonthly < subscription.maxActiveEvents) {
+      const activatedAt = now;
+      const grant: PublicationGrant = {
+        kind: "monthly",
+        chargeId: subscription._id,
+        peoplePerEvent: peopleCapacity,
+        mode,
+        status: "active",
+        validUntil: subscription.expiresAt,
+        subscriptionId: subscription._id,
+        activatedAt,
+      };
+      if (!previous) {
+        await new EventPublicationDB({
+          organizationId,
+          eventId,
+          kind: "monthly",
+          chargeId: subscription._id,
+          peoplePerEvent: peopleCapacity,
+          mode,
+          subscriptionId: subscription._id,
+          status: "active",
+          activatedAt,
+          validUntil: subscription.expiresAt,
+        }).save({ session });
+      } else {
+        await EventPublicationDB.updateOne(
+          { _id: previous._id },
+          { $set: { kind: "monthly", chargeId: subscription._id, peoplePerEvent: peopleCapacity, mode,
+            subscriptionId: subscription._id, status: "active", activatedAt, validUntil: subscription.expiresAt } },
+          { session },
+        );
+      }
+      await BillingLedgerDB.create([{
+        organizationId,
+        kind: "publication_activated",
+        mode,
+        eventId,
+        subscriptionId: subscription._id,
+        state: "active",
+        metadata: { benefitKind: "monthly", peoplePerEvent: peopleCapacity },
+        actorRole: "organizer",
+      }], { session });
+      await EventDB.updateOne(
+        { _id: eventId, organizationId, archivedAt: null },
+        { $set: { published: true, billingGrant: grant } },
+        { session },
+      );
+      event.published = true;
+      return grant;
+    }
+  }
+
+  if (preferredKind === "package") {
+    const packs = await CheckoutChargeDB.find({
+      organizationId,
+      mode,
+      status: "approved",
+      validUntil: { $gt: now },
+      packageCreditGrant: { $gt: 0 },
+      peoplePerEvent: { $gte: people },
+    }).sort({ validUntil: 1, _id: 1 }).session(session).lean();
+    for (const pack of packs) {
+      const used = await EventPublicationDB.countDocuments({
+        organizationId,
+        kind: "package",
+        $or: [{ creditChargeId: pack._id }, { chargeId: pack._id }],
+        status: { $ne: "revoked" },
+      }).session(session);
+      if (used >= pack.packageCreditGrant) continue;
+      const activatedAt = now;
+      const grant: PublicationGrant = {
+        kind: "package",
+        chargeId: pack._id,
+        peoplePerEvent: pack.peoplePerEvent,
+        mode,
+        status: "active",
+        validUntil: publicationPeriodEnd(pack.paidAt, pack.publicationPeriodDays ?? 30),
+        creditChargeId: pack._id,
+        activatedAt,
+      };
+      if (!previous) {
+        await new EventPublicationDB({
+          organizationId,
+          eventId,
+          kind: "package",
+          chargeId: pack._id,
+          creditChargeId: pack._id,
+          peoplePerEvent: pack.peoplePerEvent,
+          mode,
+          status: "active",
+          activatedAt,
+          validUntil: publicationPeriodEnd(pack.paidAt, pack.publicationPeriodDays ?? 30),
+        }).save({ session });
+      } else {
+        await EventPublicationDB.updateOne(
+          { _id: previous._id },
+          { $set: { kind: "package", chargeId: pack._id, creditChargeId: pack._id, peoplePerEvent: pack.peoplePerEvent,
+            mode, status: "active", activatedAt,
+            validUntil: publicationPeriodEnd(pack.paidAt, pack.publicationPeriodDays ?? 30) } },
+          { session },
+        );
+      }
+      await CheckoutChargeDB.updateOne(
+        { _id: pack._id },
+        { $inc: { packageCreditConsumed: 1 } },
+        { session },
+      );
+      await BillingLedgerDB.create([{
+        organizationId,
+        kind: "credit_consumed",
+        mode,
+        eventId,
+        chargeId: pack._id,
+        state: "consumed",
+        metadata: { peoplePerEvent: pack.peoplePerEvent, remainingAfter: pack.packageCreditGrant - used - 1 },
+        actorRole: "organizer",
+      }], { session });
+      await BillingLedgerDB.create([{
+        organizationId,
+        kind: "publication_activated",
+        mode,
+        eventId,
+        chargeId: pack._id,
+        state: "active",
+        metadata: { benefitKind: "package", peoplePerEvent: pack.peoplePerEvent },
+        actorRole: "organizer",
+      }], { session });
+      await EventDB.updateOne(
+        { _id: eventId, organizationId, archivedAt: null },
+        { $set: { published: true, billingGrant: grant } },
+        { session },
+      );
+      event.published = true;
+      return grant;
+    }
+  }
+
+  if (preferredKind === "package") {
+    throw new EventPlanLimitError("Não há créditos avulsos compatíveis disponíveis.", "NO_PUBLICATION_CREDITS", 409);
+  }
+  if (subscriptionActive) {
+    throw new EventPlanLimitError("Sua assinatura atingiu o limite de eventos ativos.", "PLAN_LIMIT_REACHED", 409);
+  }
+  throw new EventPlanLimitError("Escolha um plano ou compre uma publicação avulsa.", "PLAN_REQUIRED", 402);
+}
+
+export async function publicationGrant(
+  organizationId: Types.ObjectId,
+  eventId: Types.ObjectId,
+  session: ClientSession,
+  preferredKind?: "monthly" | "package",
+) {
+  return activateEventPublication(organizationId, eventId, session, preferredKind);
 }
 
 export async function isEventPublicationActive(
   event: {
     organizationId?: Types.ObjectId | null;
-    billingGrant?: { kind: "package" | "monthly"; chargeId: Types.ObjectId; peoplePerEvent: number };
+    billingGrant?: { kind: "package" | "monthly"; chargeId: Types.ObjectId; peoplePerEvent: number; mode?: "test"|"production"; status?: "active"|"suspended"|"expired"|"revoked"; validUntil?: Date|null; subscriptionId?: Types.ObjectId };
   },
 ) {
   if (!event.billingGrant || !event.organizationId) return true;
   const now = new Date();
+  const mode = mercadoPagoActiveMode();
+  if (event.billingGrant.status && event.billingGrant.status !== "active") return false;
+  if (event.billingGrant.validUntil && event.billingGrant.validUntil <= now) return false;
+  if (event.billingGrant.mode && event.billingGrant.mode !== mode) return false;
+  if (event.billingGrant.kind === "monthly") {
+    const subscription = await SubscriptionDB.findOne({ organizationId: event.organizationId }).lean();
+    return Boolean(
+      subscription &&
+      !subscription.revokedAt &&
+      subscription.expiresAt &&
+      subscription.expiresAt.getTime() > now.getTime() &&
+      subscription.status !== "past_due",
+    );
+  }
   const charge = await CheckoutChargeDB.findOne({
     _id: event.billingGrant.chargeId,
     organizationId: event.organizationId,
+    mode,
     status: "approved",
     validUntil: { $gt: now },
   }).lean();
-  if (!charge) return false;
-  if (event.billingGrant.kind === "package") return charge.packageCreditGrant > 0;
-  const subscription = await SubscriptionDB.findOne({ organizationId: event.organizationId }).lean();
-  return !subscription?.revokedAt && !!subscription?.expiresAt && subscription.expiresAt.getTime() > now.getTime();
+  return Boolean(charge);
 }

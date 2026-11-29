@@ -3,15 +3,27 @@ import { NextRequest, NextResponse } from "next/server";
 import { createInvitationToken } from "@/lib/invitation-token";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import EventDB from "@/models/EventDB";
+import { isEventPublicationActive } from "@/lib/billing";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
     const { id } = await params;
-    if (!mongoose.isObjectIdOrHexString(id) ||
-      !(await EventDB.exists({ _id: id, organizationId: scope.organizationId, archivedAt: null }))) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
       return NextResponse.json({ message: "Evento não encontrado." }, { status: 404 });
+    }
+    const event = await EventDB.findOne({
+      _id: id,
+      organizationId: scope.organizationId,
+      archivedAt: null,
+      published: true,
+    }).select("organizationId billingGrant published").lean();
+    if (!event || !(await isEventPublicationActive(event))) {
+      return NextResponse.json({
+        code: "PUBLICATION_EXPIRED",
+        message: "Este evento não possui uma publicação ativa.",
+      }, { status: 409 });
     }
 
     const token = createInvitationToken(id);

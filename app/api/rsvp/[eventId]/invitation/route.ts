@@ -3,6 +3,7 @@ import { resolveInvitation } from "@/lib/individual-invitations";
 import { invitationDesignForClient } from "@/lib/invitation-design";
 import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
+import { isEventPublicationActive } from "@/lib/billing";
 
 export async function GET(
   request: NextRequest,
@@ -15,10 +16,10 @@ export async function GET(
       return NextResponse.json({ message: "Link de convite inválido" }, { status: 404, headers });
     }
     await dbConnect();
-    const event = await EventDB.findOne({ _id: eventId, archivedAt: null })
-      .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline invitationPublished invitationDraft invitationVersion allowRsvpChanges")
+    const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true })
+      .select("organizationId billingGrant published image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline invitationPublished invitationDraft invitationVersion allowRsvpChanges")
       .lean();
-    if (!event) {
+    if (!event || !(await isEventPublicationActive(event))) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404, headers });
     }
 

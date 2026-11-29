@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Link2, RotateCcw } from "lucide-react";
@@ -11,6 +10,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { PublicationPaywall } from "@/components/billing/publication-paywall";
 
 export function OrganizerEventActions({ id, published, archived }: { id: string; published: boolean; archived: boolean }) {
   const router = useRouter();
@@ -18,7 +18,7 @@ export function OrganizerEventActions({ id, published, archived }: { id: string;
   const [pending, setPending] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [invitation, setInvitation] = useState<string | null>(null);
-  const [planRequired, setPlanRequired] = useState(false);
+  const [paywallOpen, setPaywallOpen] = useState(false);
 
   async function run(action: "publication" | "archive" | "restore" | "invite") {
     setPending(true);
@@ -38,10 +38,13 @@ export function OrganizerEventActions({ id, published, archived }: { id: string;
       const result = await response.json() as { message?: string; path?: string; code?: string };
       if (response.status === 401) { router.replace("/entrar"); return; }
       if (!response.ok) {
-        if (result.code === "plan_limit") setPlanRequired(true);
+        if (["plan_limit", "PLAN_REQUIRED", "NO_PUBLICATION_CREDITS", "PLAN_LIMIT_REACHED", "SUBSCRIPTION_EXPIRED",
+          "SUBSCRIPTION_PAST_DUE", "GUEST_LIMIT_EXCEEDED", "PUBLICATION_EXPIRED"].includes(result.code ?? "")) {
+          setPaywallOpen(true);
+        }
         throw new Error(result.message ?? "Não foi possível concluir a ação.");
       }
-      setPlanRequired(false);
+      setPaywallOpen(false);
       if (action === "invite" && result.path) {
         const url = new URL(result.path, window.location.origin).href;
         setInvitation(url);
@@ -68,7 +71,7 @@ export function OrganizerEventActions({ id, published, archived }: { id: string;
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         <Button type="button" disabled={pending} onClick={() => void run("publication")}>{published ? "Retirar do catálogo" : "Publicar evento"}</Button>
-        <Button type="button" variant="outline" disabled={pending} onClick={() => void run("invite")}><Link2 /> Copiar link do convite</Button>
+        {published && <Button type="button" variant="outline" disabled={pending} onClick={() => void run("invite")}><Link2 /> Copiar link do convite</Button>}
         <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
           <AlertDialogTrigger render={<Button type="button" variant="ghost" disabled={pending} />}>
             <Archive /> Arquivar
@@ -91,7 +94,7 @@ export function OrganizerEventActions({ id, published, archived }: { id: string;
         <input readOnly aria-label="Link do convite gerado" className="w-full rounded-app-md border border-app-line bg-app-surface px-3 py-2 text-sm"
           value={invitation} onFocus={(event) => event.currentTarget.select()} />
       )}
-      {planRequired && <Link className="inline-block text-sm font-medium underline underline-offset-4" href="/organizador/assinatura">Comparar assinatura e pacotes</Link>}
+      <PublicationPaywall eventId={id} open={paywallOpen} onOpenChange={setPaywallOpen} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import EventDB from "@/models/EventDB";
 import GiftItemDB from "@/models/GiftItemDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
+import { isEventPublicationActive } from "@/lib/billing";
 
 const headers = { "Cache-Control": "private, no-store" };
 const bodySchema = z.object({ id: giftIdSchema, action: z.enum(["reserve", "release"]) }).strict();
@@ -17,7 +18,10 @@ async function giftAccess(request: NextRequest, eventId: string) {
   const invitation = await resolveInvitation(eventId, request.headers.get("X-Invitation-Token"));
   if (!invitation) return null;
   await dbConnect();
-  if (!(await EventDB.exists({ _id: eventId, archivedAt: null, published: { $ne: false } }))) return null;
+  const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true })
+    .select("organizationId billingGrant published")
+    .lean();
+  if (!event || !(await isEventPublicationActive(event))) return null;
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return {};
   const account = await GuestAccountDB.findOne({ _id: identity.accountId, emailVerified: true }).select("email name").lean();

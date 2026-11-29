@@ -34,6 +34,9 @@ export async function POST(request: NextRequest) {
       if (data.action === "revoke") {
         if (!current || current.revokedAt) return false;
         current.revokedAt = now;
+        current.status = "cancelled";
+        current.providerSubscriptionState = "cancelled";
+        current.suspendedReason = "admin_revocation";
         await current.save({ session });
         await recordAudit({ operationKey, actorId: actor.id, role: "admin", organizationId: data.organizationId, resourceId: current._id, action: "subscription.revoke", reason: data.reason }, session);
         return true;
@@ -44,7 +47,20 @@ export async function POST(request: NextRequest) {
       const expiresAt = new Date((extend ? current.expiresAt.getTime() : now.getTime()) + plan.periodDays * 86400000);
       const row = await SubscriptionDB.findOneAndUpdate({ organizationId: data.organizationId }, { $set: {
         planId: plan._id, planName: plan.name, priceCents: plan.priceCents, maxActiveEvents: plan.maxActiveEvents,
+        peoplePerEvent: plan.peoplePerEvent ?? 100000,
         startedAt: extend ? current.startedAt : now, expiresAt, revokedAt: null,
+        status: "active",
+        providerSubscriptionId: null,
+        providerSubscriptionState: "manual",
+        cancellationScheduledAt: null,
+        pastDueAt: null,
+        suspendedReason: null,
+        pendingPlanId: null,
+        pendingPlanName: null,
+        pendingPriceCents: null,
+        pendingMaxActiveEvents: null,
+        pendingPeoplePerEvent: null,
+        pendingChangeEffectiveAt: null,
       } }, { upsert: true, new: true, session, runValidators: true });
       await recordAudit({ operationKey, actorId: actor.id, role: "admin", organizationId: data.organizationId, resourceId: row._id, action: extend ? "subscription.renew" : "subscription.grant", reason: data.reason }, session);
       return true;

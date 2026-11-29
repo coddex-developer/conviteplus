@@ -9,9 +9,17 @@ const schema = new mongoose.Schema({
   providerUpdatedAt: { type: Date, required: true },
   paidAt: { type: Date },
   validUntil: { type: Date },
+  creditValidityDays: { type: Number, default: 30 },
+  publicationPeriodDays: { type: Number, default: 30 },
   packageCreditGrant: { type: Number, default: 0, required: true },
+  packageCreditConsumed: { type: Number, default: 0, required: true },
   monthlyEventLimit: { type: Number, default: 0, required: true },
   peoplePerEvent: { type: Number, default: 0, required: true },
+  paymentState: { type: String, default: "pending" },
+  refundedAmountCents: { type: Number, default: 0, required: true },
+  disputeStatus: { type: String, default: null },
+  autoPublishAttempted: { type: Boolean, default: false },
+  autoPublishedAt: { type: Date, default: null },
 }, { timestamps: true });
 schema.index({ mode: 1, providerPaymentId: 1 }, { unique: true });
 schema.index({ organizationId: 1, mode: 1, validUntil: -1 });

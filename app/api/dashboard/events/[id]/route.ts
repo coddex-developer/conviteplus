@@ -2,7 +2,7 @@ import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { adminAuthorizationError, getAdminSession } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
-import { EventPlanLimitError, publicationGrant } from "@/lib/billing";
+import { activateEventPublication, BillingError, EventPlanLimitError } from "@/lib/billing";
 import EventDB from "@/models/EventDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -199,6 +199,13 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       pagination: { page, pageSize: PAGE_SIZE, total, totalPages },
     });
   } catch (error) {
+    if (error instanceof BillingError) {
+      return NextResponse.json({
+        code: error.code,
+        message: error.message,
+        ...error.details,
+      }, { status: error.status });
+    }
     console.error("Erro ao carregar detalhes do evento:", error);
     return NextResponse.json(
       { message: "Não foi possível carregar os detalhes do evento" },
@@ -233,9 +240,18 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 
   try {
     const event = await withDbTransaction(async (session) => {
-      const upcoming = result.data.published === true
-        ? await EventDB.findOne({ _id: id, archivedAt: null }).select("organizationId").session(session) : null;
-      const grant = upcoming?.organizationId ? await publicationGrant(upcoming.organizationId, upcoming._id, session) : undefined;
+      const target = await EventDB.findOne({ _id: id, archivedAt: null })
+        .select("organizationId")
+        .session(session)
+        .lean();
+      if (!target) return null;
+      const grant = result.data.published === true
+        ? await activateEventPublication(
+            target.organizationId,
+            new mongoose.Types.ObjectId(id),
+            session,
+          )
+        : undefined;
       const updated = await EventDB.findOneAndUpdate(
         { _id: id, ...(result.data.published === true ? { archivedAt: null } : {}) },
         { $set: { ...result.data, ...(grant ? { billingGrant: grant } : {}) } },

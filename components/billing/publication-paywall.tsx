@@ -1,0 +1,296 @@
+"use client";
+
+import { useEffect, useId, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CalendarDays, Check, CreditCard, Sparkles, UsersRound } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { formatBrl } from "@/lib/billing-display";
+
+type Offer = {
+  id: string;
+  name: string;
+  description: string;
+  purchaseKind: "monthly" | "package";
+  priceCents: number;
+  periodDays: number;
+  creditValidityDays: number;
+  publicationPeriodDays: number;
+  maxActiveEvents: number;
+  peoplePerEvent: number;
+};
+
+type Entitlements = {
+  code: string;
+  message: string;
+  publicationAllowed: boolean;
+  benefitKind: "monthly" | "package" | null;
+  subscriptionStatus: string;
+  availableCredits: number;
+  creditOptions: Array<{ chargeId: string; available: number; peoplePerEvent: number; validUntil: string }>;
+  monthlyUsage: { used: number; limit: number };
+  currentPeopleCapacity: number;
+  requiredPeopleCapacity: number;
+};
+
+type PaywallResponse = {
+  mode: "test" | "production";
+  entitlements: Entitlements;
+  event?: {
+    id: string;
+    eventName: string;
+    image: string;
+    dateOfEvent: string;
+    timeOfEvent: string;
+    addressOfEvent: string;
+    city: string;
+    state: string;
+  };
+  offers: Offer[];
+};
+
+export function PublicationPaywall({
+  eventId,
+  open,
+  onOpenChange,
+}: {
+  eventId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const router = useRouter();
+  const emailId = useId();
+  const [data, setData] = useState<PaywallResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const [payerEmail, setPayerEmail] = useState("");
+  const [autoPublish, setAutoPublish] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    fetch(`/api/organizador/checkout?eventId=${encodeURIComponent(eventId)}`, { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json() as PaywallResponse & { message?: string; code?: string };
+        if (!response.ok) throw new Error(result.message ?? "Não foi possível consultar as ofertas.");
+        if (!active) return;
+        setData(result);
+        const recommended = result.offers.find((offer) =>
+          result.entitlements.requiredPeopleCapacity <= offer.peoplePerEvent,
+        );
+        setSelectedPlan(recommended?.id ?? null);
+      })
+      .catch((cause) => {
+        if (!active) return;
+        setError(cause instanceof Error ? cause.message : "Não foi possível consultar as ofertas.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [eventId, open]);
+
+  async function publishWithBenefit(kind: "monthly" | "package") {
+    setPending(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/organizador/eventos/${eventId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ published: true, benefitKind: kind }),
+      });
+      const result = await response.json() as { message?: string };
+      if (!response.ok) throw new Error(result.message ?? "Não foi possível publicar o convite.");
+      toast.success("Convite publicado");
+      onOpenChange(false);
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível publicar o convite.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function openCheckout(planId: string) {
+    setPending(true);
+    setError("");
+    try {
+      const nonce = crypto.randomUUID();
+      const response = await fetch("/api/organizador/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          planId,
+          nonce,
+          eventId,
+          purchaseContext: "publication",
+          intendedAction: "publish",
+          autoPublishRequested: autoPublish,
+          ...(payerEmail ? { payerEmail } : {}),
+        }),
+      });
+      const result = await response.json() as { url?: string; orderId?: string; message?: string; code?: string };
+      if (!response.ok || !result.url) throw new Error(result.message ?? "Não foi possível abrir o checkout.");
+      window.location.assign(result.url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível abrir o checkout.");
+      setPending(false);
+    }
+  }
+
+  const entitlements = data?.entitlements;
+  const event = data?.event;
+  const selected = data?.offers.find((offer) => offer.id === selectedPlan) ?? null;
+  const canUseMonthly = entitlements?.publicationAllowed && entitlements.benefitKind === "monthly";
+  const canUseCredit = Boolean(
+    entitlements &&
+    (entitlements.availableCredits > 0) &&
+    (entitlements.benefitKind === "package" || entitlements.code === "PLAN_LIMIT_REACHED")
+  );
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton
+        className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-4xl gap-0 overflow-hidden rounded-[1.75rem] p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:h-[92dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none"
+      >
+        <header className="border-b border-app-line bg-app-brand-soft px-5 py-5 pr-14 sm:px-7">
+          <div className="flex items-center gap-3">
+            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-app-surface text-app-brand shadow-app-xs">
+              <Sparkles className="size-6" />
+            </span>
+            <div>
+              <DialogTitle className="text-xl">Seu convite está quase pronto!</DialogTitle>
+              <DialogDescription className="mt-1">Escolha como deseja publicar e compartilhar momentos especiais.</DialogDescription>
+            </div>
+          </div>
+        </header>
+
+        <div className="max-h-[calc(92dvh-7.5rem)] overflow-y-auto p-5 cp-scrollbar sm:p-7">
+          {loading ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {[0, 1].map((item) => <div key={item} className="h-52 animate-pulse rounded-[1.25rem] bg-app-surface-muted" />)}
+            </div>
+          ) : error ? (
+            <div className="rounded-[1.25rem] border border-app-danger/20 bg-app-danger-soft p-5">
+              <p className="font-heading font-semibold text-app-danger-ink">Não foi possível continuar</p>
+              <p className="mt-1 text-sm text-app-danger-ink">{error}</p>
+              <Button type="button" variant="outline" className="mt-4" onClick={() => onOpenChange(false)}>Continuar editando</Button>
+            </div>
+          ) : entitlements && data ? (
+            <div className="space-y-5">
+              {event && (
+                <article className="flex items-center gap-4 rounded-[1.25rem] border border-app-line bg-app-surface p-3">
+                  <div className="size-20 shrink-0 rounded-[1rem] bg-app-surface-muted bg-cover bg-center"
+                    style={event.image ? { backgroundImage: `url("${event.image}")` } : undefined} />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold tracking-[0.14em] text-app-brand-ink uppercase">Rascunho pronto</p>
+                    <h2 className="mt-1 truncate font-heading text-lg font-semibold">{event.eventName}</h2>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-app-ink-muted">
+                      <span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{event.dateOfEvent} · {event.timeOfEvent}</span>
+                      <span className="inline-flex items-center gap-1"><UsersRound className="size-3.5" />{entitlements.currentPeopleCapacity} pessoa(s)</span>
+                    </p>
+                  </div>
+                </article>
+              )}
+
+              {canUseMonthly && (
+                <article className="rounded-[1.25rem] border border-app-success/30 bg-app-success-soft p-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-semibold tracking-[0.14em] text-app-success-ink uppercase">Assinatura disponível</p>
+                      <h2 className="mt-1 font-heading text-xl font-semibold">Utilizar minha vaga mensal</h2>
+                      <p className="mt-2 text-sm text-app-success-ink">
+                        Uso atual: {entitlements.monthlyUsage.used} de {entitlements.monthlyUsage.limit} publicações mensais.
+                      </p>
+                    </div>
+                    <Check className="size-6 shrink-0 text-app-success" />
+                  </div>
+                  <Button type="button" className="mt-4 min-h-11" disabled={pending} onClick={() => void publishWithBenefit("monthly")}>
+                    Publicar com assinatura
+                  </Button>
+                </article>
+              )}
+
+              {canUseCredit && (
+                <article className="rounded-[1.25rem] border border-app-accent/25 bg-app-accent-soft p-5">
+                  <p className="text-xs font-semibold tracking-[0.14em] text-app-accent-ink uppercase">Crédito disponível</p>
+                  <h2 className="mt-1 font-heading text-xl font-semibold">Utilizar 1 crédito avulso</h2>
+                  <p className="mt-2 text-sm text-app-accent-ink">{entitlements.availableCredits} crédito(s) compatível(is) disponível(is).</p>
+                  <Button type="button" className="mt-4 min-h-11" disabled={pending} onClick={() => void publishWithBenefit("package")}>
+                    Publicar com crédito
+                  </Button>
+                </article>
+              )}
+
+              {!entitlements.publicationAllowed && (
+                <div className="grid gap-3 md:grid-cols-2">
+                  {data.offers.map((offer) => {
+                    const compatible = offer.peoplePerEvent >= entitlements.requiredPeopleCapacity;
+                    const selectedOffer = selectedPlan === offer.id;
+                    return (
+                      <button
+                        type="button"
+                        key={offer.id}
+                        disabled={!compatible}
+                        onClick={() => setSelectedPlan(offer.id)}
+                        className={`relative rounded-[1.25rem] border p-5 text-left transition ${selectedOffer ? "border-app-brand bg-app-brand-soft/70 shadow-app-sm" : "border-app-line bg-app-surface"} ${compatible ? "cursor-pointer" : "cursor-not-allowed opacity-55"}`}
+                      >
+                        {selectedOffer && compatible && <span className="absolute right-4 top-4 grid size-7 place-items-center rounded-full bg-app-brand text-app-brand-fg"><Check className="size-4" /></span>}
+                        <p className="text-xs font-semibold tracking-[0.12em] text-app-brand-ink uppercase">
+                          {offer.purchaseKind === "monthly" ? "Assinatura mensal" : "Compra avulsa"}
+                        </p>
+                        <h3 className="mt-2 pr-8 font-heading text-xl font-semibold">{offer.name}</h3>
+                        {offer.description && <p className="mt-2 text-sm text-app-ink-muted">{offer.description}</p>}
+                        <p className="mt-4 font-heading text-2xl font-semibold">{formatBrl(offer.priceCents)}{offer.purchaseKind === "monthly" && <span className="text-sm font-normal text-app-ink-muted"> / mês</span>}</p>
+                        <ul className="mt-3 space-y-1 text-sm text-app-ink-muted">
+                          <li>{offer.purchaseKind === "package" ? `${offer.maxActiveEvents} crédito(s) de publicação` : `${offer.maxActiveEvents} evento(s) ativo(s)`}</li>
+                          <li>Até {offer.peoplePerEvent} pessoas por evento</li>
+                          {offer.purchaseKind === "package" && <li>Créditos por {offer.creditValidityDays} dias · publicação por {offer.publicationPeriodDays} dias</li>}
+                        </ul>
+                        {!compatible && <p className="mt-3 text-xs font-semibold text-app-danger-ink">Não comporta a quantidade atual de pessoas.</p>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {!entitlements.publicationAllowed && selected && (
+                <div className="space-y-4 rounded-[1.25rem] border border-app-line bg-app-surface-muted/50 p-4">
+                  {data.mode === "test" && selected.purchaseKind === "monthly" && (
+                    <Field htmlFor={emailId} label="E-mail do comprador de teste" required>
+                      <Input id={emailId} type="email" required maxLength={254} value={payerEmail} onChange={(event) => setPayerEmail(event.target.value)} />
+                    </Field>
+                  )}
+                  <label className="flex min-h-11 items-center gap-3 text-sm">
+                    <input type="checkbox" checked={autoPublish} onChange={(event) => setAutoPublish(event.target.checked)} />
+                    Publicar meu convite automaticamente após a confirmação
+                  </label>
+                  <p className="text-xs leading-5 text-app-ink-muted">
+                    Você será redirecionado ao Mercado Pago. Nenhuma cobrança será feita sem concluir a autorização no ambiente do provedor.
+                  </p>
+                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>Continuar editando</DialogClose>
+                    <Button type="button" className="min-h-11" disabled={pending || (data.mode === "test" && selected.purchaseKind === "monthly" && !payerEmail)} onClick={() => void openCheckout(selected.id)}>
+                      <CreditCard /> {selected.purchaseKind === "monthly" ? "Assinar plano" : "Comprar publicação"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

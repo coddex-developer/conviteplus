@@ -9,6 +9,8 @@ import PlanDB from "@/models/PlanDB";
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create"), name: z.string().trim().min(2).max(100), description: z.string().trim().max(400),
     priceCents: z.number().int().min(0).max(10_000_000), periodDays: z.number().int().min(1).max(3660),
+    creditValidityDays: z.number().int().min(1).max(3660).optional(),
+    publicationPeriodDays: z.number().int().min(1).max(3660).optional(),
     maxActiveEvents: z.number().int().min(1).max(10000),
     purchaseKind: z.enum(["manual", "monthly", "package"]).default("manual"),
     peoplePerEvent: z.number().int().min(1).max(100000).optional() }).strict(),
@@ -30,6 +32,8 @@ export async function POST(request: NextRequest) {
         ? await new PlanDB({ name: data.name, description: data.description, priceCents: data.priceCents,
           periodDays: data.purchaseKind === "manual" ? data.periodDays : 30, maxActiveEvents: data.maxActiveEvents,
           purchaseKind: data.purchaseKind, peoplePerEvent: data.peoplePerEvent,
+          creditValidityDays: data.purchaseKind === "package" ? (data.creditValidityDays ?? data.periodDays) : 30,
+          publicationPeriodDays: data.purchaseKind === "package" ? (data.publicationPeriodDays ?? 30) : 30,
         }).save({ session })
         : await PlanDB.findByIdAndUpdate(data.id, { $set: { available: data.available } }, { session });
       if (!row) return false;

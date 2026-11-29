@@ -20,7 +20,7 @@ export default async function Page() {
         <h2 className="font-semibold">{plan.name} <span className="text-sm font-normal text-app-ink-muted">· {plan.available ? "Disponível" : "Fora da oferta"}</span></h2>
         {plan.description && <p className="break-words text-sm">{plan.description}</p>}
         <p className="text-sm">{formatBrl(plan.priceCents)} · {plan.purchaseKind === "package"
-          ? `${plan.maxActiveEvents} créditos · Válidos por ${plan.periodDays} dias`
+          ? `${plan.maxActiveEvents} créditos · Créditos válidos por ${plan.creditValidityDays ?? plan.periodDays} dias · Publicação por ${plan.publicationPeriodDays ?? 30} dias`
           : plan.purchaseKind === "monthly" ? `Por mês · ${plan.maxActiveEvents} eventos ativos` : `Por ${plan.periodDays} dias · ${plan.maxActiveEvents} eventos ativos`}
           {plan.peoplePerEvent ? ` · ${plan.peoplePerEvent} pessoas por evento` : ""}
         </p>

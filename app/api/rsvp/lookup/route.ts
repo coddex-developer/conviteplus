@@ -3,6 +3,7 @@ import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-au
 import RSVPDB from "@/models/RSVPDB";
 import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
+import { isEventPublicationActive } from "@/lib/billing";
 
 export async function POST(request: NextRequest) {
   const identity = await getGuestSessionIdentity(request);
@@ -16,9 +17,13 @@ export async function POST(request: NextRequest) {
       : [];
     const eventIds = responses.map((response) => response.eventId);
     const events = await EventDB.find({ _id: { $in: eventIds } })
-      .select("eventName dateOfEvent timeOfEvent city state allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline")
+      .select("organizationId billingGrant published eventName dateOfEvent timeOfEvent city state allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline")
       .lean();
-    const eventsById = new Map(events.map((event) => [String(event._id), event]));
+    const activeEvents = [];
+    for (const event of events) {
+      if (event.published !== false && await isEventPublicationActive(event)) activeEvents.push(event);
+    }
+    const eventsById = new Map(activeEvents.map((event) => [String(event._id), event]));
 
     return NextResponse.json(
       responses.flatMap((response) => {

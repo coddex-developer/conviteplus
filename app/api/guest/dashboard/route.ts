@@ -8,6 +8,7 @@ import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPDB from "@/models/RSVPDB";
 import { NextRequest, NextResponse } from "next/server";
+import { isEventPublicationActive } from "@/lib/billing";
 
 export async function GET(request: NextRequest) {
   const identity = await getGuestSessionIdentity(request);
@@ -52,10 +53,14 @@ export async function GET(request: NextRequest) {
     ];
     const events = await EventDB.find({ _id: { $in: eventIds } })
       .select(
-        "eventName image dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice published allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline",
+        "organizationId billingGrant eventName image dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice published allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline",
       )
       .lean();
-    const eventById = new Map(events.map((event) => [String(event._id), event]));
+    const activeEvents = [];
+    for (const event of events) {
+      if (event.published !== false && await isEventPublicationActive(event)) activeEvents.push(event);
+    }
+    const eventById = new Map(activeEvents.map((event) => [String(event._id), event]));
 
     return NextResponse.json({
       account: accountForClient,

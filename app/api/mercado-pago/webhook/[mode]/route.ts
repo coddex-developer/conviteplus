@@ -70,7 +70,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (agreement.status === "cancelled") {
       await SubscriptionDB.updateOne(
         { organizationId: order.organizationId },
-        { $set: { revokedAt: agreement.status === "cancelled" ? agreement.last_modified : new Date() } },
+        { $set: {
+          status: "cancellation_scheduled",
+          providerSubscriptionId: order.providerResourceId ?? preapprovalId,
+          providerSubscriptionState: agreement.status,
+          cancellationScheduledAt: agreement.last_modified,
+          suspendedReason: null,
+        } },
       );
     }
     if (invoice?.payment) {

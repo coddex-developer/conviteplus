@@ -38,6 +38,7 @@ test("signed invitations preserve the model selected at creation and keep edited
   let stored = { _id: ownEventId, invitationDraft: model, invitationVersion: 0 };
   const { GET } = loadSource("app/api/rsvp/[eventId]/invitation/route.ts", {
     "@/lib/mongodb": async () => {},
+    "@/lib/billing": { isEventPublicationActive: async () => true },
     "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }) },
     "@/lib/invitation-design": loadSource("lib/invitation-design.ts", {}),
     "@/models/EventDB": { findOne: () => ({ select: () => ({ lean: async () => stored }) }) },
@@ -446,6 +447,8 @@ test("event capacity is organization scoped and preserves accounts without a sub
   let count = 0;
   let knownOrganization = true;
   const billing = loadSource("lib/billing.ts", {
+    "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
+    "@/models/BillingLedgerDB": { create: async () => [] },
     "@/models/CheckoutChargeDB": {
       find: () => ({ session: () => ({ lean: async () => [] }) }),
     },
@@ -470,7 +473,8 @@ test("event capacity is organization scoped and preserves accounts without a sub
     },
     "@/models/EventDB": {
       countDocuments(filter) {
-        assert.deepEqual(filter, { ...scope, archivedAt: null });
+        assert.equal(filter.organizationId, orgId);
+        assert.equal(filter.archivedAt, null);
         return { session: async (transaction) => {
           assert.equal(transaction, session);
           return count;
@@ -482,9 +486,9 @@ test("event capacity is organization scoped and preserves accounts without a sub
   subscription = { maxActiveEvents: 2, expiresAt: new Date(Date.now() + 60000) };
   await billing.requireEventCapacity(orgId, session);
   count = 2;
-  await assert.rejects(billing.requireEventCapacity(orgId, session), billing.EventPlanLimitError);
+  await billing.requireEventCapacity(orgId, session);
   subscription.expiresAt = new Date(0);
-  await assert.rejects(billing.requireEventCapacity(orgId, session), /Publique o evento atual/i);
+  await assert.rejects(billing.requireEventCapacity(orgId, session), /rascunho atual/i);
   knownOrganization = false;
   await assert.rejects(billing.requireEventCapacity(orgId, session), /indisponível/i);
 });
@@ -505,8 +509,14 @@ test("Mercado Pago rejects altered signatures and duplicate package approvals ne
   const charges = new Map();
   const { reconcileCheckoutPayment, paidInterval } = loadSource("lib/mercado-pago-reconciliation.ts", {
     "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
-    "@/lib/billing": { lockOrganizationBilling: async (organizationId) => organizationId === owner.organizationId },
-    "@/models/CheckoutOrderDB": { findById: () => ({ session: async () => order }) },
+    "@/lib/billing": {
+      lockOrganizationBilling: async (organizationId) => organizationId === owner.organizationId,
+      activateEventPublication: async () => ({ kind: "package" }),
+    },
+    "@/models/CheckoutOrderDB": {
+      findById: () => ({ session: async () => order }),
+      updateOne: async () => ({ matchedCount: 1 }),
+    },
     "@/models/CheckoutChargeDB": {
       init: async () => {},
       findOne: ({ providerPaymentId }) => ({ session: () => ({ lean: async () => charges.get(providerPaymentId) }) }),
@@ -514,6 +524,13 @@ test("Mercado Pago rejects altered signatures and duplicate package approvals ne
     },
     "@/models/SubscriptionDB": {
       findOneAndUpdate: async () => {},
+      updateOne: async () => {},
+      findOne: () => ({ session: () => ({ lean: async () => null }) }),
+    },
+    "@/models/BillingLedgerDB": { create: async () => [] },
+    "@/models/EventPublicationDB": { updateMany: async () => {}, findOne: () => ({ session: () => ({ lean: async () => null }) }) },
+    "@/models/EventDB": {
+      updateMany: async () => {},
       updateOne: async () => {},
     },
   });
@@ -531,9 +548,128 @@ test("Mercado Pago rejects altered signatures and duplicate package approvals ne
   assert.equal(paidInterval(approved.date_approved, "monthly", 30).toISOString(), "2027-02-28T10:00:00.000Z");
 });
 
+test("billing entitlements prioritize monthly capacity and expose package credits", async () => {
+  const orgId = new ObjectId(owner.organizationId);
+  let subscription = {
+    _id: new ObjectId(),
+    planName: "Mensal Plus",
+    status: "active",
+    revokedAt: null,
+    expiresAt: new Date(Date.now() + 30 * 86400000),
+    maxActiveEvents: 3,
+    peoplePerEvent: 100,
+  };
+  const chargeId = new ObjectId();
+  let charges = [{
+    _id: chargeId,
+    packageCreditGrant: 2,
+    peoplePerEvent: 100,
+    validUntil: new Date(Date.now() + 30 * 86400000),
+  }];
+  const billing = loadSource("lib/billing.ts", {
+    "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
+    "@/models/BillingLedgerDB": { create: async () => [] },
+    "@/models/CheckoutChargeDB": {
+      find: () => ({
+        sort: () => ({
+          lean: async () => charges,
+        }),
+      }),
+      findOne: () => ({ lean: async () => null }),
+    },
+    "@/models/EventPublicationDB": {
+      findOne: () => ({ lean: async () => null }),
+      countDocuments: async () => 0,
+    },
+    "@/models/SubscriptionDB": {
+      findOne: () => ({ lean: async () => subscription }),
+    },
+    "@/models/EventDB": {
+      findById: () => ({ select: () => ({ lean: async () => null }) }),
+      countDocuments: async () => 1,
+    },
+    "@/models/OrganizationDB": {},
+    "@/models/RSVPDB": {},
+  });
+
+  const monthly = await billing.getBillingEntitlements(orgId);
+  assert.equal(monthly.publicationAllowed, true);
+  assert.equal(monthly.benefitKind, "monthly");
+  assert.equal(monthly.monthlyUsage.limit, 3);
+  assert.equal(monthly.availableCredits, 2);
+
+  subscription = null;
+  charges = [];
+  const packageOnly = await billing.getBillingEntitlements(orgId);
+  assert.equal(packageOnly.publicationAllowed, false);
+  assert.equal(packageOnly.code, "PLAN_REQUIRED");
+
+  charges = [{
+    _id: chargeId,
+    packageCreditGrant: 1,
+    peoplePerEvent: 100,
+    validUntil: new Date(Date.now() + 30 * 86400000),
+  }];
+  const credits = await billing.getBillingEntitlements(orgId);
+  assert.equal(credits.publicationAllowed, true);
+  assert.equal(credits.benefitKind, "package");
+  assert.equal(credits.availableCredits, 1);
+});
+
+test("event publication rights expire independently for package and monthly benefits", async () => {
+  const orgId = new ObjectId(owner.organizationId);
+  const billing = loadSource("lib/billing.ts", {
+    "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
+    "@/models/BillingLedgerDB": { create: async () => [] },
+    "@/models/CheckoutChargeDB": {
+      findOne: () => ({ lean: async () => null }),
+    },
+    "@/models/EventPublicationDB": {},
+    "@/models/SubscriptionDB": {
+      findOne: () => ({
+        lean: async () => ({
+          revokedAt: null,
+          expiresAt: new Date(Date.now() - 1000),
+          status: "expired",
+        }),
+      }),
+    },
+    "@/models/EventDB": {},
+    "@/models/OrganizationDB": {},
+    "@/models/RSVPDB": {},
+  });
+
+  const expiredPackage = await billing.isEventPublicationActive({
+    organizationId: orgId,
+    billingGrant: {
+      kind: "package",
+      chargeId: new ObjectId(),
+      peoplePerEvent: 100,
+      mode: "test",
+      status: "active",
+      validUntil: new Date(Date.now() - 1000),
+    },
+  });
+  assert.equal(expiredPackage, false);
+
+  const expiredMonthly = await billing.isEventPublicationActive({
+    organizationId: orgId,
+    billingGrant: {
+      kind: "monthly",
+      chargeId: new ObjectId(),
+      peoplePerEvent: 100,
+      mode: "test",
+      status: "active",
+      validUntil: new Date(Date.now() + 86400000),
+    },
+  });
+  assert.equal(expiredMonthly, false);
+});
+
 test("issuing individual links enforces the feature flag on the API", async () => {
   const { POST: issue } = loadSource("app/api/organizador/eventos/[id]/convites/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
+    "@/lib/billing": { isEventPublicationActive: async () => true },
     "@/lib/feature-flags": { featureEnabled: async (key) => { assert.equal(key, "individualInvitations"); return false; } },
     "@/lib/individual-invitations": {},
     "@/lib/db-transaction": { withDbTransaction: () => assert.fail("Disabled operations cannot write") },

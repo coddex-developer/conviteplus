@@ -74,7 +74,12 @@ export async function createOrganizerEvent(scope: OrganizerScope, fields: Omit<z
   });
 }
 
-export async function updateOrganizerEvent(scope: OrganizerScope, id: string, fields: Partial<z.infer<typeof EventSchema>>) {
+export async function updateOrganizerEvent(
+  scope: OrganizerScope,
+  id: string,
+  fields: Partial<z.infer<typeof EventSchema>>,
+  preferredKind?: "monthly" | "package",
+) {
   return withDbTransaction(async (session) => {
     const filter = { _id: id, organizationId: scope.organizationId, archivedAt: null };
     const event = await EventDB.findOne(filter).session(session);
@@ -82,7 +87,7 @@ export async function updateOrganizerEvent(scope: OrganizerScope, id: string, fi
 
     event.set(fields);
     validateCompanionNotice(event);
-    const grant = fields.published === true ? await publicationGrant(scope.organizationId, event._id, session) : undefined;
+    const grant = fields.published === true ? await publicationGrant(scope.organizationId, event._id, session, preferredKind) : undefined;
     const initialDesign = fields.published === true && !event.invitationPublished && event.invitationDraft
       ? { invitationPublished: event.invitationDraft }
       : {};
