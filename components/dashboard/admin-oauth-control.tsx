@@ -1,29 +1,32 @@
 "use client";
 
 import Link from "next/link";
+import { LogIn, Power } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
-type Revision = { id: string; clientId: string; tested: boolean; revoked: boolean; active: boolean; origin: string };
+type Revision = { id: string; clientId: string; tested: boolean; revoked: boolean; selected: boolean; origin: string };
 
 export function AdminOAuthControl({ revisions, enabled, origin }: { revisions: Revision[]; enabled: boolean; origin: string }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const testedRevision = revisions.find((revision) => revision.tested && !revision.revoked && !revision.active);
+  const [saving, setSaving] = useState(false);
+  const [refreshing, startTransition] = useTransition();
+  const busy = saving || refreshing;
   async function send(method: "POST" | "PATCH", value: object) {
-    setBusy(true);
+    setSaving(true);
     try {
       const response = await fetch("/api/admin/oauth", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message);
       toast.success(method === "POST" ? "Revisão criada. Teste antes de ativar." : "Configuração atualizada");
-      router.refresh();
+      startTransition(() => router.refresh());
       return true;
     } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível salvar."); }
-    finally { setBusy(false); }
+    finally { setSaving(false); }
     return false;
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -35,28 +38,50 @@ export function AdminOAuthControl({ revisions, enabled, origin }: { revisions: R
 
   return (
     <div className="space-y-4">
+      <section aria-labelledby="google-login-title" className="premium-surface flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink">
+            <LogIn aria-hidden="true" className="size-5" />
+          </span>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="google-login-title" className="font-heading text-lg font-semibold">Login com Google</h2>
+              <Badge tone={enabled ? "success" : "neutral"}>{enabled ? "Ativo" : "Desativado"}</Badge>
+            </div>
+            <p className="text-sm text-app-ink-muted">
+              Quando ativo, o botão Continuar com Google aparece nos formulários de organizadores e convidados.
+            </p>
+          </div>
+        </div>
+        <Button
+          type="button"
+          size="lg"
+          variant={enabled ? "outline" : "default"}
+          disabled={busy}
+          onClick={() => void send("PATCH", { action: enabled ? "disable" : "enable" })}
+        >
+          <Power aria-hidden="true" />
+          {enabled ? "Desativar Google" : "Ativar Google"}
+        </Button>
+      </section>
       <form onSubmit={submit} className="space-y-4 rounded-app-xl border border-app-line bg-app-surface p-5">
         <h2 className="font-heading text-xl font-semibold">Nova revisão</h2>
         <Field label="Client ID" htmlFor="clientId" required><Input id="clientId" name="clientId" required maxLength={300} /></Field>
         <Field label="Client Secret" htmlFor="secret" required><Input id="secret" name="secret" type="password" autoComplete="new-password" required maxLength={500} /></Field>
         <p className="break-all text-sm text-app-ink-muted">URI autorizada no Google Cloud<br />{origin}/api/guest/auth/google/callback</p>
-        <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy}>Guardar rascunho</Button>
-          {enabled ? (
-            <Button type="button" variant="outline" disabled={busy} onClick={() => void send("PATCH", { action: "disable" })}>Desativar Google</Button>
-          ) : testedRevision ? (
-            <Button type="button" variant="default" disabled={busy} onClick={() => void send("PATCH", { action: "activate", id: testedRevision.id })}>Ativar Google</Button>
-          ) : (
-            <p className="self-center text-sm text-app-ink-muted">Teste uma revisão antes de ativar o Google.</p>
-          )}
-        </div>
+        <Button type="submit" disabled={busy}>Guardar rascunho</Button>
       </form>
       {revisions.map((revision) => (
         <article className="space-y-3 rounded-app-xl border border-app-line bg-app-surface p-5" key={revision.id}>
           <h2 className="break-all text-sm font-semibold">{revision.clientId}</h2>
-          <p className="break-all text-sm text-app-ink-muted">{revision.revoked ? "Revogada" : revision.active ? "Ativa" : revision.tested ? "Testada" : "Aguardando teste"} · {revision.origin}</p>
+          <p className="break-all text-sm text-app-ink-muted">{revision.revoked ? "Revogada" : revision.selected ? (enabled ? "Em uso" : "Selecionada") : revision.tested ? "Testada" : "Aguardando teste"}</p>
+          <p className="text-sm text-app-ink-muted">
+            URI autorizada no Google Cloud
+            <code className="mt-1 block break-all">{revision.origin}/api/guest/auth/google/callback</code>
+          </p>
           {!revision.revoked && <div className="flex flex-wrap gap-2">
             <Link href={`/api/guest/auth/google?mode=test&revision=${revision.id}`} prefetch={false} className={buttonVariants({ variant: "outline" })}>Testar com Google</Link>
-            {revision.tested && !revision.active && <Button type="button" disabled={busy} onClick={() => void send("PATCH", { action: "activate", id: revision.id })}>Ativar revisão</Button>}
+            {revision.tested && !revision.selected && <Button type="button" disabled={busy} onClick={() => void send("PATCH", { action: "activate", id: revision.id })}>Ativar revisão</Button>}
             <Button type="button" variant="ghost" disabled={busy} onClick={() => {
               if (window.confirm("Revogar esta credencial e interromper os retornos que ainda a usam?")) void send("PATCH", { action: "revoke", id: revision.id });
             }}>Revogar</Button>

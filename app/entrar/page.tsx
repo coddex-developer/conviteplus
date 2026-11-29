@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { GuestLoginForm } from "@/components/auth/email-login-form";
+import { isGoogleOAuthEnabled } from "@/lib/admin-settings";
 import { getOrganizerPageScope } from "@/lib/organizer-auth";
 import { firstSearchParam } from "@/lib/guest-login";
 
@@ -10,7 +11,8 @@ type Props = { searchParams: Promise<{ googleError?: string | string[] }> };
 
 async function OrganizerLogin({ searchParams }: Props) {
   if (await getOrganizerPageScope()) redirect("/organizador");
-  return <GuestLoginForm role="organizer" googleError={firstSearchParam((await searchParams).googleError) ?? null} returnTo="/organizador" />;
+  const [{ googleError }, googleEnabled] = await Promise.all([searchParams, isGoogleOAuthEnabled()]);
+  return <GuestLoginForm role="organizer" googleEnabled={googleEnabled} googleError={firstSearchParam(googleError) ?? null} returnTo="/organizador" />;
 }
 
 export default function Page({ searchParams }: Props) {

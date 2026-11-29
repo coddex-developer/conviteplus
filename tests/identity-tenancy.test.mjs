@@ -501,6 +501,88 @@ test("OAuth test proof expires and cannot be replayed with another state or revi
   }
 });
 
+test("the OAuth switch updates public login availability and keeps the selected revision", async () => {
+  const selectedId = ownEventId;
+  const newerId = otherEventId;
+  let featureAvailable = false;
+  let stored = { _id: owner.userId, googleOAuthEnabled: true, googleOAuthRevisionId: selectedId };
+  const revisions = [
+    { _id: newerId, clientId: "newer.apps.googleusercontent.com", origin, testedAt: new Date(), revokedAt: null },
+    { _id: selectedId, clientId: "selected.apps.googleusercontent.com", origin, testedAt: new Date(), revokedAt: null },
+    { _id: owner.organizationId, clientId: "draft.apps.googleusercontent.com", origin, testedAt: null, revokedAt: null },
+  ];
+  const adminSettingsModel = {
+    findOne: () => ({ select: () => ({ session: async () => stored, then: (resolve) => resolve(stored) }) }),
+    updateOne: async (_filter, { $set }) => { stored = { ...stored, ...$set }; },
+  };
+  const revisionModel = {
+    findOne: (filter) => {
+      const row = revisions.find((item) => (!filter._id || item._id === filter._id) && !item.revokedAt && (!filter.testedAt || item.testedAt));
+      return { sort() { return this; }, select() { return this; }, session: async () => row, then: (resolve) => resolve(row) };
+    },
+    updateOne: async ({ _id }, { $set }) => {
+      const row = revisions.find((item) => item._id === _id && !item.revokedAt);
+      if (row) Object.assign(row, $set);
+      return { matchedCount: Number(Boolean(row)) };
+    },
+  };
+  const savedSecret = process.env.SETTINGS_ENCRYPTION_KEY;
+  process.env.SETTINGS_ENCRYPTION_KEY = "fixture-key-for-oauth-toggle-test-only";
+  try {
+    const settings = loadSource("lib/admin-settings.ts", {
+      "@/lib/mongodb": async () => {},
+      "@/lib/feature-flags": { featureEnabled: async () => featureAvailable },
+      "@/models/AdminSettingsDB": adminSettingsModel,
+      "@/models/OAuthRevisionDB": revisionModel,
+    });
+    const encryptedSecret = settings.encryptAdminSecret("fixture-google-secret");
+    for (const row of revisions) row.encryptedSecret = encryptedSecret;
+    const audit = [];
+    const { PATCH } = loadSource("app/api/admin/oauth/route.ts", {
+      "@/lib/admin-auth": { getAdminSession: async () => ({ id: owner.userId }) },
+      "@/lib/admin-settings": settings,
+      "@/lib/audit": { recordAudit: async (entry) => audit.push(entry.action) },
+      "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
+      "@/models/AdminSettingsDB": adminSettingsModel,
+      "@/models/OAuthRevisionDB": revisionModel,
+      "@/models/FeatureFlagDB": { updateOne: async (_filter, { $set }) => { featureAvailable = $set.enabled; } },
+    });
+    const { GET } = loadSource("app/api/guest/auth/google/options/route.ts", { "@/lib/admin-settings": settings });
+    const apply = (action, id) => PATCH(new NextRequest(origin + "/api/admin/oauth", {
+      method: "PATCH", body: JSON.stringify({ action, id }),
+    }));
+    const available = async () => {
+      const response = await GET();
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      return response.json();
+    };
+
+    assert.deepEqual(await available(), { enabled: false });
+    assert.equal((await apply("enable")).status, 200);
+    assert.deepEqual(await available(), { enabled: true });
+    assert.equal((await apply("disable")).status, 200);
+    assert.deepEqual(await available(), { enabled: false });
+    assert.equal(stored.googleOAuthRevisionId, selectedId);
+    assert.equal((await apply("enable")).status, 200);
+    assert.equal((await settings.getGoogleOAuthSettings()).revision, selectedId);
+    assert.equal((await apply("activate", owner.organizationId)).status, 409);
+    assert.equal((await apply("revoke", selectedId)).status, 200);
+    assert.deepEqual(await available(), { enabled: false });
+
+    assert.equal((await apply("enable")).status, 200);
+    assert.equal(stored.googleOAuthRevisionId, newerId);
+    assert.equal((await apply("revoke", newerId)).status, 200);
+    stored = { ...stored, googleClientId: "legacy.apps.googleusercontent.com", googleClientSecretEncrypted: encryptedSecret, publicAppUrl: origin };
+    assert.equal((await apply("enable")).status, 200);
+    assert.equal((await settings.getGoogleOAuthSettings()).revision, "legacy");
+    assert.deepEqual(await available(), { enabled: true });
+    assert.deepEqual(audit, ["oauth.enable", "oauth.disable", "oauth.enable", "oauth.revoke", "oauth.enable", "oauth.revoke", "oauth.enable"]);
+  } finally {
+    if (savedSecret === undefined) delete process.env.SETTINGS_ENCRYPTION_KEY;
+    else process.env.SETTINGS_ENCRYPTION_KEY = savedSecret;
+  }
+});
+
 test("event capacity is organization scoped and preserves accounts without a subscription", async () => {
   const orgId = new ObjectId(owner.organizationId);
   const scope = { organizationId: orgId };

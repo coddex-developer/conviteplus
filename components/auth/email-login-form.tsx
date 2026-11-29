@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { ArrowLeft, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,12 @@ const CODE_TTL_SECONDS = 600;
 const RESEND_COOLDOWN_SECONDS = 60;
 
 export function GuestLoginForm({
+  googleEnabled,
   googleError,
   returnTo,
   role = "guest",
 }: {
+  googleEnabled: boolean;
   googleError: string | null;
   returnTo: string;
   role?: LoginRole;
@@ -27,25 +29,6 @@ export function GuestLoginForm({
   const codeHref = organizer ? "/entrar/codigo" : `/convidado/entrar/codigo?next=${encodeURIComponent(returnTo)}`;
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
-  const [googleEnabled, setGoogleEnabled] = useState(false);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      fetch("/api/guest/auth/google/options", { cache: "no-store" })
-        .then(async (response) => {
-          if (!response.ok) {
-            const result = (await response.json()) as { message?: string };
-            throw new Error(
-              result.message ?? "Não foi possível consultar o Google."
-            );
-          }
-          return (await response.json()) as { enabled: boolean };
-        })
-        .then((result) => setGoogleEnabled(result.enabled))
-        .catch(() => {});
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   const errorMessage =
     googleError === "organizer_account"

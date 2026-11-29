@@ -3,6 +3,7 @@ import { firstSearchParam, safeGuestReturnTo } from "@/lib/guest-login";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { GuestLoginForm } from "@/components/auth/email-login-form";
+import { isGoogleOAuthEnabled } from "@/lib/admin-settings";
 
 type GuestLoginPageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -34,6 +35,7 @@ async function GuestLoginGate({ searchParams }: GuestLoginPageProps) {
 
   return (
     <GuestLoginForm
+      googleEnabled={await isGoogleOAuthEnabled()}
       googleError={firstSearchParam(params.googleError) ?? null}
       returnTo={returnTo}
     />

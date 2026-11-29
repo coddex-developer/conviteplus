@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
-import { encryptAdminSecret, getAdminSettingsRecord } from "@/lib/admin-settings";
+import { decryptAdminSecret, encryptAdminSecret, getAdminSettingsRecord, getLegacyGoogleOAuthCredentials } from "@/lib/admin-settings";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import OAuthRevisionDB from "@/models/OAuthRevisionDB";
 import AdminSettingsDB from "@/models/AdminSettingsDB";
+import FeatureFlagDB from "@/models/FeatureFlagDB";
 
 const Draft = z.object({ clientId: z.string().trim().min(1).max(300), secret: z.string().trim().min(1).max(500) }).strict();
-const Action = z.object({ action: z.enum(["activate", "disable", "revoke"]), id: z.string().regex(/^[a-f0-9]{24}$/i).optional() }).strict();
+const Action = z.union([
+  z.object({ action: z.enum(["enable", "disable"]) }).strict(),
+  z.object({ action: z.enum(["activate", "revoke"]), id: z.string().regex(/^[a-f0-9]{24}$/i) }).strict(),
+]);
 
 export async function POST(request: NextRequest) {
   try {
@@ -39,38 +43,63 @@ export async function PATCH(request: NextRequest) {
     const admin = await getAdminSession(request);
     if (!admin) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401 });
     const parsed = Action.safeParse(await request.json().catch(() => null));
-    if (!parsed.success || (parsed.data.action !== "disable" && !parsed.data.id)) return NextResponse.json({ message: "Selecione uma revisão válida." }, { status: 400 });
-    const { action, id } = parsed.data;
+    if (!parsed.success) return NextResponse.json({ message: "Selecione uma ação válida." }, { status: 400 });
+    const { action } = parsed.data;
+    const id = "id" in parsed.data ? parsed.data.id : undefined;
     const saved = await withDbTransaction(async (session) => {
-      const before = await AdminSettingsDB.findOne({ key: "primary" }).session(session);
-      const entry = id ? await OAuthRevisionDB.findOne({ _id: id, revokedAt: null }).session(session) : null;
-      if (action !== "disable" && !entry) return false;
-      if (action === "activate") {
-        if (!entry?.testedAt) return false;
-        const retire = new Date(Date.now() + 10 * 60 * 1000);
-        if (before?.googleOAuthRevisionId && String(before.googleOAuthRevisionId) !== id) {
-          await OAuthRevisionDB.updateOne({ _id: before.googleOAuthRevisionId }, { $set: { retiredUntil: retire } }, { session });
-        }
-        await AdminSettingsDB.updateOne({ key: "primary" }, { $set: {
-          googleOAuthEnabled: true, googleOAuthRevisionId: id,
-          googleLegacyUntil: before && !before.googleOAuthRevisionId && before.googleOAuthEnabled ? retire : before?.googleLegacyUntil ?? null,
-        } }, { upsert: true, session });
-      } else {
-        if (action === "revoke" && entry) {
-          await OAuthRevisionDB.updateOne({ _id: entry._id }, { $set: { revokedAt: new Date() } }, { session });
-        }
-        if (action === "disable" || String(before?.googleOAuthRevisionId) === id) {
-          await AdminSettingsDB.updateOne({ key: "primary" }, { $set: {
-            googleOAuthEnabled: false,
-            googleOAuthRevisionId: null,
-            googleLegacyUntil: null,
-          } }, { upsert: true, session });
+      const before = await AdminSettingsDB.findOne({ key: "primary" }).select("+googleClientSecretEncrypted").session(session);
+      const selectedId = before?.googleOAuthRevisionId;
+      const enabling = action === "enable" || action === "activate";
+      let revisionId = selectedId ?? null;
+      let setAvailability = true;
+
+      if (enabling) {
+        const tested = { revokedAt: null, testedAt: { $type: "date" as const } };
+        const preferredId = id ?? selectedId;
+        const entry = preferredId
+          ? await OAuthRevisionDB.findOne({ ...tested, _id: preferredId }).select("+encryptedSecret").session(session)
+          : await OAuthRevisionDB.findOne(tested).sort({ testedAt: -1, _id: -1 }).select("+encryptedSecret").session(session);
+        if (entry) {
+          if (!entry.clientId || !entry.origin || !decryptAdminSecret(entry.encryptedSecret)) return false;
+          revisionId = entry._id;
+        } else {
+          if (preferredId) return false;
+          const { clientId, clientSecret } = getLegacyGoogleOAuthCredentials(before);
+          if (!clientId || !clientSecret) return false;
         }
       }
-      await recordAudit({ actorId: admin.id, role: "admin", resourceId: id ?? before?._id ?? admin.id, action: `oauth.${action}` }, session);
+
+      if (action === "revoke") {
+        const result = await OAuthRevisionDB.updateOne({ _id: id, revokedAt: null }, { $set: { revokedAt: new Date() } }, { session });
+        if (!result.matchedCount) return false;
+        setAvailability = Boolean(selectedId && String(selectedId) === id);
+        if (setAvailability) revisionId = null;
+      }
+
+      if (setAvailability) {
+        const retire = new Date(Date.now() + 10 * 60 * 1000);
+        if (enabling && selectedId && String(selectedId) !== String(revisionId)) {
+          await OAuthRevisionDB.updateOne({ _id: selectedId }, { $set: { retiredUntil: retire } }, { session });
+        }
+        await AdminSettingsDB.updateOne({ key: "primary" }, { $set: {
+          googleOAuthEnabled: enabling,
+          googleOAuthRevisionId: revisionId,
+          googleLegacyUntil: enabling
+            ? (revisionId && !selectedId && before?.googleOAuthEnabled ? retire : before?.googleLegacyUntil ?? null)
+            : null,
+        } }, { upsert: true, session });
+        await FeatureFlagDB.updateOne({ key: "googleGuest" }, { $set: {
+          enabled: enabling,
+          changedBy: admin.id,
+          reason: enabling ? "Acesso com Google ativado no painel OAuth." : "Acesso com Google desativado no painel OAuth.",
+        } }, { upsert: true, session, runValidators: true });
+      }
+      await recordAudit({ actorId: admin.id, role: "admin", resourceId: id ?? revisionId ?? before?._id ?? admin.id, action: `oauth.${action}` }, session);
       return true;
     });
-    return saved ? NextResponse.json({ saved: true }) : NextResponse.json({ message: "Teste uma revisão válida antes de ativá-la." }, { status: 409 });
+    return saved ? NextResponse.json({ saved: true }) : NextResponse.json({
+      message: action === "revoke" ? "A revisão já foi revogada ou não está disponível." : "Configure as credenciais ou teste uma revisão válida para ativar o Google.",
+    }, { status: 409 });
   } catch {
     return NextResponse.json({ message: "Não foi possível atualizar o OAuth." }, { status: 500 });
   }

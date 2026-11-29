@@ -104,26 +104,41 @@ export async function getAdminSettingsForClient() {
   };
 }
 
+export function getLegacyGoogleOAuthCredentials(settings: Awaited<ReturnType<typeof getAdminSettingsRecord>>) {
+  return {
+    clientId: settings?.googleClientId || process.env.GOOGLE_OAUTH_CLIENT_ID || "",
+    clientSecret: decryptAdminSecret(settings?.googleClientSecretEncrypted) ?? process.env.GOOGLE_OAUTH_CLIENT_SECRET ?? "",
+    publicAppUrl: settings?.publicAppUrl || process.env.PUBLIC_APP_URL || "",
+  };
+}
+
 export async function getGoogleOAuthSettings(ignoreFlag = false, revisionHint?: string, testing = false) {
   const settings = await getAdminSettingsRecord();
   const activeId = settings?.googleOAuthRevisionId ? String(settings.googleOAuthRevisionId) : "legacy";
   const revision = revisionHint || activeId;
   const allowed = testing || (settings?.googleOAuthEnabled === true && (ignoreFlag || await featureEnabled("googleGuest")));
   const empty = { enabled: false, revision, clientId: "", clientSecret: "", publicAppUrl: "" };
+  if (!allowed) return empty;
 
   if (revision === "legacy") {
     if (testing || (activeId !== "legacy" && !(settings?.googleLegacyUntil && settings.googleLegacyUntil > new Date()))) return empty;
-    const clientId = settings?.googleClientId || process.env.GOOGLE_OAUTH_CLIENT_ID || "";
-    const clientSecret = decryptAdminSecret(settings?.googleClientSecretEncrypted) ?? process.env.GOOGLE_OAUTH_CLIENT_SECRET ?? "";
-    return { enabled: allowed && Boolean(clientId && clientSecret), revision, clientId, clientSecret,
-      publicAppUrl: settings?.publicAppUrl || process.env.PUBLIC_APP_URL || "" };
+    const credentials = getLegacyGoogleOAuthCredentials(settings);
+    return { enabled: Boolean(credentials.clientId && credentials.clientSecret), revision, ...credentials };
   }
 
   if (!/^[a-f0-9]{24}$/i.test(revision)) return empty;
   const entry = await OAuthRevisionDB.findOne({ _id: revision, revokedAt: null }).select("+encryptedSecret");
   if (!entry || (!testing && (!entry.testedAt || (activeId !== revision && !(entry.retiredUntil && entry.retiredUntil > new Date()))))) return empty;
   const clientSecret = decryptAdminSecret(entry.encryptedSecret) ?? "";
-  return { enabled: allowed && Boolean(clientSecret), revision, clientSecret, clientId: entry.clientId, publicAppUrl: entry.origin };
+  return { enabled: Boolean(clientSecret && entry.clientId && entry.origin), revision, clientSecret, clientId: entry.clientId, publicAppUrl: entry.origin };
+}
+
+export async function isGoogleOAuthEnabled() {
+  try {
+    return (await getGoogleOAuthSettings()).enabled;
+  } catch {
+    return false;
+  }
 }
 
 export async function getCloudinaryCredentials() {
