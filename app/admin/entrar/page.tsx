@@ -7,6 +7,11 @@ import { Check, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { supportReturnTo } from "@/lib/support-display";
+
+function signInDestination() {
+  return supportReturnTo("admin", new URLSearchParams(window.location.search).get("next"));
+}
 
 const panelHighlights = [
   "Convidados e confirmações em tempo real",
@@ -27,7 +32,7 @@ export default function LoginPage() {
       fetch("/api/auth", { cache: "no-store" })
         .then(async (response) => {
           if (response.ok) {
-            router.replace("/admin");
+            router.replace(signInDestination());
             return;
           }
 
@@ -73,7 +78,7 @@ export default function LoginPage() {
         });
         return;
       }
-      router.replace("/admin");
+      router.replace(signInDestination());
     } catch (error) {
       toast.error("Não foi possível conectar", {
         description:

@@ -26,7 +26,9 @@ export function GuestLoginForm({
 }) {
   const router = useRouter();
   const organizer = role === "organizer";
-  const codeHref = organizer ? "/entrar/codigo" : `/convidado/entrar/codigo?next=${encodeURIComponent(returnTo)}`;
+  const codeHref = organizer && returnTo === "/organizador"
+    ? "/entrar/codigo"
+    : `${organizer ? "/entrar/codigo" : "/convidado/entrar/codigo"}?next=${encodeURIComponent(returnTo)}`;
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
 

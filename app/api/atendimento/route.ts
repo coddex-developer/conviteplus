@@ -1,10 +1,11 @@
 
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { accountNeedsMigration, getGuestSessionIdentity } from "@/lib/guest-auth";
-import { getGuestAccount } from "@/lib/guest-account";
-import { getOrganizerScope } from "@/lib/organizer-auth";
+import { getSupportViewer } from "@/lib/support-auth";
+import { supportIdleMs } from "@/lib/support-display";
+import { sendSupportEmail } from "@/lib/support-email";
 import SupportTicketDB from "@/models/SupportTicketDB";
+import UserDB from "@/models/UserDB";
 
 const ticketSchema = z.object({
   role: z.enum(["guest", "organizer"]),
@@ -17,20 +18,26 @@ export async function POST(request: NextRequest) {
     const body = ticketSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) return NextResponse.json({ message: "Confira o assunto e a mensagem." }, { status: 400 });
     const { role, subject, message } = body.data;
-    const scope = role === "organizer" ? await getOrganizerScope(request) : null;
-    const identity = role === "guest" ? await getGuestSessionIdentity(request) : null;
-    const guest = identity ? await getGuestAccount(identity.accountId) : null;
-    if (!scope && (!guest || accountNeedsMigration(guest))) {
+    const viewer = await getSupportViewer(request, role);
+    if (!viewer?.scope) {
       return NextResponse.json({ message: "Entre com sua conta verificada para abrir um chamado." }, { status: 401 });
     }
 
+    const requesterName = viewer.role === "guest" ? viewer.guestName :
+      (await UserDB.findById(viewer.id).select("name").lean<{ name?: string }>())?.name;
+    const now = new Date();
     const ticket = await SupportTicketDB.create({
-      requesterRole: role,
-      requesterId: scope?.userId ?? guest?._id,
-      organizationId: scope?.organizationId ?? null,
+      ...viewer.scope,
+      requesterName: requesterName?.trim().slice(0, 150),
       subject,
       message,
+      createdAt: now,
+      lastActivityAt: now,
+      lastRequesterMessageAt: now,
+      chatExpiresAt: new Date(now.getTime() + supportIdleMs),
+      adminUnread: true,
     });
+    after(() => sendSupportEmail(ticket, "opened"));
     return NextResponse.json({ id: String(ticket._id) }, { status: 201 });
   } catch {
     return NextResponse.json({ message: "Não foi possível abrir o chamado." }, { status: 500 });

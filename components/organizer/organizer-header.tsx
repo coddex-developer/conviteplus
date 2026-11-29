@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Bell, CalendarDays, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Menu, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { OrganizerSupportBell } from "@/components/support/support-notices";
 
 const items = [
   { href: "/organizador", title: "Visão geral", icon: LayoutDashboard },
@@ -39,15 +40,18 @@ export function OrganizerHeader({ organization }: { organization: string }) {
   return (
     <>
       <aside className="sticky top-3 ml-3 hidden h-[calc(100vh-1.5rem)] w-64 shrink-0 flex-col rounded-[1.75rem] border border-app-line bg-app-surface-muted/75 lg:flex print:hidden">
-        <Link href="/organizador" aria-label="ConvitePlus, visão geral" className="flex h-20 items-center gap-3 border-b border-app-line px-5">
-          <span className="grid size-11 place-items-center rounded-full bg-app-brand-soft">
-            <Image src="/images/logoIcon.ico" alt="" width={30} height={30} className="size-8 rounded-xl" />
-          </span>
-          <span className="min-w-0">
-            <span className="block text-[10px] font-semibold tracking-[0.14em] text-app-ink-muted uppercase">ConvitePlus</span>
-            <span className="block max-w-36 truncate font-heading text-sm font-semibold">{organization}</span>
-          </span>
-        </Link>
+        <div className="flex h-20 items-center gap-2 border-b border-app-line px-4">
+          <Link href="/organizador" aria-label="ConvitePlus, visão geral" className="flex min-w-0 flex-1 items-center gap-2.5">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-app-brand-soft">
+              <Image src="/images/logoIcon.ico" alt="" width={30} height={30} className="size-8 rounded-xl" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[10px] font-semibold tracking-[0.14em] text-app-ink-muted uppercase">ConvitePlus</span>
+              <span className="block truncate font-heading text-sm font-semibold">{organization}</span>
+            </span>
+          </Link>
+          <OrganizerSupportBell />
+        </div>
         <nav aria-label="Navegação do organizador" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-5 cp-scrollbar">
           {items.map(({ href, title, icon: Icon }) => {
             const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
@@ -75,6 +79,7 @@ export function OrganizerHeader({ organization }: { organization: string }) {
               <span className="block max-w-48 truncate text-sm font-semibold">{organization}</span>
             </span>
           </Link>
+          <OrganizerSupportBell className="ml-auto" />
           <Button type="button" variant="ghost" size="icon" className="shrink-0 md:hidden"
             aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open} aria-controls="organizer-navigation"
             onClick={() => setOpen((current) => !current)}>

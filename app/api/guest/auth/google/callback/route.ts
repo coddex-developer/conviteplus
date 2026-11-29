@@ -10,6 +10,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { issueSession } from "@/lib/session";
 import { authenticateGoogleOrganizer } from "@/lib/organizer-google";
+import { supportReturnTo } from "@/lib/support-display";
 import * as z from "zod";
 
 const STATE_COOKIE = "conviteplus_google_oauth_state";
@@ -187,7 +188,7 @@ export async function GET(request: NextRequest) {
         sub: identity.sub, email: email.data, name: typeof identity.name === "string" ? identity.name : undefined, hd: identity.hd,
       });
       if (!scope) return fail(request, "organizer_account", mode);
-      const response = redirectTo(request, "/organizador", true);
+      const response = redirectTo(request, supportReturnTo("organizer", request.cookies.get(NEXT_COOKIE)?.value), true);
       await issueSession(response, "organizer", scope.userId, scope.organizationId);
       return response;
     }

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Bell, Check, ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatEventDate } from "@/lib/date-format";
+import { SupportNotices, useSupportNotices } from "@/components/support/support-notices";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -45,6 +46,8 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const support = useSupportNotices("guest");
+  const unread = unreadCount + support.count;
   const [loading, setLoading] = useState(true);
 
   const loadNotifications = useCallback(async () => {
@@ -237,16 +240,16 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
   return (
     <>
       <Button
-        aria-label={`Notificações${unreadCount ? `, ${unreadCount} não lidas` : ""}`}
+        aria-label={`Notificações${unread ? `, ${unread} não lidas` : ""}`}
         className="relative size-10"
-        onClick={() => void openNotifications()}
+        onClick={() => { support.refresh(); void openNotifications(); }}
         size="icon"
         variant="outline"
       >
         <Bell aria-hidden="true" className="size-5" />
-        {unreadCount > 0 && (
+        {unread > 0 && (
           <span className="absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-5 font-bold text-primary-foreground">
-            {unreadCount > 99 ? "99+" : unreadCount}
+            {unread > 99 ? "99+" : unread}
           </span>
         )}
       </Button>
@@ -258,14 +261,14 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
               Atividade
             </p>
             <DialogTitle className="font-heading text-2xl font-semibold">
-              Notificações dos seus pedidos
+              Notificações
             </DialogTitle>
             <DialogDescription>
-              Acompanhe a análise dos organizadores sobre seus pedidos de
-              participação.
+              Acompanhe suas mensagens de suporte e os pedidos de participação.
             </DialogDescription>
           </DialogHeader>
 
+          <SupportNotices role="guest" notices={support.notices} onOpen={() => setOpen(false)} />
           {activity}
         </DialogContent>
       </Dialog>

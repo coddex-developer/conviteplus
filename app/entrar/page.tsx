@@ -4,15 +4,17 @@ import { GuestLoginForm } from "@/components/auth/email-login-form";
 import { isGoogleOAuthEnabled } from "@/lib/admin-settings";
 import { getOrganizerPageScope } from "@/lib/organizer-auth";
 import { firstSearchParam } from "@/lib/guest-login";
+import { supportReturnTo } from "@/lib/support-display";
 
 export const metadata = { title: "ConvitePlus | Entrar como organizador" };
 
-type Props = { searchParams: Promise<{ googleError?: string | string[] }> };
+type Props = { searchParams: Promise<{ googleError?: string | string[]; next?: string | string[] }> };
 
 async function OrganizerLogin({ searchParams }: Props) {
-  if (await getOrganizerPageScope()) redirect("/organizador");
-  const [{ googleError }, googleEnabled] = await Promise.all([searchParams, isGoogleOAuthEnabled()]);
-  return <GuestLoginForm role="organizer" googleEnabled={googleEnabled} googleError={firstSearchParam(googleError) ?? null} returnTo="/organizador" />;
+  const [scope, { googleError, next }] = await Promise.all([getOrganizerPageScope(), searchParams]);
+  const returnTo = supportReturnTo("organizer", firstSearchParam(next));
+  if (scope) redirect(returnTo);
+  return <GuestLoginForm role="organizer" googleEnabled={await isGoogleOAuthEnabled()} googleError={firstSearchParam(googleError) ?? null} returnTo={returnTo} />;
 }
 
 export default function Page({ searchParams }: Props) {

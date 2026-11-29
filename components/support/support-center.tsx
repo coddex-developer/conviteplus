@@ -1,41 +1,115 @@
-
 import Link from "next/link";
-import type { Types } from "mongoose";
+import { ArrowLeft, Inbox, MessageCircle } from "lucide-react";
+import { SupportChat } from "@/components/support/support-chat";
 import { SupportForm } from "@/components/support/support-form";
-import SupportTicketDB from "@/models/SupportTicketDB";
-import { formatDateTimeInTimeZone } from "@/lib/timezone";
+import { SupportInboxRefresh } from "@/components/support/support-inbox-refresh";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import type { SupportScope } from "@/lib/support-auth";
+import { supportId, supportLabels, supportPath, type SupportRole } from "@/lib/support-display";
+import { formatDateTimeInTimeZone } from "@/lib/timezone";
+import SupportTicketDB from "@/models/SupportTicketDB";
 
-export const supportLabels = { open: "Aberto", answered: "Respondido", resolved: "Resolvido" } as const;
+type Status = keyof typeof supportLabels;
 
-export async function SupportCenter({ role, requesterId, organizationId = null, before }: {
-  role: "guest" | "organizer"; requesterId: string | Types.ObjectId; organizationId?: Types.ObjectId | null; before?: string;
+export async function SupportCenter({ role, scope, before, selected, status }: {
+  role: SupportRole;
+  scope?: SupportScope;
+  before?: string;
+  selected?: string;
+  status?: Status;
 }) {
-  const rows = await SupportTicketDB.find({ requesterRole: role, requesterId, organizationId, ...(before ? { _id: { $lt: before } } : {}) })
-    .sort({ _id: -1 }).limit(26).lean();
-  const page = rows.slice(0, 25);
-  const href = role === "guest" ? "/convidado/ajuda" : "/organizador/ajuda";
-  return <section className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
-    <PageHeader eyebrow="Suporte" title="Ajuda e atendimento" description="Abra chamados e acompanhe as respostas da equipe." />
-    <Link href={role === "guest" ? "/ajuda?categoria=convidados" : "/ajuda?categoria=organizadores"} className="text-sm underline underline-offset-4">Consultar a Central de Ajuda</Link>
-    <details className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
-      <summary className="cursor-pointer font-heading font-semibold">Falar com o suporte</summary>
-      <div className="mt-4"><SupportForm role={role} /></div>
-    </details>
-    <h2 className="font-heading text-xl font-semibold">Meus chamados</h2>
-    {!page.length && <p className="text-sm text-app-ink-muted">Nenhum chamado nesta página.</p>}
-    {page.map((ticket) => <article key={String(ticket._id)} className="space-y-2 rounded-[1.25rem] border border-app-line bg-app-surface p-4 shadow-app-xs">
-      <h3 className="font-semibold">{ticket.subject}</h3>
-      <p className="text-xs text-app-ink-muted">{supportLabels[ticket.status]} · {formatDateTimeInTimeZone(ticket.createdAt)}</p>
-      <p className="whitespace-pre-wrap break-words text-sm">{ticket.message}</p>
-      {ticket.answer && <div className="border-t border-app-line pt-2 text-sm">
-        <h4 className="font-semibold">Resposta do suporte</h4>
-        <p className="mt-1 whitespace-pre-wrap break-words">{ticket.answer}</p>
-      </div>}
-    </article>)}
-    <nav className="flex gap-4 text-sm" aria-label="Paginação dos chamados">
-      {before && <Link href={href} className="underline">Primeira página</Link>}
-      {rows.length > 25 && <Link href={`${href}?antes=${page[24]._id}`} className="underline">Chamados anteriores</Link>}
-    </nav>
-  </section>;
+  if (role !== "admin" && (!scope || scope.requesterRole !== role)) return null;
+  const isAdmin = role === "admin";
+  const beforeId = typeof before === "string" && supportId.test(before) ? before : undefined;
+  const filter = { ...scope, ...(status && { status }) };
+  const cursor = beforeId ? await SupportTicketDB.findOne({ ...filter, _id: beforeId }).select("updatedAt").lean() : null;
+  const rows = await SupportTicketDB.find({
+    ...filter,
+    ...(cursor && { $or: [{ updatedAt: { $lt: cursor.updatedAt } }, { updatedAt: cursor.updatedAt, _id: { $lt: cursor._id } }] }),
+  }).sort({ updatedAt: -1, _id: -1 }).limit(26).lean();
+  const tickets = rows.slice(0, 25);
+  const activeId = typeof selected === "string" && supportId.test(selected) ? selected.toLowerCase() : undefined;
+
+  function getHref(ticket?: string, previous?: string, filtered = status) {
+    const query = new URLSearchParams();
+    if (ticket) query.set("chamado", ticket);
+    if (previous) query.set("antes", previous);
+    if (filtered) query.set("situacao", filtered);
+    return query.size ? `${supportPath(role)}?${query}` : supportPath(role);
+  }
+
+  return (
+    <section className={`premium-page space-y-4 sm:space-y-5 ${role === "organizer" ? "" : "p-4 sm:p-7"}`}>
+      <SupportInboxRefresh role={role} />
+      <div className={activeId ? "hidden xl:block" : undefined}>
+        <PageHeader
+          title={isAdmin ? "Chamados de suporte" : "Ajuda e atendimento"}
+          description={isAdmin ? "Acompanhe os chamados e converse com organizadores e convidados." : "Abra um chamado ou continue uma conversa com a equipe de suporte."}
+          actions={role !== "admin" && <>
+            <Link className={buttonVariants({ variant: "outline" })} href={role === "guest" ? "/ajuda?categoria=convidados" : "/ajuda?categoria=organizadores"}>
+              Central de Ajuda
+            </Link>
+            <SupportForm role={role} />
+          </>}
+        />
+      </div>
+
+      {activeId && <Link className={buttonVariants({ variant: "ghost", className: "xl:hidden" })} href={getHref(undefined, beforeId)}>
+        <ArrowLeft aria-hidden="true" /> Voltar aos chamados
+      </Link>}
+
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(17rem,0.8fr)_minmax(0,1.7fr)]">
+        <aside className={`premium-surface min-w-0 overflow-hidden ${activeId ? "hidden xl:block" : ""}`} aria-label="Caixa de entrada">
+          <div className="space-y-3 border-b border-app-line p-4">
+            <h2 className="flex items-center gap-2 font-heading text-base font-semibold">
+              <Inbox aria-hidden="true" className="size-4 text-app-brand-ink" />{isAdmin ? "Caixa de entrada" : "Meus chamados"}
+            </h2>
+            {isAdmin && <nav aria-label="Filtrar chamados" className="flex flex-wrap gap-1">
+              <Link href={supportPath(role)} aria-current={!status ? "page" : undefined} className={buttonVariants({ size: "sm", variant: !status ? "secondary" : "ghost" })}>Todos</Link>
+              {Object.entries(supportLabels).map(([value, label]) => (
+                <Link key={value} href={getHref(undefined, undefined, value as Status)} aria-current={status === value ? "page" : undefined}
+                  className={buttonVariants({ size: "sm", variant: status === value ? "secondary" : "ghost" })}>{label}</Link>
+              ))}
+            </nav>}
+          </div>
+          {tickets.length ? (
+            <ul className="max-h-[min(64dvh,40rem)] divide-y divide-app-line overflow-y-auto">
+              {tickets.map((ticket) => {
+                const id = String(ticket._id);
+                const unread = isAdmin ? ticket.adminUnread : ticket.requesterUnread;
+                const name = ticket.requesterName || (ticket.requesterRole === "guest" ? "Convidado" : "Organizador");
+                return <li key={id}>
+                  <Link aria-current={activeId === id ? "page" : undefined} href={getHref(id, beforeId)}
+                    className={`flex min-w-0 items-start gap-3 px-4 py-3.5 outline-none transition hover:bg-app-surface-muted/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-app-ring ${activeId === id ? "bg-app-brand-soft/65" : ""}`}>
+                    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-app-brand-soft text-xs font-semibold text-app-brand-ink">
+                      {isAdmin ? name.slice(0, 2).toUpperCase() : <MessageCircle className="size-4" />}
+                    </span>
+                    <span className="min-w-0 flex-1 space-y-1">
+                      <span className="block truncate text-sm font-semibold text-app-ink">{ticket.subject}</span>
+                      {isAdmin && <span className="block truncate text-xs text-app-ink-muted">{name}</span>}
+                      <span className="flex flex-wrap items-center gap-1.5 text-xs text-app-ink-muted">
+                        <Badge tone={unread ? "brand" : "neutral"}>{unread ? "Nova mensagem" : supportLabels[ticket.status]}</Badge>
+                        <time dateTime={ticket.updatedAt.toISOString()}>{formatDateTimeInTimeZone(ticket.updatedAt)}</time>
+                      </span>
+                    </span>
+                  </Link>
+                </li>;
+              })}
+            </ul>
+          ) : <p className="p-4 text-sm text-app-ink-muted">Nenhum chamado nesta lista.</p>}
+          {(beforeId || rows.length > 25) && <nav aria-label="Paginação dos chamados" className="flex flex-wrap gap-2 border-t border-app-line p-3">
+            {beforeId && <Link href={getHref(activeId)} className={buttonVariants({ size: "sm", variant: "ghost" })}>Mais recentes</Link>}
+            {rows.length > 25 && <Link href={getHref(activeId, String(tickets[24]._id))} className={buttonVariants({ size: "sm", variant: "outline" })}>Chamados anteriores</Link>}
+          </nav>}
+        </aside>
+
+        {activeId ? <SupportChat key={activeId} ticketId={activeId} role={role} /> :
+          <EmptyState className="hidden min-h-96 xl:flex" icon={<MessageCircle aria-hidden="true" className="size-5" />}
+            title="Selecione um chamado" description="O histórico e as mensagens aparecem aqui." />}
+      </div>
+    </section>
+  );
 }

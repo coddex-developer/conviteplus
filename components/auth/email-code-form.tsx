@@ -23,7 +23,9 @@ const RESEND_COOLDOWN_SECONDS = 60;
 
 export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: string; role?: LoginRole }) {
   const organizer = role === "organizer";
-  const loginHref = organizer ? "/entrar" : `/convidado/entrar?next=${encodeURIComponent(returnTo)}`;
+  const loginHref = organizer && returnTo === "/organizador"
+    ? "/entrar"
+    : `${organizer ? "/entrar" : "/convidado/entrar"}?next=${encodeURIComponent(returnTo)}`;
   const [ready, setReady] = useState(false);
   const [draft, setDraft] = useState<GuestLoginDraft | null>(null);
   const [code, setCode] = useState("");

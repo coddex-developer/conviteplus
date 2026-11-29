@@ -24,6 +24,21 @@ por e-mail. O espaço da organização reúne eventos, convidados, confirmaçõe
 pedidos de participação. Convidados entram pela opção **Convidado** no site ou
 abrem diretamente o link de convite que receberam.
 
+## Atendimento
+
+Em **Suporte**, os chamados têm histórico de mensagens e podem ser resolvidos
+pela equipe. A conversa fecha após dois minutos sem mensagens. Reabrir a
+conversa inicia um novo período e mantém o histórico do chamado.
+
+O chat usa WebSockets na Vercel com Fluid Compute e change streams do MongoDB
+em replica set. No `next dev` e durante uma reconexão, a interface continua
+consultando as atualizações pela API.
+
+Os avisos de novos chamados e mensagens aparecem no sino. O envio por e-mail
+usa o SMTP já configurado e inclui um botão que retorna ao chamado após o
+login. Defina `SUPPORT_ADMIN_EMAIL` para escolher a caixa da equipe e
+`PUBLIC_APP_URL` para indicar o endereço público dos links.
+
 ## Painel administrativo
 
 Configure no `.env.local` as variáveis `MONGODB_URI`, `ADMIN_USERNAME`,

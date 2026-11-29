@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatEventDate } from "@/lib/date-format";
+import { SupportNotices, useSupportNotices } from "@/components/support/support-notices";
 
 type AdminNotification = {
   _id: string;
@@ -92,6 +93,8 @@ export function AdminNotificationBell() {
   const [open, setOpen] = useState(false);
   const [processingId, setProcessingId] = useState("");
   const [clearing, setClearing] = useState(false);
+  const support = useSupportNotices("admin");
+  const unread = requestsUnread + changesUnread + support.count;
 
   const loadNotifications = useCallback(async (requestedPage: number) => {
     const response = await fetch(
@@ -254,9 +257,9 @@ export function AdminNotificationBell() {
   return (
     <>
       <Button
-        aria-label={`Notificações${requestsUnread + changesUnread ? `, ${requestsUnread + changesUnread} não lidas` : ""}`}
+        aria-label={`Notificações${unread ? `, ${unread} não lidas` : ""}`}
         className="relative size-10"
-        onClick={() => void openNotifications()}
+        onClick={() => { support.refresh(); void openNotifications(); }}
         size="icon"
         variant="outline"
       >
@@ -269,11 +272,9 @@ export function AdminNotificationBell() {
             strokeWidth="1.7"
           />
         </svg>
-        {requestsUnread + changesUnread > 0 && (
+        {unread > 0 && (
           <span className="absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-5 font-bold text-primary-foreground">
-            {requestsUnread + changesUnread > 99
-              ? "99+"
-              : requestsUnread + changesUnread}
+            {unread > 99 ? "99+" : unread}
           </span>
         )}
       </Button>
@@ -285,12 +286,14 @@ export function AdminNotificationBell() {
               Atividade
             </p>
             <DialogTitle className="font-heading text-2xl font-semibold">
-              Pedidos de participação
+              Notificações
             </DialogTitle>
             <DialogDescription>
-              Acompanhe os pedidos de participação e as alterações feitas pelos convidados.
+              Acompanhe os chamados de suporte e a atividade dos seus eventos.
             </DialogDescription>
           </DialogHeader>
+
+          <SupportNotices role="admin" notices={support.notices} onOpen={() => setOpen(false)} />
 
           <div className="flex flex-wrap justify-between gap-2">
             <Link
@@ -307,7 +310,7 @@ export function AdminNotificationBell() {
               variant="outline"
             >
               <Trash2 aria-hidden="true" className="mr-2 size-4" />
-              {clearing ? "Limpando..." : "Limpar notificações"}
+              {clearing ? "Limpando..." : "Limpar avisos de eventos"}
             </Button>
           </div>
 

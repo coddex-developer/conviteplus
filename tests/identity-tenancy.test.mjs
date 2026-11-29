@@ -975,6 +975,177 @@ test("admin plan edits validate the offer and preserve its current availability"
   assert.equal((await request({})).status, 401);
 });
 
+test("support conversations expire after two minutes, preserve history and notify only on a new message", async () => {
+  const support = loadSource("lib/support-display.ts", {});
+  const requester = { role: "organizer", id: owner.userId, scope: {
+    requesterRole: "organizer", requesterId: owner.userId, organizationId: owner.organizationId,
+  } };
+  const ticket = {
+    _id: ownEventId, ...requester.scope, subject: "Ajuda com meu evento",
+    message: "Preciso de ajuda para publicar meu evento.", answer: "Resposta anterior",
+    status: "open", createdAt: new Date(), chatExpiresAt: new Date(Date.now() - 1),
+  };
+  const entries = [];
+  const emails = [];
+  const jobs = [];
+  const audits = [];
+  let otherViewer = false;
+  const query = (value) => ({ session: async () => value, sort() { return this; }, limit() { return this; }, lean: async () => value });
+  function matches(filter) {
+    return filter._id === ticket._id &&
+      (!filter.requesterId || (filter.requesterId === ticket.requesterId && filter.organizationId === ticket.organizationId));
+  }
+  const { GET, POST, PATCH } = loadSource("app/api/atendimento/[id]/route.ts", {
+    "next/server": { NextResponse, after: (work) => jobs.push(work) },
+    "@/lib/audit": { recordAudit: async ({ action }) => audits.push(action) },
+    "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
+    "@/lib/support-auth": {
+      getSupportViewer: async (_request, role) => role === "admin" ? { role, id: owner.userId }
+        : otherViewer ? { ...requester, scope: { ...requester.scope, organizationId: otherOrganization } } : requester,
+    },
+    "@/lib/support-display": support,
+    "@/lib/support-email": { sendSupportEmail: async (_row, kind) => emails.push(kind) },
+    "@/models/SupportMessageDB": {
+      init: async () => {},
+      exists: (key) => query(entries.find((row) => Object.entries(key).every(([field, value]) => row[field] === value))),
+      create: async ([fields]) => entries.push({ _id: String(entries.length + 1), ...fields }),
+      find: () => query(entries.toReversed()),
+    },
+    "@/models/SupportTicketDB": {
+      findOne: (filter) => query(matches(filter) ? ticket : null),
+      exists: (filter) => query(matches(filter) ? ticket : null),
+      findOneAndUpdate: async (filter, { $set }) => {
+        if (!matches(filter) || filter.status?.$ne === ticket.status) return null;
+        if (filter.chatExpiresAt?.$gt && !(ticket.chatExpiresAt > filter.chatExpiresAt.$gt)) return null;
+        if (filter.$or && ticket.chatExpiresAt && ticket.chatExpiresAt > new Date()) return null;
+        return Object.assign(ticket, $set);
+      },
+      updateOne: async (filter, { $set }) => {
+        if (matches(filter) && Number(filter.lastAdminMessageAt) === Number(ticket.lastAdminMessageAt)) Object.assign(ticket, $set);
+      },
+    },
+  });
+  const context = { params: Promise.resolve({ id: ownEventId }) };
+  const request = (role, method, body) => new NextRequest(origin + "/api/atendimento/" + ownEventId + "?role=" + role, {
+    method, ...(body && { body: JSON.stringify(body) }),
+  });
+  const message = { text: "Consegui localizar o chamado.", requestId: "5c4273f0-9ed3-42aa-90c4-9c33aad1359f" };
+
+  otherViewer = true;
+  assert.equal((await GET(request("organizer", "GET"), context)).status, 404);
+  assert.equal((await POST(request("organizer", "POST", message), context)).status, 404);
+  otherViewer = false;
+  assert.equal((await POST(request("admin", "POST", message), context)).status, 409);
+  assert.equal(entries.length, 0);
+  assert.equal((await PATCH(request("admin", "PATCH", { action: "reopen" }), context)).status, 200);
+  assert.equal((await POST(request("admin", "POST", message), context)).status, 201);
+  assert.equal(ticket.chatExpiresAt - ticket.lastAdminMessageAt, 120_000);
+  assert.equal(ticket.requesterUnread, true);
+  assert.equal((await POST(request("admin", "POST", message), context)).status, 200);
+  assert.equal(entries.length, 1);
+  assert.equal(jobs.length, 1);
+  await jobs[0]();
+  assert.deepEqual(emails, ["admin_message"]);
+
+  const view = await (await GET(request("organizer", "GET"), context)).json();
+  assert.deepEqual(view.messages.map((row) => row.text), [ticket.message, ticket.answer, message.text]);
+  await PATCH(request("organizer", "PATCH", { action: "read", at: new Date(0).toISOString() }), context);
+  assert.equal(ticket.requesterUnread, true);
+  await PATCH(request("organizer", "PATCH", { action: "read", at: view.unreadAt }), context);
+  assert.equal(ticket.requesterUnread, false);
+  assert.equal((await PATCH(request("organizer", "PATCH", { action: "resolve" }), context)).status, 403);
+  assert.equal((await PATCH(request("admin", "PATCH", { action: "resolve" }), context)).status, 200);
+  assert.equal((await PATCH(request("organizer", "PATCH", { action: "reopen" }), context)).status, 409);
+  assert.deepEqual(audits, ["support.reopen", "support.reply", "support.resolve"]);
+
+  const adminLink = new URL(support.supportEmailPath("admin", ownEventId), origin);
+  assert.equal(support.supportReturnTo("admin", adminLink.searchParams.get("next")), "/admin/suporte?chamado=" + ownEventId);
+  assert.equal(support.supportReturnTo("admin", "//example.org"), "/admin");
+});
+
+test("support WebSockets authorize the viewer and only signal ticket changes for their scope", async () => {
+  const { EventEmitter } = loadPackage("node:events");
+  const viewer = {
+    role: "organizer", id: owner.userId,
+    scope: { requesterRole: "organizer", requesterId: new ObjectId(owner.userId), organizationId: new ObjectId(owner.organizationId) },
+  };
+  const outlet = new EventEmitter();
+  const changeStream = new EventEmitter();
+  const signals = [];
+  outlet.readyState = 1;
+  outlet.send = (data) => signals.push(data);
+  outlet.close = () => { outlet.readyState = 3; outlet.emit("close"); };
+  let streamClosed = false;
+  let allowed = false;
+  changeStream.close = async () => { streamClosed = true; };
+  const { GET } = loadSource("app/api/atendimento/tempo-real/route.ts", {
+    "@vercel/functions": {
+      upgradeWebSocket: async (handler) => { handler(outlet); return new Response(null, { status: 204 }); },
+    },
+    "@/lib/support-auth": { getSupportViewer: async () => allowed ? viewer : null },
+    "@/lib/support-display": loadSource("lib/support-display.ts", {}),
+    "@/models/SupportTicketDB": {
+      watch: (pipeline, options) => {
+        assert.equal(pipeline[0].$match["fullDocument.requesterId"], viewer.scope.requesterId);
+        assert.equal(pipeline[0].$match["fullDocument.organizationId"], viewer.scope.organizationId);
+        assert.equal(options.fullDocument, "updateLookup");
+        return changeStream;
+      },
+    },
+  });
+  const request = (originHeader = origin) => new NextRequest(origin + "/api/atendimento/tempo-real?role=organizer", {
+    headers: { origin: originHeader, upgrade: "websocket" },
+  });
+  assert.equal((await GET(request("https://other.example.org"))).status, 403);
+  assert.equal((await GET(request())).status, 401);
+  allowed = true;
+  assert.equal((await GET(request())).status, 204);
+  try {
+    changeStream.emit("change", { fullDocument: { message: "private fixture" } });
+    assert.deepEqual(signals, ["updated"]);
+  } finally {
+    outlet.close();
+  }
+  assert.equal(streamClosed, true);
+});
+
+test("support emails go to the appropriate recipient and link to the signed-in conversation", async () => {
+  const sent = [];
+  const support = loadSource("lib/support-display.ts", {});
+  const { sendSupportEmail } = loadSource("lib/support-email.ts", {
+    "@/lib/admin-settings": {
+      getAdminSettingsRecord: async () => ({ contactEmail: "admin@example.com", publicAppUrl: origin }),
+      getSmtpSettings: async () => ({ fromEmail: "smtp@example.com" }),
+    },
+    "@/lib/smtp": { isSmtpConfigured: () => true, sendNotificationEmail: async (_smtp, payload) => sent.push(payload) },
+    "@/lib/support-display": support,
+    "@/models/GuestAccountDB": {},
+    "@/models/UserDB": {
+      findOne: () => ({ select: () => ({ lean: async () => ({ login: "john@example.com" }) }) }),
+    },
+  });
+  const ticket = {
+    _id: ownEventId, requesterId: owner.userId, requesterRole: "organizer",
+    requesterName: "John <Doe>", subject: "Dúvida de publicação",
+  };
+  const old = [process.env.SUPPORT_ADMIN_EMAIL, process.env.PUBLIC_APP_URL];
+  delete process.env.SUPPORT_ADMIN_EMAIL;
+  delete process.env.PUBLIC_APP_URL;
+  try {
+    await sendSupportEmail(ticket, "opened");
+    await sendSupportEmail(ticket, "admin_message");
+    assert.deepEqual(sent.map(({ to }) => to), ["admin@example.com", "john@example.com"]);
+    assert.match(sent[0].html, /John &lt;Doe&gt; abriu um novo chamado/);
+    assert.ok(sent[0].text.includes(origin + support.supportEmailPath("admin", ownEventId)));
+    assert.ok(sent[1].text.includes(origin + support.supportEmailPath("organizer", ownEventId)));
+  } finally {
+    for (const [i, key] of ["SUPPORT_ADMIN_EMAIL", "PUBLIC_APP_URL"].entries()) {
+      if (old[i] === undefined) delete process.env[key];
+      else process.env[key] = old[i];
+    }
+  }
+});
+
 test("billing entitlements prioritize monthly capacity and expose package credits", async () => {
   const orgId = new ObjectId(owner.organizationId);
   let subscription = {

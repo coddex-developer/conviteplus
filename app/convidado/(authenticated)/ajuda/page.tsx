@@ -1,11 +1,12 @@
 
 import Link from "next/link";
+import { Types } from "mongoose";
 import { redirect } from "next/navigation";
 import { SupportCenter } from "@/components/support/support-center";
 import { accountNeedsMigration, getGuestSessionFromCookies } from "@/lib/guest-auth";
 import { getGuestAccount } from "@/lib/guest-account";
 import { PageHeader } from "@/components/ui/page-header";
-export default async function Page({ searchParams }: { searchParams: Promise<{ antes?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ antes?: string; chamado?: string }> }) {
   const session = await getGuestSessionFromCookies();
   if (!session) redirect("/convidado/entrar");
   const account = await getGuestAccount(session.accountId);
@@ -15,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
     <p>Verifique seu e-mail em <Link href="/convidado/conta/seguranca" className="underline">Segurança da conta</Link> para abrir chamados.</p>
     <Link href="/ajuda" className="underline">Consultar a Central de Ajuda</Link>
   </section>;
-  const { antes } = await searchParams;
-  const before = typeof antes === "string" && /^[a-f0-9]{24}$/i.test(antes) ? antes : undefined;
-  return <SupportCenter role="guest" requesterId={session.accountId} before={before} />;
+  const { antes, chamado } = await searchParams;
+  return <SupportCenter role="guest" scope={{ requesterRole: "guest", requesterId: new Types.ObjectId(session.accountId), organizationId: null }}
+    before={antes} selected={chamado} />;
 }
