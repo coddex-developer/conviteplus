@@ -736,6 +736,52 @@ test("Mercado Pago records a signed webhook once, tied to the signing credential
   assert.equal(queued.length, 0);
 });
 
+test("admin plan edits validate the offer and preserve its current availability", async () => {
+  const id = new ObjectId(ownEventId);
+  const session = {};
+  const audits = [];
+  const plan = { _id: id, name: "Pacote", available: false, peoplePerEvent: 80 };
+  let admin = true;
+  const { POST } = loadSource("app/api/admin/planos/route.ts", {
+    "@/lib/admin-auth": { getAdminSession: async () => admin ? { id: owner.userId } : null },
+    "@/lib/audit": { recordAudit: async (entry, tx) => { assert.equal(tx, session); audits.push(entry); } },
+    "@/lib/db-transaction": { withDbTransaction: async (work) => work(session) },
+    "@/models/PlanDB": {
+      findByIdAndUpdate: async (key, update, options) => {
+        assert.equal(options.session, session);
+        if (key !== String(id)) return null;
+        Object.assign(plan, update.$set);
+        for (const field of Object.keys(update.$unset ?? {})) delete plan[field];
+        return plan;
+      },
+    },
+  });
+  const request = (fields) => POST(new NextRequest(origin + "/api/admin/planos", {
+    method: "POST",
+    body: JSON.stringify({
+      action: "update", id: String(id), name: "Pacote renovado", description: "Oferta atualizada",
+      priceCents: 14990, periodDays: 30, maxActiveEvents: 4, purchaseKind: "package",
+      peoplePerEvent: 125, creditValidityDays: 120, publicationPeriodDays: 45, ...fields,
+    }),
+  }));
+
+  assert.equal((await request({ priceCents: 0 })).status, 400);
+  assert.equal((await request({ id: otherEventId })).status, 404);
+  assert.equal((await request({})).status, 200);
+  assert.equal(plan.name, "Pacote renovado");
+  assert.equal(plan.priceCents, 14990);
+  assert.equal(plan.creditValidityDays, 120);
+  assert.equal(plan.publicationPeriodDays, 45);
+  assert.equal(plan.available, false);
+
+  assert.equal((await request({ purchaseKind: "manual", peoplePerEvent: undefined, periodDays: 90 })).status, 200);
+  assert.equal(plan.periodDays, 90);
+  assert.equal(plan.peoplePerEvent, undefined);
+  assert.deepEqual(audits.map((entry) => entry.action), ["plan.update", "plan.update"]);
+  admin = false;
+  assert.equal((await request({})).status, 401);
+});
+
 test("billing entitlements prioritize monthly capacity and expose package credits", async () => {
   const orgId = new ObjectId(owner.organizationId);
   let subscription = {

@@ -1,31 +1,112 @@
-
+import { CalendarDays, Layers3, Package, SlidersHorizontal } from "lucide-react";
 import { redirect } from "next/navigation";
+import { PlanAvailability, PlanEditor } from "@/components/dashboard/billing-forms";
 import { BillingNav } from "@/components/dashboard/billing-nav";
-import { BillingFormPanel, PlanAvailability, PlanForm } from "@/components/dashboard/billing-forms";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
 import { hasValidAdminSession } from "@/lib/admin-auth";
 import { formatBrl } from "@/lib/billing-display";
 import PlanDB from "@/models/PlanDB";
-import { PageHeader } from "@/components/ui/page-header";
+
+const modalities = {
+  manual: { label: "Ativação manual", icon: SlidersHorizontal },
+  monthly: { label: "Assinatura mensal", icon: CalendarDays },
+  package: { label: "Pacote avulso", icon: Package },
+};
+
+function PlanDetail({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="text-app-ink-muted">{label}</dt>
+      <dd className="shrink-0 text-right font-semibold text-app-ink tabular-nums">{value}</dd>
+    </div>
+  );
+}
 
 export default async function Page() {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
   const plans = await PlanDB.find().sort({ available: -1, _id: -1 }).lean();
-  return <section className="premium-page space-y-5 p-4 sm:p-7">
-    <PageHeader eyebrow="Cobrança" title="Planos" description="Configure as ofertas mensais e os pacotes avulsos disponíveis." />
-    <BillingNav current="Planos" />
-    <BillingFormPanel title="Criar plano"><PlanForm /></BillingFormPanel>
-    {plans.length === 0 && <p className="text-sm text-app-ink-muted">Nenhum plano registrado.</p>}
-    {plans.map((plan) => <article key={String(plan._id)} className="flex flex-wrap justify-between gap-4 rounded-app-lg border border-app-line bg-app-surface p-4">
-      <div className="space-y-1">
-        <h2 className="font-semibold">{plan.name} <span className="text-sm font-normal text-app-ink-muted">· {plan.available ? "Disponível" : "Fora da oferta"}</span></h2>
-        {plan.description && <p className="break-words text-sm">{plan.description}</p>}
-        <p className="text-sm">{formatBrl(plan.priceCents)} · {plan.purchaseKind === "package"
-          ? `${plan.maxActiveEvents} créditos · Créditos válidos por ${plan.creditValidityDays ?? plan.periodDays} dias · Publicação por ${plan.publicationPeriodDays ?? 30} dias`
-          : plan.purchaseKind === "monthly" ? `Por mês · ${plan.maxActiveEvents} eventos ativos` : `Por ${plan.periodDays} dias · ${plan.maxActiveEvents} eventos ativos`}
-          {plan.peoplePerEvent ? ` · ${plan.peoplePerEvent} pessoas por evento` : ""}
-        </p>
-      </div>
-      <PlanAvailability id={String(plan._id)} available={plan.available} />
-    </article>)}
-  </section>;
+  const available = plans.filter((plan) => plan.available).length;
+
+  return (
+    <section className="premium-page space-y-6 p-4 sm:p-7">
+      <PageHeader
+        eyebrow="Cobrança"
+        title="Planos"
+        description="Gerencie as assinaturas mensais, os pacotes de publicação e os planos de ativação manual."
+        actions={<PlanEditor />}
+      />
+      <BillingNav current="Planos" />
+
+      {plans.length === 0 ? (
+        <EmptyState
+          icon={<Layers3 aria-hidden="true" className="size-5" />}
+          title="Nenhum plano cadastrado"
+          description="Crie um plano para definir o preço, a capacidade e a modalidade da oferta."
+        />
+      ) : (
+        <section aria-labelledby="plan-catalog" className="space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-app-line pb-3">
+            <h2 id="plan-catalog" className="font-heading text-lg font-semibold text-app-ink">Catálogo de planos</h2>
+            <p className="text-sm text-app-ink-muted">{available} de {plans.length} disponíveis</p>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            {plans.map((plan) => {
+              const { _id, name, priceCents, periodDays, maxActiveEvents, peoplePerEvent, creditValidityDays, publicationPeriodDays } = plan;
+              const purchaseKind = plan.purchaseKind ?? "manual";
+              const description = plan.description ?? "";
+              const id = String(_id);
+              const { label, icon: Icon } = modalities[purchaseKind];
+
+              return (
+                <article key={id} className="premium-surface flex min-w-0 flex-col overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
+                    <div className="flex items-center gap-2.5 text-sm font-semibold text-app-ink-muted">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink">
+                        <Icon aria-hidden="true" className="size-4" />
+                      </span>
+                      {label}
+                    </div>
+                    <Badge tone={plan.available ? "success" : "neutral"}>{plan.available ? "Disponível" : "Fora da oferta"}</Badge>
+                  </div>
+
+                  <div className="flex-1 px-5 pt-4 pb-5">
+                    <h3 className="font-heading text-xl font-semibold break-words text-app-ink">{name}</h3>
+                    {description && <p className="mt-1.5 text-sm leading-6 break-words text-app-ink-muted">{description}</p>}
+                    <p className="mt-4 flex flex-wrap items-baseline gap-x-2">
+                      <span className="font-heading text-2xl font-bold text-app-ink tabular-nums">{formatBrl(priceCents)}</span>
+                      <span className="text-sm text-app-ink-muted">
+                        {purchaseKind === "monthly" ? "por mês" : purchaseKind === "package" ? "por pacote" : `por ${periodDays} dias`}
+                      </span>
+                    </p>
+                  </div>
+
+                  <dl className="mx-5 mb-5 space-y-2 rounded-app-xl border border-app-line bg-app-surface-muted/40 px-3.5 py-3 text-sm">
+                    <PlanDetail label={purchaseKind === "package" ? "Créditos de publicação" : "Eventos ativos"} value={maxActiveEvents} />
+                    {peoplePerEvent && <PlanDetail label="Pessoas por evento" value={peoplePerEvent} />}
+                    {purchaseKind === "package" && (
+                      <>
+                        <PlanDetail label="Validade dos créditos" value={`${creditValidityDays ?? periodDays} dias`} />
+                        <PlanDetail label="Duração da publicação" value={`${publicationPeriodDays ?? 30} dias`} />
+                      </>
+                    )}
+                  </dl>
+
+                  <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-app-line px-5 py-3.5">
+                    <PlanEditor plan={{
+                      id, name, description, priceCents, periodDays, maxActiveEvents, purchaseKind,
+                      peoplePerEvent: peoplePerEvent ?? undefined, creditValidityDays, publicationPeriodDays,
+                    }} />
+                    <PlanAvailability id={id} available={plan.available} />
+                  </footer>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </section>
+  );
 }
