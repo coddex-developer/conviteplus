@@ -6,6 +6,7 @@ import { PlanTypeTabs } from "@/components/billing/plan-type-tabs";
 import { Badge } from "@/components/ui/badge";
 import { getBillingCatalog } from "@/lib/billing/catalog-service";
 import { formatBrl } from "@/lib/billing-display";
+import { checkoutPath } from "@/lib/checkout-return";
 import { mercadoPagoActiveMode, mercadoPagoCheckoutUrl } from "@/lib/mercado-pago";
 import { checkoutUnavailableMessage, getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
@@ -112,7 +113,8 @@ export async function CheckoutOrders({ organizationId, orderId }: { organization
       {orders.length ? (
         <ul className="divide-y divide-app-line text-sm">
           {orders.map((order) => {
-            const latest = charges.find((charge) => String(charge.checkoutId) === String(order._id));
+            const latest = charges.find((charge) => String(charge.checkoutId) === String(order._id) &&
+              (!order.packagePaidBy || charge.providerPaymentId === order.packagePaidBy));
             const status = order.providerSubscriptionState === "cancelled" ? "Assinatura cancelada" :
               latest ? paymentLabels[latest.status] ?? "Atualização recebida" :
                 order.checkoutState === "uncertain" ? "Pedido em revisão" : "Aguardando confirmação";
@@ -123,6 +125,7 @@ export async function CheckoutOrders({ organizationId, orderId }: { organization
               <span>{order.planName} · {formatBrl(order.amountCents)}</span>
               <div className="flex flex-wrap items-center gap-3">
                 <Badge tone={latest?.status === "approved" ? "success" : "neutral"}>{status}</Badge>
+                <Link href={checkoutPath(String(order._id))} className="font-medium text-app-brand-ink underline underline-offset-4">Acompanhar compra</Link>
                 {resumeUrl && <a href={resumeUrl} className="font-medium text-app-brand-ink underline underline-offset-4">Retomar pagamento</a>}
               </div>
             </li>;

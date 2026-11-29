@@ -8,6 +8,10 @@ export function mercadoPagoActiveMode(): MercadoPagoMode {
   return process.env.MERCADO_PAGO_MODE === "production" ? "production" : "test";
 }
 
+export function matchesMercadoPagoEnvironment(mode: MercadoPagoMode, liveMode: boolean, testSeller: boolean) {
+  return mode === "production" ? liveMode && !testSeller : !liveMode || testSeller;
+}
+
 function httpsOrigin(raw: string | undefined) {
   try {
     const url = new URL(raw ?? "");

@@ -54,17 +54,18 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
 
     const filter = { mode: order.mode, providerPaymentId: payment.id };
     const existing = await CheckoutChargeDB.findOne(filter).session(session).lean();
-    if (existing && (String(existing.checkoutId) !== checkoutId || existing.providerUpdatedAt > payment.date_last_updated)) return;
+    if (existing && (String(existing.checkoutId) !== checkoutId || existing.providerUpdatedAt >= payment.date_last_updated)) return;
     const refundedAmount = Math.round((payment.transaction_amount_refunded ?? 0) * 100);
     const totalRevoked = ["charged_back", "refunded", "cancelled", "in_mediation"].includes(payment.status);
     const partiallyRefunded = !totalRevoked && payment.status === "approved" && refundedAmount > 0;
     const revoked = totalRevoked;
     const approved = payment.status === "approved" && payment.date_approved && !revoked;
+    const previouslyApproved = existing?.status === "approved" && Boolean(existing.paidAt);
     const paymentState = revoked
       ? "refunded"
       : partiallyRefunded
         ? "partially_refunded"
-        : payment.status === "approved"
+        : approved
           ? "approved"
           : payment.status === "rejected"
             ? "rejected"
@@ -72,11 +73,13 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
               ? "processing"
               : "awaiting_payment";
 
-    await CheckoutOrderDB.updateOne(
-      { _id: order._id },
-      { $set: { paymentState, checkoutState: approved ? "ready" : "uncertain", providerSubscriptionUpdatedAt: payment.date_last_updated } },
-      { session },
-    );
+    if (order.kind !== "package" || !order.packagePaidBy || order.packagePaidBy === payment.id) {
+      await CheckoutOrderDB.updateOne(
+        { _id: order._id },
+        { $set: { paymentState } },
+        { session },
+      );
+    }
 
     if (approved && order.kind === "package" && !order.packagePaidBy) {
       order.packagePaidBy = payment.id;
@@ -156,7 +159,7 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
     }
 
     if (order.kind === "monthly") {
-      if (approved) {
+      if (approved && !previouslyApproved) {
         const existingSubscription = await SubscriptionDB.findOne({ organizationId: order.organizationId }).session(session).lean();
         const validUntil = paidInterval(
           payment.date_approved!,
@@ -219,22 +222,22 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
           metadata: { validUntil, planName: order.planName },
           actorRole: "system",
         }], { session });
-      } else if (revoked) {
+      } else if (revoked && order.providerResourceId) {
         await SubscriptionDB.updateOne(
-          { organizationId: order.organizationId },
+          { organizationId: order.organizationId, providerSubscriptionId: order.providerResourceId },
           { $set: { revokedAt: payment.date_last_updated, status: "cancelled", suspendedReason: "charge_refunded" } },
           { session },
         );
-      } else if (payment.status === "rejected") {
+      } else if (payment.status === "rejected" && order.providerResourceId) {
         await SubscriptionDB.updateOne(
-          { organizationId: order.organizationId },
+          { organizationId: order.organizationId, providerSubscriptionId: order.providerResourceId },
           { $set: { status: "past_due", pastDueAt: payment.date_last_updated, suspendedReason: "renewal_payment_rejected" } },
           { session },
         );
       }
     }
 
-    if (approved && order.autoPublishRequested && order.eventId) {
+    if (awarded && !previouslyApproved && order.autoPublishRequested && order.eventId) {
       await CheckoutChargeDB.updateOne(
         { mode: order.mode, providerPaymentId: payment.id },
         { $set: { autoPublishAttempted: true } },

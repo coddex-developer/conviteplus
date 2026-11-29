@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Bell, CalendarDays, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Menu, UserRound, X } from "lucide-react";
+import { Bell, CalendarDays, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Menu, Ticket, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { OrganizerSupportBell } from "@/components/support/support-notices";
@@ -18,7 +18,17 @@ const items = [
   { href: "/organizador/conta", title: "Minha conta", icon: UserRound },
 ];
 
-export function OrganizerHeader({ organization }: { organization: string }) {
+function CreditBalance({ count, className }: { count: number; className?: string }) {
+  return (
+    <Link href="/organizador/assinatura" aria-label={`${count} ${count === 1 ? "crédito disponível" : "créditos disponíveis"}. Ver planos e pagamentos.`}
+      className={`inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-app-brand/15 bg-app-brand-soft px-2.5 py-1.5 text-xs font-semibold text-app-brand-ink tabular-nums hover:border-app-brand/50 focus-visible:outline-2 focus-visible:outline-app-ring ${className ?? ""}`}>
+      <Ticket aria-hidden="true" className="size-4" />
+      {count.toLocaleString("pt-BR")} {count === 1 ? "crédito" : "créditos"}
+    </Link>
+  );
+}
+
+export function OrganizerHeader({ organization, availableCredits }: { organization: string; availableCredits: number }) {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -52,6 +62,7 @@ export function OrganizerHeader({ organization }: { organization: string }) {
           </Link>
           <OrganizerSupportBell />
         </div>
+        <CreditBalance count={availableCredits} className="mx-4 mt-3" />
         <nav aria-label="Navegação do organizador" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-5 cp-scrollbar">
           {items.map(({ href, title, icon: Icon }) => {
             const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
@@ -79,7 +90,8 @@ export function OrganizerHeader({ organization }: { organization: string }) {
               <span className="block max-w-48 truncate text-sm font-semibold">{organization}</span>
             </span>
           </Link>
-          <OrganizerSupportBell className="ml-auto" />
+          <CreditBalance count={availableCredits} className="ml-auto" />
+          <OrganizerSupportBell />
           <Button type="button" variant="ghost" size="icon" className="shrink-0 md:hidden"
             aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open} aria-controls="organizer-navigation"
             onClick={() => setOpen((current) => !current)}>

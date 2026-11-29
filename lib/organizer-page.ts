@@ -1,7 +1,12 @@
 import mongoose from "mongoose";
 import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
+import { getBillingEntitlements } from "@/lib/billing";
 import { getOrganizerPageScope } from "@/lib/organizer-auth";
 import { getOrganizerEvent } from "@/lib/organizer-events";
+
+export const getOrganizerBillingSummary = cache((organizationId: string) =>
+  getBillingEntitlements(new mongoose.Types.ObjectId(organizationId)));
 
 export async function requireOrganizerPage() {
   const scope = await getOrganizerPageScope();

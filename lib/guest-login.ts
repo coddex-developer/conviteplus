@@ -1,3 +1,6 @@
+import { checkoutOrderId, checkoutPath } from "@/lib/checkout-return";
+import { supportReturnTo } from "@/lib/support-display";
+
 const DEFAULT_RETURN_TO = "/convidado";
 
 export function firstSearchParam(value: string | string[] | undefined) {
@@ -23,6 +26,16 @@ export function safeGuestReturnTo(value: string | string[] | undefined) {
     return DEFAULT_RETURN_TO;
   }
   return cleaned.pathname + cleaned.search + cleaned.hash;
+}
+
+export function safeOrganizerReturnTo(value: string | string[] | undefined) {
+  const next = safeGuestReturnTo(value);
+  const [path, query] = next.split("?", 2);
+  const match = /^\/organizador\/checkout\/([^/]+)$/.exec(path);
+  if (match && checkoutOrderId.test(match[1])) {
+    return checkoutPath(match[1], new URLSearchParams(query).get("payment_id"));
+  }
+  return supportReturnTo("organizer", next);
 }
 
 export type GuestLoginDraft = {

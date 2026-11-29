@@ -911,7 +911,8 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   const monthly = await request("comprador@example.com");
   assert.equal(monthly.status, 201);
   assert.equal(provider.path, "/preapproval");
-  assert.equal(provider.payload.back_url, origin + "/organizador/checkout/" + ownEventId);
+  const returnUrl = origin + "/api/organizador/checkout/" + ownEventId + "/retorno";
+  assert.equal(provider.payload.back_url, returnUrl);
   assert.equal(provider.payload.payer_email, "comprador@example.com");
 
   sandbox = true;
@@ -921,12 +922,157 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   assert.equal(sandboxPackage.status, 201);
   assert.equal((await sandboxPackage.json()).url, "https://sandbox.mercadopago.com.br/checkout");
   assert.equal(provider.path, "/checkout/preferences");
+  assert.equal(provider.payload.auto_return, "approved");
+  assert.deepEqual(provider.payload.back_urls, { success: returnUrl, pending: returnUrl, failure: returnUrl });
   assert.equal(provider.payload.notification_url, origin + "/api/mercado-pago/webhook/test?source_news=webhooks");
 
   sandbox = false;
   const testSellerPackage = await request();
   assert.equal(testSellerPackage.status, 201);
   assert.equal((await testSellerPackage.json()).url, "https://www.mercadopago.com.br/checkout");
+});
+
+test("checkout return preserves the purchase through login and discards provider status parameters", async () => {
+  const checkout = loadSource("lib/checkout-return.ts", {});
+  const { safeOrganizerReturnTo } = loadSource("lib/guest-login.ts", {
+    "@/lib/checkout-return": checkout,
+    "@/lib/support-display": loadSource("lib/support-display.ts", {}),
+  });
+  let authenticated = false;
+  const { GET } = loadSource("app/api/organizador/checkout/[orderId]/retorno/route.ts", {
+    "@/lib/checkout-return": checkout,
+    "@/lib/organizer-auth": { getOrganizerScope: async () => authenticated ? owner : null },
+  });
+  const request = new NextRequest(origin + "/api/organizador/checkout/" + ownEventId + "/retorno?payment_id=12345&status=approved");
+  const context = { params: Promise.resolve({ orderId: ownEventId }) };
+  const signIn = new URL((await GET(request, context)).headers.get("location"));
+  assert.equal(signIn.pathname, "/entrar");
+  assert.equal(safeOrganizerReturnTo(signIn.searchParams.get("next")), checkout.checkoutPath(ownEventId, "12345"));
+  assert.equal(safeOrganizerReturnTo("//another.example.com/organizador/checkout/" + ownEventId), "/organizador");
+  authenticated = true;
+  assert.equal((await GET(request, context)).headers.get("location"), origin + checkout.checkoutPath(ownEventId, "12345"));
+});
+
+test("payment recovery validates package and monthly payments before granting the purchase", async () => {
+  const order = {
+    _id: new ObjectId(ownEventId), organizationId: new ObjectId(owner.organizationId),
+    kind: "package", mode: "test", collectorId: "345", currency: "BRL", amountCents: 2990,
+    paymentState: "awaiting_payment", providerResourceId: "agreement-123",
+  };
+  const approved = {
+    id: "12345", collector_id: "345", external_reference: ownEventId, live_mode: true,
+    currency_id: "BRL", transaction_amount: 29.90, status: "approved",
+    date_last_updated: "2026-11-29T12:03:00Z", date_approved: "2026-11-29T12:00:00Z",
+  };
+  const reconciliation = loadSource("lib/mercado-pago-reconciliation.ts", {
+    "@/lib/db-transaction": {}, "@/lib/billing": {}, "@/models/CheckoutOrderDB": {},
+    "@/models/CheckoutChargeDB": {}, "@/models/SubscriptionDB": {}, "@/models/BillingLedgerDB": {},
+    "@/models/EventPublicationDB": {}, "@/models/EventDB": {},
+  });
+  const checks = [];
+  let requests = [];
+  let belongs = false;
+  let testSeller = true;
+  let acquire = true;
+  const { syncMercadoPagoPayment } = loadSource("lib/mercado-pago-payment-sync.ts", {
+    "@/lib/admin-settings": { decryptAdminSecret: () => "fixture" },
+    "@/lib/checkout-return": loadSource("lib/checkout-return.ts", {}),
+    "@/lib/mercado-pago": {
+      ...loadSource("lib/mercado-pago.ts", {}),
+      mercadoPagoRequest: async (path) => {
+        requests.push(path);
+        if (path.startsWith("/v1/payments/search?")) {
+          assert.equal(new URL(path, origin).searchParams.get("external_reference"), ownEventId);
+          return Response.json({ results: belongs ? [approved] : [{ ...approved, external_reference: otherEventId }] });
+        }
+        if (path === "/preapproval/agreement-123") {
+          return Response.json({
+            id: "agreement-123", collector_id: "345", external_reference: ownEventId, status: "authorized", last_modified: approved.date_last_updated,
+            auto_recurring: { frequency: 1, frequency_type: "months", currency_id: "BRL", transaction_amount: 29.90 },
+          });
+        }
+        if (path.startsWith("/authorized_payments/search?")) {
+          assert.equal(new URL(path, origin).searchParams.get("preapproval_id"), "agreement-123");
+          return Response.json({ results: [{ id: "invoice-1", preapproval_id: belongs ? "agreement-123" : "another-agreement", payment: { id: approved.id } }] });
+        }
+        return Response.json({ ...approved, external_reference: order.kind === "monthly" || belongs ? approved.external_reference : otherEventId });
+      },
+    },
+    "@/lib/mercado-pago-reconciliation": {
+      ...reconciliation,
+      reconcileCheckoutPayment: async (id, payment) => checks.push([id, payment.id]),
+    },
+    "@/models/CheckoutOrderDB": {
+      updateOne: async (filter) => {
+        assert.equal(filter.organizationId, order.organizationId);
+        return { matchedCount: Number(acquire) };
+      },
+    },
+    "@/models/MercadoPagoSettingsDB": {
+      findOne: () => ({ select: () => ({ lean: async () => ({ collectorId: "345", testSeller, tokenEncrypted: "test" }) }) }),
+    },
+  });
+
+  assert.equal(await syncMercadoPagoPayment(order, approved.id), false);
+  assert.equal(checks.length, 0);
+  belongs = true;
+  assert.equal(await syncMercadoPagoPayment(order, approved.id), true);
+  assert.deepEqual(checks.pop(), [ownEventId, approved.id]);
+  testSeller = false;
+  assert.equal(await syncMercadoPagoPayment(order), false);
+  testSeller = true;
+  assert.equal(await syncMercadoPagoPayment(order), true);
+  checks.pop();
+  acquire = false;
+  requests = [];
+  assert.equal(await syncMercadoPagoPayment(order), false);
+  assert.deepEqual(requests, []);
+
+  acquire = true;
+  order.kind = "monthly";
+  belongs = false;
+  assert.equal(await syncMercadoPagoPayment(order, approved.id), false);
+  belongs = true;
+  assert.equal(await syncMercadoPagoPayment(order, approved.id), true);
+  assert.deepEqual(checks, [[ownEventId, approved.id]]);
+});
+
+test("reconciling the same monthly charge again keeps the original coverage date", async () => {
+  const order = {
+    _id: ownEventId, organizationId: owner.organizationId, buyerId: owner.userId, planId: otherEventId,
+    kind: "monthly", mode: "test", planName: "Mensal", amountCents: 2990, collectorId: "345",
+    eventLimit: 5, peoplePerEvent: 100, periodDays: 30, providerResourceId: "agreement-123",
+  };
+  let charge;
+  let subscription;
+  let renewals = 0;
+  const { reconcileCheckoutPayment } = loadSource("lib/mercado-pago-reconciliation.ts", {
+    "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
+    "@/lib/billing": { lockOrganizationBilling: async () => true },
+    "@/models/CheckoutOrderDB": { findById: () => ({ session: async () => order }), updateOne: async () => {} },
+    "@/models/CheckoutChargeDB": {
+      init: async () => {},
+      findOne: () => ({ session: () => ({ lean: async () => charge }) }),
+      findOneAndUpdate: async (_filter, { $set }) => { charge = $set; },
+    },
+    "@/models/SubscriptionDB": {
+      findOne: () => ({ session: () => ({ lean: async () => subscription }) }),
+      findOneAndUpdate: async (_filter, { $set }) => { subscription = $set; renewals++; },
+    },
+    "@/models/BillingLedgerDB": { create: async () => [] },
+    "@/models/EventPublicationDB": {},
+    "@/models/EventDB": {},
+  });
+  const payment = {
+    id: "123", collector_id: "345", currency_id: "BRL", transaction_amount: 29.90, status: "approved",
+    date_approved: new Date("2026-11-29T12:00:00Z"), date_last_updated: new Date("2026-11-29T12:00:00Z"),
+  };
+  await reconcileCheckoutPayment(ownEventId, payment);
+  assert.equal(subscription.expiresAt.toISOString(), "2026-12-29T12:00:00.000Z");
+  await reconcileCheckoutPayment(ownEventId, payment);
+  await reconcileCheckoutPayment(ownEventId, { ...payment, date_last_updated: new Date("2026-11-29T12:03:00Z") });
+  assert.equal(renewals, 1);
+  assert.equal(subscription.expiresAt.toISOString(), "2026-12-29T12:00:00.000Z");
 });
 
 test("admin plan edits validate the offer and preserve its current availability", async () => {

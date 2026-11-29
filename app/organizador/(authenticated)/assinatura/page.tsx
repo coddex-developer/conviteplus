@@ -4,14 +4,11 @@ import { Suspense } from "react";
 import { CheckoutCatalog, CheckoutOrders } from "@/components/billing/checkout-catalog";
 import { buttonVariants } from "@/components/ui/button";
 import { formatBrl, subscriptionStatus } from "@/lib/billing-display";
-import { requireOrganizerPage } from "@/lib/organizer-page";
+import { getOrganizerBillingSummary, requireOrganizerPage } from "@/lib/organizer-page";
 import { formatDateTimeInTimeZone } from "@/lib/timezone";
 import SubscriptionDB from "@/models/SubscriptionDB";
 import { PageHeader } from "@/components/ui/page-header";
 import { SubscriptionManagementDialog } from "@/components/billing/subscription-management-dialog";
-import CheckoutChargeDB from "@/models/CheckoutChargeDB";
-import EventPublicationDB from "@/models/EventPublicationDB";
-import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
 
 type Props = { searchParams: Promise<{ pedido?: string | string[] }> };
 
@@ -19,25 +16,11 @@ async function Billing({ searchParams }: Props) {
   const { organizationId } = await requireOrganizerPage();
   const { pedido } = await searchParams;
   const orderId = typeof pedido === "string" && /^[a-f0-9]{24}$/i.test(pedido) ? pedido : undefined;
-  const [row, charges, creditUsage] = await Promise.all([
+  const [row, billing] = await Promise.all([
     SubscriptionDB.findOne({ organizationId }).lean(),
-    CheckoutChargeDB.find({
-      organizationId,
-      mode: mercadoPagoActiveMode(),
-      status: "approved",
-      validUntil: { $gt: new Date() },
-    }).lean(),
-    EventPublicationDB.aggregate<{ _id: unknown; count: number }>([
-      { $match: { organizationId, kind: "package" } },
-      { $group: { _id: "$chargeId", count: { $sum: 1 } } },
-    ]),
+    getOrganizerBillingSummary(String(organizationId)),
   ]);
-  const usageByCharge = new Map(creditUsage.map((row) => [String(row._id), row.count]));
-  const activeCredits = charges
-    .filter((charge) => charge.packageCreditGrant > 0)
-    .reduce((total, charge) =>
-      total + Math.max(0, charge.packageCreditGrant - (usageByCharge.get(String(charge._id)) ?? 0)),
-    0);
+  const activeCredits = billing.availableCredits;
   return (
     <section className="mx-auto max-w-6xl space-y-7">
       <PageHeader

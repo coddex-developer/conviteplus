@@ -32,6 +32,7 @@ const schema = new mongoose.Schema({
   providerSubscriptionState: { type: String },
   providerSubscriptionUpdatedAt: { type: Date },
   packagePaidBy: { type: String },
+  lastReconciliationAt: { type: Date },
   monthlySlot: { type: Boolean },
 }, { timestamps: true });
 schema.index({ organizationId: 1, nonce: 1 }, { unique: true });
@@ -39,7 +40,7 @@ schema.index({ organizationId: 1, _id: -1 });
 schema.index({ mode: 1, providerResourceId: 1 });
 schema.index({ organizationId: 1, mode: 1, monthlySlot: 1 }, { unique: true, partialFilterExpression: { monthlySlot: true } });
 
-type CheckoutOrder = InferSchemaType<typeof schema>;
+export type CheckoutOrder = InferSchemaType<typeof schema>;
 const CheckoutOrderDB = (mongoose.models.CheckoutOrderDB as Model<CheckoutOrder> | undefined)
   ?? mongoose.model<CheckoutOrder>("CheckoutOrderDB", schema);
 export default CheckoutOrderDB;

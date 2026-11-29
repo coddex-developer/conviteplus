@@ -172,12 +172,12 @@ export async function POST(request: NextRequest) {
       intendedAction: intendedAction ?? (eventId ? "publish" : "contract"),
       autoPublishRequested: autoPublishRequested === true,
       checkoutExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
-      paymentState: "checkout_created",
+      paymentState: "awaiting_payment",
       collectorId: connection.collectorId, checkoutState: "opening",
       ...(plan.purchaseKind === "monthly" ? { monthlySlot: true } : {}),
     });
     openedOrder = String(order._id);
-    const backUrl = connection.origin + "/organizador/checkout/" + openedOrder;
+    const backUrl = connection.origin + `/api/organizador/checkout/${openedOrder}/retorno`;
     const endpoint = plan.purchaseKind === "monthly" ? "/preapproval" : "/checkout/preferences";
     const payload = plan.purchaseKind === "monthly" ? {
       reason: plan.name, payer_email: mode === "test" ? payerEmail : buyer.login, external_reference: openedOrder, back_url: backUrl, status: "pending",
@@ -186,6 +186,7 @@ export async function POST(request: NextRequest) {
       external_reference: openedOrder,
       items: [{ id: planId, title: plan.name, quantity: 1, unit_price: plan.priceCents / 100, currency_id: "BRL" }],
       back_urls: { success: backUrl, pending: backUrl, failure: backUrl },
+      auto_return: "approved",
       notification_url: connection.origin + `/api/mercado-pago/webhook/${mode}?source_news=webhooks`,
     };
     const response = await mercadoPagoRequest(endpoint, connection.token, { method: "POST", body: JSON.stringify(payload) }, nonce);
@@ -195,7 +196,7 @@ export async function POST(request: NextRequest) {
     const url = mercadoPagoCheckoutUrl(rawUrl ?? "");
     if (!url) throw new Error("Checkout Mercado Pago indisponível.");
     await CheckoutOrderDB.updateOne({ _id: order._id, checkoutState: "opening" },
-      { $set: { checkoutUrl: url, providerResourceId: result.data.id, checkoutState: "ready", paymentState: "awaiting_payment" } });
+      { $set: { checkoutUrl: url, providerResourceId: result.data.id, checkoutState: "ready" } });
     return NextResponse.json({ url, orderId: openedOrder, eventId: eventId ?? null, paymentState: "awaiting_payment" }, { status: 201 });
   } catch (error) {
     if (openedOrder) await CheckoutOrderDB.updateOne({ _id: openedOrder, checkoutState: "opening" },

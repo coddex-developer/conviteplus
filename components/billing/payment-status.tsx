@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock3, CircleAlert, CreditCard, RefreshCw, Sparkles } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatBrl } from "@/lib/billing-display";
@@ -23,48 +24,60 @@ type StatusData = {
     paidAt?: string | null;
     validUntil?: string | null;
     autoPublishedAt?: string | null;
+    packageCreditGrant?: number;
   } | null;
   event: { id: string; eventName: string; image: string; published: boolean } | null;
   publication: { kind: "monthly" | "package"; status: string; validUntil?: string | null } | null;
 };
 
-export function PaymentStatus({ orderId }: { orderId: string }) {
+const finalStates = new Set(["approved", "partially_refunded", "rejected", "canceled", "refunded", "disputed"]);
+
+export function PaymentStatus({ orderId, paymentId }: { orderId: string; paymentId?: string }) {
+  const router = useRouter();
   const [data, setData] = useState<StatusData | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [attempt, setAttempt] = useState(0);
+  const [verification, setVerification] = useState(0);
+  const refreshed = useRef(false);
+  const approved = data?.order.paymentState === "approved" || data?.order.paymentState === "partially_refunded";
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     let timeout: number | undefined;
+    let attempts = 0;
+    const query = paymentId ? `?payment_id=${encodeURIComponent(paymentId)}` : "";
     async function load() {
       try {
-        const response = await fetch(`/api/organizador/checkout/${orderId}`, { cache: "no-store" });
+        const response = await fetch(`/api/organizador/checkout/${orderId}${query}`, {
+          method: "POST", cache: "no-store", signal: controller.signal,
+        });
         const result = await response.json() as StatusData & { message?: string };
         if (!response.ok) throw new Error(result.message ?? "Não foi possível consultar o pagamento.");
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setData(result);
         setError("");
         setLoading(false);
+        if (finalStates.has(result.order.paymentState)) return;
       } catch (cause) {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setError(cause instanceof Error ? cause.message : "Não foi possível consultar o pagamento.");
         setLoading(false);
       }
+      if (++attempts < 60) timeout = window.setTimeout(load, attempts < 6 ? 5_000 : 12_000);
     }
     void load();
-    const terminal = data?.order.paymentState === "approved" ||
-      data?.order.paymentState === "rejected" ||
-      data?.order.paymentState === "refunded" ||
-      data?.order.paymentState === "disputed";
-    if (!terminal && attempt < 60) {
-      timeout = window.setTimeout(() => setAttempt((value) => value + 1), attempt < 10 ? 4000 : 10000);
-    }
     return () => {
-      active = false;
+      controller.abort();
       if (timeout) window.clearTimeout(timeout);
     };
-  }, [attempt, data?.order.paymentState, orderId]);
+  }, [orderId, paymentId, verification]);
+
+  useEffect(() => {
+    if (approved && !refreshed.current) {
+      refreshed.current = true;
+      router.refresh();
+    }
+  }, [approved, router]);
 
   if (loading) {
     return (
@@ -82,7 +95,7 @@ export function PaymentStatus({ orderId }: { orderId: string }) {
         <CircleAlert className="size-9 text-app-danger" />
         <h1 className="mt-4 font-heading text-2xl font-semibold">Não foi possível consultar</h1>
         <p className="mt-2 text-sm text-app-ink-muted">{error}</p>
-        <Button type="button" className="mt-5" onClick={() => { setLoading(true); setAttempt((value) => value + 1); }}>
+        <Button type="button" className="mt-5" onClick={() => { setLoading(true); setVerification((value) => value + 1); }}>
           <RefreshCw /> Tentar novamente
         </Button>
       </section>
@@ -90,9 +103,9 @@ export function PaymentStatus({ orderId }: { orderId: string }) {
   }
 
   if (!data) return null;
-  const approved = data.order.paymentState === "approved";
-  const rejected = data.order.paymentState === "rejected";
-  const pending = !approved && !rejected && data.order.paymentState !== "refunded" && data.order.paymentState !== "disputed";
+  const rejected = ["rejected", "canceled", "refunded", "disputed"].includes(data.order.paymentState);
+  const expired = data.order.paymentState === "expired";
+  const grantedCredits = data.charge?.packageCreditGrant ?? 0;
 
   if (approved) {
     return (
@@ -111,11 +124,14 @@ export function PaymentStatus({ orderId }: { orderId: string }) {
             <p className="mt-1 text-sm">{formatBrl(data.order.amountCents)}</p>
             {data.event && <p className="mt-2 text-sm text-app-ink-muted">Convite: {data.event.eventName}</p>}
           </div>
+          {data.order.kind === "package" && grantedCredits > 0 && (
+            <p className="text-sm font-semibold text-app-success-ink">
+              {grantedCredits} {grantedCredits === 1 ? "crédito de publicação liberado" : "créditos de publicação liberados"}
+            </p>
+          )}
           {data.publication?.status === "active" || data.event?.published ? (
             <p className="flex items-center gap-2 text-sm font-medium text-app-success-ink"><Sparkles className="size-4" /> O direito de publicação está disponível.</p>
-          ) : (
-            <p className="text-sm text-app-ink-muted">O pagamento foi confirmado. Publicação disponível na próxima etapa.</p>
-          )}
+          ) : data.order.kind === "monthly" && <p className="text-sm font-semibold text-app-success-ink">A assinatura está disponível na sua área de cobrança.</p>}
           <div className="flex flex-col gap-2 sm:flex-row">
             {data.order.eventId && <Link href={`/organizador/eventos/${data.order.eventId}`} className={buttonVariants({ className: "min-h-11" })}>Abrir convite</Link>}
             <Link href="/organizador/assinatura" className={buttonVariants({ variant: "outline", className: "min-h-11" })}>Ver minha cobrança</Link>
@@ -130,15 +146,21 @@ export function PaymentStatus({ orderId }: { orderId: string }) {
       <span className={`grid size-12 place-items-center rounded-full ${rejected ? "bg-app-danger-soft text-app-danger-ink" : "bg-app-warning-soft text-app-warning-ink"}`}>
         {rejected ? <CircleAlert className="size-6" /> : <CreditCard className="size-6" />}
       </span>
-      <h1 className="mt-4 font-heading text-2xl font-semibold">{rejected ? "Pagamento não aprovado" : "Estamos confirmando seu pagamento"}</h1>
+      <h1 className="mt-4 font-heading text-2xl font-semibold">{rejected ? "Pagamento indisponível" : expired ? "Prazo do pedido encerrado" : "Estamos confirmando seu pagamento"}</h1>
       <p className="mt-2 text-sm text-app-ink-muted">
         {rejected
-          ? "O Mercado Pago recusou ou cancelou esta tentativa. Nenhum benefício foi liberado."
-          : "A confirmação pode levar alguns instantes. Você não precisa realizar uma nova compra."}
+          ? "Consulte os detalhes desta cobrança na sua conta do Mercado Pago."
+          : "A confirmação pode levar alguns instantes. Se você já pagou, use o botão abaixo para consultar novamente."}
       </p>
-      {pending && data.order.checkoutUrl && (
-        <a href={data.order.checkoutUrl} className={buttonVariants({ variant: "outline", className: "mt-5" })}>Retomar checkout</a>
-      )}
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => { setLoading(true); setVerification((value) => value + 1); }}>
+          <RefreshCw /> Conferir pagamento
+        </Button>
+        {!rejected && !expired && !paymentId && data.order.checkoutUrl && (
+          <a href={data.order.checkoutUrl} className={buttonVariants({ variant: "ghost" })}>Retomar checkout</a>
+        )}
+        <Link href="/organizador/assinatura" className={buttonVariants({ variant: "ghost" })}>Ver minhas compras</Link>
+      </div>
       {data.order.eventId && <Link href={`/organizador/eventos/${data.order.eventId}`} className={buttonVariants({ variant: "ghost", className: "mt-3" })}>Voltar ao convite</Link>}
     </section>
   );

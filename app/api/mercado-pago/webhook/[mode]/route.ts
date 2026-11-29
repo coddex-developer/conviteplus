@@ -2,7 +2,7 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import dbConnect from "@/lib/mongodb";
 import { decryptAdminSecret } from "@/lib/admin-settings";
-import { mercadoPagoRequest, validMercadoPagoSignature } from "@/lib/mercado-pago";
+import { matchesMercadoPagoEnvironment, mercadoPagoRequest, validMercadoPagoSignature } from "@/lib/mercado-pago";
 import {
   checkoutPayment,
   reconcileCheckoutPayment,
@@ -29,6 +29,8 @@ const notificationSchema = z.object({
 const objectId = /^[a-f0-9]{24}$/i;
 
 function getNotificationId(body: unknown, request: NextRequest) {
+  const queryId = request.nextUrl.searchParams.get("data.id") ?? request.nextUrl.searchParams.get("data_id");
+  if (queryId) return queryId;
   if (typeof body === "object" && body !== null) {
     const record = body as {
       id?: string | number;
@@ -37,10 +39,7 @@ function getNotificationId(body: unknown, request: NextRequest) {
     if (record.data?.id !== undefined) return String(record.data.id);
     if (record.id !== undefined) return String(record.id);
   }
-  return request.nextUrl.searchParams.get("data.id")
-    ?? request.nextUrl.searchParams.get("data_id")
-    ?? request.nextUrl.searchParams.get("id")
-    ?? "";
+  return request.nextUrl.searchParams.get("id") ?? "";
 }
 
 function isEmptyProbe(body: unknown, request: NextRequest) {
@@ -120,7 +119,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return new NextResponse(null, { status: 400 });
     }
 
-    const dataId = parsed.data.data?.id ?? parsed.data.id;
+    const dataId = parsed.data.data?.id;
     if (dataId !== undefined && String(dataId).toLowerCase() !== id.toLowerCase()) {
       return new NextResponse(null, { status: 400 });
     }
@@ -159,7 +158,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (
         payment.id !== id
         || payment.collector_id !== settings.collectorId
-        || payment.live_mode !== (mode === "production")
+        || !matchesMercadoPagoEnvironment(mode, payment.live_mode, settings.testSeller)
       ) {
         return new NextResponse(null, { status: 204 });
       }
@@ -180,7 +179,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           await reconcileCheckoutPayment(String(order._id), payment);
         }
       }
-      return new NextResponse(null, { status: 204 });
+      return new NextResponse(null, { status: 200 });
     }
 
     const invoice = type === "subscription_authorized_payment"
@@ -235,7 +234,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     if (agreement.status === "cancelled") {
       await SubscriptionDB.updateOne(
-        { organizationId: order.organizationId },
+        { organizationId: order.organizationId, providerSubscriptionId: preapprovalId },
         {
           $set: {
             status: "cancellation_scheduled",
@@ -255,18 +254,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (
         payment.id === invoice.payment.id
         && payment.collector_id === settings.collectorId
-        && payment.live_mode === (mode === "production")
+        && matchesMercadoPagoEnvironment(mode, payment.live_mode, settings.testSeller)
       ) {
         await reconcileCheckoutPayment(String(order._id), payment);
       }
     }
 
-    return new NextResponse(null, { status: 204 });
+    return new NextResponse(null, { status: 200 });
   } catch (error) {
     console.error("Erro ao processar webhook do Mercado Pago:", error);
-    if (mode === "test") {
-      return new NextResponse(null, { status: 204 });
-    }
     return new NextResponse(null, { status: 503 });
   }
 }

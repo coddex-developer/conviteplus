@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
+import { syncMercadoPagoPayment } from "@/lib/mercado-pago-payment-sync";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
 import EventDB from "@/models/EventDB";
@@ -8,16 +9,28 @@ import EventPublicationDB from "@/models/EventPublicationDB";
 
 type Context = { params: Promise<{ orderId: string }> };
 
-export async function GET(request: NextRequest, { params }: Context) {
+async function checkoutStatus(request: NextRequest, { params }: Context, refresh = false) {
   const scope = await getOrganizerScope(request);
   if (!scope) return organizerAuthorizationError();
   const { orderId } = await params;
   if (!mongoose.isObjectIdOrHexString(orderId)) {
     return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Pedido inválido." }, { status: 400 });
   }
-  const order = await CheckoutOrderDB.findOne({ _id: orderId, organizationId: scope.organizationId }).lean();
+  const filter = { _id: orderId, organizationId: scope.organizationId };
+  let order = await CheckoutOrderDB.findOne(filter).lean();
   if (!order) return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Pedido não encontrado." }, { status: 404 });
-  const charge = await CheckoutChargeDB.findOne({ checkoutId: order._id }).sort({ providerUpdatedAt: -1 }).lean();
+  if (refresh) {
+    try {
+      const refreshed = await syncMercadoPagoPayment(order, request.nextUrl.searchParams.get("payment_id") ?? undefined);
+      if (refreshed) order = await CheckoutOrderDB.findOne(filter).lean() ?? order;
+    } catch {
+      console.error("Não foi possível conferir a cobrança com o Mercado Pago.");
+    }
+  }
+  const charge = await CheckoutChargeDB.findOne({
+    checkoutId: order._id,
+    ...(order.packagePaidBy && { providerPaymentId: order.packagePaidBy }),
+  }).sort({ providerUpdatedAt: -1 }).lean();
   let event = null;
   let publication = null;
   if (order.eventId) {
@@ -27,8 +40,8 @@ export async function GET(request: NextRequest, { params }: Context) {
     publication = await EventPublicationDB.findOne({ eventId: order.eventId, organizationId: scope.organizationId })
       .lean();
   }
-  const paymentState = charge?.status === "approved"
-    ? "approved"
+  const paymentState = charge?.status === "approved" && charge.paidAt
+    ? charge.paymentState === "partially_refunded" ? "partially_refunded" : "approved"
     : charge?.status === "rejected"
       ? "rejected"
       : charge?.status === "refunded"
@@ -65,6 +78,7 @@ export async function GET(request: NextRequest, { params }: Context) {
       refundedAmountCents: charge.refundedAmountCents,
       autoPublishAttempted: charge.autoPublishAttempted,
       autoPublishedAt: charge.autoPublishedAt,
+      packageCreditGrant: charge.packageCreditGrant,
     } : null,
     event: event ? {
       id: String(event._id),
@@ -78,4 +92,12 @@ export async function GET(request: NextRequest, { params }: Context) {
       validUntil: publication.validUntil,
     } : null,
   }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
+export async function GET(request: NextRequest, context: Context) {
+  return checkoutStatus(request, context);
+}
+
+export async function POST(request: NextRequest, context: Context) {
+  return checkoutStatus(request, context, true);
 }
