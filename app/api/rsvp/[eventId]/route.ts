@@ -7,6 +7,7 @@ import { normalizeOtpEmail, verifyOtp } from "@/lib/guest-otp";
 import { sendGuestWelcomeEmail } from "@/lib/guest-email";
 import { invitationMayUseEmail, resolveInvitation } from "@/lib/individual-invitations";
 import { withDbTransaction } from "@/lib/db-transaction";
+import { EventPlanLimitError, requireGuestCapacity } from "@/lib/billing";
 import IndividualInvitationDB from "@/models/IndividualInvitationDB";
 import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
 import { sendDeclinedFollowUp } from "@/lib/email-scheduler";
@@ -190,8 +191,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
 
     const fields = { name, accountId, phone, status: result.data.status, companionCount };
-    const response = invitation.kind === "individual" && existing
-      ? await withDbTransaction(async (session) => {
+    const response = await withDbTransaction(async (session) => {
+      await requireGuestCapacity(event._id, session, fields.status === "declined" ? 0 : 1 + companionCount, existing?._id);
+      if (invitation.kind === "individual" && existing) {
           const valid = await IndividualInvitationDB.updateOne({
             _id: invitation._id, tokenHash: invitation.tokenHash, revokedAt: null, expiresAt: { $gt: new Date() },
           }, { $inc: { uses: 1 } }, { session });
@@ -202,13 +204,15 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           }, fields, { session, new: true, runValidators: true });
           if (!updated) throw new InvitationChangedError();
           return updated;
-        })
-      : existing
-        ? await RSVPDB.findOneAndUpdate({
+      }
+      if (existing) {
+        return RSVPDB.findOneAndUpdate({
             _id: existing._id, eventId: event._id, accountId,
             ...(event.allowRsvpChanges === false ? { status: "pending" } : {}),
-          }, fields, { new: true, runValidators: true })
-        : await RSVPDB.create({ eventId: event._id, ...fields });
+          }, fields, { session, new: true, runValidators: true });
+      }
+      return new RSVPDB({ eventId: event._id, ...fields }).save({ session });
+    });
     if (!response) {
       return NextResponse.json(
         { message: "A resposta mudou enquanto você preenchia o convite. Recarregue a página." },
@@ -272,6 +276,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     if (!identity) await issueSession(responseJson, "guest", accountId);
     return responseJson;
   } catch (error) {
+    if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
     if (error instanceof InvitationChangedError) return NextResponse.json({ message: "O destinatário mudou. Recarregue a página." }, { status: 409 });
     if (isDuplicateKeyError(error)) {
       return NextResponse.json(
@@ -357,16 +362,20 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const response = await RSVPDB.findOneAndUpdate(
+    const response = await withDbTransaction(async (session) => {
+      const count = update.companionCount ?? existing.companionCount ?? 0;
+      await requireGuestCapacity(event._id, session, update.status === "declined" ? 0 : 1 + count, existing._id);
+      return RSVPDB.findOneAndUpdate(
       {
         _id: existing._id,
         eventId: event._id,
         accountId,
         ...(event.allowRsvpChanges === false ? { status: "pending" } : {}),
       },
-      update,
-      { new: true, runValidators: true },
-    );
+      { ...update, companionCount: count },
+        { session, new: true, runValidators: true },
+      );
+    });
     if (!response) {
       return NextResponse.json(
         { message: "Não encontramos uma resposta sua para o evento" },
@@ -412,6 +421,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 
     return NextResponse.json({ message: "Resposta atualizada" });
   } catch (error) {
+    if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
     console.error("Erro ao atualizar confirmação:", error);
     return NextResponse.json(
       { message: "Não foi possível atualizar sua resposta" },

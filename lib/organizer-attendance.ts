@@ -1,6 +1,7 @@
 import type { Types } from "mongoose";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
+import { requireGuestCapacity } from "@/lib/billing";
 import type { GuestStatus } from "@/lib/event-management-types";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
@@ -56,6 +57,7 @@ export async function saveOrganizerGuest(scope: Scope, eventId: string, guest: G
       row.status = guest.status;
       if (guest.status !== "confirmed") row.companionCount = 0;
     }
+    await requireGuestCapacity(event._id, session, row.status === "declined" ? 0 : 1 + (row.status === "confirmed" ? row.companionCount ?? 0 : 0), row._id);
     await row.save({ session });
     await recordAudit({
       actorId: scope.userId, role: "organizer", organizationId: scope.organizationId,
@@ -122,6 +124,9 @@ export async function decideOrganizerRequest(
       const identity = request.accountId
         ? { accountId: request.accountId }
         : { accountId: null, phone: request.phone };
+      if (!(await RSVPDB.exists({ eventId: event._id, ...identity }).session(session))) {
+        await requireGuestCapacity(event._id, session, 1);
+      }
       await RSVPDB.updateOne(
         { eventId: event._id, ...identity },
         { $setOnInsert: {

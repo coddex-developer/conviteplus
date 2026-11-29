@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
         await recordAudit({ operationKey, actorId: actor.id, role: "admin", organizationId: data.organizationId, resourceId: current._id, action: "subscription.revoke", reason: data.reason }, session);
         return true;
       }
-      const plan = await PlanDB.findOne({ _id: data.planId, available: true }).session(session).lean();
+      const plan = await PlanDB.findOne({ _id: data.planId, available: true, purchaseKind: { $nin: ["monthly", "package"] } }).session(session).lean();
       if (!plan) return false;
       const extend = current && !current.revokedAt && current.expiresAt > now && current.planId.equals(plan._id);
       const expiresAt = new Date((extend ? current.expiresAt.getTime() : now.getTime()) + plan.periodDays * 86400000);

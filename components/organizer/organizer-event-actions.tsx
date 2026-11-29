@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Link2, RotateCcw } from "lucide-react";
@@ -17,6 +18,7 @@ export function OrganizerEventActions({ id, published, archived }: { id: string;
   const [pending, setPending] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [invitation, setInvitation] = useState<string | null>(null);
+  const [planRequired, setPlanRequired] = useState(false);
 
   async function run(action: "publication" | "archive" | "restore" | "invite") {
     setPending(true);
@@ -33,9 +35,13 @@ export function OrganizerEventActions({ id, published, archived }: { id: string;
             ? fetch(`${endpoint}/restaurar`, { method: "POST" })
             : fetch(`${endpoint}/convite`, { cache: "no-store" });
       const response = await request;
-      const result = await response.json() as { message?: string; path?: string };
+      const result = await response.json() as { message?: string; path?: string; code?: string };
       if (response.status === 401) { router.replace("/entrar"); return; }
-      if (!response.ok) throw new Error(result.message ?? "Não foi possível concluir a ação.");
+      if (!response.ok) {
+        if (result.code === "plan_limit") setPlanRequired(true);
+        throw new Error(result.message ?? "Não foi possível concluir a ação.");
+      }
+      setPlanRequired(false);
       if (action === "invite" && result.path) {
         const url = new URL(result.path, window.location.origin).href;
         setInvitation(url);
@@ -85,6 +91,7 @@ export function OrganizerEventActions({ id, published, archived }: { id: string;
         <input readOnly aria-label="Link do convite gerado" className="w-full rounded-app-md border border-app-line bg-app-surface px-3 py-2 text-sm"
           value={invitation} onFocus={(event) => event.currentTarget.select()} />
       )}
+      {planRequired && <Link className="inline-block text-sm font-medium underline underline-offset-4" href="/organizador/assinatura">Comparar assinatura e pacotes</Link>}
     </div>
   );
 }

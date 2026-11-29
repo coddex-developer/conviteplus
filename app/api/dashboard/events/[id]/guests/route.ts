@@ -1,5 +1,7 @@
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { EventPlanLimitError, requireGuestCapacity } from "@/lib/billing";
 import { PhoneSchema } from "@/lib/phone";
 import EventDB from "@/models/EventDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -45,12 +47,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
 
-    const guest = await RSVPDB.create({
-      eventId: event._id,
-      name: result.data.name,
-      phone: result.data.phone,
-      status: "pending",
-      companionCount: 0,
+    const guest = await withDbTransaction(async (session) => {
+      await requireGuestCapacity(event._id, session, 1);
+      return new RSVPDB({ eventId: event._id, name: result.data.name, phone: result.data.phone,
+        status: "pending", companionCount: 0 }).save({ session });
     });
 
     return NextResponse.json(
@@ -66,6 +66,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       { status: 201 },
     );
   } catch (error) {
+    if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
     if (
       typeof error === "object" &&
       error !== null &&

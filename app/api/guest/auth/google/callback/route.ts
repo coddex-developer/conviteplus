@@ -9,6 +9,7 @@ import GuestAccountDB from "@/models/GuestAccountDB";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { issueSession } from "@/lib/session";
+import { authenticateGoogleOrganizer } from "@/lib/organizer-google";
 import * as z from "zod";
 
 const STATE_COOKIE = "conviteplus_google_oauth_state";
@@ -26,6 +27,7 @@ type GoogleTokenInfo = {
   email?: string;
   email_verified?: string | boolean;
   name?: string;
+  hd?: string;
   picture?: string;
 };
 
@@ -80,6 +82,7 @@ function fail(request: NextRequest, code: string, mode: string) {
   return redirectTo(
     request,
     mode === "test" ? "/admin/configuracoes/oauth?teste=falha"
+      : mode === "organizer" ? `/entrar?googleError=${encodeURIComponent(code)}`
       : mode === "link"
       ? `/convidado?googleError=${encodeURIComponent(code)}`
       : `/convidado/entrar?googleError=${encodeURIComponent(code)}`,
@@ -89,7 +92,7 @@ function fail(request: NextRequest, code: string, mode: string) {
 
 export async function GET(request: NextRequest) {
   const savedMode = request.cookies.get(MODE_COOKIE)?.value;
-  const mode = savedMode === "test" || savedMode === "link" ? savedMode : "login";
+  const mode = savedMode === "test" || savedMode === "link" || savedMode === "organizer" ? savedMode : "login";
   const stateCookie = request.cookies.get(STATE_COOKIE)?.value;
   const verifier = request.cookies.get(VERIFIER_COOKIE)?.value;
   const state = request.nextUrl.searchParams.get("state");
@@ -114,7 +117,8 @@ export async function GET(request: NextRequest) {
     }
     const settings = await getGoogleOAuthSettings(false, revision, mode === "test");
     if (!settings.enabled) return fail(request, "unavailable", mode);
-    const publicUrl = settings.publicAppUrl;
+    const localOrganizer = mode === "organizer" && ["localhost", "127.0.0.1"].includes(request.nextUrl.hostname);
+    const publicUrl = localOrganizer ? request.nextUrl.origin : settings.publicAppUrl;
     if (!publicUrl) throw new Error("PUBLIC_APP_URL não está configurada");
     const publicOrigin = new URL(publicUrl);
     if (
@@ -177,6 +181,15 @@ export async function GET(request: NextRequest) {
     if (mode === "test") {
       const result = await OAuthRevisionDB.updateOne({ _id: settings.revision, revokedAt: null }, { $set: { testedAt: new Date() } });
       return redirectTo(request, result.matchedCount ? "/admin/configuracoes/oauth?teste=ok" : "/admin/configuracoes/oauth?teste=falha", true);
+    }
+    if (mode === "organizer") {
+      const scope = await authenticateGoogleOrganizer({
+        sub: identity.sub, email: email.data, name: typeof identity.name === "string" ? identity.name : undefined, hd: identity.hd,
+      });
+      if (!scope) return fail(request, "organizer_account", mode);
+      const response = redirectTo(request, "/organizador", true);
+      await issueSession(response, "organizer", scope.userId, scope.organizationId);
+      return response;
     }
     const existingGoogleAccount = await GuestAccountDB.findOne({
       googleSub: identity.sub,

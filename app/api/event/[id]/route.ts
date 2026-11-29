@@ -11,6 +11,7 @@ import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { parseEventUpdate } from "@/lib/event-schema";
+import { isEventPublicationActive } from "@/lib/billing";
 
 export async function GET(
     _req: NextRequest,
@@ -24,9 +25,9 @@ export async function GET(
     try {
         await dbConnect();
         const event = await EventDB.findOne({ _id: id, published: { $ne: false }, archivedAt: null })
-            .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline")
+            .select("organizationId billingGrant image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline")
             .lean();
-        if (!event) {
+        if (!event || !(await isEventPublicationActive(event))) {
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
 

@@ -85,7 +85,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-app-canvas px-4 py-6 text-app-ink sm:px-6 sm:py-10">
+    <main className="app-scope min-h-screen bg-app-canvas px-4 py-4 text-app-ink sm:px-6 sm:py-8">
       <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-6xl items-center">
         <div className="grid w-full overflow-hidden rounded-app-2xl border border-app-line bg-app-surface shadow-app-md md:grid-cols-[0.95fr_1fr]">
           <section className="relative hidden flex-col justify-between overflow-hidden bg-app-brand p-10 text-app-brand-fg md:flex lg:p-14">

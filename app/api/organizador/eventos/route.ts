@@ -2,11 +2,14 @@ import { EventPlanLimitError } from "@/lib/billing";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { EventSchema, validOrganizerImage } from "@/lib/event-schema";
+import { invitationDesignSchema } from "@/lib/invitation-design";
+import { featureEnabled } from "@/lib/feature-flags";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import { createOrganizerEvent, listOrganizerEvents, MissingCompanionNoticeError } from "@/lib/organizer-events";
 
 const CreateEvent = EventSchema.omit({ published: true }).extend({
   image: EventSchema.shape.image.refine(validOrganizerImage, { message: "Informe um link HTTPS de imagem." }),
+  design: invitationDesignSchema.optional(),
 }).strict();
 
 export async function GET(request: NextRequest) {
@@ -37,7 +40,11 @@ export async function POST(request: NextRequest) {
     if (!body.success) {
       return NextResponse.json({ message: "Confira os dados do evento.", issues: body.error.issues }, { status: 400 });
     }
-    const event = await createOrganizerEvent(scope, body.data);
+    const { design, ...fields } = body.data;
+    if (design && !(await featureEnabled("inviteEditor"))) {
+      return NextResponse.json({ message: "A personalização de convites está indisponível." }, { status: 403 });
+    }
+    const event = await createOrganizerEvent(scope, fields, design);
     return NextResponse.json({ event }, { status: 201 });
   } catch (error) {
     if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });

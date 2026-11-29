@@ -20,7 +20,7 @@ function setSessionCookie(response: NextResponse, role: SessionRole, token: stri
   response.cookies.set(cookieName(role), token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: role === "guest" ? "lax" : "strict",
+    sameSite: role === "admin" ? "strict" : "lax",
     path: "/",
     maxAge: token ? SESSION_SECONDS : 0,
   });

@@ -32,6 +32,15 @@ export function AdminDashboardShell({
   const [loggingOut, setLoggingOut] = useState(false);
   const onDashboard = pathname === "/admin";
   const onSettings = pathname.startsWith("/admin/configuracoes");
+  const routeTitle =
+    pathname === "/admin" ? "Visão geral" :
+    pathname.startsWith("/admin/eventos") ? "Eventos" :
+    pathname.startsWith("/admin/organizadores") ? "Organizadores" :
+    pathname.startsWith("/admin/planos") || pathname.startsWith("/admin/assinaturas") || pathname.startsWith("/admin/pagamentos") ? "Cobrança" :
+    pathname.startsWith("/admin/documentacao") ? "Central de Ajuda" :
+    pathname.startsWith("/admin/suporte") ? "Suporte" :
+    pathname.startsWith("/admin/logs") ? "Auditoria" :
+    onSettings ? "Configurações" : "Painel";
 
   const navItems = [
     {
@@ -101,7 +110,7 @@ export function AdminDashboardShell({
 
   const desktopNavClass = (active: boolean) =>
     cn(
-      "group flex min-h-10 items-center gap-2.5 rounded-app-md px-3 text-sm font-medium transition-colors",
+      "group flex min-h-11 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition-[background-color,color,transform] duration-150",
       active
         ? "bg-app-brand text-app-brand-fg shadow-app-xs"
         : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink"
@@ -109,11 +118,11 @@ export function AdminDashboardShell({
 
   return (
     <div className="app-scope min-h-screen bg-app-canvas text-app-ink lg:flex">
-      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-app-line bg-app-surface lg:flex print:hidden">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-app-line bg-app-surface/95 lg:flex print:hidden">
         <div className="flex h-16 shrink-0 items-center border-b border-app-line px-5">
           <Link
             aria-label="ConvitePlus, início do painel administrativo"
-            className="flex justify-between w-full min-w-0 items-center gap-2.5"
+            className="flex w-full min-w-0 items-center justify-between gap-2.5"
             href="/admin"
           >
             <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
@@ -171,7 +180,7 @@ export function AdminDashboardShell({
                   Painel administrativo
                 </p>
                 <p className="truncate font-heading text-sm font-semibold">
-                  {onSettings ? "Configurações" : "Visão geral"}
+                  {routeTitle}
                 </p>
               </div>
             </div>

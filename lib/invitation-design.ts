@@ -5,6 +5,7 @@ export const INVITATION_BLOCKS = ["message", "schedule", "venue"] as const;
 
 export const invitationDesignSchema = z.object({
   template: z.enum(INVITATION_TEMPLATES),
+  accent: z.enum(INVITATION_TEMPLATES).optional(),
   subtitle: z.string().trim().max(120),
   message: z.string().trim().max(1200),
   blocks: z.array(z.enum(INVITATION_BLOCKS)).min(1).max(3).refine(

@@ -82,7 +82,7 @@ export function GuestDashboardNavigation() {
           <button
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
-            className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            className="inline-flex size-11 items-center justify-center rounded-full border border-app-line bg-app-surface text-app-ink-muted shadow-app-xs transition hover:bg-app-surface-muted hover:text-app-ink"
             onClick={() => setMenuOpen((open) => !open)}
             type="button"
           >
@@ -98,7 +98,7 @@ export function GuestDashboardNavigation() {
       {menuOpen && (
         <nav
           aria-label="Menu do convidado"
-          className="border-t border-border/70 bg-background px-4 py-3 shadow-lg shadow-primary/[0.03]"
+          className="cp-popover-enter border-t border-app-line bg-app-surface px-4 py-3 shadow-app-md"
         >
           <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-5">
             <Link

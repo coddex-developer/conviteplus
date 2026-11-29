@@ -32,6 +32,63 @@ const otherEventId = "507f1f77bcf86cd799439014";
 const legacyEventId = "507f1f77bcf86cd799439015";
 const origin = "https://conviteplus.test";
 
+test("signed invitations preserve the model selected at creation and keep edited drafts private", async () => {
+  const model = { template: "garden", subtitle: "Celebrar", message: "", blocks: ["schedule"] };
+  const privateDraft = { ...model, template: "celebration" };
+  let stored = { _id: ownEventId, invitationDraft: model, invitationVersion: 0 };
+  const { GET } = loadSource("app/api/rsvp/[eventId]/invitation/route.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }) },
+    "@/lib/invitation-design": loadSource("lib/invitation-design.ts", {}),
+    "@/models/EventDB": { findOne: () => ({ select: () => ({ lean: async () => stored }) }) },
+  });
+  const load = async () => (await GET(new NextRequest(origin), { params: Promise.resolve({ eventId: ownEventId }) })).json();
+  const created = await load();
+  assert.deepEqual(created.invitationDesign, model);
+  assert.equal(created.invitationDraft, undefined);
+  stored = { ...stored, invitationDraft: privateDraft, invitationPublished: model, invitationVersion: 1 };
+  assert.deepEqual((await load()).invitationDesign, model);
+  stored = { ...stored, invitationPublished: undefined };
+  assert.equal((await load()).invitationDesign, null);
+});
+
+test("Google organizer login rejects suspended accounts and third-party email claims", async () => {
+  let user = { active: false, login: "owner@gmail.com" };
+  const { authenticateGoogleOrganizer } = loadSource("lib/organizer-google.ts", {
+    "@/lib/audit": { recordAudit: () => assert.fail("Rejected logins must not write audit entries") },
+    "@/lib/db-transaction": { withDbTransaction: (work) => work({}) },
+    "@/models/OrganizationDB": {},
+    "@/models/OrganizationMemberDB": {},
+    "@/models/UserDB": {
+      init: async () => {},
+      findOne: (filter) => ({ select: () => ({ session: async () => filter.googleSub ? null : user }) }),
+    },
+  });
+  assert.equal(await authenticateGoogleOrganizer({ sub: "first", email: "owner@gmail.com" }), null);
+  user = { active: true, login: "owner@example.com" };
+  assert.equal(await authenticateGoogleOrganizer({ sub: "first", email: "owner@example.com" }), null);
+});
+
+test("organizer code requests report failed delivery and keep unknown addresses generic", async () => {
+  let registered = true;
+  let sendCount = 0;
+  const { POST } = loadSource("app/api/organizador/auth/codigo/route.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/models/UserDB": { exists: async () => registered },
+    "@/lib/guest-otp": { requestOtp: async (email, purpose) => {
+      sendCount++;
+      assert.equal(email, "organizer@example.test");
+      assert.equal(purpose, "organizer_login");
+      return { ok: false, status: 502, message: "SMTP indisponível" };
+    } },
+  });
+  const request = () => new NextRequest(origin + "/codigo", { method: "POST", body: JSON.stringify({ email: "organizer@example.test" }) });
+  assert.equal((await POST(request())).status, 502);
+  registered = false;
+  assert.equal((await POST(request())).status, 200);
+  assert.equal(sendCount, 1);
+});
+
 test("migration recognizes both historical event phone indexes and rejects custom indexes", () => {
   const eventPhone = { legacy: "eventId_1_phone_1", key: { eventId: 1, phone: 1 } };
   const ordinary = { unique: true, key: eventPhone.key };
@@ -156,7 +213,7 @@ test("event operations enforce the organizer scope and archive once", async () =
   };
   const service = loadSource("lib/organizer-events.ts", {
     "@/models/EventDB": EventDB,
-    "@/lib/billing": { requireEventCapacity: async () => {} },
+    "@/lib/billing": { requireEventCapacity: async () => {}, publicationGrant: async () => undefined },
     "@/lib/event-slug": loadSource("lib/event-slug.ts", {}),
     "@/lib/audit": { recordAudit: async (entry, session) => { assert.equal(session, transaction); entries.push(entry); } },
     "@/lib/db-transaction": { withDbTransaction: async (work) => work(transaction) },
@@ -299,6 +356,7 @@ test("guest lists and participation decisions stop before reading rows from anot
     },
   });
   const attendance = loadSource("lib/organizer-attendance.ts", {
+    "@/lib/billing": { requireGuestCapacity: forbidden },
     "@/models/EventDB": events,
     "@/models/RSVPDB": forbidden,
     "@/models/ParticipationRequestDB": forbidden,
@@ -385,9 +443,14 @@ test("event capacity is organization scoped and preserves accounts without a sub
   const scope = { organizationId: orgId };
   const session = {};
   let subscription = null;
-  let count = 1;
+  let count = 0;
   let knownOrganization = true;
   const billing = loadSource("lib/billing.ts", {
+    "@/models/CheckoutChargeDB": {
+      find: () => ({ session: () => ({ lean: async () => [] }) }),
+    },
+    "@/models/EventPublicationDB": {},
+    "@/models/RSVPDB": {},
     "@/models/OrganizationDB": {
       async updateOne(filter, changes, options) {
         assert.deepEqual(filter, { _id: orgId, active: true });
@@ -421,9 +484,51 @@ test("event capacity is organization scoped and preserves accounts without a sub
   count = 2;
   await assert.rejects(billing.requireEventCapacity(orgId, session), billing.EventPlanLimitError);
   subscription.expiresAt = new Date(0);
-  await assert.rejects(billing.requireEventCapacity(orgId, session), /regularize/i);
+  await assert.rejects(billing.requireEventCapacity(orgId, session), /Publique o evento atual/i);
   knownOrganization = false;
   await assert.rejects(billing.requireEventCapacity(orgId, session), /indisponível/i);
+});
+
+test("Mercado Pago rejects altered signatures and duplicate package approvals never double the credit grant", async () => {
+  const { createHmac } = loadPackage("node:crypto");
+  const { validMercadoPagoSignature } = loadSource("lib/mercado-pago.ts", {});
+  const secret = "secret-test";
+  const timestamp = "1760000000000";
+  const hash = createHmac("sha256", secret).update("id:abc;request-id:req-1;ts:" + timestamp + ";").digest("hex");
+  const signature = "ts=" + timestamp + ",v1=" + hash;
+  assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature), true);
+  assert.equal(validMercadoPagoSignature(secret, "ABC", "req-2", signature), false);
+  assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature + ",v1=" + hash), false);
+
+  const order = { _id: ownEventId, organizationId: owner.organizationId, mode: "test", kind: "package", amountCents: 14900,
+    periodDays: 30, eventLimit: 3, peoplePerEvent: 100, collectorId: "345", save: async () => {} };
+  const charges = new Map();
+  const { reconcileCheckoutPayment, paidInterval } = loadSource("lib/mercado-pago-reconciliation.ts", {
+    "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
+    "@/lib/billing": { lockOrganizationBilling: async (organizationId) => organizationId === owner.organizationId },
+    "@/models/CheckoutOrderDB": { findById: () => ({ session: async () => order }) },
+    "@/models/CheckoutChargeDB": {
+      init: async () => {},
+      findOne: ({ providerPaymentId }) => ({ session: () => ({ lean: async () => charges.get(providerPaymentId) }) }),
+      findOneAndUpdate: async ({ providerPaymentId }, update) => charges.set(providerPaymentId, update.$set),
+    },
+    "@/models/SubscriptionDB": {
+      findOneAndUpdate: async () => {},
+      updateOne: async () => {},
+    },
+  });
+  const approved = { id: "333", collector_id: "345", currency_id: "BRL", transaction_amount: 149,
+    external_reference: ownEventId, status: "approved", date_approved: new Date("2027-01-31T10:00:00Z"), date_last_updated: new Date("2027-01-31T10:01:00Z") };
+  await reconcileCheckoutPayment(ownEventId, approved);
+  await reconcileCheckoutPayment(ownEventId, approved);
+  await reconcileCheckoutPayment(ownEventId, { ...approved, id: "444" });
+  assert.equal(charges.size, 2);
+  assert.equal([...charges.values()].reduce((total, charge) => total + charge.packageCreditGrant, 0), 3);
+  await reconcileCheckoutPayment(ownEventId, { ...approved, status: "refunded", date_last_updated: new Date("2027-01-31T10:03:00Z") });
+  await reconcileCheckoutPayment(ownEventId, approved);
+  assert.equal(charges.get("333").packageCreditGrant, 0);
+  assert.equal(charges.get("333").status, "refunded");
+  assert.equal(paidInterval(approved.date_approved, "monthly", 30).toISOString(), "2027-02-28T10:00:00.000Z");
 });
 
 test("issuing individual links enforces the feature flag on the API", async () => {

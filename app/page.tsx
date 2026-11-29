@@ -129,7 +129,7 @@ export default function Home() {
         </div>
 
         <div className="mx-auto grid w-full max-w-7xl items-center gap-14 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-24">
-          <div className="max-w-2xl">
+          <div className="cp-enter max-w-2xl">
             <h1 className="mt-6 font-heading text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
               Bons momentos
               <span className="block text-app-brand">
@@ -168,7 +168,7 @@ export default function Home() {
             </dl>
           </div>
 
-          <div aria-hidden="true" className="relative mx-auto w-full max-w-md">
+          <div aria-hidden="true" className="cp-enter cp-enter-delay-2 relative mx-auto w-full max-w-md">
             <div className="absolute -inset-5 -z-10 rounded-app-2xl bg-app-brand/10 blur-2xl" />
             <div className="rotate-[-2.5deg] rounded-app-2xl border border-app-line bg-app-surface p-7 shadow-app-lg">
               <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.22em] text-app-ink-muted uppercase">

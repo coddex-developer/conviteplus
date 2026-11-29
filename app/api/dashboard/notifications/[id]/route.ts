@@ -1,5 +1,7 @@
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { EventPlanLimitError, requireGuestCapacity } from "@/lib/billing";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -64,23 +66,16 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
           { status: 409 },
         );
       }
-      await RSVPDB.updateOne(
-        {
-          eventId: application.eventId,
-          ...(application.accountId
-            ? { accountId: application.accountId }
-            : { accountId: null, phone: application.phone }),
-        },
-        {
-          $setOnInsert: {
-            name: application.guestName,
-            ...(application.accountId ? { phone: application.phone } : {}),
-            status: "pending",
-            companionCount: 0,
-          },
-        },
-        { upsert: true, runValidators: true },
-      );
+      const guest = { eventId: application.eventId, ...(application.accountId
+        ? { accountId: application.accountId } : { accountId: null, phone: application.phone }) };
+      await withDbTransaction(async (session) => {
+        if (!(await RSVPDB.exists(guest).session(session))) await requireGuestCapacity(application.eventId, session, 1);
+        await RSVPDB.updateOne(guest, { $setOnInsert: {
+          name: application.guestName,
+          ...(application.accountId ? { phone: application.phone } : {}),
+          status: "pending", companionCount: 0,
+        } }, { session, upsert: true, runValidators: true });
+      });
     }
 
     application.status = result.data.decision;
@@ -94,6 +89,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       status: application.status,
     });
   } catch (error) {
+    if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
     console.error("Erro ao decidir pedido de participação:", error);
     return NextResponse.json(
       { message: "Não foi possível atualizar o pedido" },

@@ -133,6 +133,94 @@ button {
   cursor: pointer;
 }
 
+::selection {
+  background: color-mix(in oklab, var(--app-brand) 24%, transparent);
+  color: var(--app-ink);
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+body {
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes cp-fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes cp-scale-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes cp-soft-pulse {
+  50% { opacity: 0.58; }
+}
+
+.cp-enter {
+  animation: cp-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cp-enter-delay-1 { animation-delay: 70ms; }
+.cp-enter-delay-2 { animation-delay: 140ms; }
+.cp-enter-delay-3 { animation-delay: 210ms; }
+
+.cp-popover-enter {
+  animation: cp-scale-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top right;
+}
+
+.cp-interactive {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.cp-interactive:hover {
+  transform: translateY(-2px);
+}
+
+.cp-interactive:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.cp-focus-ring:focus-visible {
+  outline: 3px solid color-mix(in oklab, var(--app-ring) 38%, transparent);
+  outline-offset: 3px;
+}
+
+.cp-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--app-ink-muted) 30%, transparent) transparent;
+}
+
+.cp-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.cp-scrollbar::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--app-ink-muted) 24%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* ---------------------------------------------------------------------------
  * Design system v2 (aditivo)
  *
@@ -281,6 +369,35 @@ button {
  * `body:has(.app-scope)` estende o remapeamento ao <body> para que diálogos e
  * popovers renderizados em portal também usem a nova paleta.
  * ------------------------------------------------------------------------- */
+
+:root,
+html.dark {
+  --invitation-background: var(--background);
+  --invitation-foreground: var(--foreground);
+  --invitation-card: var(--card);
+  --invitation-card-foreground: var(--card-foreground);
+  --invitation-muted: var(--muted);
+  --invitation-muted-foreground: var(--muted-foreground);
+  --invitation-primary: var(--primary);
+  --invitation-primary-foreground: var(--primary-foreground);
+  --invitation-border: var(--border);
+  --invitation-input: var(--input);
+  --invitation-ring: var(--ring);
+}
+
+.invitation-view {
+  --background: var(--invitation-background);
+  --foreground: var(--invitation-foreground);
+  --card: var(--invitation-card);
+  --card-foreground: var(--invitation-card-foreground);
+  --muted: var(--invitation-muted);
+  --muted-foreground: var(--invitation-muted-foreground);
+  --primary: var(--invitation-primary);
+  --primary-foreground: var(--invitation-primary-foreground);
+  --border: var(--invitation-border);
+  --input: var(--invitation-input);
+  --ring: var(--invitation-ring);
+}
 
 .app-scope,
 body:has(.app-scope) {

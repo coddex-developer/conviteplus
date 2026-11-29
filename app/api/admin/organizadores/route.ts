@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
+import { requestOtp } from "@/lib/guest-otp";
 import { recordAudit } from "@/lib/audit";
 import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
@@ -46,7 +47,8 @@ export async function POST(request: NextRequest) {
 
         return { id: String(organizer._id), organizationId: String(organization._id) };
       });
-      return NextResponse.json(created, { status: 201 });
+      const delivery = await requestOtp(data.data.email, "organizer_login").catch(() => null);
+      return NextResponse.json({ ...created, emailSent: delivery?.ok === true }, { status: 201 });
     } finally {
       await session.endSession();
     }

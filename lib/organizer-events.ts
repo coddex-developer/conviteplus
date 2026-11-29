@@ -1,9 +1,10 @@
-import { requireEventCapacity } from "@/lib/billing";
+import { publicationGrant, requireEventCapacity } from "@/lib/billing";
 import type { Types } from "mongoose";
 import { eventSlug } from "@/lib/event-slug";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import type { EventSchema } from "@/lib/event-schema";
+import type { InvitationDesign } from "@/lib/invitation-design";
 import EventDB from "@/models/EventDB";
 import type { z } from "zod";
 
@@ -48,7 +49,7 @@ export async function getOrganizerEvent(scope: OrganizerScope, id: string) {
     .lean();
 }
 
-export async function createOrganizerEvent(scope: OrganizerScope, fields: Omit<z.infer<typeof EventSchema>, "published">) {
+export async function createOrganizerEvent(scope: OrganizerScope, fields: Omit<z.infer<typeof EventSchema>, "published">, design?: InvitationDesign) {
   validateCompanionNotice(fields);
   return withDbTransaction(async (session) => {
     await requireEventCapacity(scope.organizationId, session);
@@ -57,6 +58,7 @@ export async function createOrganizerEvent(scope: OrganizerScope, fields: Omit<z
       organizationId: scope.organizationId,
       published: false,
       emailNotificationsEnabled: false,
+      ...(design ? { invitationDraft: design, invitationPublished: design } : {}),
     });
     event.slug = eventSlug(event.eventName, String(event._id));
     await event.save({ session });
@@ -80,7 +82,11 @@ export async function updateOrganizerEvent(scope: OrganizerScope, id: string, fi
 
     event.set(fields);
     validateCompanionNotice(event);
-    const updated = await EventDB.findOneAndUpdate(filter, { $set: fields }, { session, new: true, runValidators: true })
+    const grant = fields.published === true ? await publicationGrant(scope.organizationId, event._id, session) : undefined;
+    const initialDesign = fields.published === true && !event.invitationPublished && event.invitationDraft
+      ? { invitationPublished: event.invitationDraft }
+      : {};
+    const updated = await EventDB.findOneAndUpdate(filter, { $set: { ...fields, ...initialDesign, ...(grant ? { billingGrant: grant } : {}) } }, { session, new: true, runValidators: true })
       .select(ORGANIZER_EVENT_FIELDS).lean();
     if (!updated) return null;
     await recordAudit({

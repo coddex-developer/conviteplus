@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { EventPlanLimitError } from "@/lib/billing";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
@@ -30,6 +31,7 @@ async function save(request: NextRequest, { params }: Context, editing: boolean)
       ? NextResponse.json(result, { status: editing ? 200 : 201 })
       : NextResponse.json({ message: "Evento ativo ou convidado não encontrado." }, { status: 404 });
   } catch (error) {
+    if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
       return NextResponse.json({ message: "Já existe um convidado com esse telefone no evento." }, { status: 409 });
     }

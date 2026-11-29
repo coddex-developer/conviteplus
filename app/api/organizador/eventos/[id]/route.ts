@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { parseEventUpdate, validOrganizerImage } from "@/lib/event-schema";
+import { EventPlanLimitError } from "@/lib/billing";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import { archiveOrganizerEvent, getOrganizerEvent, MissingCompanionNoticeError, updateOrganizerEvent } from "@/lib/organizer-events";
 
@@ -46,6 +47,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
     const event = await updateOrganizerEvent(scope, id, body.data);
     return event ? NextResponse.json({ event }) : notFound();
   } catch (error) {
+    if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message, code: "plan_limit" }, { status: 409 });
     if (error instanceof MissingCompanionNoticeError) {
       return NextResponse.json({ message: error.message }, { status: 400 });
     }

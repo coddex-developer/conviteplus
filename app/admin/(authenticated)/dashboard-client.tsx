@@ -215,7 +215,7 @@ export default function DashboardClient() {
 
   return (
     <main className="min-h-screen bg-app-canvas">
-      <div className="mx-auto w-full max-w-7xl px-4 pt-8 pb-28 sm:px-6 sm:pt-10 sm:pb-24 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl px-4 pt-7 pb-28 sm:px-6 sm:pt-9 sm:pb-24 lg:px-8">
         <PageHeader
           description="Encontre um evento, acompanhe as confirmações e organize cada detalhe."
           eyebrow="Seu espaço de celebração"

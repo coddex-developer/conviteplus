@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { EventPlanLimitError } from "@/lib/billing";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
@@ -27,7 +28,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       unlinked: { status: 409, message: "O pedido ainda precisa de um convidado vinculado." },
     };
     return NextResponse.json({ message: messages[outcome].message }, { status: messages[outcome].status });
-  } catch {
+  } catch (error) {
+    if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
     return NextResponse.json({ message: "Não foi possível analisar o pedido." }, { status: 500 });
   }
 }

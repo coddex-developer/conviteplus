@@ -16,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const before = typeof antes === "string" && /^[a-f0-9]{24}$/i.test(antes) ? antes : undefined;
   const [organizations, plans, rows] = await Promise.all([
     OrganizationDB.find({}).select("name active").sort({ name: 1 }).lean(),
-    PlanDB.find({ available: true }).select("name periodDays").sort({ name: 1 }).lean(),
+    PlanDB.find({ available: true, purchaseKind: { $nin: ["monthly", "package"] } }).select("name periodDays").sort({ name: 1 }).lean(),
     SubscriptionDB.find(before ? { _id: { $lt: before } } : {}).sort({ _id: -1 }).limit(26).lean(),
   ]);
   const organizationNames = new Map(organizations.map((row) => [String(row._id), row.name]));

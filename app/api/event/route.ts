@@ -7,6 +7,7 @@ import { eventSlug } from "@/lib/event-slug";
 import { dateStringInTimeZone } from "@/lib/timezone";
 import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
+import { isEventPublicationActive } from "@/lib/billing";
 
 export async function GET() {
   try {
@@ -19,10 +20,14 @@ export async function GET() {
       archivedAt: null,
       dateOfEvent: { $gte: dateStringInTimeZone() },
     })
-      .select("slug image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl")
+      .select("organizationId billingGrant slug image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl")
       .lean();
+    const activeEvents = [];
+    for (const event of events) {
+      if (await isEventPublicationActive(event)) activeEvents.push(event);
+    }
     return NextResponse.json(
-      events.map((event) => ({
+      activeEvents.map((event) => ({
         ...event,
       })),
     );

@@ -140,7 +140,7 @@ export async function requestOtp(
   }
 
   const code = generateOtpCode();
-  await GuestOtpDB.create({
+  const pendingOtp = await GuestOtpDB.create({
     email: normalized,
     purpose,
     codeHash: hashOtpCode(code),
@@ -152,6 +152,7 @@ export async function requestOtp(
   try {
     await sendOtpEmail(normalized, code, purpose);
   } catch (error) {
+    await GuestOtpDB.updateOne({ _id: pendingOtp._id, consumedAt: null }, { $set: { consumedAt: new Date() } });
     console.error("Erro ao enviar código OTP:", error);
     return { ok: false, message: describeSmtpError(error), status: 502 };
   }

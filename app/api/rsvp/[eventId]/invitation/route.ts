@@ -16,16 +16,16 @@ export async function GET(
     }
     await dbConnect();
     const event = await EventDB.findOne({ _id: eventId, archivedAt: null })
-      .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline invitationPublished allowRsvpChanges")
+      .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline invitationPublished invitationDraft invitationVersion allowRsvpChanges")
       .lean();
     if (!event) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404, headers });
     }
 
-    const { invitationPublished, ...publicEvent } = event;
+    const { invitationPublished, invitationDraft, invitationVersion, ...publicEvent } = event;
     return NextResponse.json({
       ...publicEvent,
-      invitationDesign: invitationDesignForClient(invitationPublished),
+      invitationDesign: invitationDesignForClient(invitationPublished ?? (invitationVersion === 0 ? invitationDraft : null)),
       _id: String(event._id),
       locationUrl: event.locationUrl ?? "",
       companionNotice: event.companionNotice ?? "",

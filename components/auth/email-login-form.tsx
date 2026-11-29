@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { GuestAuthShell } from "@/components/guest/guest-auth-shell";
-import { readGuestLoginDraft, writeGuestLoginDraft } from "@/lib/guest-login";
+import { readGuestLoginDraft, writeGuestLoginDraft, type LoginRole } from "@/lib/guest-login";
 
 const CODE_TTL_SECONDS = 600;
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -16,12 +16,15 @@ const RESEND_COOLDOWN_SECONDS = 60;
 export function GuestLoginForm({
   googleError,
   returnTo,
+  role = "guest",
 }: {
   googleError: string | null;
   returnTo: string;
+  role?: LoginRole;
 }) {
   const router = useRouter();
-  const codeHref = `/convidado/entrar/codigo?next=${encodeURIComponent(returnTo)}`;
+  const organizer = role === "organizer";
+  const codeHref = organizer ? "/entrar/codigo" : `/convidado/entrar/codigo?next=${encodeURIComponent(returnTo)}`;
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState(false);
@@ -45,7 +48,9 @@ export function GuestLoginForm({
   }, []);
 
   const errorMessage =
-    googleError === "unavailable"
+    googleError === "organizer_account"
+      ? "Use uma conta Gmail ou Google Workspace elegível, ou entre por código com o e-mail cadastrado."
+      : googleError === "unavailable"
       ? "O acesso com Google não está ativo no momento."
       : googleError === "exchange"
         ? "O Google recusou a autenticação. Confira a configuração OAuth."
@@ -68,13 +73,13 @@ export function GuestLoginForm({
 
     // Se já existe um código válido para este e-mail, reaproveita em vez de
     // gastar um novo envio.
-    const existingDraft = readGuestLoginDraft();
+    const existingDraft = readGuestLoginDraft(role);
     if (
       existingDraft &&
       existingDraft.expiresAt > Date.now() &&
       existingDraft.email.trim().toLowerCase() === email.trim().toLowerCase()
     ) {
-      toast.success("Código já enviado", {
+      if (!organizer) toast.success("Código já enviado", {
         description: `Digite o código enviado para ${existingDraft.email}.`,
       });
       router.push(codeHref);
@@ -83,17 +88,18 @@ export function GuestLoginForm({
 
     setSending(true);
     try {
-      const response = await fetch("/api/guest/auth/email/request", {
+      const response = await fetch(organizer ? "/api/organizador/auth/codigo" : "/api/guest/auth/email/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, purpose: "login" }),
+        body: JSON.stringify(organizer ? { email } : { email, purpose: "login" }),
       });
       const result = (await response.json()) as {
         message?: string;
         expiresInSec?: number;
         retryAfterSec?: number;
       };
-      if (!response.ok) {
+      const recentOrganizerCode = organizer && response.status === 429 && typeof result.retryAfterSec === "number";
+      if (!response.ok && !recentOrganizerCode) {
         throw new Error(result.message ?? "Não foi possível enviar o código.");
       }
 
@@ -105,8 +111,8 @@ export function GuestLoginForm({
           requestedAt + (result.expiresInSec ?? CODE_TTL_SECONDS) * 1000,
         resendAt:
           requestedAt + (result.retryAfterSec ?? RESEND_COOLDOWN_SECONDS) * 1000,
-      });
-      toast.success("Código enviado", {
+      }, role);
+      if (!organizer) toast.success("Código enviado", {
         description: "Enviamos um código de 6 dígitos para o seu e-mail.",
       });
       router.push(codeHref);
@@ -120,16 +126,16 @@ export function GuestLoginForm({
   }
 
   return (
-    <GuestAuthShell>
+    <GuestAuthShell organizer={organizer}>
       <div className="text-center">
         <span className="mx-auto flex size-12 items-center justify-center rounded-app-xl bg-app-brand-soft text-app-brand-ink">
           <Mail className="size-6" />
         </span>
         <h1 className="mt-4 font-heading text-2xl font-semibold tracking-tight">
-          Acesse sua conta
+          {organizer ? "Acesso do organizador" : "Acesse sua conta"}
         </h1>
         <p className="mt-2 text-sm leading-6 text-app-ink-muted">
-          Entre com seu e-mail para ver seus eventos e confirmações.
+          {organizer ? "Entre com o e-mail cadastrado pela administração." : "Entre com seu e-mail para ver seus eventos e confirmações."}
         </p>
       </div>
 
@@ -173,7 +179,7 @@ export function GuestLoginForm({
             <span className="h-px flex-1 bg-app-line" />
           </div>
           <form action="/api/guest/auth/google" method="get">
-            <input name="mode" type="hidden" value="login" />
+            <input name="mode" type="hidden" value={organizer ? "organizer" : "login"} />
             <input name="next" type="hidden" value={returnTo} />
             <Button
               className="h-12 w-full"
@@ -202,12 +208,14 @@ export function GuestLoginForm({
               Continuar com Google
             </Button>
           </form>
+          {organizer && <p className="mt-3 text-center text-xs text-app-ink-muted">No primeiro acesso com Google, sua conta e sua organização são criadas automaticamente.</p>}
         </>
       ) : null}
 
       <p className="mt-6 border-t border-app-line pt-4 text-center text-xs leading-5 text-app-ink-muted">
-        Se sua conta antiga só tinha telefone, peça ajuda ao organizador do
-        evento para recuperar o acesso aos seus convites.
+        {organizer
+          ? <Link className="underline" href="/convidado/entrar">Acesso do convidado</Link>
+          : "Se sua conta antiga só tinha telefone, peça ajuda ao organizador do evento para recuperar o acesso aos seus convites."}
       </p>
 
       <Link

@@ -15,13 +15,15 @@ import {
   readGuestLoginDraft,
   writeGuestLoginDraft,
   type GuestLoginDraft,
+  type LoginRole,
 } from "@/lib/guest-login";
 
 const CODE_TTL_SECONDS = 600;
 const RESEND_COOLDOWN_SECONDS = 60;
 
-export function GuestLoginCodeForm({ returnTo }: { returnTo: string }) {
-  const loginHref = `/convidado/entrar?next=${encodeURIComponent(returnTo)}`;
+export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: string; role?: LoginRole }) {
+  const organizer = role === "organizer";
+  const loginHref = organizer ? "/entrar" : `/convidado/entrar?next=${encodeURIComponent(returnTo)}`;
   const [ready, setReady] = useState(false);
   const [draft, setDraft] = useState<GuestLoginDraft | null>(null);
   const [code, setCode] = useState("");
@@ -32,7 +34,7 @@ export function GuestLoginCodeForm({ returnTo }: { returnTo: string }) {
 
   useEffect(() => {
     const loadTimer = window.setTimeout(() => {
-      const stored = readGuestLoginDraft();
+      const stored = readGuestLoginDraft(role);
       setDraft(stored);
       if (stored) {
         setExpiresAt(stored.expiresAt);
@@ -42,7 +44,7 @@ export function GuestLoginCodeForm({ returnTo }: { returnTo: string }) {
     }, 0);
 
     return () => window.clearTimeout(loadTimer);
-  }, []);
+  }, [role]);
 
   async function submitCode(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
@@ -53,18 +55,18 @@ export function GuestLoginCodeForm({ returnTo }: { returnTo: string }) {
     }
     setSubmitting(true);
     try {
-      const response = await fetch("/api/guest/auth/email/verify", {
+      const response = await fetch(organizer ? "/api/organizador/auth" : "/api/guest/auth/email/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: draft.email, code, purpose: "login" }),
+        body: JSON.stringify(organizer ? { email: draft.email, code } : { email: draft.email, code, purpose: "login" }),
       });
       const data = (await response.json()) as { message?: string };
       if (!response.ok) {
         throw new Error(data.message ?? "Código inválido.");
       }
-      clearGuestLoginDraft();
+      clearGuestLoginDraft(role);
       toast.success("Acesso liberado", {
-        description: "Abrindo sua área de convidado.",
+        description: organizer ? "Abrindo sua área de organizador." : "Abrindo sua área de convidado.",
       });
       // Recarrega a página inteira para o servidor enxergar o cookie de sessão
       // recém-criado e liberar o acesso ao dashboard via SSR.
@@ -81,10 +83,10 @@ export function GuestLoginCodeForm({ returnTo }: { returnTo: string }) {
     if (!draft || resending || resendAt > Date.now()) return;
     setResending(true);
     try {
-      const response = await fetch("/api/guest/auth/email/request", {
+      const response = await fetch(organizer ? "/api/organizador/auth/codigo" : "/api/guest/auth/email/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: draft.email, purpose: "login" }),
+        body: JSON.stringify(organizer ? { email: draft.email } : { email: draft.email, purpose: "login" }),
       });
       const data = (await response.json()) as {
         message?: string;
@@ -113,8 +115,8 @@ export function GuestLoginCodeForm({ returnTo }: { returnTo: string }) {
       setResendAt(nextResendAt);
       setCode("");
       setDraft(updated);
-      writeGuestLoginDraft(updated);
-      toast.success("Novo código enviado", {
+      writeGuestLoginDraft(updated, role);
+      if (!organizer) toast.success("Novo código enviado", {
         description: "Confira sua caixa de entrada.",
       });
     } catch (error) {
@@ -132,7 +134,7 @@ export function GuestLoginCodeForm({ returnTo }: { returnTo: string }) {
 
   if (!draft) {
     return (
-      <GuestAuthShell>
+      <GuestAuthShell organizer={organizer}>
         <p className="text-[11px] font-semibold tracking-[0.16em] text-app-brand uppercase">
           Acesso por e-mail
         </p>
@@ -154,7 +156,7 @@ export function GuestLoginCodeForm({ returnTo }: { returnTo: string }) {
   }
 
   return (
-    <GuestAuthShell>
+    <GuestAuthShell organizer={organizer}>
       <p className="text-[11px] font-semibold tracking-[0.16em] text-app-brand uppercase">
         Acesso por e-mail
       </p>
@@ -163,7 +165,7 @@ export function GuestLoginCodeForm({ returnTo }: { returnTo: string }) {
       </h1>
 
       <p className="mt-3 text-sm leading-6 text-app-ink-muted">
-        Enviamos um código de 6 dígitos para{" "}
+        {organizer ? "Se o e-mail estiver cadastrado, você receberá o código em" : "Enviamos um código de 6 dígitos para"}{" "}
         <span className="font-semibold text-app-ink">{draft.email}</span>.
       </p>
 

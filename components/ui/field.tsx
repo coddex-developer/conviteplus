@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "cn";
 
 const controlBase =
-  "w-full rounded-app-md border border-app-line-strong bg-app-surface px-3 py-2 text-sm text-app-ink shadow-app-xs outline-none transition placeholder:text-app-ink-muted/70 focus:border-app-brand focus:ring-2 focus:ring-app-brand/25 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-app-danger aria-invalid:ring-2 aria-invalid:ring-app-danger/25";
+  "w-full rounded-app-xl border border-app-line-strong bg-app-surface px-4 py-2.5 text-sm text-app-ink shadow-app-xs outline-none transition placeholder:text-app-ink-muted/70 focus:border-app-brand focus:ring-4 focus:ring-app-brand/10 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-app-danger aria-invalid:ring-2 aria-invalid:ring-app-danger/25";
 
 type FieldProps = {
   label: React.ReactNode;

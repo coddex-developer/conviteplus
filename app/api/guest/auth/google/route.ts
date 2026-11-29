@@ -31,7 +31,7 @@ function setFlowCookie(
 
 export async function GET(request: NextRequest) {
   const requestedMode = request.nextUrl.searchParams.get("mode");
-  const mode = requestedMode === "test" || requestedMode === "link" ? requestedMode : "login";
+  const mode = requestedMode === "test" || requestedMode === "link" || requestedMode === "organizer" ? requestedMode : "login";
   const nextPath = safeGuestReturnTo(request.nextUrl.searchParams.get("next") ?? undefined);
 
   try {
@@ -46,10 +46,11 @@ export async function GET(request: NextRequest) {
     const settings = await getGoogleOAuthSettings(false, revision, mode === "test");
     if (!settings.enabled) {
       return NextResponse.redirect(
-        new URL(mode === "test" ? "/admin/configuracoes/oauth?teste=falha" : "/convidado/entrar?googleError=unavailable", request.url),
+        new URL(mode === "test" ? "/admin/configuracoes/oauth?teste=falha" : mode === "organizer" ? "/entrar?googleError=unavailable" : "/convidado/entrar?googleError=unavailable", request.url),
       );
     }
-    const publicUrl = settings.publicAppUrl;
+    const localOrganizer = mode === "organizer" && ["localhost", "127.0.0.1"].includes(request.nextUrl.hostname);
+    const publicUrl = localOrganizer ? request.nextUrl.origin : settings.publicAppUrl;
     if (!publicUrl) {
       throw new Error("PUBLIC_APP_URL não está configurada");
     }
@@ -99,6 +100,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(
       new URL(
         mode === "test" ? "/admin/configuracoes/oauth?teste=falha"
+          : mode === "organizer" ? "/entrar?googleError=configuration"
           : mode === "link"
           ? "/convidado?googleError=configuration"
           : "/convidado/entrar?googleError=configuration",

@@ -2,7 +2,7 @@ import { hasActiveGuestAccount } from "@/lib/guest-account";
 import { firstSearchParam, safeGuestReturnTo } from "@/lib/guest-login";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { GuestLoginForm } from "./login-form";
+import { GuestLoginForm } from "@/components/auth/email-login-form";
 
 type GuestLoginPageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;

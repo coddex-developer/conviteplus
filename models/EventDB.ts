@@ -8,6 +8,15 @@ const EventDBModelSchema = new mongoose.Schema(
     invitationVersion: { type: Number, default: 0 },
     invitationDraft: { type: mongoose.Schema.Types.Mixed },
     invitationPublished: { type: mongoose.Schema.Types.Mixed },
+    billingGrant: {
+      type: new mongoose.Schema({
+        kind: { type: String, enum: ["package", "monthly"], required: true },
+        chargeId: { type: mongoose.Schema.Types.ObjectId, required: true },
+        peoplePerEvent: { type: Number, required: true },
+      }, { _id: false }),
+      default: undefined,
+    },
+    guestQuotaGuard: { type: Number, default: 0 },
     image: {
       type: String,
       required: true,
@@ -165,6 +174,7 @@ if (
     !cachedModel.schema.path("archivedAt") ||
     !cachedModel.schema.path("slug") ||
     !cachedModel.schema.path("invitationVersion") ||
+    !cachedModel.schema.path("billingGrant") ||
     !cachedModel.schema.path("locationUrl") ||
     !cachedPolicyPath ||
     !Array.isArray(cachedPolicyEnumValues) ||

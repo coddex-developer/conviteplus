@@ -53,6 +53,9 @@ export function InvitationEditor({ eventId, event, initial, revisions, initialVe
       <Field label="Modelo" htmlFor="invitation-template"><Select id="invitation-template" value={design.template} onChange={(e) => setDesign({ ...design, template: e.target.value as InvitationDesign["template"] })}>
         {Object.entries(templates).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </Select></Field>
+      <Field label="Paleta" htmlFor="invitation-accent"><Select id="invitation-accent" value={design.accent ?? ""} onChange={(e) => setDesign({ ...design, accent: (e.target.value || undefined) as InvitationDesign["accent"] })}>
+        <option value="">Do modelo</option><option value="classic">Dourado</option><option value="celebration">Rosa</option><option value="garden">Verde</option>
+      </Select></Field>
       <Field label="Subtítulo" htmlFor="invitation-subtitle"><Input id="invitation-subtitle" value={design.subtitle} maxLength={120} onChange={(e) => setDesign({ ...design, subtitle: e.target.value })} /></Field>
       {design.blocks.includes("message") && <Field label="Mensagem" htmlFor="invitation-message"><Textarea id="invitation-message" value={design.message} maxLength={1200} onChange={(e) => setDesign({ ...design, message: e.target.value })} /></Field>}
       <div className="space-y-2">

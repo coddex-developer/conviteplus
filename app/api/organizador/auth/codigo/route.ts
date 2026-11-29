@@ -13,9 +13,14 @@ export async function POST(request: NextRequest) {
   try {
     await dbConnect();
     const organizer = await UserDB.exists({ role: "organizer", login: data.data.email, active: true });
-    if (organizer) await requestOtp(data.data.email, "organizer_login");
+    const outcome = organizer ? await requestOtp(data.data.email, "organizer_login") : null;
+    if (outcome && !outcome.ok) {
+      return NextResponse.json({ message: outcome.message, retryAfterSec: outcome.retryAfterSec }, { status: outcome.status });
+    }
 
     return NextResponse.json({
+      expiresInSec: outcome?.expiresInSec ?? 600,
+      retryAfterSec: outcome?.retryAfterSec ?? 60,
       message: "Se o e-mail estiver cadastrado, você receberá um código de acesso. Aguarde um minuto antes de tentar novamente.",
     });
   } catch (error) {

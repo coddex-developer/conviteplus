@@ -1,0 +1,60 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import dbConnect from "@/lib/mongodb";
+import { giftIdSchema, hasAvailableGift, readGiftList } from "@/lib/gift-list";
+import { getGuestSessionIdentity } from "@/lib/guest-auth";
+import { invitationMayUseEmail, resolveInvitation } from "@/lib/individual-invitations";
+import EventDB from "@/models/EventDB";
+import GiftItemDB from "@/models/GiftItemDB";
+import GuestAccountDB from "@/models/GuestAccountDB";
+import RSVPDB from "@/models/RSVPDB";
+
+const headers = { "Cache-Control": "private, no-store" };
+const bodySchema = z.object({ id: giftIdSchema, action: z.enum(["reserve", "release"]) }).strict();
+type Context = { params: Promise<{ eventId: string }> };
+
+async function giftAccess(request: NextRequest, eventId: string) {
+  const invitation = await resolveInvitation(eventId, request.headers.get("X-Invitation-Token"));
+  if (!invitation) return null;
+  await dbConnect();
+  if (!(await EventDB.exists({ _id: eventId, archivedAt: null, published: { $ne: false } }))) return null;
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return {};
+  const account = await GuestAccountDB.findOne({ _id: identity.accountId, emailVerified: true }).select("email name").lean();
+  if (!account?.email || !invitationMayUseEmail(invitation, account.email)) return {};
+  const response = await RSVPDB.exists({
+    eventId, accountId: account._id, ...(invitation.kind === "individual" ? { _id: invitation.guestId } : {}),
+  });
+  return response ? { accountId: String(account._id), name: account.name || "Convidado" } : {};
+}
+
+export async function GET(request: NextRequest, { params }: Context) {
+  try {
+    const { eventId } = await params;
+    const access = await giftAccess(request, eventId);
+    if (!access) return NextResponse.json({ message: "Convite indisponível." }, { status: 404, headers });
+    return NextResponse.json({ items: await readGiftList(eventId, access.accountId), canReserve: Boolean(access.accountId) }, { headers });
+  } catch {
+    return NextResponse.json({ message: "Não foi possível consultar os presentes." }, { status: 500, headers });
+  }
+}
+
+export async function POST(request: NextRequest, { params }: Context) {
+  try {
+    const { eventId } = await params;
+    const access = await giftAccess(request, eventId);
+    if (!access) return NextResponse.json({ message: "Convite indisponível." }, { status: 404, headers });
+    if (!access.accountId) return NextResponse.json({ message: "Responda ao convite com seu e-mail verificado para reservar." }, { status: 403, headers });
+    const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ message: "Presente inválido." }, { status: 400, headers });
+    const target = { eventId, _id: parsed.data.id };
+    const gift = parsed.data.action === "reserve"
+      ? await GiftItemDB.findOneAndUpdate({ ...target, "reservations.accountId": { $ne: access.accountId }, $expr: hasAvailableGift },
+        { $push: { reservations: { accountId: access.accountId, guestName: access.name } } })
+      : await GiftItemDB.findOneAndUpdate({ ...target, "reservations.accountId": access.accountId }, { $pull: { reservations: { accountId: access.accountId } } });
+    if (!gift) return NextResponse.json({ message: "O presente já mudou de disponibilidade. Consulte a lista atualizada." }, { status: 409, headers });
+    return NextResponse.json({ items: await readGiftList(eventId, access.accountId), canReserve: true }, { headers });
+  } catch {
+    return NextResponse.json({ message: "Não foi possível atualizar a reserva." }, { status: 500, headers });
+  }
+}

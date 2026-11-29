@@ -47,20 +47,28 @@ function OrganizationField({ options }: { options: Option[] }) {
 
 export function PlanForm() {
   const { pending, send } = useBillingChange("planos");
+  const [kind, setKind] = useState("manual");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
     if (await send({ action: "create", name: String(data.get("name")), description: String(data.get("description")),
-      priceCents: moneyToCents(data.get("price")), periodDays: Number(data.get("days")), maxActiveEvents: Number(data.get("limit")) },
-    "Plano criado")) form.reset();
+      priceCents: moneyToCents(data.get("price")), periodDays: kind === "manual" ? Number(data.get("days")) : 30, maxActiveEvents: Number(data.get("limit")),
+      purchaseKind: kind, ...(kind !== "manual" ? { peoplePerEvent: Number(data.get("people")) } : {}) },
+    "Plano criado")) { form.reset(); setKind("manual"); }
   }
   return <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
     <Field label="Nome" htmlFor="plan-name" required className="sm:col-span-3"><Input id="plan-name" name="name" required minLength={2} maxLength={100} /></Field>
     <Field label="Descrição" htmlFor="plan-description" className="sm:col-span-3"><Textarea id="plan-description" name="description" maxLength={400} /></Field>
-    <Field label="Preço (R$)" htmlFor="plan-price" required><Input id="plan-price" name="price" type="number" step="0.01" min={0} max={100000} required /></Field>
-    <Field label="Período em dias" htmlFor="plan-days" required><Input id="plan-days" name="days" type="number" min={1} max={3660} defaultValue={30} required /></Field>
-    <Field label="Limite de eventos ativos" htmlFor="plan-limit" required><Input id="plan-limit" name="limit" type="number" min={1} max={10000} required /></Field>
+    <Field label="Modalidade" htmlFor="plan-kind" required><Select id="plan-kind" value={kind} onChange={(event) => setKind(event.target.value)}>
+      <option value="manual">Ativação manual</option><option value="monthly">Assinatura mensal</option><option value="package">Pacote avulso</option>
+    </Select></Field>
+    <Field label="Preço (R$)" htmlFor="plan-price" required><Input id="plan-price" name="price" type="number" step="0.01" min={kind === "manual" ? 0 : 0.01} max={100000} required /></Field>
+    {kind === "manual" && <Field label="Período em dias" htmlFor="plan-days" required>
+      <Input id="plan-days" name="days" type="number" min={1} max={3660} defaultValue={30} required />
+    </Field>}
+    <Field label={kind === "package" ? "Créditos de publicação" : "Limite de eventos ativos"} htmlFor="plan-limit" required><Input id="plan-limit" name="limit" type="number" min={1} max={10000} required /></Field>
+    {kind !== "manual" && <Field label="Pessoas por evento" htmlFor="plan-people" required><Input id="plan-people" name="people" type="number" min={1} max={100000} required /></Field>}
     <div className="sm:col-span-3"><Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Criar plano"}</Button></div>
   </form>;
 }

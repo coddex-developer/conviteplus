@@ -24,12 +24,13 @@ export function AdminOrganizerForm({ organizer }: { organizer?: { id: string; ac
           : { name: values.get("name"), email: values.get("email"), organizationName: values.get("organization") }),
       });
       if (response.status === 401) { router.replace("/admin/entrar"); return; }
-      const result = await response.json() as { id?: string; message?: string };
+      const result = await response.json() as { id?: string; message?: string; emailSent?: boolean };
       if (!response.ok) throw new Error(result.message ?? "Não foi possível salvar.");
       form.reset();
       if (organizer) toast.success(organizer.active ? "Acesso suspenso" : "Acesso reativado");
       else {
-        toast.success("Organizador cadastrado");
+        if (result.emailSent) toast.success("Organizador cadastrado e código enviado");
+        else toast.warning("Cadastro concluído. Falha no envio do código.", { description: "O organizador pode solicitar outro código na página de acesso." });
         if (result.id) router.push(`/admin/organizadores/${result.id}`);
       }
       router.refresh();

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { CalendarDays, MapPin } from "lucide-react";
 import { OrganizerEventActions } from "@/components/organizer/organizer-event-actions";
 import { buttonVariants } from "@/components/ui/button";
@@ -6,8 +7,11 @@ import { featureEnabled } from "@/lib/feature-flags";
 import { formatEventDate } from "@/lib/date-format";
 import { formatDateTimeInTimeZone } from "@/lib/timezone";
 import { getOrganizerPageEvent } from "@/lib/organizer-page";
+import EventLoading from "./loading";
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }> };
+
+async function OrganizerEventDetail({ params }: Props) {
   const { id } = await params;
   const event = await getOrganizerPageEvent(id);
   const base = `/organizador/eventos/${id}`;
@@ -17,7 +21,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
   return (
     <section className="space-y-6">
-      <Link href="/organizador/eventos" className="text-sm text-app-ink-muted underline underline-offset-4">Meus eventos</Link>
       <div className="rounded-app-xl border border-app-line bg-app-surface p-5 sm:p-7">
         <p className="text-sm font-medium text-app-brand-ink">{archived ? "Arquivado" : published ? "Publicado" : "Rascunho"}</p>
         <h1 className="mt-1 font-heading text-3xl font-semibold">{event.eventName}</h1>
@@ -32,10 +35,22 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         {!archived && <Link href={`${base}/editar`} className={buttonVariants({ variant: "secondary" })}>Editar informações</Link>}
         {editorEnabled && <Link href={`${base}/personalizar`} className={buttonVariants({ variant: "secondary" })}>Personalizar convite</Link>}
         <Link href={`${base}/convidados`} className={buttonVariants({ variant: "secondary" })}>Convidados</Link>
+        <Link href={`${base}/presentes`} className={buttonVariants({ variant: "secondary" })}>Presentes</Link>
         <Link href={`${base}/confirmacoes`} className={buttonVariants({ variant: "secondary" })}>Confirmações</Link>
         <Link href={`${base}/visualizar`} className={buttonVariants({ variant: "outline" })}>Prévia do convite</Link>
         {published && <Link href={`/e/${event.slug ?? id}`} className={buttonVariants({ variant: "outline" })}>Página pública</Link>}
       </nav>
     </section>
+  );
+}
+
+export default function Page({ params }: Props) {
+  return (
+    <div className="space-y-6">
+      <Link href="/organizador/eventos" className="text-sm text-app-ink-muted underline underline-offset-4">Meus eventos</Link>
+      <Suspense fallback={<EventLoading />}>
+        <OrganizerEventDetail params={params} />
+      </Suspense>
+    </div>
   );
 }
