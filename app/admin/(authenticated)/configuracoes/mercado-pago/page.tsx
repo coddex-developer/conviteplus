@@ -1,32 +1,73 @@
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import Link from "next/link";
-import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { MercadoPagoSettings } from "@/components/dashboard/mercado-pago-settings";
-import { hasValidAdminSession } from "@/lib/admin-auth";
-import { formatDateTimeInTimeZone } from "@/lib/timezone";
-import MercadoPagoSettingsDB from "@/models/MercadoPagoSettingsDB";
+import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { hasValidAdminSession } from "@/lib/admin-auth";
+import { mercadoPagoActiveMode, mercadoPagoCheckoutOrigin } from "@/lib/mercado-pago";
+import MercadoPagoSettingsDB from "@/models/MercadoPagoSettingsDB";
 
 async function Settings() {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
-  const rows = await MercadoPagoSettingsDB.find().select("mode checkedAt").lean();
-  return <div className="grid items-start gap-4 sm:grid-cols-2">
-    {(["test", "production"] as const).map((mode) => {
-      const settings = rows.find((item) => item.mode === mode);
-      return <MercadoPagoSettings key={mode} mode={mode} checkedAt={settings ? formatDateTimeInTimeZone(settings.checkedAt) : undefined} />;
-    })}
-  </div>;
+
+  const rows = await MercadoPagoSettingsDB.find()
+    .select("mode collectorId testSeller checkedAt firstSignedWebhookAt")
+    .lean();
+  const settings = Object.fromEntries(rows.map((row) => [row.mode, {
+    collectorId: row.collectorId,
+    testSeller: row.testSeller,
+    checkedAt: row.checkedAt?.toISOString(),
+    firstSignedWebhookAt: row.firstSignedWebhookAt?.toISOString(),
+  }]));
+
+  return (
+    <MercadoPagoSettings
+      activeMode={mercadoPagoActiveMode()}
+      origin={mercadoPagoCheckoutOrigin()}
+      settings={settings}
+    />
+  );
 }
 
 export default function Page() {
-  return <section className="premium-page space-y-5 p-6">
-    <Link href="/admin/configuracoes" className="text-sm underline">Configurações</Link>
-    <PageHeader eyebrow="Integrações" title="Mercado Pago" description="Configure credenciais de teste e produção." />
-    <div className="rounded-[1.25rem] border border-app-line bg-app-surface p-4 text-sm">
-      <p className="font-semibold">URL correta do webhook de teste</p>
-      <code className="mt-2 block break-all rounded-app-md bg-app-surface-muted px-3 py-2">https://conviteplus.online/api/mercado-pago/webhook/test</code>
-      <p className="mt-2 text-app-ink-muted">Use sem barra final. Para produção, use <code>/api/mercado-pago/webhook/production</code>.</p>
-    </div>
-    <Suspense fallback={<p role="status">Carregando configurações…</p>}><Settings /></Suspense>
-  </section>;
+  return (
+    <section className="premium-page space-y-6 p-4 sm:p-7">
+      <Link
+        href="/admin/configuracoes"
+        className="inline-flex items-center gap-2 rounded-app-sm text-sm font-medium text-app-ink-muted outline-none hover:text-app-brand-ink focus-visible:ring-2 focus-visible:ring-app-ring"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        Configurações
+      </Link>
+
+      <PageHeader
+        title="Mercado Pago"
+        description="Gerencie as credenciais do checkout e as notificações de pagamentos e assinaturas."
+        actions={
+          <a
+            href="https://www.mercadopago.com.br/developers/panel/app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: "outline", size: "lg" })}
+          >
+            Suas integrações
+            <ExternalLink aria-hidden="true" />
+          </a>
+        }
+      />
+
+      <Suspense fallback={
+        <div role="status" aria-label="Carregando configurações" className="space-y-5">
+          <Skeleton className="h-24 rounded-app-xl" />
+          <Skeleton className="h-14 rounded-app-xl" />
+          <Skeleton className="h-72 rounded-app-xl" />
+        </div>
+      }>
+        <Settings />
+      </Suspense>
+    </section>
+  );
 }

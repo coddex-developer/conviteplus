@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import dbConnect from "@/lib/mongodb";
 import { decryptAdminSecret } from "@/lib/admin-settings";
@@ -128,6 +128,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const type = parsed.data.type ?? parsed.data.topic;
     if (!["payment", "subscription_preapproval", "subscription_authorized_payment"].includes(type ?? "")) {
       return new NextResponse(null, { status: 204 });
+    }
+
+    if (!settings.firstSignedWebhookAt) {
+      const receivedAt = new Date();
+      after(async () => {
+        await MercadoPagoSettingsDB.updateOne({
+          _id: settings._id,
+          collectorId: settings.collectorId,
+          webhookSecretEncrypted: settings.webhookSecretEncrypted,
+          firstSignedWebhookAt: null,
+        }, {
+          $set: { firstSignedWebhookAt: receivedAt },
+        });
+      });
     }
 
     async function lookup(path: string) {

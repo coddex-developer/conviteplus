@@ -7,6 +7,7 @@ const schema = new mongoose.Schema({
   collectorId: { type: String, required: true },
   testSeller: { type: Boolean, default: false },
   checkedAt: { type: Date, required: true },
+  firstSignedWebhookAt: { type: Date, default: null },
 }, { timestamps: true });
 
 type MercadoPagoSettings = InferSchemaType<typeof schema>;

@@ -610,6 +610,132 @@ test("Mercado Pago rejects altered signatures and duplicate package approvals ne
   assert.equal(paidInterval(approved.date_approved, "monthly", 30).toISOString(), "2027-02-28T10:00:00.000Z");
 });
 
+test("Mercado Pago rotates one credential at a time and revalidates the saved token safely", async () => {
+  const token = "TEST-token-fixture-01";
+  const secret = "webhook-secret-fixture-01";
+  const signedAt = new Date("2026-05-04T12:00:00Z");
+  let settings = null;
+  let authenticated = true;
+  let verifiedToken;
+  let rejectToken = false;
+  let concurrentUpdate = false;
+  const audits = [];
+
+  const matches = (filter) => settings && Object.entries(filter).every(([key, value]) => settings[key] === value);
+  const { PUT, POST } = loadSource("app/api/admin/mercado-pago/route.ts", {
+    "@/lib/admin-auth": { getAdminSession: async () => authenticated ? { id: owner.userId } : null },
+    "@/lib/admin-settings": {
+      encryptAdminSecret: (value) => "encrypted:" + value,
+      decryptAdminSecret: (value) => value?.slice("encrypted:".length) ?? null,
+    },
+    "@/lib/audit": { recordAudit: async (entry) => audits.push(entry) },
+    "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
+    "@/lib/mercado-pago": {
+      ...loadSource("lib/mercado-pago.ts", {}),
+      mercadoPagoRequest: async (path, accessToken) => {
+        assert.equal(path, "/users/me");
+        verifiedToken = accessToken;
+        if (concurrentUpdate) settings = { ...settings, webhookSecretEncrypted: "encrypted:since-last-read" };
+        return rejectToken ? new Response(null, { status: 401 }) : Response.json({ id: 345, tags: ["test_user"] });
+      },
+    },
+    "@/models/MercadoPagoSettingsDB": {
+      findOne: ({ mode }) => ({ select: () => ({ lean: async () => settings?.mode === mode ? { ...settings } : null }) }),
+      create: async ([fields]) => [settings = { _id: ownEventId, ...fields }],
+      findOneAndUpdate: async (filter, { $set }) => matches(filter) ? (settings = { ...settings, ...$set }) : null,
+      updateOne: async (filter, { $max }) => {
+        if (!matches(filter)) return { matchedCount: 0 };
+        settings = { ...settings, ...$max };
+        return { matchedCount: 1 };
+      },
+    },
+  });
+  const request = (method, fields) => new NextRequest(origin + "/api/admin/mercado-pago", {
+    method, body: JSON.stringify({ mode: "test", ...fields }),
+  });
+
+  assert.equal((await PUT(request("PUT", { accessToken: token }))).status, 400);
+  assert.equal(verifiedToken, undefined);
+  assert.equal((await PUT(request("PUT", { mode: "production", accessToken: token, webhookSecret: secret }))).status, 422);
+  assert.equal(verifiedToken, undefined);
+  const saved = await PUT(request("PUT", { accessToken: token, webhookSecret: secret }));
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await saved.json(), { saved: true });
+  assert.equal(settings.collectorId, "345");
+  assert.equal(settings.tokenEncrypted, "encrypted:" + token);
+
+  settings.firstSignedWebhookAt = signedAt;
+  const newToken = "TEST-token-fixture-02";
+  assert.equal((await PUT(request("PUT", { accessToken: newToken }))).status, 200);
+  assert.equal(settings.webhookSecretEncrypted, "encrypted:" + secret);
+  assert.equal(settings.firstSignedWebhookAt, signedAt);
+  assert.equal((await PUT(request("PUT", { webhookSecret: secret + "-new" }))).status, 200);
+  assert.equal(verifiedToken, newToken);
+  assert.equal(settings.firstSignedWebhookAt, null);
+
+  settings.checkedAt = new Date(0);
+  assert.deepEqual(await (await POST(request("POST", {}))).json(), { verified: true });
+  assert.ok(settings.checkedAt > new Date(0));
+  rejectToken = true;
+  assert.equal((await POST(request("POST", {}))).status, 422);
+  rejectToken = false;
+  concurrentUpdate = true;
+  assert.equal((await PUT(request("PUT", { accessToken: token }))).status, 409);
+  assert.equal(settings.tokenEncrypted, "encrypted:" + newToken);
+  assert.equal(audits.length, 3);
+  authenticated = false;
+  assert.equal((await POST(request("POST", {}))).status, 401);
+});
+
+test("Mercado Pago records a signed webhook once, tied to the signing credential", async () => {
+  const secret = "fixture-webhook-secret";
+  const queued = [];
+  const recorded = [];
+  const settings = { _id: ownEventId, tokenEncrypted: "fixture-token", webhookSecretEncrypted: secret, collectorId: "345" };
+  const { POST } = loadSource("app/api/mercado-pago/webhook/[mode]/route.ts", {
+    "next/server": { NextResponse, after: (work) => queued.push(work) },
+    "@/lib/mongodb": async () => {},
+    "@/lib/admin-settings": { decryptAdminSecret: (value) => value },
+    "@/lib/mercado-pago": {
+      ...loadSource("lib/mercado-pago.ts", {}),
+      mercadoPagoRequest: async () => Response.json({ id: "123", collector_id: "999", live_mode: false }),
+    },
+    "@/lib/mercado-pago-reconciliation": { checkoutPayment: { parse: (value) => value } },
+    "@/models/MercadoPagoSettingsDB": {
+      findOne: () => ({ select: () => ({ lean: async () => ({ ...settings }) }) }),
+      updateOne: async (filter, { $set }) => {
+        if (filter.webhookSecretEncrypted !== settings.webhookSecretEncrypted || settings.firstSignedWebhookAt) return;
+        settings.firstSignedWebhookAt = $set.firstSignedWebhookAt;
+        recorded.push(filter);
+      },
+    },
+    "@/models/CheckoutOrderDB": {},
+    "@/models/CheckoutChargeDB": {},
+    "@/models/SubscriptionDB": {},
+  });
+  const { createHmac } = loadPackage("node:crypto");
+  const ts = "1760000000000";
+  const hash = createHmac("sha256", secret).update(`id:123;request-id:req-1;ts:${ts};`).digest("hex");
+  const send = (headers = {}) => POST(new NextRequest(origin + "/api/mercado-pago/webhook/test", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ type: "payment", data: { id: "123" } }),
+  }), { params: Promise.resolve({ mode: "test" }) });
+
+  assert.equal((await send()).status, 204);
+  assert.equal((await send({ "x-request-id": "req-2", "x-signature": `ts=${ts},v1=${hash}` })).status, 401);
+  assert.equal(queued.length, 0);
+
+  const headers = { "x-request-id": "req-1", "x-signature": `ts=${ts},v1=${hash}` };
+  assert.equal((await send(headers)).status, 204);
+  assert.equal(queued.length, 1);
+  await queued.shift()();
+  assert.ok(settings.firstSignedWebhookAt instanceof Date);
+  assert.deepEqual(recorded, [{ _id: ownEventId, collectorId: "345", webhookSecretEncrypted: secret, firstSignedWebhookAt: null }]);
+  assert.equal((await send(headers)).status, 204);
+  assert.equal(queued.length, 0);
+});
+
 test("billing entitlements prioritize monthly capacity and expose package credits", async () => {
   const orgId = new ObjectId(owner.organizationId);
   let subscription = {
