@@ -6,6 +6,19 @@ import { invitationDesignSchema } from "@/lib/invitation-design";
 import { featureEnabled } from "@/lib/feature-flags";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import { createOrganizerEvent, listOrganizerEvents, MissingCompanionNoticeError } from "@/lib/organizer-events";
+import { z } from "zod";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { recordAudit } from "@/lib/audit";
+import { deleteManagedCloudinaryImage } from "@/lib/cloudinary-assets";
+import EventDB from "@/models/EventDB";
+import RSVPDB from "@/models/RSVPDB";
+import ParticipationRequestDB from "@/models/ParticipationRequestDB";
+import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
+import IndividualInvitationDB from "@/models/IndividualInvitationDB";
+import InvitationRevisionDB from "@/models/InvitationRevisionDB";
+import GiftItemDB from "@/models/GiftItemDB";
+
+const BulkDelete = z.object({ ids: z.array(z.string().regex(/^[a-f0-9]{24}$/i)).min(1).max(100) }).strict();
 
 const CreateEvent = EventSchema.omit({ published: true }).extend({
   image: EventSchema.shape.image.refine(validOrganizerImage, { message: "Informe um link HTTPS de imagem." }),
@@ -53,5 +66,46 @@ export async function POST(request: NextRequest) {
     }
     console.error("Não foi possível criar o evento do organizador", error);
     return NextResponse.json({ message: "Não foi possível criar o evento." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const scope = await getOrganizerScope(request);
+    if (!scope) return organizerAuthorizationError();
+    const parsed = BulkDelete.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ message: "Selecione eventos válidos para excluir." }, { status: 400 });
+
+    const ids = [...new Set(parsed.data.ids)];
+    const events = await EventDB.find({ _id: { $in: ids }, organizationId: scope.organizationId }).select("_id image").lean();
+    if (!events.length) return NextResponse.json({ message: "Nenhum dos eventos selecionados foi encontrado." }, { status: 404 });
+
+    for (const event of events) {
+      await deleteManagedCloudinaryImage(event.image);
+    }
+
+    const deletedCount = await withDbTransaction(async (session) => {
+      const eventIds = events.map((event) => event._id);
+      await RSVPDB.deleteMany({ eventId: { $in: eventIds } }, { session });
+      await ParticipationRequestDB.deleteMany({ eventId: { $in: eventIds } }, { session });
+      await RSVPChangeNotificationDB.deleteMany({ eventId: { $in: eventIds } }, { session });
+      await IndividualInvitationDB.deleteMany({ eventId: { $in: eventIds } }, { session });
+      await InvitationRevisionDB.deleteMany({ eventId: { $in: eventIds } }, { session });
+      await GiftItemDB.deleteMany({ eventId: { $in: eventIds } }, { session });
+      const deletion = await EventDB.deleteMany({ _id: { $in: eventIds }, organizationId: scope.organizationId }, { session });
+      await Promise.all(events.map((event) => recordAudit({
+        actorId: scope.userId,
+        role: "organizer",
+        organizationId: scope.organizationId,
+        resourceId: event._id,
+        action: "event.delete",
+      }, session)));
+      return deletion.deletedCount;
+    });
+
+    return NextResponse.json({ deletedCount });
+  } catch (error) {
+    console.error("Não foi possível excluir eventos do organizador", error);
+    return NextResponse.json({ message: "Não foi possível excluir os eventos selecionados." }, { status: 502 });
   }
 }

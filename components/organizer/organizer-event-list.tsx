@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, ChevronRight } from "lucide-react";
+import { CalendarDays, Check } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatEventDate } from "@/lib/date-format";
 
@@ -10,38 +10,66 @@ type EventListItem = {
   timeOfEvent: string;
   city: string;
   state: string;
+  image?: string;
+  addressOfEvent?: string;
   published?: boolean;
   archivedAt?: Date | null;
 };
 
-export function OrganizerEventList({ events }: { events: EventListItem[] }) {
+export function OrganizerEventList({
+  events,
+  selectionMode = false,
+  selectedIds,
+  onSelect,
+}: {
+  events: EventListItem[];
+  selectionMode?: boolean;
+  selectedIds?: Set<string>;
+  onSelect?: (id: string, selected: boolean) => void;
+}) {
   if (events.length === 0) {
     return <EmptyState icon={<CalendarDays />} title="Nenhum evento nesta lista" description="Seus eventos aparecerão aqui conforme forem criados." />;
   }
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {events.map((event) => {
         const id = String(event._id);
-        return (
-          <li key={id} className="cp-interactive group rounded-[1.25rem] border border-app-line bg-app-surface shadow-app-xs">
-            <Link href={`/organizador/eventos/${id}`}
-              className="flex min-h-36 flex-col justify-between gap-5 rounded-[1.25rem] p-5 focus-visible:outline-2 focus-visible:outline-app-ring">
-              <span className="flex items-start justify-between gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-app-brand-soft text-app-brand-ink">
-                  <CalendarDays size={19} aria-hidden="true" />
-                </span>
+        const selected = selectedIds?.has(id) ?? false;
+        const content = (
+          <>
+            <div className="relative aspect-[1.7] overflow-hidden bg-app-surface-muted bg-cover bg-center"
+              style={event.image ? { backgroundImage: `linear-gradient(0deg, rgb(15 23 42 / 68%), transparent 70%), url("${event.image}")` } : undefined}
+              aria-label={event.eventName} role="img">
+              {!event.image && <span className="absolute inset-0 grid place-items-center text-app-brand"><CalendarDays className="size-8" /></span>}
+              <span className="absolute top-3 left-3 rounded-full border border-white/30 bg-black/25 px-2.5 py-1 text-xs font-medium text-white backdrop-blur">
+                {formatEventDate(event.dateOfEvent)}
+              </span>
+              <h2 className="absolute inset-x-4 bottom-3 line-clamp-2 font-heading text-lg font-semibold text-white sm:text-xl">{event.eventName}</h2>
+            </div>
+            <div className="space-y-3 p-4">
+              <p className="truncate text-sm text-app-ink-muted">{event.addressOfEvent ? `${event.addressOfEvent}, ` : ""}{event.city}, {event.state}</p>
+              <div className="flex items-center justify-between border-t border-app-line pt-3">
+                <span className="text-xs font-semibold text-app-brand-ink">{selectionMode ? "Selecionar evento" : "Abrir evento"}</span>
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${event.archivedAt ? "bg-app-surface-muted text-app-ink-muted" : event.published !== false ? "bg-app-success-soft text-app-success-ink" : "bg-app-warning-soft text-app-warning-ink"}`}>
                   {event.archivedAt ? "Arquivado" : event.published !== false ? "Publicado" : "Rascunho"}
                 </span>
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate font-heading text-lg font-semibold">{event.eventName}</span>
-                <span className="mt-1 block text-sm leading-6 text-app-ink-muted">{formatEventDate(event.dateOfEvent)} · {event.timeOfEvent}<br />{event.city}, {event.state}</span>
-              </span>
-              <span className="flex items-center justify-end text-xs font-semibold text-app-brand-ink opacity-0 transition group-hover:opacity-100">
-                Abrir evento <ChevronRight aria-hidden="true" className="ml-1 size-4" />
-              </span>
-            </Link>
+              </div>
+            </div>
+          </>
+        );
+        return (
+          <li key={id} className={`group relative overflow-hidden rounded-[1.25rem] border bg-app-surface shadow-app-xs transition duration-300 hover:-translate-y-1 hover:border-app-brand/30 hover:shadow-app-md ${selected ? "border-app-brand ring-2 ring-app-brand/25" : "border-app-line"}`}>
+            {selectionMode ? (
+              <button type="button" aria-pressed={selected} aria-label={`${selected ? "Desmarcar" : "Selecionar"} evento ${event.eventName}`}
+                onClick={() => onSelect?.(id, !selected)} className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-app-ring">
+                {selected && <span className="absolute top-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-app-brand text-app-brand-fg shadow-app-md"><Check className="size-5" /></span>}
+                {content}
+              </button>
+            ) : (
+              <Link href={`/organizador/eventos/${id}`} className="block focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-app-ring">
+                {content}
+              </Link>
+            )}
           </li>
         );
       })}

@@ -37,9 +37,35 @@ export function OrganizerHeader({ organization }: { organization: string }) {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-app-line/80 bg-app-canvas/88 backdrop-blur-xl print:hidden">
-      <div className="mx-auto max-w-6xl px-3 sm:px-6">
-        <div className="flex min-h-16 items-center justify-between gap-4">
+    <>
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-app-line bg-app-surface/95 lg:flex print:hidden">
+        <Link href="/organizador" aria-label="ConvitePlus, visão geral" className="flex h-20 items-center gap-3 border-b border-app-line px-5">
+          <span className="grid size-11 place-items-center rounded-full bg-app-brand-soft">
+            <Image src="/images/logoIcon.ico" alt="" width={30} height={30} className="size-8 rounded-xl" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[10px] font-semibold tracking-[0.14em] text-app-ink-muted uppercase">ConvitePlus</span>
+            <span className="block max-w-36 truncate font-heading text-sm font-semibold">{organization}</span>
+          </span>
+        </Link>
+        <nav aria-label="Navegação do organizador" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-5 cp-scrollbar">
+          {items.map(({ href, title, icon: Icon }) => {
+            const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
+            return <Link key={href} href={href} aria-current={active ? "page" : undefined}
+              className={`flex min-h-11 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition ${active ? "bg-app-brand text-app-brand-fg shadow-app-xs" : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink"}`}>
+              <Icon size={18} aria-hidden="true" />{title}
+            </Link>;
+          })}
+          <Button type="button" variant="ghost" className="mt-auto min-h-11 justify-start text-app-ink-muted hover:text-app-danger-ink"
+            disabled={leaving} onClick={() => void signOut()}>
+            <LogOut aria-hidden="true" />{leaving ? "Saindo…" : "Sair"}
+          </Button>
+        </nav>
+      </aside>
+
+      <header className="sticky top-0 z-40 border-b border-app-line/80 bg-app-canvas/88 backdrop-blur-xl lg:hidden print:hidden">
+        <div className="mx-auto px-3 sm:px-6">
+          <div className="flex min-h-16 items-center justify-between gap-4">
           <Link href="/organizador" aria-label="ConvitePlus, visão geral" className="flex min-w-0 items-center gap-3 rounded-full pr-1">
             <span className="grid size-10 place-items-center rounded-full bg-app-surface shadow-app-xs">
               <Image src="/images/logoIcon.ico" alt="" width={28} height={28} className="size-7 rounded-lg" />
@@ -71,7 +97,8 @@ export function OrganizerHeader({ organization }: { organization: string }) {
             <LogOut aria-hidden="true" />{leaving ? "Saindo…" : "Sair"}
           </Button>
         </nav>
-      </div>
-    </header>
+        </div>
+      </header>
+    </>
   );
 }
