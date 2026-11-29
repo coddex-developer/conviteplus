@@ -8,11 +8,19 @@ export function mercadoPagoActiveMode(): MercadoPagoMode {
   return process.env.MERCADO_PAGO_MODE === "production" ? "production" : "test";
 }
 
-export function mercadoPagoCheckoutOrigin() {
+function httpsOrigin(raw: string | undefined) {
   try {
-    const url = new URL(process.env.MERCADO_PAGO_CHECKOUT_ORIGIN ?? "");
+    const url = new URL(raw ?? "");
     return url.protocol === "https:" && url.href === url.origin + "/" ? url.origin : null;
   } catch { return null; }
+}
+
+export function mercadoPagoCheckoutOrigin() {
+  const explicit = process.env.MERCADO_PAGO_CHECKOUT_ORIGIN?.trim();
+  if (explicit) return httpsOrigin(explicit);
+
+  const vercelHost = process.env.VERCEL_ENV === "production" ? process.env.VERCEL_PROJECT_PRODUCTION_URL : undefined;
+  return httpsOrigin(process.env.PUBLIC_APP_URL) ?? httpsOrigin(vercelHost && `https://${vercelHost}`);
 }
 
 export function mercadoPagoCheckoutUrl(raw: string) {

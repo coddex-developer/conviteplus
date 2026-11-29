@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/field";
 
 export function CheckoutButton({ planId, monthly, testMode }: { planId: string; monthly: boolean; testMode: boolean }) {
@@ -30,15 +31,30 @@ export function CheckoutButton({ planId, monthly, testMode }: { planId: string; 
       setPending(false);
     }
   }
-  return <form onSubmit={open} className="space-y-3">
-    {monthly && testMode && <Field htmlFor={emailId} label="E-mail do comprador de teste" required>
+  const requiresEmail = monthly && testMode;
+  const label = monthly ? "Assinar plano" : "Comprar pacote";
+  const form = <form onSubmit={open} className="space-y-3">
+    {requiresEmail && <Field htmlFor={emailId} label="E-mail da conta usada no pagamento" required>
       <Input id={emailId} type="email" required autoComplete="email" maxLength={254} value={email} disabled={pending} onChange={(e) => { setEmail(e.target.value); setNonce(undefined); }} />
     </Field>}
-    {message && <p role="alert" className="text-sm">{message}</p>}
-    <Button type="submit" disabled={pending}>
-      {pending ? "Abrindo checkout…" : testMode
-        ? monthly ? "Testar assinatura" : "Testar compra"
-        : monthly ? "Assinar plano" : "Comprar publicação"}
+    {message && <p role="alert" className="text-sm text-app-danger-ink">{message}</p>}
+    <Button type="submit" disabled={pending} size="lg" className="w-full">
+      {pending ? "Abrindo checkout…" : requiresEmail ? "Continuar para pagamento" : label}
     </Button>
   </form>;
+
+  if (!requiresEmail) return form;
+
+  return (
+    <Dialog>
+      <DialogTrigger render={<Button size="lg" className="w-full" />}>{label}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Continuar com a assinatura</DialogTitle>
+          <DialogDescription>Informe o e-mail da conta Mercado Pago que será usada para autorizar o pagamento.</DialogDescription>
+        </DialogHeader>
+        {form}
+      </DialogContent>
+    </Dialog>
+  );
 }

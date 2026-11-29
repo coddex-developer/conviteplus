@@ -1,13 +1,15 @@
 import Link from "next/link";
+import { Check } from "lucide-react";
 import type { Types } from "mongoose";
 import { CheckoutButton } from "@/components/billing/checkout-button";
+import { PlanTypeTabs } from "@/components/billing/plan-type-tabs";
+import { Badge } from "@/components/ui/badge";
+import { getBillingCatalog } from "@/lib/billing/catalog-service";
 import { formatBrl } from "@/lib/billing-display";
-import { mercadoPagoActiveMode, mercadoPagoCheckoutOrigin } from "@/lib/mercado-pago";
-import PlanDB from "@/models/PlanDB";
+import { mercadoPagoActiveMode, mercadoPagoCheckoutUrl } from "@/lib/mercado-pago";
+import { checkoutUnavailableMessage, getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
-import MercadoPagoSettingsDB from "@/models/MercadoPagoSettingsDB";
-import EventPublicationDB from "@/models/EventPublicationDB";
 
 const paymentLabels: Record<string, string> = {
   approved: "Pagamento aprovado", pending: "Aguardando confirmação", in_process: "Em análise",
@@ -15,60 +17,123 @@ const paymentLabels: Record<string, string> = {
   charged_back: "Contestação registrada", in_mediation: "Em disputa",
 };
 
-export async function CheckoutCatalog({ organizationId, orderId }: { organizationId: Types.ObjectId; orderId?: string }) {
-  const mode = mercadoPagoActiveMode();
-  const filter = { organizationId, mode };
-  const now = new Date();
-  const [offers, orders, settings, charges, used] = await Promise.all([
-    PlanDB.find({ available: true, purchaseKind: { $in: ["package", "monthly"] }, peoplePerEvent: { $gt: 0 }, priceCents: { $gt: 0 } }).sort({ priceCents: 1 }).lean(),
-    CheckoutOrderDB.find({ ...filter, ...(orderId ? { _id: orderId } : {}) }).sort({ _id: -1 }).limit(10).lean(),
-    MercadoPagoSettingsDB.findOne({ mode }).select("testSeller").lean(),
-    CheckoutChargeDB.find({ ...filter, $or: [{ validUntil: { $gt: now } }, { createdAt: { $gt: new Date(now.getTime() - 30 * 86400000) } },
-      ...(orderId ? [{ checkoutId: orderId }] : [])] }).sort({ providerUpdatedAt: -1 }).lean(),
-    EventPublicationDB.aggregate<{ _id: Types.ObjectId; count: number }>([
-      { $match: { organizationId, kind: "package" } },
-      { $group: { _id: "$chargeId", count: { $sum: 1 } } },
-    ]),
-  ]);
-  const usage = new Map(used.map((row) => [String(row._id), row.count]));
-  const active = charges.filter((charge) => charge.status === "approved" && charge.validUntil && charge.validUntil > now);
-  const credits = active.reduce((total, charge) => total + Math.max(0, charge.packageCreditGrant - (usage.get(String(charge._id)) ?? 0)), 0);
-  const monthlyLimit = Math.max(0, ...active.map((charge) => charge.monthlyEventLimit));
-  if (!offers.length && !orders.length) return null;
-  const configured = Boolean(settings && mercadoPagoCheckoutOrigin());
-  return <section id="ofertas" className="space-y-4 rounded-[1.75rem] border border-app-line bg-app-surface p-5 scroll-mt-24">
-    <h2 className="font-heading text-xl font-semibold">Mercado Pago {mode === "test" ? "em teste" : ""}</h2>
-    <p className="text-sm text-app-ink-muted">Créditos disponíveis: {credits} · Limite mensal: {monthlyLimit} eventos ativos</p>
-    {orders.length > 0 && <ul className="grid gap-2 text-sm">
-      {orders.map((order) => {
-        const latest = charges.find((charge) => String(charge.checkoutId) === String(order._id));
-        return <li key={String(order._id)} className="flex flex-wrap justify-between gap-3 rounded-app-lg border border-app-line p-3">
-          <span>{order.planName} · {formatBrl(order.amountCents)}</span>
-          <strong>{order.providerSubscriptionState === "cancelled" ? "Assinatura cancelada" :
-            latest ? paymentLabels[latest.status] ?? "Atualização recebida" : order.checkoutState === "uncertain" ? "Checkout precisa de revisão" : "Aguardando confirmação"}</strong>
-          {order.checkoutState === "ready" && order.checkoutUrl && !latest &&
-            (!order.providerSubscriptionState || order.providerSubscriptionState === "pending") &&
-            <a href={order.checkoutUrl} className="text-sm underline underline-offset-4">Retomar checkout</a>}
-        </li>;
-      })}
-    </ul>}
-    {orderId && <Link href="/organizador/assinatura" className="text-sm underline underline-offset-4">Ver todas as ofertas e pedidos</Link>}
-    {orderId && <p className="text-sm text-app-ink-muted">O status é atualizado após a confirmação do Mercado Pago. Recarregue a página para consultar novamente.</p>}
-    {!orderId && <>
-      {!configured && <p className="text-sm text-app-ink-muted">{mode === "test" ? "A administração ainda precisa configurar o ambiente de teste." : "A administração ainda precisa configurar o Mercado Pago em produção."}</p>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {offers.map((plan) => <article className="space-y-3 rounded-app-lg border border-app-line p-4" key={String(plan._id)}>
-          <h3 className="font-semibold">{plan.name}</h3>
-          {plan.description && <p className="text-sm">{plan.description}</p>}
-          <p className="text-lg font-semibold">{formatBrl(plan.priceCents)}{plan.purchaseKind === "monthly" && " por mês"}</p>
-          <p className="text-sm text-app-ink-muted">{plan.purchaseKind === "package" ? `${plan.maxActiveEvents} créditos · créditos válidos por ${plan.creditValidityDays ?? plan.periodDays} dias · publicação por ${plan.publicationPeriodDays ?? 30} dias` :
-            `${plan.maxActiveEvents} eventos ativos`} · {plan.peoplePerEvent} pessoas por evento</p>
-          {configured && (mode !== "test" || plan.purchaseKind !== "monthly" || settings?.testSeller) &&
-            <CheckoutButton planId={String(plan._id)} monthly={plan.purchaseKind === "monthly"} testMode={mode === "test"} />}
-          {configured && plan.purchaseKind === "monthly" && !settings?.testSeller &&
-            <p className="text-sm text-app-ink-muted">Assinaturas de teste exigem uma conta vendedora de teste.</p>}
-        </article>)}
+type Offer = Awaited<ReturnType<typeof getBillingCatalog>>["monthly"][number];
+
+function PlanOptions({ offers, monthly, available, testMode }: {
+  offers: Offer[];
+  monthly: boolean;
+  available: boolean;
+  testMode: boolean;
+}) {
+  if (!offers.length) {
+    return <p className="premium-panel p-5 text-sm text-app-ink-muted">
+      {monthly ? "Ainda não há assinaturas mensais disponíveis." : "Ainda não há pacotes avulsos disponíveis."}
+    </p>;
+  }
+
+  return (
+    <div className="space-y-3">
+      {!available && <p className="rounded-app-xl border border-app-line bg-app-surface px-4 py-3 text-sm text-app-ink-muted">{checkoutUnavailableMessage}</p>}
+      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        {offers.map((plan) => {
+          const features = [
+            monthly
+              ? `Até ${plan.maxActiveEvents} ${plan.maxActiveEvents === 1 ? "evento ativo" : "eventos ativos"} ao mesmo tempo`
+              : `${plan.maxActiveEvents} ${plan.maxActiveEvents === 1 ? "crédito" : "créditos"} de publicação`,
+            `Até ${plan.peoplePerEvent} pessoas por evento`,
+            ...(!monthly ? [
+              `Use os créditos em até ${plan.creditValidityDays ?? plan.periodDays} dias`,
+              `Cada convite fica publicado por ${plan.publicationPeriodDays ?? 30} dias`,
+            ] : []),
+          ];
+
+          return (
+            <article key={String(plan._id)} className="premium-surface flex min-w-0 flex-col overflow-hidden">
+              <div className="flex-1 space-y-4 p-5 sm:p-6">
+                <div className="space-y-1">
+                  <h3 className="font-heading text-xl font-semibold break-words text-app-ink">{plan.name}</h3>
+                  {plan.description && <p className="text-sm leading-6 break-words text-app-ink-muted">{plan.description}</p>}
+                </div>
+                <p className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-heading text-3xl font-semibold text-app-ink tabular-nums">{formatBrl(plan.priceCents)}</span>
+                  <span className="text-sm text-app-ink-muted">{monthly ? "por mês" : "pagamento único"}</span>
+                </p>
+                <ul className="space-y-2 border-t border-app-line pt-4 text-sm text-app-ink-muted">
+                  {features.map((feature) => <li key={feature} className="flex items-start gap-2">
+                    <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-app-brand-ink" />
+                    {feature}
+                  </li>)}
+                </ul>
+              </div>
+              {available && (
+                <div className="border-t border-app-line bg-app-surface-muted/30 px-5 py-4 sm:px-6">
+                  <CheckoutButton planId={String(plan._id)} monthly={monthly} testMode={testMode} />
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
-    </>}
-  </section>;
+    </div>
+  );
+}
+
+export async function CheckoutCatalog() {
+  const { mode, monthly, packages } = await getBillingCatalog();
+  const { availability } = await getMercadoPagoCheckout(mode);
+  const defaultType = (monthly.length === 0 || (!availability.monthly && availability.package)) && packages.length > 0
+    ? "package" : "monthly";
+
+  return (
+    <section id="ofertas" aria-labelledby="offers-title" className="space-y-4 scroll-mt-24">
+      <h2 id="offers-title" className="font-heading text-xl font-semibold text-app-ink">Escolha como publicar</h2>
+      <PlanTypeTabs
+        defaultType={defaultType}
+        monthly={<PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} />}
+        packages={<PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} />}
+      />
+    </section>
+  );
+}
+
+export async function CheckoutOrders({ organizationId, orderId }: { organizationId: Types.ObjectId; orderId?: string }) {
+  const mode = mercadoPagoActiveMode();
+  const orders = await CheckoutOrderDB.find({ organizationId, ...(orderId ? { _id: orderId } : { mode }) })
+    .sort({ _id: -1 }).limit(orderId ? 1 : 10).lean();
+  if (!orders.length && !orderId) return null;
+
+  const charges = orders.length ? await CheckoutChargeDB.find({
+    organizationId, checkoutId: { $in: orders.map((order) => order._id) },
+  }).sort({ providerUpdatedAt: -1 }).lean() : [];
+
+  return (
+    <section aria-labelledby="orders-title" className="premium-surface space-y-3 p-5">
+      <h2 id="orders-title" className="font-heading text-lg font-semibold">{orderId ? "Acompanhe seu pedido" : "Pedidos recentes"}</h2>
+      {orders.length ? (
+        <ul className="divide-y divide-app-line text-sm">
+          {orders.map((order) => {
+            const latest = charges.find((charge) => String(charge.checkoutId) === String(order._id));
+            const status = order.providerSubscriptionState === "cancelled" ? "Assinatura cancelada" :
+              latest ? paymentLabels[latest.status] ?? "Atualização recebida" :
+                order.checkoutState === "uncertain" ? "Pedido em revisão" : "Aguardando confirmação";
+            const resumeUrl = order.checkoutState === "ready" && order.checkoutUrl && !latest &&
+              (!order.providerSubscriptionState || order.providerSubscriptionState === "pending")
+              ? mercadoPagoCheckoutUrl(order.checkoutUrl) : null;
+            return <li key={String(order._id)} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <span>{order.planName} · {formatBrl(order.amountCents)}</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <Badge tone={latest?.status === "approved" ? "success" : "neutral"}>{status}</Badge>
+                {resumeUrl && <a href={resumeUrl} className="font-medium text-app-brand-ink underline underline-offset-4">Retomar pagamento</a>}
+              </div>
+            </li>;
+          })}
+        </ul>
+      ) : <p className="text-sm text-app-ink-muted">Pedido não encontrado.</p>}
+      {orderId && (
+        <Link href="/organizador/assinatura#ofertas" className="text-sm font-medium text-app-brand-ink underline underline-offset-4">
+          Voltar para as ofertas
+        </Link>
+      )}
+    </section>
+  );
 }

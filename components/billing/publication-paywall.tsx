@@ -43,6 +43,7 @@ type Entitlements = {
 
 type PaywallResponse = {
   mode: "test" | "production";
+  checkoutAvailability: Record<Offer["purchaseKind"], boolean>;
   entitlements: Entitlements;
   event?: {
     id: string;
@@ -86,6 +87,7 @@ export function PublicationPaywall({
         if (!active) return;
         setData(result);
         const recommended = result.offers.find((offer) =>
+          result.checkoutAvailability[offer.purchaseKind] &&
           result.entitlements.requiredPeopleCapacity <= offer.peoplePerEvent,
         );
         setSelectedPlan(recommended?.id ?? null);
@@ -235,18 +237,21 @@ export function PublicationPaywall({
 
               {!entitlements.publicationAllowed && (
                 <div className="grid gap-3 md:grid-cols-2">
+                  {data.offers.length === 0 && <p className="col-span-full text-sm text-app-ink-muted">Ainda não há ofertas de publicação disponíveis.</p>}
                   {data.offers.map((offer) => {
                     const compatible = offer.peoplePerEvent >= entitlements.requiredPeopleCapacity;
+                    const available = data.checkoutAvailability[offer.purchaseKind];
+                    const selectable = available && compatible;
                     const selectedOffer = selectedPlan === offer.id;
                     return (
                       <button
                         type="button"
                         key={offer.id}
-                        disabled={!compatible}
+                        disabled={!selectable}
                         onClick={() => setSelectedPlan(offer.id)}
-                        className={`relative rounded-[1.25rem] border p-5 text-left transition ${selectedOffer ? "border-app-brand bg-app-brand-soft/70 shadow-app-sm" : "border-app-line bg-app-surface"} ${compatible ? "cursor-pointer" : "cursor-not-allowed opacity-55"}`}
+                        className={`relative rounded-[1.25rem] border p-5 text-left transition ${selectedOffer ? "border-app-brand bg-app-brand-soft/70 shadow-app-sm" : "border-app-line bg-app-surface"} ${selectable ? "cursor-pointer" : "cursor-not-allowed opacity-55"}`}
                       >
-                        {selectedOffer && compatible && <span className="absolute right-4 top-4 grid size-7 place-items-center rounded-full bg-app-brand text-app-brand-fg"><Check className="size-4" /></span>}
+                        {selectedOffer && selectable && <span className="absolute right-4 top-4 grid size-7 place-items-center rounded-full bg-app-brand text-app-brand-fg"><Check className="size-4" /></span>}
                         <p className="text-xs font-semibold tracking-[0.12em] text-app-brand-ink uppercase">
                           {offer.purchaseKind === "monthly" ? "Assinatura mensal" : "Compra avulsa"}
                         </p>
@@ -258,17 +263,18 @@ export function PublicationPaywall({
                           <li>Até {offer.peoplePerEvent} pessoas por evento</li>
                           {offer.purchaseKind === "package" && <li>Créditos por {offer.creditValidityDays} dias · publicação por {offer.publicationPeriodDays} dias</li>}
                         </ul>
-                        {!compatible && <p className="mt-3 text-xs font-semibold text-app-danger-ink">Não comporta a quantidade atual de pessoas.</p>}
+                        {!available && <p className="mt-3 text-xs font-semibold text-app-ink-muted">Contratação indisponível.</p>}
+                        {available && !compatible && <p className="mt-3 text-xs font-semibold text-app-danger-ink">Não comporta a quantidade atual de pessoas.</p>}
                       </button>
                     );
                   })}
                 </div>
               )}
 
-              {!entitlements.publicationAllowed && selected && (
+              {!entitlements.publicationAllowed && selected && data.checkoutAvailability[selected.purchaseKind] && (
                 <div className="space-y-4 rounded-[1.25rem] border border-app-line bg-app-surface-muted/50 p-4">
                   {data.mode === "test" && selected.purchaseKind === "monthly" && (
-                    <Field htmlFor={emailId} label="E-mail do comprador de teste" required>
+                    <Field htmlFor={emailId} label="E-mail da conta usada no pagamento" required>
                       <Input id={emailId} type="email" required maxLength={254} value={payerEmail} onChange={(event) => setPayerEmail(event.target.value)} />
                     </Field>
                   )}

@@ -124,7 +124,13 @@ function PlanForm({ plan, pending, onSave, onCancel }: {
       <Field label="Descrição" htmlFor={`${id}-description`} className="sm:col-span-2">
         <Textarea id={`${id}-description`} name="description" defaultValue={plan?.description} maxLength={400} />
       </Field>
-      <Field label="Modalidade" htmlFor={`${id}-kind`} required>
+      <Field
+        label="Modalidade"
+        htmlFor={`${id}-kind`}
+        hint={kind === "monthly" ? "Cobrança recorrente e limite de eventos ativos." :
+          kind === "package" ? "Compra única de créditos de publicação." : "Ativação pela administração."}
+        required
+      >
         <Select id={`${id}-kind`} value={kind} onChange={(event) => setKind(event.target.value as EditablePlan["purchaseKind"])}>
           <option value="manual">Ativação manual</option>
           <option value="monthly">Assinatura mensal</option>

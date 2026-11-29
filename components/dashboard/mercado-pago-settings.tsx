@@ -58,7 +58,7 @@ export function MercadoPagoSettings({ activeMode, origin, settings }: {
             <dd className="mt-1 break-all font-semibold text-app-ink">{origin ?? "Origem HTTPS pendente"}</dd>
             {!origin && (
               <dd className="mt-1 text-xs leading-5 text-app-ink-muted">
-                Defina o domínio HTTPS em <code className="break-all">MERCADO_PAGO_CHECKOUT_ORIGIN</code> na implantação para habilitar o checkout.
+                Configure uma origem HTTPS válida em <code className="break-all">MERCADO_PAGO_CHECKOUT_ORIGIN</code> ou, na ausência dessa variável, em <code>PUBLIC_APP_URL</code>.
               </dd>
             )}
           </div>
@@ -220,7 +220,7 @@ function Credentials({ mode, status }: { mode: MercadoPagoMode; status?: Credent
 
         {mode === "test" && !status?.testSeller && (
           <p className="text-sm leading-5 text-app-ink-muted">
-            Para testar assinaturas, use o Access Token de uma conta vendedora de teste.
+            Para testar assinaturas, use o Access Token da seção Produção de uma aplicação criada na conta vendedora de teste.
           </p>
         )}
 

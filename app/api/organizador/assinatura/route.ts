@@ -103,7 +103,7 @@ export async function PATCH(request: NextRequest) {
       const settings = await MercadoPagoSettingsDB.findOne({ mode }).select("+tokenEncrypted").lean();
       const token = decryptAdminSecret(settings?.tokenEncrypted);
       if (!settings || !token) {
-        return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "A integração do Mercado Pago não está configurada." }, { status: 503 });
+        return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "O cancelamento está indisponível no momento." }, { status: 503 });
       }
       const response = await mercadoPagoRequest(
         `/preapproval/${encodeURIComponent(subscription.providerSubscriptionId)}`,

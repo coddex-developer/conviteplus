@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
-import { decryptAdminSecret } from "@/lib/admin-settings";
-import { mercadoPagoActiveMode, mercadoPagoCheckoutOrigin, mercadoPagoCheckoutUrl, mercadoPagoRequest } from "@/lib/mercado-pago";
+import { mercadoPagoActiveMode, mercadoPagoCheckoutUrl, mercadoPagoRequest } from "@/lib/mercado-pago";
+import { checkoutUnavailableMessage, getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
-import MercadoPagoSettingsDB from "@/models/MercadoPagoSettingsDB";
 import PlanDB from "@/models/PlanDB";
 import UserDB from "@/models/UserDB";
 import EventDB from "@/models/EventDB";
@@ -31,51 +30,20 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento inválido." }, { status: 400 });
     }
     const mode = mercadoPagoActiveMode();
-    const [buyer, entitlements, offers] = await Promise.all([
+    const [buyer, entitlements, offers, checkout] = await Promise.all([
       UserDB.findById(scope.userId).select("login active role").lean(),
       eventId
         ? getBillingEntitlements(scope.organizationId, new mongoose.Types.ObjectId(eventId))
         : getBillingEntitlements(scope.organizationId),
       PlanDB.find({ available: true, purchaseKind: { $in: ["monthly", "package"] }, peoplePerEvent: { $gt: 0 }, priceCents: { $gt: 0 } })
         .sort({ purchaseKind: 1, priceCents: 1 }).lean(),
+      getMercadoPagoCheckout(mode),
     ]);
     if (!buyer || !buyer.active || buyer.role !== "organizer") return organizerAuthorizationError();
-    if (eventId) {
-      const event = await EventDB.findOne({ _id: eventId, organizationId: scope.organizationId, archivedAt: null })
-        .select("_id eventName image dateOfEvent timeOfEvent addressOfEvent city state published")
-        .lean();
-      if (!event) return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento não encontrado." }, { status: 404 });
-      return NextResponse.json({
-        mode,
-        entitlements,
-        event: {
-          id: String(event._id),
-          eventName: event.eventName,
-          image: event.image,
-          dateOfEvent: event.dateOfEvent,
-          timeOfEvent: event.timeOfEvent,
-          addressOfEvent: event.addressOfEvent,
-          city: event.city,
-          state: event.state,
-          published: event.published !== false,
-        },
-        offers: offers.map((offer) => ({
-          id: String(offer._id),
-          name: offer.name,
-          description: offer.description,
-          purchaseKind: offer.purchaseKind,
-          priceCents: offer.priceCents,
-          periodDays: offer.periodDays,
-          creditValidityDays: offer.creditValidityDays ?? offer.periodDays,
-          publicationPeriodDays: offer.publicationPeriodDays ?? 30,
-          maxActiveEvents: offer.maxActiveEvents,
-          peoplePerEvent: offer.peoplePerEvent,
-        })),
-      }, { headers: { "Cache-Control": "private, no-store" } });
-    }
-    return NextResponse.json({
+    const catalog = {
       mode,
       entitlements,
+      checkoutAvailability: checkout.availability,
       offers: offers.map((offer) => ({
         id: String(offer._id),
         name: offer.name,
@@ -88,7 +56,28 @@ export async function GET(request: NextRequest) {
         maxActiveEvents: offer.maxActiveEvents,
         peoplePerEvent: offer.peoplePerEvent,
       })),
-    }, { headers: { "Cache-Control": "private, no-store" } });
+    };
+    if (eventId) {
+      const event = await EventDB.findOne({ _id: eventId, organizationId: scope.organizationId, archivedAt: null })
+        .select("_id eventName image dateOfEvent timeOfEvent addressOfEvent city state published")
+        .lean();
+      if (!event) return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento não encontrado." }, { status: 404 });
+      return NextResponse.json({
+        ...catalog,
+        event: {
+          id: String(event._id),
+          eventName: event.eventName,
+          image: event.image,
+          dateOfEvent: event.dateOfEvent,
+          timeOfEvent: event.timeOfEvent,
+          addressOfEvent: event.addressOfEvent,
+          city: event.city,
+          state: event.state,
+          published: event.published !== false,
+        },
+      }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+    return NextResponse.json(catalog, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Não foi possível consultar a elegibilidade financeira.", error);
     return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Não foi possível consultar as ofertas." }, { status: 500 });
@@ -102,11 +91,9 @@ export async function POST(request: NextRequest) {
     if (!scope) return organizerAuthorizationError();
     const parsed = bodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ message: "Oferta inválida." }, { status: 400 });
-    const origin = mercadoPagoCheckoutOrigin();
     const mode = mercadoPagoActiveMode();
-    const settings = await MercadoPagoSettingsDB.findOne({ mode }).select("+tokenEncrypted").lean();
-    const token = decryptAdminSecret(settings?.tokenEncrypted);
-    if (!settings || !token || !origin) return NextResponse.json({ message: "O checkout de teste ainda não está configurado." }, { status: 503 });
+    const { connection, availability } = await getMercadoPagoCheckout(mode);
+    if (!connection) return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: checkoutUnavailableMessage }, { status: 503 });
 
     const { planId, nonce, payerEmail, eventId, purchaseContext, intendedAction, autoPublishRequested } = parsed.data;
     const plan = await PlanDB.findOne({ _id: planId, available: true }).lean();
@@ -115,8 +102,11 @@ export async function POST(request: NextRequest) {
     }
     const buyer = await UserDB.findById(scope.userId).select("login active role").lean();
     if (!buyer || !buyer.active || buyer.role !== "organizer") return organizerAuthorizationError();
-    if (mode === "test" && plan.purchaseKind === "monthly" && (!settings.testSeller || !payerEmail)) {
-      return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Use contas de vendedor e comprador de teste para homologar a assinatura." }, { status: 400 });
+    if (!availability[plan.purchaseKind]) {
+      return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: checkoutUnavailableMessage }, { status: 503 });
+    }
+    if (mode === "test" && plan.purchaseKind === "monthly" && !payerEmail) {
+      return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Informe o e-mail da conta usada no pagamento." }, { status: 400 });
     }
 
     let peoplePerEvent = 0;
@@ -183,11 +173,11 @@ export async function POST(request: NextRequest) {
       autoPublishRequested: autoPublishRequested === true,
       checkoutExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
       paymentState: "checkout_created",
-      collectorId: settings.collectorId, checkoutState: "opening",
+      collectorId: connection.collectorId, checkoutState: "opening",
       ...(plan.purchaseKind === "monthly" ? { monthlySlot: true } : {}),
     });
     openedOrder = String(order._id);
-    const backUrl = origin + "/organizador/checkout/" + openedOrder;
+    const backUrl = connection.origin + "/organizador/checkout/" + openedOrder;
     const endpoint = plan.purchaseKind === "monthly" ? "/preapproval" : "/checkout/preferences";
     const payload = plan.purchaseKind === "monthly" ? {
       reason: plan.name, payer_email: mode === "test" ? payerEmail : buyer.login, external_reference: openedOrder, back_url: backUrl, status: "pending",
@@ -196,14 +186,12 @@ export async function POST(request: NextRequest) {
       external_reference: openedOrder,
       items: [{ id: planId, title: plan.name, quantity: 1, unit_price: plan.priceCents / 100, currency_id: "BRL" }],
       back_urls: { success: backUrl, pending: backUrl, failure: backUrl },
-      notification_url: origin + `/api/mercado-pago/webhook/${mode}?source_news=webhooks`,
+      notification_url: connection.origin + `/api/mercado-pago/webhook/${mode}?source_news=webhooks`,
     };
-    const response = await mercadoPagoRequest(endpoint, token, { method: "POST", body: JSON.stringify(payload) }, nonce);
+    const response = await mercadoPagoRequest(endpoint, connection.token, { method: "POST", body: JSON.stringify(payload) }, nonce);
     const result = methodResult.safeParse(await response.json().catch(() => null));
     if (!response.ok || !result.success) throw new Error("Checkout indisponível.");
-    const rawUrl = mode === "test"
-      ? (plan.purchaseKind === "package" ? result.data.sandbox_init_point : result.data.init_point)
-      : result.data.init_point;
+    const rawUrl = connection.sandbox ? result.data.sandbox_init_point : result.data.init_point;
     const url = mercadoPagoCheckoutUrl(rawUrl ?? "");
     if (!url) throw new Error("Checkout Mercado Pago indisponível.");
     await CheckoutOrderDB.updateOne({ _id: order._id, checkoutState: "opening" },
@@ -213,7 +201,7 @@ export async function POST(request: NextRequest) {
     if (openedOrder) await CheckoutOrderDB.updateOne({ _id: openedOrder, checkoutState: "opening" },
       { $set: { checkoutState: "uncertain", paymentState: "reconciliation_required" } }).catch(() => {});
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
-      return NextResponse.json({ message: "Já existe um checkout aberto ou uma assinatura de teste para a organização." }, { status: 409 });
+      return NextResponse.json({ message: "Já existe um checkout aberto ou uma assinatura em andamento para a organização." }, { status: 409 });
     }
     return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Não foi possível abrir o checkout do Mercado Pago." }, { status: 502 });
   }

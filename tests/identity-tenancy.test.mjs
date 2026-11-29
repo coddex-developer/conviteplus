@@ -736,6 +736,117 @@ test("Mercado Pago records a signed webhook once, tied to the signing credential
   assert.equal(queued.length, 0);
 });
 
+test("checkout resolves a trusted public origin and distinguishes sandbox from test-seller credentials", async () => {
+  const { mercadoPagoCheckoutOrigin } = loadSource("lib/mercado-pago.ts", {});
+  const keys = ["MERCADO_PAGO_CHECKOUT_ORIGIN", "PUBLIC_APP_URL", "VERCEL_ENV", "VERCEL_PROJECT_PRODUCTION_URL"];
+  const original = new Map(keys.map((key) => [key, process.env[key]]));
+  let stored;
+  const { getMercadoPagoCheckout } = loadSource("lib/mercado-pago-checkout.ts", {
+    "@/lib/mercado-pago": { mercadoPagoCheckoutOrigin },
+    "@/lib/admin-settings": { decryptAdminSecret: (value) => value ?? null },
+    "@/models/MercadoPagoSettingsDB": {
+      findOne: ({ mode }) => ({ select: () => ({ lean: async () => mode === "test" ? stored : null }) }),
+    },
+  });
+
+  try {
+    for (const key of keys) delete process.env[key];
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = "checkout.example.com";
+    process.env.VERCEL_ENV = "preview";
+    assert.equal(mercadoPagoCheckoutOrigin(), null);
+    process.env.VERCEL_ENV = "production";
+    assert.equal(mercadoPagoCheckoutOrigin(), "https://checkout.example.com");
+    process.env.PUBLIC_APP_URL = "https://principal.example.com/";
+    assert.equal(mercadoPagoCheckoutOrigin(), "https://principal.example.com");
+    process.env.MERCADO_PAGO_CHECKOUT_ORIGIN = "https://especifico.example.com/path";
+    assert.equal(mercadoPagoCheckoutOrigin(), null);
+    process.env.MERCADO_PAGO_CHECKOUT_ORIGIN = "https://especifico.example.com";
+    assert.equal(mercadoPagoCheckoutOrigin(), "https://especifico.example.com");
+    delete process.env.MERCADO_PAGO_CHECKOUT_ORIGIN;
+
+    stored = { collectorId: "345", testSeller: false, tokenEncrypted: "TEST-fixture" };
+    let checkout = await getMercadoPagoCheckout("test");
+    assert.deepEqual(checkout.availability, { monthly: false, package: true });
+    assert.equal(checkout.connection.sandbox, true);
+
+    stored = { collectorId: "345", testSeller: true, tokenEncrypted: "APP_USR-fixture" };
+    checkout = await getMercadoPagoCheckout("test");
+    assert.deepEqual(checkout.availability, { monthly: true, package: true });
+    assert.equal(checkout.connection.origin, "https://principal.example.com");
+    assert.equal(checkout.connection.sandbox, false);
+    assert.deepEqual((await getMercadoPagoCheckout("production")).availability, { monthly: false, package: false });
+  } finally {
+    for (const [key, value] of original) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test("monthly and package orders use the checkout origin resolved for the saved test seller", async () => {
+  const plan = { _id: ownEventId, name: "Plano", priceCents: 2990, maxActiveEvents: 3, peoplePerEvent: 100, periodDays: 30 };
+  let kind = "monthly";
+  let sandbox = false;
+  let provider;
+  const { POST } = loadSource("app/api/organizador/checkout/route.ts", {
+    "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
+    "@/lib/mercado-pago": {
+      ...loadSource("lib/mercado-pago.ts", {}),
+      mercadoPagoActiveMode: () => "test",
+      mercadoPagoRequest: async (path, token, options) => {
+        provider = { path, token, payload: JSON.parse(options.body) };
+        return Response.json({
+          id: "provider-id",
+          init_point: "https://www.mercadopago.com.br/checkout",
+          sandbox_init_point: "https://sandbox.mercadopago.com.br/checkout",
+        });
+      },
+    },
+    "@/lib/mercado-pago-checkout": {
+      checkoutUnavailableMessage: "A contratação online está indisponível no momento.",
+      getMercadoPagoCheckout: async () => ({
+        connection: { origin, token: "fixture", collectorId: "345", sandbox },
+        availability: { monthly: !sandbox, package: true },
+      }),
+    },
+    "@/models/CheckoutOrderDB": {
+      init: async () => {},
+      findOne: () => ({ lean: async () => null }),
+      create: async (data) => ({ _id: ownEventId, ...data }),
+      updateOne: async () => {},
+    },
+    "@/models/PlanDB": { findOne: () => ({ lean: async () => ({ ...plan, purchaseKind: kind }) }) },
+    "@/models/UserDB": { findById: () => ({ select: () => ({ lean: async () => ({ role: "organizer", active: true }) }) }) },
+    "@/models/EventDB": {},
+    "@/lib/billing": {},
+  });
+  const request = (payerEmail) => POST(new NextRequest(origin + "/api/organizador/checkout", {
+    method: "POST",
+    body: JSON.stringify({ planId: ownEventId, nonce: "5c4273f0-9ed3-42aa-90c4-9c33aad1359f", payerEmail }),
+  }));
+
+  assert.equal((await request()).status, 400);
+  const monthly = await request("comprador@example.com");
+  assert.equal(monthly.status, 201);
+  assert.equal(provider.path, "/preapproval");
+  assert.equal(provider.payload.back_url, origin + "/organizador/checkout/" + ownEventId);
+  assert.equal(provider.payload.payer_email, "comprador@example.com");
+
+  sandbox = true;
+  assert.equal((await request("comprador@example.com")).status, 503);
+  kind = "package";
+  const sandboxPackage = await request();
+  assert.equal(sandboxPackage.status, 201);
+  assert.equal((await sandboxPackage.json()).url, "https://sandbox.mercadopago.com.br/checkout");
+  assert.equal(provider.path, "/checkout/preferences");
+  assert.equal(provider.payload.notification_url, origin + "/api/mercado-pago/webhook/test?source_news=webhooks");
+
+  sandbox = false;
+  const testSellerPackage = await request();
+  assert.equal(testSellerPackage.status, 201);
+  assert.equal((await testSellerPackage.json()).url, "https://www.mercadopago.com.br/checkout");
+});
+
 test("admin plan edits validate the offer and preserve its current availability", async () => {
   const id = new ObjectId(ownEventId);
   const session = {};
