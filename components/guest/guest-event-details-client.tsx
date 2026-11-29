@@ -92,7 +92,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
       | GuestEventDetails
       | { message?: string };
     if (response.status === 401) {
-      router.replace("/guest/login");
+      router.replace("/convidado/entrar");
       return;
     }
     if (!response.ok || !("event" in result)) {
@@ -228,7 +228,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
           </p>
           <Link
             className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-            href="/guest/dashboard"
+            href="/convidado"
           >
             <ArrowLeft className="size-4" />
             Voltar para meus eventos
@@ -261,7 +261,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
       <div className="mx-auto w-full max-w-6xl px-4 pb-14 pt-6 sm:px-6 sm:pt-9">
         <Link
           className="mb-5 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-card hover:text-primary"
-          href="/guest/dashboard#my-events"
+          href="/convidado#my-events"
         >
           <ArrowLeft className="size-4" />
           Meus eventos

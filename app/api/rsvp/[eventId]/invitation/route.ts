@@ -1,0 +1,42 @@
+import dbConnect from "@/lib/mongodb";
+import { resolveInvitation } from "@/lib/individual-invitations";
+import { invitationDesignForClient } from "@/lib/invitation-design";
+import EventDB from "@/models/EventDB";
+import { NextRequest, NextResponse } from "next/server";
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ eventId: string }> },
+) {
+  const { eventId } = await params;
+  const headers = { "Cache-Control": "private, no-store" };
+  try {
+    if (!(await resolveInvitation(eventId, request.headers.get("X-Invitation-Token")))) {
+      return NextResponse.json({ message: "Link de convite inválido" }, { status: 404, headers });
+    }
+    await dbConnect();
+    const event = await EventDB.findOne({ _id: eventId, archivedAt: null })
+      .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline invitationPublished invitationDraft invitationVersion allowRsvpChanges")
+      .lean();
+    if (!event) {
+      return NextResponse.json({ message: "Evento não encontrado" }, { status: 404, headers });
+    }
+
+    const { invitationPublished, invitationDraft, invitationVersion, ...publicEvent } = event;
+    return NextResponse.json({
+      ...publicEvent,
+      invitationDesign: invitationDesignForClient(invitationPublished ?? (invitationVersion === 0 ? invitationDraft : null)),
+      _id: String(event._id),
+      locationUrl: event.locationUrl ?? "",
+      companionNotice: event.companionNotice ?? "",
+      allowOpenList: event.allowOpenList !== false,
+      allowCompanions: event.allowCompanions === true,
+      maxCompanionsPerGuest: event.maxCompanionsPerGuest ?? null,
+      rsvpDeadline: event.rsvpDeadline ?? null,
+      deadlinePassed: Boolean(event.rsvpDeadline && event.rsvpDeadline.getTime() <= Date.now()),
+    }, { headers });
+  } catch (error) {
+    console.error("Erro ao carregar convite:", error);
+    return NextResponse.json({ message: "Não foi possível carregar o convite" }, { status: 500, headers });
+  }
+}

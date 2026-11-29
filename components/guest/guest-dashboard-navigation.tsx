@@ -1,14 +1,17 @@
+
 "use client";
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
+  Bell,
   CalendarDays,
   ChevronRight,
   LogOut,
   MapPin,
   Menu,
+  Settings2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,22 +20,30 @@ import Image from "next/image";
 
 export function GuestDashboardNavigation() {
   const router = useRouter();
+  const pathname = usePathname();
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function logout() {
     setLoggingOut(true);
+
     try {
       const response = await fetch("/api/guest/auth/session", {
         method: "DELETE",
       });
+
       if (!response.ok) {
-        const result = (await response.json()) as { message?: string };
+        const result = (await response.json()) as {
+          message?: string;
+        };
+
         throw new Error(
-          result.message ?? "Não foi possível encerrar a sessão.",
+          result.message ?? "Não foi possível encerrar a sessão."
         );
       }
-      router.replace("/guest/login");
+
+      router.replace("/convidado/entrar");
     } catch (error) {
       toast.error("Não foi possível sair", {
         description:
@@ -53,7 +64,7 @@ export function GuestDashboardNavigation() {
         <Link
           aria-label="ConvitePlus, área do convidado"
           className="flex min-w-0 items-center gap-3"
-          href="/guest/dashboard"
+          href="/convidado"
           onClick={closeMenu}
         >
           <Image
@@ -61,52 +72,57 @@ export function GuestDashboardNavigation() {
             width={720}
             height={720}
             className="w-20 rounded bg-transparent"
-            src={"/images/logo.png"}
+            src="/images/logo.png"
           />
         </Link>
+
         <div className="flex shrink-0 items-center gap-2">
-          <GuestNotificationBell />
+          {pathname !== "/convidado/notificacoes" && <GuestNotificationBell />}
+
           <button
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
-            className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            className="inline-flex size-11 items-center justify-center rounded-full border border-app-line bg-app-surface text-app-ink-muted shadow-app-xs transition hover:bg-app-surface-muted hover:text-app-ink"
             onClick={() => setMenuOpen((open) => !open)}
             type="button"
           >
-            {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+            {menuOpen ? (
+              <X className="size-5" />
+            ) : (
+              <Menu className="size-5" />
+            )}
           </button>
         </div>
       </div>
+
       {menuOpen && (
         <nav
           aria-label="Menu do convidado"
-          className="border-t border-border/70 bg-background px-4 py-3 shadow-lg shadow-primary/[0.03]"
+          className="cp-popover-enter border-t border-app-line bg-app-surface px-4 py-3 shadow-app-md"
         >
           <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-5">
-            <button
+            <Link
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              onClick={() => {
-                closeMenu();
-                document
-                  .getElementById("my-events")
-                  ?.scrollIntoView({ behavior: "smooth" });
-              }}
-              type="button"
+              href="/convidado/convites"
+              onClick={closeMenu}
             >
               <CalendarDays className="size-[18px]" />
               Meus eventos
-            </button>
-            <button
+            </Link>
+
+            <Link
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              onClick={() => {
-                closeMenu();
-                setSettingsOpen(true);
-              }}
-              type="button"
+              href="/convidado/conta" onClick={closeMenu}
             >
               <Settings2 className="size-[18px]" />
-              Configurações
-            </button>
+              Minha conta
+            </Link>
+            <Link className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted"
+              href="/convidado/notificacoes" onClick={closeMenu}>
+              <Bell className="size-[18px]" />
+              Notificações
+            </Link>
+
             <Link
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
               href="/"
@@ -116,6 +132,7 @@ export function GuestDashboardNavigation() {
               Ver eventos públicos
               <ChevronRight className="ml-auto size-4" />
             </Link>
+
             <button
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
               disabled={loggingOut}

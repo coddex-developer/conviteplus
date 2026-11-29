@@ -1,21 +1,24 @@
-import {
-  createGuestSessionToken,
-  getGuestSessionIdentity,
-  setGuestSessionCookie,
-} from "@/lib/guest-auth";
+import { validOAuthTestProof } from "@/lib/oauth-test";
+import OAuthRevisionDB from "@/models/OAuthRevisionDB";
+import { getGuestSessionIdentity } from "@/lib/guest-auth";
+import { safeGuestReturnTo } from "@/lib/guest-login";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
 import dbConnect from "@/lib/mongodb";
-import { backfillGuestAccountRecords } from "@/lib/guest-account";
 import { sendGuestWelcomeEmail } from "@/lib/guest-email";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { issueSession } from "@/lib/session";
+import { authenticateGoogleOrganizer } from "@/lib/organizer-google";
 import * as z from "zod";
 
 const STATE_COOKIE = "conviteplus_google_oauth_state";
 const MODE_COOKIE = "conviteplus_google_oauth_mode";
 const NEXT_COOKIE = "conviteplus_google_oauth_next";
 const VERIFIER_COOKIE = "conviteplus_google_oauth_verifier";
+const LINK_SESSION_COOKIE = "conviteplus_google_oauth_link_session";
+const REVISION_COOKIE = "conviteplus_google_oauth_revision";
+const TEST_PROOF_COOKIE = "conviteplus_google_oauth_test_proof";
 
 type GoogleTokenInfo = {
   aud?: string;
@@ -24,6 +27,7 @@ type GoogleTokenInfo = {
   email?: string;
   email_verified?: string | boolean;
   name?: string;
+  hd?: string;
   picture?: string;
 };
 
@@ -50,19 +54,6 @@ function stateMatches(expected: string | undefined, actual: string | null) {
   );
 }
 
-function safeNextPath(value: string | undefined) {
-  if (!value || value.length > 2048) return "/guest/dashboard";
-  try {
-    const target = new URL(value, "https://conviteplus.invalid");
-    if (target.origin !== "https://conviteplus.invalid") {
-      return "/guest/dashboard";
-    }
-    return `${target.pathname}${target.search}${target.hash}`;
-  } catch {
-    return "/guest/dashboard";
-  }
-}
-
 function redirectTo(request: NextRequest, path: string, clearCookies = false) {
   const response = NextResponse.redirect(new URL(path, request.url));
   if (clearCookies) {
@@ -71,6 +62,9 @@ function redirectTo(request: NextRequest, path: string, clearCookies = false) {
       MODE_COOKIE,
       NEXT_COOKIE,
       VERIFIER_COOKIE,
+      LINK_SESSION_COOKIE,
+      REVISION_COOKIE,
+      TEST_PROOF_COOKIE,
     ]) {
       response.cookies.set(name, "", {
         httpOnly: true,
@@ -87,15 +81,18 @@ function redirectTo(request: NextRequest, path: string, clearCookies = false) {
 function fail(request: NextRequest, code: string, mode: string) {
   return redirectTo(
     request,
-    mode === "link"
-      ? `/guest/dashboard?googleError=${encodeURIComponent(code)}`
-      : `/guest/login?googleError=${encodeURIComponent(code)}`,
+    mode === "test" ? "/admin/configuracoes/oauth?teste=falha"
+      : mode === "organizer" ? `/entrar?googleError=${encodeURIComponent(code)}`
+      : mode === "link"
+      ? `/convidado?googleError=${encodeURIComponent(code)}`
+      : `/convidado/entrar?googleError=${encodeURIComponent(code)}`,
     true,
   );
 }
 
 export async function GET(request: NextRequest) {
-  const mode = request.cookies.get(MODE_COOKIE)?.value === "link" ? "link" : "login";
+  const savedMode = request.cookies.get(MODE_COOKIE)?.value;
+  const mode = savedMode === "test" || savedMode === "link" || savedMode === "organizer" ? savedMode : "login";
   const stateCookie = request.cookies.get(STATE_COOKIE)?.value;
   const verifier = request.cookies.get(VERIFIER_COOKIE)?.value;
   const state = request.nextUrl.searchParams.get("state");
@@ -114,9 +111,14 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const settings = await getGoogleOAuthSettings();
+    const revision = request.cookies.get(REVISION_COOKIE)?.value;
+    if (mode === "test" && (!revision || !state || !validOAuthTestProof(revision, state, request.cookies.get(TEST_PROOF_COOKIE)?.value))) {
+      return fail(request, "state", mode);
+    }
+    const settings = await getGoogleOAuthSettings(false, revision, mode === "test");
     if (!settings.enabled) return fail(request, "unavailable", mode);
-    const publicUrl = settings.publicAppUrl;
+    const localOrganizer = mode === "organizer" && ["localhost", "127.0.0.1"].includes(request.nextUrl.hostname);
+    const publicUrl = localOrganizer ? request.nextUrl.origin : settings.publicAppUrl;
     if (!publicUrl) throw new Error("PUBLIC_APP_URL não está configurada");
     const publicOrigin = new URL(publicUrl);
     if (
@@ -176,6 +178,19 @@ export async function GET(request: NextRequest) {
     }
 
     await dbConnect();
+    if (mode === "test") {
+      const result = await OAuthRevisionDB.updateOne({ _id: settings.revision, revokedAt: null }, { $set: { testedAt: new Date() } });
+      return redirectTo(request, result.matchedCount ? "/admin/configuracoes/oauth?teste=ok" : "/admin/configuracoes/oauth?teste=falha", true);
+    }
+    if (mode === "organizer") {
+      const scope = await authenticateGoogleOrganizer({
+        sub: identity.sub, email: email.data, name: typeof identity.name === "string" ? identity.name : undefined, hd: identity.hd,
+      });
+      if (!scope) return fail(request, "organizer_account", mode);
+      const response = redirectTo(request, "/organizador", true);
+      await issueSession(response, "organizer", scope.userId, scope.organizationId);
+      return response;
+    }
     const existingGoogleAccount = await GuestAccountDB.findOne({
       googleSub: identity.sub,
     }).select("+googleSub");
@@ -183,13 +198,11 @@ export async function GET(request: NextRequest) {
     let accountCreated = false;
 
     if (mode === "link") {
-      const sessionIdentity = getGuestSessionIdentity(request);
-      if (!sessionIdentity) return fail(request, "session", mode);
-      account = sessionIdentity.accountId
-        ? await GuestAccountDB.findById(sessionIdentity.accountId).select("+googleSub")
-        : sessionIdentity.phone
-          ? await GuestAccountDB.findOne({ phone: sessionIdentity.phone }).select("+googleSub")
-          : null;
+      const sessionIdentity = await getGuestSessionIdentity(request);
+      if (!sessionIdentity || sessionIdentity.sessionId !== request.cookies.get(LINK_SESSION_COOKIE)?.value) {
+        return fail(request, "session", mode);
+      }
+      account = await GuestAccountDB.findById(sessionIdentity.accountId).select("+googleSub");
       if (!account) return fail(request, "account", mode);
       if (
         existingGoogleAccount &&
@@ -208,13 +221,13 @@ export async function GET(request: NextRequest) {
       account.googleSub = identity.sub;
       account.email = email.data;
       account.emailVerified = true;
+      account.pendingEmail = undefined;
       if (!account.migratedAt) account.migratedAt = new Date();
       if ((!account.name || account.name === "Convidado") && identity.name) {
         account.name = identity.name.trim().slice(0, 100);
       }
       if (profilePicture) account.googlePicture = profilePicture;
       await account.save();
-      await backfillGuestAccountRecords(String(account._id), account.phone);
     } else if (!account) {
       const emailAccount = await GuestAccountDB.findOne({
         email: email.data,
@@ -258,7 +271,6 @@ export async function GET(request: NextRequest) {
       }
       await account.save();
     }
-    await backfillGuestAccountRecords(String(account._id), account.phone);
     if (accountCreated && account.email) {
       await sendGuestWelcomeEmail({
         email: account.email,
@@ -267,13 +279,10 @@ export async function GET(request: NextRequest) {
     }
     const destination =
       mode === "link"
-        ? "/guest/dashboard?google=linked"
-        : safeNextPath(request.cookies.get(NEXT_COOKIE)?.value);
+        ? "/convidado?google=linked"
+        : safeGuestReturnTo(request.cookies.get(NEXT_COOKIE)?.value);
     const response = redirectTo(request, destination, true);
-    setGuestSessionCookie(
-      response,
-      createGuestSessionToken(String(account._id), account.phone),
-    );
+    if (mode !== "link") await issueSession(response, "guest", String(account._id));
     return response;
   } catch (error) {
     console.error("Erro no callback de autenticação Google:", error);

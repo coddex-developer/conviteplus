@@ -1,34 +1,20 @@
 import {
-  accountNeedsMigration,
   getGuestSessionIdentity,
   guestAuthorizationError,
 } from "@/lib/guest-auth";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
-import { guestLookupFilter } from "@/lib/guest-account";
-import dbConnect from "@/lib/mongodb";
+import { getGuestAccount, guestAccountForClient } from "@/lib/guest-account";
 import EventDB from "@/models/EventDB";
-import GuestAccountDB from "@/models/GuestAccountDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPDB from "@/models/RSVPDB";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
 
   try {
-    await dbConnect();
-    const account = identity.accountId
-      ? await GuestAccountDB.findById(identity.accountId).select(
-          "name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub",
-        )
-      : await GuestAccountDB.findOne({ phone: identity.phone }).select(
-          "name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub",
-        );
+    const account = await getGuestAccount(identity.accountId);
 
     if (!account) {
       return NextResponse.json(
@@ -37,21 +23,10 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const migrationRequired = accountNeedsMigration(account);
     const googleSettings = await getGoogleOAuthSettings();
+    const accountForClient = guestAccountForClient(account);
 
-    const accountForClient = {
-      name: account.name,
-      phone: account.phone ?? null,
-      email: account.email ?? null,
-      emailVerified: account.emailVerified === true,
-      emailNotificationsEnabled: account.emailNotificationsEnabled !== false,
-      googlePicture: account.googlePicture ?? null,
-      googleLinked: Boolean(account.googleSub),
-      migrationRequired,
-    };
-
-    if (migrationRequired) {
+    if (accountForClient.migrationRequired) {
       return NextResponse.json({
         account: accountForClient,
         googleOAuthEnabled: googleSettings.enabled,
@@ -60,15 +35,13 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const lookup = guestLookupFilter(identity);
+    const lookup = { accountId: identity.accountId };
     const [responses, requests] = await Promise.all([
-      lookup ? RSVPDB.find(lookup).sort({ createdAt: -1 }).lean() : [],
-      lookup
-        ? ParticipationRequestDB.find(lookup)
-            .sort({ updatedAt: -1 })
-            .limit(50)
-            .lean()
-        : [],
+      RSVPDB.find(lookup).sort({ createdAt: -1 }).lean(),
+      ParticipationRequestDB.find(lookup)
+        .sort({ updatedAt: -1 })
+        .limit(50)
+        .lean(),
     ]);
 
     const eventIds = [
@@ -79,7 +52,7 @@ export async function GET(request: NextRequest) {
     ];
     const events = await EventDB.find({ _id: { $in: eventIds } })
       .select(
-        "eventName image dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline",
+        "eventName image dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice published allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline",
       )
       .lean();
     const eventById = new Map(events.map((event) => [String(event._id), event]));
@@ -110,7 +83,7 @@ export async function GET(request: NextRequest) {
             eventId: String(application.eventId),
             status: application.status,
             updatedAt: application.updatedAt,
-            event,
+            event: { eventName: event.eventName, published: event.published !== false },
           },
         ];
       }),

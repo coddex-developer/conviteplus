@@ -1,29 +1,41 @@
-import ParticipationRequestDB from "@/models/ParticipationRequestDB";
-import RSVPDB from "@/models/RSVPDB";
-import type { Types } from "mongoose";
+import type { GuestAccount } from "@/components/guest/guest-account-settings-dialog";
+import { accountNeedsMigration, getGuestSessionFromCookies } from "@/lib/guest-auth";
+import dbConnect from "@/lib/mongodb";
+import GuestAccountDB from "@/models/GuestAccountDB";
 
-export async function backfillGuestAccountRecords(
-  accountId: Types.ObjectId | string,
-  phone: string | null | undefined,
-) {
-  if (!phone) return;
-  await RSVPDB.updateMany(
-    { phone, accountId: null },
-    { $set: { accountId } },
-  );
-  await ParticipationRequestDB.updateMany(
-    { phone, accountId: null },
-    { $set: { accountId } },
-  );
+export function guestAccountForClient(account: {
+  name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  pendingEmail?: string | null;
+  emailVerified?: boolean;
+  emailNotificationsEnabled?: boolean;
+  googlePicture?: string | null;
+  googleSub?: string | null;
+}): GuestAccount {
+  return {
+    name: account.name ?? "",
+    phone: account.phone ?? null,
+    email: account.pendingEmail ?? account.email ?? null,
+    emailVerified: !account.pendingEmail && account.emailVerified === true,
+    emailNotificationsEnabled: account.emailNotificationsEnabled !== false,
+    googlePicture: account.googlePicture ?? null,
+    googleLinked: Boolean(account.googleSub),
+    migrationRequired: accountNeedsMigration(account),
+  };
 }
 
-export function guestLookupFilter(identity: {
-  accountId: string | null;
-  phone: string | null;
-}) {
-  const conditions: Record<string, unknown>[] = [];
-  if (identity.accountId) conditions.push({ accountId: identity.accountId });
-  if (identity.phone) conditions.push({ phone: identity.phone });
-  if (conditions.length === 0) return null;
-  return { $or: conditions };
+export async function getGuestAccount(accountId: string) {
+  await dbConnect();
+  return GuestAccountDB.findById(accountId).select(
+    "name phone email pendingEmail emailVerified emailNotificationsEnabled googlePicture +googleSub",
+  ).lean();
+}
+
+export async function hasActiveGuestAccount() {
+  const session = await getGuestSessionFromCookies();
+  if (!session) return false;
+
+  await dbConnect();
+  return Boolean(await GuestAccountDB.exists({ _id: session.accountId }));
 }

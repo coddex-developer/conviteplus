@@ -5,7 +5,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  ArrowUpRight,
+  BookOpen,
+  CalendarDays,
+  CreditCard,
+  LifeBuoy,
+  ClipboardList,
+  UsersRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -25,19 +30,63 @@ export function AdminDashboardShell({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const onDashboard =
-    pathname === "/dashboard" || pathname.startsWith("/dashboard/events");
-  const onSettings = pathname.startsWith("/dashboard/settings");
+  const onDashboard = pathname === "/admin";
+  const onSettings = pathname.startsWith("/admin/configuracoes");
+  const routeTitle =
+    pathname === "/admin" ? "Visão geral" :
+    pathname.startsWith("/admin/eventos") ? "Eventos" :
+    pathname.startsWith("/admin/organizadores") ? "Organizadores" :
+    pathname.startsWith("/admin/planos") || pathname.startsWith("/admin/assinaturas") || pathname.startsWith("/admin/pagamentos") ? "Cobrança" :
+    pathname.startsWith("/admin/documentacao") ? "Central de Ajuda" :
+    pathname.startsWith("/admin/suporte") ? "Suporte" :
+    pathname.startsWith("/admin/logs") ? "Auditoria" :
+    onSettings ? "Configurações" : "Painel";
 
   const navItems = [
     {
-      href: "/dashboard",
+      href: "/admin",
       label: "Visão geral",
       icon: LayoutDashboard,
       active: onDashboard,
     },
     {
-      href: "/dashboard/settings",
+      href: "/admin/eventos",
+      label: "Eventos",
+      icon: CalendarDays,
+      active: pathname.startsWith("/admin/eventos"),
+    },
+    {
+      href: "/admin/organizadores",
+      label: "Organizadores",
+      icon: UsersRound,
+      active: pathname.startsWith("/admin/organizadores"),
+    },
+    {
+      href: "/admin/planos",
+      label: "Cobrança",
+      icon: CreditCard,
+      active: ["/admin/planos", "/admin/assinaturas", "/admin/pagamentos"].includes(pathname),
+    },
+    {
+      href: "/admin/documentacao",
+      label: "Central de Ajuda",
+      icon: BookOpen,
+      active: pathname.startsWith("/admin/documentacao"),
+    },
+    {
+      href: "/admin/suporte",
+      label: "Suporte",
+      icon: LifeBuoy,
+      active: pathname.startsWith("/admin/suporte"),
+    },
+    {
+      href: "/admin/logs",
+      label: "Auditoria",
+      icon: ClipboardList,
+      active: pathname.startsWith("/admin/logs"),
+    },
+    {
+      href: "/admin/configuracoes",
       label: "Configurações",
       icon: Settings2,
       active: onSettings,
@@ -49,7 +98,7 @@ export function AdminDashboardShell({
     try {
       const response = await fetch("/api/auth", { method: "DELETE" });
       if (!response.ok) throw new Error("Não foi possível encerrar a sessão.");
-      router.replace("/login");
+      router.replace("/admin/entrar");
     } catch (error) {
       toast.error("Erro ao sair", {
         description:
@@ -61,7 +110,7 @@ export function AdminDashboardShell({
 
   const desktopNavClass = (active: boolean) =>
     cn(
-      "group flex min-h-10 items-center gap-2.5 rounded-app-md px-3 text-sm font-medium transition-colors",
+      "group flex min-h-11 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition-[background-color,color,transform] duration-150",
       active
         ? "bg-app-brand text-app-brand-fg shadow-app-xs"
         : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink"
@@ -69,12 +118,12 @@ export function AdminDashboardShell({
 
   return (
     <div className="app-scope min-h-screen bg-app-canvas text-app-ink lg:flex">
-      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-app-line bg-app-surface lg:flex print:hidden">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-app-line bg-app-surface/95 lg:flex print:hidden">
         <div className="flex h-16 shrink-0 items-center border-b border-app-line px-5">
           <Link
             aria-label="ConvitePlus, início do painel administrativo"
-            className="flex justify-between w-full min-w-0 items-center gap-2.5"
-            href="/dashboard"
+            className="flex w-full min-w-0 items-center justify-between gap-2.5"
+            href="/admin"
           >
             <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
             <span className="min-w-0">
@@ -121,7 +170,7 @@ export function AdminDashboardShell({
               <Link
                 aria-label="ConvitePlus, início do painel administrativo"
                 className="flex items-center gap-2.5 lg:hidden"
-                href="/dashboard"
+                href="/admin"
                 onClick={() => setMenuOpen(false)}
               >
                 <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
@@ -131,7 +180,7 @@ export function AdminDashboardShell({
                   Painel administrativo
                 </p>
                 <p className="truncate font-heading text-sm font-semibold">
-                  {onSettings ? "Configurações" : "Visão geral"}
+                  {routeTitle}
                 </p>
               </div>
             </div>

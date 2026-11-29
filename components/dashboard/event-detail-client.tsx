@@ -36,7 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EventDetails } from "@/lib/event-management-types";
-import { formatDateTime, formatEventDate } from "@/lib/date-format";
+import { formatDateTime } from "@/lib/date-format";
 
 type Props = { eventId: string };
 
@@ -60,7 +60,7 @@ export function EventDetailClient({ eventId }: Props) {
       cache: "no-store",
     });
     if (response.status === 401) {
-      router.replace("/login");
+      router.replace("/admin/entrar");
       return;
     }
     const data = (await response.json()) as
@@ -189,7 +189,7 @@ export function EventDetailClient({ eventId }: Props) {
         throw new Error(data.message ?? "Não foi possível excluir o evento.");
       }
       toast.success("Evento excluído");
-      router.replace("/dashboard");
+      router.replace("/admin");
     } catch (error) {
       toast.error("Erro ao excluir evento", {
         description:
@@ -218,7 +218,7 @@ export function EventDetailClient({ eventId }: Props) {
           <p className="mt-2 text-sm text-muted-foreground">
             Não foi possível encontrar este evento.
           </p>
-          <Link className="mt-5 inline-flex text-sm font-semibold text-primary" href="/dashboard">
+          <Link className="mt-5 inline-flex text-sm font-semibold text-primary" href="/admin">
             Voltar ao dashboard
           </Link>
         </section>
@@ -237,7 +237,7 @@ export function EventDetailClient({ eventId }: Props) {
         >
           <Link
             className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-muted-foreground transition hover:bg-card hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            href="/dashboard"
+            href="/admin"
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
             <span>Todos os eventos</span>
@@ -326,7 +326,7 @@ export function EventDetailClient({ eventId }: Props) {
               className="min-h-12 gap-2 rounded-xl bg-card px-3 text-foreground hover:bg-muted"
               onClick={() =>
                 window.open(
-                  `/dashboard/events/${eventId}/print`,
+                  `/admin/eventos/${eventId}/imprimir`,
                   "_blank",
                   "noopener,noreferrer",
                 )

@@ -1,5 +1,4 @@
 import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
-import { guestLookupFilter } from "@/lib/guest-account";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import EventDB from "@/models/EventDB";
@@ -15,15 +14,9 @@ const RequestSchema = z.object({
 });
 
 export async function POST(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
-  const accountId = identity.accountId ?? null;
-  const phone = identity.phone ?? null;
-  const lookup = guestLookupFilter(identity);
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
+  const { accountId } = identity;
 
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -44,19 +37,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   try {
     await dbConnect();
     const [event, existingResponse, account] = await Promise.all([
-      EventDB.findById(id).select("eventName dateOfEvent timeOfEvent city state allowOpenList rsvpDeadline"),
-      RSVPDB.findOne({ eventId: id, ...lookup }).select("_id"),
-      accountId
-        ? GuestAccountDB.findByIdAndUpdate(
-            accountId,
-            { $set: { name: result.data.name } },
-            { new: true },
-          ).select("_id email")
-        : GuestAccountDB.findOneAndUpdate(
-            { phone },
-            { $set: { name: result.data.name } },
-            { new: true },
-          ).select("_id email"),
+      EventDB.findOne({ _id: id, published: { $ne: false }, archivedAt: null }).select("allowOpenList rsvpDeadline"),
+      RSVPDB.exists({ eventId: id, accountId }),
+      GuestAccountDB.findById(accountId).select("phone emailVerified").lean(),
     ]);
     if (!event) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
@@ -80,10 +63,11 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ message: "Conta de convidado não encontrada" }, { status: 404 });
     }
 
-    const priorRequest = await ParticipationRequestDB.findOne({
-      eventId: id,
-      ...lookup,
-    });
+    if (account.emailVerified !== true) {
+      return NextResponse.json({ message: "Verifique seu e-mail para solicitar participação" }, { status: 403 });
+    }
+
+    const priorRequest = await ParticipationRequestDB.findOne({ eventId: id, accountId });
     if (priorRequest?.status === "pending") {
       return NextResponse.json(
         { message: "Seu pedido já está aguardando aprovação do organizador" },
@@ -98,8 +82,8 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
 
     const application = priorRequest
-      ? await ParticipationRequestDB.findByIdAndUpdate(
-          priorRequest._id,
+      ? await ParticipationRequestDB.findOneAndUpdate(
+          { _id: priorRequest._id, accountId, status: "rejected" },
           {
             guestName: result.data.name,
             status: "pending",
@@ -109,12 +93,12 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       : await ParticipationRequestDB.create({
           eventId: id,
           accountId,
-          phone,
+          phone: account.phone ?? null,
           guestName: result.data.name,
           status: "pending",
         });
     if (!application) {
-      throw new Error("Não foi possível registrar seu pedido");
+      return NextResponse.json({ message: "Seu pedido já foi atualizado. Recarregue a página." }, { status: 409 });
     }
 
     return NextResponse.json(
@@ -146,13 +130,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 }
 
 export async function DELETE(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
-  const lookup = guestLookupFilter(identity);
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
+  const { accountId } = identity;
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
     return NextResponse.json({ message: "Evento inválido" }, { status: 400 });
@@ -162,13 +142,13 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
     await dbConnect();
     const result = await ParticipationRequestDB.deleteOne({
       eventId: id,
-      ...lookup,
+      accountId,
       status: "pending",
     });
     if (result.deletedCount === 0) {
       const participationRequest = await ParticipationRequestDB.findOne({
         eventId: id,
-        ...lookup,
+        accountId,
       }).select("status");
       if (!participationRequest) {
         return NextResponse.json(

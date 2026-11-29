@@ -1,5 +1,7 @@
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { EventPlanLimitError, requireGuestCapacity } from "@/lib/billing";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -13,7 +15,7 @@ const DecisionSchema = z.object({
 });
 
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -45,7 +47,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     }
 
     if (result.data.decision === "approved") {
-      const event = await EventDB.findById(application.eventId).select(
+      const event = await EventDB.findOne({ _id: application.eventId, archivedAt: null }).select(
         "allowCompanions rsvpDeadline",
       );
       if (!event) {
@@ -58,19 +60,22 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         );
       }
 
-      const existing = await RSVPDB.findOne({
-        eventId: application.eventId,
-        phone: application.phone,
-      });
-      if (!existing) {
-        await RSVPDB.create({
-          eventId: application.eventId,
-          phone: application.phone,
-          name: application.guestName,
-          status: "pending",
-          companionCount: 0,
-        });
+      if (!application.accountId && !application.phone) {
+        return NextResponse.json(
+          { message: "O pedido não tem um convidado vinculado." },
+          { status: 409 },
+        );
       }
+      const guest = { eventId: application.eventId, ...(application.accountId
+        ? { accountId: application.accountId } : { accountId: null, phone: application.phone }) };
+      await withDbTransaction(async (session) => {
+        if (!(await RSVPDB.exists(guest).session(session))) await requireGuestCapacity(application.eventId, session, 1);
+        await RSVPDB.updateOne(guest, { $setOnInsert: {
+          name: application.guestName,
+          ...(application.accountId ? { phone: application.phone } : {}),
+          status: "pending", companionCount: 0,
+        } }, { session, upsert: true, runValidators: true });
+      });
     }
 
     application.status = result.data.decision;
@@ -84,6 +89,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       status: application.status,
     });
   } catch (error) {
+    if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
     console.error("Erro ao decidir pedido de participação:", error);
     return NextResponse.json(
       { message: "Não foi possível atualizar o pedido" },

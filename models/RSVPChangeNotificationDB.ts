@@ -9,7 +9,7 @@ const RSVPChangeNotificationSchema = new mongoose.Schema(
       index: true,
     },
     guestName: { type: String, required: true },
-    phone: { type: String, required: true },
+    phone: { type: String, default: "" },
     changes: [
       {
         _id: false,

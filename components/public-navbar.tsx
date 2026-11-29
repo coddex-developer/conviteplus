@@ -100,7 +100,7 @@ export function PublicNavbar({
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 flex border-b border-app-line/80 bg-app-canvas/85 backdrop-blur-xl items-center justify-between",
+        "sticky top-0 z-40 flex h-16 items-center justify-between border-b border-app-line/80 bg-app-canvas/88 px-4 backdrop-blur-xl sm:px-6",
         className
       )}
     >
@@ -113,19 +113,21 @@ export function PublicNavbar({
       </Link>
 
       {tagline && (
-        <span className="hidden rounded-full border border-border/80 bg-background/80 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-sm md:inline-flex">
+        <span className="hidden rounded-full border border-app-line bg-app-surface px-3 py-1.5 text-xs font-medium text-app-ink-muted shadow-app-xs md:inline-flex">
           {tagline}
         </span>
       )}
 
-      <div className="relative shrink-0">
+      <div className="ml-auto flex shrink-0 items-center gap-2 px-2 sm:gap-4">
+        <Link href="/ajuda" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink">Ajuda</Link>
+        <div className="relative shrink-0">
         {sessionState === "signed-in" ? (
           <>
             <button
               aria-expanded={menuOpen}
               aria-haspopup="menu"
               aria-label="Menu da conta"
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-primary/15 bg-primary/5 px-3 text-sm font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-app-line bg-app-surface px-3 text-sm font-semibold text-app-brand-ink shadow-app-xs transition hover:bg-app-brand-soft"
               onClick={() => setMenuOpen((open) => !open)}
               type="button"
             >
@@ -153,12 +155,12 @@ export function PublicNavbar({
             {menuOpen && (
               <nav
                 aria-label="Menu da conta"
-                className="absolute top-full right-0 mt-2 grid w-56 gap-1 rounded-2xl border border-border/70 bg-popover p-2 text-popover-foreground shadow-xl shadow-primary/10"
+                className="cp-popover-enter absolute top-full right-0 mt-2 grid w-56 gap-1 rounded-[1.25rem] border border-app-line bg-app-surface p-2 text-app-ink shadow-app-lg"
                 role="menu"
               >
                 <Link
                   className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition hover:bg-muted"
-                  href="/guest/dashboard"
+                  href="/convidado"
                   onClick={() => setMenuOpen(false)}
                   role="menuitem"
                 >
@@ -180,13 +182,14 @@ export function PublicNavbar({
           </>
         ) : (
           <Link
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/80 bg-background/80 px-3 text-sm font-semibold text-muted-foreground shadow-sm transition hover:border-primary/20 hover:bg-primary/5 hover:text-primary"
-            href="/guest/login"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-app-line bg-app-surface px-3 text-sm font-semibold text-app-ink-muted shadow-app-xs transition hover:bg-app-brand-soft hover:text-app-brand-ink"
+            href="/convidado/entrar"
           >
             <LogIn className="size-[18px]" />
             Entrar
           </Link>
         )}
+        </div>
       </div>
     </header>
   );

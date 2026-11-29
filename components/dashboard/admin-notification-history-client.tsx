@@ -64,7 +64,7 @@ export function AdminNotificationHistoryClient() {
         }
       | { message?: string };
     if (response.status === 401) {
-      router.replace("/login");
+      router.replace("/admin/entrar");
       return;
     }
     if (!response.ok || !("notifications" in data)) {
@@ -97,7 +97,7 @@ export function AdminNotificationHistoryClient() {
       <div className="mx-auto w-full max-w-5xl px-4 pt-8 pb-14 sm:px-6 sm:pt-10">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
-          href="/dashboard"
+          href="/admin"
         >
           <ArrowLeft className="size-4" />
           Painel administrativo
@@ -119,7 +119,7 @@ export function AdminNotificationHistoryClient() {
             </p>
             <Link
               className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
-              href="/dashboard/notifications/email"
+              href="/admin/notificacoes/emails"
             >
               <Mail className="size-4" />
               Ver e-mails automáticos enviados
@@ -145,7 +145,7 @@ export function AdminNotificationHistoryClient() {
               {notifications.map((notification) => (
                 <Link
                   className="flex flex-col gap-3 p-4 transition hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-primary sm:flex-row sm:items-center sm:justify-between sm:p-5"
-                  href={`/dashboard/notifications/${notification.type}/${notification._id}`}
+                  href={`/admin/notificacoes/historico/${notification.type}/${notification._id}`}
                   key={`${notification.type}-${notification._id}`}
                 >
                   <div className="flex min-w-0 items-start gap-3">
@@ -244,7 +244,7 @@ export function AdminNotificationDetailClient({
           | { notification: HistoryNotification }
           | { message?: string };
         if (response.status === 401) {
-          router.replace("/login");
+          router.replace("/admin/entrar");
           return null;
         }
         if (!response.ok || !("notification" in data)) {
@@ -276,7 +276,7 @@ export function AdminNotificationDetailClient({
       <div className="mx-auto w-full max-w-3xl px-4 pt-8 pb-14 sm:px-6 sm:pt-10">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
-          href="/dashboard/notifications"
+          href="/admin/notificacoes"
         >
           <ArrowLeft className="size-4" />
           Histórico de notificações

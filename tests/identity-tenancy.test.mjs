@@ -1,0 +1,548 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+import ts from "typescript";
+import nextServer from "next/server.js";
+import { ObjectId } from "mongodb";
+import { matchesLegacyIndex, processPlan } from "../scripts/migrate-identities.mjs";
+
+const { NextRequest, NextResponse } = nextServer;
+const loadPackage = createRequire(import.meta.url);
+
+function loadSource(filename, dependencies) {
+  const source = readFileSync(new URL(`../${filename}`, import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  });
+  const mod = { exports: {} };
+  const resolve = (name) => Object.hasOwn(dependencies, name) ? dependencies[name] : loadPackage(name);
+  Function("require", "module", "exports", outputText)(resolve, mod, mod.exports);
+  return mod.exports;
+}
+
+const owner = { userId: "507f1f77bcf86cd799439010", organizationId: "507f1f77bcf86cd799439011" };
+const otherOrganization = "507f1f77bcf86cd799439012";
+const ownEventId = "507f1f77bcf86cd799439013";
+const otherEventId = "507f1f77bcf86cd799439014";
+const legacyEventId = "507f1f77bcf86cd799439015";
+const origin = "https://conviteplus.test";
+
+test("signed invitations preserve the model selected at creation and keep edited drafts private", async () => {
+  const model = { template: "garden", subtitle: "Celebrar", message: "", blocks: ["schedule"] };
+  const privateDraft = { ...model, template: "celebration" };
+  let stored = { _id: ownEventId, invitationDraft: model, invitationVersion: 0 };
+  const { GET } = loadSource("app/api/rsvp/[eventId]/invitation/route.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }) },
+    "@/lib/invitation-design": loadSource("lib/invitation-design.ts", {}),
+    "@/models/EventDB": { findOne: () => ({ select: () => ({ lean: async () => stored }) }) },
+  });
+  const load = async () => (await GET(new NextRequest(origin), { params: Promise.resolve({ eventId: ownEventId }) })).json();
+  const created = await load();
+  assert.deepEqual(created.invitationDesign, model);
+  assert.equal(created.invitationDraft, undefined);
+  stored = { ...stored, invitationDraft: privateDraft, invitationPublished: model, invitationVersion: 1 };
+  assert.deepEqual((await load()).invitationDesign, model);
+  stored = { ...stored, invitationPublished: undefined };
+  assert.equal((await load()).invitationDesign, null);
+});
+
+test("Google organizer login rejects suspended accounts and third-party email claims", async () => {
+  let user = { active: false, login: "owner@gmail.com" };
+  const { authenticateGoogleOrganizer } = loadSource("lib/organizer-google.ts", {
+    "@/lib/audit": { recordAudit: () => assert.fail("Rejected logins must not write audit entries") },
+    "@/lib/db-transaction": { withDbTransaction: (work) => work({}) },
+    "@/models/OrganizationDB": {},
+    "@/models/OrganizationMemberDB": {},
+    "@/models/UserDB": {
+      init: async () => {},
+      findOne: (filter) => ({ select: () => ({ session: async () => filter.googleSub ? null : user }) }),
+    },
+  });
+  assert.equal(await authenticateGoogleOrganizer({ sub: "first", email: "owner@gmail.com" }), null);
+  user = { active: true, login: "owner@example.com" };
+  assert.equal(await authenticateGoogleOrganizer({ sub: "first", email: "owner@example.com" }), null);
+});
+
+test("organizer code requests report failed delivery and keep unknown addresses generic", async () => {
+  let registered = true;
+  let sendCount = 0;
+  const { POST } = loadSource("app/api/organizador/auth/codigo/route.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/models/UserDB": { exists: async () => registered },
+    "@/lib/guest-otp": { requestOtp: async (email, purpose) => {
+      sendCount++;
+      assert.equal(email, "organizer@example.test");
+      assert.equal(purpose, "organizer_login");
+      return { ok: false, status: 502, message: "SMTP indisponível" };
+    } },
+  });
+  const request = () => new NextRequest(origin + "/codigo", { method: "POST", body: JSON.stringify({ email: "organizer@example.test" }) });
+  assert.equal((await POST(request())).status, 502);
+  registered = false;
+  assert.equal((await POST(request())).status, 200);
+  assert.equal(sendCount, 1);
+});
+
+test("migration recognizes both historical event phone indexes and rejects custom indexes", () => {
+  const eventPhone = { legacy: "eventId_1_phone_1", key: { eventId: 1, phone: 1 } };
+  const ordinary = { unique: true, key: eventPhone.key };
+  assert.equal(matchesLegacyIndex(ordinary, eventPhone), true);
+  assert.equal(matchesLegacyIndex({ ...ordinary, sparse: true }, eventPhone), true);
+  assert.equal(matchesLegacyIndex({ ...ordinary, unique: false }, eventPhone), false);
+  assert.equal(matchesLegacyIndex({ ...ordinary, partialFilterExpression: { active: true } }, eventPhone), false);
+  assert.equal(matchesLegacyIndex({ unique: true, key: { email: 1 } }, { legacy: "email_1", key: { email: 1 } }), false);
+});
+
+test("RSVP change notifications accept an email-verified guest without a phone", async () => {
+  const { default: Notification } = loadSource("models/RSVPChangeNotificationDB.ts", {});
+  const change = { field: "status", from: "pending", to: "confirmed" };
+  const notification = new Notification({ eventId: ownEventId, guestName: "Convidado", phone: "", changes: [change] });
+  await notification.validate();
+  assert.equal(notification.phone, "");
+  assert.equal(notification.changes[0].to, "confirmed");
+});
+
+test("sessions use independent cookies, check expiration and end on the server", async () => {
+  let stored;
+  const db = {
+    async create(data) { stored = data; },
+    findOne(filter) {
+      return {
+        select() { return this; },
+        async lean() {
+          if (stored?.tokenHash === filter.tokenHash && stored.role === filter.role && stored.expiresAt > filter.expiresAt.$gt) {
+            return { subjectId: stored.subjectId };
+          }
+          return null;
+        },
+      };
+    },
+    async deleteOne(filter) {
+      assert.equal(stored.tokenHash, filter.tokenHash);
+      assert.equal(stored.role, filter.role);
+      stored = null;
+    },
+  };
+  const { issueSession, readSession, endSession } = loadSource("lib/session.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/models/SessionDB": db,
+  });
+  const response = NextResponse.json({});
+  await issueSession(response, "organizer", owner.userId, owner.organizationId);
+  const cookie = response.cookies.get("conviteplus_organizer_session").value;
+  assert.notEqual(cookie, stored.tokenHash);
+  assert.equal(stored.organizationId, owner.organizationId);
+
+  const request = new NextRequest(origin, { headers: { cookie: `conviteplus_organizer_session=${cookie}` } });
+  assert.equal((await readSession(request.cookies, "organizer")).subjectId, owner.userId);
+  const copiesCredential = new NextRequest(origin, { headers: { cookie: `conviteplus_admin_session=${cookie}` } });
+  assert.equal(await readSession(copiesCredential.cookies, "admin"), null);
+
+  const validExpiry = stored.expiresAt;
+  stored.expiresAt = new Date(0);
+  assert.equal(await readSession(request.cookies, "organizer"), null);
+  stored.expiresAt = validExpiry;
+
+  await endSession(request, NextResponse.json({}), "organizer");
+  assert.equal(await readSession(request.cookies, "organizer"), null);
+});
+
+test("an organizer scope requires an active identity, membership and organization", async () => {
+  let memberActive = true;
+  const { getOrganizerScope } = loadSource("lib/organizer-auth.ts", {
+    "@/lib/session": { readSession: async () => ({ subjectId: owner.userId, organizationId: owner.organizationId }) },
+    "@/models/UserDB": { exists: async (filter) => filter.active && filter.role === "organizer" },
+    "@/models/OrganizationMemberDB": {
+      exists: async (filter) => memberActive && filter.userId === owner.userId && filter.organizationId === owner.organizationId,
+    },
+    "@/models/OrganizationDB": { exists: async (filter) => filter.active && filter._id === owner.organizationId },
+  });
+  assert.deepEqual(await getOrganizerScope(new NextRequest(origin)), owner);
+  memberActive = false;
+  assert.equal(await getOrganizerScope(new NextRequest(origin)), null);
+});
+
+test("event operations enforce the organizer scope and archive once", async () => {
+  const records = [
+    { _id: ownEventId, organizationId: owner.organizationId, eventName: "Próprio", archivedAt: null, published: true },
+    { _id: otherEventId, organizationId: otherOrganization, eventName: "Outro", archivedAt: null, published: true },
+    { _id: legacyEventId, organizationId: null, eventName: "Legado", archivedAt: null, published: true },
+  ];
+  const entries = [];
+  const transaction = {};
+  const select = (filter) => records.filter((record) => {
+    assert.ok(filter.organizationId);
+    return record.organizationId === filter.organizationId &&
+      (!filter._id || record._id === filter._id) &&
+      (filter.archivedAt === undefined ||
+        (filter.archivedAt === null ? record.archivedAt === null : record.archivedAt !== null));
+  });
+  function query(data) {
+    return {
+      select() { this.selected = true; return this; },
+      sort() { return this; },
+      limit() { return this; },
+      async lean() { return data; },
+      session() { return { ...this, set() {} }; },
+    };
+  }
+  const EventDB = {
+    find: (filter) => query(select(filter)),
+    findOne(filter) {
+      const record = select(filter)[0] ?? null;
+      return {
+        ...query(record),
+        session() {
+          if (this.selected) return this;
+          return record ? { ...record, set() {} } : null;
+        },
+      };
+    },
+    findOneAndUpdate(filter, fields, options) {
+      assert.equal(options.session, transaction);
+      const record = select(filter)[0] ?? null;
+      if (record) Object.assign(record, fields.$set);
+      return query(record);
+    },
+  };
+  const service = loadSource("lib/organizer-events.ts", {
+    "@/models/EventDB": EventDB,
+    "@/lib/billing": { requireEventCapacity: async () => {}, publicationGrant: async () => undefined },
+    "@/lib/event-slug": loadSource("lib/event-slug.ts", {}),
+    "@/lib/audit": { recordAudit: async (entry, session) => { assert.equal(session, transaction); entries.push(entry); } },
+    "@/lib/db-transaction": { withDbTransaction: async (work) => work(transaction) },
+  });
+  assert.deepEqual((await service.listOrganizerEvents(owner, { archived: false })).events.map((event) => event._id), [ownEventId]);
+  for (const unavailableId of [otherEventId, legacyEventId]) {
+    assert.equal(await service.getOrganizerEvent(owner, unavailableId), null);
+    assert.equal(await service.updateOrganizerEvent(owner, unavailableId, { eventName: "Alteração" }), null);
+    assert.equal(await service.archiveOrganizerEvent(owner, unavailableId), null);
+  }
+
+  assert.equal((await service.updateOrganizerEvent(owner, ownEventId, { eventName: "Atualizado" })).eventName, "Atualizado");
+  assert.equal((await service.archiveOrganizerEvent(owner, ownEventId)).published, false);
+  await service.archiveOrganizerEvent(owner, ownEventId);
+  assert.deepEqual(entries.map((entry) => entry.action), ["event.update", "event.archive"]);
+  assert.equal(records[1].eventName, "Outro");
+  assert.equal(records[2].eventName, "Legado");
+});
+
+test("event patch keeps omitted settings and excludes ownership from input", () => {
+  const { parseEventUpdate } = loadSource("lib/event-schema.ts", {
+    "@/lib/google-maps": { isGoogleMapsUrl: () => true },
+  });
+  const parsed = parseEventUpdate({ eventName: "Outro título" });
+  assert.deepEqual(parsed, { success: true, data: { eventName: "Outro título" } });
+  assert.equal(parseEventUpdate({ organizationId: otherOrganization }).success, false);
+  assert.equal(parseEventUpdate({}).success, false);
+});
+
+test("migration previews without writing and records each verified assignment once", async () => {
+  const actorId = new ObjectId(owner.userId);
+  const organizationId = new ObjectId(owner.organizationId);
+  const eventId = new ObjectId(legacyEventId);
+  const instance = {};
+  const accountId = new ObjectId("507f1f77bcf86cd799439016");
+  const responseId = new ObjectId("507f1f77bcf86cd799439017");
+  const event = { _id: eventId, organizationId: null };
+  const response = { _id: responseId, eventId, accountId: null };
+  const entries = [];
+  const collections = {
+    userdbs: { findOne: async (query) => query._id.equals(actorId) && query.role === "admin" && query.active },
+    organizationdbs: { findOne: async (query) => query._id.equals(organizationId) && query.active },
+    eventdbs: {
+      findOne: async (query) => query._id.equals(eventId) ? event : null,
+      async updateOne(query, update, options) {
+        assert.equal(options.session, instance);
+        assert.equal(query.organizationId, null);
+        event.organizationId = update.$set.organizationId;
+        return { modifiedCount: 1 };
+      },
+    },
+    guestaccountdbs: {
+      findOne: async (query) => query._id.equals(accountId) && query.emailVerified,
+    },
+    rsvpdbs: {
+      async findOne(query) {
+        if (query.eventId) return null;
+        return query._id.equals(responseId) ? response : null;
+      },
+      async updateOne(query, update, options) {
+        assert.equal(options.session, instance);
+        assert.equal(query.accountId, null);
+        response.accountId = update.$set.accountId;
+        return { modifiedCount: 1 };
+      },
+    },
+    auditlogdbs: {
+      async insertOne(entry, options) {
+        assert.equal(options.session, instance);
+        entries.push(entry);
+      },
+    },
+  };
+  const db = { collection: (name) => collections[name] };
+  const plan = {
+    actorId: String(actorId),
+    reason: "Chamado de teste",
+    eventOwners: [{ eventId: String(eventId), organizationId: String(organizationId) }],
+    guestLinks: [{ collection: "rsvp", rowId: String(responseId), accountId: String(accountId) }],
+  };
+
+  assert.deepEqual(await processPlan(db, plan), { events: 1, guestLinks: 1, alreadyLinked: 0 });
+  assert.equal(event.organizationId, null);
+  assert.equal(entries.length, 0);
+  assert.equal((await processPlan(db, plan, instance)).events, 1);
+  assert.equal((await processPlan(db, plan, instance)).alreadyLinked, 2);
+  assert.deepEqual(entries.map((entry) => entry.action), ["event.owner_migrate", "rsvp.account_migrate"]);
+  assert.ok(response.accountId.equals(accountId));
+  assert.ok(event.organizationId.equals(organizationId));
+});
+
+test("legacy links preserve queries and use the new role-specific destinations", async () => {
+  const { unstable_getResponseFromNextConfig } = loadPackage("next/experimental/testing/server");
+  const { default: nextConfig } = loadSource("next.config.ts", {});
+  const cases = [
+    ["/login", "/admin/entrar"],
+    ["/dashboard/events/507f1f77bcf86cd799439013/print?page=2", "/admin/eventos/507f1f77bcf86cd799439013/imprimir?page=2"],
+    ["/dashboard/notifications/rsvp/507f1f77bcf86cd799439013", "/admin/notificacoes/historico/rsvp/507f1f77bcf86cd799439013"],
+    ["/guest/login/codigo?next=%2Fguest%2Fdashboard", "/convidado/entrar/codigo?next=%2Fguest%2Fdashboard"],
+    ["/guest/events/507f1f77bcf86cd799439013", "/convidado/convites/507f1f77bcf86cd799439013"],
+    ["/evento/507f1f77bcf86cd799439013", "/e/507f1f77bcf86cd799439013"],
+  ];
+  for (const [before, after] of cases) {
+    const response = await unstable_getResponseFromNextConfig({ url: origin + before, nextConfig });
+    assert.equal(response.status, 307);
+    assert.equal(response.headers.get("location"), origin + after);
+  }
+  const invitation = await unstable_getResponseFromNextConfig({ url: origin + "/convite/507f1f77bcf86cd799439013?token=fixture", nextConfig });
+  assert.equal(invitation.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(invitation.headers.get("location"), null);
+});
+
+test("new event slugs are stable, distinct and portable", () => {
+  const { eventSlug } = loadSource("lib/event-slug.ts", {});
+  assert.equal(eventSlug("Festa de São João", ownEventId), `festa-de-sao-joao-${ownEventId}`);
+  assert.notEqual(eventSlug("Festa de São João", ownEventId), eventSlug("Festa de São João", otherEventId));
+  assert.equal(eventSlug("🎉", ownEventId), `evento-${ownEventId}`);
+});
+
+test("guest lists and participation decisions stop before reading rows from another organization", async () => {
+  const transaction = {};
+  const assertScope = (filter) => {
+    assert.equal(filter._id, otherEventId);
+    assert.equal(filter.organizationId, owner.organizationId);
+  };
+  const events = {
+    findOne(filter) {
+      assertScope(filter);
+      return { select() { return this; }, async lean() { return null; }, async session() { return null; } };
+    },
+    exists(filter) {
+      assertScope(filter);
+      return { async session() { return null; } };
+    },
+  };
+  const forbidden = new Proxy({}, {
+    get(_target, key) {
+      if (key === "__esModule") return false;
+      assert.fail("An unauthorized event must stop the operation before guest data is accessed.");
+    },
+  });
+  const attendance = loadSource("lib/organizer-attendance.ts", {
+    "@/lib/billing": { requireGuestCapacity: forbidden },
+    "@/models/EventDB": events,
+    "@/models/RSVPDB": forbidden,
+    "@/models/ParticipationRequestDB": forbidden,
+    "@/lib/audit": { recordAudit: forbidden },
+    "@/lib/db-transaction": { withDbTransaction: async (work) => work(transaction) },
+  });
+
+  assert.equal(await attendance.organizerGuestPage(owner, otherEventId), null);
+  assert.equal(await attendance.organizerConfirmations(owner, otherEventId), null);
+  assert.equal(await attendance.saveOrganizerGuest(owner, otherEventId, { name: "Teste", phone: null, status: "pending" }), null);
+  assert.equal(await attendance.removeOrganizerGuest(owner, otherEventId, ownEventId), false);
+  assert.equal(await attendance.decideOrganizerRequest(owner, otherEventId, ownEventId, "approved"), "missing");
+});
+
+
+test("individual invitations are scoped to the event, active row and verified recipient", async () => {
+  let active = true;
+  let guestExists = true;
+  let lookup;
+  let digest;
+  const guestId = "507f1f77bcf86cd799439090";
+  const invitation = loadSource("lib/individual-invitations.ts", {
+    "@/lib/invitation-token": { isValidInvitationToken: (id, token) => id === ownEventId && token === "legacy-link" },
+    "@/lib/mongodb": async () => {},
+    "@/models/IndividualInvitationDB": {
+      findOne(filter) {
+        lookup = filter;
+        return {
+          select() { return this; },
+          async lean() {
+            if (!active || filter.eventId !== ownEventId || filter.tokenHash !== digest) return null;
+            return { _id: "invitation", guestId, tokenHash: digest, email: "guest@example.test" };
+          },
+        };
+      },
+    },
+    "@/models/RSVPDB": {
+      async exists(filter) {
+        assert.deepEqual(filter, { _id: guestId, eventId: ownEventId });
+        return guestExists;
+      },
+    },
+  });
+  const token = invitation.individualInvitationToken();
+  assert.match(token, /^i_[A-Za-z0-9_-]{43}$/);
+  digest = invitation.invitationDigest(token);
+  assert.notEqual(digest, token);
+  assert.deepEqual(await invitation.resolveInvitation(ownEventId, "legacy-link"), { kind: "legacy" });
+  await assert.doesNotReject(async () => {
+    const match = await invitation.resolveInvitation(ownEventId, token);
+    assert.equal(match?.kind, "individual");
+    assert.equal(lookup.revokedAt, null);
+    assert.ok(lookup.expiresAt.$gt instanceof Date);
+    assert.equal(invitation.invitationMayUseEmail(match, " Guest@Example.test "), true);
+    assert.equal(invitation.invitationMayUseEmail(match, "someone@example.test"), false);
+  });
+  assert.equal(await invitation.resolveInvitation(otherEventId, token), null);
+  guestExists = false;
+  assert.equal(await invitation.resolveInvitation(ownEventId, token), null);
+  active = false;
+  assert.equal(await invitation.resolveInvitation(ownEventId, token), null);
+});
+
+test("OAuth test proof expires and cannot be replayed with another state or revision", () => {
+  const saved = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = "test-only-secret-for-oauth-revision-proof";
+  try {
+    const { oauthTestProof, validOAuthTestProof } = loadSource("lib/oauth-test.ts", {});
+    const now = 1_795_877_000_000;
+    const proof = `${now}.${oauthTestProof(ownEventId, "state-one", now)}`;
+    assert.equal(validOAuthTestProof(ownEventId, "state-one", proof, now + 1000), true);
+    assert.equal(validOAuthTestProof(ownEventId, "state-two", proof, now), false);
+    assert.equal(validOAuthTestProof(otherEventId, "state-one", proof, now), false);
+    assert.equal(validOAuthTestProof(ownEventId, "state-one", proof, now + 600001), false);
+    assert.equal(validOAuthTestProof(ownEventId, "state-one", proof, now - 1), false);
+  } finally {
+    if (saved === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = saved;
+  }
+});
+
+test("event capacity is organization scoped and preserves accounts without a subscription", async () => {
+  const orgId = new ObjectId(owner.organizationId);
+  const scope = { organizationId: orgId };
+  const session = {};
+  let subscription = null;
+  let count = 0;
+  let knownOrganization = true;
+  const billing = loadSource("lib/billing.ts", {
+    "@/models/CheckoutChargeDB": {
+      find: () => ({ session: () => ({ lean: async () => [] }) }),
+    },
+    "@/models/EventPublicationDB": {},
+    "@/models/RSVPDB": {},
+    "@/models/OrganizationDB": {
+      async updateOne(filter, changes, options) {
+        assert.deepEqual(filter, { _id: orgId, active: true });
+        assert.deepEqual(changes, { $inc: { eventQuotaGuard: 1 } });
+        assert.equal(options.session, session);
+        return { matchedCount: knownOrganization ? 1 : 0 };
+      },
+    },
+    "@/models/SubscriptionDB": {
+      findOne(filter) {
+        assert.deepEqual(filter, scope);
+        return { session: (transaction) => {
+          assert.equal(transaction, session);
+          return { lean: async () => subscription };
+        } };
+      },
+    },
+    "@/models/EventDB": {
+      countDocuments(filter) {
+        assert.deepEqual(filter, { ...scope, archivedAt: null });
+        return { session: async (transaction) => {
+          assert.equal(transaction, session);
+          return count;
+        } };
+      },
+    },
+  });
+  await billing.requireEventCapacity(orgId, session);
+  subscription = { maxActiveEvents: 2, expiresAt: new Date(Date.now() + 60000) };
+  await billing.requireEventCapacity(orgId, session);
+  count = 2;
+  await assert.rejects(billing.requireEventCapacity(orgId, session), billing.EventPlanLimitError);
+  subscription.expiresAt = new Date(0);
+  await assert.rejects(billing.requireEventCapacity(orgId, session), /Publique o evento atual/i);
+  knownOrganization = false;
+  await assert.rejects(billing.requireEventCapacity(orgId, session), /indisponível/i);
+});
+
+test("Mercado Pago rejects altered signatures and duplicate package approvals never double the credit grant", async () => {
+  const { createHmac } = loadPackage("node:crypto");
+  const { validMercadoPagoSignature } = loadSource("lib/mercado-pago.ts", {});
+  const secret = "secret-test";
+  const timestamp = "1760000000000";
+  const hash = createHmac("sha256", secret).update("id:abc;request-id:req-1;ts:" + timestamp + ";").digest("hex");
+  const signature = "ts=" + timestamp + ",v1=" + hash;
+  assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature), true);
+  assert.equal(validMercadoPagoSignature(secret, "ABC", "req-2", signature), false);
+  assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature + ",v1=" + hash), false);
+
+  const order = { _id: ownEventId, organizationId: owner.organizationId, mode: "test", kind: "package", amountCents: 14900,
+    periodDays: 30, eventLimit: 3, peoplePerEvent: 100, collectorId: "345", save: async () => {} };
+  const charges = new Map();
+  const { reconcileCheckoutPayment, paidInterval } = loadSource("lib/mercado-pago-reconciliation.ts", {
+    "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
+    "@/lib/billing": { lockOrganizationBilling: async (organizationId) => organizationId === owner.organizationId },
+    "@/models/CheckoutOrderDB": { findById: () => ({ session: async () => order }) },
+    "@/models/CheckoutChargeDB": {
+      init: async () => {},
+      findOne: ({ providerPaymentId }) => ({ session: () => ({ lean: async () => charges.get(providerPaymentId) }) }),
+      findOneAndUpdate: async ({ providerPaymentId }, update) => charges.set(providerPaymentId, update.$set),
+    },
+    "@/models/SubscriptionDB": {
+      findOneAndUpdate: async () => {},
+      updateOne: async () => {},
+    },
+  });
+  const approved = { id: "333", collector_id: "345", currency_id: "BRL", transaction_amount: 149,
+    external_reference: ownEventId, status: "approved", date_approved: new Date("2027-01-31T10:00:00Z"), date_last_updated: new Date("2027-01-31T10:01:00Z") };
+  await reconcileCheckoutPayment(ownEventId, approved);
+  await reconcileCheckoutPayment(ownEventId, approved);
+  await reconcileCheckoutPayment(ownEventId, { ...approved, id: "444" });
+  assert.equal(charges.size, 2);
+  assert.equal([...charges.values()].reduce((total, charge) => total + charge.packageCreditGrant, 0), 3);
+  await reconcileCheckoutPayment(ownEventId, { ...approved, status: "refunded", date_last_updated: new Date("2027-01-31T10:03:00Z") });
+  await reconcileCheckoutPayment(ownEventId, approved);
+  assert.equal(charges.get("333").packageCreditGrant, 0);
+  assert.equal(charges.get("333").status, "refunded");
+  assert.equal(paidInterval(approved.date_approved, "monthly", 30).toISOString(), "2027-02-28T10:00:00.000Z");
+});
+
+test("issuing individual links enforces the feature flag on the API", async () => {
+  const { POST: issue } = loadSource("app/api/organizador/eventos/[id]/convites/route.ts", {
+    "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
+    "@/lib/feature-flags": { featureEnabled: async (key) => { assert.equal(key, "individualInvitations"); return false; } },
+    "@/lib/individual-invitations": {},
+    "@/lib/db-transaction": { withDbTransaction: () => assert.fail("Disabled operations cannot write") },
+    "@/lib/audit": {},
+    "@/models/IndividualInvitationDB": {},
+    "@/models/EventDB": {},
+    "@/models/GuestAccountDB": {},
+    "@/models/RSVPDB": {},
+  });
+  const result = await issue(new NextRequest(origin + "/convites", { method: "POST" }), { params: Promise.resolve({ id: ownEventId }) });
+  assert.equal(result.status, 403);
+});

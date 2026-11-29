@@ -1,5 +1,7 @@
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { EventPlanLimitError, requireGuestCapacity } from "@/lib/billing";
 import { PhoneSchema } from "@/lib/phone";
 import EventDB from "@/models/EventDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -23,7 +25,7 @@ const LegacyGuestUpdateSchema = z.object({
 });
 
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   const { id, guestId } = await params;
@@ -102,19 +104,13 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const guest = await RSVPDB.findOneAndUpdate(
-      { _id: guestId, eventId: id },
-      {
-        name: result.data.name,
-        phone: result.data.phone,
-        status: result.data.status,
-        companionCount:
-          event.allowCompanions && result.data.status === "confirmed"
-            ? result.data.companionCount
-            : 0,
-      },
-      { new: true, runValidators: true },
-    ).select("_id name phone status companionCount");
+    const { name, phone, status } = result.data;
+    const companionCount = event.allowCompanions && status === "confirmed" ? result.data.companionCount : 0;
+    const guest = await withDbTransaction(async (session) => {
+      await requireGuestCapacity(id, session, status === "declined" ? 0 : 1 + companionCount, new mongoose.Types.ObjectId(guestId));
+      return RSVPDB.findOneAndUpdate({ _id: guestId, eventId: id }, { name, phone, status, companionCount },
+        { new: true, runValidators: true, session }).select("_id name phone status companionCount");
+    });
 
     if (!guest) {
       return NextResponse.json({ message: "Convidado não encontrado" }, { status: 404 });
@@ -129,6 +125,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       },
     });
   } catch (error) {
+    if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
     if (
       typeof error === "object" &&
       error !== null &&
@@ -150,7 +147,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 }
 
 export async function DELETE(request: NextRequest, { params }: RouteContext) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   const { id, guestId } = await params;

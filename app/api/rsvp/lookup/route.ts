@@ -1,21 +1,16 @@
 import dbConnect from "@/lib/mongodb";
 import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
-import { guestLookupFilter } from "@/lib/guest-account";
 import RSVPDB from "@/models/RSVPDB";
 import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
 
   try {
     await dbConnect();
-    const lookup = guestLookupFilter(identity);
+    const lookup = { accountId: identity.accountId };
     const responses = lookup
       ? await RSVPDB.find(lookup).sort({ createdAt: -1 }).lean()
       : [];

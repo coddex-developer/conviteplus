@@ -55,7 +55,7 @@ export function AdminEmailSettingsClient() {
             | EmailSettingsData
             | { message?: string };
           if (response.status === 401) {
-            router.replace("/login");
+            router.replace("/admin/entrar");
             return null;
           }
           if (!response.ok || !("email" in data)) {
@@ -108,7 +108,7 @@ export function AdminEmailSettingsClient() {
       });
       const data = (await response.json()) as ApiResponse;
       if (response.status === 401) {
-        router.replace("/login");
+        router.replace("/admin/entrar");
         return;
       }
       if (!response.ok || !data.settings) {
@@ -155,7 +155,7 @@ export function AdminEmailSettingsClient() {
       });
       const data = (await response.json()) as { message?: string };
       if (response.status === 401) {
-        router.replace("/login");
+        router.replace("/admin/entrar");
         return;
       }
       if (!response.ok) {
@@ -194,7 +194,7 @@ export function AdminEmailSettingsClient() {
       });
       const data = (await response.json()) as ApiResponse;
       if (response.status === 401) {
-        router.replace("/login");
+        router.replace("/admin/entrar");
         return;
       }
       if (!response.ok) {

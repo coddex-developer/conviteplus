@@ -1,4 +1,4 @@
-const DEFAULT_RETURN_TO = "/guest/dashboard";
+const DEFAULT_RETURN_TO = "/convidado";
 
 export function firstSearchParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -10,11 +10,19 @@ export function firstSearchParam(value: string | string[] | undefined) {
  */
 export function safeGuestReturnTo(value: string | string[] | undefined) {
   const next = firstSearchParam(value);
-  const valid = next && next.startsWith("/") && !next.startsWith("//");
-  if (!valid || next.startsWith("/guest/login")) {
+  if (!next?.startsWith("/") || next.length > 2048) return DEFAULT_RETURN_TO;
+
+  const origin = "https://conviteplus.invalid";
+  let cleaned: URL;
+  try {
+    cleaned = new URL(next, origin);
+  } catch {
     return DEFAULT_RETURN_TO;
   }
-  return next;
+  if (cleaned.origin !== origin || cleaned.pathname.startsWith("//") || (cleaned.pathname.startsWith("/convidado/entrar") || cleaned.pathname.startsWith("/guest/login"))) {
+    return DEFAULT_RETURN_TO;
+  }
+  return cleaned.pathname + cleaned.search + cleaned.hash;
 }
 
 export type GuestLoginDraft = {
@@ -25,7 +33,8 @@ export type GuestLoginDraft = {
   resendAt: number;
 };
 
-const GUEST_LOGIN_DRAFT_KEY = "conviteplus:guest-login";
+export type LoginRole = "guest" | "organizer";
+const draftKey = (role: LoginRole) => "conviteplus:" + role + "-login";
 
 function isGuestLoginDraft(value: unknown): value is GuestLoginDraft {
   if (typeof value !== "object" || value === null) return false;
@@ -37,10 +46,10 @@ function isGuestLoginDraft(value: unknown): value is GuestLoginDraft {
   );
 }
 
-export function readGuestLoginDraft(): GuestLoginDraft | null {
+export function readGuestLoginDraft(role: LoginRole = "guest"): GuestLoginDraft | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.sessionStorage.getItem(GUEST_LOGIN_DRAFT_KEY);
+    const raw = window.sessionStorage.getItem(draftKey(role));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
     return isGuestLoginDraft(parsed) ? parsed : null;
@@ -49,19 +58,19 @@ export function readGuestLoginDraft(): GuestLoginDraft | null {
   }
 }
 
-export function writeGuestLoginDraft(draft: GuestLoginDraft) {
+export function writeGuestLoginDraft(draft: GuestLoginDraft, role: LoginRole = "guest") {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.setItem(GUEST_LOGIN_DRAFT_KEY, JSON.stringify(draft));
+    window.sessionStorage.setItem(draftKey(role), JSON.stringify(draft));
   } catch {
     // sessionStorage pode estar indisponível (modo privado/limites); ignoramos.
   }
 }
 
-export function clearGuestLoginDraft() {
+export function clearGuestLoginDraft(role: LoginRole = "guest") {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.removeItem(GUEST_LOGIN_DRAFT_KEY);
+    window.sessionStorage.removeItem(draftKey(role));
   } catch {
     // ignorado
   }

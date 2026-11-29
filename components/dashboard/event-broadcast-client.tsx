@@ -129,7 +129,7 @@ export function EventBroadcastClient({ eventId }: Props) {
           | BroadcastOverview
           | { message?: string };
         if (response.status === 401) {
-          router.replace("/login");
+          router.replace("/admin/entrar");
           return null;
         }
         if (!response.ok || !("recipients" in data)) {
@@ -190,7 +190,7 @@ export function EventBroadcastClient({ eventId }: Props) {
       prazo_confirmacao: "Prazo de confirmação",
       link_convite: origin ? `${origin}/convite/${eventId}` : "Link do convite",
       link_dashboard: origin
-        ? `${origin}/guest/dashboard`
+        ? `${origin}/convidado`
         : "Área do convidado",
       nome_organizador: "Organizador",
       contato_organizador: "Contato do organizador",
@@ -233,7 +233,7 @@ export function EventBroadcastClient({ eventId }: Props) {
       label: overview?.smtp.configured
         ? "Ativar o envio de e-mails nas configurações gerais"
         : "Configurar o servidor SMTP",
-      href: "/dashboard/settings?tab=email",
+      href: "/admin/configuracoes?tab=email",
       hrefLabel: "Abrir configurações",
     },
     {
@@ -344,7 +344,7 @@ export function EventBroadcastClient({ eventId }: Props) {
         | BroadcastResult
         | { message?: string };
       if (response.status === 401) {
-        router.replace("/login");
+        router.replace("/admin/entrar");
         return;
       }
       if (!response.ok || !("sent" in data)) {
@@ -378,7 +378,7 @@ export function EventBroadcastClient({ eventId }: Props) {
       <div className="mx-auto w-full max-w-5xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
-          href={`/dashboard/events/${eventId}`}
+          href={`/admin/eventos/${eventId}`}
         >
           <ArrowLeft className="size-4" />
           Voltar para o evento
@@ -409,7 +409,7 @@ export function EventBroadcastClient({ eventId }: Props) {
                   : "O servidor SMTP ainda não foi configurado."}{" "}
                 <Link
                   className="font-semibold underline"
-                  href="/dashboard/settings?tab=email"
+                  href="/admin/configuracoes?tab=email"
                 >
                   Abrir configurações de e-mail
                 </Link>

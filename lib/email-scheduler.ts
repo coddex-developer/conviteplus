@@ -18,6 +18,7 @@ import {
   resolvePublicAppUrl,
 } from "@/lib/email-variables";
 import { dateStringInTimeZone, parseEventDateTime } from "@/lib/timezone";
+import { featureEnabled } from "@/lib/feature-flags";
 import EmailNotificationDB from "@/models/EmailNotificationDB";
 import EventDB from "@/models/EventDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
@@ -98,6 +99,7 @@ async function attemptSend(input: {
   email: string;
   type: EmailNotificationKey;
   dedupeKey: string;
+  previousKey?: string;
   subject: string;
   text: string;
   html: string;
@@ -111,36 +113,23 @@ async function attemptSend(input: {
     password: string;
   };
 }): Promise<"sent" | "failed" | "already_sent" | "exhausted"> {
-  const existing = await EmailNotificationDB.findOne({
-    dedupeKey: input.dedupeKey,
-  }).lean();
+  const previous = input.previousKey
+    ? await EmailNotificationDB.findOne({ dedupeKey: input.previousKey }).select("status").lean()
+    : null;
+  if (previous?.status === "sent") return "already_sent";
 
-  if (existing?.status === "sent") return "already_sent";
-  if (
-    existing?.status === "failed" &&
-    (existing.attemptCount ?? 0) >= MAX_ATTEMPTS
-  ) {
-    return "exhausted";
-  }
-
-  let record;
-  if (existing) {
-    record = await EmailNotificationDB.findByIdAndUpdate(
-      existing._id,
-      { $set: { status: "pending" }, $inc: { attemptCount: 1 } },
-      { new: true },
-    );
-  } else {
+  const attemptedAt = new Date();
+  let row = await EmailNotificationDB.findOneAndUpdate({
+    dedupeKey: input.dedupeKey, status: { $in: ["pending", "failed"] }, attemptCount: { $lt: MAX_ATTEMPTS },
+  }, {
+    $set: { status: "processing", attemptedAt }, $inc: { attemptCount: 1 },
+  }, { new: true });
+  if (!row) {
     try {
-      record = await EmailNotificationDB.create({
-        eventId: input.eventId,
-        guestName: input.guestName,
-        guestPhone: input.guestPhone,
-        email: input.email,
-        type: input.type,
-        status: "pending",
-        dedupeKey: input.dedupeKey,
-        attemptCount: 0,
+      row = await EmailNotificationDB.create({
+        eventId: input.eventId, guestName: input.guestName, guestPhone: input.guestPhone,
+        email: input.email, type: input.type, status: "processing", dedupeKey: input.dedupeKey,
+        attemptedAt, attemptCount: 1,
       });
     } catch (error) {
       if (isDuplicateKeyError(error)) return "already_sent";
@@ -148,26 +137,23 @@ async function attemptSend(input: {
     }
   }
 
+  let status: "sent" | "failed" | "unknown" = "sent";
+  let message = "";
   try {
-    await sendNotificationEmail(input.smtp, {
-      to: input.email,
-      subject: input.subject,
-      text: input.text,
-      html: input.html,
-    });
-    record.status = "sent";
-    record.accepted = true;
-    record.error = "";
-    record.attemptedAt = new Date();
-    await record.save();
-    return "sent";
+    await sendNotificationEmail(input.smtp, { to: input.email, subject: input.subject, text: input.text, html: input.html });
   } catch (error) {
-    record.status = "failed";
-    record.error = describeSmtpError(error);
-    record.attemptedAt = new Date();
-    await record.save();
-    return "failed";
+    const smtpError = error && typeof error === "object"
+      ? error as { code?: string; responseCode?: number; command?: string }
+      : {};
+    const declined = typeof smtpError.responseCode === "number" && smtpError.responseCode >= 400;
+    const beforeDelivery = smtpError.command && ["CONN", "EHLO", "AUTH", "MAIL FROM", "RCPT TO"].includes(smtpError.command);
+    status = declined || beforeDelivery ? "failed" : "unknown";
+    message = describeSmtpError(error);
   }
+  await EmailNotificationDB.updateOne({ _id: row._id, status: "processing" }, {
+    $set: { status, accepted: status === "sent", error: message },
+  });
+  return status === "sent" ? "sent" : "failed";
 }
 
 async function recordSkip(input: {
@@ -177,8 +163,9 @@ async function recordSkip(input: {
   email: string;
   type: EmailNotificationKey;
   reason: string;
+  recipientId?: string;
 }) {
-  const dedupeKey = `${input.eventId}:${input.guestPhone}:${input.type}:skip`;
+  const dedupeKey = `${input.eventId}:${input.recipientId ?? input.guestPhone}:${input.type}:skip`;
   try {
     await EmailNotificationDB.create({
       eventId: input.eventId,
@@ -230,7 +217,7 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
       warnings: [],
     };
   }
-  if (!smtp.enabled) {
+  if (!smtp.enabled || !(await featureEnabled("emailReminders"))) {
     return {
       ran: false,
       reason: "disabled",
@@ -262,8 +249,10 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
     },
   );
 
+  await EmailNotificationDB.updateMany({ status: "processing", attemptedAt: { $lt: new Date(Date.now() - 15 * 60_000) } },
+    { $set: { status: "unknown", error: "Envio sem confirmação. Confira o histórico no provedor." } });
   const todayStr = dateStringInTimeZone();
-  const events = await EventDB.find({ dateOfEvent: { $gte: todayStr } })
+  const events = await EventDB.find({ dateOfEvent: { $gte: todayStr }, archivedAt: null })
     .select(
       "_id eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline emailNotificationsEnabled emailTemplatesCustom emailTemplates emailConfirmedReminderDays emailMaybeReminderDays emailMaybeFinalReminderDays",
     )
@@ -294,13 +283,13 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
     const rsvps = await RSVPDB.find({ eventId: event._id }).lean();
     if (rsvps.length === 0) continue;
 
-    const phones = [...new Set(rsvps.map((rsvp) => rsvp.phone).filter(Boolean))];
-    const accounts = await GuestAccountDB.find({ phone: { $in: phones } })
+    const accountIds = rsvps.flatMap((rsvp) => rsvp.accountId ? [rsvp.accountId] : []);
+    const accounts = await GuestAccountDB.find({ _id: { $in: accountIds } })
       .select("phone email emailVerified emailNotificationsEnabled")
       .lean();
-    const accountByPhone = new Map<string, GuestEmailInfo>(
+    const accountById = new Map<string, GuestEmailInfo>(
       accounts.map((account) => [
-        account.phone,
+        String(account._id),
         {
           email: account.email ?? null,
           emailVerified: account.emailVerified === true,
@@ -329,14 +318,15 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
 
       if (decision.kind === "none") continue;
 
-      const account = accountByPhone.get(rsvp.phone);
+      const account = accountById.get(String(rsvp.accountId));
       const email = account?.email ?? null;
 
       if (!email || account?.emailVerified !== true) {
         await recordSkip({
           eventId: String(event._id),
           guestName: rsvp.name,
-          guestPhone: rsvp.phone,
+          guestPhone: rsvp.phone ?? "",
+          recipientId: String(rsvp._id),
           email: email || "",
           type: decision.type,
           reason: account?.email
@@ -351,7 +341,8 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
         await recordSkip({
           eventId: String(event._id),
           guestName: rsvp.name,
-          guestPhone: rsvp.phone,
+          guestPhone: rsvp.phone ?? "",
+          recipientId: String(rsvp._id),
           email,
           type: decision.type,
           reason: "Convidado optou por não receber notificações por e-mail",
@@ -384,7 +375,8 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
         await recordSkip({
           eventId: String(event._id),
           guestName: rsvp.name,
-          guestPhone: rsvp.phone,
+          guestPhone: rsvp.phone ?? "",
+          recipientId: String(rsvp._id),
           email,
           type: decision.type,
           reason: error instanceof Error ? error.message : "Modelo inválido",
@@ -393,14 +385,15 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
         continue;
       }
 
-      const dedupeKey = `${String(event._id)}:${rsvp.phone}:${decision.type}`;
+      const dedupeKey = `${String(event._id)}:rsvp:${rsvp._id}:${decision.type}`;
       const outcome = await attemptSend({
         eventId: String(event._id),
         guestName: rsvp.name,
-        guestPhone: rsvp.phone,
-        email,
+        guestPhone: rsvp.phone ?? "",
+          email,
         type: decision.type,
         dedupeKey,
+        previousKey: rsvp.phone ? `${event._id}:${rsvp.phone}:${decision.type}` : undefined,
         subject: rendered.subject,
         text: rendered.text,
         html: rendered.html,
@@ -424,20 +417,17 @@ export async function sendDeclinedFollowUp(input: {
 }): Promise<"sent" | "failed" | "already_sent" | "skipped" | "disabled" | "exhausted"> {
   const smtp = await getSmtpSettings();
   if (!isSmtpConfigured(smtp)) return "disabled";
-  if (!smtp.enabled) return "disabled";
+  if (!smtp.enabled || !(await featureEnabled("emailReminders"))) return "disabled";
+  if (!input.accountId) return "skipped";
 
-  const event = await EventDB.findById(input.eventId)
+  const event = await EventDB.findOne({ _id: input.eventId, archivedAt: null })
     .select(
       "_id eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline emailNotificationsEnabled emailTemplatesCustom emailTemplates",
     )
     .lean();
   if (!event || event.emailNotificationsEnabled === false) return "disabled";
 
-  const account = await GuestAccountDB.findOne(
-    input.accountId
-      ? { _id: input.accountId }
-      : { phone: input.phone },
-  )
+  const account = await GuestAccountDB.findById(input.accountId)
     .select("phone email emailVerified emailNotificationsEnabled")
     .lean();
   const email = account?.email ?? null;
@@ -503,7 +493,7 @@ export async function sendDeclinedFollowUp(input: {
     return "skipped";
   }
 
-  const dedupeKey = `${input.eventId}:${input.phone}:declined_followup`;
+  const dedupeKey = `${input.eventId}:account:${input.accountId}:declined_followup`;
   return attemptSend({
     eventId: input.eventId,
     guestName: input.guestName,
@@ -511,6 +501,7 @@ export async function sendDeclinedFollowUp(input: {
     email,
     type: "declined_followup",
     dedupeKey,
+    previousKey: input.phone ? `${input.eventId}:${input.phone}:declined_followup` : undefined,
     subject: rendered.subject,
     text: rendered.text,
     html: rendered.html,

@@ -37,13 +37,17 @@ const RSVPDBModelSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    autoIndex: false,
   },
 );
 
-RSVPDBModelSchema.index({ eventId: 1, phone: 1 }, { unique: true, sparse: true });
+RSVPDBModelSchema.index(
+  { eventId: 1, phone: 1 },
+  { name: "event_phone_present", unique: true, partialFilterExpression: { phone: { $type: "string" } } },
+);
 RSVPDBModelSchema.index(
   { eventId: 1, accountId: 1 },
-  { unique: true, sparse: true },
+  { name: "event_account_present", unique: true, partialFilterExpression: { accountId: { $type: "objectId" } } },
 );
 
 const cachedModel = mongoose.models.RSVPDB;

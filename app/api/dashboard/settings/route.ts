@@ -59,7 +59,7 @@ const SettingsPatchSchema = z
   });
 
 export async function GET(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   try {
@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   let body: unknown;
@@ -95,6 +95,9 @@ export async function PATCH(request: NextRequest) {
   try {
     const data = result.data;
     const settings = await getAdminSettingsRecord();
+    if (settings?.googleOAuthRevisionId && ["googleOAuthEnabled", "googleClientId", "googleClientSecret", "clearGoogleClientSecret"].some((key) => Object.hasOwn(data, key))) {
+      return NextResponse.json({ message: "Gerencie as credenciais na página Google OAuth." }, { status: 409 });
+    }
     const isChangingCloudinaryCredentials = Boolean(
       data.cloudinaryCloudName !== undefined ||
         data.cloudinaryApiKey !== undefined ||

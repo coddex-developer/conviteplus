@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token") ?? "";
-  const redirectBase = "/guest/dashboard";
+  const redirectBase = "/convidado";
 
   const parsed = splitEmailVerificationToken(token);
   if (!parsed || !mongoose.Types.ObjectId.isValid(parsed.accountId)) {

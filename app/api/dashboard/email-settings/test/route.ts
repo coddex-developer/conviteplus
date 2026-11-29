@@ -1,10 +1,11 @@
+import { getSmtpSettings } from "@/lib/admin-settings";
 import { adminAuthorizationError } from "@/lib/admin-auth";
-import { sendTestEmail, type SmtpConfigInput } from "@/lib/smtp";
+import { isAllowedSmtpDestination, sendTestEmail, type SmtpConfigInput } from "@/lib/smtp";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
 const TestSchema = z.object({
-  fromEmail: z.string().trim().min(1).max(254),
+  fromEmail: z.email().trim().max(254),
   fromName: z.string().trim().max(100),
   host: z.string().trim().min(1).max(255),
   port: z.coerce.number().int().min(1).max(65535),
@@ -21,7 +22,7 @@ const TestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   let body: unknown;
@@ -53,6 +54,16 @@ export async function POST(request: NextRequest) {
     password: result.data.password,
   };
 
+  if (!isAllowedSmtpDestination(config.host, config.port, config.encryption)) {
+    return NextResponse.json({ message: "Use um servidor SMTP autorizado com TLS na porta 465 ou STARTTLS na 587." }, { status: 400 });
+  }
+  if (!config.password) {
+    const stored = await getSmtpSettings().catch(() => null);
+    if (stored && stored.host.toLowerCase() === config.host.toLowerCase() && stored.port === config.port &&
+      stored.encryption === config.encryption && stored.username === config.username) {
+      config.password = stored.password;
+    }
+  }
   const testResult = await sendTestEmail(config, result.data.testEmail);
   if (!testResult.success) {
     return NextResponse.json({ message: testResult.message }, { status: 502 });

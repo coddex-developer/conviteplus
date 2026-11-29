@@ -1,22 +1,18 @@
 import {
   accountNeedsMigration,
-  createGuestSessionToken,
-  getGuestSessionIdentity,
-  setGuestSessionCookie,
 } from "@/lib/guest-auth";
 import { normalizeOtpEmail, verifyOtp } from "@/lib/guest-otp";
-import { backfillGuestAccountRecords } from "@/lib/guest-account";
 import { sendGuestWelcomeEmail } from "@/lib/guest-email";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
-import { OTP_PURPOSES } from "@/models/GuestOtpDB";
 import { NextRequest, NextResponse } from "next/server";
+import { issueSession } from "@/lib/session";
 import * as z from "zod";
 
 const VerifyOtpSchema = z.object({
   email: z.string().trim().max(254),
   code: z.string().trim().regex(/^\d{6}$/),
-  purpose: z.enum(OTP_PURPOSES).default("login"),
+  purpose: z.literal("login").default("login"),
 });
 
 function accountForClient(account: {
@@ -54,7 +50,7 @@ export async function POST(request: NextRequest) {
   }
 
   const normalized = normalizeOtpEmail(result.data.email);
-  const verification = await verifyOtp(normalized, result.data.purpose, result.data.code);
+  const verification = await verifyOtp(normalized, "login", result.data.code);
   if (!verification.ok) {
     return NextResponse.json({ message: verification.message }, { status: 401 });
   }
@@ -62,56 +58,22 @@ export async function POST(request: NextRequest) {
   try {
     await dbConnect();
 
-    let account = null;
-    let created = false;
-    const sessionIdentity = getGuestSessionIdentity(request);
+    let account = await GuestAccountDB.findOne({ email: normalized }).select("+googleSub");
+    const created = !account;
 
-    if (sessionIdentity?.accountId) {
-      const sessionAccount = await GuestAccountDB.findById(
-        sessionIdentity.accountId,
-      ).select("+googleSub");
-      if (sessionAccount && accountNeedsMigration(sessionAccount)) {
-        const emailOwner = await GuestAccountDB.findOne({
-          email: normalized,
-          _id: { $ne: sessionAccount._id },
-        }).select("_id");
-        if (emailOwner) {
-          return NextResponse.json(
-            { message: "Este e-mail já está associado a outra conta" },
-            { status: 409 },
-          );
-        }
-        sessionAccount.email = normalized;
-        sessionAccount.emailVerified = true;
-        if (!sessionAccount.migratedAt) sessionAccount.migratedAt = new Date();
-        await sessionAccount.save();
-        await backfillGuestAccountRecords(
-          String(sessionAccount._id),
-          sessionAccount.phone,
-        );
-        account = sessionAccount;
-      }
-    }
-
-    if (!account) {
-      account = await GuestAccountDB.findOne({ email: normalized }).select(
-        "+googleSub",
+    if (account && account.emailVerified !== true) {
+      return NextResponse.json(
+        { message: "Este e-mail ainda precisa ser verificado nas configurações da conta. Se você perdeu o acesso, fale com o organizador." },
+        { status: 403 },
       );
-      if (account) {
-        if (account.emailVerified !== true) {
-          account.emailVerified = true;
-          if (!account.migratedAt) account.migratedAt = new Date();
-          await account.save();
-        }
-      } else {
-        account = await GuestAccountDB.create({
-          name: "",
-          email: normalized,
-          emailVerified: true,
-          migratedAt: new Date(),
-        });
-        created = true;
-      }
+    }
+    if (!account) {
+      account = await GuestAccountDB.create({
+        name: "",
+        email: normalized,
+        emailVerified: true,
+        migratedAt: new Date(),
+      });
     }
 
     if (created) {
@@ -123,10 +85,7 @@ export async function POST(request: NextRequest) {
       created,
       account: accountForClient(account),
     });
-    setGuestSessionCookie(
-      response,
-      createGuestSessionToken(String(account._id), account.phone, account.email),
-    );
+    await issueSession(response, "guest", String(account._id));
     return response;
   } catch (error) {
     if (

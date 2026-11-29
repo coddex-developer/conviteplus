@@ -1,16 +1,17 @@
 import dbConnect from "@/lib/mongodb";
-import { adminAuthorizationError } from "@/lib/admin-auth";
+import { recordAudit } from "@/lib/audit";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { getAdminSession } from "@/lib/admin-auth";
 import { deleteManagedCloudinaryImage } from "@/lib/cloudinary-assets";
 import EventDB from "@/models/EventDB";
-import { getGuestSessionPhone } from "@/lib/guest-auth";
+import { getGuestSessionIdentity } from "@/lib/guest-auth";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
-import { EventSchema } from "../route";
-
-const EventSchemaUpdate = EventSchema;
+import { parseEventUpdate } from "@/lib/event-schema";
+import { isEventPublicationActive } from "@/lib/billing";
 
 export async function GET(
     _req: NextRequest,
@@ -23,19 +24,20 @@ export async function GET(
 
     try {
         await dbConnect();
-        const event = await EventDB.findById(id)
-            .select("image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline")
+        const event = await EventDB.findOne({ _id: id, published: { $ne: false }, archivedAt: null })
+            .select("organizationId billingGrant image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline")
             .lean();
-        if (!event) {
+        if (!event || !(await isEventPublicationActive(event))) {
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
 
-        const phone = getGuestSessionPhone(_req);
+        const identity = await getGuestSessionIdentity(_req);
         let participationStatus: "pending" | "approved" | "rejected" | null = null;
-        if (phone) {
+        if (identity) {
+            const lookup = { eventId: id, accountId: identity.accountId };
             const [rsvp, request] = await Promise.all([
-                RSVPDB.exists({ eventId: id, phone }),
-                ParticipationRequestDB.findOne({ eventId: id, phone })
+                RSVPDB.exists(lookup),
+                ParticipationRequestDB.findOne(lookup)
                     .select("status")
                     .lean(),
             ]);
@@ -60,7 +62,7 @@ export async function GET(
                 !!event.rsvpDeadline &&
                 event.rsvpDeadline.getTime() <= Date.now(),
             participationStatus,
-        });
+        }, { headers: { "Cache-Control": "private, no-store" } });
     } catch (error) {
         console.error("Erro ao buscar evento:", error);
         return NextResponse.json(
@@ -71,8 +73,8 @@ export async function GET(
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-    const authorizationError = adminAuthorizationError(req);
-    if (authorizationError) return authorizationError;
+    const actor = await getAdminSession(req);
+    if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
 
     const { id } = await params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -86,12 +88,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         return NextResponse.json({ message: "Corpo JSON inválido" }, { status: 400 });
     }
 
-    const EventPatchSchema = EventSchemaUpdate.partial()
-        .strict()
-        .refine((data) => Object.keys(data).length > 0, {
-            message: "Informe ao menos um campo para atualizar",
-        });
-    const result = EventPatchSchema.safeParse(body);
+    const result = parseEventUpdate(body);
 
     if (!result.success) {
         return NextResponse.json(
@@ -111,10 +108,21 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
 
     try {
-        await dbConnect();
-        const event = await EventDB.findByIdAndUpdate(id, result.data, {
-            new: true,
-            runValidators: true,
+        const event = await withDbTransaction(async (session) => {
+            const updated = await EventDB.findOneAndUpdate(
+                { _id: id, ...(result.data.published === true ? { archivedAt: null } : {}) },
+                result.data,
+                { new: true, runValidators: true, session },
+            );
+            if (!updated) return null;
+            await recordAudit({
+                actorId: actor.id,
+                role: "admin",
+                organizationId: updated.organizationId,
+                resourceId: updated._id,
+                action: "event.update",
+            }, session);
+            return updated;
         });
 
         if (!event) {
@@ -135,8 +143,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-    const authorizationError = adminAuthorizationError(_req);
-    if (authorizationError) return authorizationError;
+    const actor = await getAdminSession(_req);
+    if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
 
     const { id } = await params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -164,12 +172,25 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
             );
         }
 
-        await event.deleteOne();
-        await Promise.all([
-            RSVPDB.deleteMany({ eventId: id }),
-            ParticipationRequestDB.deleteMany({ eventId: id }),
-            RSVPChangeNotificationDB.deleteMany({ eventId: id }),
-        ]);
+        const deletion = await withDbTransaction(async (session) => {
+            const deleted = await EventDB.findOneAndDelete({ _id: id }, { session });
+            if (!deleted) return null;
+
+            await RSVPDB.deleteMany({ eventId: id }, { session });
+            await ParticipationRequestDB.deleteMany({ eventId: id }, { session });
+            await RSVPChangeNotificationDB.deleteMany({ eventId: id }, { session });
+            await recordAudit({
+                actorId: actor.id,
+                role: "admin",
+                organizationId: deleted.organizationId,
+                resourceId: deleted._id,
+                action: "event.delete",
+            }, session);
+            return deleted._id;
+        });
+        if (!deletion) {
+            return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
+        }
 
         return NextResponse.json(
             {

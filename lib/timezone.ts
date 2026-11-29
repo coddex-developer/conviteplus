@@ -1,4 +1,4 @@
-const DEFAULT_TIME_ZONE = "America/Sao_Paulo";
+export const DEFAULT_TIME_ZONE = "America/Sao_Paulo";
 
 function getTimeZoneOffsetMs(utcMs: number, timeZone: string) {
   const formatter = new Intl.DateTimeFormat("en-US", {

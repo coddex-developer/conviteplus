@@ -1,0 +1,53 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+
+export const mercadoPagoMode = z.enum(["test", "production"]);
+export type MercadoPagoMode = z.infer<typeof mercadoPagoMode>;
+
+export function mercadoPagoActiveMode(): MercadoPagoMode {
+  return process.env.MERCADO_PAGO_MODE === "production" ? "production" : "test";
+}
+
+export function mercadoPagoCheckoutOrigin() {
+  try {
+    const url = new URL(process.env.MERCADO_PAGO_CHECKOUT_ORIGIN ?? "");
+    return url.protocol === "https:" && url.href === url.origin + "/" ? url.origin : null;
+  } catch { return null; }
+}
+
+export function mercadoPagoCheckoutUrl(raw: string) {
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" && !url.username && !url.password &&
+      ["www.mercadopago.com.br", "www.mercadopago.com", "www.mercadopago.com.ar",
+        "sandbox.mercadopago.com.br", "sandbox.mercadopago.com", "sandbox.mercadopago.com.ar"].includes(url.hostname)
+      ? url.href : null;
+  } catch { return null; }
+}
+
+export function validMercadoPagoSignature(secret: string, id: string, requestId: string, signature: string) {
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id) || !/^[a-zA-Z0-9_-]{1,150}$/.test(requestId)) return false;
+  const pieces = signature.split(",").map((part) => part.trim().split("="));
+  const timestamps = pieces.filter(([key]) => key === "ts");
+  const hashes = pieces.filter(([key]) => key === "v1");
+  if (timestamps.length !== 1 || hashes.length !== 1) return false;
+  const timestamp = timestamps[0][1];
+  const hash = hashes[0][1];
+  if (!/^\d{10,13}$/.test(timestamp ?? "") || !/^[a-f0-9]{64}$/i.test(hash ?? "")) return false;
+  const message = `id:${id.toLowerCase()};request-id:${requestId};ts:${timestamp};`;
+  return timingSafeEqual(createHmac("sha256", secret).update(message).digest(), Buffer.from(hash, "hex"));
+}
+
+export async function mercadoPagoRequest(path: string, token: string, init?: RequestInit, idempotencyKey?: string) {
+  const url = new URL(path, "https://api.mercadopago.com");
+  if (url.origin !== "https://api.mercadopago.com") throw new Error("Destino inválido do Mercado Pago.");
+  return fetch(url, {
+    ...init,
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(12000),
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json",
+      ...(idempotencyKey ? { "X-Idempotency-Key": idempotencyKey } : {}),
+    },
+  });
+}

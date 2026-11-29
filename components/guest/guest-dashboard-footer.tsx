@@ -1,5 +1,5 @@
-import {  CalendarHeart } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 
 export function GuestDashboardFooter() {
   return (
@@ -14,6 +14,7 @@ export function GuestDashboardFooter() {
             </p>
           </div>
         </div>
+        <Link href="/convidado/ajuda" className="text-sm font-medium underline underline-offset-4">Ajuda e atendimento</Link>
         <p className="text-xs text-muted-foreground text-center md:text-right">
           ConvitePlus · Todos os direitos reservados.
         </p>

@@ -24,6 +24,7 @@ type GuestNotification = {
     _id: string;
     eventName: string;
     dateOfEvent: string;
+    published: boolean;
   };
 };
 
@@ -38,12 +39,13 @@ const statusLabels: Record<GuestNotification["status"], string> = {
   rejected: "Pedido não aprovado",
 };
 
-export function GuestNotificationBell() {
+export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean } = {}) {
   const router = useRouter();
   const [notifications, setNotifications] = useState<GuestNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const loadNotifications = useCallback(async () => {
     const response = await fetch("/api/guest/notifications", {
@@ -53,7 +55,7 @@ export function GuestNotificationBell() {
       | NotificationsResponse
       | { message?: string };
     if (response.status === 401) {
-      router.replace("/guest/login?next=%2Fguest%2Fdashboard");
+      router.replace("/convidado/entrar?next=%2Fconvidado");
       return;
     }
     if (
@@ -73,7 +75,7 @@ export function GuestNotificationBell() {
   }, [router]);
 
   async function openNotifications() {
-    setOpen(true);
+    if (!fullPage) setOpen(true);
     try {
       const data = await loadNotifications();
       if (!data) return;
@@ -140,7 +142,7 @@ export function GuestNotificationBell() {
           description:
             error instanceof Error ? error.message : "Tente novamente.",
         });
-      });
+      }).finally(() => setLoading(false));
     }, 0);
     const interval = window.setInterval(() => {
       void loadNotifications().catch((error: unknown) => {
@@ -152,6 +154,85 @@ export function GuestNotificationBell() {
       window.clearInterval(interval);
     };
   }, [loadNotifications]);
+
+  const activity = (
+    <>
+    <div className="mb-4 flex flex-wrap justify-end gap-2">
+      {fullPage && (
+        <Button disabled={unreadCount === 0} size="sm" variant="outline" onClick={() => void openNotifications()}>
+          Marcar como lidas
+        </Button>
+      )}
+      <Button
+        disabled={clearing || notifications.length === 0}
+        onClick={() => void clearNotifications()}
+        size="sm"
+        variant="outline"
+      >
+        <Trash2 aria-hidden="true" className="mr-2 size-4" />
+        {clearing ? "Limpando..." : "Limpar notificações"}
+      </Button>
+    </div>
+    <div className="space-y-3">
+      {loading ? <p role="status" className="text-sm text-app-ink-muted">Carregando notificações…</p> : notifications.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+          Nenhuma notificação para exibir.
+        </p>
+      ) : (
+        notifications.map((notification) => (
+          <article
+            className={`rounded-2xl border p-4 transition ${
+              notification.readAt
+                ? "border-border/70 bg-card"
+                : "border-primary/25 bg-primary/[0.03]"
+            }`}
+            key={notification._id}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-semibold">{notification.event.eventName}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {formatEventDate(notification.event.dateOfEvent)}
+                </p>
+              </div>
+              <span
+                className={`w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                  notification.status === "pending"
+                    ? "bg-amber-500/10 text-amber-800"
+                    : notification.status === "approved"
+                      ? "bg-emerald-500/10 text-emerald-800"
+                      : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {statusLabels[notification.status]}
+              </span>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
+              <p className="text-xs text-muted-foreground">
+                Atualizado em{" "}
+                {new Date(notification.updatedAt).toLocaleString("pt-BR")}
+              </p>
+              {(notification.status === "approved" || notification.event.published) && (
+                <Link className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                  href={notification.status === "approved" ? `/convidado/convites/${notification.event._id}` : `/e/${notification.event._id}`}
+                  onClick={() => setOpen(false)}>
+                  Ver evento <ExternalLink aria-hidden="true" className="size-3.5" />
+                </Link>
+              )}
+              {notification.readAt && (
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <Check className="size-3.5" />
+                  Lida
+                </span>
+              )}
+            </div>
+          </article>
+        ))
+      )}
+    </div>
+    </>
+  );
+  if (fullPage) return activity;
 
   return (
     <>
@@ -185,75 +266,7 @@ export function GuestNotificationBell() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="mb-4 flex justify-end">
-            <Button
-              disabled={clearing || notifications.length === 0}
-              onClick={() => void clearNotifications()}
-              size="sm"
-              variant="outline"
-            >
-              <Trash2 aria-hidden="true" className="mr-2 size-4" />
-              {clearing ? "Limpando..." : "Limpar notificações"}
-            </Button>
-          </div>
-          <div className="space-y-3">
-            {notifications.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-                Você ainda não solicitou participação em outros eventos.
-              </p>
-            ) : (
-              notifications.map((notification) => (
-                <article
-                  className={`rounded-2xl border p-4 transition ${
-                    notification.readAt
-                      ? "border-border/70 bg-card"
-                      : "border-primary/25 bg-primary/[0.03]"
-                  }`}
-                  key={notification._id}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-semibold">{notification.event.eventName}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {formatEventDate(notification.event.dateOfEvent)}
-                      </p>
-                    </div>
-                    <span
-                      className={`w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        notification.status === "pending"
-                          ? "bg-amber-500/10 text-amber-800"
-                          : notification.status === "approved"
-                            ? "bg-emerald-500/10 text-emerald-800"
-                            : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {statusLabels[notification.status]}
-                    </span>
-                  </div>
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
-                    <p className="text-xs text-muted-foreground">
-                      Atualizado em{" "}
-                      {new Date(notification.updatedAt).toLocaleString("pt-BR")}
-                    </p>
-                    <Link
-                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
-                      href={`/guest/events/${notification.event._id}`}
-                      onClick={() => setOpen(false)}
-                    >
-                      Ver evento
-                      <ExternalLink className="size-3.5" />
-                    </Link>
-                    {notification.readAt && (
-                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                        <Check className="size-3.5" />
-                        Lida
-                      </span>
-                    )}
-                  </div>
-                </article>
-              ))
-            )}
-          </div>
+          {activity}
         </DialogContent>
       </Dialog>
     </>

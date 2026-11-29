@@ -4,6 +4,7 @@ import {
 } from "@/lib/guest-auth";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
+import { guestAccountForClient } from "@/lib/guest-account";
 import { requestOtp } from "@/lib/guest-otp";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
@@ -24,47 +25,15 @@ const EmailPatchSchema = z
     message: "Informe ao menos uma alteração",
   });
 
-function accountForClient(account: {
-  _id: unknown;
-  name?: string;
-  phone?: string | null;
-  email?: string | null;
-  emailVerified?: boolean;
-  emailNotificationsEnabled?: boolean;
-  googlePicture?: string | null;
-  googleSub?: string | null;
-}) {
-  return {
-    name: account.name ?? "",
-    phone: account.phone ?? null,
-    email: account.email ?? null,
-    emailVerified: account.emailVerified === true,
-    emailNotificationsEnabled: account.emailNotificationsEnabled !== false,
-    googlePicture: account.googlePicture ?? null,
-    googleLinked: Boolean(account.googleSub),
-  };
-}
-
-function findAccount(identity: {
-  accountId: string | null;
-  phone: string | null;
-}) {
-  const query = identity.accountId
-    ? GuestAccountDB.findById(identity.accountId)
-    : GuestAccountDB.findOne({ phone: identity.phone });
-  return query.select(
-    "name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub +emailVerificationTokenHash +emailVerificationExpiresAt",
+function findAccount(accountId: string) {
+  return GuestAccountDB.findById(accountId).select(
+    "name phone email pendingEmail emailVerified emailNotificationsEnabled googlePicture +googleSub",
   );
 }
 
 export async function PATCH(request: NextRequest) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
 
   let body: unknown;
   try {
@@ -83,7 +52,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     await dbConnect();
-    const account = await findAccount(identity);
+    const account = await findAccount(identity.accountId);
     if (!account) {
       return NextResponse.json(
         { message: "Conta de convidado não encontrada" },
@@ -96,48 +65,52 @@ export async function PATCH(request: NextRequest) {
         result.data.emailNotificationsEnabled;
     }
 
+    let emailToVerify: string | null = null;
     if (result.data.email !== undefined) {
-      const nextEmail = result.data.email?.toLowerCase() ?? null;
+      const nextEmail = result.data.email?.toLowerCase() || null;
+      if (!account.googleSub && !nextEmail) {
+        return NextResponse.json(
+          { message: "Mantenha um e-mail para acessar sua conta." },
+          { status: 400 },
+        );
+      }
+      if (account.googleSub && nextEmail !== account.email) {
+        return NextResponse.json(
+          { message: "O e-mail desta conta é gerenciado pelo Google." },
+          { status: 403 },
+        );
+      }
 
-      if (!nextEmail) {
-        account.email = undefined;
-        account.emailVerified = false;
-        account.emailVerificationTokenHash = undefined;
-        account.emailVerificationExpiresAt = undefined;
-      } else if (nextEmail !== account.email || account.emailVerified !== true) {
-        const emailOwner = await GuestAccountDB.findOne({
+      if (nextEmail === account.email && account.emailVerified) {
+        account.pendingEmail = undefined;
+      } else if (nextEmail && nextEmail !== account.pendingEmail) {
+        const emailOwner = await GuestAccountDB.exists({
           email: nextEmail,
           _id: { $ne: account._id },
-        }).select("_id");
+        });
         if (emailOwner) {
           return NextResponse.json(
             { message: "Este e-mail já está associado a outra conta" },
             { status: 409 },
           );
         }
-
-        const isGoogleEmail = Boolean(account.googleSub) && nextEmail === account.email;
-        account.email = nextEmail;
-        account.emailVerified = isGoogleEmail;
-        account.emailVerificationTokenHash = undefined;
-        account.emailVerificationExpiresAt = undefined;
-
-        if (!isGoogleEmail) {
-          await account.save();
-
-          const outcome = await requestOtp(nextEmail, "verification");
-          if (!outcome.ok) {
-            return NextResponse.json(
-              { message: outcome.message },
-              { status: outcome.status },
-            );
-          }
-        }
+        account.pendingEmail = nextEmail;
+        emailToVerify = nextEmail;
       }
     }
 
     await account.save();
-    return NextResponse.json({ account: accountForClient(account) });
+
+    if (emailToVerify) {
+      const outcome = await requestOtp(emailToVerify, "verification");
+      if (!outcome.ok) {
+        return NextResponse.json({
+          account: guestAccountForClient(account),
+          verificationMessage: outcome.message,
+        });
+      }
+    }
+    return NextResponse.json({ account: guestAccountForClient(account) });
   } catch (error) {
     if (
       typeof error === "object" &&
@@ -159,33 +132,29 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
 
   try {
     await dbConnect();
-    const account = await findAccount(identity);
+    const account = await findAccount(identity.accountId);
     if (!account) {
       return NextResponse.json(
         { message: "Conta de convidado não encontrada" },
         { status: 404 },
       );
     }
-    if (!account.email || account.emailVerified === true) {
-      return NextResponse.json({ account: accountForClient(account) });
+    const address = account.pendingEmail ?? (!account.emailVerified ? account.email : null);
+    if (!address) {
+      return NextResponse.json({ message: "Nenhum e-mail está aguardando verificação." }, { status: 409 });
     }
 
-    const outcome = await requestOtp(account.email, "verification");
+    const outcome = await requestOtp(address, "verification");
     if (!outcome.ok) {
       return NextResponse.json({ message: outcome.message }, { status: outcome.status });
     }
 
-    return NextResponse.json({ account: accountForClient(account) });
+    return NextResponse.json({ account: guestAccountForClient(account) });
   } catch (error) {
     console.error("Erro ao reenviar verificação de e-mail:", error);
     return NextResponse.json(

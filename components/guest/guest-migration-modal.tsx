@@ -107,7 +107,7 @@ export function GuestMigrationModal({
               </Button>
               <form action="/api/guest/auth/google" method="get">
                 <input name="mode" type="hidden" value="link" />
-                <input name="next" type="hidden" value="/guest/dashboard" />
+                <input name="next" type="hidden" value="/convidado" />
                 <Button className="w-full" size="lg" type="submit" variant="outline">
                   Continuar com Google
                 </Button>

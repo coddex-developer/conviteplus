@@ -45,16 +45,18 @@ export function hashOtpCode(code: string) {
 
 async function sendOtpEmail(email: string, code: string, purpose: OtpPurpose) {
   const smtp = await getSmtpSettings();
-  const subject =
-    purpose === "login"
-      ? "Seu código de acesso — ConvitePlus"
-      : purpose === "rsvp"
-        ? "Seu código de confirmação — ConvitePlus"
-        : "Seu código de verificação — ConvitePlus";
-  const intro =
-    purpose === "rsvp"
-      ? "Use o código abaixo para confirmar sua resposta ao convite:"
-      : "Use o código abaixo para continuar:";
+  const subject = {
+    login: "Seu código de acesso — ConvitePlus",
+    organizer_login: "Seu código de acesso de organizador — ConvitePlus",
+    rsvp: "Seu código de confirmação — ConvitePlus",
+    verification: "Seu código de verificação — ConvitePlus",
+    recovery: "Seu código de recuperação — ConvitePlus",
+  }[purpose];
+  const introByPurpose: Partial<Record<OtpPurpose, string>> = {
+    organizer_login: "Use o código abaixo para entrar na área do organizador:",
+    rsvp: "Use o código abaixo para confirmar sua resposta ao convite:",
+  };
+  const intro = introByPurpose[purpose] ?? "Use o código abaixo para continuar:";
   const plainIntro =
     purpose === "rsvp"
       ? "Seu código de confirmação de presença é"
@@ -138,7 +140,7 @@ export async function requestOtp(
   }
 
   const code = generateOtpCode();
-  await GuestOtpDB.create({
+  const pendingOtp = await GuestOtpDB.create({
     email: normalized,
     purpose,
     codeHash: hashOtpCode(code),
@@ -150,6 +152,7 @@ export async function requestOtp(
   try {
     await sendOtpEmail(normalized, code, purpose);
   } catch (error) {
+    await GuestOtpDB.updateOne({ _id: pendingOtp._id, consumedAt: null }, { $set: { consumedAt: new Date() } });
     console.error("Erro ao enviar código OTP:", error);
     return { ok: false, message: describeSmtpError(error), status: 502 };
   }
@@ -179,7 +182,7 @@ export type RsvpOtpResult =
  * envios a cada 2 minutos (o envio inicial + 3 reenvios) e um intervalo mínimo
  * de 30s entre cada envio, para não sobrecarregar o servidor de e-mail.
  */
-export async function requestRsvpOtp(email: string): Promise<RsvpOtpResult> {
+export async function requestRsvpOtp(email: string, eventId: string, invitationScope?: string): Promise<RsvpOtpResult> {
   await dbConnect();
   const normalized = normalizeOtpEmail(email);
 
@@ -249,6 +252,8 @@ export async function requestRsvpOtp(email: string): Promise<RsvpOtpResult> {
   await GuestOtpDB.create({
     email: normalized,
     purpose: "rsvp",
+    eventId,
+    invitationScope: invitationScope ?? null,
     codeHash: hashOtpCode(code),
     expiresAt: new Date(now + OTP_TTL_MS),
     resendAt: new Date(now + RSVP_OTP_MIN_GAP_MS),
@@ -281,19 +286,25 @@ export async function verifyOtp(
   email: string,
   purpose: OtpPurpose,
   code: string,
+  eventId?: string,
+  invitationScope?: string,
 ): Promise<OtpVerifyResult> {
   await dbConnect();
   const normalized = normalizeOtpEmail(email);
 
+  if (purpose === "rsvp" && !eventId) {
+    return { ok: false, message: "Solicite um código pelo link do convite." };
+  }
+
   const latest = await GuestOtpDB.findOne({
     email: normalized,
     purpose,
-    consumedAt: null,
+    ...(eventId ? { eventId, invitationScope: invitationScope ?? null } : {}),
   })
-    .sort({ createdAt: -1 })
+    .sort({ createdAt: -1, _id: -1 })
     .select("+codeHash");
 
-  if (!latest) {
+  if (!latest || latest.consumedAt) {
     return { ok: false, message: "Nenhum código ativo. Solicite um novo código." };
   }
   if (latest.expiresAt.getTime() <= Date.now()) {
@@ -307,23 +318,22 @@ export async function verifyOtp(
   const actual = Buffer.from(hashOtpCode(code));
   const matches =
     expected.length === actual.length && timingSafeEqual(expected, actual);
+  const active = {
+    _id: latest._id,
+    consumedAt: null,
+    expiresAt: { $gt: new Date() },
+    attempts: { $lt: OTP_MAX_ATTEMPTS },
+  };
   if (!matches) {
-    latest.attempts += 1;
-    await latest.save();
+    await GuestOtpDB.updateOne(active, { $inc: { attempts: 1 } });
     return { ok: false, message: "Código incorreto. Verifique e tente novamente." };
   }
 
-  latest.consumedAt = new Date();
-  await latest.save();
-  await GuestOtpDB.updateMany(
-    {
-      email: normalized,
-      purpose,
-      consumedAt: null,
-      _id: { $ne: latest._id },
-    },
+  const consumed = await GuestOtpDB.updateOne(
+    active,
     { $set: { consumedAt: new Date() } },
   );
-
-  return { ok: true };
+  return consumed.modifiedCount === 1
+    ? { ok: true }
+    : { ok: false, message: "O código não está mais disponível. Solicite um novo código." };
 }

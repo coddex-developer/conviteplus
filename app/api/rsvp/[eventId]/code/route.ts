@@ -1,6 +1,6 @@
 import dbConnect from "@/lib/mongodb";
 import { requestRsvpOtp } from "@/lib/guest-otp";
-import { isValidInvitationToken } from "@/lib/invitation-token";
+import { resolveInvitation, invitationMayUseEmail } from "@/lib/individual-invitations";
 import EventDB from "@/models/EventDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
@@ -46,18 +46,19 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   }
 
   try {
+    const invitation = await resolveInvitation(eventId, result.data.invitationToken);
+    if (!invitation) {
+      return NextResponse.json(
+        { message: "Use o link de convite enviado pelo organizador" },
+        { status: 403 },
+      );
+    }
     await dbConnect();
-    const event = await EventDB.findById(eventId).select("rsvpDeadline");
+    const event = await EventDB.findOne({ _id: eventId, archivedAt: null }).select("rsvpDeadline");
     if (!event) {
       return NextResponse.json(
         { message: "Evento não encontrado" },
         { status: 404 },
-      );
-    }
-    if (!isValidInvitationToken(eventId, result.data.invitationToken)) {
-      return NextResponse.json(
-        { message: "Use o link de convite enviado pelo organizador" },
-        { status: 403 },
       );
     }
     if (event.rsvpDeadline && event.rsvpDeadline.getTime() <= Date.now()) {
@@ -67,7 +68,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const outcome = await requestRsvpOtp(result.data.email);
+    if (!invitationMayUseEmail(invitation, result.data.email)) {
+      return NextResponse.json({ message: "Use o e-mail do destinatário do convite." }, { status: 403 });
+    }
+    const outcome = await requestRsvpOtp(result.data.email, eventId, invitation.kind === "individual" ? invitation.tokenHash : undefined);
     if (!outcome.ok) {
       return NextResponse.json(
         {

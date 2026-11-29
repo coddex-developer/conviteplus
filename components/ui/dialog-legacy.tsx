@@ -12,7 +12,7 @@ import { Cancel01Icon } from "@hugeicons/core-free-icons"
  * Cópia congelada do `Dialog` original.
  *
  * Usada apenas por componentes que aparecem nas rotas preservadas
- * (`/guest/events/[id]`), como o sino de notificações do convidado.
+ * (`/convidado/convites/[id]`), como o sino de notificações do convidado.
  */
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />

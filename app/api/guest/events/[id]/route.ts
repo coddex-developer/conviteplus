@@ -1,5 +1,4 @@
 import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
-import { guestLookupFilter } from "@/lib/guest-account";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -10,13 +9,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const authorizationError = guestAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-
-  const identity = getGuestSessionIdentity(request);
-  if (!identity) {
-    return NextResponse.json({ message: "Sessão expirada" }, { status: 401 });
-  }
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
 
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -25,7 +19,7 @@ export async function GET(
 
   try {
     await dbConnect();
-    const lookup = guestLookupFilter(identity);
+    const lookup = { accountId: identity.accountId };
     const [event, response] = await Promise.all([
       EventDB.findById(id)
         .select(

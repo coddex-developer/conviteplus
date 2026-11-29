@@ -47,7 +47,7 @@ export function EventEmailNotificationsDialog({
           | { emailNotificationsEnabled: boolean }
           | { message?: string };
         if (response.status === 401) {
-          router.replace("/login");
+          router.replace("/admin/entrar");
           return null;
         }
         if (!response.ok || !("emailNotificationsEnabled" in data)) {
@@ -93,7 +93,7 @@ export function EventEmailNotificationsDialog({
       );
       const data = (await response.json()) as { message?: string };
       if (response.status === 401) {
-        router.replace("/login");
+        router.replace("/admin/entrar");
         return;
       }
       if (!response.ok) {
@@ -179,7 +179,7 @@ export function EventEmailNotificationsDialog({
 
                 <Link
                   className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  href={`/dashboard/events/${eventId}/modelos`}
+                  href={`/admin/eventos/${eventId}/modelos`}
                   onClick={() => onOpenChange(false)}
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -197,7 +197,7 @@ export function EventEmailNotificationsDialog({
 
                 <Link
                   className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  href={`/dashboard/events/${eventId}/aviso`}
+                  href={`/admin/eventos/${eventId}/aviso`}
                   onClick={() => onOpenChange(false)}
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">

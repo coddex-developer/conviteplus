@@ -73,7 +73,7 @@ const SAMPLE_VARIABLES: Record<string, string> = {
   local_evento: "Av. Paulista, 1000 — São Paulo, SP",
   prazo_confirmacao: "20/12/2026 23:59",
   link_convite: "https://conviteplus.online/convite/exemplo",
-  link_dashboard: "https://conviteplus.online/guest/dashboard",
+  link_dashboard: "https://conviteplus.online/convidado",
   nome_organizador: "João",
   contato_organizador: "joao@exemplo.com",
 };
@@ -162,7 +162,7 @@ export function EventTemplatesClient({ eventId }: Props) {
             | NotificationsData
             | { message?: string };
           if (response.status === 401) {
-            router.replace("/login");
+            router.replace("/admin/entrar");
             return null;
           }
           if (!response.ok || !("emailTemplates" in data)) {
@@ -203,7 +203,7 @@ export function EventTemplatesClient({ eventId }: Props) {
   const editingDisabled = !customizing || togglingCustom;
 
   function switchTab(key: EmailTemplateKey) {
-    router.replace(`/dashboard/events/${eventId}/modelos?modelo=${key}`);
+    router.replace(`/admin/eventos/${eventId}/modelos?modelo=${key}`);
   }
 
   function updateTemplate(
@@ -244,7 +244,7 @@ export function EventTemplatesClient({ eventId }: Props) {
       );
       const data = (await response.json()) as { message?: string };
       if (response.status === 401) {
-        router.replace("/login");
+        router.replace("/admin/entrar");
         return;
       }
       if (!response.ok) {
@@ -282,7 +282,7 @@ export function EventTemplatesClient({ eventId }: Props) {
       );
       const data = (await response.json()) as { message?: string };
       if (response.status === 401) {
-        router.replace("/login");
+        router.replace("/admin/entrar");
         return;
       }
       if (!response.ok) {
@@ -339,7 +339,7 @@ export function EventTemplatesClient({ eventId }: Props) {
       <div className="mx-auto w-full max-w-6xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
-          href={`/dashboard/events/${eventId}`}
+          href={`/admin/eventos/${eventId}`}
         >
           <ArrowLeft className="size-4" />
           Voltar para o evento

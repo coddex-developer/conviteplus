@@ -1,11 +1,13 @@
-import { adminAuthorizationError } from "@/lib/admin-auth";
+import { adminAuthorizationError, getAdminSession } from "@/lib/admin-auth";
 import {
   encryptAdminSecret,
-  decryptAdminSecret,
   getAdminSettingsRecord,
+  getSmtpSettings,
 } from "@/lib/admin-settings";
+import { recordAudit } from "@/lib/audit";
+import { withDbTransaction } from "@/lib/db-transaction";
 import dbConnect from "@/lib/mongodb";
-import { verifySmtpConnection, type SmtpConfigInput } from "@/lib/smtp";
+import { isAllowedSmtpDestination, verifySmtpConnection, type SmtpConfigInput } from "@/lib/smtp";
 import AdminSettingsDB from "@/models/AdminSettingsDB";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
@@ -34,32 +36,12 @@ const SettingsPatchSchema = z
   });
 
 async function getEmailSettingsForClient() {
-  const settings = await getAdminSettingsRecord();
-  const hasPassword = Boolean(
-    decryptAdminSecret(settings?.smtpPasswordEncrypted) ??
-      process.env.SMTP_PASSWORD,
-  );
-  return {
-    email: {
-      fromEmail:
-        settings?.smtpFromEmail ||
-        process.env.SMTP_FROM_EMAIL ||
-        "coddexdeveloper@conviteplus.online",
-      fromName:
-        settings?.smtpFromName || process.env.SMTP_FROM_NAME || "ConvitePlus",
-      host: settings?.smtpHost || process.env.SMTP_HOST || "",
-      port: settings?.smtpPort ?? 465,
-      encryption: settings?.smtpEncryption === "starttls" ? "starttls" : "ssl",
-      username: settings?.smtpUsername || process.env.SMTP_USERNAME || "",
-      hasPassword,
-      testedAt: settings?.smtpTestedAt ?? null,
-      enabled: settings?.emailNotificationsEnabled ?? false,
-    },
-  };
+  const { password, ...email } = await getSmtpSettings();
+  return { email: { ...email, hasPassword: Boolean(password) } };
 }
 
 export async function GET(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   try {
@@ -75,8 +57,6 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
-  if (authorizationError) return authorizationError;
 
   let body: unknown;
   try {
@@ -96,7 +76,8 @@ export async function PATCH(request: NextRequest) {
   const data = result.data;
 
   try {
-    await dbConnect();
+    const actor = await getAdminSession(request);
+    if (!actor) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401 });
     const settings = await getAdminSettingsRecord();
 
     const updates: Record<string, string | number | boolean | Date | null> = {};
@@ -127,63 +108,32 @@ export async function PATCH(request: NextRequest) {
       delete unset.smtpUsername;
     }
 
+    const stored = await getSmtpSettings();
     const effective = {
-      fromEmail: String(
-        updates.smtpFromEmail ??
-          settings?.smtpFromEmail ??
-          "coddexdeveloper@conviteplus.online",
-      ),
-      fromName: String(
-        updates.smtpFromName ?? settings?.smtpFromName ?? "ConvitePlus",
-      ),
-      host: String(updates.smtpHost ?? settings?.smtpHost ?? ""),
-      port: Number(updates.smtpPort ?? settings?.smtpPort ?? 465),
-      encryption: ((updates.smtpEncryption ??
-        settings?.smtpEncryption ??
-        "ssl") === "starttls"
-        ? "starttls"
-        : "ssl") as "ssl" | "starttls",
-      username: String(
-        updates.smtpUsername ?? settings?.smtpUsername ?? "",
-      ),
-      password: data.smtpPassword
-        ? data.smtpPassword
-        : (decryptAdminSecret(settings?.smtpPasswordEncrypted) ??
-          process.env.SMTP_PASSWORD ??
-          ""),
+      fromEmail: data.smtpFromEmail || stored.fromEmail,
+      fromName: data.smtpFromName || stored.fromName,
+      host: data.smtpHost || stored.host,
+      port: data.smtpPort ?? stored.port,
+      encryption: data.smtpEncryption ?? stored.encryption,
+      username: data.smtpUsername || stored.username,
+      password: data.smtpPassword || stored.password,
     } satisfies SmtpConfigInput;
 
-    const wantEnabled = data.emailNotificationsEnabled === true;
+    if (!data.clearSmtpPassword && effective.host && !isAllowedSmtpDestination(effective.host, effective.port, effective.encryption)) {
+      return NextResponse.json({ message: "Use um servidor SMTP autorizado com TLS na porta 465 ou STARTTLS na 587." }, { status: 400 });
+    }
+    const transportChanged = keys.some((key) => data[key] !== undefined) || Boolean(data.smtpPassword);
+    const wantEnabled = !data.clearSmtpPassword && (data.emailNotificationsEnabled ?? (transportChanged && settings?.emailNotificationsEnabled === true));
     if (wantEnabled) {
       const verification = await verifySmtpConnection(effective);
       if (!verification.success) {
-        updates.emailNotificationsEnabled = false;
-        updates.smtpTestedAt = null;
-        const updateOnFailure: Record<string, unknown> = {
-          $set: updates,
-          $setOnInsert: { key: "primary" },
-          ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}),
-        };
-        await (settings
-          ? settings.updateOne(updateOnFailure)
-          : AdminSettingsDB.updateOne({ key: "primary" }, updateOnFailure, {
-              upsert: true,
-            }));
-        return NextResponse.json(
-          {
-            message:
-              "A conexão SMTP falhou ao validar a ativação: " +
-              verification.message +
-              " As configurações foram salvas, mas os envios automáticos continuam desativados.",
-            settings: await getEmailSettingsForClient(),
-          },
-          { status: 400 },
-        );
+        return NextResponse.json({ message: verification.message }, { status: 400 });
       }
       updates.emailNotificationsEnabled = true;
       updates.smtpTestedAt = new Date();
-    } else if (data.emailNotificationsEnabled === false) {
+    } else if (data.emailNotificationsEnabled === false || transportChanged) {
       updates.emailNotificationsEnabled = false;
+      if (transportChanged) updates.smtpTestedAt = null;
     }
 
     const update: Record<string, unknown> = {
@@ -191,9 +141,14 @@ export async function PATCH(request: NextRequest) {
       $setOnInsert: { key: "primary" },
       ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}),
     };
-    await (settings
-      ? settings.updateOne(update)
-      : AdminSettingsDB.updateOne({ key: "primary" }, update, { upsert: true }));
+    const saved = await withDbTransaction(async (session) => {
+      const current = await AdminSettingsDB.findOne({ key: "primary" }).session(session);
+      if (current?.updatedAt?.getTime() !== settings?.updatedAt?.getTime()) return false;
+      const result = await AdminSettingsDB.findOneAndUpdate({ key: "primary" }, update, { upsert: true, new: true, session });
+      await recordAudit({ actorId: actor.id, role: "admin", resourceId: result._id, action: "smtp.update" }, session);
+      return true;
+    });
+    if (!saved) return NextResponse.json({ message: "As configurações mudaram. Recarregue a página antes de salvar." }, { status: 409 });
 
     return NextResponse.json({
       message: "Configurações de e-mail salvas",
@@ -204,9 +159,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json(
       {
         message:
-          error instanceof Error
-            ? error.message
-            : "Não foi possível salvar as configurações de e-mail",
+          "Não foi possível salvar as configurações de e-mail",
       },
       { status: 500 },
     );

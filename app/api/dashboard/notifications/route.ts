@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
 export async function GET(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   try {
@@ -132,7 +132,7 @@ const MarkChangesReadSchema = z
   );
 
 export async function PATCH(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   let body: unknown;
@@ -186,7 +186,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const authorizationError = adminAuthorizationError(request);
+  const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   try {

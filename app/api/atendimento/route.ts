@@ -1,0 +1,38 @@
+
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { accountNeedsMigration, getGuestSessionIdentity } from "@/lib/guest-auth";
+import { getGuestAccount } from "@/lib/guest-account";
+import { getOrganizerScope } from "@/lib/organizer-auth";
+import SupportTicketDB from "@/models/SupportTicketDB";
+
+const ticketSchema = z.object({
+  role: z.enum(["guest", "organizer"]),
+  subject: z.string().trim().min(3).max(120),
+  message: z.string().trim().min(10).max(3000),
+}).strict();
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = ticketSchema.safeParse(await request.json().catch(() => null));
+    if (!body.success) return NextResponse.json({ message: "Confira o assunto e a mensagem." }, { status: 400 });
+    const { role, subject, message } = body.data;
+    const scope = role === "organizer" ? await getOrganizerScope(request) : null;
+    const identity = role === "guest" ? await getGuestSessionIdentity(request) : null;
+    const guest = identity ? await getGuestAccount(identity.accountId) : null;
+    if (!scope && (!guest || accountNeedsMigration(guest))) {
+      return NextResponse.json({ message: "Entre com sua conta verificada para abrir um chamado." }, { status: 401 });
+    }
+
+    const ticket = await SupportTicketDB.create({
+      requesterRole: role,
+      requesterId: scope?.userId ?? guest?._id,
+      organizationId: scope?.organizationId ?? null,
+      subject,
+      message,
+    });
+    return NextResponse.json({ id: String(ticket._id) }, { status: 201 });
+  } catch {
+    return NextResponse.json({ message: "Não foi possível abrir o chamado." }, { status: 500 });
+  }
+}

@@ -87,7 +87,7 @@ export default function NotFound() {
               </Link>
               <Link
                 className={buttonVariants({ variant: "outline", size: "lg" })}
-                href="/guest/login"
+                href="/convidado/entrar"
               >
                 Entrar na minha área
               </Link>
