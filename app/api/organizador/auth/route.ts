@@ -8,6 +8,7 @@ import { endSession, issueSession } from "@/lib/session";
 import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import UserDB from "@/models/UserDB";
+import { withDbTransaction } from "@/lib/db-transaction";
 
 const Login = z.object({
   email: z.email().trim().toLowerCase().max(254),
@@ -28,38 +29,98 @@ export async function POST(request: NextRequest) {
 
   try {
     await dbConnect();
-    const user = await UserDB.findOne({ role: "organizer", login: email, active: true });
-    if (!user || !(await verifyOtp(email, "organizer_login", code)).ok) {
+    const verification = await verifyOtp(email, "organizer_login", code);
+    if (!verification.ok) {
       return NextResponse.json({ message: "Código inválido ou expirado. Solicite um novo código." }, { status: 401 });
     }
 
-    const memberships = await OrganizationMemberDB.find({
-      userId: user._id,
-      active: true,
-      ...(organizationId ? { organizationId } : {}),
-    }).select("organizationId").lean();
-    const organization = await OrganizationDB.findOne({
-      _id: { $in: memberships.map((membership) => membership.organizationId) },
-      active: true,
-    }).sort({ _id: 1 }).select("_id").lean();
-    if (!organization) return organizerAuthorizationError();
+    const result = await withDbTransaction(async (session) => {
+      const now = new Date();
+      let user = await UserDB.findOne({ role: "organizer", login: email }).session(session);
+      if (user && user.active === false) return { kind: "suspended" as const };
 
-    const verifiedUser = await UserDB.findOneAndUpdate(
-      { _id: user._id, role: "organizer", active: true },
-      { $set: { emailVerifiedAt: new Date() } },
-      { new: true },
-    ).select("_id");
-    if (!verifiedUser) return organizerAuthorizationError();
+      if (!user) {
+        const localName = email.split("@")[0]?.replace(/[._-]+/g, " ").trim();
+        const name = localName
+          ? localName.split(/\s+/).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ").slice(0, 100)
+          : "Organizador";
+        user = await new UserDB({
+          role: "organizer",
+          login: email,
+          name,
+          active: true,
+          emailVerifiedAt: now,
+        }).save({ session });
 
-    await recordAudit({
-      actorId: user._id,
-      role: "organizer",
-      resourceId: user._id,
-      organizationId: organization._id,
-      action: "session.login",
+        const organization = await new OrganizationDB({
+          name: `Organização de ${name}`,
+        }).save({ session });
+        await new OrganizationMemberDB({
+          userId: user._id,
+          organizationId: organization._id,
+          role: "owner",
+        }).save({ session });
+        await recordAudit({
+          actorId: user._id,
+          role: "organizer",
+          resourceId: user._id,
+          organizationId: organization._id,
+          action: "organizer.signup_email",
+        }, session);
+        return { kind: "created" as const, user, organization };
+      }
+
+      user.emailVerifiedAt ??= now;
+      await user.save({ session });
+
+      const memberships = await OrganizationMemberDB.find({
+        userId: user._id,
+        active: true,
+        ...(organizationId ? { organizationId } : {}),
+      }).select("organizationId").session(session).lean();
+
+      let organization = await OrganizationDB.findOne({
+        _id: { $in: memberships.map((membership) => membership.organizationId) },
+        active: true,
+      }).sort({ _id: 1 }).select("_id").session(session).lean();
+
+      if (!organization) {
+        const organizationName = user.name?.trim() ? `Organização de ${user.name.trim()}` : "Minha organização";
+        organization = await new OrganizationDB({ name: organizationName }).save({ session });
+        await new OrganizationMemberDB({
+          userId: user._id,
+          organizationId: organization._id,
+          role: "owner",
+        }).save({ session });
+        await recordAudit({
+          actorId: user._id,
+          role: "organizer",
+          resourceId: user._id,
+          organizationId: organization._id,
+          action: "organizer.provision",
+        }, session);
+      }
+
+      await recordAudit({
+        actorId: user._id,
+        role: "organizer",
+        resourceId: user._id,
+        organizationId: organization._id,
+        action: "session.login",
+      }, session);
+      return { kind: "existing" as const, user, organization };
     });
-    const response = NextResponse.json({ authenticated: true, organizationId: String(organization._id) });
-    await issueSession(response, "organizer", user._id, organization._id);
+
+    if (result.kind === "suspended") {
+      return NextResponse.json({ message: "Esta conta de organizador está suspensa." }, { status: 403 });
+    }
+
+    const response = NextResponse.json({
+      authenticated: true,
+      created: result.kind === "created",
+      organizationId: String(result.organization._id),
+    });
+    await issueSession(response, "organizer", result.user._id, result.organization._id);
     return response;
   } catch (error) {
     console.error("Não foi possível iniciar a sessão de organizador", error);

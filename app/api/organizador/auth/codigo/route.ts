@@ -12,16 +12,23 @@ export async function POST(request: NextRequest) {
 
   try {
     await dbConnect();
-    const organizer = await UserDB.exists({ role: "organizer", login: data.data.email, active: true });
-    const outcome = organizer ? await requestOtp(data.data.email, "organizer_login") : null;
-    if (outcome && !outcome.ok) {
+    const organizer = await UserDB.findOne({ role: "organizer", login: data.data.email }).select("active").lean();
+    if (organizer && organizer.active === false) {
+      return NextResponse.json({
+        expiresInSec: 600,
+        retryAfterSec: 60,
+        message: "Se o e-mail estiver cadastrado, você receberá um código de acesso. Aguarde um minuto antes de tentar novamente.",
+      });
+    }
+    const outcome = await requestOtp(data.data.email, "organizer_login");
+    if (!outcome.ok) {
       return NextResponse.json({ message: outcome.message, retryAfterSec: outcome.retryAfterSec }, { status: outcome.status });
     }
 
     return NextResponse.json({
-      expiresInSec: outcome?.expiresInSec ?? 600,
-      retryAfterSec: outcome?.retryAfterSec ?? 60,
-      message: "Se o e-mail estiver cadastrado, você receberá um código de acesso. Aguarde um minuto antes de tentar novamente.",
+      expiresInSec: outcome.expiresInSec,
+      retryAfterSec: outcome.retryAfterSec,
+      message: "Se o e-mail estiver cadastrado ou puder criar uma conta, você receberá um código de acesso.",
     });
   } catch (error) {
     console.error("Não foi possível iniciar o acesso de organizador", error);

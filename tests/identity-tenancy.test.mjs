@@ -53,6 +53,60 @@ test("signed invitations preserve the model selected at creation and keep edited
   assert.equal((await load()).invitationDesign, null);
 });
 
+test("email organizer login provisions a new account and organization", async () => {
+  const generatedUserId = new ObjectId(owner.userId);
+  const generatedOrganizationId = new ObjectId(owner.organizationId);
+  class MockUser {
+    _id = generatedUserId;
+    role = "organizer";
+    login = "new-organizer@example.com";
+    name = "";
+    active = true;
+    emailVerifiedAt = new Date();
+    async save() { return this; }
+  }
+  MockUser.findOne = () => ({ session: () => null });
+  class MockOrganization {
+    _id = generatedOrganizationId;
+    name = "";
+    async save() { return this; }
+  }
+  MockOrganization.findOne = () => ({
+    sort: () => ({
+      select: () => ({
+        session: () => ({
+          lean: async () => null,
+        }),
+      }),
+    }),
+  });
+  class MockMember {
+    async save() { return this; }
+  }
+  const { POST } = loadSource("app/api/organizador/auth/route.ts", {
+    "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
+    "@/lib/guest-otp": { verifyOtp: async () => ({ ok: true }) },
+    "@/lib/mongodb": async () => {},
+    "@/lib/audit": { recordAudit: async () => {} },
+    "@/lib/organizer-auth": { getOrganizerScope: async () => null, organizerAuthorizationError: () => NextResponse.json({ message: "unauthorized" }, { status: 401 }) },
+    "@/lib/session": { issueSession: async () => {}, endSession: async () => {} },
+    "@/models/UserDB": MockUser,
+    "@/models/OrganizationDB": MockOrganization,
+    "@/models/OrganizationMemberDB": MockMember,
+  });
+
+  const result = await POST(new NextRequest(origin + "/api/organizador/auth", {
+    method: "POST",
+    body: JSON.stringify({ email: "new-organizer@example.com", code: "123456" }),
+  }));
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), {
+    authenticated: true,
+    created: true,
+    organizationId: owner.organizationId,
+  });
+});
+
 test("Google organizer login rejects suspended accounts and third-party email claims", async () => {
   let user = { active: false, login: "owner@gmail.com" };
   const { authenticateGoogleOrganizer } = loadSource("lib/organizer-google.ts", {
@@ -75,19 +129,27 @@ test("organizer code requests report failed delivery and keep unknown addresses 
   let sendCount = 0;
   const { POST } = loadSource("app/api/organizador/auth/codigo/route.ts", {
     "@/lib/mongodb": async () => {},
-    "@/models/UserDB": { exists: async () => registered },
+    "@/models/UserDB": {
+      findOne: () => ({
+        select: () => ({
+          lean: async () => registered ? { active: true } : null,
+        }),
+      }),
+    },
     "@/lib/guest-otp": { requestOtp: async (email, purpose) => {
       sendCount++;
       assert.equal(email, "organizer@example.test");
       assert.equal(purpose, "organizer_login");
-      return { ok: false, status: 502, message: "SMTP indisponível" };
+      return registered
+        ? { ok: false, status: 502, message: "SMTP indisponível" }
+        : { ok: true, expiresInSec: 600, retryAfterSec: 60 };
     } },
   });
   const request = () => new NextRequest(origin + "/codigo", { method: "POST", body: JSON.stringify({ email: "organizer@example.test" }) });
   assert.equal((await POST(request())).status, 502);
   registered = false;
   assert.equal((await POST(request())).status, 200);
-  assert.equal(sendCount, 1);
+  assert.equal(sendCount, 2);
 });
 
 test("migration recognizes both historical event phone indexes and rejects custom indexes", () => {

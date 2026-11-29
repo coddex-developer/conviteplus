@@ -60,7 +60,11 @@ export async function PATCH(request: NextRequest) {
           await OAuthRevisionDB.updateOne({ _id: entry._id }, { $set: { revokedAt: new Date() } }, { session });
         }
         if (action === "disable" || String(before?.googleOAuthRevisionId) === id) {
-          await AdminSettingsDB.updateOne({ key: "primary" }, { $set: { googleOAuthEnabled: false, googleLegacyUntil: null } }, { upsert: true, session });
+          await AdminSettingsDB.updateOne({ key: "primary" }, { $set: {
+            googleOAuthEnabled: false,
+            googleOAuthRevisionId: null,
+            googleLegacyUntil: null,
+          } }, { upsert: true, session });
         }
       }
       await recordAudit({ actorId: admin.id, role: "admin", resourceId: id ?? before?._id ?? admin.id, action: `oauth.${action}` }, session);

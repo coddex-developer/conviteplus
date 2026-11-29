@@ -12,6 +12,7 @@ type Revision = { id: string; clientId: string; tested: boolean; revoked: boolea
 export function AdminOAuthControl({ revisions, enabled, origin }: { revisions: Revision[]; enabled: boolean; origin: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const testedRevision = revisions.find((revision) => revision.tested && !revision.revoked && !revision.active);
   async function send(method: "POST" | "PATCH", value: object) {
     setBusy(true);
     try {
@@ -40,7 +41,13 @@ export function AdminOAuthControl({ revisions, enabled, origin }: { revisions: R
         <Field label="Client Secret" htmlFor="secret" required><Input id="secret" name="secret" type="password" autoComplete="new-password" required maxLength={500} /></Field>
         <p className="break-all text-sm text-app-ink-muted">URI autorizada no Google Cloud<br />{origin}/api/guest/auth/google/callback</p>
         <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy}>Guardar rascunho</Button>
-          {enabled && <Button type="button" variant="outline" disabled={busy} onClick={() => void send("PATCH", { action: "disable" })}>Desativar Google</Button>}
+          {enabled ? (
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void send("PATCH", { action: "disable" })}>Desativar Google</Button>
+          ) : testedRevision ? (
+            <Button type="button" variant="default" disabled={busy} onClick={() => void send("PATCH", { action: "activate", id: testedRevision.id })}>Ativar Google</Button>
+          ) : (
+            <p className="self-center text-sm text-app-ink-muted">Teste uma revisão antes de ativar o Google.</p>
+          )}
         </div>
       </form>
       {revisions.map((revision) => (
