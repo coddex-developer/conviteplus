@@ -5,12 +5,13 @@ import { BillingFormPanel, PlanAvailability, PlanForm } from "@/components/dashb
 import { hasValidAdminSession } from "@/lib/admin-auth";
 import { formatBrl } from "@/lib/billing-display";
 import PlanDB from "@/models/PlanDB";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default async function Page() {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
   const plans = await PlanDB.find().sort({ available: -1, _id: -1 }).lean();
-  return <section className="mx-auto max-w-5xl space-y-5 p-4 sm:p-7">
-    <h1 className="font-heading text-3xl font-semibold">Planos</h1>
+  return <section className="premium-page space-y-5 p-4 sm:p-7">
+    <PageHeader eyebrow="Cobrança" title="Planos" description="Configure as ofertas mensais e os pacotes avulsos disponíveis." />
     <BillingNav current="Planos" />
     <BillingFormPanel title="Criar plano"><PlanForm /></BillingFormPanel>
     {plans.length === 0 && <p className="text-sm text-app-ink-muted">Nenhum plano registrado.</p>}

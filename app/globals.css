@@ -141,11 +141,13 @@ button {
 html {
   scroll-behavior: smooth;
   scrollbar-gutter: stable;
+  overflow-x: hidden;
 }
 
 body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 @keyframes cp-fade-up {
@@ -219,6 +221,106 @@ body {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+@layer utilities {
+  .premium-page {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 80rem;
+  }
+
+  .premium-surface {
+    border: 1px solid var(--app-line);
+    border-radius: 1.75rem;
+    background: var(--app-surface);
+    box-shadow: 0 8px 24px -20px oklch(0.2 0.02 290 / 0.22);
+  }
+
+  .premium-panel {
+    border: 1px solid var(--app-line);
+    border-radius: 1.25rem;
+    background: var(--app-surface);
+  }
+
+  .premium-bento {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .premium-bottom-safe {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  }
+
+  @media (min-width: 64rem) {
+    .premium-bottom-safe {
+      padding-bottom: 2.25rem;
+    }
+  }
+}
+
+.app-scope h1,
+.app-scope h2,
+.app-scope h3,
+.app-scope .font-heading {
+  letter-spacing: -0.02em;
+}
+
+.app-scope table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: var(--app-surface);
+}
+
+.app-scope th {
+  background: var(--app-surface-muted);
+  color: var(--app-ink-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.app-scope th,
+.app-scope td {
+  border-bottom: 1px solid var(--app-line);
+  padding: 0.875rem 1rem;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.app-scope tr:last-child td {
+  border-bottom: 0;
+}
+
+.app-scope tbody tr {
+  transition: background-color 150ms ease;
+}
+
+.app-scope tbody tr:hover {
+  background: color-mix(in oklab, var(--app-surface-muted) 55%, transparent);
+}
+
+.app-scope input[type="checkbox"],
+.app-scope input[type="radio"] {
+  accent-color: var(--app-brand);
+}
+
+.app-scope details {
+  border-radius: 1.25rem;
+}
+
+.app-scope summary {
+  border-radius: 1.25rem;
+  min-height: 2.75rem;
+  list-style: none;
+}
+
+.app-scope summary::-webkit-details-marker {
+  display: none;
 }
 
 /* ---------------------------------------------------------------------------
@@ -313,6 +415,13 @@ body {
   --app-info: oklch(0.56 0.13 245);
   --app-info-soft: oklch(0.952 0.04 245);
   --app-info-ink: oklch(0.42 0.11 245);
+
+  --app-radius-card: 1.75rem;
+  --app-radius-panel: 1.25rem;
+  --app-radius-control: 1rem;
+  --app-motion-fast: 150ms;
+  --app-motion-base: 220ms;
+  --app-motion-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {

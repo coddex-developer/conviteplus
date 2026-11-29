@@ -1,6 +1,7 @@
 import { OrganizerEventForm } from "@/components/organizer/organizer-event-form";
 import { getOrganizerPageEvent } from "@/lib/organizer-page";
 import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -8,7 +9,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (event.archivedAt) redirect(`/organizador/eventos/${id}`);
   return (
     <section className="mx-auto max-w-3xl space-y-5">
-      <h1 className="font-heading text-3xl font-semibold">Editar evento</h1>
+      <PageHeader eyebrow="Informações" title="Editar evento" description="Atualize dados, local e regras de participação." />
       <OrganizerEventForm initial={{
         ...event,
         _id: id,

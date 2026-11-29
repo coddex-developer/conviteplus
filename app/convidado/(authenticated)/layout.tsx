@@ -25,7 +25,7 @@ async function GuestShell({ children }: { children: ReactNode }) {
     <GuestSettingsProvider account={guestAccountForClient(account)}>
       <div className="app-scope flex min-h-screen flex-col bg-app-canvas text-app-ink">
         <GuestDashboardNavigation />
-        <div className="flex-1">{children}</div>
+        <div className="flex-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
         <GuestDashboardFooter />
       </div>
     </GuestSettingsProvider>

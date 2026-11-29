@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { formatDateTime } from "@/lib/date-format";
 import { organizerConfirmations } from "@/lib/organizer-attendance";
 import { requireOrganizerPage } from "@/lib/organizer-page";
+import { PageHeader } from "@/components/ui/page-header";
 
 const labels = { confirmed: "Vou", maybe: "Talvez", declined: "Não vou", pending: "Pendente" };
 
@@ -17,7 +18,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <section className="space-y-6">
       <Link className="text-sm underline underline-offset-4" href={`/organizador/eventos/${id}`}>Voltar ao evento</Link>
-      <div><h1 className="font-heading text-3xl font-semibold">Confirmações</h1><p className="mt-1 text-sm text-app-ink-muted">{data.eventName}</p></div>
+      <PageHeader eyebrow="Respostas" title="Confirmações" description={data.eventName} />
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {(Object.keys(labels) as (keyof typeof labels)[]).map((status) => (
           <div key={status} className="rounded-app-lg border border-app-line bg-app-surface p-4">

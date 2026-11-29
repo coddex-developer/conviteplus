@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Bell, Check, Clock3, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatEventDate } from "@/lib/date-format";
+import { PageHeader } from "@/components/ui/page-header";
 
 type HistoryNotification = {
   _id: string;
@@ -102,21 +103,8 @@ export function AdminNotificationHistoryClient() {
           <ArrowLeft className="size-4" />
           Painel administrativo
         </Link>
-        <div className="mb-7 flex items-start gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <Bell className="size-5" />
-          </span>
-          <div>
-            <p className="text-xs font-semibold tracking-[0.18em] text-primary uppercase">
-              Atividade
-            </p>
-            <h1 className="mt-1 font-heading text-3xl font-semibold tracking-tight">
-              Histórico de notificações
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Consulte pedidos e alterações enviados pelos convidados, inclusive
-              notificações já limpas do sino.
-            </p>
+        <div className="mb-7">
+          <PageHeader eyebrow="Atividade" title="Histórico de notificações" description="Consulte pedidos e alterações enviados pelos convidados, inclusive notificações já limpas do sino." />
             <Link
               className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
               href="/admin/notificacoes/emails"
@@ -124,7 +112,6 @@ export function AdminNotificationHistoryClient() {
               <Mail className="size-4" />
               Ver e-mails automáticos enviados
             </Link>
-          </div>
         </div>
 
         <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">

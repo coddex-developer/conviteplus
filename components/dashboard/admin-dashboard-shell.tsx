@@ -92,6 +92,7 @@ export function AdminDashboardShell({
       active: onSettings,
     },
   ];
+  const mobileNavItems = [navItems[0], navItems[1], navItems[2], navItems[3], navItems[7]];
 
   async function logout() {
     setLoggingOut(true);
@@ -118,7 +119,7 @@ export function AdminDashboardShell({
 
   return (
     <div className="app-scope min-h-screen bg-app-canvas text-app-ink lg:flex">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-app-line bg-app-surface/95 lg:flex print:hidden">
+      <aside className="sticky top-3 ml-3 hidden h-[calc(100vh-1.5rem)] w-64 shrink-0 flex-col rounded-[1.75rem] border border-app-line bg-app-surface-muted/75 lg:flex print:hidden">
         <div className="flex h-16 shrink-0 items-center border-b border-app-line px-5">
           <Link
             aria-label="ConvitePlus, início do painel administrativo"
@@ -248,8 +249,17 @@ export function AdminDashboardShell({
           )}
         </header>
 
-        <div className="min-w-0 flex-1">{children}</div>
+        <div className="min-w-0 flex-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
       </div>
+      <nav aria-label="Navegação rápida administrativa"
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-[1.5rem] border border-app-line bg-app-surface/95 p-1.5 shadow-app-lg backdrop-blur-xl lg:hidden print:hidden">
+        {mobileNavItems.map(({ href, label, icon: Icon, active }) => (
+          <Link key={href} href={href} aria-label={label} aria-current={active ? "page" : undefined}
+            className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-[1.1rem] px-1 text-[9px] font-semibold ${active ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted"}`}>
+            <Icon size={17} aria-hidden="true" /><span className="max-w-full truncate">{label === "Visão geral" ? "Início" : label === "Central de Ajuda" ? "Ajuda" : label}</span>
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

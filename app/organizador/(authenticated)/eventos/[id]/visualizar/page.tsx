@@ -4,6 +4,7 @@ import { InvitationAppearance } from "@/components/invitation-appearance";
 import { invitationDesignForClient } from "@/lib/invitation-design";
 import { formatEventDate } from "@/lib/date-format";
 import { getOrganizerPageEvent } from "@/lib/organizer-page";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -14,8 +15,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <section className="mx-auto max-w-3xl space-y-5">
       <Link href={`/organizador/eventos/${id}`} className="text-sm underline underline-offset-4">Voltar ao evento</Link>
-      <h1 className="font-heading text-2xl font-semibold">Prévia do convite</h1>
-      <article className="overflow-hidden rounded-app-xl border border-app-line bg-app-surface">
+      <PageHeader eyebrow="Visualização" title="Prévia do convite" description="Confira o convite antes de publicar." />
+      <article className="overflow-hidden rounded-[1.75rem] border border-app-line bg-app-surface shadow-app-sm">
         <div className="aspect-[2/1] bg-app-brand-soft bg-contain bg-center bg-no-repeat"
           style={{ backgroundImage: `url(${JSON.stringify(image)})` }} />
         {design ? <div className="p-4"><InvitationAppearance design={design} event={event} /></div> : <div className="space-y-3 p-5 sm:p-7">

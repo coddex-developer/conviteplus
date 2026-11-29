@@ -99,6 +99,18 @@ export function OrganizerHeader({ organization }: { organization: string }) {
         </nav>
         </div>
       </header>
+      <nav aria-label="Navegação rápida do organizador"
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-[1.5rem] border border-app-line bg-app-surface/95 p-1.5 shadow-app-lg backdrop-blur-xl lg:hidden print:hidden">
+        {items.slice(0, 5).map(({ href, title, icon: Icon }) => {
+          const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
+          return (
+            <Link key={href} href={href} aria-label={title} aria-current={active ? "page" : undefined}
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-[1.1rem] px-1 text-[10px] font-semibold ${active ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted"}`}>
+              <Icon size={17} aria-hidden="true" /><span className="max-w-full truncate">{title === "Visão geral" ? "Início" : title === "Minha conta" ? "Conta" : title.replace("Meus ", "")}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </>
   );
 }

@@ -117,13 +117,13 @@ export function OrganizerGuests({ eventId, guests, archived, invitationsEnabled 
   return (
     <div className="space-y-5">
       {!archived && (
-        <details className="rounded-app-lg border border-app-line bg-app-surface p-4">
-          <summary className="cursor-pointer font-medium">Adicionar convidado</summary>
+        <details className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
+          <summary className="cursor-pointer font-heading font-semibold">Adicionar convidado</summary>
           <div className="mt-4"><GuestForm eventId={eventId} /></div>
         </details>
       )}
       {guests.length > 0 && (
-        <ul className="divide-y divide-app-line rounded-app-lg border border-app-line bg-app-surface">
+        <ul className="divide-y divide-app-line rounded-[1.75rem] border border-app-line bg-app-surface">
           {guests.map((row) => (
             <li key={row.id} className="space-y-2 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">

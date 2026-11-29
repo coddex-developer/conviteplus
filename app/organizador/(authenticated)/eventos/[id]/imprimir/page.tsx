@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/organizer/print-button";
 import { organizerGuestPage } from "@/lib/organizer-attendance";
 import { requireOrganizerPage } from "@/lib/organizer-page";
+import { PageHeader } from "@/components/ui/page-header";
 
 const labels = { pending: "Pendente", confirmed: "Vou", maybe: "Talvez", declined: "Não vou" };
 
@@ -22,7 +23,7 @@ export default async function Page({ params, searchParams }: {
         <Link href={`${base}/convidados`} className="text-sm underline underline-offset-4">Voltar à lista</Link>
         <PrintButton />
       </div>
-      <h1 className="font-heading text-2xl font-semibold">{data.eventName} · Lista de convidados</h1>
+      <PageHeader eyebrow="Impressão" title={`${data.eventName} · Lista de convidados`} />
       <table className="w-full border-collapse text-left text-sm">
         <thead><tr className="border-b"><th scope="col" className="p-2">Nome</th><th scope="col" className="p-2">Presença</th><th scope="col" className="p-2">Acompanhantes</th></tr></thead>
         <tbody>

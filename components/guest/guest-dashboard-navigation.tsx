@@ -59,6 +59,7 @@ export function GuestDashboardNavigation() {
   }
 
   return (
+    <>
     <header className="sticky top-0 z-40 border-b border-app-line bg-app-canvas/85 backdrop-blur-xl">
       <div className="mx-auto flex h-[68px] w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <Link
@@ -102,7 +103,7 @@ export function GuestDashboardNavigation() {
         >
           <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-5">
             <Link
-              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              className="flex min-h-11 items-center gap-3 rounded-full px-3 text-left text-sm font-semibold text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink"
               href="/convidado/convites"
               onClick={closeMenu}
             >
@@ -111,20 +112,20 @@ export function GuestDashboardNavigation() {
             </Link>
 
             <Link
-              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              className="flex min-h-11 items-center gap-3 rounded-full px-3 text-left text-sm font-semibold text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink"
               href="/convidado/conta" onClick={closeMenu}
             >
               <Settings2 className="size-[18px]" />
               Minha conta
             </Link>
-            <Link className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted"
+            <Link className="flex min-h-11 items-center gap-3 rounded-full px-3 text-sm font-medium text-app-ink-muted hover:bg-app-surface-muted"
               href="/convidado/notificacoes" onClick={closeMenu}>
               <Bell className="size-[18px]" />
               Notificações
             </Link>
 
             <Link
-              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              className="flex min-h-11 items-center gap-3 rounded-full px-3 text-sm font-medium text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink"
               href="/"
               onClick={closeMenu}
             >
@@ -134,7 +135,7 @@ export function GuestDashboardNavigation() {
             </Link>
 
             <button
-              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-11 items-center gap-3 rounded-full px-3 text-left text-sm font-medium text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink disabled:cursor-not-allowed disabled:opacity-60"
               disabled={loggingOut}
               onClick={() => {
                 closeMenu();
@@ -149,5 +150,21 @@ export function GuestDashboardNavigation() {
         </nav>
       )}
     </header>
+    <nav aria-label="Navegação rápida do convidado"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-4 rounded-[1.5rem] border border-app-line bg-app-surface/95 p-1.5 shadow-app-lg backdrop-blur-xl lg:hidden print:hidden">
+      {[
+        { href: "/convidado", label: "Início", icon: CalendarDays },
+        { href: "/convidado/convites", label: "Convites", icon: CalendarDays },
+        { href: "/convidado/notificacoes", label: "Avisos", icon: Bell },
+        { href: "/convidado/conta", label: "Conta", icon: Settings2 },
+      ].map(({ href, label, icon: Icon }) => {
+        const active = pathname === href || (href !== "/convidado" && pathname.startsWith(href + "/"));
+        return <Link key={href} href={href} aria-current={active ? "page" : undefined} aria-label={label}
+          className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-[1.1rem] px-1 text-[10px] font-semibold ${active ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted"}`}>
+          <Icon size={17} aria-hidden="true" /><span>{label}</span>
+        </Link>;
+      })}
+    </nav>
+    </>
   );
 }

@@ -151,7 +151,7 @@ function EventContent({ id, reference }: { id: string; reference: string }) {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-app-canvas px-4">
+      <main className="app-scope flex min-h-screen items-center justify-center bg-app-canvas px-4 text-app-ink">
         <p className="text-sm text-app-ink-muted" role="status">
           Carregando evento...
         </p>
@@ -161,8 +161,8 @@ function EventContent({ id, reference }: { id: string; reference: string }) {
 
   if (!event) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-app-canvas px-4 py-10">
-        <section className="w-full max-w-md rounded-app-2xl border border-app-line bg-app-surface p-8 text-center shadow-app-sm">
+      <main className="app-scope flex min-h-screen items-center justify-center bg-app-canvas px-4 py-10 text-app-ink">
+        <section className="w-full max-w-md rounded-[1.75rem] border border-app-line bg-app-surface p-8 text-center shadow-app-sm">
           <span className="mx-auto flex size-12 items-center justify-center rounded-app-xl bg-app-brand-soft text-app-brand-ink">
             <CalendarX className="size-6" />
           </span>
@@ -186,7 +186,7 @@ function EventContent({ id, reference }: { id: string; reference: string }) {
   const deadlinePassed = event.deadlinePassed;
 
   return (
-    <main className="min-h-screen bg-app-canvas text-app-ink">
+    <main className="app-scope min-h-screen bg-app-canvas text-app-ink">
       <PublicSiteHeader
         onLogout={() => {
           setAuthenticated(false);
@@ -203,7 +203,7 @@ function EventContent({ id, reference }: { id: string; reference: string }) {
           Todos os eventos
         </Link>
 
-        <article className="mt-5 overflow-hidden rounded-app-2xl border border-app-line bg-app-surface shadow-app-sm">
+        <article className="mt-5 overflow-hidden rounded-[1.75rem] border border-app-line bg-app-surface shadow-app-sm">
           <div className="relative min-h-64 sm:min-h-96">
             <Image
               alt={event.eventName}

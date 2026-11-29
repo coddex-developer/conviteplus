@@ -37,8 +37,8 @@ export function OrganizerGifts({ eventId, items, archived }: { eventId: string; 
   }
 
   return <div className="space-y-5">
-    {!archived && <details className="rounded-app-xl border border-app-line bg-app-surface p-4">
-      <summary className="cursor-pointer font-semibold">Adicionar presente</summary>
+    {!archived && <details className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
+      <summary className="cursor-pointer font-heading font-semibold">Adicionar presente</summary>
       <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={add}>
         <Field htmlFor="gift-name" label="Nome" required><Input id="gift-name" name="name" minLength={2} maxLength={100} required /></Field>
         <Field htmlFor="gift-quantity" label="Quantidade" required><Input id="gift-quantity" type="number" name="quantity" min={1} max={100} defaultValue={1} required /></Field>
@@ -50,7 +50,7 @@ export function OrganizerGifts({ eventId, items, archived }: { eventId: string; 
     {message && <p role="status" className="text-sm">{message}</p>}
     {!items.length && <p className="text-sm text-app-ink-muted">Adicione os presentes que gostaria de receber. A lista aparece no convite publicado.</p>}
     <ul className="grid gap-3 sm:grid-cols-2">
-      {items.map((item) => <li key={item.id} className="min-w-0 space-y-2 rounded-app-xl border border-app-line bg-app-surface p-4">
+      {items.map((item) => <li key={item.id} className="min-w-0 space-y-2 rounded-[1.25rem] border border-app-line bg-app-surface p-4 shadow-app-xs">
         <GiftItemSummary item={item} />
         {item.reservations.map((reservation) => <div key={reservation.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-app-line pt-2">
           <span className="text-sm">{reservation.name}</span>

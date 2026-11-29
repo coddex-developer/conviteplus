@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PaymentHistory } from "@/components/billing/payment-history";
 import { requireOrganizerPage } from "@/lib/organizer-page";
+import { PageHeader } from "@/components/ui/page-header";
 
 type Props = { searchParams: Promise<{ antes?: string | string[] }> };
 
@@ -16,7 +17,7 @@ export default function Page({ searchParams }: Props) {
   return (
     <section className="space-y-4">
       <Link href="/organizador/assinatura" className="text-sm underline underline-offset-4">Voltar à assinatura</Link>
-      <h1 className="font-heading text-3xl font-semibold">Histórico de pagamentos</h1>
+      <PageHeader eyebrow="Cobrança" title="Histórico de pagamentos" description="Consulte compras e renovações da organização." />
       <Suspense fallback={<p className="text-sm text-app-ink-muted" role="status">Carregando pagamentos…</p>}>
         <OrganizerPaymentHistory searchParams={searchParams} />
       </Suspense>

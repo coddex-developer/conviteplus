@@ -137,8 +137,8 @@ export function PaymentForm({ organizations }: { organizations: Option[] }) {
 }
 
 export function BillingFormPanel({ title, children }: { title: string; children: ReactNode }) {
-  return <details className="rounded-app-lg border border-app-line bg-app-surface p-4">
-    <summary className="cursor-pointer font-medium">{title}</summary>
+  return <details className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
+    <summary className="cursor-pointer font-heading text-base font-semibold">{title}</summary>
     <div className="mt-4">{children}</div>
   </details>;
 }

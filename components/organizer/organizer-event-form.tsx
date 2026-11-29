@@ -102,7 +102,7 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-6 rounded-app-xl border border-app-line bg-app-surface p-4 sm:p-6">
+    <form onSubmit={submit} className="space-y-6 rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs sm:p-7">
       <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-2">
         {textFields.map(({ key, label, type, required }) => {
           const id = `organizer-event-${key}`;
@@ -116,7 +116,7 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
         <Field htmlFor="organizer-event-deadline" label="Prazo para confirmar presença" hint="Horário de Brasília" error={errors.rsvpDeadline}>
           <Input id="organizer-event-deadline" name="rsvpDeadline" type="datetime-local" defaultValue={toLocalDateTime(initial?.rsvpDeadline)} className="h-11" />
         </Field>
-        <div className="space-y-3 rounded-app-md border border-app-line p-4 sm:col-span-2">
+        <div className="space-y-3 rounded-[1.25rem] border border-app-line bg-app-surface-muted/50 p-4 sm:col-span-2">
           <label className="flex min-h-8 items-center gap-2 text-sm"><input type="checkbox" name="allowOpenList" defaultChecked={initial?.allowOpenList ?? true} /> Receber pedidos no catálogo público</label>
           <label className="flex min-h-8 items-center gap-2 text-sm"><input type="checkbox" name="allowRsvpChanges" defaultChecked={initial?.allowRsvpChanges ?? true} /> Permitir mudança de resposta</label>
           <label className="flex min-h-8 items-center gap-2 text-sm"><input type="checkbox" checked={companions} onChange={(event) => setCompanions(event.target.checked)} /> Permitir acompanhantes</label>

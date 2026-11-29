@@ -15,7 +15,7 @@ export async function PaymentHistory({ href, organizationId, organizationNames, 
     .sort({ _id: -1 }).limit(26).lean();
   return <div className="space-y-3">
     {!rows.length && <p className="text-sm text-app-ink-muted">Nenhum pagamento registrado nesta página.</p>}
-    {rows.slice(0, 25).map((row) => <article key={String(row._id)} className="flex flex-wrap items-start justify-between gap-3 rounded-app-lg border border-app-line bg-app-surface p-4">
+    {rows.slice(0, 25).map((row) => <article key={String(row._id)} className="flex flex-wrap items-start justify-between gap-3 rounded-[1.25rem] border border-app-line bg-app-surface p-4 shadow-app-xs">
       <div className="min-w-0 break-words">
         <h2 className="font-semibold">{row.reference}</h2>
         {organizationNames && <p className="text-sm text-app-ink-muted">{organizationNames.get(String(row.organizationId)) ?? String(row.organizationId)}</p>}

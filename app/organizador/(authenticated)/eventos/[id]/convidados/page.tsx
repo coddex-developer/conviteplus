@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { featureEnabled } from "@/lib/feature-flags";
 import { organizerGuestPage } from "@/lib/organizer-attendance";
 import { requireOrganizerPage } from "@/lib/organizer-page";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default async function Page({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ antes?: string }>;
@@ -22,7 +23,7 @@ export default async function Page({ params, searchParams }: {
     <section className="space-y-5">
       <Link href={base} className="text-sm underline underline-offset-4">Voltar ao evento</Link>
       <div className="flex flex-wrap justify-between gap-3">
-        <div><h1 className="font-heading text-3xl font-semibold">Convidados</h1><p className="mt-1 text-sm text-app-ink-muted">{data.eventName} · {data.total} na lista</p></div>
+        <PageHeader eyebrow="Lista de presença" title="Convidados" description={`${data.eventName} · ${data.total} na lista`} />
         <Link href={`${base}/imprimir${before ? `?antes=${before}` : ""}`} className={buttonVariants({ variant: "outline" })}>Preparar impressão</Link>
       </div>
       <OrganizerGuests eventId={id} guests={data.guests} archived={data.archived} invitationsEnabled={invitationsEnabled} />

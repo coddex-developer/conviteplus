@@ -8,6 +8,7 @@ import { requireOrganizerPage } from "@/lib/organizer-page";
 import { formatDateTimeInTimeZone } from "@/lib/timezone";
 import EventDB from "@/models/EventDB";
 import SubscriptionDB from "@/models/SubscriptionDB";
+import { PageHeader } from "@/components/ui/page-header";
 
 type Props = { searchParams: Promise<{ pedido?: string | string[] }> };
 
@@ -20,8 +21,8 @@ async function Billing({ searchParams }: Props) {
     EventDB.countDocuments({ organizationId, archivedAt: null }),
   ]);
   return <section className="space-y-5">
-    <h1 className="font-heading text-3xl font-semibold">Assinatura</h1>
-    <article className="space-y-2 rounded-app-xl border border-app-line bg-app-surface p-5">
+    <PageHeader eyebrow="Cobrança" title="Assinatura" description="Acompanhe seu plano, utilização e opções de pagamento." />
+    <article className="space-y-2 rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
       <h2 className="font-heading text-xl font-semibold">{row?.planName ?? "Sem assinatura vinculada"}</h2>
       {row && <>
         <p>{subscriptionStatus(row)} · {formatBrl(row.priceCents)}</p>

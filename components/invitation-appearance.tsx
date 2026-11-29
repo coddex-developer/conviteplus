@@ -11,8 +11,8 @@ export type InvitationAppearanceEvent = Pick<import("@/lib/event-management-type
   "eventName" | "dateOfEvent" | "timeOfEvent" | "addressOfEvent" | "city" | "state">;
 
 export function InvitationAppearance({ design, event }: { design: InvitationDesign; event: InvitationAppearanceEvent }) {
-  return <section className={`rounded-app-xl border p-3 text-center ${styles[design.accent ?? design.template]}`}>
-    <div className="rounded-app-lg border border-current/20 px-5 py-10 sm:py-14">
+  return <section className={`rounded-[1.75rem] border p-3 text-center ${styles[design.accent ?? design.template]}`}>
+    <div className="rounded-[1.25rem] border border-current/20 px-5 py-10 sm:py-14">
       {design.subtitle && <p className="mb-4 text-xs font-semibold uppercase tracking-[0.16em]">{design.subtitle}</p>}
       <h2 className="break-words font-heading text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">{event.eventName}</h2>
       <div aria-hidden="true" className="mx-auto mt-6 h-px w-10 bg-current opacity-40" />

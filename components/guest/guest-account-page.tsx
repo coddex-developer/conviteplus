@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useGuestSettings } from "@/components/guest/contexts/GuestSettingsContext";
+import { PageHeader } from "@/components/ui/page-header";
 
 export function GuestAccountPage({ security = false }: { security?: boolean }) {
   const { account, openSettings } = useGuestSettings();
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-4 py-8">
-      <h1 className="font-heading text-3xl font-semibold">{security ? "Segurança da conta" : "Minha conta"}</h1>
-      <section className="rounded-app-xl border border-app-line bg-app-surface p-5">
+      <PageHeader eyebrow={security ? "Proteção" : "Perfil"} title={security ? "Segurança da conta" : "Minha conta"} description={security ? "Gerencie e-mail e vínculo com o Google." : "Atualize seus dados e preferências de contato."} />
+      <section className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           {!security && <div><dt className="text-app-ink-muted">Nome</dt><dd>{account.name || "A preencher"}</dd></div>}
           {!security && <div><dt className="text-app-ink-muted">Telefone</dt><dd>{account.phone || "Opcional"}</dd></div>}

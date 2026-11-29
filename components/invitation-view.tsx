@@ -350,7 +350,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
 
   if (loading && !previewMode) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background px-4">
+      <main className="app-scope flex min-h-screen items-center justify-center bg-app-canvas px-4 text-app-ink">
         <p className="text-sm text-muted-foreground">Carregando convite...</p>
       </main>
     );
@@ -358,8 +358,8 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
 
   if (notFound || !event) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background px-4">
-        <div className="max-w-md rounded-2xl border border-border bg-card p-8 text-center">
+      <main className="app-scope flex min-h-screen items-center justify-center bg-app-canvas px-4 text-app-ink">
+        <div className="max-w-md rounded-[1.75rem] border border-app-line bg-app-surface p-8 text-center shadow-app-md">
           <h1 className="font-heading text-2xl font-semibold">
             Convite não encontrado
           </h1>
@@ -389,7 +389,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   return (
     <Container onClickCapture={previewMode ? (event) => {
       if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
-    } : undefined} className={(previewMode ? "rounded-app-xl " : "min-h-screen ") + "invitation-view bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-100/70 via-background to-background px-4 py-6 text-foreground sm:px-6 sm:py-10"}>
+    } : undefined} className={(previewMode ? "rounded-[1.75rem] " : "min-h-screen ") + "app-scope invitation-view bg-app-canvas px-4 py-6 text-app-ink sm:px-6 sm:py-10"}>
       <div className="@container mx-auto w-full max-w-5xl">
         {!previewMode && <PublicNavbar className="mb-6 border-b border-border/70 pb-4" />}
 

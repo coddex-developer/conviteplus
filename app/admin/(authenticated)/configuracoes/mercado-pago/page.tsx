@@ -5,6 +5,7 @@ import { MercadoPagoSettings } from "@/components/dashboard/mercado-pago-setting
 import { hasValidAdminSession } from "@/lib/admin-auth";
 import { formatDateTimeInTimeZone } from "@/lib/timezone";
 import MercadoPagoSettingsDB from "@/models/MercadoPagoSettingsDB";
+import { PageHeader } from "@/components/ui/page-header";
 
 async function Settings() {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
@@ -18,9 +19,9 @@ async function Settings() {
 }
 
 export default function Page() {
-  return <section className="mx-auto max-w-5xl space-y-5 p-6">
+  return <section className="premium-page space-y-5 p-6">
     <Link href="/admin/configuracoes" className="text-sm underline">Configurações</Link>
-    <h1 className="font-heading text-3xl font-semibold">Mercado Pago</h1>
+    <PageHeader eyebrow="Integrações" title="Mercado Pago" description="Configure credenciais de teste e produção." />
     <p className="text-sm text-app-ink-muted">No Mercado Pago, aponte o webhook de teste para <code>/api/mercado-pago/webhook/test</code> no domínio HTTPS de homologação.</p>
     <Suspense fallback={<p role="status">Carregando configurações…</p>}><Settings /></Suspense>
   </section>;

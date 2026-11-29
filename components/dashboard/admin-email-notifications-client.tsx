@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatEventDate } from "@/lib/date-format";
+import { PageHeader } from "@/components/ui/page-header";
 
 type EmailNotificationItem = {
   _id: string;
@@ -106,18 +107,7 @@ export function AdminEmailNotificationsClient() {
           Notificações internas
         </Link>
 
-        <div className="max-w-2xl">
-          <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-primary uppercase">
-            Painel administrativo
-          </p>
-          <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-            E-mails enviados
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Acompanhe as tentativas de envio automático. “Enviado” indica que o
-            servidor SMTP aceitou a mensagem, não que ela foi aberta.
-          </p>
-        </div>
+        <PageHeader eyebrow="Painel administrativo" title="E-mails enviados" description="Acompanhe as tentativas de envio automático. “Enviado” indica que o servidor SMTP aceitou a mensagem, não que ela foi aberta." />
 
         {loading ? (
           <p

@@ -9,6 +9,7 @@ import { formatDateTimeInTimeZone } from "@/lib/timezone";
 import OrganizationDB from "@/models/OrganizationDB";
 import PlanDB from "@/models/PlanDB";
 import SubscriptionDB from "@/models/SubscriptionDB";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ antes?: string }> }) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
@@ -20,8 +21,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
     SubscriptionDB.find(before ? { _id: { $lt: before } } : {}).sort({ _id: -1 }).limit(26).lean(),
   ]);
   const organizationNames = new Map(organizations.map((row) => [String(row._id), row.name]));
-  return <section className="mx-auto max-w-5xl space-y-5 p-4 sm:p-7">
-    <h1 className="font-heading text-3xl font-semibold">Assinaturas</h1>
+  return <section className="premium-page space-y-5 p-4 sm:p-7">
+    <PageHeader eyebrow="Cobrança" title="Assinaturas" description="Ative, renove ou revogue acessos por organização." />
     <BillingNav current="Assinaturas" />
     <BillingFormPanel title="Ativar, renovar ou revogar">
       <SubscriptionForm organizations={organizations.filter((row) => row.active).map((row) => ({ id: String(row._id), name: row.name }))}

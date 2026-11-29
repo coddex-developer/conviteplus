@@ -3,6 +3,7 @@ import { hasValidAdminSession } from "@/lib/admin-auth";
 import { formatDateTime } from "@/lib/date-format";
 import { EmptyState } from "@/components/ui/empty-state";
 import AuditLogDB from "@/models/AuditLogDB";
+import { PageHeader } from "@/components/ui/page-header";
 
 const labels: Record<string, string> = {
   "event.create": "Evento criado",
@@ -23,8 +24,8 @@ export default async function Page() {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
   const entries = await AuditLogDB.find().sort({ createdAt: -1, _id: -1 }).limit(100).lean();
   return (
-    <section className="mx-auto max-w-5xl space-y-5 p-4 sm:p-7">
-      <div><h1 className="font-heading text-3xl font-semibold">Auditoria</h1><p className="mt-2 text-sm text-app-ink-muted">Até 100 ações recentes.</p></div>
+    <section className="premium-page space-y-5 p-4 sm:p-7">
+      <PageHeader eyebrow="Segurança" title="Auditoria" description="Até 100 ações recentes realizadas na plataforma." />
       {entries.length === 0 ? <EmptyState title="Nenhuma ação registrada" /> : (
         <ul className="divide-y divide-app-line rounded-app-xl border border-app-line bg-app-surface">
           {entries.map((entry) => (

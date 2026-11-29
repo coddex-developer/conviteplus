@@ -21,7 +21,7 @@ async function OrganizerEventDetail({ params }: Props) {
 
   return (
     <section className="space-y-6">
-      <div className="rounded-app-xl border border-app-line bg-app-surface p-5 sm:p-7">
+      <div className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs sm:p-7">
         <p className="text-sm font-medium text-app-brand-ink">{archived ? "Arquivado" : published ? "Publicado" : "Rascunho"}</p>
         <h1 className="mt-1 font-heading text-3xl font-semibold">{event.eventName}</h1>
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-app-ink-muted">

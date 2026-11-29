@@ -4,6 +4,7 @@ import { hasValidAdminSession } from "@/lib/admin-auth";
 import { AdminOrganizerForm } from "@/components/dashboard/admin-organizer-form";
 import { EmptyState } from "@/components/ui/empty-state";
 import UserDB from "@/models/UserDB";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ antes?: string }> }) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
@@ -13,10 +14,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
     .select("name login active").sort({ _id: -1 }).limit(26).lean();
   const page = rows.slice(0, 25);
   return (
-    <section className="mx-auto max-w-5xl space-y-6 p-4 sm:p-7">
-      <h1 className="font-heading text-3xl font-semibold">Organizadores</h1>
-      <details className="rounded-app-xl border border-app-line bg-app-surface p-5">
-        <summary className="cursor-pointer font-medium">Cadastrar organizador</summary>
+    <section className="premium-page space-y-6 p-4 sm:p-7">
+      <PageHeader eyebrow="Diretório" title="Organizadores" description="Cadastre, acompanhe e gerencie as organizações da plataforma." />
+      <details className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
+        <summary className="cursor-pointer font-heading font-semibold">Cadastrar organizador</summary>
         <div className="mt-4"><AdminOrganizerForm /></div>
       </details>
       {page.length === 0 ? <EmptyState title="Nenhum organizador nesta página" /> : (

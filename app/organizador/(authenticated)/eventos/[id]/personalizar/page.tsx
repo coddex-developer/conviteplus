@@ -6,6 +6,7 @@ import { featureEnabled } from "@/lib/feature-flags";
 import { DEFAULT_INVITATION_DESIGN, invitationDesignForClient } from "@/lib/invitation-design";
 import EventDB from "@/models/EventDB";
 import InvitationRevisionDB from "@/models/InvitationRevisionDB";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const [scope, { id }] = await Promise.all([requireOrganizerPage(), params]);
@@ -15,7 +16,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!event) notFound();
   const entries = await InvitationRevisionDB.find({ eventId: event._id }).select("number action").sort({ number: -1 }).limit(20).lean();
   const { eventName, dateOfEvent, timeOfEvent, addressOfEvent, city, state } = event;
-  return <section className="space-y-5"><Link href={`/organizador/eventos/${id}`} className="text-sm underline">Voltar ao evento</Link><h1 className="font-heading text-3xl font-semibold">Editor de convite</h1>
+  return <section className="space-y-5"><Link href={`/organizador/eventos/${id}`} className="text-sm underline">Voltar ao evento</Link><PageHeader eyebrow="Design" title="Editor de convite" description="Personalize o conteúdo e a aparência do convite." />
     <InvitationEditor eventId={id} event={{ eventName, dateOfEvent, timeOfEvent, addressOfEvent, city, state }}
       initial={invitationDesignForClient(event.invitationDraft) ?? DEFAULT_INVITATION_DESIGN} initialVersion={event.invitationVersion ?? 0}
       revisions={entries.map((entry) => ({ number: entry.number, action: entry.action }))} />

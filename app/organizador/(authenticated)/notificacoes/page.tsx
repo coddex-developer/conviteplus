@@ -4,6 +4,7 @@ import { formatDateTime } from "@/lib/date-format";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default async function Page() {
   const scope = await requireOrganizerPage();
@@ -23,7 +24,7 @@ export default async function Page() {
   ]);
   return (
     <section className="space-y-5">
-      <div><h1 className="font-heading text-3xl font-semibold">Notificações</h1><p className="mt-1 text-sm text-app-ink-muted">Pedidos recentes que ainda precisam de análise.</p></div>
+      <PageHeader eyebrow="Atualizações" title="Notificações" description="Pedidos recentes que ainda precisam de análise." />
       {events.length === 0 ? <EmptyState title="Nenhum pedido pendente" /> : (
         <ul className="divide-y divide-app-line rounded-app-xl border border-app-line bg-app-surface">
           {events.map((event) => (

@@ -13,7 +13,7 @@ export function Stat({ label, value, hint, icon, className }: StatProps) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 rounded-app-xl border border-app-line bg-app-surface p-4 shadow-app-xs",
+        "flex flex-col gap-3 rounded-[1.25rem] border border-app-line bg-app-surface p-4 shadow-app-xs",
         className
       )}
     >

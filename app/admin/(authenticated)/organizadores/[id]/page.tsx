@@ -5,6 +5,7 @@ import { hasValidAdminSession } from "@/lib/admin-auth";
 import UserDB from "@/models/UserDB";
 import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
@@ -15,10 +16,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const members = await OrganizationMemberDB.find({ userId: user._id }).select("organizationId").lean();
   const organizations = await OrganizationDB.find({ _id: { $in: members.map((row) => row.organizationId) } }).select("name").lean();
   return (
-    <section className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
+    <section className="premium-page max-w-4xl space-y-5 p-4 sm:p-7">
       <Link href="/admin/organizadores" className="text-sm underline underline-offset-4">Voltar aos organizadores</Link>
       <div className="rounded-app-xl border border-app-line bg-app-surface p-5">
-        <h1 className="font-heading text-3xl font-semibold">{user.name}</h1>
+        <PageHeader eyebrow="Organizador" title={user.name} />
         <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
           <div><dt className="text-app-ink-muted">E-mail</dt><dd className="break-all">{user.login}</dd></div>
           <div><dt className="text-app-ink-muted">Situação</dt><dd>{user.active ? "Ativo" : "Suspenso"}</dd></div>
