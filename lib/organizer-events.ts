@@ -6,6 +6,7 @@ import { withDbTransaction } from "@/lib/db-transaction";
 import type { EventSchema } from "@/lib/event-schema";
 import type { InvitationDesign } from "@/lib/invitation-design";
 import EventDB from "@/models/EventDB";
+import GiftItemDB from "@/models/GiftItemDB";
 import RSVPDB from "@/models/RSVPDB";
 import type { z } from "zod";
 
@@ -80,7 +81,12 @@ export async function getOrganizerEvent(scope: OrganizerScope, id: string) {
     .lean();
 }
 
-export async function createOrganizerEvent(scope: OrganizerScope, fields: Omit<z.infer<typeof EventSchema>, "published">, design?: InvitationDesign) {
+export async function createOrganizerEvent(
+  scope: OrganizerScope,
+  fields: Omit<z.infer<typeof EventSchema>, "published">,
+  design?: InvitationDesign,
+  gifts: { name: string; description: string; quantity: number; url: string; image: string }[] = [],
+) {
   validateCompanionNotice(fields);
   return withDbTransaction(async (session) => {
     await requireEventCapacity(scope.organizationId, session);
@@ -93,6 +99,12 @@ export async function createOrganizerEvent(scope: OrganizerScope, fields: Omit<z
     });
     event.slug = eventSlug(event.eventName, String(event._id));
     await event.save({ session });
+    if (gifts.length) {
+      await GiftItemDB.insertMany(
+        gifts.map((gift, order) => ({ eventId: event._id, ...gift, order })),
+        { session },
+      );
+    }
     await recordAudit({
       actorId: scope.userId,
       role: "organizer",

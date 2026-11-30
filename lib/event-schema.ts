@@ -53,6 +53,7 @@ export function parseEventUpdate(body: unknown) {
 
 export function validOrganizerImage(value: string) {
   if (value === "/images/logo.png") return true;
+  if (/^\/invite-assets\/[a-z0-9-]+\.(?:jpg|png|webp)$/i.test(value)) return true;
   try {
     const image = new URL(value);
     return image.protocol === "https:" && !image.username && !image.password;

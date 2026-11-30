@@ -6,6 +6,7 @@ import type { GuestStatus } from "@/lib/event-management-types";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPDB from "@/models/RSVPDB";
+import { invitationDesignForClient } from "@/lib/invitation-design";
 
 type Scope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
 type GuestInput = { name: string; phone: string | null; status: GuestStatus };
@@ -15,12 +16,12 @@ function scopeFilter(scope: Scope, id: string) {
 }
 
 export async function organizerGuestPage(scope: Scope, id: string, before?: string) {
-  const event = await EventDB.findOne(scopeFilter(scope, id)).select("eventName archivedAt guests").lean();
+  const event = await EventDB.findOne(scopeFilter(scope, id)).select("eventName archivedAt guests invitationDraft invitationPublished").lean();
   if (!event) return null;
   const pageSize = 30;
   const filter = { eventId: event._id, ...(before ? { _id: { $lt: before } } : {}) };
   const [rows, total] = await Promise.all([
-    RSVPDB.find(filter).select("name phone status companionCount accountId").sort({ _id: -1 }).limit(pageSize + 1).lean(),
+    RSVPDB.find(filter).select("name phone status companionCount accountId answers").sort({ _id: -1 }).limit(pageSize + 1).lean(),
     RSVPDB.countDocuments({ eventId: event._id }),
   ]);
   const page = rows.slice(0, pageSize);
@@ -35,10 +36,12 @@ export async function organizerGuestPage(scope: Scope, id: string, before?: stri
       status: row.status as GuestStatus,
       companionCount: row.companionCount ?? 0,
       linked: Boolean(row.accountId),
+      answers: row.answers instanceof Map ? Object.fromEntries(row.answers) : row.answers ?? {},
     })),
     total: total + legacy.length,
     legacy: before ? [] : legacy,
     nextCursor: rows.length > pageSize ? String(page[page.length - 1]._id) : null,
+    questions: invitationDesignForClient(event.invitationPublished ?? event.invitationDraft)?.questions ?? [],
   };
 }
 

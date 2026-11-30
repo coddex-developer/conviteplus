@@ -17,6 +17,7 @@ import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { issueSession } from "@/lib/session";
+import { invitationDesignForClient } from "@/lib/invitation-design";
 import * as z from "zod";
 
 const RSVPStatusSchema = z.enum(["confirmed", "maybe", "declined"]);
@@ -34,6 +35,7 @@ const CreateRSVPSchema = z.object({
   status: RSVPStatusSchema,
   companionCount: CompanionCountSchema.default(0),
   invitationToken: z.string().max(60).optional(),
+  answers: z.record(z.string().max(80), z.string().trim().max(500)).default({}),
 });
 const UpdateRSVPSchema = z.object({
   status: RSVPStatusSchema,
@@ -44,7 +46,7 @@ type RouteContext = { params: Promise<{ eventId: string }> };
 
 async function findOpenEvent(eventId: string) {
   const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true })
-    .select("organizationId billingGrant published rsvpDeadline archivedAt allowCompanions maxCompanionsPerGuest allowRsvpChanges");
+    .select("organizationId billingGrant published rsvpDeadline archivedAt allowCompanions maxCompanionsPerGuest allowRsvpChanges invitationPublished invitationDraft");
   if (!event || !(await isEventPublicationActive(event))) {
     return { error: NextResponse.json({ message: "Evento não encontrado" }, { status: 404 }) };
   }
@@ -162,6 +164,22 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       event.allowCompanions && result.data.status === "confirmed"
         ? result.data.companionCount
         : 0;
+    const questions = invitationDesignForClient(event.invitationPublished ?? event.invitationDraft)?.questions ?? [];
+    for (const question of questions) {
+      const answer = result.data.answers[question.id]?.trim() ?? "";
+      if (question.required && !answer) {
+        return NextResponse.json({ message: `Responda: ${question.prompt}` }, { status: 400 });
+      }
+      if (answer && question.type === "choice" && !question.options.includes(answer)) {
+        return NextResponse.json({ message: `Escolha uma opção válida para: ${question.prompt}` }, { status: 400 });
+      }
+    }
+    const answers = Object.fromEntries(
+      questions.flatMap((question) => {
+        const answer = result.data.answers[question.id]?.trim() ?? "";
+        return answer ? [[question.id, answer]] : [];
+      }),
+    );
     if (
       event.maxCompanionsPerGuest != null &&
       companionCount > event.maxCompanionsPerGuest
@@ -192,7 +210,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const fields = { name, accountId, phone, status: result.data.status, companionCount };
+    const fields = { name, accountId, phone, status: result.data.status, companionCount, answers };
     const response = await withDbTransaction(async (session) => {
       await requireGuestCapacity(event._id, session, fields.status === "declined" ? 0 : 1 + companionCount, existing?._id);
       if (invitation.kind === "individual" && existing) {

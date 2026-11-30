@@ -5,6 +5,7 @@ export type RsvpDraft = {
   email: string;
   status: RsvpStatusValue;
   companionCount: number;
+  answers?: Record<string, string>;
   /** Momento (epoch ms) em que o código enviado expira. */
   expiresAt: number;
   /** Momento (epoch ms) a partir do qual um novo reenvio é permitido. */
@@ -48,7 +49,7 @@ export function readRsvpDraft(eventId: string): RsvpDraft | null {
 export function writeRsvpDraft(eventId: string, draft: RsvpDraft) {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.setItem(rsvpDraftKey(eventId), JSON.stringify(draft));
+    window.sessionStorage.setItem(rsvpDraftKey(eventId), JSON.stringify({ ...draft, answers: draft.answers ?? {} }));
   } catch {
     // sessionStorage pode estar indisponível (modo privado/limites); ignoramos.
   }

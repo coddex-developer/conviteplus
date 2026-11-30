@@ -164,6 +164,28 @@ body {
   50% { opacity: 0.58; }
 }
 
+@keyframes cp-celebration-fall {
+  0% { opacity: 0; transform: translate3d(0, -5vh, 0) rotate(0deg) scale(0.8); }
+  10% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--cp-drift, 24px), 105vh, 0) rotate(360deg) scale(1.08); }
+}
+
+.cp-celebration-particle {
+  --cp-drift: 24px;
+  animation: cp-celebration-fall 1.4s cubic-bezier(0.16, 0.84, 0.44, 1) both;
+}
+
+.cp-celebration-particle:nth-child(2n) { --cp-drift: -36px; }
+.cp-celebration-particle:nth-child(3n) { --cp-drift: 54px; }
+
+body.invitation-studio-open [data-dashboard-quick-nav] {
+  display: none;
+}
+
+body.invitation-studio-open [data-dashboard-content] {
+  padding-bottom: 0;
+}
+
 .cp-enter {
   animation: cp-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }

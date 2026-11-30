@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   useRouter,
 } from "next/navigation";
@@ -18,7 +18,6 @@ import {
   MapPin,
   ShieldCheck,
   UsersRound,
-  X,
 } from "lucide-react";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { PublicNavbar } from "@/components/public-navbar";
@@ -28,8 +27,9 @@ import { readRsvpDraft, writeRsvpDraft } from "@/lib/rsvp-draft";
 import { getGoogleMapsEmbedUrl } from "@/lib/google-maps";
 
 import { InvitationAppearance } from "@/components/invitation-appearance";
-import { GuestGiftList } from "@/components/gift-list";
-import type { InvitationDesign } from "@/lib/invitation-design";
+import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
+import { ConfirmationEffect } from "@/components/confirmation-effect";
+import { DEFAULT_INVITATION_DESIGN, type InvitationDesign } from "@/lib/invitation-design";
 
 export type InvitationViewEvent = {
   invitationDesign?: InvitationDesign | null;
@@ -49,6 +49,7 @@ export type InvitationViewEvent = {
   allowOpenList: boolean;
   allowRsvpChanges: boolean;
   rsvpDeadline?: string | null;
+  previewGifts?: { name: string; description: string; quantity: number }[];
 };
 type RSVPStatus = "confirmed" | "maybe" | "declined";
 
@@ -69,10 +70,10 @@ const responseOptions: {
 ];
 
 type Props =
-  | { id: string; invitationToken: string; loginReturnTo: string; previewEvent?: never }
-  | { previewEvent: InvitationViewEvent; id?: never; invitationToken?: never; loginReturnTo?: never };
+  | { id: string; invitationToken: string; loginReturnTo: string; previewEvent?: never; effectRun?: never }
+  | { previewEvent: InvitationViewEvent; id?: never; invitationToken?: never; loginReturnTo?: never; effectRun?: number };
 
-export function InvitationView({ id: routeId, invitationToken = "", loginReturnTo = "/", previewEvent }: Props) {
+export function InvitationView({ id: routeId, invitationToken = "", loginReturnTo = "/", previewEvent, effectRun = 0 }: Props) {
   const router = useRouter();
   const previewMode = Boolean(previewEvent);
   const id = routeId ?? previewEvent?._id ?? "";
@@ -88,12 +89,14 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<RSVPStatus>("confirmed");
   const [companionCount, setCompanionCount] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [willBringCompanion, setWillBringCompanion] = useState(false);
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
+  const submittingRef = useRef(false);
   const [notFound, setNotFound] = useState(false);
-  const [dismissGoogleCard, setDismissGoogleCard] = useState(false);
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
+  const [googleClientId, setGoogleClientId] = useState("");
 
   useEffect(() => {
     if (previewMode) return;
@@ -189,8 +192,11 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           cache: "no-store",
         });
         if (!response.ok) return;
-        const data = (await response.json()) as { enabled?: boolean };
-        if (active) setGoogleOAuthEnabled(data.enabled === true);
+        const data = (await response.json()) as { enabled?: boolean; clientId?: string };
+        if (active) {
+          setGoogleOAuthEnabled(data.enabled === true);
+          setGoogleClientId(typeof data.clientId === "string" ? data.clientId : "");
+        }
       } catch {
         // Se não for possível consultar, mantém o card de Google oculto.
       }
@@ -200,6 +206,71 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       active = false;
     };
   }, [previewMode]);
+
+  useEffect(() => {
+    if (previewMode || loggedIn || !googleOAuthEnabled || !googleClientId) return;
+    const promptKey = `conviteplus:one-tap:${id}`;
+    if (sessionStorage.getItem(promptKey)) return;
+    const googleWindow = window as typeof window & {
+      google?: {
+        accounts: {
+          id: {
+            initialize: (options: {
+              client_id: string;
+              callback: (response: { credential?: string }) => void;
+              auto_select?: boolean;
+              cancel_on_tap_outside?: boolean;
+              use_fedcm_for_prompt?: boolean;
+            }) => void;
+            prompt: () => void;
+          };
+        };
+      };
+    };
+    let active = true;
+    function startOneTap() {
+      if (!active || !googleWindow.google) return;
+      sessionStorage.setItem(promptKey, "1");
+      googleWindow.google.accounts.id.initialize({
+        client_id: googleClientId,
+        auto_select: false,
+        cancel_on_tap_outside: true,
+        use_fedcm_for_prompt: true,
+        callback: async ({ credential }) => {
+          if (!credential) return;
+          try {
+            const response = await fetch("/api/guest/auth/google/one-tap", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ credential, next: loginReturnTo }),
+            });
+            const result = await response.json() as { next?: string; name?: string; message?: string };
+            if (!response.ok) throw new Error(result.message ?? "Não foi possível entrar com Google.");
+            toast.success("Conta reconhecida", { description: result.name ? `Olá, ${result.name}.` : undefined });
+            window.location.replace(result.next ?? loginReturnTo);
+          } catch (error) {
+            toast.error("Não foi possível usar o Google One Tap", {
+              description: error instanceof Error ? error.message : "Use o botão Continuar com Google.",
+            });
+          }
+        },
+      });
+      googleWindow.google.accounts.id.prompt();
+    }
+    const existing = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+    if (existing) {
+      if (googleWindow.google) startOneTap();
+      else existing.addEventListener("load", startOneTap, { once: true });
+    } else {
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.onload = startOneTap;
+      document.head.appendChild(script);
+    }
+    return () => { active = false; };
+  }, [googleClientId, googleOAuthEnabled, id, loggedIn, loginReturnTo, previewMode]);
 
   useEffect(() => {
     if (previewMode) return;
@@ -218,6 +289,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       setStatus(draft.status);
       setCompanionCount(draft.companionCount);
       setWillBringCompanion(draft.companionCount > 0);
+      setAnswers(draft.answers ?? {});
     }, 0);
     return () => window.clearTimeout(timer);
   }, [id, previewMode]);
@@ -232,7 +304,8 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
 
   async function submitResponse(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
-    if (previewMode || !event) return;
+    if (previewMode || !event || submittingRef.current) return;
+    submittingRef.current = true;
 
     const codeHref = `/convite/${event._id}/codigo?token=${encodeURIComponent(invitationToken)}`;
     const effectiveCompanionCount =
@@ -243,6 +316,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     if (!loggedIn) {
       if (!name.trim() || !email.trim()) {
         toast.error("Informe seu nome e e-mail");
+        submittingRef.current = false;
         return;
       }
 
@@ -260,11 +334,13 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           email,
           status,
           companionCount: effectiveCompanionCount,
+          answers,
         });
         toast.success("Código já enviado", {
           description: `Digite o código enviado para ${email}.`,
         });
         router.push(codeHref);
+        submittingRef.current = false;
         return;
       }
 
@@ -296,6 +372,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           resendAt:
             requestedAt + (codeResult.resendAvailableInSec ?? 30) * 1000,
           remainingResends: codeResult.remainingResends ?? 3,
+          answers,
         });
         toast.success("Código enviado", {
           description:
@@ -309,6 +386,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         });
       } finally {
         setSaving(false);
+        submittingRef.current = false;
       }
       return;
     }
@@ -323,6 +401,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           status,
           companionCount: effectiveCompanionCount,
           invitationToken,
+          answers,
         }),
       });
       const data = (await response.json()) as { message?: string };
@@ -335,7 +414,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       toast.success("Resposta registrada", {
         description: "Abrindo sua área para acompanhar os eventos.",
       });
-      window.location.replace("/convidado");
+      window.setTimeout(() => window.location.replace("/convidado"), status === "confirmed" ? 1500 : 0);
     } catch (submitError) {
       toast.error("Não foi possível enviar sua resposta", {
         description:
@@ -345,6 +424,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       });
     } finally {
       setSaving(false);
+      submittingRef.current = false;
     }
   }
 
@@ -385,7 +465,10 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     : null;
 
   const Container = previewMode ? "div" : "main";
-  const palette = event.invitationDesign ? invitationPalettes[event.invitationDesign.accent ?? event.invitationDesign.template] : null;
+  const invitationDesign = event.invitationDesign ?? DEFAULT_INVITATION_DESIGN;
+  const palette = invitationPalettes[event.invitationDesign?.accent ?? "classic"] ?? invitationPalettes.classic;
+  const selectedEffect = invitationDesign.effect;
+  const showEffect = selectedEffect !== "none" && (previewMode ? effectRun > 0 : success && status === "confirmed");
   return (
     <Container onClickCapture={previewMode ? (event) => {
       if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
@@ -393,47 +476,19 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       <div className="@container mx-auto w-full max-w-5xl">
         {!previewMode && <PublicNavbar className="mb-6 border-b border-border/70 pb-4" />}
 
-        <div className={`grid overflow-hidden rounded-[1.75rem] border bg-card shadow-xl shadow-primary/5 @min-[45rem]:grid-cols-[1fr_0.9fr] ${palette?.border ?? "border-border/70"}`}>
-          <div className="relative min-h-120 bg-muted @min-[45rem]:min-h-full">
-            <div
-              aria-label={event.eventName}
-              className="absolute inset-0 bg-cover bg-center"
-              role="img"
-              style={{ backgroundImage: `url("${event.image}")` }}
-            />
-            <div className={`absolute inset-0 bg-linear-to-t ${palette?.cover ?? "from-black/100 via-black/5 to-black/8"}`} />
-            <span className={`absolute bottom-5 left-5 flex gap-1 rounded-full border border-white/30 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur-md ${palette?.badge ?? "bg-green-700"}`}>
-              <CircleCheck size={18} /> Você está convidado
-            </span>
-            {/* <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-9">
-              <p className="mt-3 flex gap-1 items-center text-sm md:text-md lg:text-lg text-white/85">
-                <CalendarDays size={18} /> {formatEventDate(event.dateOfEvent)}{" "}
-                · {event.timeOfEvent}
-              </p>
-
-              <p className="mt-1 flex gap-1 items-center text-xs md:text-md lg:text-lg text-white/85">
-                <MapPin size={18} />
-                {event.locationUrl ? (
-                  <a
-                    className="underline decoration-white/50 underline-offset-4 hover:text-white"
-                    href={event.locationUrl}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                  >
-                    {event.addressOfEvent} · {event.city}, {event.state}
-                  </a>
-                ) : (
-                  <span>
-                    {event.addressOfEvent} · {event.city}, {event.state}
-                  </span>
-                )}
-              </p>
-            </div> */}
+        <div className={`relative grid overflow-hidden rounded-[1.75rem] border bg-card shadow-xl shadow-primary/5 @min-[45rem]:grid-cols-[1fr_0.9fr] ${palette.border}`}>
+          <div className="relative min-w-0 bg-muted p-3 @min-[45rem]:p-5">
+            <div className="sticky top-4">
+              <InvitationAppearance design={invitationDesign} event={event} />
+              <span className="absolute bottom-5 left-5 flex items-center gap-1 rounded-full border border-white/30 bg-black/45 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur-md">
+                <CircleCheck size={18} /> Você está convidado
+              </span>
+            </div>
           </div>
 
-          <section className={`p-5 @min-[37rem]:p-8 @min-[61rem]:p-10 ${palette?.panel ?? ""}`}>
-            {!previewMode && event.invitationDesign && <div className="mb-6"><InvitationAppearance design={event.invitationDesign} event={event} /></div>}
-            {invitationToken && <GuestGiftList eventId={event._id} token={invitationToken} responded={success} />}
+          <section className={`p-5 @min-[37rem]:p-8 @min-[61rem]:p-10 ${palette.panel}`}>
+            {invitationToken && invitationDesign.giftsEnabled && <GuestGiftList eventId={event._id} token={invitationToken} responded={success} />}
+            {previewMode && invitationDesign.giftsEnabled && <PreviewGiftList items={event.previewGifts ?? []} />}
             {success ? (
               <div className="flex h-full flex-col justify-center py-6">
                 <span className="flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-xl text-emerald-700">
@@ -682,6 +737,19 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                     </div>
                   ) : (
                     <>
+                      {!previewMode && googleOAuthEnabled && (
+                        <div className="rounded-2xl border border-primary/15 bg-primary/5 p-3">
+                          <p className="mb-3 text-sm font-semibold text-center">Use sua conta para responder mais rapidamente</p>
+                          <form action="/api/guest/auth/google" method="get">
+                            <input name="mode" type="hidden" value="login" />
+                            <input name="next" type="hidden" value={loginReturnTo} />
+                            <button className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold shadow-sm transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary" type="submit">
+                              <GoogleIcon />
+                              Continuar com Google
+                            </button>
+                          </form>
+                        </div>
+                      )}
                       <label className="block space-y-2 mt-10 text-sm font-medium">
                         Seu nome
                         <input
@@ -740,7 +808,32 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                     </div>
                   </fieldset>
 
-                  {event.allowCompanions && status === "confirmed" && (
+                  {invitationDesign.questions.map((question) => (
+                    <label key={question.id} className="block space-y-2 text-sm font-medium">
+                      {question.prompt}{question.required && <span className="text-app-danger-ink" aria-hidden="true"> *</span>}
+                      {question.type === "choice" ? (
+                        <select
+                          className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                          required={question.required}
+                          value={answers[question.id] ?? ""}
+                          onChange={(event) => setAnswers((current) => ({ ...current, [question.id]: event.target.value }))}
+                        >
+                          <option value="">Selecione</option>
+                          {question.options.map((option) => <option key={option} value={option}>{option}</option>)}
+                        </select>
+                      ) : (
+                        <textarea
+                          className="min-h-20 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                          maxLength={500}
+                          required={question.required}
+                          value={answers[question.id] ?? ""}
+                          onChange={(event) => setAnswers((current) => ({ ...current, [question.id]: event.target.value }))}
+                        />
+                      )}
+                    </label>
+                  ))}
+
+                  {event.allowCompanions && status === "confirmed" && event.maxCompanionsPerGuest !== 0 && (
                     <fieldset className="space-y-3">
                       <legend className="text-sm font-semibold">
                         Vai levar acompanhante?
@@ -888,67 +981,18 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         </div>
       </div>
 
-      {!previewMode && !loggedIn &&
-        googleOAuthEnabled &&
-        !success &&
-        !dismissGoogleCard &&
-        !checkingGuestSession &&
-        !closed &&
-        !notFound && (
-          <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
-            <div className="w-full max-w-sm rounded-2xl border border-border/70 bg-card p-4 shadow-xl shadow-primary/10">
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-sm font-semibold">
-                  Quer responder mais rapidamente?
-                </p>
-                <button
-                  aria-label="Fechar sugestão"
-                  className="-mr-1 -mt-1 inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                  onClick={() => setDismissGoogleCard(true)}
-                  type="button"
-                >
-                  <X aria-hidden="true" className="size-4" />
-                </button>
-              </div>
-              <form
-                action="/api/guest/auth/google"
-                method="get"
-                className="mt-3"
-              >
-                <input name="mode" type="hidden" value="login" />
-                <input name="next" type="hidden" value={loginReturnTo} />
-                <button
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold shadow-sm transition hover:bg-muted"
-                  type="submit"
-                >
-                  <svg
-                    aria-hidden="true"
-                    className="size-5"
-                    viewBox="0 0 48 48"
-                  >
-                    <path
-                      fill="#EA4335"
-                      d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.2 13.6 17.5 9.5 24 9.5Z"
-                    />
-                    <path
-                      fill="#4285F4"
-                      d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.1 5.4-4.5 7.1l7.3 5.7c4.3-4 6.9-9.9 6.9-17.3Z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M10.4 28.7c-.6-1.4-.9-3-.9-4.7s.3-3.3.9-4.7l-7.8-6.1C.9 16.8 0 20.3 0 24s.9 7.2 2.6 10.8l7.8-6.1Z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M24 48c6.2 0 11.4-2 15.2-5.3l-7.3-5.7c-2 1.4-4.6 2.2-7.9 2.2-6.5 0-11.8-4.1-13.6-9.8l-7.8 6.1C6.5 43.6 14.6 48 24 48Z"
-                    />
-                  </svg>
-                  Continuar com Google
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
+      {showEffect && <ConfirmationEffect effect={selectedEffect} color={invitationDesign.colors.button} runKey={`${effectRun}-${success}`} />}
     </Container>
+  );
+}
+
+function GoogleIcon() {
+  return (
+    <svg aria-hidden="true" className="size-5" viewBox="0 0 48 48">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.2 13.6 17.5 9.5 24 9.5Z" />
+      <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.1 5.4-4.5 7.1l7.3 5.7c4.3-4 6.9-9.9 6.9-17.3Z" />
+      <path fill="#FBBC05" d="M10.4 28.7c-.6-1.4-.9-3-.9-4.7s.3-3.3.9-4.7l-7.8-6.1C.9 16.8 0 20.3 0 24s.9 7.2 2.6 10.8l7.8-6.1Z" />
+      <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.3l-7.3-5.7c-2 1.4-4.6 2.2-7.9 2.2-6.5 0-11.8-4.1-13.6-9.8l-7.8 6.1C6.5 43.6 14.6 48 24 48Z" />
+    </svg>
   );
 }

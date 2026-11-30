@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, Link2, RotateCcw } from "lucide-react";
+import { Archive, ExternalLink, Link2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +19,18 @@ export function OrganizerEventActions({ id, published, archived }: { id: string;
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [invitation, setInvitation] = useState<string | null>(null);
   const [paywallOpen, setPaywallOpen] = useState(false);
+
+  useEffect(() => {
+    if (!published) return;
+    let active = true;
+    fetch(`/api/organizador/eventos/${id}/convite`, { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json() as { path?: string };
+        if (active && response.ok && result.path) setInvitation(new URL(result.path, window.location.origin).href);
+      })
+      .catch((error) => console.error("Não foi possível preparar o link do convite:", error));
+    return () => { active = false; };
+  }, [id, published]);
 
   async function run(action: "publication" | "archive" | "restore" | "invite") {
     setPending(true);
@@ -70,8 +82,15 @@ export function OrganizerEventActions({ id, published, archived }: { id: string;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={pending} onClick={() => void run("publication")}>{published ? "Retirar do catálogo" : "Publicar evento"}</Button>
-        {published && <Button type="button" variant="outline" disabled={pending} onClick={() => void run("invite")}><Link2 /> Copiar link do convite</Button>}
+        {published ? (
+          <Button type="button" disabled={pending} onClick={() => void run("publication")}>Pausar publicação</Button>
+        ) : (
+          <Button type="button" disabled={pending} onClick={() => setPaywallOpen(true)}>Publicar evento</Button>
+        )}
+        {published && <>
+          <Button type="button" variant="outline" disabled={pending} onClick={() => void run("invite")}><Link2 /> Copiar link do convite</Button>
+          {invitation && <a className="inline-flex min-h-11 items-center gap-2 rounded-full border border-app-line px-4 text-sm font-semibold" href={invitation} target="_blank" rel="noopener noreferrer"><ExternalLink />Abrir convite</a>}
+        </>}
         <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
           <AlertDialogTrigger render={<Button type="button" variant="ghost" disabled={pending} />}>
             <Archive /> Arquivar

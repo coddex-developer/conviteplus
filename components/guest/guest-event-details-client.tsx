@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
+import { dateStringInTimeZone } from "@/lib/timezone";
 import { getGoogleMapsEmbedUrl } from "@/lib/google-maps";
 import { getCompanionNotice } from "@/lib/companion-policy";
 import { EventCore, GuestStatus } from "@/lib/event-management-types";
@@ -255,6 +256,8 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
     event.companionPolicy,
     event.companionNotice,
   );
+  const isEventDay = event.dateOfEvent === dateStringInTimeZone();
+  const answers = response.answers ?? {};
 
   return (
     <main className="app-scope min-h-[calc(100vh-15rem)] bg-app-canvas text-app-ink">
@@ -408,6 +411,45 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                     </div>
                   )}
                 </div>
+              </section>
+
+              <section className="rounded-3xl border border-primary/15 bg-primary/5 p-5 sm:p-6" aria-labelledby="event-day-heading">
+                <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">No dia do evento</p>
+                <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 id="event-day-heading" className="font-heading text-2xl font-semibold">
+                      {isEventDay ? "É hoje! Confira o essencial" : "Tudo à mão quando chegar o dia"}
+                    </h2>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                      {event.timeOfEvent} · {event.addressOfEvent}, {event.city} · horário de Brasília
+                    </p>
+                  </div>
+                  <span className="inline-flex min-h-10 items-center rounded-full border border-primary/20 bg-card px-4 text-sm font-semibold">
+                    {responseLabels[response.status]}
+                    {response.status === "confirmed" && response.companionCount > 0 ? ` +${response.companionCount}` : ""}
+                  </span>
+                </div>
+                {event.invitationDesign?.attentionMessage && (
+                  <p className="mt-4 whitespace-pre-wrap rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4 text-sm leading-6">
+                    {event.invitationDesign.attentionMessage}
+                  </p>
+                )}
+                {event.locationUrl && (
+                  <a href={event.locationUrl} target="_blank" rel="noopener noreferrer"
+                    className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                    <MapPin className="size-4" /> Abrir rota
+                  </a>
+                )}
+                {event.invitationDesign?.questions.some((question) => answers[question.id]) && (
+                  <dl className="mt-4 grid gap-3 border-t border-primary/15 pt-4 sm:grid-cols-2">
+                    {event.invitationDesign.questions.map((question) => answers[question.id] && (
+                      <div key={question.id}>
+                        <dt className="text-xs font-semibold text-muted-foreground">{question.prompt}</dt>
+                        <dd className="mt-1 text-sm font-medium">{answers[question.id]}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </section>
 
               {mapEmbedUrl && (

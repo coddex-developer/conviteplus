@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
     const { connection, availability } = await getMercadoPagoCheckout(mode);
     if (!connection) return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: checkoutUnavailableMessage }, { status: 503 });
 
-    const { planId, nonce, payerEmail, eventId, purchaseContext, intendedAction, autoPublishRequested } = parsed.data;
+    const { planId, nonce, eventId, purchaseContext, intendedAction, autoPublishRequested } = parsed.data;
     const plan = await PlanDB.findOne({ _id: planId, available: true }).lean();
     if (!plan || (plan.purchaseKind !== "monthly" && plan.purchaseKind !== "package") || !plan.peoplePerEvent || plan.priceCents <= 0) {
       return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Oferta indisponível." }, { status: 404 });
@@ -106,9 +106,24 @@ export async function POST(request: NextRequest) {
     if (!availability[plan.purchaseKind]) {
       return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: checkoutUnavailableMessage }, { status: 503 });
     }
-    if (mode === "test" && plan.purchaseKind === "monthly" && !payerEmail) {
-      return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Informe o e-mail da conta usada no pagamento." }, { status: 400 });
+    const testBuyerEmail = process.env.MERCADO_PAGO_TEST_BUYER_EMAIL?.trim();
+    const validTestBuyerEmail = testBuyerEmail && z.email().safeParse(testBuyerEmail).success ? testBuyerEmail : null;
+    const productionBuyerEmail = typeof buyer.login === "string" && z.email().safeParse(buyer.login).success
+      ? buyer.login
+      : null;
+    if (mode === "test" && plan.purchaseKind === "monthly" && !validTestBuyerEmail) {
+      return NextResponse.json({
+        code: "CHECKOUT_CONFIGURATION",
+        message: "A compra de assinatura de teste precisa de um comprador configurado pelo administrador.",
+      }, { status: 503 });
     }
+    if (mode === "production" && plan.purchaseKind === "monthly" && !productionBuyerEmail) {
+      return NextResponse.json({
+        code: "CHECKOUT_CONFIGURATION",
+        message: "A conta do organizador precisa de um e-mail válido para autorizar a assinatura.",
+      }, { status: 409 });
+    }
+    const monthlyPayerEmail = mode === "test" ? validTestBuyerEmail : productionBuyerEmail;
 
     let peoplePerEvent = 0;
     if (eventId) {
@@ -168,7 +183,7 @@ export async function POST(request: NextRequest) {
       organizationId: scope.organizationId, buyerId: scope.userId, planId, nonce, mode, kind: plan.purchaseKind,
       planName: plan.name, amountCents: plan.priceCents, eventLimit: plan.maxActiveEvents, peoplePerEvent: plan.peoplePerEvent,
       periodDays: plan.periodDays, creditValidityDays, publicationPeriodDays,
-      currency: "BRL", payerEmail: mode === "test" ? payerEmail : (buyer.login ?? payerEmail),
+      currency: "BRL", payerEmail: plan.purchaseKind === "monthly" ? monthlyPayerEmail : productionBuyerEmail,
       eventId: eventId ?? null,
       purchaseContext: purchaseContext ?? (eventId ? "publication" : plan.purchaseKind === "package" ? "credits" : "subscription"),
       intendedAction: intendedAction ?? (eventId ? "publish" : "contract"),
@@ -184,7 +199,7 @@ export async function POST(request: NextRequest) {
     const backUrl = connection.origin + `/api/organizador/checkout/${openedOrder}/retorno?return_token=${returnCredential.token}`;
     const endpoint = plan.purchaseKind === "monthly" ? "/preapproval" : "/checkout/preferences";
     const payload = plan.purchaseKind === "monthly" ? {
-      reason: plan.name, payer_email: mode === "test" ? payerEmail : buyer.login, external_reference: openedOrder, back_url: backUrl, status: "pending",
+      reason: plan.name, payer_email: monthlyPayerEmail, external_reference: openedOrder, back_url: backUrl, status: "pending",
       auto_recurring: { frequency: 1, frequency_type: "months", transaction_amount: plan.priceCents / 100, currency_id: "BRL" },
     } : {
       external_reference: openedOrder,

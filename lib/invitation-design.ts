@@ -1,24 +1,227 @@
 import { z } from "zod";
 
-export const INVITATION_TEMPLATES = ["classic", "celebration", "garden"] as const;
 export const INVITATION_BLOCKS = ["message", "schedule", "venue"] as const;
+export const INVITATION_OCCASIONS = [
+  "casamento",
+  "aniversario",
+  "festa-infantil",
+  "quinze-anos",
+  "cha-de-bebe",
+  "cha-revelacao",
+  "formatura",
+  "encontro",
+] as const;
+export const INVITATION_TEMPLATE_IDS = [
+  "onda-de-seda",
+  "retrato-em-arco",
+  "votos-editoriais",
+  "jardim-emoldurado",
+  "corte-de-festa",
+  "ingresso-da-noite",
+  "varal-de-festa",
+  "luar-de-brincar",
+  "pista-de-estrelas",
+  "album-dos-quinze",
+  "colo-de-nuvem",
+  "janela-do-quarto",
+  "primeiro-capitulo",
+  "dois-palpites",
+  "envelope-surpresa",
+  "dois-lados-da-historia",
+  "diploma-de-honra",
+  "cartaz-de-formatura",
+  "lugar-a-mesa",
+  "agenda-do-encontro",
+  "classic",
+  "celebration",
+  "garden",
+] as const;
+export const INVITATION_TEMPLATES = INVITATION_TEMPLATE_IDS;
+export const INVITATION_EFFECTS = ["none", "confetti", "hearts", "petals", "stars", "fireworks", "reveal"] as const;
+export const INVITATION_ORNAMENTS = ["none", "leaves", "flowers"] as const;
+
+export type InvitationOccasion = (typeof INVITATION_OCCASIONS)[number];
+export type InvitationTemplateId = (typeof INVITATION_TEMPLATE_IDS)[number];
+export type InvitationEffect = (typeof INVITATION_EFFECTS)[number];
+export type InvitationOrnament = (typeof INVITATION_ORNAMENTS)[number];
+export type InvitationColors = { background: string; card: string; text: string; button: string };
+
+export const INVITATION_PALETTES: Record<string, InvitationColors> = {
+  marfim: { background: "#e6d6cc", card: "#fff6ed", text: "#4c2933", button: "#833953" },
+  salvia: { background: "#d7dfd4", card: "#fbf8ea", text: "#283f34", button: "#526a4d" },
+  papel: { background: "#dcd8d0", card: "#fcf7ee", text: "#2c2f32", button: "#484c50" },
+  coral: { background: "#f3d4c8", card: "#fff1dc", text: "#542b2b", button: "#ae4839" },
+  noite: { background: "#323748", card: "#252b41", text: "#fff1d6", button: "#f4c779" },
+  azul: { background: "#d0e0e7", card: "#edf5f5", text: "#2c414d", button: "#51718c" },
+  mel: { background: "#e0d2b7", card: "#fff5dc", text: "#443b30", button: "#836331" },
+  lilas: { background: "#e1d5e6", card: "#f8edf7", text: "#4f3851", button: "#815c82" },
+};
+
+export type InvitationTemplateDefinition = {
+  id: InvitationTemplateId;
+  label: string;
+  occasion: InvitationOccasion;
+  layout: "curva" | "arco" | "margem" | "moldura" | "festa" | "bilhete" | "varal" | "lua" |
+    "disco" | "polaroid" | "nuvem" | "janela" | "livro" | "dueto" | "envelope" | "palpite" |
+    "diploma" | "cartaz" | "mesa" | "agenda";
+  palette: keyof typeof INVITATION_PALETTES;
+  photo: string;
+  effect: InvitationEffect;
+  ornament: InvitationOrnament;
+  coverShape: "plain" | "wave" | "arch";
+};
+
+export const OCCASION_CATALOG: {
+  id: InvitationOccasion;
+  label: string;
+  example: { title: string; date: string; time: string; venue: string; message: string };
+}[] = [
+  { id: "casamento", label: "Casamento", example: { title: "Lia e Caio", date: "2027-06-12", time: "16:00", venue: "Jardim Aurora", message: "Esperamos você para a cerimônia e o jantar." } },
+  { id: "aniversario", label: "Aniversário", example: { title: "Bia faz 30", date: "2027-09-18", time: "19:00", venue: "Casa das Flores", message: "Venha celebrar mais um ano com a gente." } },
+  { id: "festa-infantil", label: "Festa infantil", example: { title: "Nina faz 5", date: "2027-05-08", time: "15:00", venue: "Quintal dos Sonhos", message: "Venha brincar e cantar parabéns com a Nina." } },
+  { id: "quinze-anos", label: "15 anos", example: { title: "Os 15 da Isa", date: "2027-10-09", time: "19:00", venue: "Espaço Ipê", message: "Espero você para uma noite de festa." } },
+  { id: "cha-de-bebe", label: "Chá de bebê", example: { title: "Chá da Helena", date: "2027-08-07", time: "15:00", venue: "Quintal da Vó", message: "Uma tarde para celebrar a chegada da Helena." } },
+  { id: "cha-revelacao", label: "Chá revelação", example: { title: "Quem vem aí?", date: "2027-05-22", time: "15:00", venue: "Sítio Ipê", message: "Faça seu palpite quando chegar à festa." } },
+  { id: "formatura", label: "Formatura", example: { title: "Turma de 2027", date: "2027-12-04", time: "20:00", venue: "Salão Horizonte", message: "A recepção começa após a colação." } },
+  { id: "encontro", label: "Encontros e confraternizações", example: { title: "Mesa de domingo", date: "2027-03-14", time: "12:00", venue: "Casa do Lago", message: "Um encontro para reunir quem a gente ama." } },
+];
+
+export const INVITATION_TEMPLATE_CATALOG: InvitationTemplateDefinition[] = [
+  { id: "onda-de-seda", label: "Onda de seda", occasion: "casamento", layout: "curva", palette: "marfim", photo: "/invite-assets/casal.jpg", effect: "hearts", ornament: "leaves", coverShape: "wave" },
+  { id: "retrato-em-arco", label: "Retrato em arco", occasion: "casamento", layout: "arco", palette: "salvia", photo: "/invite-assets/casal.jpg", effect: "petals", ornament: "none", coverShape: "arch" },
+  { id: "votos-editoriais", label: "Votos editoriais", occasion: "casamento", layout: "margem", palette: "papel", photo: "/invite-assets/buque.jpg", effect: "none", ornament: "none", coverShape: "plain" },
+  { id: "jardim-emoldurado", label: "Jardim emoldurado", occasion: "casamento", layout: "moldura", palette: "salvia", photo: "/invite-assets/buque.jpg", effect: "petals", ornament: "flowers", coverShape: "plain" },
+  { id: "corte-de-festa", label: "Corte de festa", occasion: "aniversario", layout: "festa", palette: "coral", photo: "/invite-assets/bolo.jpg", effect: "confetti", ornament: "none", coverShape: "plain" },
+  { id: "ingresso-da-noite", label: "Ingresso da noite", occasion: "aniversario", layout: "bilhete", palette: "noite", photo: "/invite-assets/festa.jpg", effect: "fireworks", ornament: "none", coverShape: "plain" },
+  { id: "varal-de-festa", label: "Varal de festa", occasion: "festa-infantil", layout: "varal", palette: "salvia", photo: "/invite-assets/ursinho.jpg", effect: "confetti", ornament: "none", coverShape: "plain" },
+  { id: "luar-de-brincar", label: "Luar de brincar", occasion: "festa-infantil", layout: "lua", palette: "noite", photo: "/invite-assets/baloes.jpg", effect: "stars", ornament: "none", coverShape: "arch" },
+  { id: "pista-de-estrelas", label: "Pista de estrelas", occasion: "quinze-anos", layout: "disco", palette: "noite", photo: "/invite-assets/festa.jpg", effect: "stars", ornament: "none", coverShape: "plain" },
+  { id: "album-dos-quinze", label: "Álbum dos quinze", occasion: "quinze-anos", layout: "polaroid", palette: "papel", photo: "/invite-assets/bolo.jpg", effect: "confetti", ornament: "none", coverShape: "plain" },
+  { id: "colo-de-nuvem", label: "Colo de nuvem", occasion: "cha-de-bebe", layout: "nuvem", palette: "azul", photo: "/invite-assets/ursinho.jpg", effect: "hearts", ornament: "none", coverShape: "arch" },
+  { id: "janela-do-quarto", label: "Janela do quarto", occasion: "cha-de-bebe", layout: "janela", palette: "mel", photo: "/invite-assets/ursinho.jpg", effect: "stars", ornament: "none", coverShape: "arch" },
+  { id: "primeiro-capitulo", label: "Primeiro capítulo", occasion: "cha-de-bebe", layout: "livro", palette: "papel", photo: "/invite-assets/ursinho.jpg", effect: "petals", ornament: "leaves", coverShape: "plain" },
+  { id: "dois-palpites", label: "Dois palpites", occasion: "cha-revelacao", layout: "dueto", palette: "lilas", photo: "/invite-assets/baloes.jpg", effect: "reveal", ornament: "none", coverShape: "plain" },
+  { id: "envelope-surpresa", label: "Envelope surpresa", occasion: "cha-revelacao", layout: "envelope", palette: "marfim", photo: "/invite-assets/baloes.jpg", effect: "confetti", ornament: "none", coverShape: "plain" },
+  { id: "dois-lados-da-historia", label: "Dois lados da história", occasion: "cha-revelacao", layout: "palpite", palette: "lilas", photo: "/invite-assets/baloes.jpg", effect: "reveal", ornament: "none", coverShape: "plain" },
+  { id: "diploma-de-honra", label: "Diploma de honra", occasion: "formatura", layout: "diploma", palette: "mel", photo: "/invite-assets/formatura.jpg", effect: "stars", ornament: "none", coverShape: "plain" },
+  { id: "cartaz-de-formatura", label: "Cartaz de formatura", occasion: "formatura", layout: "cartaz", palette: "noite", photo: "/invite-assets/formatura.jpg", effect: "fireworks", ornament: "none", coverShape: "plain" },
+  { id: "lugar-a-mesa", label: "Lugar à mesa", occasion: "encontro", layout: "mesa", palette: "salvia", photo: "/invite-assets/mesa.jpg", effect: "petals", ornament: "leaves", coverShape: "plain" },
+  { id: "agenda-do-encontro", label: "Agenda do encontro", occasion: "encontro", layout: "agenda", palette: "coral", photo: "/invite-assets/mesa.jpg", effect: "none", ornament: "none", coverShape: "plain" },
+];
+
+const legacyTemplates: Record<"classic" | "celebration" | "garden", { occasion: InvitationOccasion; palette: string }> = {
+  classic: { occasion: "casamento", palette: "mel" },
+  celebration: { occasion: "aniversario", palette: "coral" },
+  garden: { occasion: "cha-de-bebe", palette: "salvia" },
+};
+
+const colorSchema = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/);
+const colorsSchema = z.object({
+  background: colorSchema,
+  card: colorSchema,
+  text: colorSchema,
+  button: colorSchema,
+}).strict();
+const questionSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  prompt: z.string().trim().min(1).max(160),
+  type: z.enum(["text", "choice"]),
+  options: z.array(z.string().trim().min(1).max(80)).max(6).default([]),
+  required: z.boolean().default(false),
+}).strict();
 
 export const invitationDesignSchema = z.object({
-  template: z.enum(INVITATION_TEMPLATES),
-  accent: z.enum(INVITATION_TEMPLATES).optional(),
-  subtitle: z.string().trim().max(120),
-  message: z.string().trim().max(1200),
-  blocks: z.array(z.enum(INVITATION_BLOCKS)).min(1).max(3).refine(
+  template: z.enum(INVITATION_TEMPLATE_IDS).default("onda-de-seda"),
+  occasion: z.enum(INVITATION_OCCASIONS).default("casamento"),
+  accent: z.enum(["classic", "celebration", "garden"]).optional(),
+  subtitle: z.string().trim().max(120).default(""),
+  message: z.string().trim().max(1200).default(""),
+  attentionMessage: z.string().trim().max(500).default(""),
+  blocks: z.array(z.enum(INVITATION_BLOCKS)).min(1).max(3).default([...INVITATION_BLOCKS]).refine(
     (items) => new Set(items).size === items.length, { message: "Cada bloco pode aparecer uma vez." },
   ),
+  colors: colorsSchema.default(INVITATION_PALETTES.marfim),
+  photoWidth: z.number().int().min(40).max(100).default(100),
+  photoPositionX: z.number().min(0).max(100).default(50),
+  photoPositionY: z.number().min(0).max(100).default(50),
+  curvedCover: z.boolean().default(true),
+  ornament: z.enum(INVITATION_ORNAMENTS).default("leaves"),
+  effect: z.enum(INVITATION_EFFECTS).default("hearts"),
+  giftsEnabled: z.boolean().default(false),
+  questions: z.array(questionSchema).max(5).default([]),
 }).strict();
 
 export type InvitationDesign = z.infer<typeof invitationDesignSchema>;
-export const DEFAULT_INVITATION_DESIGN: InvitationDesign = {
-  template: "classic", subtitle: "", message: "", blocks: ["message", "schedule", "venue"],
-};
+
+export const DEFAULT_INVITATION_DESIGN: InvitationDesign = invitationDesignSchema.parse({});
+
+export function getInvitationTemplate(id: InvitationTemplateId) {
+  const current = INVITATION_TEMPLATE_CATALOG.find((template) => template.id === id);
+  if (current) return current;
+  const legacy = legacyTemplates[id as keyof typeof legacyTemplates];
+  if (!legacy) return INVITATION_TEMPLATE_CATALOG[0];
+  return {
+    id,
+    label: id === "classic" ? "Clássico" : id === "celebration" ? "Celebração" : "Jardim",
+    ...legacy,
+    layout: id === "celebration" ? "festa" as const : id === "garden" ? "moldura" as const : "margem" as const,
+    palette: legacy.palette,
+    photo: id === "garden" ? "/invite-assets/ursinho.jpg" : id === "celebration" ? "/invite-assets/bolo.jpg" : "/invite-assets/casal.jpg",
+    effect: id === "celebration" ? "confetti" as const : id === "garden" ? "petals" as const : "none" as const,
+    ornament: id === "garden" ? "leaves" as const : "none" as const,
+    coverShape: "plain" as const,
+  } satisfies InvitationTemplateDefinition;
+}
+
+export function designForTemplate(design: InvitationDesign, templateId: InvitationTemplateId): InvitationDesign {
+  const template = getInvitationTemplate(templateId);
+  return {
+    ...design,
+    template: templateId,
+    occasion: template.occasion,
+    accent: undefined,
+    colors: { ...INVITATION_PALETTES[template.palette] },
+    ornament: template.ornament,
+    effect: template.effect,
+    curvedCover: template.coverShape === "wave",
+  };
+}
 
 export function invitationDesignForClient(value: unknown): InvitationDesign | null {
-  const parsed = invitationDesignSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
+  if (!value || typeof value !== "object") return null;
+  const input = value as Record<string, unknown>;
+  const legacyTemplate = typeof input.template === "string" && input.template in legacyTemplates
+    ? input.template as keyof typeof legacyTemplates
+    : null;
+  const template = legacyTemplate ? getInvitationTemplate(legacyTemplate) : getInvitationTemplate(
+    typeof input.template === "string" && INVITATION_TEMPLATE_IDS.includes(input.template as InvitationTemplateId)
+      ? input.template as InvitationTemplateId
+      : "onda-de-seda",
+  );
+  const legacyAccent = typeof input.accent === "string" && input.accent in legacyTemplates
+    ? legacyTemplates[input.accent as keyof typeof legacyTemplates].palette
+    : template.palette;
+  const normalized = {
+    template: template.id,
+    occasion: template.occasion,
+    colors: INVITATION_PALETTES[legacyAccent] ?? INVITATION_PALETTES[template.palette],
+    ornament: template.ornament,
+    effect: template.effect,
+    curvedCover: template.coverShape === "wave",
+    ...input,
+  };
+  const parsed = invitationDesignSchema.safeParse(normalized);
+  if (!parsed.success) return null;
+  return parsed.data;
+}
+
+export function invitationContrastRatio(foreground: string, background: string) {
+  const luminance = (hex: string) => {
+    const values = [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255)
+      .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
+  };
+  const a = luminance(foreground);
+  const b = luminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }

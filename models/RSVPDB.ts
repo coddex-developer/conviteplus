@@ -34,6 +34,11 @@ const RSVPDBModelSchema = new mongoose.Schema(
       min: 0,
       default: 0,
     },
+    answers: {
+      type: Map,
+      of: String,
+      default: {},
+    },
   },
   {
     timestamps: true,
@@ -51,7 +56,7 @@ RSVPDBModelSchema.index(
 );
 
 const cachedModel = mongoose.models.RSVPDB;
-if (cachedModel && !cachedModel.schema.path("accountId")) {
+if (cachedModel && (!cachedModel.schema.path("accountId") || !cachedModel.schema.path("answers"))) {
   mongoose.deleteModel("RSVPDB");
 }
 
