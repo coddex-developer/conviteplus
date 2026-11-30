@@ -3,7 +3,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import {
   Activity, CheckCircle2, CircleAlert, Copy, FlaskConical, Globe, KeyRound,
-  LoaderCircle, LockKeyhole, Pencil, Radio, WalletCards, Webhook,
+  LoaderCircle, LockKeyhole, Pencil, Radio, WalletCards, Webhook, Zap,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
@@ -28,13 +28,16 @@ const environments = {
 } as const;
 const modes = ["test", "production"] as const;
 
-export function MercadoPagoSettings({ activeMode, origin, settings }: {
+export function MercadoPagoSettings({ activeMode, testModeEnabled, origin, settings }: {
   activeMode: MercadoPagoMode;
+  testModeEnabled: boolean;
   origin: string | null;
   settings: Partial<Record<MercadoPagoMode, CredentialStatus>>;
 }) {
   return (
     <div className="space-y-5">
+      <ModeControl enabled={testModeEnabled} settings={settings} />
+
       <dl className="premium-surface grid divide-y divide-app-line sm:grid-cols-[minmax(14rem,2fr)_3fr] sm:divide-x sm:divide-y-0">
         <div className="flex min-w-0 items-start gap-3 p-4 sm:p-5">
           <IconTile icon={Radio} />
@@ -47,7 +50,7 @@ export function MercadoPagoSettings({ activeMode, origin, settings }: {
               </Badge>
             </dd>
             <dd className="mt-1 text-xs leading-5 text-app-ink-muted">
-              Definido na implantação por <code>MERCADO_PAGO_MODE</code>.
+              Controlado pelo interruptor de modo de desenvolvimento acima.
             </dd>
           </div>
         </div>
@@ -96,6 +99,62 @@ export function MercadoPagoSettings({ activeMode, origin, settings }: {
       </Tabs.Root>
     </div>
   );
+}
+
+function ModeControl({ enabled, settings }: {
+  enabled: boolean;
+  settings: Partial<Record<MercadoPagoMode, CredentialStatus>>;
+}) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const currentConfigured = Boolean(settings[enabled ? "test" : "production"]);
+
+  async function toggle() {
+    setPending(true);
+    try {
+      const response = await fetch("/api/admin/mercado-pago", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ testModeEnabled: !enabled }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.message ?? "Não foi possível alterar o modo.");
+      toast.success(enabled ? "Modo de produção ativado" : "Modo de desenvolvimento ativado");
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível alterar o modo.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <section className={`premium-surface flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between ${enabled ? "border-amber-300 bg-amber-50/60" : ""}`}>
+    <div className="flex items-start gap-3">
+      <IconTile icon={Zap} />
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-heading text-lg font-semibold">Modo de desenvolvimento</h2>
+          <Badge tone={enabled ? "info" : "success"}>{enabled ? "Ativado" : "Produção ativa"}</Badge>
+        </div>
+        <p className="mt-1 text-sm leading-5 text-app-ink-muted">
+          {enabled
+            ? `O sistema usará as credenciais de teste. ${currentConfigured ? "Elas estão configuradas." : "Complete as credenciais de teste para liberar os planos."}`
+            : `O modo de teste está desligado. O sistema usará as credenciais de produção. ${currentConfigured ? "Elas estão configuradas." : "Sem credenciais de produção, os planos permanecerão desabilitados."}`}
+        </p>
+      </div>
+    </div>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={enabled}
+      aria-label="Ativar modo de desenvolvimento"
+      disabled={pending}
+      onClick={() => void toggle()}
+      className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-50 ${enabled ? "bg-amber-500" : "bg-app-ink/20"}`}
+    >
+      <span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-all ${enabled ? "left-7" : "left-1"}`} />
+    </button>
+  </section>;
 }
 
 function IconTile({ icon: Icon }: { icon: typeof KeyRound }) {

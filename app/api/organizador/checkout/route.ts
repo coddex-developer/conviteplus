@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     if (eventId && !/^[a-f0-9]{24}$/i.test(eventId)) {
       return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento inválido." }, { status: 400 });
     }
-    const mode = mercadoPagoActiveMode();
+    const mode = await mercadoPagoActiveMode();
     const [buyer, entitlements, offers, checkout] = await Promise.all([
       UserDB.findById(scope.userId).select("login active role").lean(),
       eventId
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
     if (!scope) return organizerAuthorizationError();
     const parsed = bodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ message: "Oferta inválida." }, { status: 400 });
-    const mode = mercadoPagoActiveMode();
+    const mode = await mercadoPagoActiveMode();
     const { connection, availability } = await getMercadoPagoCheckout(mode);
     if (!connection) return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: checkoutUnavailableMessage }, { status: 503 });
 

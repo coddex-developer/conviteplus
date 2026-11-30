@@ -25,6 +25,8 @@ const labels: Record<string, string> = {
   "session.login": "Acesso autenticado",
   "session.revoke_all": "Sessões revogadas",
   "event.owner_migrate": "Evento atribuído à organização",
+  "mercado_pago.test_mode_enable": "Modo de teste do Mercado Pago ativado",
+  "mercado_pago.test_mode_disable": "Modo de produção do Mercado Pago ativado",
 };
 
 export default async function Page() {

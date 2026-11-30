@@ -151,7 +151,7 @@ export async function getAvailablePublicationCredits(
   organizationId: Types.ObjectId,
   requiredPeople = 0,
 ) {
-  const mode = mercadoPagoActiveMode();
+  const mode = await mercadoPagoActiveMode();
   const now = new Date();
   const charges = await CheckoutChargeDB.find({
     organizationId,
@@ -188,7 +188,7 @@ export async function getBillingEntitlements(
   organizationId: Types.ObjectId,
   eventId?: Types.ObjectId | null,
 ): Promise<BillingEntitlements> {
-  const mode = mercadoPagoActiveMode();
+  const mode = await mercadoPagoActiveMode();
   const now = new Date();
   const subscription = await SubscriptionDB.findOne({ organizationId }).lean();
   let subscriptionStatus: BillingEntitlements["subscriptionStatus"] = "inactive";
@@ -365,7 +365,7 @@ export async function activateEventPublication(
     throw new EventPlanLimitError("Organização indisponível.");
   }
 
-  const mode = mercadoPagoActiveMode();
+  const mode = await mercadoPagoActiveMode();
   const now = new Date();
   const event = await EventDB.findOne({ _id: eventId, organizationId, archivedAt: null }).session(session);
   if (!event) throw new EventPlanLimitError("Evento não encontrado.", "EVENT_NOT_READY", 404);
@@ -620,7 +620,7 @@ export async function isEventPublicationActive(
 ) {
   if (!event.billingGrant || !event.organizationId) return true;
   const now = new Date();
-  const mode = mercadoPagoActiveMode();
+  const mode = await mercadoPagoActiveMode();
   if (event.billingGrant.status && event.billingGrant.status !== "active") return false;
   if (event.billingGrant.validUntil && event.billingGrant.validUntil <= now) return false;
   if (event.billingGrant.mode && event.billingGrant.mode !== mode) return false;

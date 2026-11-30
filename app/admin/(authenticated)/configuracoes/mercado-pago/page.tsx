@@ -7,15 +7,19 @@ import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { hasValidAdminSession } from "@/lib/admin-auth";
+import { getAdminSettingsRecord } from "@/lib/admin-settings";
 import { mercadoPagoActiveMode, mercadoPagoCheckoutOrigin } from "@/lib/mercado-pago";
 import MercadoPagoSettingsDB from "@/models/MercadoPagoSettingsDB";
 
 async function Settings() {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
 
-  const rows = await MercadoPagoSettingsDB.find()
-    .select("mode collectorId testSeller checkedAt firstSignedWebhookAt")
-    .lean();
+  const [rows, globalSettings] = await Promise.all([
+    MercadoPagoSettingsDB.find()
+      .select("mode collectorId testSeller checkedAt firstSignedWebhookAt")
+      .lean(),
+    getAdminSettingsRecord(),
+  ]);
   const settings = Object.fromEntries(rows.map((row) => [row.mode, {
     collectorId: row.collectorId,
     testSeller: row.testSeller,
@@ -25,7 +29,8 @@ async function Settings() {
 
   return (
     <MercadoPagoSettings
-      activeMode={mercadoPagoActiveMode()}
+      activeMode={await mercadoPagoActiveMode()}
+      testModeEnabled={globalSettings?.mercadoPagoTestMode === true}
       origin={mercadoPagoCheckoutOrigin()}
       settings={settings}
     />

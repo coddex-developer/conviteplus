@@ -49,7 +49,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
           ];
 
           return (
-            <article key={String(plan._id)} className="premium-surface flex min-w-0 flex-col overflow-hidden">
+            <article key={String(plan._id)} className={`premium-surface flex min-w-0 flex-col overflow-hidden transition ${available ? "" : "border-app-line bg-app-surface-muted/50 opacity-55 grayscale"}`}>
               <div className="flex-1 space-y-4 p-5 sm:p-6">
                 <div className="space-y-1">
                   <h3 className="font-heading text-xl font-semibold break-words text-app-ink">{plan.name}</h3>
@@ -66,11 +66,13 @@ function PlanOptions({ offers, monthly, available, testMode }: {
                   </li>)}
                 </ul>
               </div>
-              {available && (
-                <div className="border-t border-app-line bg-app-surface-muted/30 px-5 py-4 sm:px-6">
-                  <CheckoutButton planId={String(plan._id)} monthly={monthly} testMode={testMode} />
-                </div>
-              )}
+              <div className="border-t border-app-line bg-app-surface-muted/30 px-5 py-4 sm:px-6">
+                {available ? <CheckoutButton planId={String(plan._id)} monthly={monthly} testMode={testMode} /> : (
+                  <button type="button" disabled className="min-h-11 w-full cursor-not-allowed rounded-full bg-app-surface text-sm font-semibold text-app-ink-muted">
+                    Contratação indisponível
+                  </button>
+                )}
+              </div>
             </article>
           );
         })}
@@ -98,7 +100,7 @@ export async function CheckoutCatalog() {
 }
 
 export async function CheckoutOrders({ organizationId, orderId }: { organizationId: Types.ObjectId; orderId?: string }) {
-  const mode = mercadoPagoActiveMode();
+  const mode = await mercadoPagoActiveMode();
   const orders = await CheckoutOrderDB.find({ organizationId, ...(orderId ? { _id: orderId } : { mode }) })
     .sort({ _id: -1 }).limit(orderId ? 1 : 10).lean();
   if (!orders.length && !orderId) return null;

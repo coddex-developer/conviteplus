@@ -78,7 +78,7 @@ export async function PATCH(request: NextRequest) {
       await BillingLedgerDB.create([{
         organizationId: scope.organizationId,
         kind: "subscription_cancelled",
-        mode: mercadoPagoActiveMode(),
+        mode: await mercadoPagoActiveMode(),
         subscriptionId: subscription._id,
         state: "plan_change_scheduled",
         metadata: {
@@ -99,7 +99,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (subscription.providerSubscriptionId) {
-      const mode = mercadoPagoActiveMode();
+      const mode = await mercadoPagoActiveMode();
       const settings = await MercadoPagoSettingsDB.findOne({ mode }).select("+tokenEncrypted").lean();
       const token = decryptAdminSecret(settings?.tokenEncrypted);
       if (!settings || !token) {
@@ -127,7 +127,7 @@ export async function PATCH(request: NextRequest) {
     await BillingLedgerDB.create([{
       organizationId: scope.organizationId,
       kind: "subscription_cancelled",
-      mode: mercadoPagoActiveMode(),
+      mode: await mercadoPagoActiveMode(),
       subscriptionId: subscription._id,
       state: "cancellation_scheduled",
       metadata: { reason: parsed.data.reason, coverageUntil: subscription.expiresAt },

@@ -6,6 +6,7 @@ import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { mercadoPagoMode, mercadoPagoRequest, type MercadoPagoMode } from "@/lib/mercado-pago";
 import MercadoPagoSettingsDB from "@/models/MercadoPagoSettingsDB";
+import AdminSettingsDB from "@/models/AdminSettingsDB";
 
 const modeSchema = z.object({ mode: mercadoPagoMode }).strict();
 const secretSchema = z.string().trim().min(16).max(500);
@@ -17,6 +18,7 @@ const accountSchema = z.object({
   id: z.union([z.number().int().positive(), z.string().regex(/^\d+$/)]),
   tags: z.array(z.string()).optional(),
 });
+const modeToggleSchema = z.object({ testModeEnabled: z.boolean() }).strict();
 
 function problem(message: string, status: number) {
   return NextResponse.json({ message }, { status });
@@ -146,5 +148,36 @@ export async function POST(request: NextRequest) {
     return result.matchedCount ? NextResponse.json({ verified: true }) : changedCredentials();
   } catch {
     return problem("Não foi possível verificar a conexão. Tente novamente.", 500);
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const actor = await getAdminSession(request);
+    if (!actor) return problem("Acesso não autorizado. Entre novamente no painel.", 401);
+    const body = modeToggleSchema.safeParse(await request.json().catch(() => null));
+    if (!body.success) return problem("Selecione um modo válido.", 400);
+
+    const saved = await withDbTransaction(async (session) => {
+      const settings = await AdminSettingsDB.findOneAndUpdate(
+        { key: "primary" },
+        { $set: { mercadoPagoTestMode: body.data.testModeEnabled }, $setOnInsert: { key: "primary" } },
+        { upsert: true, new: true, runValidators: true, session },
+      );
+      await recordAudit({
+        actorId: actor.id,
+        role: "admin",
+        resourceId: settings._id,
+        action: body.data.testModeEnabled ? "mercado_pago.test_mode_enable" : "mercado_pago.test_mode_disable",
+      }, session);
+      return settings;
+    });
+    return NextResponse.json({
+      testModeEnabled: saved.mercadoPagoTestMode === true,
+      activeMode: saved.mercadoPagoTestMode === true ? "test" : "production",
+    });
+  } catch (error) {
+    console.error("Não foi possível alterar o modo do Mercado Pago.", error);
+    return problem("Não foi possível alterar o modo do Mercado Pago.", 500);
   }
 }

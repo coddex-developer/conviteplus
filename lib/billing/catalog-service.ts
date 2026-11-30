@@ -2,7 +2,7 @@ import PlanDB from "@/models/PlanDB";
 import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
 
 export async function getBillingCatalog() {
-  const mode = mercadoPagoActiveMode();
+  const mode = await mercadoPagoActiveMode();
   const offers = await PlanDB.find({
     available: true,
     purchaseKind: { $in: ["monthly", "package"] },

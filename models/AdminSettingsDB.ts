@@ -12,6 +12,7 @@ const AdminSettingsSchema = new mongoose.Schema(
     googleClientId: { type: String, trim: true, default: "" },
     googleClientSecretEncrypted: { type: String, select: false },
     publicAppUrl: { type: String, trim: true, default: "" },
+    mercadoPagoTestMode: { type: Boolean, default: false },
     cloudinaryCloudName: { type: String, trim: true, default: "" },
     cloudinaryApiKey: { type: String, trim: true, default: "" },
     cloudinaryApiSecretEncrypted: { type: String, select: false },
@@ -39,6 +40,11 @@ const AdminSettingsSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+const cachedModel = mongoose.models.AdminSettingsDB;
+if (cachedModel && !cachedModel.schema.path("mercadoPagoTestMode")) {
+  mongoose.deleteModel("AdminSettingsDB");
+}
 
 const AdminSettingsDB =
   mongoose.models.AdminSettingsDB ||
