@@ -9,6 +9,7 @@ import RSVPDB from "@/models/RSVPDB";
 import { Types as MongoTypes } from "mongoose";
 import BillingLedgerDB from "@/models/BillingLedgerDB";
 import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
+import { getPublicationCreditCost } from "@/lib/admin-settings";
 
 export type BillingErrorCode =
   | "PLAN_REQUIRED"
@@ -138,6 +139,7 @@ export type BillingEntitlements = {
   monthlyUsage: { used: number; limit: number };
   currentPeopleCapacity: number;
   requiredPeopleCapacity: number;
+  publicationCreditCost: number;
   eventId: string | null;
 };
 
@@ -164,12 +166,7 @@ export async function getAvailablePublicationCredits(
   const options: AvailableCredit[] = [];
   let available = 0;
   for (const charge of charges) {
-    const used = await EventPublicationDB.countDocuments({
-      organizationId,
-      kind: "package",
-      $or: [{ creditChargeId: charge._id }, { chargeId: charge._id }],
-      status: { $ne: "revoked" },
-    });
+    const used = await consumedPublicationCredits(organizationId, charge._id);
     const remaining = Math.max(0, charge.packageCreditGrant - used);
     if (remaining > 0 && charge.validUntil) {
       available += remaining;
@@ -182,6 +179,38 @@ export async function getAvailablePublicationCredits(
     }
   }
   return { available, options, mode };
+}
+
+async function consumedPublicationCredits(
+  organizationId: Types.ObjectId,
+  chargeId: Types.ObjectId,
+  session?: ClientSession,
+) {
+  const query = EventPublicationDB.find({
+    organizationId,
+    kind: "package",
+    status: { $ne: "revoked" },
+    $or: [
+      { creditChargeId: chargeId },
+      { chargeId },
+      { "creditAllocations.creditChargeId": chargeId },
+    ],
+  }).select("chargeId creditChargeId creditsConsumed creditAllocations");
+  const rows = session ? await query.session(session).lean() : await query.lean();
+  return rows.reduce((used, row) => {
+    const allocations = row.creditAllocations ?? [];
+    if (allocations.length) {
+      return used + allocations.reduce(
+        (total, allocation) =>
+          String(allocation.creditChargeId) === String(chargeId)
+            ? total + allocation.credits
+            : total,
+        0,
+      );
+    }
+    const direct = String(row.creditChargeId ?? row.chargeId) === String(chargeId);
+    return used + (direct ? row.creditsConsumed ?? 1 : 0);
+  }, 0);
 }
 
 export async function getBillingEntitlements(
@@ -210,6 +239,7 @@ export async function getBillingEntitlements(
   }
   const people = currentPeopleCapacity;
   const credit = await getAvailablePublicationCredits(organizationId, people);
+  const publicationCreditCost = await getPublicationCreditCost();
   const monthlyUsed = await EventDB.countDocuments({
     organizationId,
     archivedAt: null,
@@ -256,6 +286,7 @@ export async function getBillingEntitlements(
       monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
       currentPeopleCapacity: people,
       requiredPeopleCapacity: event?.billingGrant?.peoplePerEvent ?? people,
+      publicationCreditCost,
       eventId: eventId ? String(eventId) : null,
     };
   }
@@ -276,6 +307,7 @@ export async function getBillingEntitlements(
         monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
         currentPeopleCapacity: people,
         requiredPeopleCapacity: requiredCapacity,
+        publicationCreditCost,
         eventId: eventId ? String(eventId) : null,
       };
     }
@@ -292,10 +324,11 @@ export async function getBillingEntitlements(
         monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
         currentPeopleCapacity: people,
         requiredPeopleCapacity: people,
+        publicationCreditCost,
         eventId: eventId ? String(eventId) : null,
       };
     }
-    if (credit.available > 0) {
+    if (credit.available >= publicationCreditCost) {
       return {
         code: "PLAN_LIMIT_REACHED",
         message: "Sua assinatura atingiu o limite mensal. Você pode usar um crédito avulso.",
@@ -308,12 +341,13 @@ export async function getBillingEntitlements(
         monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
         currentPeopleCapacity: people,
         requiredPeopleCapacity: people,
+        publicationCreditCost,
         eventId: eventId ? String(eventId) : null,
       };
     }
   }
 
-  if (credit.available > 0) {
+  if (credit.available >= publicationCreditCost) {
     return {
       code: "PUBLICATION_ALLOWED",
       message: "Você possui créditos avulsos disponíveis.",
@@ -326,6 +360,7 @@ export async function getBillingEntitlements(
       monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
       currentPeopleCapacity: people,
       requiredPeopleCapacity: people,
+      publicationCreditCost,
       eventId: eventId ? String(eventId) : null,
     };
   }
@@ -351,6 +386,7 @@ export async function getBillingEntitlements(
     monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
     currentPeopleCapacity: people,
     requiredPeopleCapacity: people,
+    publicationCreditCost,
     eventId: eventId ? String(eventId) : null,
   };
 }
@@ -510,6 +546,7 @@ export async function activateEventPublication(
   }
 
   if (preferredKind === "package") {
+    const publicationCreditCost = await getPublicationCreditCost();
     const packs = await CheckoutChargeDB.find({
       organizationId,
       mode,
@@ -518,85 +555,138 @@ export async function activateEventPublication(
       packageCreditGrant: { $gt: 0 },
       peoplePerEvent: { $gte: people },
     }).sort({ validUntil: 1, _id: 1 }).session(session).lean();
+    const allocations: {
+      pack: (typeof packs)[number];
+      credits: number;
+    }[] = [];
+    let creditsNeeded = publicationCreditCost;
     for (const pack of packs) {
-      const used = await EventPublicationDB.countDocuments({
+      const used = await consumedPublicationCredits(organizationId, pack._id, session);
+      const credits = Math.min(
+        creditsNeeded,
+        Math.max(0, pack.packageCreditGrant - used),
+      );
+      if (credits <= 0) continue;
+      allocations.push({ pack, credits });
+      creditsNeeded -= credits;
+      if (creditsNeeded === 0) break;
+    }
+    if (creditsNeeded > 0) {
+      throw new EventPlanLimitError(
+        "Não há créditos avulsos compatíveis disponíveis.",
+        "NO_PUBLICATION_CREDITS",
+        409,
+      );
+    }
+
+    const primary = allocations[0]?.pack;
+    if (!primary) {
+      throw new EventPlanLimitError(
+        "Não há créditos avulsos compatíveis disponíveis.",
+        "NO_PUBLICATION_CREDITS",
+        409,
+      );
+    }
+    const activatedAt = now;
+    const validUntil = publicationPeriodEnd(
+      primary.paidAt,
+      primary.publicationPeriodDays ?? 30,
+    );
+    const grant: PublicationGrant = {
+      kind: "package",
+      chargeId: primary._id,
+      peoplePerEvent: primary.peoplePerEvent,
+      mode,
+      status: "active",
+      validUntil,
+      creditChargeId: primary._id,
+      activatedAt,
+    };
+    const creditAllocations = allocations.map(({ pack, credits }) => ({
+      creditChargeId: pack._id,
+      credits,
+    }));
+    if (!previous) {
+      await new EventPublicationDB({
         organizationId,
+        eventId,
         kind: "package",
-        $or: [{ creditChargeId: pack._id }, { chargeId: pack._id }],
-        status: { $ne: "revoked" },
-      }).session(session);
-      if (used >= pack.packageCreditGrant) continue;
-      const activatedAt = now;
-      const grant: PublicationGrant = {
-        kind: "package",
-        chargeId: pack._id,
-        peoplePerEvent: pack.peoplePerEvent,
+        chargeId: primary._id,
+        creditChargeId: primary._id,
+        peoplePerEvent: primary.peoplePerEvent,
+        creditsConsumed: publicationCreditCost,
+        creditAllocations,
         mode,
         status: "active",
-        validUntil: publicationPeriodEnd(pack.paidAt, pack.publicationPeriodDays ?? 30),
-        creditChargeId: pack._id,
         activatedAt,
-      };
-      if (!previous) {
-        await new EventPublicationDB({
-          organizationId,
-          eventId,
-          kind: "package",
-          chargeId: pack._id,
-          creditChargeId: pack._id,
-          peoplePerEvent: pack.peoplePerEvent,
-          mode,
-          status: "active",
-          activatedAt,
-          validUntil: publicationPeriodEnd(pack.paidAt, pack.publicationPeriodDays ?? 30),
-        }).save({ session });
-      } else {
-        await EventPublicationDB.updateOne(
-          { _id: previous._id },
-          { $set: { kind: "package", chargeId: pack._id, creditChargeId: pack._id, peoplePerEvent: pack.peoplePerEvent,
-            mode, status: "active", activatedAt,
-            validUntil: publicationPeriodEnd(pack.paidAt, pack.publicationPeriodDays ?? 30) } },
-          { session },
-        );
-      }
+        validUntil,
+      }).save({ session });
+    } else {
+      await EventPublicationDB.updateOne(
+        { _id: previous._id },
+        {
+          $set: {
+            kind: "package",
+            chargeId: primary._id,
+            creditChargeId: primary._id,
+            peoplePerEvent: primary.peoplePerEvent,
+            creditsConsumed: publicationCreditCost,
+            creditAllocations,
+            mode,
+            status: "active",
+            activatedAt,
+            validUntil,
+          },
+        },
+        { session },
+      );
+    }
+    for (const { pack, credits } of allocations) {
       await CheckoutChargeDB.updateOne(
         { _id: pack._id },
-        { $inc: { packageCreditConsumed: 1 } },
+        { $inc: { packageCreditConsumed: credits } },
         { session },
       );
-      await BillingLedgerDB.create([{
-        organizationId,
-        kind: "credit_consumed",
-        mode,
-        eventId,
-        chargeId: pack._id,
-        state: "consumed",
-        metadata: { peoplePerEvent: pack.peoplePerEvent, remainingAfter: pack.packageCreditGrant - used - 1 },
-        actorRole: "organizer",
-      }], { session });
-      await BillingLedgerDB.create([{
-        organizationId,
-        kind: "publication_activated",
-        mode,
-        eventId,
-        chargeId: pack._id,
-        state: "active",
-        metadata: { benefitKind: "package", peoplePerEvent: pack.peoplePerEvent },
-        actorRole: "organizer",
-      }], { session });
-      await EventDB.updateOne(
-        { _id: eventId, organizationId, archivedAt: null },
-        { $set: { published: true, billingGrant: grant } },
-        { session },
-      );
-      event.published = true;
-      return grant;
     }
+    await BillingLedgerDB.create([{
+      organizationId,
+      kind: "credit_consumed",
+      mode,
+      eventId,
+      chargeId: primary._id,
+      state: "consumed",
+      metadata: {
+        creditsConsumed: publicationCreditCost,
+        allocations: creditAllocations.map(({ creditChargeId, credits }) => ({
+          chargeId: String(creditChargeId),
+          credits,
+        })),
+      },
+      actorRole: "organizer",
+    }], { session });
+    await BillingLedgerDB.create([{
+      organizationId,
+      kind: "publication_activated",
+      mode,
+      eventId,
+      chargeId: primary._id,
+      state: "active",
+      metadata: {
+        benefitKind: "package",
+        peoplePerEvent: primary.peoplePerEvent,
+        creditsConsumed: publicationCreditCost,
+      },
+      actorRole: "organizer",
+    }], { session });
+    await EventDB.updateOne(
+      { _id: eventId, organizationId, archivedAt: null },
+      { $set: { published: true, billingGrant: grant } },
+      { session },
+    );
+    event.published = true;
+    return grant;
   }
 
-  if (preferredKind === "package") {
-    throw new EventPlanLimitError("Não há créditos avulsos compatíveis disponíveis.", "NO_PUBLICATION_CREDITS", 409);
-  }
   if (subscriptionActive) {
     throw new EventPlanLimitError("Sua assinatura atingiu o limite de eventos ativos.", "PLAN_LIMIT_REACHED", 409);
   }

@@ -106,12 +106,20 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
     if (revoked) {
       const affectedCharge = await CheckoutChargeDB.findOne(filter).session(session).lean();
       if (affectedCharge) {
+        const publicationMatch = {
+          organizationId: order.organizationId,
+          status: "active" as const,
+          $or: [
+            { chargeId: affectedCharge._id },
+            { creditChargeId: affectedCharge._id },
+            { "creditAllocations.creditChargeId": affectedCharge._id },
+          ],
+        };
+        const affectedPublications = await EventPublicationDB.find(publicationMatch)
+          .session(session)
+          .lean();
         await EventPublicationDB.updateMany(
-          {
-            organizationId: order.organizationId,
-            status: "active",
-            $or: [{ chargeId: affectedCharge._id }, { creditChargeId: affectedCharge._id }],
-          },
+          publicationMatch,
           { $set: { status: "revoked", suspendedAt: payment.date_last_updated, suspendedReason: "payment_refunded" } },
           { session },
         );
@@ -119,7 +127,10 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
           {
             organizationId: order.organizationId,
             published: true,
-            "billingGrant.chargeId": affectedCharge._id,
+            $or: [
+              { "billingGrant.chargeId": affectedCharge._id },
+              { _id: { $in: affectedPublications.map((publication) => publication.eventId) } },
+            ],
           },
           { $set: { published: false, "billingGrant.status": "revoked" } },
           { session },

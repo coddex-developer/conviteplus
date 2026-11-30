@@ -33,6 +33,7 @@ const AdminSettingsSchema = new mongoose.Schema(
     smtpUsername: { type: String, trim: true, default: "" },
     smtpPasswordEncrypted: { type: String, select: false },
     smtpTestedAt: { type: Date, default: null },
+    publicationCreditCost: { type: Number, min: 1, max: 100, default: 1 },
     emailNotificationsEnabled: { type: Boolean, default: false },
     emailConfirmedReminderDays: { type: Number, min: 0, max: 365, default: 1 },
     emailMaybeReminderDays: { type: Number, min: 0, max: 365, default: 3 },
@@ -42,7 +43,10 @@ const AdminSettingsSchema = new mongoose.Schema(
 );
 
 const cachedModel = mongoose.models.AdminSettingsDB;
-if (cachedModel && !cachedModel.schema.path("mercadoPagoTestMode")) {
+if (cachedModel && (
+  !cachedModel.schema.path("mercadoPagoTestMode") ||
+  !cachedModel.schema.path("publicationCreditCost")
+)) {
   mongoose.deleteModel("AdminSettingsDB");
 }
 

@@ -770,6 +770,7 @@ test("event capacity is organization scoped and preserves accounts without a sub
   let knownOrganization = true;
   const billing = loadSource("lib/billing.ts", {
     "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
+    "@/lib/admin-settings": { getPublicationCreditCost: async () => 1 },
     "@/models/BillingLedgerDB": { create: async () => [] },
     "@/models/CheckoutChargeDB": {
       find: () => ({ session: () => ({ lean: async () => [] }) }),
@@ -850,7 +851,11 @@ test("Mercado Pago rejects altered signatures and duplicate package approvals ne
       findOne: () => ({ session: () => ({ lean: async () => null }) }),
     },
     "@/models/BillingLedgerDB": { create: async () => [] },
-    "@/models/EventPublicationDB": { updateMany: async () => {}, findOne: () => ({ session: () => ({ lean: async () => null }) }) },
+    "@/models/EventPublicationDB": {
+      updateMany: async () => {},
+      findOne: () => ({ session: () => ({ lean: async () => null }) }),
+      find: () => ({ session: () => ({ lean: async () => [] }) }),
+    },
     "@/models/EventDB": {
       updateMany: async () => {},
       updateOne: async () => {},
@@ -1523,8 +1528,10 @@ test("billing entitlements prioritize monthly capacity and expose package credit
     peoplePerEvent: 100,
     validUntil: new Date(Date.now() + 30 * 86400000),
   }];
+  let publicationCreditCost = 1;
   const billing = loadSource("lib/billing.ts", {
     "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
+    "@/lib/admin-settings": { getPublicationCreditCost: async () => publicationCreditCost },
     "@/models/BillingLedgerDB": { create: async () => [] },
     "@/models/CheckoutChargeDB": {
       find: () => ({
@@ -1537,6 +1544,9 @@ test("billing entitlements prioritize monthly capacity and expose package credit
     "@/models/EventPublicationDB": {
       findOne: () => ({ lean: async () => null }),
       countDocuments: async () => 0,
+      find: () => ({
+        select: () => ({ lean: async () => [] }),
+      }),
     },
     "@/models/SubscriptionDB": {
       findOne: () => ({ lean: async () => subscription }),
@@ -1571,12 +1581,122 @@ test("billing entitlements prioritize monthly capacity and expose package credit
   assert.equal(credits.publicationAllowed, true);
   assert.equal(credits.benefitKind, "package");
   assert.equal(credits.availableCredits, 1);
+  assert.equal(credits.publicationCreditCost, 1);
+
+  publicationCreditCost = 2;
+  const insufficient = await billing.getBillingEntitlements(orgId);
+  assert.equal(insufficient.publicationAllowed, false);
+  assert.equal(insufficient.publicationCreditCost, 2);
+
+  charges = [
+    { _id: chargeId, packageCreditGrant: 1, peoplePerEvent: 100, validUntil: new Date(Date.now() + 30 * 86400000) },
+    { _id: new ObjectId(), packageCreditGrant: 1, peoplePerEvent: 100, validUntil: new Date(Date.now() + 29 * 86400000) },
+  ];
+  const combinedBalance = await billing.getBillingEntitlements(orgId);
+  assert.equal(combinedBalance.publicationAllowed, true);
+  assert.equal(combinedBalance.availableCredits, 2);
+
+  charges = [{
+    _id: chargeId,
+    packageCreditGrant: 2,
+    peoplePerEvent: 100,
+    validUntil: new Date(Date.now() + 30 * 86400000),
+  }];
+  const exactCost = await billing.getBillingEntitlements(orgId);
+  assert.equal(exactCost.publicationAllowed, true);
+  assert.equal(exactCost.benefitKind, "package");
+  assert.equal(exactCost.availableCredits, 2);
+});
+
+test("package publication debits the configured credit cost across compatible balances", async () => {
+  const orgId = new ObjectId(owner.organizationId);
+  const eventId = new ObjectId(ownEventId);
+  const session = {};
+  const charges = [0, 1].map(() => ({
+    _id: new ObjectId(),
+    packageCreditGrant: 1,
+    peoplePerEvent: 100,
+    paidAt: new Date("2026-11-01T00:00:00Z"),
+    publicationPeriodDays: 30,
+    validUntil: new Date(Date.now() + 30 * 86400000),
+  }));
+  const consumed = new Map();
+  const savedPublications = [];
+  const ledgers = [];
+  function EventPublication(data) {
+    Object.assign(this, data);
+    this.save = async () => {
+      savedPublications.push(data);
+      return this;
+    };
+  }
+  EventPublication.findOne = () => ({ session: () => ({ lean: async () => null }) });
+  EventPublication.find = () => ({
+    select: () => ({
+      session: () => ({ lean: async () => [] }),
+    }),
+  });
+  const event = {
+    _id: eventId,
+    organizationId: orgId,
+    eventName: "Celebração",
+    dateOfEvent: "2027-01-10",
+    timeOfEvent: "18:00",
+    addressOfEvent: "Rua Principal",
+    city: "São Paulo",
+    state: "SP",
+    guests: [],
+    billingGrant: null,
+    published: false,
+  };
+  const billing = loadSource("lib/billing.ts", {
+    "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
+    "@/lib/admin-settings": { getPublicationCreditCost: async () => 2 },
+    "@/models/OrganizationDB": { updateOne: async () => ({ matchedCount: 1 }) },
+    "@/models/EventDB": {
+      findOne: () => ({ session: async () => event }),
+      findById: () => ({
+        select: () => ({
+          session: () => ({ lean: async () => ({ guests: [] }) }),
+        }),
+      }),
+      updateOne: async () => ({ matchedCount: 1 }),
+    },
+    "@/models/RSVPDB": { aggregate: () => ({ session: async () => [] }) },
+    "@/models/SubscriptionDB": {
+      findOne: () => ({ session: () => ({ lean: async () => null }) }),
+    },
+    "@/models/CheckoutChargeDB": {
+      find: () => ({
+        sort: () => ({
+          session: () => ({ lean: async () => charges }),
+        }),
+      }),
+      updateOne: async (filter, update) => {
+        consumed.set(String(filter._id), update.$inc.packageCreditConsumed);
+      },
+    },
+    "@/models/EventPublicationDB": EventPublication,
+    "@/models/BillingLedgerDB": {
+      create: async (rows) => { ledgers.push(...rows); },
+    },
+  });
+
+  const grant = await billing.activateEventPublication(orgId, eventId, session, "package");
+  assert.equal(grant.kind, "package");
+  assert.equal(grant.chargeId, charges[0]._id);
+  assert.deepEqual([...consumed.values()], [1, 1]);
+  assert.equal(savedPublications.length, 1);
+  assert.equal(savedPublications[0].creditsConsumed, 2);
+  assert.equal(savedPublications[0].creditAllocations.length, 2);
+  assert.ok(ledgers.some((entry) => entry.kind === "credit_consumed" && entry.metadata.creditsConsumed === 2));
 });
 
 test("event publication rights expire independently for package and monthly benefits", async () => {
   const orgId = new ObjectId(owner.organizationId);
   const billing = loadSource("lib/billing.ts", {
     "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
+    "@/lib/admin-settings": { getPublicationCreditCost: async () => 1 },
     "@/models/BillingLedgerDB": { create: async () => [] },
     "@/models/CheckoutChargeDB": {
       findOne: () => ({ lean: async () => null }),

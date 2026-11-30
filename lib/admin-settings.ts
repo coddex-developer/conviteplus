@@ -101,7 +101,19 @@ export async function getAdminSettingsForClient() {
         apiKey: cloudinaryApiKey,
       },
     },
+    billing: {
+      publicationCreditCost: Number.isInteger(settings?.publicationCreditCost) &&
+        settings.publicationCreditCost > 0
+        ? settings.publicationCreditCost
+        : 1,
+    },
   };
+}
+
+export async function getPublicationCreditCost() {
+  const settings = await getAdminSettingsRecord();
+  const configured = settings?.publicationCreditCost;
+  return Number.isInteger(configured) && configured > 0 ? configured : 1;
 }
 
 export function getLegacyGoogleOAuthCredentials(settings: Awaited<ReturnType<typeof getAdminSettingsRecord>>) {

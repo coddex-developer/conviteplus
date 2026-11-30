@@ -52,6 +52,7 @@ const SettingsPatchSchema = z
     cloudinaryApiKey: z.string().trim().max(200).optional(),
     cloudinaryApiSecret: z.string().trim().max(500).optional(),
     clearCloudinaryApiSecret: z.boolean().optional(),
+    publicationCreditCost: z.number().int().min(1).max(100).optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {
@@ -184,7 +185,7 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    const updates: Record<string, string | boolean> = {};
+    const updates: Record<string, string | boolean | number> = {};
     for (const key of [
       "displayName",
       "contactEmail",
@@ -194,6 +195,7 @@ export async function PATCH(request: NextRequest) {
       "publicAppUrl",
       "cloudinaryCloudName",
       "cloudinaryApiKey",
+      "publicationCreditCost",
     ] as const) {
       if (data[key] !== undefined) updates[key] = data[key];
     }

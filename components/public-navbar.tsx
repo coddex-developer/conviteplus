@@ -17,6 +17,7 @@ type Props = {
   className?: string;
   tagline?: string;
   onLogout?: () => void;
+  loginReturnTo?: string;
 };
 
 type GuestSession = {
@@ -29,6 +30,7 @@ export function PublicNavbar({
   className = "",
   tagline,
   onLogout,
+  loginReturnTo,
 }: Props) {
   const [sessionState, setSessionState] = useState<
     "checking" | "signed-in" | "signed-out"
@@ -36,6 +38,9 @@ export function PublicNavbar({
   const [guest, setGuest] = useState<GuestSession | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const loginHref = loginReturnTo
+    ? `/convidado/entrar?next=${encodeURIComponent(loginReturnTo)}`
+    : "/convidado/entrar";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -183,10 +188,10 @@ export function PublicNavbar({
         ) : (
           <Link
             className="inline-flex h-10 items-center gap-2 rounded-full border border-app-line bg-app-surface px-3 text-sm font-semibold text-app-ink-muted shadow-app-xs transition hover:bg-app-brand-soft hover:text-app-brand-ink"
-            href="/convidado/entrar"
+            href={loginHref}
           >
             <LogIn className="size-[18px]" />
-            Entrar
+            Minha área
           </Link>
         )}
         </div>

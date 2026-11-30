@@ -5,9 +5,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
+  CheckCircle2,
   ChevronRight,
+  Clock3,
   MapPin,
   Search,
+  Sparkles,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -196,6 +199,14 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
                       : googleError
                         ? "Não foi possível vincular o Google. Tente novamente."
                         : "";
+  const confirmedResponses = data.responses.filter(
+    (response) => response.status === "confirmed",
+  ).length;
+  const pendingResponses = data.responses.filter(
+    (response) => response.status === "pending" || response.status === "maybe",
+  ).length;
+  const createInvitationHref =
+    "/entrar?next=" + encodeURIComponent("/organizador/eventos/novo");
 
   return (
     <main className="min-h-[calc(100vh-68px)] bg-app-canvas text-app-ink">
@@ -300,6 +311,37 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
           </>
         )}
 
+        {view === "overview" && (
+          <section aria-label="Resumo dos seus convites" className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <article className="rounded-2xl border border-app-line bg-app-surface p-5 shadow-app-xs">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-app-brand-soft text-app-brand-ink">
+                <CalendarDays className="size-4" aria-hidden="true" />
+              </span>
+              <p className="mt-4 text-xs font-medium text-app-ink-muted">Convites recebidos</p>
+              <p className="mt-1 font-heading text-3xl font-semibold">{data.responses.length}</p>
+              <Link className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-app-brand-ink" href="/convidado/convites">
+                Ver detalhes <ChevronRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </article>
+            <article className="rounded-2xl border border-app-line bg-app-surface p-5 shadow-app-xs">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700">
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+              </span>
+              <p className="mt-4 text-xs font-medium text-app-ink-muted">Presenças confirmadas</p>
+              <p className="mt-1 font-heading text-3xl font-semibold">{confirmedResponses}</p>
+              <p className="mt-2 text-xs text-app-ink-muted">Sua resposta já foi registrada.</p>
+            </article>
+            <article className="col-span-2 rounded-2xl border border-app-line bg-app-surface p-5 shadow-app-xs lg:col-span-1">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-700">
+                <Clock3 className="size-4" aria-hidden="true" />
+              </span>
+              <p className="mt-4 text-xs font-medium text-app-ink-muted">Aguardando resposta</p>
+              <p className="mt-1 font-heading text-3xl font-semibold">{pendingResponses}</p>
+              <p className="mt-2 text-xs text-app-ink-muted">Revise as celebrações pendentes.</p>
+            </article>
+          </section>
+        )}
+
         <section className="mt-9 scroll-mt-24" id="my-events">
           <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             {data.responses.length > 0 && (
@@ -392,6 +434,42 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
             </div>
           )}
         </section>
+
+        {view === "overview" && (
+          <section className="relative mt-9 overflow-hidden rounded-[2rem] bg-[#21173c] px-6 py-8 text-white shadow-app-lg sm:px-9 sm:py-10">
+            <div aria-hidden="true" className="absolute -right-16 -top-24 size-72 rounded-full bg-[#8b5cf6]/30 blur-3xl" />
+            <div className="relative grid items-center gap-8 sm:grid-cols-[1fr_auto]">
+              <div className="max-w-xl">
+                <p className="text-[11px] font-bold tracking-[0.18em] text-[#cfb5ff]">
+                  SEU PRÓXIMO MOMENTO ESPECIAL
+                </p>
+                <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
+                  Agora é a sua vez de celebrar.
+                </h2>
+                <p className="mt-4 max-w-lg text-sm leading-6 text-white/75 sm:text-base">
+                  Crie convites incríveis, organize seus eventos e surpreenda seus convidados.
+                </p>
+                <Link
+                  className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#b993f4] px-5 text-sm font-bold text-[#21173c] transition hover:bg-[#c9a9ff] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                  href={createInvitationHref}
+                >
+                  <Sparkles className="size-4" aria-hidden="true" />
+                  Criar meu convite gratuito
+                </Link>
+              </div>
+              <div aria-hidden="true" className="relative mx-auto hidden h-44 w-52 sm:block">
+                <div className="absolute left-3 top-4 h-36 w-28 rotate-[-10deg] rounded-xl border border-white/20 bg-gradient-to-b from-[#fff9ed] to-[#eadcf4] shadow-2xl" />
+                <div className="absolute right-5 top-0 grid h-40 w-32 rotate-[9deg] place-items-center rounded-xl border-[5px] border-white bg-[#fff8eb] shadow-2xl">
+                  <div className="text-center text-[#9b7441]">
+                    <Sparkles className="mx-auto size-7" />
+                    <p className="mt-3 font-heading text-lg italic">Celebre</p>
+                    <p className="mt-1 text-[8px] tracking-[0.18em]">SEU MOMENTO</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         <section className="mt-9">
           <h2 className="font-heading text-2xl font-semibold">
