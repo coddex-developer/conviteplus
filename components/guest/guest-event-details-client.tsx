@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { dateStringInTimeZone } from "@/lib/timezone";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { getGoogleMapsEmbedUrl } from "@/lib/google-maps";
 import { getCompanionNotice } from "@/lib/companion-policy";
 import { EventCore, GuestStatus } from "@/lib/event-management-types";
@@ -208,13 +209,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
   }
 
   if (loading) {
-    return (
-      <main className="app-scope flex min-h-[calc(100vh-15rem)] items-center justify-center px-4 text-app-ink">
-        <p className="text-sm text-muted-foreground" role="status">
-          Carregando detalhes do evento...
-        </p>
-      </main>
-    );
+    return <PageSpinner label="Carregando detalhes do evento" />;
   }
 
   if (!details) {

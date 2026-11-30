@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { OrganizerHeader } from "@/components/organizer/organizer-header";
 import { getOrganizerBillingSummary, requireOrganizerPage } from "@/lib/organizer-page";
 import OrganizationDB from "@/models/OrganizationDB";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 export const metadata = { title: "ConvitePlus | Organizador" };
 
@@ -24,7 +25,7 @@ async function OrganizerShell({ children }: { children: ReactNode }) {
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<p className="p-6 text-sm" role="status">Carregando sua área…</p>}>
+    <Suspense fallback={<PageSpinner label="Carregando área do organizador" />}>
       <OrganizerShell>{children}</OrganizerShell>
     </Suspense>
   );

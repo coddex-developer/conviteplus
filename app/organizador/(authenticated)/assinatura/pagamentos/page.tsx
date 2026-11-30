@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PaymentHistory } from "@/components/billing/payment-history";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type Props = { searchParams: Promise<{ antes?: string | string[] }> };
 
@@ -18,7 +19,7 @@ export default function Page({ searchParams }: Props) {
     <section className="space-y-4">
       <Link href="/organizador/assinatura" className="text-sm underline underline-offset-4">Voltar à assinatura</Link>
       <PageHeader eyebrow="Cobrança" title="Histórico de pagamentos" description="Consulte compras e renovações da organização." />
-      <Suspense fallback={<p className="text-sm text-app-ink-muted" role="status">Carregando pagamentos…</p>}>
+      <Suspense fallback={<PageSpinner mode="section" label="Carregando pagamentos" />}>
         <OrganizerPaymentHistory searchParams={searchParams} />
       </Suspense>
     </section>

@@ -2,17 +2,12 @@ import { hasValidAdminSession } from "@/lib/admin-auth";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import DashboardClient from "./dashboard-client";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 export default function DashboardPage() {
   return (
     <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center bg-background px-4">
-          <p className="text-sm text-muted-foreground" role="status">
-            Verificando acesso...
-          </p>
-        </main>
-      }
+      fallback={<PageSpinner label="Verificando acesso" />}
     >
       <AuthenticatedDashboard />
     </Suspense>

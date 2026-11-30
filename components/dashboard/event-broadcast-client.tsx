@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CopyableVariables } from "@/components/ui/copyable-variables";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { StepIndicator } from "@/components/ui/step-indicator";
 import {
   Dialog,
@@ -419,12 +420,7 @@ export function EventBroadcastClient({ eventId }: Props) {
         )}
 
         {loading ? (
-          <p
-            className="mt-8 rounded-3xl border border-border/70 bg-card p-12 text-center text-sm text-muted-foreground"
-            role="status"
-          >
-            Carregando convidados...
-          </p>
+          <div className="mt-8 rounded-3xl border border-border/70 bg-card"><PageSpinner mode="section" label="Carregando convidados" /></div>
         ) : recipients.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-border bg-card p-10 text-center">
             <Users

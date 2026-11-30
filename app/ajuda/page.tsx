@@ -60,6 +60,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ q?: str
       <h1 className="mt-3 font-heading text-4xl font-semibold tracking-tight sm:text-5xl">Central de Ajuda</h1>
       <p className="mt-3 text-base leading-7 text-app-ink-muted">Encontre respostas rápidas sobre convites, confirmações e sua conta.</p>
     </header>
-    <Suspense fallback={<p role="status">Carregando artigos…</p>}><Articles searchParams={searchParams} /></Suspense>
+    <Suspense fallback={<PageSpinner mode="section" label="Carregando artigos" />}><Articles searchParams={searchParams} /></Suspense>
   </section>;
 }
+import { PageSpinner } from "@/components/ui/page-spinner";

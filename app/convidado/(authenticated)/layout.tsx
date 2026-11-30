@@ -3,10 +3,11 @@ import { redirect } from "next/navigation";
 import { GuestDashboardShell } from "@/components/guest/guest-dashboard-shell";
 import { getGuestAccount, guestAccountForClient } from "@/lib/guest-account";
 import { getGuestSessionFromCookies } from "@/lib/guest-auth";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 export default function GuestLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">Carregando sua área…</p>}>
+    <Suspense fallback={<PageSpinner label="Carregando área do convidado" />}>
       <GuestShell>{children}</GuestShell>
     </Suspense>
   );

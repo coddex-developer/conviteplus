@@ -7,6 +7,7 @@ import { Check, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { supportReturnTo } from "@/lib/support-display";
 
 function signInDestination() {
@@ -166,9 +167,7 @@ export default function LoginPage() {
               </p>
 
               {checkingSession ? (
-                <p className="mt-8 text-sm text-app-ink-muted" role="status">
-                  Verificando sessão...
-                </p>
+                <PageSpinner mode="section" label="Verificando sessão administrativa" />
               ) : (
                 <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
                   <Field htmlFor="username" label="Usuário" required>

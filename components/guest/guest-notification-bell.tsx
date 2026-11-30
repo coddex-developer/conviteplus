@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { formatEventDate } from "@/lib/date-format";
 import { SupportNotices, useSupportNotices } from "@/components/support/support-notices";
 import { Button } from "@/components/ui/button";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import {
   Dialog,
   DialogContent,
@@ -177,7 +178,7 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
       </Button>
     </div>
     <div className="space-y-3">
-      {loading ? <p role="status" className="text-sm text-app-ink-muted">Carregando notificações…</p> : notifications.length === 0 ? (
+      {loading ? <PageSpinner mode="section" label="Carregando notificações" /> : notifications.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           Nenhuma notificação para exibir.
         </p>

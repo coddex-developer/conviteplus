@@ -2,17 +2,12 @@ import { GuestDashboardClient } from "@/components/guest/guest-dashboard-client"
 import { hasValidGuestSession } from "@/lib/guest-auth";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 export default function GuestDashboardPage() {
   return (
     <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center px-4">
-          <p className="text-sm text-muted-foreground" role="status">
-            Verificando sua sessão...
-          </p>
-        </main>
-      }
+      fallback={<PageSpinner label="Verificando sessão do convidado" />}
     >
       <AuthenticatedGuestDashboard />
     </Suspense>

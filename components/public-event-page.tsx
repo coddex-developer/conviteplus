@@ -18,6 +18,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { PublicSiteHeader } from "@/components/public-site-header";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type PublicEvent = {
   _id: string;
@@ -150,13 +151,7 @@ function EventContent({ id, reference }: { id: string; reference: string }) {
   }
 
   if (loading) {
-    return (
-      <main className="app-scope flex min-h-screen items-center justify-center bg-app-canvas px-4 text-app-ink">
-        <p className="text-sm text-app-ink-muted" role="status">
-          Carregando evento...
-        </p>
-      </main>
-    );
+    return <PageSpinner label="Carregando evento" />;
   }
 
   if (!event) {
@@ -355,13 +350,7 @@ function EventContent({ id, reference }: { id: string; reference: string }) {
 export function PublicEventPage({ id, reference }: { id: string; reference: string }) {
   return (
     <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center bg-app-canvas px-4">
-          <p className="text-sm text-app-ink-muted" role="status">
-            Carregando...
-          </p>
-        </main>
-      }
+      fallback={<PageSpinner label="Carregando evento" />}
     >
       <EventContent id={id} reference={reference} />
     </Suspense>

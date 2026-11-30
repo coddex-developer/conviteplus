@@ -23,6 +23,7 @@ async function Article({ params }: { params: Promise<{ slug: string }> }) {
 export default function Page({ params }: { params: Promise<{ slug: string }> }) {
   return <div className="space-y-4">
     <Link href="/ajuda" className="text-sm underline underline-offset-4">Central de Ajuda</Link>
-    <Suspense fallback={<p role="status">Carregando artigo…</p>}><Article params={params} /></Suspense>
+    <Suspense fallback={<PageSpinner mode="section" label="Carregando artigo" />}><Article params={params} /></Suspense>
   </div>;
 }
+import { PageSpinner } from "@/components/ui/page-spinner";

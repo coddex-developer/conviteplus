@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type SettingsData = {
   integrations: {
@@ -122,9 +123,7 @@ export function AdminCloudinarySettingsClient() {
         </p>
       </div>
           {loading ? (
-            <p className="py-12 text-center text-sm text-muted-foreground" role="status">
-              Carregando configurações...
-            </p>
+            <PageSpinner mode="section" label="Carregando configurações do Cloudinary" />
           ) : (
             <form className="space-y-6" onSubmit={(event) => void save(event)}>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 p-4 sm:p-5">

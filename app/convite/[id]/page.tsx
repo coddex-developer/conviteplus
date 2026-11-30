@@ -3,6 +3,7 @@
 import { Suspense } from "react";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { InvitationView } from "@/components/invitation-view";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 function InvitationContent() {
   const { id } = useParams<{ id: string }>();
@@ -15,9 +16,7 @@ function InvitationContent() {
 
 export default function InvitationPage() {
   return (
-    <Suspense fallback={<main className="flex min-h-screen items-center justify-center bg-background px-4">
-      <p className="text-sm text-muted-foreground">Carregando convite...</p>
-    </main>}>
+    <Suspense fallback={<PageSpinner label="Carregando convite" />}>
       <InvitationContent />
     </Suspense>
   );

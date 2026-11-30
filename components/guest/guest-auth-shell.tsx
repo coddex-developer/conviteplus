@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ReactNode } from "react";
 import Image from "next/image";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 /**
  * Estrutura das telas de acesso do convidado (`/convidado/entrar` e
@@ -77,11 +78,5 @@ export function GuestAuthShell({ children, organizer = false }: { children: Reac
 }
 
 export function GuestAuthLoading({ label }: { label: string }) {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-app-canvas px-4">
-      <p className="text-sm text-app-ink-muted" role="status">
-        {label}
-      </p>
-    </main>
-  );
+  return <PageSpinner label={label} />;
 }

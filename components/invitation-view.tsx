@@ -30,6 +30,7 @@ import { InvitationAppearance } from "@/components/invitation-appearance";
 import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
 import { DEFAULT_INVITATION_DESIGN, type InvitationDesign } from "@/lib/invitation-design";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 export type InvitationViewEvent = {
   invitationDesign?: InvitationDesign | null;
@@ -429,11 +430,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   }
 
   if (loading && !previewMode) {
-    return (
-      <main className="app-scope flex min-h-screen items-center justify-center bg-app-canvas px-4 text-app-ink">
-        <p className="text-sm text-muted-foreground">Carregando convite...</p>
-      </main>
-    );
+    return <PageSpinner label="Carregando convite" />;
   }
 
   if (notFound || !event) {
@@ -717,12 +714,9 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
 
                 <form className="mt-6 space-y-5" onSubmit={submitResponse}>
                   {checkingGuestSession ? (
-                    <p
-                      className="rounded-xl border border-border/70 bg-muted/40 p-3 text-sm text-muted-foreground"
-                      role="status"
-                    >
-                      Verificando se você já está conectado...
-                    </p>
+                    <div className="rounded-xl border border-border/70 bg-muted/40">
+                      <PageSpinner mode="section" label="Verificando sessão do convidado" />
+                    </div>
                   ) : loggedIn ? (
                     <div className="space-y-3">
                       <div className="flex flex-col items-center gap-1 rounded-xl border border-emerald-500/20 bg-green-300/30 p-3 text-md text-emerald-900">

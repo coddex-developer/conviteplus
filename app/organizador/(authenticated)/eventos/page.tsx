@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { OrganizerEventsManager } from "@/components/organizer/organizer-events-manager";
 import { listOrganizerEvents } from "@/lib/organizer-events";
 import { requireOrganizerPage } from "@/lib/organizer-page";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type Props = {
   searchParams: Promise<{ arquivados?: string | string[]; antes?: string | string[] }>;
@@ -21,7 +22,7 @@ async function OrganizerEvents({ searchParams }: Props) {
 export default function Page({ searchParams }: Props) {
   return (
     <div>
-      <Suspense fallback={<p className="text-sm text-app-ink-muted" role="status">Carregando eventos…</p>}>
+      <Suspense fallback={<PageSpinner mode="section" label="Carregando eventos" />}>
         <OrganizerEvents searchParams={searchParams} />
       </Suspense>
     </div>

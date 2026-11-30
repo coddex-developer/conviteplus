@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { toast } from "sonner";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 const defaults = { displayName: "", contactEmail: "", contactPhone: "" };
 
@@ -42,6 +43,6 @@ export function AdminSettingsClient() {
       <Field label="E-mail de contato" htmlFor="contactEmail"><Input id="contactEmail" name="contactEmail" type="email" defaultValue={profile.contactEmail} /></Field>
       <Field label="Telefone de contato" htmlFor="contactPhone"><Input id="contactPhone" name="contactPhone" type="tel" maxLength={30} defaultValue={profile.contactPhone} /></Field>
       <div className="flex items-end"><Button type="submit" disabled={pending}>Salvar perfil</Button></div>
-    </form> : failed ? <Button type="button" variant="outline" onClick={() => { setFailed(false); setRevision((value) => value + 1); }}>Tentar carregar novamente</Button> : <p role="status" className="text-sm">Carregando perfil…</p>}
+    </form> : failed ? <Button type="button" variant="outline" onClick={() => { setFailed(false); setRevision((value) => value + 1); }}>Tentar carregar novamente</Button> : <PageSpinner mode="section" label="Carregando perfil" />}
   </section>;
 }

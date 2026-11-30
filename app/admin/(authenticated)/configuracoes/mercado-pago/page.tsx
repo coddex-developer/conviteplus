@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { MercadoPagoSettings } from "@/components/dashboard/mercado-pago-settings";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { hasValidAdminSession } from "@/lib/admin-auth";
 import { getAdminSettingsRecord } from "@/lib/admin-settings";
 import { mercadoPagoActiveMode, mercadoPagoCheckoutOrigin } from "@/lib/mercado-pago";
@@ -65,11 +65,7 @@ export default function Page() {
       />
 
       <Suspense fallback={
-        <div role="status" aria-label="Carregando configurações" className="space-y-5">
-          <Skeleton className="h-24 rounded-app-xl" />
-          <Skeleton className="h-14 rounded-app-xl" />
-          <Skeleton className="h-72 rounded-app-xl" />
-        </div>
+        <PageSpinner mode="section" label="Carregando configurações do Mercado Pago" />
       }>
         <Settings />
       </Suspense>

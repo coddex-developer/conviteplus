@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { ArrowRight, CalendarDays, CircleCheck, FilePenLine, Plus, Ticket } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { OrganizerEventList } from "@/components/organizer/organizer-event-list";
@@ -142,5 +143,5 @@ async function OrganizerOverview() {
 }
 
 export default function Page() {
-  return <Suspense fallback={<p role="status">Carregando seus eventos…</p>}><OrganizerOverview /></Suspense>;
+  return <Suspense fallback={<PageSpinner label="Carregando eventos do organizador" />}><OrganizerOverview /></Suspense>;
 }

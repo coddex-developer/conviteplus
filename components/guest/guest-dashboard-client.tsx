@@ -16,6 +16,7 @@ import { EventCore, GuestStatus } from "@/lib/event-management-types";
 import type { GuestAccount } from "@/components/guest/guest-account-settings-dialog";
 import { useGuestSettings } from "@/components/guest/contexts/GuestSettingsContext";
 import { GuestProfileModal } from "@/components/guest/guest-profile-modal";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type GuestResponse = {
   _id: string;
@@ -155,19 +156,14 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
   }, [data, searchQuery]);
 
   if (loading) {
-    return (
-      <main className="flex min-h-[50vh] items-center justify-center px-4">
-        <p className="text-sm text-muted-foreground" role="status">
-          Carregando seu dashboard...
-        </p>
-      </main>
-    );
+    return <PageSpinner label="Carregando painel do convidado" />;
   }
 
   if (!data) {
     return (
       <main className="mx-auto max-w-lg px-4 py-12 text-center">
-        <p role="status">{loadError ?? "Verificando sua sessão…"}</p>
+        {!loadError && <PageSpinner mode="section" label="Verificando sessão" />}
+        {loadError && <p role="alert">{loadError}</p>}
         {loadError && (
           <button className="mt-4 rounded-xl border px-4 py-2" onClick={() => void refreshDashboard()} type="button">
             Tentar novamente

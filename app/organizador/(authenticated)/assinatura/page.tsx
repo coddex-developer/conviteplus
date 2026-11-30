@@ -1,6 +1,7 @@
 
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { CheckoutCatalog, CheckoutOrders } from "@/components/billing/checkout-catalog";
 import { buttonVariants } from "@/components/ui/button";
 import { formatBrl, subscriptionStatus } from "@/lib/billing-display";
@@ -65,5 +66,5 @@ async function Billing({ searchParams }: Props) {
 }
 
 export default function Page({ searchParams }: Props) {
-  return <Suspense fallback={<p role="status">Carregando oferta e pagamentos…</p>}><Billing searchParams={searchParams} /></Suspense>;
+  return <Suspense fallback={<PageSpinner label="Carregando oferta e pagamentos" />}><Billing searchParams={searchParams} /></Suspense>;
 }

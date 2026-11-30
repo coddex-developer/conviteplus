@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatEventDate } from "@/lib/date-format";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type EmailNotificationItem = {
   _id: string;
@@ -110,12 +111,7 @@ export function AdminEmailNotificationsClient() {
         <PageHeader eyebrow="Painel administrativo" title="E-mails enviados" description="Acompanhe as tentativas de envio automático. “Enviado” indica que o servidor SMTP aceitou a mensagem, não que ela foi aberta." />
 
         {loading ? (
-          <p
-            className="mt-8 rounded-3xl border border-border/70 bg-card p-12 text-center text-sm text-muted-foreground"
-            role="status"
-          >
-            Carregando histórico...
-          </p>
+          <div className="mt-8 rounded-3xl border border-border/70 bg-card"><PageSpinner mode="section" label="Carregando histórico" /></div>
         ) : items.length === 0 ? (
           <p className="mt-8 rounded-3xl border border-dashed border-border bg-card/70 p-12 text-center text-sm text-muted-foreground">
             Nenhum e-mail registrado até o momento.

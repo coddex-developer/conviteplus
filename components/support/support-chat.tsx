@@ -9,6 +9,7 @@ import { SupportAvatar } from "@/components/support/support-avatar";
 import { notifySupport, useSupportUpdates } from "@/components/support/use-support-updates";
 import { supportLabels, type SupportRole } from "@/lib/support-display";
 import { formatDateTimeInTimeZone } from "@/lib/timezone";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type Message = { id: string; text: string; sentAt: string | null; senderRole: SupportRole };
 type Conversation = {
@@ -137,7 +138,9 @@ export function SupportChat({ ticketId, role }: { ticketId: string; role: Suppor
     }
   }
 
-  if (!conversation) return <div data-support-chat className="premium-surface p-6 text-sm text-app-ink-muted" role="status">{error || "Carregando conversa…"}</div>;
+  if (!conversation) return error
+    ? <div data-support-chat className="premium-surface p-6 text-sm text-app-danger-ink" role="alert">{error}</div>
+    : <div data-support-chat className="premium-surface"><PageSpinner mode="section" label="Carregando conversa" /></div>;
 
   const resolved = conversation.status === "resolved";
   const active = !resolved && seconds > 0;

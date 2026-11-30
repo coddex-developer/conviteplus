@@ -4,6 +4,7 @@ import { PublicEventPage } from "@/components/public-event-page";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import { isEventPublicationActive } from "@/lib/billing";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 async function PublishedEvent({ params }: { params: Promise<{ eventSlug: string }> }) {
   const { eventSlug } = await params;
@@ -20,12 +21,5 @@ async function PublishedEvent({ params }: { params: Promise<{ eventSlug: string 
 }
 
 export default function Page({ params }: { params: Promise<{ eventSlug: string }> }) {
-  return <Suspense fallback={
-    <main className="app-scope flex min-h-screen items-center justify-center bg-app-canvas px-4 text-app-ink">
-      <div className="w-full max-w-sm rounded-[1.75rem] border border-app-line bg-app-surface p-8 text-center shadow-app-sm">
-        <span className="mx-auto block size-12 animate-pulse rounded-full bg-app-brand-soft" />
-        <p className="mt-4 text-sm text-app-ink-muted" role="status">Preparando o convite…</p>
-      </div>
-    </main>
-  }><PublishedEvent params={params} /></Suspense>;
+  return <Suspense fallback={<PageSpinner label="Preparando convite" />}><PublishedEvent params={params} /></Suspense>;
 }

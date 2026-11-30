@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { MarkdownTextarea } from "@/components/ui/markdown-textarea";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { EventCore, EventDraft } from "@/lib/event-management-types";
 import { toast } from "sonner";
 
@@ -555,11 +556,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     />
                   </label>
                   {searchingPlaces || selectingPlace ? (
-                    <p className="text-xs text-muted-foreground" role="status">
-                      {selectingPlace
-                        ? "Carregando endereço..."
-                        : "Buscando locais..."}
-                    </p>
+                    <PageSpinner mode="section" label={selectingPlace ? "Carregando endereço" : "Buscando locais"} />
                   ) : null}
                   {placeSuggestions.length > 0 ? (
                     <ul

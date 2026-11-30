@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { PublicNavbar } from "@/components/public-navbar";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 /**
  * Estrutura visual compartilhada pelas telas de código de verificação
@@ -19,9 +20,5 @@ export function GuestCodePageShell({ children }: { children: ReactNode }) {
 }
 
 export function GuestCodePageLoading({ label }: { label: string }) {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
-    </main>
-  );
+  return <PageSpinner label={label} />;
 }

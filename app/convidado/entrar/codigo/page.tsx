@@ -3,6 +3,7 @@ import { safeGuestReturnTo } from "@/lib/guest-login";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { GuestLoginCodeForm } from "@/components/auth/email-code-form";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type GuestLoginCodePageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -13,11 +14,7 @@ export default function GuestLoginCodePage({
 }: GuestLoginCodePageProps) {
   return (
     <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center bg-app-canvas px-4">
-          <p className="text-sm text-app-ink-muted">Carregando...</p>
-        </main>
-      }
+      fallback={<PageSpinner label="Carregando confirmação de acesso" />}
     >
       <GuestLoginCodeGate searchParams={searchParams} />
     </Suspense>

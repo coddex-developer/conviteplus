@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { GuestLoginForm } from "@/components/auth/email-login-form";
 import { isGoogleOAuthEnabled } from "@/lib/admin-settings";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type GuestLoginPageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -12,11 +13,7 @@ type GuestLoginPageProps = {
 export default function GuestLoginPage({ searchParams }: GuestLoginPageProps) {
   return (
     <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center bg-app-canvas px-4">
-          <p className="text-sm text-app-ink-muted">Carregando...</p>
-        </main>
-      }
+      fallback={<PageSpinner label="Carregando acesso do convidado" />}
     >
       <GuestLoginGate searchParams={searchParams} />
     </Suspense>

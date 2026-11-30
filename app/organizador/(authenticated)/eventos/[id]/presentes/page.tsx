@@ -4,6 +4,7 @@ import { OrganizerGifts } from "@/components/organizer/organizer-gifts";
 import { readGiftList } from "@/lib/gift-list";
 import { getOrganizerPageEvent } from "@/lib/organizer-page";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -18,5 +19,5 @@ async function Gifts({ params }: Props) {
 }
 
 export default function Page({ params }: Props) {
-  return <Suspense fallback={<p role="status">Carregando presentes…</p>}><Gifts params={params} /></Suspense>;
+  return <Suspense fallback={<PageSpinner label="Carregando presentes" />}><Gifts params={params} /></Suspense>;
 }

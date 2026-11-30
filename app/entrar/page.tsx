@@ -4,6 +4,7 @@ import { GuestLoginForm } from "@/components/auth/email-login-form";
 import { isGoogleOAuthEnabled } from "@/lib/admin-settings";
 import { getOrganizerPageScope } from "@/lib/organizer-auth";
 import { firstSearchParam, safeOrganizerReturnTo } from "@/lib/guest-login";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 export const metadata = { title: "ConvitePlus | Entrar como organizador" };
 
@@ -18,7 +19,7 @@ async function OrganizerLogin({ searchParams }: Props) {
 
 export default function Page({ searchParams }: Props) {
   return (
-    <Suspense fallback={<p className="p-6 text-sm" role="status">Verificando sessão…</p>}>
+    <Suspense fallback={<PageSpinner label="Verificando sessão" />}>
       <OrganizerLogin searchParams={searchParams} />
     </Suspense>
   );

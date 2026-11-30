@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatEventDate } from "@/lib/date-format";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type HistoryNotification = {
   _id: string;
@@ -116,9 +117,7 @@ export function AdminNotificationHistoryClient() {
 
         <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
           {loading ? (
-            <p className="p-12 text-center text-sm text-muted-foreground" role="status">
-              Carregando histórico...
-            </p>
+            <PageSpinner mode="section" label="Carregando histórico" />
           ) : notifications.length === 0 ? (
             <div className="p-12 text-center">
               <Bell className="mx-auto size-8 text-muted-foreground/50" />
@@ -269,9 +268,7 @@ export function AdminNotificationDetailClient({
           Histórico de notificações
         </Link>
         {loading ? (
-          <p className="rounded-3xl border border-border/70 bg-card p-12 text-center text-sm text-muted-foreground" role="status">
-            Carregando notificação...
-          </p>
+          <div className="rounded-3xl border border-border/70 bg-card"><PageSpinner mode="section" label="Carregando notificação" /></div>
         ) : !notification ? (
           <p className="rounded-3xl border border-border/70 bg-card p-12 text-center text-sm text-muted-foreground">
             Notificação indisponível.

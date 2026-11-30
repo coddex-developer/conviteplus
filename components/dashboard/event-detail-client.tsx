@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dialog";
 import { EventDetails } from "@/lib/event-management-types";
 import { formatDateTime } from "@/lib/date-format";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type Props = { eventId: string; organizer?: boolean; publicationActive?: boolean };
 
@@ -208,13 +209,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationActiv
   }
 
   if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-background px-4">
-        <p className="text-sm text-muted-foreground" role="status">
-          Carregando evento...
-        </p>
-      </main>
-    );
+    return <PageSpinner label="Carregando evento" />;
   }
 
   if (!details) {

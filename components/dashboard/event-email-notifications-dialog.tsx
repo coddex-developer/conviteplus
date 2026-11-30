@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { EventIntervalsDialog } from "@/components/dashboard/event-intervals-dialog";
 
 type Props = {
@@ -129,12 +130,7 @@ export function EventEmailNotificationsDialog({
           </DialogHeader>
 
           {loading ? (
-            <p
-              className="py-12 text-center text-sm text-muted-foreground"
-              role="status"
-            >
-              Carregando notificações...
-            </p>
+            <PageSpinner mode="section" label="Carregando notificações" />
           ) : (
             <div className="space-y-5">
               <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border/70 p-4">

@@ -4,6 +4,7 @@ import { AdminDashboardShell } from "@/components/dashboard/admin-dashboard-shel
 import { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 export const metadata: Metadata = {
   icons: {
@@ -22,7 +23,7 @@ async function AdminShell({ children }: { children: ReactNode }) {
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<p className="p-6 text-sm" role="status">Verificando acesso…</p>}>
+    <Suspense fallback={<PageSpinner label="Verificando acesso" />}>
       <AdminShell>{children}</AdminShell>
     </Suspense>
   );

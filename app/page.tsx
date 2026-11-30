@@ -22,7 +22,7 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type EventProps = {
   _id: string;
@@ -53,24 +53,6 @@ const benefits = [
       "Consulte seus pedidos e atualizações diretamente na sua área de convidado.",
   },
 ];
-
-function EventCardSkeleton() {
-  return (
-    <Card aria-hidden="true" className="gap-0 overflow-hidden p-0">
-      <Skeleton className="aspect-[1.55] w-full rounded-none" />
-      <CardContent className="flex flex-col gap-4 p-5 sm:p-6">
-        <div className="space-y-2">
-          <Skeleton className="h-5 w-3/4" />
-          <Skeleton className="h-4 w-1/3" />
-        </div>
-        <div className="flex gap-3">
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="h-4 w-20" />
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
 
 export default function Home() {
   const [events, setEvents] = useState<EventProps[]>([]);
@@ -237,16 +219,7 @@ export default function Home() {
 
           <div className="mt-10">
             {loading ? (
-              <div
-                aria-label="Carregando eventos"
-                className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3"
-                role="status"
-              >
-                {Array.from({ length: 3 }, (_, index) => (
-                  <EventCardSkeleton key={index} />
-                ))}
-                <span className="sr-only">Carregando eventos...</span>
-              </div>
+              <PageSpinner mode="section" label="Carregando eventos" />
             ) : error ? (
               <Card className="items-center gap-1 border-app-danger/25 bg-app-danger-soft px-6 py-12 text-center">
                 <p className="font-heading text-lg font-semibold text-app-danger-ink">

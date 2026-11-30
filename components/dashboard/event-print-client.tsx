@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EventDetails, GuestStatus } from "@/lib/event-management-types";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 const statusLabels: Record<GuestStatus, string> = {
   pending: "Pendente",
@@ -82,11 +83,7 @@ export function EventPrintClient({ eventId }: Props) {
   }, [loadDetails]);
 
   if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-muted-foreground">Preparando lista...</p>
-      </main>
-    );
+    return <PageSpinner label="Preparando lista de impressão" />;
   }
 
   if (!details) {

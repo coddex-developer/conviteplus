@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { featureEnabled } from "@/lib/feature-flags";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 async function NewEvent() {
   const scope = await requireOrganizerPage();
@@ -17,5 +18,5 @@ async function NewEvent() {
 }
 
 export default function Page() {
-  return <Suspense fallback={<p role="status">Carregando a criação do convite…</p>}><NewEvent /></Suspense>;
+  return <Suspense fallback={<PageSpinner label="Carregando criação do convite" />}><NewEvent /></Suspense>;
 }

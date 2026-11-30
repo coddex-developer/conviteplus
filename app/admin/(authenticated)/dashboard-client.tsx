@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { Stat } from "@/components/ui/stat";
 import { EventCard } from "@/components/dashboard/event-card";
 import { EventFormDialog } from "@/components/dashboard/event-form-dialog";
@@ -357,9 +358,7 @@ export default function DashboardClient() {
           )}
 
           {loading ? (
-            <div className="rounded-2xl border border-border/70 bg-card p-10 text-center text-sm text-muted-foreground">
-              Carregando eventos...
-            </div>
+            <div className="rounded-2xl border border-border/70 bg-card"><PageSpinner mode="section" label="Carregando eventos" /></div>
           ) : events.length === 0 ? (
             <EmptyState
               action={

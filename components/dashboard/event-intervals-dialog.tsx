@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import {
   Dialog,
   DialogContent,
@@ -130,9 +131,7 @@ export function EventIntervalsDialog({
         </DialogHeader>
 
         {loading ? (
-          <p className="py-10 text-center text-sm text-muted-foreground" role="status">
-            Carregando intervalos...
-          </p>
+          <PageSpinner mode="section" label="Carregando intervalos" />
         ) : (
           <form className="space-y-4" onSubmit={save}>
             <label className="block space-y-2">

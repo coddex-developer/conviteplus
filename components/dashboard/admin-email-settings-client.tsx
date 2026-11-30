@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Mail, MailWarning, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type EmailSettingsData = {
   email: {
@@ -232,9 +233,7 @@ export function AdminEmailSettingsClient() {
       </div>
 
       {loading ? (
-        <p className="py-12 text-center text-sm text-muted-foreground" role="status">
-          Carregando configurações...
-        </p>
+        <PageSpinner mode="section" label="Carregando configurações de e-mail" />
       ) : (
         <form className="space-y-6" onSubmit={save}>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 p-4 sm:p-5">

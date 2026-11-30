@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { EditGuestForm } from "@/components/dashboard/edit-guest-dialog";
 import {
   EventDetails,
@@ -312,9 +313,7 @@ export function GuestList({
       </div>
 
       {loading ? (
-        <div className="px-5 py-12 text-center text-sm text-muted-foreground" role="status">
-          Carregando convidados...
-        </div>
+        <PageSpinner mode="section" label="Carregando convidados" />
       ) : guests.length === 0 ? (
         <div className="px-5 py-12 text-center">
           <p className="font-medium">Nenhum convidado nesta lista</p>

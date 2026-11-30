@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PageSpinner } from "@/components/ui/page-spinner";
 import { CopyableVariables } from "@/components/ui/copyable-variables";
 import {
   Dialog,
@@ -391,12 +392,7 @@ export function EventTemplatesClient({ eventId }: Props) {
         </label>
 
         {loading ? (
-          <p
-            className="mt-6 rounded-3xl border border-border/70 bg-card p-12 text-center text-sm text-muted-foreground"
-            role="status"
-          >
-            Carregando modelos...
-          </p>
+          <div className="mt-6 rounded-3xl border border-border/70 bg-card"><PageSpinner mode="section" label="Carregando modelos" /></div>
         ) : (
           <div className="mt-5 grid gap-5 lg:grid-cols-[270px_minmax(0,1fr)] lg:items-start">
             <nav

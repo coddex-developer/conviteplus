@@ -9,12 +9,13 @@ import { accountNeedsMigration, getGuestSessionFromCookies } from "@/lib/guest-a
 import { getGuestAccount, guestAccountForClient } from "@/lib/guest-account";
 import { PageHeader } from "@/components/ui/page-header";
 import { supportId, supportPath } from "@/lib/support-display";
+import { PageSpinner } from "@/components/ui/page-spinner";
 
 type SupportPageProps = { searchParams: Promise<{ antes?: string; chamado?: string }> };
 
 export default function Page(props: SupportPageProps) {
   return (
-    <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">Carregando sua área…</p>}>
+    <Suspense fallback={<PageSpinner label="Carregando suporte" />}>
       <GuestSupportPage {...props} />
     </Suspense>
   );
