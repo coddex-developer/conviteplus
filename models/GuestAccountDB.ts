@@ -46,6 +46,11 @@ const GuestAccountSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    active: {
+      type: Boolean,
+      default: true,
+      required: true,
+    },
   },
   { timestamps: true, autoIndex: false },
 );
@@ -55,6 +60,11 @@ for (const field of ["phone", "email", "googleSub"]) {
     { [field]: 1 },
     { name: `guest_${field}_present`, unique: true, partialFilterExpression: { [field]: { $type: "string" } } },
   );
+}
+
+const cachedModel = mongoose.models.GuestAccountDB;
+if (cachedModel && !cachedModel.schema.path("active")) {
+  mongoose.deleteModel("GuestAccountDB");
 }
 
 const GuestAccountDB =

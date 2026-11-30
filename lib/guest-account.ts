@@ -27,7 +27,7 @@ export function guestAccountForClient(account: {
 
 export async function getGuestAccount(accountId: string) {
   await dbConnect();
-  return GuestAccountDB.findById(accountId).select(
+  return GuestAccountDB.findOne({ _id: accountId, active: { $ne: false } }).select(
     "name phone email pendingEmail emailVerified emailNotificationsEnabled googlePicture +googleSub",
   ).lean();
 }
@@ -37,5 +37,5 @@ export async function hasActiveGuestAccount() {
   if (!session) return false;
 
   await dbConnect();
-  return Boolean(await GuestAccountDB.exists({ _id: session.accountId }));
+  return Boolean(await GuestAccountDB.exists({ _id: session.accountId, active: { $ne: false } }));
 }

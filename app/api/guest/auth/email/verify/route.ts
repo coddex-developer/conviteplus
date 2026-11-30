@@ -58,9 +58,15 @@ export async function POST(request: NextRequest) {
   try {
     await dbConnect();
 
-    let account = await GuestAccountDB.findOne({ email: normalized }).select("+googleSub");
+    let account = await GuestAccountDB.findOne({ email: normalized }).select("+googleSub active");
     const created = !account;
 
+    if (account?.active === false) {
+      return NextResponse.json(
+        { message: "Esta conta está suspensa. Entre em contato com o suporte." },
+        { status: 403 },
+      );
+    }
     if (account && account.emailVerified !== true) {
       return NextResponse.json(
         { message: "Este e-mail ainda precisa ser verificado nas configurações da conta. Se você perdeu o acesso, fale com o organizador." },
@@ -73,6 +79,7 @@ export async function POST(request: NextRequest) {
         email: normalized,
         emailVerified: true,
         migratedAt: new Date(),
+        active: true,
       });
     }
 

@@ -11,6 +11,10 @@ import {
   LifeBuoy,
   ClipboardList,
   UsersRound,
+  Building2,
+  UserRound,
+  ChevronDown,
+  Database,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -29,6 +33,7 @@ export function AdminDashboardShell({
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountsOpen, setAccountsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const onDashboard = pathname === "/admin";
   const onSettings = pathname.startsWith("/admin/configuracoes");
@@ -36,6 +41,8 @@ export function AdminDashboardShell({
     pathname === "/admin" ? "Visão geral" :
     pathname.startsWith("/admin/eventos") ? "Eventos" :
     pathname.startsWith("/admin/organizadores") ? "Organizadores" :
+    pathname.startsWith("/admin/convidados") ? "Convidados" :
+    pathname.startsWith("/admin/saude") ? "Saúde do banco" :
     pathname.startsWith("/admin/planos") || pathname.startsWith("/admin/assinaturas") || pathname.startsWith("/admin/pagamentos") ? "Cobrança" :
     pathname.startsWith("/admin/documentacao") ? "Central de Ajuda" :
     pathname.startsWith("/admin/suporte") ? "Suporte" :
@@ -56,10 +63,10 @@ export function AdminDashboardShell({
       active: pathname.startsWith("/admin/eventos"),
     },
     {
-      href: "/admin/organizadores",
-      label: "Organizadores",
-      icon: UsersRound,
-      active: pathname.startsWith("/admin/organizadores"),
+      href: "/admin/saude",
+      label: "Saúde do banco",
+      icon: Database,
+      active: pathname.startsWith("/admin/saude"),
     },
     {
       href: "/admin/planos",
@@ -92,7 +99,14 @@ export function AdminDashboardShell({
       active: onSettings,
     },
   ];
-  const mobileNavItems = [navItems[0], navItems[1], navItems[2], navItems[3], navItems[7]];
+  const mobileNavItems = [
+    navItems[0],
+    navItems[1],
+    { href: "/admin/organizadores", label: "Contas", icon: UsersRound, active: pathname.startsWith("/admin/organizadores") || pathname.startsWith("/admin/convidados") },
+    navItems[3],
+    navItems[7],
+  ];
+  const accountsActive = pathname.startsWith("/admin/organizadores") || pathname.startsWith("/admin/convidados");
 
   async function logout() {
     setLoggingOut(true);
@@ -137,7 +151,39 @@ export function AdminDashboardShell({
 
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-5">
           <nav aria-label="Navegação administrativa" className="grid gap-1">
-            {navItems.map(({ href, label, icon: Icon, active }) => (
+            {navItems.slice(0, 2).map(({ href, label, icon: Icon, active }) => (
+              <Link
+                aria-current={active ? "page" : undefined}
+                className={desktopNavClass(active)}
+                href={href}
+                key={href}
+              >
+                <Icon aria-hidden="true" className="size-[18px]" />
+                <span>{label}</span>
+              </Link>
+            ))}
+            <div className="grid gap-1">
+              <button
+                aria-controls="admin-accounts-menu"
+                aria-expanded={accountsOpen || accountsActive}
+                className={desktopNavClass(accountsActive)}
+                onClick={() => setAccountsOpen((open) => !open)}
+                type="button"
+              >
+                <UsersRound aria-hidden="true" className="size-[18px]" />
+                <span>Contas</span>
+                <ChevronDown aria-hidden="true" className={`ml-auto size-4 transition-transform ${accountsOpen || accountsActive ? "rotate-180" : ""}`} />
+              </button>
+              {(accountsOpen || accountsActive) && <div id="admin-accounts-menu" className="grid gap-1 pl-5">
+                <Link href="/admin/organizadores" aria-current={pathname.startsWith("/admin/organizadores") ? "page" : undefined} className={cn("flex min-h-10 items-center gap-3 rounded-full px-3 text-sm font-medium transition", pathname.startsWith("/admin/organizadores") ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink")}>
+                  <Building2 className="size-4" />Organizadores
+                </Link>
+                <Link href="/admin/convidados" aria-current={pathname.startsWith("/admin/convidados") ? "page" : undefined} className={cn("flex min-h-10 items-center gap-3 rounded-full px-3 text-sm font-medium transition", pathname.startsWith("/admin/convidados") ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink")}>
+                  <UserRound className="size-4" />Convidados
+                </Link>
+              </div>}
+            </div>
+            {navItems.slice(2).map(({ href, label, icon: Icon, active }) => (
               <Link
                 aria-current={active ? "page" : undefined}
                 className={desktopNavClass(active)}
@@ -212,7 +258,39 @@ export function AdminDashboardShell({
               id="admin-mobile-menu"
             >
               <div className="grid gap-1">
-                {navItems.map(({ href, label, icon: Icon, active }) => (
+                {navItems.slice(0, 2).map(({ href, label, icon: Icon, active }) => (
+                  <Link
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-11 items-center gap-3 rounded-app-md px-3 text-sm font-medium transition",
+                      active
+                        ? "bg-app-brand-soft text-app-brand-ink"
+                        : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink"
+                    )}
+                    href={href}
+                    key={href}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <Icon aria-hidden="true" className="size-[18px]" />
+                    <span>{label}</span>
+                  </Link>
+                ))}
+                <div>
+                  <button
+                    aria-controls="admin-mobile-accounts-menu"
+                    aria-expanded={accountsOpen || accountsActive}
+                    className={cn("flex min-h-11 w-full items-center gap-3 rounded-app-md px-3 text-left text-sm font-medium", accountsActive ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted hover:bg-app-surface-muted")}
+                    onClick={() => setAccountsOpen((open) => !open)}
+                    type="button"
+                  >
+                    <UsersRound className="size-[18px]" />Contas<ChevronDown className={`ml-auto size-4 transition ${accountsOpen || accountsActive ? "rotate-180" : ""}`} />
+                  </button>
+                  {(accountsOpen || accountsActive) && <div id="admin-mobile-accounts-menu" className="mt-1 grid gap-1 pl-6">
+                    <Link href="/admin/organizadores" className="flex min-h-10 items-center gap-3 rounded-app-md px-3 text-sm text-app-ink-muted hover:bg-app-surface-muted" onClick={() => setMenuOpen(false)}><Building2 className="size-4" />Organizadores</Link>
+                    <Link href="/admin/convidados" className="flex min-h-10 items-center gap-3 rounded-app-md px-3 text-sm text-app-ink-muted hover:bg-app-surface-muted" onClick={() => setMenuOpen(false)}><UserRound className="size-4" />Convidados</Link>
+                  </div>}
+                </div>
+                {navItems.slice(2).map(({ href, label, icon: Icon, active }) => (
                   <Link
                     aria-current={active ? "page" : undefined}
                     className={cn(
