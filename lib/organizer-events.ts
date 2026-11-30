@@ -9,13 +9,29 @@ import EventDB from "@/models/EventDB";
 import GiftItemDB from "@/models/GiftItemDB";
 import RSVPDB from "@/models/RSVPDB";
 import type { z } from "zod";
+import { validateEventSchedule, type EventSchedule } from "@/lib/event-schedule";
+import InvitationRevisionDB from "@/models/InvitationRevisionDB";
 
 type OrganizerScope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
 
 export const ORGANIZER_EVENT_FIELDS =
-  "organizationId billingGrant guests slug image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt";
+  "organizationId billingGrant guests slug image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt invitationVersion";
 
 export class MissingCompanionNoticeError extends Error {}
+export class InvalidEventScheduleError extends Error {
+  field: EventScheduleIssueField;
+
+  constructor(field: EventScheduleIssueField, message: string) {
+    super(message);
+    this.field = field;
+  }
+}
+
+export class StudioEventConflictError extends Error {}
+export class StudioGiftConflictError extends Error {}
+
+type EventScheduleIssueField =
+  "dateOfEvent" | "timeOfEvent" | "rsvpDeadline";
 
 function validateCompanionNotice(event: {
   allowCompanions?: boolean;
@@ -25,6 +41,14 @@ function validateCompanionNotice(event: {
   if (event.allowCompanions && event.companionPolicy === "custom" && !event.companionNotice?.trim()) {
     throw new MissingCompanionNoticeError("Informe o aviso personalizado para acompanhantes.");
   }
+}
+
+function validateSchedule(
+  event: EventSchedule,
+  previous?: EventSchedule,
+) {
+  const issue = validateEventSchedule(event, { previous });
+  if (issue) throw new InvalidEventScheduleError(issue.field, issue.message);
 }
 
 export async function listOrganizerEvents(
@@ -88,6 +112,7 @@ export async function createOrganizerEvent(
   gifts: { name: string; description: string; quantity: number; url: string; image: string }[] = [],
 ) {
   validateCompanionNotice(fields);
+  validateSchedule(fields);
   return withDbTransaction(async (session) => {
     await requireEventCapacity(scope.organizationId, session);
     const event = new EventDB({
@@ -95,7 +120,7 @@ export async function createOrganizerEvent(
       organizationId: scope.organizationId,
       published: false,
       emailNotificationsEnabled: false,
-      ...(design ? { invitationDraft: design, invitationPublished: design } : {}),
+      ...(design ? { invitationDraft: design } : {}),
     });
     event.slug = eventSlug(event.eventName, String(event._id));
     await event.save({ session });
@@ -117,6 +142,158 @@ export async function createOrganizerEvent(
   });
 }
 
+export type OrganizerStudioGift = {
+  id?: string;
+  name: string;
+  description: string;
+  quantity: number;
+  url: string;
+  image: string;
+};
+
+export async function updateOrganizerStudioEvent(
+  scope: OrganizerScope,
+  id: string,
+  fields: Omit<z.infer<typeof EventSchema>, "published">,
+  design: InvitationDesign,
+  gifts: OrganizerStudioGift[],
+  invitationVersion: number,
+  publishDesign: boolean,
+) {
+  return withDbTransaction(async (session) => {
+    const filter = { _id: id, organizationId: scope.organizationId, archivedAt: null };
+    const event = await EventDB.findOne(filter).session(session);
+    if (!event) return null;
+    if ((event.invitationVersion ?? 0) !== invitationVersion) {
+      throw new StudioEventConflictError(
+        "O convite foi alterado em outra sessão. Atualize a página antes de salvar.",
+      );
+    }
+
+    const previousSchedule = {
+      dateOfEvent: event.dateOfEvent,
+      timeOfEvent: event.timeOfEvent,
+      rsvpDeadline: event.rsvpDeadline,
+    };
+    event.set(fields);
+    validateCompanionNotice(event);
+    validateSchedule({
+      dateOfEvent: event.dateOfEvent,
+      timeOfEvent: event.timeOfEvent,
+      rsvpDeadline: event.rsvpDeadline,
+    }, previousSchedule);
+
+    const currentGifts = await GiftItemDB.find({ eventId: event._id }).session(session);
+    const requestedIds = gifts.flatMap((gift) => gift.id ? [gift.id] : []);
+    if (new Set(requestedIds).size !== requestedIds.length) {
+      throw new StudioGiftConflictError("Há presentes duplicados na lista.");
+    }
+    const currentById = new Map(currentGifts.map((gift) => [String(gift._id), gift]));
+    const nextGifts: {
+      gift: OrganizerStudioGift;
+      current?: (typeof currentGifts)[number];
+    }[] = gifts.map((gift) => {
+      const current = gift.id ? currentById.get(gift.id) : undefined;
+      if (gift.id && !current) {
+        throw new StudioGiftConflictError("A lista de presentes mudou. Atualize a página antes de continuar.");
+      }
+      const occupied = current
+        ? current.received + current.reservations.length
+        : 0;
+      if (gift.quantity < occupied) {
+        throw new StudioGiftConflictError(
+          `${current?.name ?? gift.name} já possui ${occupied} unidade(s) reservada(s) ou recebida(s).`,
+        );
+      }
+      return { gift, current };
+    });
+
+    const retainedIds = new Set(requestedIds);
+    const removed = currentGifts.filter((gift) => !retainedIds.has(String(gift._id)));
+    const protectedGift = removed.find(
+      (gift) => gift.received > 0 || gift.reservations.length > 0,
+    );
+    if (protectedGift) {
+      throw new StudioGiftConflictError(
+        `${protectedGift.name} não pode ser removido porque já possui reserva ou recebimento.`,
+      );
+    }
+
+    const nextVersion = invitationVersion + 1;
+    const updated = await EventDB.updateOne(
+      {
+        ...filter,
+        ...(invitationVersion === 0
+          ? { $or: [{ invitationVersion: 0 }, { invitationVersion: null }] }
+          : { invitationVersion }),
+      },
+      {
+        $set: {
+          ...fields,
+          invitationVersion: nextVersion,
+          invitationDraft: design,
+          ...(publishDesign ? { invitationPublished: design } : {}),
+        },
+      },
+      { session, runValidators: true },
+    );
+    if (!updated.modifiedCount) {
+      throw new StudioEventConflictError(
+        "O convite foi alterado em outra sessão. Atualize a página antes de salvar.",
+      );
+    }
+
+    if (removed.length) {
+      await GiftItemDB.deleteMany({
+        eventId: event._id,
+        _id: { $in: removed.map((gift) => gift._id) },
+      }, { session });
+    }
+    for (const [order, { gift, current }] of nextGifts.entries()) {
+      const values = {
+        name: gift.name,
+        description: gift.description,
+        quantity: gift.quantity,
+        url: gift.url,
+        image: gift.image,
+        order,
+      };
+      if (current) {
+        await GiftItemDB.updateOne(
+          { _id: current._id, eventId: event._id },
+          { $set: values },
+          { session, runValidators: true },
+        );
+      } else {
+        await GiftItemDB.create([{ eventId: event._id, ...values }], { session });
+      }
+    }
+
+    await new InvitationRevisionDB({
+      eventId: event._id,
+      number: nextVersion,
+      design,
+      action: publishDesign ? "publish" : "draft",
+      authorId: scope.userId,
+    }).save({ session });
+    await recordAudit({
+      actorId: scope.userId,
+      role: "organizer",
+      organizationId: scope.organizationId,
+      resourceId: event._id,
+      action: publishDesign ? "event.studio_publish" : "event.studio_save",
+    }, session);
+
+    return {
+      version: nextVersion,
+      event: await EventDB.findOne(filter)
+        .select(`${ORGANIZER_EVENT_FIELDS} invitationDraft`)
+        .session(session)
+        .lean(),
+    };
+  });
+}
+
 export async function updateOrganizerEvent(
   scope: OrganizerScope,
   id: string,
@@ -128,10 +305,20 @@ export async function updateOrganizerEvent(
     const event = await EventDB.findOne(filter).session(session);
     if (!event) return null;
 
+    const previousSchedule = {
+      dateOfEvent: event.dateOfEvent,
+      timeOfEvent: event.timeOfEvent,
+      rsvpDeadline: event.rsvpDeadline,
+    };
     event.set(fields);
     validateCompanionNotice(event);
+    validateSchedule({
+      dateOfEvent: event.dateOfEvent,
+      timeOfEvent: event.timeOfEvent,
+      rsvpDeadline: event.rsvpDeadline,
+    }, previousSchedule);
     const grant = fields.published === true ? await publicationGrant(scope.organizationId, event._id, session, preferredKind) : undefined;
-    const initialDesign = fields.published === true && !event.invitationPublished && event.invitationDraft
+    const initialDesign = fields.published === true && event.invitationDraft
       ? { invitationPublished: event.invitationDraft }
       : {};
     const updated = await EventDB.findOneAndUpdate(filter, { $set: { ...fields, ...initialDesign, ...(grant ? { billingGrant: grant } : {}) } }, { session, new: true, runValidators: true })

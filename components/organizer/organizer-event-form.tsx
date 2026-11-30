@@ -8,29 +8,18 @@ import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import type { EventCore } from "@/lib/event-management-types";
 import { parseEventDateTime } from "@/lib/timezone";
 import { toast } from "sonner";
+import { DatePicker } from "@/components/ui/date-picker";
+import { localDateTimeValue, validateEventSchedule } from "@/lib/event-schedule";
+import { dateStringInTimeZone } from "@/lib/timezone";
 
 const textFields = [
   { key: "eventName", label: "Nome do evento", type: "text", required: true },
-  { key: "dateOfEvent", label: "Data", type: "date", required: true },
-  { key: "timeOfEvent", label: "Horário", type: "time", required: true },
   { key: "addressOfEvent", label: "Endereço", type: "text", required: true },
   { key: "city", label: "Cidade", type: "text", required: true },
   { key: "state", label: "Estado", type: "text", required: true },
   { key: "image", label: "Link da imagem de capa", type: "url", required: false },
   { key: "locationUrl", label: "Link do Google Maps", type: "url", required: false },
 ] as const;
-
-function toLocalDateTime(value: string | null | undefined) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const parts = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(date);
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
-}
 
 export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
   const router = useRouter();
@@ -39,15 +28,33 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
   const [policy, setPolicy] = useState(initial?.companionPolicy ?? "anyone");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const cancelHref = initial ? `/organizador/eventos/${initial._id}` : "/organizador/eventos";
+  const initialDeadline = localDateTimeValue(initial?.rsvpDeadline);
+  const [eventDate, setEventDate] = useState(initial?.dateOfEvent ?? "");
+  const [eventTime, setEventTime] = useState(initial?.timeOfEvent ?? "");
+  const [deadlineDate, setDeadlineDate] = useState(initialDeadline.slice(0, 10));
+  const [deadlineTime, setDeadlineTime] = useState(initialDeadline.slice(11, 16));
+  const today = dateStringInTimeZone();
+  const currentTime = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date());
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrors({});
     setPending(true);
     const data = new FormData(event.currentTarget);
-    const deadline = String(data.get("rsvpDeadline") ?? "");
+    const deadline = deadlineDate && deadlineTime
+      ? `${deadlineDate}T${deadlineTime}`
+      : "";
     const maximum = String(data.get("maxCompanionsPerGuest") ?? "");
-    const [deadlineDate, deadlineTime] = deadline.split("T");
+    if (deadlineDate && !deadlineTime) {
+      setErrors({ rsvpDeadline: "Informe também o horário-limite de confirmação." });
+      setPending(false);
+      return;
+    }
     const parsedDeadline = parseEventDateTime(deadlineDate, deadlineTime);
     if (deadline && !parsedDeadline) {
       setErrors({ rsvpDeadline: "Informe uma data e um horário válidos." });
@@ -56,14 +63,14 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
     }
     const fields = {
       eventName: String(data.get("eventName") ?? ""),
-      dateOfEvent: String(data.get("dateOfEvent") ?? ""),
-      timeOfEvent: String(data.get("timeOfEvent") ?? ""),
+      dateOfEvent: eventDate,
+      timeOfEvent: eventTime,
       addressOfEvent: String(data.get("addressOfEvent") ?? ""),
       city: String(data.get("city") ?? ""),
       state: String(data.get("state") ?? ""),
       image: String(data.get("image") || "/images/logo.png"),
       locationUrl: String(data.get("locationUrl") ?? ""),
-      rsvpDeadline: deadline === toLocalDateTime(initial?.rsvpDeadline) ? initial?.rsvpDeadline ?? null : parsedDeadline?.toISOString() ?? null,
+      rsvpDeadline: deadline === initialDeadline ? initial?.rsvpDeadline ?? null : parsedDeadline?.toISOString() ?? null,
       allowCompanions: companions,
       companionPolicy: policy,
       companionNotice: String(data.get("companionNotice") ?? ""),
@@ -71,6 +78,25 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
       allowOpenList: data.get("allowOpenList") === "on",
       allowRsvpChanges: data.get("allowRsvpChanges") === "on",
     };
+    const scheduleIssue = validateEventSchedule(
+      {
+        dateOfEvent: fields.dateOfEvent,
+        timeOfEvent: fields.timeOfEvent,
+        rsvpDeadline: fields.rsvpDeadline,
+      },
+      {
+        previous: initial ? {
+          dateOfEvent: initial.dateOfEvent,
+          timeOfEvent: initial.timeOfEvent,
+          rsvpDeadline: initial.rsvpDeadline,
+        } : undefined,
+      },
+    );
+    if (scheduleIssue) {
+      setErrors({ [scheduleIssue.field]: scheduleIssue.message });
+      setPending(false);
+      return;
+    }
     const payload = initial
       ? Object.fromEntries(Object.entries(fields).filter(([key, value]) => value !== initial[key as keyof EventCore]))
       : fields;
@@ -104,6 +130,50 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
   return (
     <form onSubmit={submit} className="space-y-6 rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs sm:p-7">
       <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-2">
+        <Field label="Data" htmlFor="organizer-event-date" required error={errors.dateOfEvent}>
+          <DatePicker
+            id="organizer-event-date"
+            invalid={Boolean(errors.dateOfEvent)}
+            label="Escolha a data do evento"
+            min={today}
+            name="dateOfEvent"
+            onChange={(value) => {
+              setEventDate(value);
+              const eventAt = parseEventDateTime(value, eventTime);
+              const deadlineAt = parseEventDateTime(deadlineDate, deadlineTime);
+              if (eventAt && deadlineAt && deadlineAt > eventAt) {
+                setDeadlineDate("");
+                setDeadlineTime("");
+                toast.info("O prazo de confirmação foi removido porque ficou depois da nova data.");
+              }
+            }}
+            required
+            value={eventDate}
+          />
+        </Field>
+        <Field label="Horário" htmlFor="organizer-event-time" required error={errors.timeOfEvent}>
+          <Input
+            aria-invalid={Boolean(errors.timeOfEvent)}
+            className="h-11"
+            id="organizer-event-time"
+            min={eventDate === today ? currentTime : undefined}
+            name="timeOfEvent"
+            onChange={(event) => {
+              const time = event.target.value;
+              setEventTime(time);
+              const eventAt = parseEventDateTime(eventDate, time);
+              const deadlineAt = parseEventDateTime(deadlineDate, deadlineTime);
+              if (eventAt && deadlineAt && deadlineAt > eventAt) {
+                setDeadlineDate("");
+                setDeadlineTime("");
+                toast.info("O prazo de confirmação foi removido porque ficou depois do novo horário.");
+              }
+            }}
+            required
+            type="time"
+            value={eventTime}
+          />
+        </Field>
         {textFields.map(({ key, label, type, required }) => {
           const id = `organizer-event-${key}`;
           const value = key === "image" && initial?.image === "/images/logo.png" ? "" : initial?.[key];
@@ -113,8 +183,43 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
             </Field>
           );
         })}
-        <Field htmlFor="organizer-event-deadline" label="Prazo para confirmar presença" hint="Horário de Brasília" error={errors.rsvpDeadline}>
-          <Input id="organizer-event-deadline" name="rsvpDeadline" type="datetime-local" defaultValue={toLocalDateTime(initial?.rsvpDeadline)} className="h-11" />
+        <Field
+          error={errors.rsvpDeadline}
+          htmlFor="organizer-event-deadline-date"
+          label="Prazo para confirmar presença"
+          hint="A data-limite não pode ultrapassar o início do evento."
+        >
+          <DatePicker
+            allowClear
+            disabled={!eventDate}
+            id="organizer-event-deadline-date"
+            invalid={Boolean(errors.rsvpDeadline)}
+            label="Escolha a data-limite de confirmação"
+            max={eventDate || undefined}
+            min={today}
+            name="rsvpDeadlineDate"
+            onChange={(value) => {
+              setDeadlineDate(value);
+              if (!value) setDeadlineTime("");
+              else if (!deadlineTime) setDeadlineTime(eventTime || "18:00");
+            }}
+            placeholder="Sem prazo definido"
+            value={deadlineDate}
+          />
+        </Field>
+        <Field htmlFor="organizer-event-deadline-time" label="Horário-limite">
+          <Input
+            aria-invalid={Boolean(errors.rsvpDeadline)}
+            className="h-11"
+            disabled={!deadlineDate}
+            id="organizer-event-deadline-time"
+            max={deadlineDate === eventDate ? eventTime || undefined : undefined}
+            min={deadlineDate === today ? currentTime : undefined}
+            name="rsvpDeadlineTime"
+            onChange={(event) => setDeadlineTime(event.target.value)}
+            type="time"
+            value={deadlineTime}
+          />
         </Field>
         <div className="space-y-3 rounded-[1.25rem] border border-app-line bg-app-surface-muted/50 p-4 sm:col-span-2">
           <label className="flex min-h-8 items-center gap-2 text-sm"><input type="checkbox" name="allowOpenList" defaultChecked={initial?.allowOpenList ?? true} /> Receber pedidos no catálogo público</label>

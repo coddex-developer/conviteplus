@@ -816,6 +816,176 @@ body.invitation-studio-open [data-dashboard-content] {
   padding: 0.75rem 1rem 0;
 }
 
+.professional-date-picker__trigger {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 0.875rem;
+  background: var(--app-surface);
+  color: var(--app-ink);
+  padding: 0.65rem 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  box-shadow: var(--shadow-app-xs);
+}
+
+.professional-date-picker__trigger:hover {
+  border-color: color-mix(in oklab, var(--app-brand) 45%, var(--app-line-strong));
+}
+
+.professional-date-picker__trigger:focus-visible {
+  border-color: var(--app-brand);
+  outline: 0;
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--app-brand) 12%, transparent);
+}
+
+.professional-date-picker__trigger[data-invalid="true"] {
+  border-color: var(--app-danger);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--app-danger) 18%, transparent);
+}
+
+.professional-date-picker__trigger svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: 0 0 auto;
+  color: var(--app-brand);
+}
+
+.professional-date-picker__placeholder {
+  color: var(--app-ink-muted);
+  font-weight: 500;
+}
+
+.professional-date-picker {
+  width: min(24rem, calc(100vw - 1.5rem)) !important;
+  max-width: none !important;
+  gap: 1rem !important;
+  padding: 1.2rem !important;
+}
+
+.professional-date-picker__header {
+  padding-right: 2rem;
+}
+
+.professional-date-picker__month-nav {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.professional-date-picker__month-nav strong {
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 750;
+  text-align: center;
+  text-transform: capitalize;
+}
+
+.professional-date-picker__month-nav button {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 1px solid var(--app-line);
+  border-radius: 0.75rem;
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.professional-date-picker__month-nav button:hover {
+  border-color: var(--app-brand);
+  background: var(--app-brand-soft);
+}
+
+.professional-date-picker__month-nav button:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.professional-date-picker__weekdays,
+.professional-date-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.professional-date-picker__weekdays span {
+  color: var(--app-ink-muted);
+  font-size: 0.68rem;
+  font-weight: 750;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.professional-date-picker__grid button {
+  display: grid;
+  aspect-ratio: 1;
+  min-height: 2.65rem;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 0.8rem;
+  background: transparent;
+  color: var(--app-ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.professional-date-picker__grid button:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--app-brand) 35%, transparent);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
+}
+
+.professional-date-picker__grid button[data-today="true"] {
+  border-color: color-mix(in oklab, var(--app-brand) 35%, transparent);
+}
+
+.professional-date-picker__grid button[data-selected="true"] {
+  border-color: var(--app-brand);
+  background: var(--app-brand);
+  color: var(--app-brand-fg);
+  box-shadow: 0 8px 20px -12px color-mix(in oklab, var(--app-brand) 72%, transparent);
+}
+
+.professional-date-picker__grid button:disabled {
+  cursor: not-allowed;
+  color: color-mix(in oklab, var(--app-ink-muted) 45%, transparent);
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.professional-date-picker__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid var(--app-line);
+  padding-top: 0.85rem;
+}
+
+.professional-date-picker__footer button {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 0.35rem;
+  border: 0;
+  background: transparent;
+  color: var(--app-brand-ink);
+  font-size: 0.75rem;
+  font-weight: 750;
+}
+
+.professional-date-picker__footer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
 @media (max-width: 50rem) {
   .studio-workspace--split {
     grid-template-columns: 1fr;

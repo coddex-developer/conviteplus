@@ -104,6 +104,166 @@ test("changing an invitation model preserves custom content and settings", () =>
   assert.deepEqual(changed.questions, current.questions);
 });
 
+test("event schedule blocks past dates and deadlines after the event without rejecting unchanged history", () => {
+  const timezone = loadSource("lib/timezone.ts", {});
+  const { validateEventSchedule } = loadSource("lib/event-schedule.ts", {
+    "@/lib/timezone": timezone,
+  });
+  const now = new Date("2026-11-30T15:00:00.000Z");
+
+  assert.equal(validateEventSchedule({
+    dateOfEvent: "2026-11-29",
+    timeOfEvent: "18:00",
+    rsvpDeadline: "2026-11-29T17:00:00.000Z",
+  }, { now })?.field, "dateOfEvent");
+  assert.equal(validateEventSchedule({
+    dateOfEvent: "2026-12-10",
+    timeOfEvent: "18:00",
+    rsvpDeadline: "2026-12-11T12:00:00.000Z",
+  }, { now })?.field, "rsvpDeadline");
+  assert.equal(validateEventSchedule({
+    dateOfEvent: "2026-12-10",
+    timeOfEvent: "18:00",
+    rsvpDeadline: "2026-11-29T17:00:00.000Z",
+  }, { now })?.field, "rsvpDeadline");
+  assert.equal(validateEventSchedule({
+    dateOfEvent: "2026-12-10",
+    timeOfEvent: "18:00",
+    rsvpDeadline: "2026-12-09T20:00:00.000Z",
+  }, { now }), null);
+
+  const historical = {
+    dateOfEvent: "2026-01-10",
+    timeOfEvent: "18:00",
+    rsvpDeadline: "2026-01-05T20:00:00.000Z",
+  };
+  assert.equal(validateEventSchedule(historical, {
+    now,
+    previous: historical,
+  }), null);
+});
+
+test("Studio edits preserve gift reservations and update invitation revisions", async () => {
+  const orgId = new ObjectId(owner.organizationId);
+  const eventId = new ObjectId(ownEventId);
+  const giftId = new ObjectId();
+  const session = {};
+  const event = {
+    _id: eventId,
+    organizationId: orgId,
+    archivedAt: null,
+    invitationVersion: 4,
+    eventName: "Celebração original",
+    dateOfEvent: "2099-07-10",
+    timeOfEvent: "18:00",
+    rsvpDeadline: null,
+    image: "/invite-assets/casal.jpg",
+    addressOfEvent: "Rua das Flores, 10",
+    city: "São Paulo",
+    state: "SP",
+    locationUrl: "",
+    allowCompanions: false,
+    companionPolicy: "none",
+    companionNotice: "",
+    allowRsvpChanges: true,
+    allowOpenList: true,
+    published: true,
+    set(fields) { Object.assign(this, fields); },
+  };
+  const gift = {
+    _id: giftId,
+    name: "Livro",
+    quantity: 2,
+    received: 0,
+    reservations: [{ _id: new ObjectId() }],
+  };
+  const revisions = [];
+  const eventUpdates = [];
+  const giftUpdates = [];
+  function InvitationRevision(data) {
+    this.save = async () => revisions.push(data);
+  }
+  const EventDB = {
+    findOne() {
+      const query = {
+        selected: false,
+        select() { this.selected = true; return this; },
+        session() { return this.selected ? this : Promise.resolve(event); },
+        lean: async () => ({ ...event }),
+      };
+      return query;
+    },
+    updateOne: async (_filter, update) => {
+      eventUpdates.push(update.$set);
+      return { modifiedCount: 1 };
+    },
+  };
+  const GiftItemDB = {
+    find: () => ({ session: async () => [gift] }),
+    updateOne: async (_filter, update) => { giftUpdates.push(update.$set); return { modifiedCount: 1 }; },
+    deleteMany: async () => ({ deletedCount: 0 }),
+    create: async () => [],
+  };
+  const timezone = loadSource("lib/timezone.ts", {});
+  const service = loadSource("lib/organizer-events.ts", {
+    "@/lib/event-schedule": loadSource("lib/event-schedule.ts", { "@/lib/timezone": timezone }),
+    "@/models/EventDB": EventDB,
+    "@/models/GiftItemDB": GiftItemDB,
+    "@/models/InvitationRevisionDB": InvitationRevision,
+    "@/models/RSVPDB": {},
+    "@/lib/billing": { requireEventCapacity: async () => {}, publicationGrant: async () => undefined },
+    "@/lib/event-slug": loadSource("lib/event-slug.ts", {}),
+    "@/lib/audit": { recordAudit: async () => {} },
+    "@/lib/db-transaction": { withDbTransaction: async (work) => work(session) },
+  });
+  const design = loadSource("lib/invitation-design.ts", {}).DEFAULT_INVITATION_DESIGN;
+  const fields = {
+    image: event.image,
+    eventName: "Celebração atualizada",
+    dateOfEvent: event.dateOfEvent,
+    timeOfEvent: event.timeOfEvent,
+    addressOfEvent: event.addressOfEvent,
+    city: event.city,
+    state: event.state,
+    locationUrl: "",
+    companionPolicy: "none",
+    companionNotice: "",
+    allowCompanions: false,
+    maxCompanionsPerGuest: null,
+    allowRsvpChanges: true,
+    allowOpenList: true,
+    rsvpDeadline: null,
+  };
+
+  await assert.rejects(
+    service.updateOrganizerStudioEvent(
+      { organizationId: orgId, userId: new ObjectId(owner.userId) },
+      String(eventId),
+      fields,
+      design,
+      [],
+      4,
+      false,
+    ),
+    /não pode ser removido/i,
+  );
+
+  const saved = await service.updateOrganizerStudioEvent(
+    { organizationId: orgId, userId: new ObjectId(owner.userId) },
+    String(eventId),
+    fields,
+    design,
+    [{ id: String(giftId), name: "Livro", description: "", quantity: 2, url: "", image: "" }],
+    4,
+    true,
+  );
+  assert.equal(saved.version, 5);
+  assert.equal(eventUpdates[0].invitationVersion, 5);
+  assert.deepEqual(eventUpdates[0].invitationPublished, design);
+  assert.equal(giftUpdates[0].order, 0);
+  assert.equal(revisions[0].action, "publish");
+});
+
 test("saved invitation templates require an active monthly benefit", async () => {
   let status = "inactive";
   let saved = 0;
@@ -452,7 +612,9 @@ test("event operations enforce the organizer scope and archive once", async () =
   const service = loadSource("lib/organizer-events.ts", {
     "@/models/EventDB": EventDB,
     "@/models/GiftItemDB": {},
+    "@/models/InvitationRevisionDB": {},
     "@/models/RSVPDB": { aggregate: async () => [] },
+    "@/lib/event-schedule": { validateEventSchedule: () => null },
     "@/lib/billing": { requireEventCapacity: async () => {}, publicationGrant: async () => undefined },
     "@/lib/event-slug": loadSource("lib/event-slug.ts", {}),
     "@/lib/audit": { recordAudit: async (entry, session) => { assert.equal(session, transaction); entries.push(entry); } },

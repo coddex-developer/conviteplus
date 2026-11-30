@@ -1,0 +1,96 @@
+import mongoose from "mongoose";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { featureEnabled } from "@/lib/feature-flags";
+import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
+import {
+  InvalidEventScheduleError,
+  MissingCompanionNoticeError,
+  StudioEventConflictError,
+  StudioGiftConflictError,
+  updateOrganizerStudioEvent,
+} from "@/lib/organizer-events";
+import { EventSchema, validOrganizerImage } from "@/lib/event-schema";
+import { giftIdSchema, giftInput } from "@/lib/gift-list";
+import { invitationDesignSchema } from "@/lib/invitation-design";
+
+const StudioSave = EventSchema.omit({ published: true }).extend({
+  image: EventSchema.shape.image.refine(validOrganizerImage, {
+    message: "Informe um link HTTPS de imagem.",
+  }),
+  invitationVersion: z.number().int().nonnegative(),
+  design: invitationDesignSchema,
+  publishDesign: z.boolean().default(false),
+  gifts: z.array(giftInput.extend({
+    id: giftIdSchema.optional(),
+  }).strict()).max(100).default([]),
+}).strict();
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const scope = await getOrganizerScope(request);
+    if (!scope) return organizerAuthorizationError();
+    if (!(await featureEnabled("inviteEditor"))) {
+      return NextResponse.json(
+        { message: "A personalização de convites está indisponível." },
+        { status: 403 },
+      );
+    }
+
+    const { id } = await params;
+    if (!mongoose.isObjectIdOrHexString(id)) {
+      return NextResponse.json({ message: "Evento não encontrado." }, { status: 404 });
+    }
+    const parsed = StudioSave.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json(
+        { message: "Confira os dados do convite.", issues: parsed.error.issues },
+        { status: 400 },
+      );
+    }
+
+    const {
+      invitationVersion,
+      design,
+      publishDesign,
+      gifts,
+      ...fields
+    } = parsed.data;
+    const result = await updateOrganizerStudioEvent(
+      scope,
+      id,
+      fields,
+      design,
+      gifts,
+      invitationVersion,
+      publishDesign,
+    );
+    return result
+      ? NextResponse.json(result)
+      : NextResponse.json({ message: "Evento não encontrado." }, { status: 404 });
+  } catch (error) {
+    if (error instanceof InvalidEventScheduleError) {
+      return NextResponse.json({
+        message: error.message,
+        issues: [{ path: [error.field], message: error.message }],
+      }, { status: 400 });
+    }
+    if (error instanceof MissingCompanionNoticeError) {
+      return NextResponse.json({ message: error.message }, { status: 400 });
+    }
+    if (
+      error instanceof StudioEventConflictError ||
+      error instanceof StudioGiftConflictError
+    ) {
+      return NextResponse.json({ message: error.message }, { status: 409 });
+    }
+    console.error("Não foi possível salvar o Studio do evento:", error);
+    return NextResponse.json(
+      { message: "Não foi possível salvar as alterações do convite." },
+      { status: 500 },
+    );
+  }
+}

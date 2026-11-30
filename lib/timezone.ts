@@ -33,8 +33,12 @@ export function nowInTimeZone(timeZone: string = DEFAULT_TIME_ZONE) {
   return new Date(now + offset);
 }
 
-export function dateStringInTimeZone(timeZone: string = DEFAULT_TIME_ZONE) {
-  const local = nowInTimeZone(timeZone);
+export function dateStringInTimeZone(
+  timeZone: string = DEFAULT_TIME_ZONE,
+  value: Date = new Date(),
+) {
+  const offset = getTimeZoneOffsetMs(value.getTime(), timeZone);
+  const local = new Date(value.getTime() + offset);
   const year = local.getUTCFullYear();
   const month = String(local.getUTCMonth() + 1).padStart(2, "0");
   const day = String(local.getUTCDate()).padStart(2, "0");
@@ -57,7 +61,7 @@ export function parseEventDateTime(
     month < 1 ||
     month > 12 ||
     day < 1 ||
-    day > 31 ||
+    day > new Date(Date.UTC(year, month, 0)).getUTCDate() ||
     hour < 0 ||
     hour > 23 ||
     minute < 0 ||

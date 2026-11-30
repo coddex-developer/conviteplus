@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseEventUpdate, validOrganizerImage } from "@/lib/event-schema";
 import { BillingError } from "@/lib/billing";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
-import { archiveOrganizerEvent, getOrganizerEvent, MissingCompanionNoticeError, updateOrganizerEvent } from "@/lib/organizer-events";
+import { archiveOrganizerEvent, getOrganizerEvent, InvalidEventScheduleError, MissingCompanionNoticeError, updateOrganizerEvent } from "@/lib/organizer-events";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
 
@@ -175,8 +175,13 @@ export async function PATCH(request: NextRequest, { params }: Context) {
         ...error.details,
       }, { status: error.status });
     }
-    if (error instanceof MissingCompanionNoticeError) {
-      return NextResponse.json({ message: error.message }, { status: 400 });
+    if (error instanceof MissingCompanionNoticeError || error instanceof InvalidEventScheduleError) {
+      return NextResponse.json({
+        message: error.message,
+        issues: error instanceof InvalidEventScheduleError
+          ? [{ path: [error.field], message: error.message }]
+          : undefined,
+      }, { status: 400 });
     }
     console.error("Não foi possível atualizar o evento do organizador", error);
     return NextResponse.json({ message: "Não foi possível atualizar o evento." }, { status: 500 });

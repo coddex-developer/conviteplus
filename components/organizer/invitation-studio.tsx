@@ -45,6 +45,9 @@ import {
   type InvitationOccasion,
   type InvitationTemplateId,
 } from "@/lib/invitation-design";
+import { DatePicker } from "@/components/ui/date-picker";
+import { validateEventSchedule } from "@/lib/event-schedule";
+import { dateStringInTimeZone, parseEventDateTime } from "@/lib/timezone";
 
 const steps = ["Ocasião", "Detalhes", "Modelo", "Personalizar", "Revisar"] as const;
 const effectLabels: Record<InvitationEffect, string> = {
@@ -88,7 +91,23 @@ type Draft = {
   companionPolicy: "family" | "anyone" | "custom" | "none";
   companionNotice: string;
   design: InvitationDesign;
-  gifts: { name: string; description: string; quantity: number; url: string; image: string }[];
+  gifts: {
+    id?: string;
+    name: string;
+    description: string;
+    quantity: number;
+    url: string;
+    image: string;
+    reserved?: number;
+    received?: number;
+  }[];
+};
+
+export type InvitationStudioEvent = {
+  id: string;
+  invitationVersion: number;
+  published: boolean;
+  draft: Draft;
 };
 
 const emptyDraft: Draft = {
@@ -115,8 +134,6 @@ const emptyDraft: Draft = {
 };
 
 const detailFields = [
-  ["dateOfEvent", "Data", "date"],
-  ["timeOfEvent", "Horário", "time"],
   ["addressOfEvent", "Endereço", "text"],
   ["city", "Cidade", "text"],
   ["state", "Estado", "text"],
@@ -240,13 +257,24 @@ async function uploadCover(file: File, onProgress: (value: number) => void) {
   return uploaded.secure_url;
 }
 
-export function InvitationStudio({ organizationId }: { organizationId: string }) {
+export function InvitationStudio({
+  organizationId,
+  initialEvent,
+}: {
+  organizationId: string;
+  initialEvent?: InvitationStudioEvent;
+}) {
   const router = useRouter();
-  const storageKey = `conviteplus:invitation-draft:${organizationId}`;
+  const editing = Boolean(initialEvent);
+  const storageKey = `conviteplus:invitation-draft:${organizationId}:${initialEvent?.id ?? "new"}`;
   const fileRef = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [draft, setDraft] = useState<Draft>(
+    () => initialEvent?.draft ?? emptyDraft,
+  );
   const [step, setStep] = useState(0);
-  const [furthestStep, setFurthestStep] = useState(0);
+  const [furthestStep, setFurthestStep] = useState(
+    initialEvent ? 4 : 0,
+  );
   const [ready, setReady] = useState(false);
   const [saveState, setSaveState] = useState<"saving" | "saved" | "error">("saved");
   const [preview, setPreview] = useState(false);
@@ -263,6 +291,25 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
   const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [createdEventId, setCreatedEventId] = useState("");
   const [publishAfterCreation, setPublishAfterCreation] = useState(false);
+  const today = dateStringInTimeZone();
+  const currentTime = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date());
+  const originalSchedule = initialEvent?.draft
+    ? {
+        dateOfEvent: initialEvent.draft.dateOfEvent,
+        timeOfEvent: initialEvent.draft.timeOfEvent,
+        rsvpDeadline: initialEvent.draft.rsvpDeadline
+          ? parseEventDateTime(
+              initialEvent.draft.rsvpDeadline.slice(0, 10),
+              initialEvent.draft.rsvpDeadline.slice(11, 16),
+            )
+          : null,
+      }
+    : undefined;
 
   const occasion = OCCASION_CATALOG.find(({ id }) => id === draft.design.occasion) ?? OCCASION_CATALOG[0];
   const template = getInvitationTemplate(draft.design.template);
@@ -308,6 +355,29 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
     ...detailMissing,
     !draft.templateSelected && "Modelo",
   ].filter(Boolean) as string[];
+  const incompleteDeadline = Boolean(
+    draft.rsvpDeadline &&
+    (!draft.rsvpDeadline.slice(0, 10) || !draft.rsvpDeadline.slice(11, 16)),
+  );
+  const scheduleDeadline = draft.rsvpDeadline
+    ? parseEventDateTime(
+        draft.rsvpDeadline.slice(0, 10),
+        draft.rsvpDeadline.slice(11, 16),
+      )?.toISOString() ?? draft.rsvpDeadline
+    : null;
+  const scheduleIssue = incompleteDeadline
+    ? {
+        field: "rsvpDeadline" as const,
+        message: "Informe também o horário-limite de confirmação.",
+      }
+    : validateEventSchedule(
+        {
+          dateOfEvent: draft.dateOfEvent,
+          timeOfEvent: draft.timeOfEvent,
+          rsvpDeadline: scheduleDeadline,
+        },
+        { previous: originalSchedule },
+      );
 
   useEffect(() => {
     document.body.classList.add("invitation-studio-open");
@@ -318,10 +388,15 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
     const timer = window.setTimeout(() => {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null") as {
-          draft?: Draft; step?: number; furthestStep?: number;
+          draft?: Draft;
+          step?: number;
+          furthestStep?: number;
+          invitationVersion?: number;
         } | null;
         const design = invitationDesignForClient(saved?.draft?.design);
-        if (saved?.draft && design) {
+        const compatibleEdit = !initialEvent ||
+          saved?.invitationVersion === initialEvent.invitationVersion;
+        if (saved?.draft && design && compatibleEdit) {
           setDraft({
             ...emptyDraft,
             ...saved.draft,
@@ -340,7 +415,7 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [storageKey]);
+  }, [initialEvent, storageKey]);
 
   useEffect(() => {
     let active = true;
@@ -362,18 +437,71 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
     if (!ready) return;
     const timer = window.setTimeout(() => {
       try {
-        localStorage.setItem(storageKey, JSON.stringify({ draft, step, furthestStep }));
+        localStorage.setItem(storageKey, JSON.stringify({
+          draft,
+          step,
+          furthestStep,
+          invitationVersion: initialEvent?.invitationVersion ?? 0,
+        }));
         setSaveState("saved");
       } catch {
         setSaveState("error");
       }
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [draft, step, furthestStep, ready, storageKey]);
+  }, [draft, step, furthestStep, ready, storageKey, initialEvent?.invitationVersion]);
 
   function update(next: Partial<Draft>) {
     setSaveState("saving");
     setDraft((current) => ({ ...current, ...next }));
+  }
+
+  function invalidateDeadlineIfNeeded(date: string, time: string) {
+    if (!draft.rsvpDeadline || !date || !time) return "";
+    const eventAt = parseEventDateTime(date, time);
+    const deadlineAt = parseEventDateTime(
+      draft.rsvpDeadline.slice(0, 10),
+      draft.rsvpDeadline.slice(11, 16),
+    );
+    return eventAt && deadlineAt && deadlineAt.getTime() > eventAt.getTime()
+      ? "clear"
+      : "";
+  }
+
+  function updateEventDate(date: string) {
+    const clearDeadline = invalidateDeadlineIfNeeded(date, draft.timeOfEvent);
+    update({
+      dateOfEvent: date,
+      ...(clearDeadline ? { rsvpDeadline: "" } : {}),
+    });
+    if (clearDeadline) {
+      toast.info("O prazo de confirmação foi removido porque ficou depois da nova data do evento.");
+    }
+  }
+
+  function updateEventTime(time: string) {
+    const clearDeadline = invalidateDeadlineIfNeeded(draft.dateOfEvent, time);
+    update({
+      timeOfEvent: time,
+      ...(clearDeadline ? { rsvpDeadline: "" } : {}),
+    });
+    if (clearDeadline) {
+      toast.info("O prazo de confirmação foi removido porque ficou depois do horário do evento.");
+    }
+  }
+
+  function updateDeadlineDate(date: string) {
+    if (!date) {
+      update({ rsvpDeadline: "" });
+      return;
+    }
+    const time = draft.rsvpDeadline.slice(11, 16) || draft.timeOfEvent || "18:00";
+    update({ rsvpDeadline: `${date}T${time}` });
+  }
+
+  function updateDeadlineTime(time: string) {
+    const date = draft.rsvpDeadline.slice(0, 10);
+    if (date) update({ rsvpDeadline: `${date}T${time}` });
   }
 
   function selectOccasion(value: InvitationOccasion) {
@@ -459,6 +587,13 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
       setError(`Complete: ${detailMissing.join(", ")}.`);
       return;
     }
+    if (step === 1 && scheduleIssue) {
+      setError(scheduleIssue.message);
+      if (scheduleIssue.field === "rsvpDeadline") {
+        setCustomizeTab("participation");
+      }
+      return;
+    }
     if (step === 2 && !draft.templateSelected) {
       setError("Escolha um modelo para continuar.");
       return;
@@ -471,6 +606,16 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
       setError(`Complete: ${missing.join(", ")}.`);
       return;
     }
+    if (scheduleIssue) {
+      setError(scheduleIssue.message);
+      if (scheduleIssue.field === "rsvpDeadline") {
+        goTo(3);
+        setCustomizeTab("participation");
+      } else {
+        goTo(1);
+      }
+      return;
+    }
     setFinalizeOpen(true);
   }
 
@@ -478,8 +623,20 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
     setSaving(true);
     setError("");
     try {
-      const response = await fetch("/api/organizador/eventos", {
-        method: "POST",
+      const endpoint = initialEvent
+        ? `/api/organizador/eventos/${initialEvent.id}/studio`
+        : "/api/organizador/eventos";
+      const publishExistingDesign = Boolean(
+        initialEvent?.published && publishAfter,
+      );
+      const parsedDeadline = draft.rsvpDeadline
+        ? parseEventDateTime(
+            draft.rsvpDeadline.slice(0, 10),
+            draft.rsvpDeadline.slice(11, 16),
+          )
+        : null;
+      const response = await fetch(endpoint, {
+        method: initialEvent ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           eventName: draft.eventName,
@@ -496,27 +653,47 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
           allowOpenList: draft.allowOpenList,
           companionPolicy: draft.allowCompanions ? draft.companionPolicy : "none",
           companionNotice: draft.allowCompanions ? draft.companionNotice : "",
-          rsvpDeadline: draft.rsvpDeadline ? new Date(draft.rsvpDeadline).toISOString() : null,
+          rsvpDeadline: parsedDeadline?.toISOString() ?? null,
           design: { ...draft.design, attentionMessage: draft.attentionMessage },
-          gifts: draft.gifts,
+          gifts: draft.gifts.map((gift) => ({
+            ...(gift.id ? { id: gift.id } : {}),
+            name: gift.name,
+            description: gift.description,
+            quantity: gift.quantity,
+            url: gift.url,
+            image: gift.image,
+          })),
+          ...(initialEvent ? {
+            invitationVersion: initialEvent.invitationVersion,
+            publishDesign: publishExistingDesign,
+          } : {}),
         }),
       });
       if (response.status === 401) {
         router.replace("/entrar");
         return;
       }
-      const result = await response.json() as { event?: { _id: string }; message?: string; issues?: { message: string }[] };
+      const result = await response.json() as {
+        event?: { _id: string };
+        message?: string;
+        issues?: { message: string }[];
+      };
       if (!response.ok || !result.event?._id) {
         throw new Error(result.message ?? result.issues?.[0]?.message ?? "Não foi possível salvar o convite.");
       }
       localStorage.removeItem(storageKey);
       setFinalizeOpen(false);
+      if (initialEvent && publishExistingDesign) {
+        toast.success("Convite publicado atualizado.");
+        router.replace(`/organizador/eventos/${initialEvent.id}`);
+        return;
+      }
       if (publishAfter) {
         setCreatedEventId(result.event._id);
         setPublishAfterCreation(true);
         return;
       }
-      toast.success("Convite salvo como rascunho.");
+      toast.success(editing ? "Alterações salvas." : "Convite salvo como rascunho.");
       router.replace(`/organizador/eventos/${result.event._id}`);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Não foi possível salvar o convite.");
@@ -547,7 +724,12 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
             className="studio-save-button"
             onClick={() => {
               try {
-                localStorage.setItem(storageKey, JSON.stringify({ draft, step, furthestStep }));
+                localStorage.setItem(storageKey, JSON.stringify({
+                  draft,
+                  step,
+                  furthestStep,
+                  invitationVersion: initialEvent?.invitationVersion ?? 0,
+                }));
                 setSaveState("saved");
                 toast.success("Rascunho salvo neste navegador.");
               } catch {
@@ -563,7 +745,7 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
         </div>
       </header>
 
-      <ol aria-label="Etapas da criação" className="studio-stepper">
+      <ol aria-label="Etapas do convite" className="studio-stepper">
         {steps.map((label, index) => {
           const current = index === step;
           const completed = index < furthestStep && !current;
@@ -633,6 +815,39 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
                     <Input id={inputId("eventName")} maxLength={120} required value={draft.eventName} onChange={(event) => update({ eventName: event.target.value })} placeholder={occasion.example.title} />
                   </Field>
                   <div className="grid gap-4 sm:grid-cols-2">
+                    <Field
+                      error={scheduleIssue?.field === "dateOfEvent" ? scheduleIssue.message : undefined}
+                      htmlFor={inputId("dateOfEvent")}
+                      label="Data"
+                      required
+                    >
+                      <DatePicker
+                        id={inputId("dateOfEvent")}
+                        invalid={scheduleIssue?.field === "dateOfEvent"}
+                        label="Escolha a data do evento"
+                        min={today}
+                        onChange={updateEventDate}
+                        required
+                        value={draft.dateOfEvent}
+                      />
+                    </Field>
+                    <Field
+                      error={scheduleIssue?.field === "timeOfEvent" ? scheduleIssue.message : undefined}
+                      htmlFor={inputId("timeOfEvent")}
+                      label="Horário"
+                      required
+                    >
+                      <Input
+                        aria-invalid={scheduleIssue?.field === "timeOfEvent"}
+                        id={inputId("timeOfEvent")}
+                        maxLength={160}
+                        min={draft.dateOfEvent === today ? currentTime : undefined}
+                        onChange={(event) => updateEventTime(event.target.value)}
+                        required
+                        type="time"
+                        value={draft.timeOfEvent}
+                      />
+                    </Field>
                     {detailFields.map(([field, label, type]) => (
                       <Field key={field} htmlFor={inputId(field)} label={label} required>
                         <Input id={inputId(field)} type={type} required maxLength={160} value={draft[field]} onChange={(event) => update({ [field]: event.target.value })} />
@@ -677,7 +892,9 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
                 {savedTemplates.length > 0 && (
                   <div className="studio-saved-models">
                     <h2 className="text-sm font-semibold">Meus modelos salvos</h2>
-                    <p className="text-xs text-app-ink-muted">Reutiliza somente visual, textos e perguntas. O novo evento continua gratuito.</p>
+                    <p className="text-xs text-app-ink-muted">
+                      Reutiliza somente visual, textos e perguntas. Os dados deste evento permanecem intactos.
+                    </p>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {savedTemplates.map((item) => (
                         <button
@@ -859,9 +1076,38 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
                         )}
                       </div>
                     )}
-                    <Field htmlFor={inputId("deadline")} label="Prazo de confirmação" hint="Horário local do evento.">
-                      <Input id={inputId("deadline")} onChange={(event) => update({ rsvpDeadline: event.target.value })} type="datetime-local" value={draft.rsvpDeadline} />
-                    </Field>
+                    <div className="grid gap-4 sm:grid-cols-[minmax(0,1.35fr)_minmax(8rem,0.65fr)]">
+                      <Field
+                        error={scheduleIssue?.field === "rsvpDeadline" ? scheduleIssue.message : undefined}
+                        htmlFor={inputId("deadline-date")}
+                        label="Prazo de confirmação"
+                      >
+                        <DatePicker
+                          allowClear
+                          disabled={!draft.dateOfEvent}
+                          id={inputId("deadline-date")}
+                          invalid={scheduleIssue?.field === "rsvpDeadline"}
+                          label="Escolha a data-limite de confirmação"
+                          max={draft.dateOfEvent || undefined}
+                          min={today}
+                          onChange={updateDeadlineDate}
+                          placeholder="Sem prazo definido"
+                          value={draft.rsvpDeadline.slice(0, 10)}
+                        />
+                      </Field>
+                      <Field htmlFor={inputId("deadline-time")} label="Horário-limite">
+                        <Input
+                          aria-invalid={scheduleIssue?.field === "rsvpDeadline"}
+                          disabled={!draft.rsvpDeadline}
+                          id={inputId("deadline-time")}
+                          min={draft.rsvpDeadline.slice(0, 10) === today ? currentTime : undefined}
+                          max={draft.rsvpDeadline.slice(0, 10) === draft.dateOfEvent ? draft.timeOfEvent || undefined : undefined}
+                          onChange={(event) => updateDeadlineTime(event.target.value)}
+                          type="time"
+                          value={draft.rsvpDeadline.slice(11, 16)}
+                        />
+                      </Field>
+                    </div>
                     <div className="studio-checks">
                       <label><input checked={draft.allowRsvpChanges} onChange={(event) => update({ allowRsvpChanges: event.target.checked })} type="checkbox" />Permitir alterar a resposta</label>
                       <label><input checked={draft.allowOpenList} onChange={(event) => update({ allowOpenList: event.target.checked })} type="checkbox" />Receber pedidos na lista aberta</label>
@@ -880,13 +1126,33 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
                                   <Input id={inputId(`gift-name-${index}`)} maxLength={100} onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item) })} value={gift.name} />
                                 </Field>
                                 <Field htmlFor={inputId(`gift-quantity-${index}`)} label="Quantidade">
-                                  <Input id={inputId(`gift-quantity-${index}`)} min={1} max={100} onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, quantity: Number(event.target.value) } : item) })} type="number" value={gift.quantity} />
+                                  <Input
+                                    id={inputId(`gift-quantity-${index}`)}
+                                    max={100}
+                                    min={Math.max(1, (gift.reserved ?? 0) + (gift.received ?? 0))}
+                                    onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, quantity: Number(event.target.value) } : item) })}
+                                    type="number"
+                                    value={gift.quantity}
+                                  />
                                 </Field>
                               </div>
                               <Field htmlFor={inputId(`gift-description-${index}`)} label="Descrição">
                                 <Input id={inputId(`gift-description-${index}`)} maxLength={300} onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, description: event.target.value } : item) })} value={gift.description} />
                               </Field>
-                              <Button onClick={() => update({ gifts: draft.gifts.filter((_, itemIndex) => itemIndex !== index) })} size="sm" type="button" variant="ghost">Remover</Button>
+                              {Boolean(gift.id && ((gift.reserved ?? 0) + (gift.received ?? 0) > 0)) && (
+                                <small className="text-app-ink-muted">
+                                  {gift.reserved ?? 0} reservado(s) · {gift.received ?? 0} recebido(s). A remoção fica bloqueada.
+                                </small>
+                              )}
+                              <Button
+                                disabled={Boolean(gift.id && ((gift.reserved ?? 0) + (gift.received ?? 0) > 0))}
+                                onClick={() => update({ gifts: draft.gifts.filter((_, itemIndex) => itemIndex !== index) })}
+                                size="sm"
+                                type="button"
+                                variant="ghost"
+                              >
+                                Remover
+                              </Button>
                             </div>
                           ))}
                         </div>
@@ -933,8 +1199,12 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
               <>
                 <div className="studio-heading">
                   <p>Etapa 5 de 5 · Finalização</p>
-                  <h1>Revise e crie seu convite</h1>
-                  <span>Confira as informações antes de salvar o rascunho do evento.</span>
+                  <h1>{editing ? "Revise as alterações" : "Revise e crie seu convite"}</h1>
+                  <span>
+                    {editing
+                      ? "Confira as informações antes de atualizar o evento."
+                      : "Confira as informações antes de salvar o rascunho do evento."}
+                  </span>
                 </div>
                 {missing.length ? (
                   <div className="studio-review-alert" role="alert">
@@ -972,7 +1242,9 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
                   ))}
                 </div>
                 <p className="studio-review-note">
-                  Criar e salvar é gratuito. A publicação continua sendo uma ação separada no painel do evento, conforme o direito do organizador confirmado pelo servidor.
+                  {editing
+                    ? "As alterações serão validadas pelo servidor e o histórico de versões do convite será preservado."
+                    : "Criar e salvar é gratuito. A publicação continua sendo uma ação separada, conforme o direito do organizador confirmado pelo servidor."}
                 </p>
               </>
             )}
@@ -1012,24 +1284,38 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
       <Dialog open={finalizeOpen} onOpenChange={(open) => !saving && setFinalizeOpen(open)}>
         <DialogContent className="studio-finalize-dialog">
           <DialogHeader>
-            <DialogTitle>Como deseja finalizar o convite?</DialogTitle>
+            <DialogTitle>
+              {editing ? "Como deseja salvar as alterações?" : "Como deseja finalizar o convite?"}
+            </DialogTitle>
             <DialogDescription>
-              Salvar como rascunho é gratuito. Publicar depende do benefício mensal ou dos créditos disponíveis.
+              {initialEvent?.published
+                ? "O evento já está publicado. Você pode manter as alterações privadas ou atualizar o convite publicado."
+                : "Salvar como rascunho é gratuito. Publicar depende do benefício mensal ou dos créditos disponíveis."}
             </DialogDescription>
           </DialogHeader>
           <div className="studio-finalize-options">
             <button disabled={saving} onClick={() => void createEventDraft(false)} type="button">
-              <span>Salvar como rascunho</span>
-              <small>Guarda o evento para continuar depois, sem consumir créditos.</small>
+              <span>{editing ? "Salvar alterações" : "Salvar como rascunho"}</span>
+              <small>
+                {initialEvent?.published
+                  ? "Atualiza os dados do evento e mantém a versão visual publicada."
+                  : "Guarda o evento para continuar depois, sem consumir créditos."}
+              </small>
             </button>
             <button disabled={saving} onClick={() => void createEventDraft(true)} type="button">
-              <span>Publicar convite</span>
-              <small>Clientes mensais usam o plano; demais usuários usam o saldo de créditos.</small>
+              <span>{initialEvent?.published ? "Atualizar convite publicado" : "Publicar convite"}</span>
+              <small>
+                {initialEvent?.published
+                  ? "Aplica também o design revisado ao convite que já está no ar."
+                  : "Clientes mensais usam o plano; demais usuários usam o saldo de créditos."}
+              </small>
             </button>
           </div>
           {error && <p className="text-sm text-app-danger-ink" role="alert">{error}</p>}
           <small className="text-app-ink-muted">
-            A publicação só será concluída depois de a validação do servidor confirmar o direito correspondente.
+            {initialEvent?.published
+              ? "O histórico de versões do convite será preservado."
+              : "A publicação só será concluída depois de a validação do servidor confirmar o direito correspondente."}
           </small>
         </DialogContent>
       </Dialog>

@@ -5,7 +5,7 @@ import { EventSchema, validOrganizerImage } from "@/lib/event-schema";
 import { invitationDesignSchema } from "@/lib/invitation-design";
 import { featureEnabled } from "@/lib/feature-flags";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
-import { createOrganizerEvent, listOrganizerEvents, MissingCompanionNoticeError } from "@/lib/organizer-events";
+import { createOrganizerEvent, InvalidEventScheduleError, listOrganizerEvents, MissingCompanionNoticeError } from "@/lib/organizer-events";
 import { z } from "zod";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { recordAudit } from "@/lib/audit";
@@ -70,8 +70,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ event }, { status: 201 });
   } catch (error) {
     if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
-    if (error instanceof MissingCompanionNoticeError) {
-      return NextResponse.json({ message: error.message }, { status: 400 });
+    if (error instanceof MissingCompanionNoticeError || error instanceof InvalidEventScheduleError) {
+      return NextResponse.json({
+        message: error.message,
+        issues: error instanceof InvalidEventScheduleError
+          ? [{ path: [error.field], message: error.message }]
+          : undefined,
+      }, { status: 400 });
     }
     console.error("Não foi possível criar o evento do organizador", error);
     return NextResponse.json({ message: "Não foi possível criar o evento." }, { status: 500 });
