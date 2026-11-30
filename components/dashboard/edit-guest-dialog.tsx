@@ -14,6 +14,7 @@ type Props = {
   maxCompanionsPerGuest?: number | null;
   onCancel: () => void;
   onSaved: () => void;
+  organizer?: boolean;
 };
 
 const inputClass =
@@ -33,6 +34,7 @@ export function EditGuestForm({
   maxCompanionsPerGuest,
   onCancel,
   onSaved,
+  organizer = false,
 }: Props) {
   const [name, setName] = useState(guest.name);
   const [phone, setPhone] = useState(guest.phone);
@@ -55,11 +57,15 @@ export function EditGuestForm({
 
     try {
       const response = await fetch(
-        `/api/dashboard/events/${eventId}/guests/${guest._id}`,
+        organizer
+          ? `/api/organizador/eventos/${eventId}/convidados?convidado=${encodeURIComponent(guest._id)}`
+          : `/api/dashboard/events/${eventId}/guests/${guest._id}`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(organizer
+            ? { name, phone: phone || null, status }
+            : payload),
         },
       );
       const data = (await response.json()) as { message?: string };

@@ -322,6 +322,7 @@ test("event operations enforce the organizer scope and archive once", async () =
   };
   const service = loadSource("lib/organizer-events.ts", {
     "@/models/EventDB": EventDB,
+    "@/models/RSVPDB": { aggregate: async () => [] },
     "@/lib/billing": { requireEventCapacity: async () => {}, publicationGrant: async () => undefined },
     "@/lib/event-slug": loadSource("lib/event-slug.ts", {}),
     "@/lib/audit": { recordAudit: async (entry, session) => { assert.equal(session, transaction); entries.push(entry); } },

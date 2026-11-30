@@ -6,12 +6,13 @@ import { withDbTransaction } from "@/lib/db-transaction";
 import type { EventSchema } from "@/lib/event-schema";
 import type { InvitationDesign } from "@/lib/invitation-design";
 import EventDB from "@/models/EventDB";
+import RSVPDB from "@/models/RSVPDB";
 import type { z } from "zod";
 
 type OrganizerScope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
 
 export const ORGANIZER_EVENT_FIELDS =
-  "slug image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt";
+  "organizationId billingGrant guests slug image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt";
 
 export class MissingCompanionNoticeError extends Error {}
 
@@ -37,8 +38,38 @@ export async function listOrganizerEvents(
   }).select(ORGANIZER_EVENT_FIELDS).sort({ _id: -1 }).limit(pageSize + 1).lean();
 
   const page = events.slice(0, pageSize);
+  const eventIds = page.map((event) => event._id);
+  const attendance = eventIds.length ? await RSVPDB.aggregate<{
+    _id: unknown;
+    total: number;
+    pending: number;
+    confirmedPeople: number;
+  }>([
+    { $match: { eventId: { $in: eventIds } } },
+    { $group: {
+      _id: "$eventId",
+      total: { $sum: 1 },
+      pending: { $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] } },
+      confirmedPeople: { $sum: { $cond: [{ $eq: ["$status", "confirmed"] }, { $add: [1, "$companionCount"] }, 0] } },
+    } },
+  ]) : [];
+  const stats = new Map(attendance.map((row) => [String(row._id), row]));
   return {
-    events: page,
+    events: page.map((event) => {
+      const row = stats.get(String(event._id));
+      const legacy = event.guests?.length ?? 0;
+      return {
+        ...event,
+        stats: {
+          total: (row?.total ?? 0) + legacy,
+          pending: row?.pending ?? 0,
+          confirmedPeople: (row?.confirmedPeople ?? 0) + legacy,
+          confirmed: row?.confirmedPeople ?? 0,
+          maybe: 0,
+          declined: 0,
+        },
+      };
+    }),
     nextCursor: events.length > pageSize ? String(page[page.length - 1]._id) : null,
   };
 }

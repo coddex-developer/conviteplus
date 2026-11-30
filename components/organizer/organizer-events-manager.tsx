@@ -32,6 +32,11 @@ type EventItem = {
   image: string;
   published?: boolean;
   archivedAt?: Date | null;
+  stats?: {
+    total: number;
+    confirmedPeople: number;
+    pending: number;
+  };
 };
 
 export function OrganizerEventsManager({

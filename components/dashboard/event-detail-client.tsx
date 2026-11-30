@@ -38,10 +38,11 @@ import {
 import { EventDetails } from "@/lib/event-management-types";
 import { formatDateTime } from "@/lib/date-format";
 
-type Props = { eventId: string };
+type Props = { eventId: string; organizer?: boolean; publicationActive?: boolean };
 
-export function EventDetailClient({ eventId }: Props) {
+export function EventDetailClient({ eventId, organizer = false, publicationActive = true }: Props) {
   const router = useRouter();
+  const basePath = organizer ? `/organizador/eventos/${eventId}` : `/admin/eventos/${eventId}`;
   const [details, setDetails] = useState<EventDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
@@ -56,11 +57,12 @@ export function EventDetailClient({ eventId }: Props) {
 
   const loadDetails = useCallback(async () => {
     const requestId = ++detailsRequestId.current;
-    const response = await fetch(`/api/dashboard/events/${eventId}`, {
+    const endpoint = organizer ? `/api/organizador/eventos/${eventId}` : `/api/dashboard/events/${eventId}`;
+    const response = await fetch(endpoint, {
       cache: "no-store",
     });
     if (response.status === 401) {
-      router.replace("/admin/entrar");
+      router.replace(organizer ? "/entrar" : "/admin/entrar");
       return;
     }
     const data = (await response.json()) as
@@ -74,7 +76,7 @@ export function EventDetailClient({ eventId }: Props) {
       );
     }
     if (requestId === detailsRequestId.current) setDetails(data);
-  }, [eventId, router]);
+  }, [eventId, organizer, router]);
 
   function refreshDetails(settings?: {
     allowRsvpChanges: boolean;
@@ -153,17 +155,22 @@ export function EventDetailClient({ eventId }: Props) {
 
   async function shareInvitation() {
     try {
-      const response = await fetch(`/api/dashboard/events/${eventId}/invite`, {
+      const response = await fetch(organizer
+        ? `/api/organizador/eventos/${eventId}/convite`
+        : `/api/dashboard/events/${eventId}/invite`, {
         cache: "no-store",
       });
       const data = (await response.json()) as {
         token?: string;
+        path?: string;
         message?: string;
       };
-      if (!response.ok || !data.token) {
+      if (!response.ok || (!data.token && !data.path)) {
         throw new Error(data.message ?? "Não foi possível gerar o link.");
       }
-      const url = `${window.location.origin}/convite/${eventId}?token=${encodeURIComponent(data.token)}`;
+      const url = data.path
+        ? new URL(data.path, window.location.origin).href
+        : `${window.location.origin}/convite/${eventId}?token=${encodeURIComponent(data.token!)}`;
       await navigator.clipboard.writeText(url);
       toast.success("Link do convite copiado", {
         description: "Agora é só enviar para seus convidados.",
@@ -218,7 +225,7 @@ export function EventDetailClient({ eventId }: Props) {
           <p className="mt-2 text-sm text-muted-foreground">
             Não foi possível encontrar este evento.
           </p>
-          <Link className="mt-5 inline-flex text-sm font-semibold text-primary" href="/admin">
+          <Link className="mt-5 inline-flex text-sm font-semibold text-primary" href={organizer ? "/organizador/eventos" : "/admin"}>
             Voltar ao dashboard
           </Link>
         </section>
@@ -237,7 +244,7 @@ export function EventDetailClient({ eventId }: Props) {
         >
           <Link
             className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-muted-foreground transition hover:bg-card hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            href="/admin"
+            href={organizer ? "/organizador/eventos" : "/admin"}
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
             <span>Todos os eventos</span>
@@ -311,7 +318,7 @@ export function EventDetailClient({ eventId }: Props) {
         </section>
 
         <section aria-label="Ações do evento" className="mt-4">
-          <div className="grid grid-cols-3 gap-2">
+          <div className={`grid gap-2 ${organizer && !publicationActive ? "grid-cols-1" : "grid-cols-3"}`}>
             <Button
               aria-haspopup="dialog"
               className="min-h-12 gap-2 rounded-xl bg-card px-3 text-foreground hover:bg-muted"
@@ -321,12 +328,12 @@ export function EventDetailClient({ eventId }: Props) {
               <Settings2 aria-hidden="true" className="size-4 text-primary" />
               <span>Ajustes</span>
             </Button>
-            <Button
+            {publicationActive && event.published !== false && <Button
               aria-label="Imprimir lista de convidados"
               className="min-h-12 gap-2 rounded-xl bg-card px-3 text-foreground hover:bg-muted"
               onClick={() =>
                 window.open(
-                  `/admin/eventos/${eventId}/imprimir`,
+                  `${basePath}/imprimir`,
                   "_blank",
                   "noopener,noreferrer",
                 )
@@ -335,8 +342,8 @@ export function EventDetailClient({ eventId }: Props) {
             >
               <Printer aria-hidden="true" className="size-4 text-primary" />
               <span>Imprimir</span>
-            </Button>
-            <Button
+            </Button>}
+            {publicationActive && <Button
               aria-label="Copiar URL do convite"
               className="min-h-12 gap-2 rounded-xl bg-card px-3 text-foreground hover:bg-muted"
               onClick={shareInvitation}
@@ -344,7 +351,7 @@ export function EventDetailClient({ eventId }: Props) {
             >
               <Copy aria-hidden="true" className="size-4 text-primary" />
               <span>Compartilhar</span>
-            </Button>
+            </Button>}
           </div>
         </section>
 
@@ -436,6 +443,7 @@ export function EventDetailClient({ eventId }: Props) {
             guests={guests}
             key={guestListKey}
             onUpdated={refreshDetails}
+            organizer={organizer}
           />
         </section>
       </div>
@@ -458,7 +466,9 @@ export function EventDetailClient({ eventId }: Props) {
               Ajustes
             </DialogTitle>
             <DialogDescription>
-              Edite os dados e controle as opções deste evento.
+              {organizer && !publicationActive
+                ? "A edição das informações está disponível. Contrate um plano ou use um crédito para liberar impressão e compartilhamento."
+                : "Edite os dados e controle as opções deste evento."}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
@@ -466,7 +476,8 @@ export function EventDetailClient({ eventId }: Props) {
               className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               onClick={() => {
                 setAdjustmentsOpen(false);
-                setEditOpen(true);
+                if (organizer) router.push(`${basePath}/editar`);
+                else setEditOpen(true);
               }}
               type="button"
             >
@@ -480,7 +491,7 @@ export function EventDetailClient({ eventId }: Props) {
                 </span>
               </span>
             </button>
-            <button
+            {!organizer && <button
               className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               onClick={() => {
                 setAdjustmentsOpen(false);
@@ -497,8 +508,24 @@ export function EventDetailClient({ eventId }: Props) {
                   Controlar confirmações e lista aberta
                 </span>
               </span>
-            </button>
-            <button
+            </button>}
+            {organizer && publicationActive && <button
+              className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60"
+              onClick={() => router.push(`${basePath}/personalizar`)}
+              type="button"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Pencil className="size-[18px]" /></span>
+              <span><span className="block text-sm font-semibold">Personalizar convite</span><span className="mt-0.5 block text-xs text-muted-foreground">Editar o visual publicado</span></span>
+            </button>}
+            {organizer && publicationActive && <button
+              className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60"
+              onClick={() => router.push(`${basePath}/confirmacoes`)}
+              type="button"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><UserRoundCheck className="size-[18px]" /></span>
+              <span><span className="block text-sm font-semibold">Confirmações</span><span className="mt-0.5 block text-xs text-muted-foreground">Analisar pedidos de participação</span></span>
+            </button>}
+            {!organizer && <button
               className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               onClick={() => {
                 setAdjustmentsOpen(false);
@@ -517,8 +544,8 @@ export function EventDetailClient({ eventId }: Props) {
                   Ativar envios e personalizar mensagens
                 </span>
               </span>
-            </button>
-            <button
+            </button>}
+            {!organizer && <button
               className="flex min-h-14 items-center gap-3 rounded-xl border border-destructive/20 px-4 text-left text-destructive transition hover:bg-destructive/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive"
               onClick={() => {
                 setAdjustmentsOpen(false);
@@ -535,12 +562,12 @@ export function EventDetailClient({ eventId }: Props) {
                   Remover evento e os dados associados
                 </span>
               </span>
-            </button>
+            </button>}
           </div>
         </DialogContent>
       </Dialog>
 
-      {editOpen && (
+      {!organizer && editOpen && (
         <EventFormDialog
           key={`${event._id}:${event.locationUrl ?? ""}:${event.companionPolicy ?? "anyone"}:${event.companionNotice ?? ""}`}
           event={event}
@@ -549,7 +576,7 @@ export function EventDetailClient({ eventId }: Props) {
           open={editOpen}
         />
       )}
-      {settingsOpen && (
+      {!organizer && settingsOpen && (
         <EventSettingsDialog
           event={event}
           key={`${event._id}-${event.allowRsvpChanges}-${event.allowOpenList}-${event.published !== false}`}
@@ -558,7 +585,7 @@ export function EventDetailClient({ eventId }: Props) {
           open={settingsOpen}
         />
       )}
-      {emailNotificationsOpen && (
+      {!organizer && emailNotificationsOpen && (
         <EventEmailNotificationsDialog
           eventId={eventId}
           onOpenChange={setEmailNotificationsOpen}
@@ -575,9 +602,10 @@ export function EventDetailClient({ eventId }: Props) {
           }}
           onOpenChange={setGuestOpen}
           open={guestOpen}
+          organizer={organizer}
         />
       )}
-      <AlertDialog onOpenChange={setDeleteOpen} open={deleteOpen}>
+      {!organizer && <AlertDialog onOpenChange={setDeleteOpen} open={deleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir este evento?</AlertDialogTitle>
@@ -600,7 +628,7 @@ export function EventDetailClient({ eventId }: Props) {
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
-      </AlertDialog>
+      </AlertDialog>}
     </main>
   );
 }

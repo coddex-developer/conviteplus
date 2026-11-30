@@ -50,6 +50,7 @@ type Props = {
   allowCompanions: boolean;
   maxCompanionsPerGuest?: number | null;
   onUpdated: () => void;
+  organizer?: boolean;
 };
 
 type ModalMode = "actions" | "edit" | "contact" | "delete";
@@ -137,6 +138,7 @@ export function GuestList({
   allowCompanions,
   maxCompanionsPerGuest,
   onUpdated,
+  organizer = false,
 }: Props) {
   const router = useRouter();
   const [guests, setGuests] = useState(initialGuests);
@@ -160,7 +162,7 @@ export function GuestList({
       });
       if (query.trim()) searchParams.set("search", query.trim());
 
-      fetch(`/api/dashboard/events/${eventId}?${searchParams}`, {
+      fetch(`${organizer ? `/api/organizador/eventos/${eventId}` : `/api/dashboard/events/${eventId}`}?${searchParams}`, {
         cache: "no-store",
         signal: controller.signal,
       })
@@ -169,7 +171,7 @@ export function GuestList({
             | EventDetails
             | { message?: string };
           if (response.status === 401) {
-            router.replace("/admin/entrar");
+            router.replace(organizer ? "/entrar" : "/admin/entrar");
             return null;
           }
           if (!response.ok || !("event" in data)) {
@@ -206,7 +208,7 @@ export function GuestList({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [eventId, filter, page, query, refreshVersion, router]);
+  }, [eventId, filter, organizer, page, query, refreshVersion, router]);
 
   function selectFilter(value: GuestStatus | "all") {
     setFilter(value);
@@ -237,7 +239,9 @@ export function GuestList({
     if (!selectedGuest) return;
     try {
       const response = await fetch(
-        `/api/dashboard/events/${eventId}/guests/${selectedGuest._id}`,
+        organizer
+          ? `/api/organizador/eventos/${eventId}/convidados?convidado=${encodeURIComponent(selectedGuest._id)}`
+          : `/api/dashboard/events/${eventId}/guests/${selectedGuest._id}`,
         { method: "DELETE" },
       );
       const data = (await response.json()) as { message?: string };
@@ -515,6 +519,7 @@ export function GuestList({
               key={selectedGuest._id}
               onCancel={() => setModalMode("actions")}
               onSaved={handleGuestUpdated}
+              organizer={organizer}
             />
           )}
 

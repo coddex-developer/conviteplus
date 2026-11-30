@@ -18,6 +18,7 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAdded: () => void;
+  organizer?: boolean;
 };
 
 export function AddGuestDialog({
@@ -25,6 +26,7 @@ export function AddGuestDialog({
   open,
   onOpenChange,
   onAdded,
+  organizer = false,
 }: Props) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -35,11 +37,13 @@ export function AddGuestDialog({
     setSaving(true);
     try {
       const response = await fetch(
-        `/api/dashboard/events/${eventId}/guests`,
+        organizer
+          ? `/api/organizador/eventos/${eventId}/convidados`
+          : `/api/dashboard/events/${eventId}/guests`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, phone }),
+          body: JSON.stringify(organizer ? { name, phone, status: "pending" } : { name, phone }),
         },
       );
       const data = (await response.json()) as { message?: string };

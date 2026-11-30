@@ -14,6 +14,7 @@ type EventListItem = {
   addressOfEvent?: string;
   published?: boolean;
   archivedAt?: Date | null;
+  stats?: { total: number; confirmedPeople: number; pending: number };
 };
 
 export function OrganizerEventList({
@@ -48,6 +49,11 @@ export function OrganizerEventList({
             </div>
             <div className="space-y-3 p-4">
               <p className="truncate text-sm text-app-ink-muted">{event.addressOfEvent ? `${event.addressOfEvent}, ` : ""}{event.city}, {event.state}</p>
+              <div className="grid grid-cols-3 gap-2 border-t border-app-line pt-3">
+                <div><p className="font-heading text-xl font-semibold">{event.stats?.total ?? 0}</p><p className="text-[11px] text-app-ink-muted">na lista</p></div>
+                <div><p className="font-heading text-xl font-semibold text-app-success-ink">{event.stats?.confirmedPeople ?? 0}</p><p className="text-[11px] text-app-ink-muted">confirmados</p></div>
+                <div><p className="font-heading text-xl font-semibold text-app-warning-ink">{event.stats?.pending ?? 0}</p><p className="text-[11px] text-app-ink-muted">pendentes</p></div>
+              </div>
               <div className="flex items-center justify-between border-t border-app-line pt-3">
                 <span className="text-xs font-semibold text-app-brand-ink">{selectionMode ? "Selecionar evento" : "Abrir evento"}</span>
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${event.archivedAt ? "bg-app-surface-muted text-app-ink-muted" : event.published !== false ? "bg-app-success-soft text-app-success-ink" : "bg-app-warning-soft text-app-warning-ink"}`}>

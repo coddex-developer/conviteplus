@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/organizer/print-button";
 import { organizerGuestPage } from "@/lib/organizer-attendance";
 import { requireOrganizerPage } from "@/lib/organizer-page";
+import { getBillingEntitlements, isEventPublicationActive } from "@/lib/billing";
+import { getOrganizerEvent } from "@/lib/organizer-events";
 import { PageHeader } from "@/components/ui/page-header";
 
 const labels = { pending: "Pendente", confirmed: "Vou", maybe: "Talvez", declined: "Não vou" };
@@ -12,6 +14,12 @@ export default async function Page({ params, searchParams }: {
 }) {
   const [scope, { id }, query] = await Promise.all([requireOrganizerPage(), params, searchParams]);
   if (!/^[a-f0-9]{24}$/i.test(id)) notFound();
+  const event = await getOrganizerEvent(scope, id);
+  if (!event) notFound();
+  const entitlements = await getBillingEntitlements(scope.organizationId, event._id);
+  const paid = ["active", "cancellation_scheduled"].includes(entitlements.subscriptionStatus)
+    || Boolean(event.billingGrant && await isEventPublicationActive(event));
+  if (!paid) notFound();
   const before = typeof query.antes === "string" && /^[a-f0-9]{24}$/i.test(query.antes) ? query.antes : undefined;
   const data = await organizerGuestPage(scope, id, before);
   if (!data) notFound();

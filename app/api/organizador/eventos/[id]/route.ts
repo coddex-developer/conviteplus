@@ -4,6 +4,8 @@ import { parseEventUpdate, validOrganizerImage } from "@/lib/event-schema";
 import { BillingError } from "@/lib/billing";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import { archiveOrganizerEvent, getOrganizerEvent, MissingCompanionNoticeError, updateOrganizerEvent } from "@/lib/organizer-events";
+import GuestAccountDB from "@/models/GuestAccountDB";
+import RSVPDB from "@/models/RSVPDB";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -19,9 +21,109 @@ export async function GET(request: NextRequest, { params }: Context) {
     if (!mongoose.isObjectIdOrHexString(id)) return notFound();
 
     const event = await getOrganizerEvent(scope, id);
-    return event
-      ? NextResponse.json({ event }, { headers: { "Cache-Control": "private, no-store" } })
-      : notFound();
+    if (!event) return notFound();
+
+    const page = Math.max(1, Number(request.nextUrl.searchParams.get("page")) || 1);
+    const pageSize = 10;
+    const status = request.nextUrl.searchParams.get("status") || "all";
+    const search = request.nextUrl.searchParams.get("search")?.trim().slice(0, 100) ?? "";
+    if (!["all", "pending", "confirmed", "maybe", "declined"].includes(status)) {
+      return NextResponse.json({ message: "Filtro de status inválido." }, { status: 400 });
+    }
+    const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const filter: Record<string, unknown> = {
+      eventId: event._id,
+      ...(status !== "all" ? { status } : {}),
+      ...(search ? {
+        $or: [
+          { name: { $regex: escapeRegex(search), $options: "i" } },
+          ...(search.replace(/\D/g, "") ? [{ phone: { $regex: escapeRegex(search.replace(/\D/g, "")), $options: "i" } }] : []),
+        ],
+      } : {}),
+    };
+    const [counts, totalMatching] = await Promise.all([
+      RSVPDB.aggregate<{ _id: null; pending: number; confirmed: number; maybe: number; declined: number; confirmedPeople: number; confirmedCompanions: number }>([
+        { $match: { eventId: event._id } },
+        { $group: {
+          _id: null,
+          pending: { $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] } },
+          confirmed: { $sum: { $cond: [{ $eq: ["$status", "confirmed"] }, 1, 0] } },
+          maybe: { $sum: { $cond: [{ $eq: ["$status", "maybe"] }, 1, 0] } },
+          declined: { $sum: { $cond: [{ $eq: ["$status", "declined"] }, 1, 0] } },
+          confirmedPeople: { $sum: { $cond: [{ $eq: ["$status", "confirmed"] }, { $add: [1, "$companionCount"] }, 0] } },
+          confirmedCompanions: { $sum: { $cond: [{ $eq: ["$status", "confirmed"] }, "$companionCount", 0] } },
+        } },
+      ]),
+      RSVPDB.countDocuments(filter),
+    ]);
+    const legacyGuests: string[] = event.guests ?? [];
+    const legacyMatches = legacyGuests
+      .map((name, index) => ({ name, index }))
+      .filter(({ name }) => (status === "all" || status === "confirmed") && (!search || name.toLowerCase().includes(search.toLowerCase())));
+    const total = totalMatching + legacyMatches.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const currentPage = Math.min(page, totalPages);
+    const offset = (currentPage - 1) * pageSize;
+    const legacyPage = legacyMatches.slice(offset, offset + pageSize);
+    const rsvpSkip = Math.max(0, offset - legacyMatches.length);
+    const rsvpLimit = pageSize - legacyPage.length;
+    const rows = rsvpLimit > 0
+      ? await RSVPDB.find(filter).sort({ status: 1, name: 1, _id: 1 }).skip(rsvpSkip).limit(rsvpLimit).lean()
+      : [];
+    const accountIds = rows.flatMap((row) => row.accountId ? [row.accountId] : []);
+    const accounts = accountIds.length
+      ? await GuestAccountDB.find({ _id: { $in: accountIds } }).select("name email googlePicture").lean()
+      : [];
+    const accountMap = new Map(accounts.map((account) => [String(account._id), account]));
+    const rsvpStats = counts[0];
+    const guestRows = rows.map((guest) => {
+      const account = guest.accountId ? accountMap.get(String(guest.accountId)) : undefined;
+      return {
+        _id: String(guest._id),
+        name: account?.name || guest.name,
+        phone: guest.phone ?? "",
+        email: account?.email ?? null,
+        googlePicture: account?.googlePicture ?? null,
+        googleName: account?.name ?? null,
+        status: guest.status,
+        companionCount: guest.companionCount,
+        createdAt: guest.createdAt,
+        updatedAt: guest.updatedAt,
+      };
+    });
+    const totalRsvps = await RSVPDB.countDocuments({ eventId: event._id });
+    return NextResponse.json({
+      event: {
+        ...event,
+        guests: undefined,
+        allowRsvpChanges: event.allowRsvpChanges !== false,
+        allowOpenList: event.allowOpenList !== false,
+        published: event.published !== false,
+        maxCompanionsPerGuest: event.maxCompanionsPerGuest ?? null,
+      },
+      stats: {
+        pending: rsvpStats?.pending ?? 0,
+        confirmed: (rsvpStats?.confirmed ?? 0) + legacyGuests.length,
+        maybe: rsvpStats?.maybe ?? 0,
+        declined: rsvpStats?.declined ?? 0,
+        confirmedPeople: (rsvpStats?.confirmedPeople ?? 0) + legacyGuests.length,
+        confirmedCompanions: rsvpStats?.confirmedCompanions ?? 0,
+        total: totalRsvps + legacyGuests.length,
+        legacyConfirmed: legacyGuests.length,
+      },
+      guests: [
+        ...legacyPage.map(({ name, index }) => ({
+          _id: `legacy-${index}`, name, phone: "", status: "confirmed", companionCount: 0, legacy: true,
+        })),
+        ...guestRows,
+      ],
+      pagination: {
+        page: currentPage,
+        pageSize,
+        total,
+        totalPages,
+      },
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof BillingError) {
       return NextResponse.json({
