@@ -1,4 +1,5 @@
 import { validOAuthTestProof } from "@/lib/oauth-test";
+import { consumeGoogleOAuthFlow } from "@/lib/google-oauth-flow";
 import OAuthRevisionDB from "@/models/OAuthRevisionDB";
 import { getGuestSessionIdentity } from "@/lib/guest-auth";
 import { safeGuestReturnTo, safeOrganizerReturnTo } from "@/lib/guest-login";
@@ -103,11 +104,15 @@ function fail(request: NextRequest, code: string, mode: string) {
 }
 
 export async function GET(request: NextRequest) {
-  const savedMode = request.cookies.get(MODE_COOKIE)?.value;
-  const mode = savedMode === "test" || savedMode === "link" || savedMode === "organizer" ? savedMode : "login";
-  const stateCookie = request.cookies.get(STATE_COOKIE)?.value;
-  const verifier = request.cookies.get(VERIFIER_COOKIE)?.value;
   const state = request.nextUrl.searchParams.get("state");
+  const stateFlow = state ? await consumeGoogleOAuthFlow(state).catch((error) => {
+    console.error("Não foi possível recuperar o fluxo OAuth.", error);
+    return null;
+  }) : null;
+  const savedMode = request.cookies.get(MODE_COOKIE)?.value;
+  const mode = stateFlow?.mode ?? (savedMode === "test" || savedMode === "link" || savedMode === "organizer" ? savedMode : "login");
+  const stateCookie = request.cookies.get(STATE_COOKIE)?.value ?? (stateFlow && state ? state : undefined);
+  const verifier = stateFlow?.verifier ?? request.cookies.get(VERIFIER_COOKIE)?.value;
   const code = request.nextUrl.searchParams.get("code");
   if (request.nextUrl.searchParams.has("error")) {
     return fail(request, "cancelled", mode);
@@ -123,8 +128,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const revision = request.cookies.get(REVISION_COOKIE)?.value;
-    if (mode === "test" && (!revision || !state || !validOAuthTestProof(revision, state, request.cookies.get(TEST_PROOF_COOKIE)?.value))) {
+    const revision = stateFlow?.revision || request.cookies.get(REVISION_COOKIE)?.value;
+    if (mode === "test" && (!revision || !state || (!stateFlow && !validOAuthTestProof(revision, state, request.cookies.get(TEST_PROOF_COOKIE)?.value)))) {
       return fail(request, "state", mode);
     }
     const settings = await getGoogleOAuthSettings(false, revision, mode === "test");
@@ -200,7 +205,7 @@ export async function GET(request: NextRequest) {
         sub: identity.sub, email: email.data, ...profile, hd: identity.hd,
       });
       if (!scope) return fail(request, "organizer_account", mode);
-      const response = redirectTo(request, safeOrganizerReturnTo(request.cookies.get(NEXT_COOKIE)?.value), true);
+      const response = redirectTo(request, safeOrganizerReturnTo(stateFlow?.nextPath ?? request.cookies.get(NEXT_COOKIE)?.value), true);
       await issueSession(response, "organizer", scope.userId, scope.organizationId);
       return response;
     }
@@ -215,7 +220,8 @@ export async function GET(request: NextRequest) {
 
     if (mode === "link") {
       const sessionIdentity = await getGuestSessionIdentity(request);
-      if (!sessionIdentity || sessionIdentity.sessionId !== request.cookies.get(LINK_SESSION_COOKIE)?.value) {
+      const expectedLinkSession = stateFlow?.linkSessionId || request.cookies.get(LINK_SESSION_COOKIE)?.value;
+      if (!sessionIdentity || sessionIdentity.sessionId !== expectedLinkSession) {
         return fail(request, "session", mode);
       }
       account = await GuestAccountDB.findById(sessionIdentity.accountId).select("+googleSub");
@@ -299,7 +305,7 @@ export async function GET(request: NextRequest) {
     const destination =
       mode === "link"
         ? "/convidado?google=linked"
-        : safeGuestReturnTo(request.cookies.get(NEXT_COOKIE)?.value);
+        : safeGuestReturnTo(stateFlow?.nextPath ?? request.cookies.get(NEXT_COOKIE)?.value);
     const response = redirectTo(request, destination, true);
     if (mode !== "link") await issueSession(response, "guest", String(account._id));
     return response;

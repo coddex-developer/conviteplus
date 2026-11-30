@@ -3,6 +3,7 @@ import { oauthTestProof } from "@/lib/oauth-test";
 import { getGuestSessionIdentity } from "@/lib/guest-auth";
 import { safeGuestReturnTo } from "@/lib/guest-login";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
+import { createGoogleOAuthFlow, type GoogleOAuthFlowMode } from "@/lib/google-oauth-flow";
 import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -82,6 +83,16 @@ export async function GET(request: NextRequest) {
       code_challenge: challenge,
       code_challenge_method: "S256",
     }).toString();
+
+    await createGoogleOAuthFlow({
+      state,
+      mode: mode as GoogleOAuthFlowMode,
+      nextPath,
+      verifier,
+      linkSessionId: linkSession?.sessionId,
+      revision: settings.revision,
+      expiresInSeconds: STATE_MAX_AGE,
+    });
 
     const response = NextResponse.redirect(authorizationUrl);
     setFlowCookie(response, STATE_COOKIE, state);
