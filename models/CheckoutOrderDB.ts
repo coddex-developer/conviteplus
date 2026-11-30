@@ -12,6 +12,9 @@ const schema = new mongoose.Schema({
   intendedAction: { type: String, enum: ["publish", "contract", "renew", "upgrade"], default: "contract" },
   autoPublishRequested: { type: Boolean, default: false },
   checkoutExpiresAt: { type: Date },
+  checkoutReturnTokenHash: { type: String, select: false },
+  checkoutReturnTokenExpiresAt: { type: Date },
+  checkoutReturnTokenUsedAt: { type: Date, default: null },
   paymentState: { type: String, enum: [
     "checkout_created", "awaiting_payment", "processing", "approved", "rejected", "canceled",
     "expired", "refunded", "partially_refunded", "disputed", "in_mediation", "reconciliation_required",
@@ -41,6 +44,10 @@ schema.index({ mode: 1, providerResourceId: 1 });
 schema.index({ organizationId: 1, mode: 1, monthlySlot: 1 }, { unique: true, partialFilterExpression: { monthlySlot: true } });
 
 export type CheckoutOrder = InferSchemaType<typeof schema>;
+const cachedModel = mongoose.models.CheckoutOrderDB as Model<CheckoutOrder> | undefined;
+if (cachedModel && !cachedModel.schema.path("checkoutReturnTokenHash")) {
+  mongoose.deleteModel("CheckoutOrderDB");
+}
 const CheckoutOrderDB = (mongoose.models.CheckoutOrderDB as Model<CheckoutOrder> | undefined)
   ?? mongoose.model<CheckoutOrder>("CheckoutOrderDB", schema);
 export default CheckoutOrderDB;

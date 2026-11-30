@@ -9,6 +9,7 @@ import UserDB from "@/models/UserDB";
 import EventDB from "@/models/EventDB";
 import mongoose from "mongoose";
 import { countEventPeople, getBillingEntitlements } from "@/lib/billing";
+import { createCheckoutReturnToken } from "@/lib/checkout-return";
 
 const bodySchema = z.object({
   planId: z.string().regex(/^[a-f0-9]{24}$/i),
@@ -162,6 +163,7 @@ export async function POST(request: NextRequest) {
         paymentState: existing.paymentState,
       }, { status: 409 });
     }
+    const returnCredential = createCheckoutReturnToken();
     const order = await CheckoutOrderDB.create({
       organizationId: scope.organizationId, buyerId: scope.userId, planId, nonce, mode, kind: plan.purchaseKind,
       planName: plan.name, amountCents: plan.priceCents, eventLimit: plan.maxActiveEvents, peoplePerEvent: plan.peoplePerEvent,
@@ -172,12 +174,14 @@ export async function POST(request: NextRequest) {
       intendedAction: intendedAction ?? (eventId ? "publish" : "contract"),
       autoPublishRequested: autoPublishRequested === true,
       checkoutExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      checkoutReturnTokenHash: returnCredential.hash,
+      checkoutReturnTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
       paymentState: "awaiting_payment",
       collectorId: connection.collectorId, checkoutState: "opening",
       ...(plan.purchaseKind === "monthly" ? { monthlySlot: true } : {}),
     });
     openedOrder = String(order._id);
-    const backUrl = connection.origin + `/api/organizador/checkout/${openedOrder}/retorno`;
+    const backUrl = connection.origin + `/api/organizador/checkout/${openedOrder}/retorno?return_token=${returnCredential.token}`;
     const endpoint = plan.purchaseKind === "monthly" ? "/preapproval" : "/checkout/preferences";
     const payload = plan.purchaseKind === "monthly" ? {
       reason: plan.name, payer_email: mode === "test" ? payerEmail : buyer.login, external_reference: openedOrder, back_url: backUrl, status: "pending",
