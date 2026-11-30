@@ -26,7 +26,7 @@ export default async function Page({ params, searchParams }: {
         <PageHeader eyebrow="Lista de presença" title="Convidados" description={`${data.eventName} · ${data.total} na lista`} />
         <Link href={`${base}/imprimir${before ? `?antes=${before}` : ""}`} className={buttonVariants({ variant: "outline" })}>Preparar impressão</Link>
       </div>
-      <OrganizerGuests eventId={id} guests={data.guests} archived={data.archived} invitationsEnabled={invitationsEnabled} />
+      <OrganizerGuests eventId={id} guests={data.guests} archived={data.archived} invitationsEnabled={invitationsEnabled} questions={data.questions} />
       {data.total === 0 && <EmptyState title="A lista está vazia" />}
       {data.legacy.length > 0 && (
         <section className="rounded-app-lg border border-app-line bg-app-surface p-4">

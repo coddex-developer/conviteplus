@@ -14,7 +14,7 @@ import type { GuestStatus } from "@/lib/event-management-types";
 
 const labels: Record<GuestStatus, string> = { pending: "Pendente", confirmed: "Vou", maybe: "Talvez", declined: "Não vou" };
 
-type GuestRow = { id: string; name: string; phone: string; status: GuestStatus; companionCount: number; linked: boolean };
+type GuestRow = { id: string; name: string; phone: string; status: GuestStatus; companionCount: number; linked: boolean; answers?: Record<string, string> };
 
 function GuestForm({ eventId, row }: { eventId: string; row?: GuestRow }) {
   const router = useRouter();
@@ -113,7 +113,10 @@ function GuestRemoval({ eventId, row }: { eventId: string; row: GuestRow }) {
   );
 }
 
-export function OrganizerGuests({ eventId, guests, archived, invitationsEnabled }: { eventId: string; guests: GuestRow[]; archived: boolean; invitationsEnabled: boolean }) {
+export function OrganizerGuests({ eventId, guests, archived, invitationsEnabled, questions = [] }: {
+  eventId: string; guests: GuestRow[]; archived: boolean; invitationsEnabled: boolean;
+  questions?: { id: string; prompt: string }[];
+}) {
   return (
     <div className="space-y-5">
       {!archived && (
@@ -133,6 +136,16 @@ export function OrganizerGuests({ eventId, guests, archived, invitationsEnabled 
                 </div>
                 {!archived && <GuestRemoval eventId={eventId} row={row} />}
               </div>
+              {Object.keys(row.answers ?? {}).length > 0 && (
+                <dl className="grid gap-2 rounded-xl bg-app-surface-muted/60 p-3 text-sm">
+                  {Object.entries(row.answers ?? {}).map(([questionId, answer]) => (
+                    <div key={questionId}>
+                      <dt className="text-xs font-semibold text-app-ink-muted">{questions.find(({ id }) => id === questionId)?.prompt ?? questionId}</dt>
+                      <dd className="mt-0.5">{answer}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
               {!archived && (
                 <details>
                   <summary className="cursor-pointer text-sm font-medium text-app-brand-ink">Editar dados de {row.name}</summary>

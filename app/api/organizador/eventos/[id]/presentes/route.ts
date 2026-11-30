@@ -7,6 +7,8 @@ import GiftItemDB from "@/models/GiftItemDB";
 
 const changeSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("add"), gift: giftInput }).strict(),
+  z.object({ action: z.literal("edit"), id: giftIdSchema, gift: giftInput }).strict(),
+  z.object({ action: z.literal("reorder"), id: giftIdSchema, order: z.number().int().min(0).max(100) }).strict(),
   z.object({ action: z.literal("receive"), id: giftIdSchema, reservationId: giftIdSchema.optional() }).strict(),
   z.object({ action: z.literal("remove"), id: giftIdSchema }).strict(),
 ]);
@@ -23,8 +25,38 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const change = parsed.data;
     if (change.action === "add") {
       if (await GiftItemDB.countDocuments({ eventId: id }) >= 100) return NextResponse.json({ message: "A lista comporta até 100 itens." }, { status: 409 });
-      await GiftItemDB.create({ eventId: id, ...change.gift });
+      await GiftItemDB.create({ eventId: id, ...change.gift, order: await GiftItemDB.countDocuments({ eventId: id }) });
       return NextResponse.json({ saved: true }, { status: 201 });
+    }
+    if (change.action === "edit") {
+      const current = await GiftItemDB.findOne({ eventId: id, _id: change.id })
+        .select("received reservations").lean();
+      if (!current) return NextResponse.json({ message: "Presente não encontrado." }, { status: 404 });
+      const reserved = current.reservations?.length ?? 0;
+      if (change.gift.quantity < current.received + reserved) {
+        return NextResponse.json({
+          message: `A quantidade não pode ser menor que ${current.received + reserved}, já reservado(s) ou recebido(s).`,
+        }, { status: 409 });
+      }
+      const result = await GiftItemDB.findOneAndUpdate(
+        { eventId: id, _id: change.id },
+        { $set: change.gift },
+        { new: true, runValidators: true },
+      );
+      return result ? NextResponse.json({ saved: true }) : NextResponse.json({ message: "Presente não encontrado." }, { status: 404 });
+    }
+    if (change.action === "reorder") {
+      const target = await GiftItemDB.findOne({ eventId: id, _id: change.id }).select("_id order").lean();
+      if (!target) return NextResponse.json({ message: "Presente não encontrado." }, { status: 404 });
+      const adjacent = await GiftItemDB.find({ eventId: id, _id: { $ne: target._id } }).sort({ order: 1, _id: 1 }).lean();
+      adjacent.splice(change.order, 0, target);
+      await GiftItemDB.bulkWrite(adjacent.map((item, index) => ({
+        updateOne: {
+          filter: { eventId: id, _id: item._id },
+          update: { $set: { order: index } },
+        },
+      })));
+      return NextResponse.json({ saved: true });
     }
     const target = { eventId: id, _id: change.id };
     const reservation = change.action === "receive" && change.reservationId

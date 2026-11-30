@@ -3,8 +3,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
-import { Bell, CalendarDays, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Menu, Ticket, UserRound, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bell, CalendarDays, ChevronLeft, ChevronRight, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Menu, Ticket, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { OrganizerSupportBell } from "@/components/support/support-notices";
@@ -33,6 +33,22 @@ export function OrganizerHeader({ organization, availableCredits }: { organizati
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setCompact(localStorage.getItem("conviteplus:organizer-nav-compact") === "1");
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  function toggleCompact() {
+    setCompact((current) => {
+      const next = !current;
+      localStorage.setItem("conviteplus:organizer-nav-compact", next ? "1" : "0");
+      return next;
+    });
+  }
 
   async function signOut() {
     try {
@@ -49,31 +65,35 @@ export function OrganizerHeader({ organization, availableCredits }: { organizati
 
   return (
     <>
-      <aside className="sticky top-3 ml-3 hidden h-[calc(100vh-1.5rem)] w-64 shrink-0 flex-col rounded-[1.75rem] border border-app-line bg-app-surface-muted/75 lg:flex print:hidden">
+      <aside className={`sticky top-3 ml-3 hidden h-[calc(100vh-1.5rem)] shrink-0 flex-col rounded-[1.75rem] border border-app-line bg-app-surface-muted/75 transition-[width] lg:flex print:hidden ${compact ? "w-20" : "w-64"}`}>
         <div className="flex h-20 items-center gap-2 border-b border-app-line px-4">
           <Link href="/organizador" aria-label="ConvitePlus, visão geral" className="flex min-w-0 flex-1 items-center gap-2.5">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-app-brand-soft">
               <Image src="/images/logoIcon.ico" alt="" width={30} height={30} className="size-8 rounded-xl" />
             </span>
-            <span className="min-w-0">
+            <span className={`min-w-0 ${compact ? "hidden" : ""}`}>
               <span className="block text-[10px] font-semibold tracking-[0.14em] text-app-ink-muted uppercase">ConvitePlus</span>
               <span className="block truncate font-heading text-sm font-semibold">{organization}</span>
             </span>
           </Link>
-          <OrganizerSupportBell />
+          {!compact && <OrganizerSupportBell />}
+          <Button type="button" size="icon" variant="ghost" aria-label={compact ? "Expandir menu lateral" : "Recolher menu lateral"} title={compact ? "Expandir menu lateral" : "Recolher menu lateral"} onClick={toggleCompact}>
+            {compact ? <ChevronRight /> : <ChevronLeft />}
+          </Button>
         </div>
-        <CreditBalance count={availableCredits} className="mx-4 mt-3" />
+        {!compact && <CreditBalance count={availableCredits} className="mx-4 mt-3" />}
         <nav aria-label="Navegação do organizador" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-5 cp-scrollbar">
           {items.map(({ href, title, icon: Icon }) => {
             const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
             return <Link key={href} href={href} aria-current={active ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition ${active ? "bg-app-brand text-app-brand-fg shadow-app-xs" : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink"}`}>
-              <Icon size={18} aria-hidden="true" />{title}
+              title={compact ? title : undefined}
+              className={`flex min-h-11 items-center rounded-full px-3.5 text-sm font-medium transition ${compact ? "justify-center" : "gap-3"} ${active ? "bg-app-brand text-app-brand-fg shadow-app-xs" : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink"}`}>
+              <Icon size={18} aria-hidden="true" /><span className={compact ? "sr-only" : ""}>{title}</span>
             </Link>;
           })}
-          <Button type="button" variant="ghost" className="mt-auto min-h-11 justify-start text-app-ink-muted hover:text-app-danger-ink"
+          <Button type="button" variant="ghost" title={compact ? "Sair" : undefined} className={`mt-auto min-h-11 text-app-ink-muted hover:text-app-danger-ink ${compact ? "justify-center" : "justify-start"}`}
             disabled={leaving} onClick={() => void signOut()}>
-            <LogOut aria-hidden="true" />{leaving ? "Saindo…" : "Sair"}
+            <LogOut aria-hidden="true" /><span className={compact ? "sr-only" : ""}>{leaving ? "Saindo…" : "Sair"}</span>
           </Button>
         </nav>
       </aside>

@@ -36,21 +36,150 @@ test("signed invitations preserve the model selected at creation and keep edited
   const model = { template: "garden", subtitle: "Celebrar", message: "", blocks: ["schedule"] };
   const privateDraft = { ...model, template: "celebration" };
   let stored = { _id: ownEventId, invitationDraft: model, invitationVersion: 0 };
+  const invitationDesign = loadSource("lib/invitation-design.ts", {});
+  const normalizedModel = invitationDesign.invitationDesignForClient(model);
+  const normalizedPrivateDraft = invitationDesign.invitationDesignForClient(privateDraft);
   const { GET } = loadSource("app/api/rsvp/[eventId]/invitation/route.ts", {
     "@/lib/mongodb": async () => {},
     "@/lib/billing": { isEventPublicationActive: async () => true },
     "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }) },
-    "@/lib/invitation-design": loadSource("lib/invitation-design.ts", {}),
+    "@/lib/invitation-design": invitationDesign,
     "@/models/EventDB": { findOne: () => ({ select: () => ({ lean: async () => stored }) }) },
   });
   const load = async () => (await GET(new NextRequest(origin), { params: Promise.resolve({ eventId: ownEventId }) })).json();
   const created = await load();
-  assert.deepEqual(created.invitationDesign, model);
+  assert.deepEqual(created.invitationDesign, normalizedModel);
   assert.equal(created.invitationDraft, undefined);
   stored = { ...stored, invitationDraft: privateDraft, invitationPublished: model, invitationVersion: 1 };
-  assert.deepEqual((await load()).invitationDesign, model);
+  assert.deepEqual((await load()).invitationDesign, normalizedModel);
   stored = { ...stored, invitationPublished: undefined };
   assert.equal((await load()).invitationDesign, null);
+  assert.notDeepEqual(normalizedPrivateDraft, normalizedModel);
+});
+
+test("invitation catalog keeps all twenty models and normalizes legacy designs", () => {
+  const {
+    INVITATION_TEMPLATE_CATALOG,
+    DEFAULT_INVITATION_DESIGN,
+    invitationDesignForClient,
+    invitationDesignSchema,
+  } = loadSource("lib/invitation-design.ts", {});
+  assert.equal(INVITATION_TEMPLATE_CATALOG.length, 20);
+  assert.equal(new Set(INVITATION_TEMPLATE_CATALOG.map(({ id }) => id)).size, 20);
+  const legacy = invitationDesignForClient({
+    template: "classic",
+    accent: "garden",
+    subtitle: "Legado",
+    message: "Convite antigo",
+    blocks: ["message", "schedule", "venue"],
+  });
+  assert.ok(legacy);
+  assert.equal(legacy.template, "classic");
+  assert.equal(legacy.subtitle, "Legado");
+  assert.deepEqual(invitationDesignSchema.parse(legacy), legacy);
+  assert.equal(DEFAULT_INVITATION_DESIGN.template, "onda-de-seda");
+});
+
+test("changing an invitation model preserves custom content and settings", () => {
+  const designModule = loadSource("lib/invitation-design.ts", {});
+  const current = designModule.invitationDesignSchema.parse({
+    ...designModule.DEFAULT_INVITATION_DESIGN,
+    subtitle: "Save the date",
+    message: "Mensagem escolhida",
+    attentionMessage: "Entrada pelo portão lateral",
+    photoWidth: 80,
+    photoPositionX: 25,
+    photoPositionY: 70,
+    giftsEnabled: true,
+    questions: [{ id: "food", prompt: "Restrição alimentar?", type: "text", options: [], required: true }],
+  });
+  const changed = designModule.designForTemplate(current, "jardim-emoldurado");
+  assert.equal(changed.template, "jardim-emoldurado");
+  assert.equal(changed.subtitle, current.subtitle);
+  assert.equal(changed.message, current.message);
+  assert.equal(changed.attentionMessage, current.attentionMessage);
+  assert.equal(changed.photoWidth, 80);
+  assert.equal(changed.photoPositionY, 70);
+  assert.equal(changed.giftsEnabled, true);
+  assert.deepEqual(changed.questions, current.questions);
+});
+
+test("saved invitation templates require an active monthly benefit", async () => {
+  let status = "inactive";
+  let saved = 0;
+  const { POST } = loadSource("app/api/organizador/modelos/route.ts", {
+    "@/lib/organizador": {},
+    "@/lib/organizer-auth": {
+      getOrganizerScope: async () => owner,
+      organizerAuthorizationError: () => NextResponse.json({ message: "unauthorized" }, { status: 401 }),
+    },
+    "@/lib/billing": { getBillingEntitlements: async () => ({ subscriptionStatus: status }) },
+    "@/lib/invitation-design": loadSource("lib/invitation-design.ts", {}),
+    "@/models/InvitationTemplateDB": {
+      findOneAndUpdate: () => ({
+        select: () => ({
+          lean: async () => { saved += 1; return { _id: ownEventId }; },
+        }),
+      }),
+    },
+  });
+  const request = () => POST(new NextRequest(origin + "/api/organizador/modelos", {
+    method: "POST",
+    body: JSON.stringify({ name: "Meu modelo", design: loadSource("lib/invitation-design.ts", {}).DEFAULT_INVITATION_DESIGN }),
+  }));
+  assert.equal((await request()).status, 402);
+  assert.equal(saved, 0);
+  status = "active";
+  assert.equal((await request()).status, 201);
+  assert.equal(saved, 1);
+});
+
+test("gift endpoints reject a valid invitation when the organizer disabled gifts", async () => {
+  let listed = false;
+  const designModule = loadSource("lib/invitation-design.ts", {});
+  const { GET } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/lib/gift-list": { giftIdSchema: { safeParse: () => ({ success: true }) }, hasAvailableGift: {}, readGiftList: async () => { listed = true; return []; } },
+    "@/lib/guest-auth": { getGuestSessionIdentity: async () => null },
+    "@/lib/individual-invitations": {
+      resolveInvitation: async () => ({ kind: "legacy" }),
+      invitationMayUseEmail: () => true,
+    },
+    "@/lib/billing": { isEventPublicationActive: async () => true },
+    "@/lib/invitation-design": designModule,
+    "@/models/EventDB": { findOne: () => ({ select: () => ({ lean: async () => ({
+      _id: ownEventId,
+      invitationPublished: { ...designModule.DEFAULT_INVITATION_DESIGN, giftsEnabled: false },
+    }) }) }) },
+    "@/models/GiftItemDB": {},
+    "@/models/GuestAccountDB": {},
+    "@/models/RSVPDB": {},
+  });
+  const response = await GET(new NextRequest(origin, { headers: { "X-Invitation-Token": "legacy" } }), {
+    params: Promise.resolve({ eventId: ownEventId }),
+  });
+  assert.equal(response.status, 404);
+  assert.equal(listed, false);
+});
+
+test("Google One Tap refuses a credential from a foreign origin before verification", async () => {
+  let verified = false;
+  const { POST } = loadSource("app/api/guest/auth/google/one-tap/route.ts", {
+    "@/lib/admin-settings": { getGoogleOAuthSettings: async () => ({ enabled: true, clientId: "client", publicAppUrl: origin }) },
+    "@/lib/guest-login": { safeGuestReturnTo: () => "/" },
+    "@/lib/google-profile": { googleProfilePicture: () => "" },
+    "@/lib/mongodb": async () => {},
+    "@/lib/session": { issueSession: async () => {} },
+    "@/lib/guest-email": { sendGuestWelcomeEmail: async () => {} },
+    "@/models/GuestAccountDB": { findOne: () => { verified = true; } },
+  });
+  const response = await POST(new NextRequest(origin + "/api/guest/auth/google/one-tap", {
+    method: "POST",
+    headers: { Origin: "https://foreign.example", "Content-Type": "application/json" },
+    body: JSON.stringify({ credential: "x".repeat(24), next: "/" }),
+  }));
+  assert.equal(response.status, 403);
+  assert.equal(verified, false);
 });
 
 test("email organizer login provisions a new account and organization", async () => {
@@ -322,6 +451,7 @@ test("event operations enforce the organizer scope and archive once", async () =
   };
   const service = loadSource("lib/organizer-events.ts", {
     "@/models/EventDB": EventDB,
+    "@/models/GiftItemDB": {},
     "@/models/RSVPDB": { aggregate: async () => [] },
     "@/lib/billing": { requireEventCapacity: async () => {}, publicationGrant: async () => undefined },
     "@/lib/event-slug": loadSource("lib/event-slug.ts", {}),
@@ -466,6 +596,7 @@ test("guest lists and participation decisions stop before reading rows from anot
     },
   });
   const attendance = loadSource("lib/organizer-attendance.ts", {
+    "@/lib/invitation-design": loadSource("lib/invitation-design.ts", {}),
     "@/lib/billing": { requireGuestCapacity: forbidden },
     "@/models/EventDB": events,
     "@/models/RSVPDB": forbidden,
@@ -604,17 +735,17 @@ test("the OAuth switch updates public login availability and keeps the selected 
       return response.json();
     };
 
-    assert.deepEqual(await available(), { enabled: false });
+    assert.deepEqual(await available(), { enabled: false, clientId: "" });
     assert.equal((await apply("enable")).status, 200);
-    assert.deepEqual(await available(), { enabled: true });
+    assert.deepEqual(await available(), { enabled: true, clientId: "selected.apps.googleusercontent.com" });
     assert.equal((await apply("disable")).status, 200);
-    assert.deepEqual(await available(), { enabled: false });
+    assert.deepEqual(await available(), { enabled: false, clientId: "" });
     assert.equal(stored.googleOAuthRevisionId, selectedId);
     assert.equal((await apply("enable")).status, 200);
     assert.equal((await settings.getGoogleOAuthSettings()).revision, selectedId);
     assert.equal((await apply("activate", owner.organizationId)).status, 409);
     assert.equal((await apply("revoke", selectedId)).status, 200);
-    assert.deepEqual(await available(), { enabled: false });
+    assert.deepEqual(await available(), { enabled: false, clientId: "" });
 
     assert.equal((await apply("enable")).status, 200);
     assert.equal(stored.googleOAuthRevisionId, newerId);
@@ -622,7 +753,7 @@ test("the OAuth switch updates public login availability and keeps the selected 
     stored = { ...stored, googleClientId: "legacy.apps.googleusercontent.com", googleClientSecretEncrypted: encryptedSecret, publicAppUrl: origin };
     assert.equal((await apply("enable")).status, 200);
     assert.equal((await settings.getGoogleOAuthSettings()).revision, "legacy");
-    assert.deepEqual(await available(), { enabled: true });
+    assert.deepEqual(await available(), { enabled: true, clientId: "legacy.apps.googleusercontent.com" });
     assert.deepEqual(audit, ["oauth.enable", "oauth.disable", "oauth.enable", "oauth.revoke", "oauth.enable", "oauth.revoke", "oauth.enable"]);
   } finally {
     if (savedSecret === undefined) delete process.env.SETTINGS_ENCRYPTION_KEY;
@@ -960,8 +1091,11 @@ test("monthly and package orders use the checkout origin resolved for the saved 
     body: JSON.stringify({ planId: ownEventId, nonce: "5c4273f0-9ed3-42aa-90c4-9c33aad1359f", payerEmail }),
   }));
 
-  assert.equal((await request()).status, 400);
-  const monthly = await request("comprador@example.com");
+  const previousBuyerEmail = process.env.MERCADO_PAGO_TEST_BUYER_EMAIL;
+  delete process.env.MERCADO_PAGO_TEST_BUYER_EMAIL;
+  assert.equal((await request()).status, 503);
+  process.env.MERCADO_PAGO_TEST_BUYER_EMAIL = "comprador@example.com";
+  const monthly = await request();
   assert.equal(monthly.status, 201);
   assert.equal(provider.path, "/preapproval");
   const returnUrl = origin + "/api/organizador/checkout/" + ownEventId + "/retorno?return_token=return-token-fixture";
@@ -969,7 +1103,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   assert.equal(provider.payload.payer_email, "comprador@example.com");
 
   sandbox = true;
-  assert.equal((await request("comprador@example.com")).status, 503);
+  assert.equal((await request()).status, 503);
   kind = "package";
   const sandboxPackage = await request();
   assert.equal(sandboxPackage.status, 201);
@@ -983,6 +1117,8 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   const testSellerPackage = await request();
   assert.equal(testSellerPackage.status, 201);
   assert.equal((await testSellerPackage.json()).url, "https://www.mercadopago.com.br/checkout");
+  if (previousBuyerEmail === undefined) delete process.env.MERCADO_PAGO_TEST_BUYER_EMAIL;
+  else process.env.MERCADO_PAGO_TEST_BUYER_EMAIL = previousBuyerEmail;
 });
 
 test("checkout return reconciles the purchase and opens its status page", async () => {

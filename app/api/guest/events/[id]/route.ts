@@ -5,6 +5,7 @@ import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { isEventPublicationActive } from "@/lib/billing";
+import { invitationDesignForClient } from "@/lib/invitation-design";
 
 export async function GET(
   request: NextRequest,
@@ -24,12 +25,12 @@ export async function GET(
     const [event, response] = await Promise.all([
       EventDB.findById(id)
         .select(
-          "organizationId billingGrant published image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline",
+          "organizationId billingGrant published image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline invitationPublished invitationDraft",
         )
         .lean(),
       lookup
         ? RSVPDB.findOne({ eventId: id, ...lookup })
-            .select("name status companionCount")
+            .select("name status companionCount answers")
             .lean()
         : null,
     ]);
@@ -52,8 +53,12 @@ export async function GET(
         allowRsvpChanges: event.allowRsvpChanges !== false,
         allowOpenList: event.allowOpenList !== false,
         rsvpDeadline: event.rsvpDeadline ?? null,
+        invitationDesign: invitationDesignForClient(event.invitationPublished ?? event.invitationDraft),
       },
-      response,
+      response: {
+        ...response,
+        answers: response.answers instanceof Map ? Object.fromEntries(response.answers) : response.answers ?? {},
+      },
     });
   } catch (error) {
     console.error("Erro ao carregar detalhes do evento do convidado:", error);

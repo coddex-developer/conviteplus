@@ -13,9 +13,31 @@ export function GiftItemSummary({ item }: { item: GiftItem }) {
     {item.image && <div role="img" aria-label={item.name} className="mb-3 aspect-[2/1] rounded-app-md bg-app-surface-muted bg-cover bg-center"
       style={{ backgroundImage: `url(${JSON.stringify(item.image)})` }} />}
     <h3 className="break-words font-semibold">{item.name}</h3>
+    {item.description && <p className="mt-1 text-sm leading-5 text-app-ink-muted">{item.description}</p>}
     <p className="mt-1 text-xs text-app-ink-muted">{item.available} disponíveis · {item.reserved} reservados · {item.received} recebidos</p>
     {item.url && <a className="mt-2 inline-block text-sm underline underline-offset-4" href={item.url} target="_blank" rel="noopener noreferrer">Ver presente</a>}
   </>;
+}
+
+export function PreviewGiftList({ items }: { items: { name: string; description: string; quantity: number }[] }) {
+  if (!items.length) return (
+    <section className="mb-6 rounded-app-xl border border-dashed border-app-line p-4 text-sm text-app-ink-muted">
+      A lista de presentes aparecerá aqui quando houver itens.
+    </section>
+  );
+  return <section className="mb-6 space-y-3 rounded-app-xl border border-app-line bg-app-surface p-4">
+    <h2 className="flex items-center gap-2 font-heading text-xl font-semibold"><Gift aria-hidden="true" /> Lista de presentes</h2>
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {items.map((item, index) => (
+        <li key={`${item.name}-${index}`} className="rounded-app-lg border border-app-line p-3">
+          <h3 className="font-semibold">{item.name}</h3>
+          {item.description && <p className="mt-1 text-sm text-app-ink-muted">{item.description}</p>}
+          <p className="mt-2 text-xs text-app-ink-muted">{item.quantity} disponível(eis) · prévia sem reserva</p>
+          <Button type="button" className="mt-3" size="sm" variant="outline" disabled>Reservar presente</Button>
+        </li>
+      ))}
+    </ul>
+  </section>;
 }
 
 export function GuestGiftList({ eventId, token, responded }: { eventId: string; token: string; responded: boolean }) {
@@ -30,8 +52,14 @@ export function GuestGiftList({ eventId, token, responded }: { eventId: string; 
       if (document.visibilityState === "hidden") return;
       void fetch(endpoint, { headers: { "X-Invitation-Token": token }, signal: controller.signal })
         .then(async (response) => { if (response.ok && !controller.signal.aborted) setData(await response.json()); })
-        .catch(() => {});
+        .catch((error) => {
+          if (!controller.signal.aborted) {
+            console.error("Não foi possível atualizar a lista de presentes:", error);
+            setMessage("Não foi possível atualizar a lista. Tente novamente.");
+          }
+        });
     }
+
     refresh();
     const timer = window.setInterval(refresh, 30_000);
     document.addEventListener("visibilitychange", refresh);

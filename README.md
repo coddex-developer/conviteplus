@@ -67,6 +67,9 @@ Também é possível configurar `GOOGLE_OAUTH_CLIENT_ID`,
 `https://seu-dominio.example/api/guest/auth/google/callback` como URI de
 redirecionamento autorizada no Google Cloud Console, substituindo pelo domínio
 salvo no painel ou definido em `PUBLIC_APP_URL`.
+O convite também usa Google One Tap oficial quando o navegador permitir. Ele
+consome o mesmo Client ID e valida o token no servidor antes de criar a sessão;
+o botão **Continuar com Google** permanece disponível como alternativa.
 
 Convidados entram com um código por e-mail ou com o Google, quando disponível.
 O telefone é opcional e serve como contato. As solicitações do catálogo aparecem
@@ -106,6 +109,9 @@ confirmar o fluxo completo de upload. Se o upload retornar `forbidden` ou
 `missing permissions (actions=["create"])`, a API Key está sem permissão para
 criar uploads nesse ambiente: peça ao administrador da conta Cloudinary para
 liberar a permissão de upload/criação ou informe uma API Key/Secret autorizada.
+O editor do organizador usa o endpoint autenticado
+`/api/organizador/uploads/image`, com a mesma assinatura server-side, limite de
+5 MB e formatos JPG, PNG e WebP.
 Ao excluir um evento, o servidor também solicita ao Cloudinary a remoção da
 imagem do evento. A API Key precisa ter permissão de exclusão; se o Cloudinary
 recusar, o evento permanece cadastrado para que a permissão possa ser corrigida
@@ -126,6 +132,16 @@ Ao permitir acompanhantes, o administrador pode limitar a quantidade e
 escolher se o convidado pode levar cônjuge/filhos, qualquer pessoa, seguir um
 aviso personalizado ou não exibir aviso. A orientação aparece no convite e na
 página do evento do convidado.
+
+## Publicação e Mercado Pago
+
+Criar, editar, pré-visualizar e trocar modelos são gratuitos. A publicação é
+uma ação separada e consome a cobertura do plano mensal ou um crédito avulso.
+Configure a origem HTTPS com `MERCADO_PAGO_CHECKOUT_ORIGIN` (ou
+`PUBLIC_APP_URL`) e as credenciais do Mercado Pago nas configurações
+administrativas. Em modo de teste, configure
+`MERCADO_PAGO_TEST_BUYER_EMAIL` com o e-mail real do comprador de teste usado na
+recorrência; o navegador do organizador não solicita esse e-mail.
 
 ### E-mail e notificações automáticas
 

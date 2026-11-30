@@ -10,6 +10,8 @@ import {
   GuestCodePageShell,
 } from "@/components/guest/guest-code-page-shell";
 import { EmailCodePanel } from "@/components/guest/email-code-panel";
+import { ConfirmationEffect } from "@/components/confirmation-effect";
+import { invitationDesignForClient, type InvitationDesign } from "@/lib/invitation-design";
 import {
   clearRsvpDraft,
   readRsvpDraft,
@@ -44,6 +46,8 @@ function ConfirmCodeContent() {
   const [ready, setReady] = useState(false);
   const [draft, setDraft] = useState<RsvpDraft | null>(null);
   const [eventName, setEventName] = useState("");
+  const [design, setDesign] = useState<InvitationDesign | null>(null);
+  const [celebrating, setCelebrating] = useState(false);
   const [code, setCode] = useState("");
   const [expiresAt, setExpiresAt] = useState(0);
   const [resendAt, setResendAt] = useState(0);
@@ -78,8 +82,9 @@ function ConfirmCodeContent() {
           headers: { "X-Invitation-Token": token },
         });
         if (!response.ok) return;
-        const data = (await response.json()) as { eventName?: string };
+        const data = (await response.json()) as { eventName?: string; invitationDesign?: unknown };
         if (active && data.eventName) setEventName(data.eventName);
+        if (active) setDesign(invitationDesignForClient(data.invitationDesign));
       } catch {
         // O nome do evento é apenas informativo; seguimos sem ele.
       }
@@ -166,6 +171,7 @@ function ConfirmCodeContent() {
           status: draft.status,
           companionCount: draft.companionCount,
           invitationToken: token,
+          answers: draft.answers ?? {},
         }),
       });
       const data = (await response.json()) as { message?: string };
@@ -181,7 +187,12 @@ function ConfirmCodeContent() {
       toast.success("Resposta registrada", {
         description: "Abrindo sua área para acompanhar os eventos.",
       });
-      window.location.replace("/convidado");
+      if (draft.status === "confirmed" && design && design.effect !== "none") {
+        setCelebrating(true);
+        window.setTimeout(() => window.location.replace("/convidado"), 1600);
+      } else {
+        window.location.replace("/convidado");
+      }
     } catch (error) {
       toast.error("Não foi possível confirmar sua resposta", {
         description: error instanceof Error ? error.message : "Tente novamente.",
@@ -220,6 +231,7 @@ function ConfirmCodeContent() {
   if (!draft) {
     return (
       <GuestCodePageShell>
+        {celebrating && design && <ConfirmationEffect effect={design.effect} color={design.colors.button} runKey="accepted" />}
         <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
           Confirmação por e-mail
         </p>

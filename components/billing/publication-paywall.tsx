@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Check, CreditCard, Sparkles, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/field";
 import {
   Dialog,
   DialogClose,
@@ -37,6 +36,7 @@ type Entitlements = {
   availableCredits: number;
   creditOptions: Array<{ chargeId: string; available: number; peoplePerEvent: number; validUntil: string }>;
   monthlyUsage: { used: number; limit: number };
+  subscription: { planName: string; expiresAt: string } | null;
   currentPeopleCapacity: number;
   requiredPeopleCapacity: number;
 };
@@ -68,12 +68,10 @@ export function PublicationPaywall({
   onOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
-  const emailId = useId();
   const [data, setData] = useState<PaywallResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
-  const [payerEmail, setPayerEmail] = useState("");
   const [autoPublish, setAutoPublish] = useState(true);
   const [error, setError] = useState("");
 
@@ -138,7 +136,6 @@ export function PublicationPaywall({
           purchaseContext: "publication",
           intendedAction: "publish",
           autoPublishRequested: autoPublish,
-          ...(payerEmail ? { payerEmail } : {}),
         }),
       });
       const result = await response.json() as { url?: string; orderId?: string; message?: string; code?: string };
@@ -211,15 +208,16 @@ export function PublicationPaywall({
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <p className="text-xs font-semibold tracking-[0.14em] text-app-success-ink uppercase">Assinatura disponível</p>
-                      <h2 className="mt-1 font-heading text-xl font-semibold">Utilizar minha vaga mensal</h2>
+                      <h2 className="mt-1 font-heading text-xl font-semibold">{entitlements.subscription?.planName ?? "Utilizar minha vaga mensal"}</h2>
                       <p className="mt-2 text-sm text-app-success-ink">
                         Uso atual: {entitlements.monthlyUsage.used} de {entitlements.monthlyUsage.limit} publicações mensais.
                       </p>
+                      {entitlements.subscription?.expiresAt && <p className="mt-1 text-xs text-app-success-ink">Cobertura vigente até {new Date(entitlements.subscription.expiresAt).toLocaleDateString("pt-BR")}.</p>}
                     </div>
                     <Check className="size-6 shrink-0 text-app-success" />
                   </div>
                   <Button type="button" className="mt-4 min-h-11" disabled={pending} onClick={() => void publishWithBenefit("monthly")}>
-                    Publicar com assinatura
+                    Publicar pelo plano
                   </Button>
                 </article>
               )}
@@ -228,9 +226,12 @@ export function PublicationPaywall({
                 <article className="rounded-[1.25rem] border border-app-accent/25 bg-app-accent-soft p-5">
                   <p className="text-xs font-semibold tracking-[0.14em] text-app-accent-ink uppercase">Crédito disponível</p>
                   <h2 className="mt-1 font-heading text-xl font-semibold">Utilizar 1 crédito avulso</h2>
-                  <p className="mt-2 text-sm text-app-accent-ink">{entitlements.availableCredits} crédito(s) compatível(is) disponível(is).</p>
+                  <p className="mt-2 text-sm text-app-accent-ink">
+                    {entitlements.availableCredits} crédito(s) disponível(is) · restará {Math.max(0, entitlements.availableCredits - 1)} após publicar.
+                  </p>
+                  {entitlements.creditOptions[0]?.validUntil && <p className="mt-1 text-xs text-app-accent-ink">Crédito válido até {new Date(entitlements.creditOptions[0].validUntil).toLocaleDateString("pt-BR")}.</p>}
                   <Button type="button" className="mt-4 min-h-11" disabled={pending} onClick={() => void publishWithBenefit("package")}>
-                    Publicar com crédito
+                    Publicar por 1 crédito
                   </Button>
                 </article>
               )}
@@ -273,11 +274,6 @@ export function PublicationPaywall({
 
               {!entitlements.publicationAllowed && selected && data.checkoutAvailability[selected.purchaseKind] && (
                 <div className="space-y-4 rounded-[1.25rem] border border-app-line bg-app-surface-muted/50 p-4">
-                  {data.mode === "test" && selected.purchaseKind === "monthly" && (
-                    <Field htmlFor={emailId} label="E-mail da conta usada no pagamento" required>
-                      <Input id={emailId} type="email" required maxLength={254} value={payerEmail} onChange={(event) => setPayerEmail(event.target.value)} />
-                    </Field>
-                  )}
                   <label className="flex min-h-11 items-center gap-3 text-sm">
                     <input type="checkbox" checked={autoPublish} onChange={(event) => setAutoPublish(event.target.checked)} />
                     Publicar meu convite automaticamente após a confirmação
@@ -287,7 +283,7 @@ export function PublicationPaywall({
                   </p>
                   <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>Continuar editando</DialogClose>
-                    <Button type="button" className="min-h-11" disabled={pending || (data.mode === "test" && selected.purchaseKind === "monthly" && !payerEmail)} onClick={() => void openCheckout(selected.id)}>
+                    <Button type="button" className="min-h-11" disabled={pending} onClick={() => void openCheckout(selected.id)}>
                       <CreditCard /> {selected.purchaseKind === "monthly" ? "Assinar plano" : "Comprar publicação"}
                     </Button>
                   </div>

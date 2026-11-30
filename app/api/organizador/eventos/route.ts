@@ -17,12 +17,14 @@ import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import IndividualInvitationDB from "@/models/IndividualInvitationDB";
 import InvitationRevisionDB from "@/models/InvitationRevisionDB";
 import GiftItemDB from "@/models/GiftItemDB";
+import { giftInput } from "@/lib/gift-list";
 
 const BulkDelete = z.object({ ids: z.array(z.string().regex(/^[a-f0-9]{24}$/i)).min(1).max(100) }).strict();
 
 const CreateEvent = EventSchema.omit({ published: true }).extend({
   image: EventSchema.shape.image.refine(validOrganizerImage, { message: "Informe um link HTTPS de imagem." }),
   design: invitationDesignSchema.optional(),
+  gifts: z.array(giftInput).max(100).optional().default([]),
 }).strict();
 
 export async function GET(request: NextRequest) {
@@ -60,11 +62,11 @@ export async function POST(request: NextRequest) {
     if (!body.success) {
       return NextResponse.json({ message: "Confira os dados do evento.", issues: body.error.issues }, { status: 400 });
     }
-    const { design, ...fields } = body.data;
+    const { design, gifts, ...fields } = body.data;
     if (design && !(await featureEnabled("inviteEditor"))) {
       return NextResponse.json({ message: "A personalização de convites está indisponível." }, { status: 403 });
     }
-    const event = await createOrganizerEvent(scope, fields, design);
+    const event = await createOrganizerEvent(scope, fields, design, gifts);
     return NextResponse.json({ event }, { status: 201 });
   } catch (error) {
     if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
