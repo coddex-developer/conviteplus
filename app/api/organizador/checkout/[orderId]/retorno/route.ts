@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { checkoutOrderId, hashCheckoutReturnToken } from "@/lib/checkout-return";
+import { checkoutOrderId, checkoutPath, hashCheckoutReturnToken } from "@/lib/checkout-return";
 import { getOrganizerScope } from "@/lib/organizer-auth";
 import { issueSession } from "@/lib/session";
+import { syncMercadoPagoPayment } from "@/lib/mercado-pago-payment-sync";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
@@ -12,7 +13,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!checkoutOrderId.test(orderId)) {
     return NextResponse.redirect(new URL("/organizador/assinatura", request.url));
   }
+  const paymentId = request.nextUrl.searchParams.get("payment_id")
+    ?? request.nextUrl.searchParams.get("collection_id");
+  const destinationPath = checkoutPath(orderId, paymentId);
   const scope = await getOrganizerScope(request);
+  let authorizedOrder = scope
+    ? await CheckoutOrderDB.findOne({ _id: orderId, organizationId: scope.organizationId }).lean()
+    : null;
+  let restoredScope = scope;
   if (!scope) {
     const tokenHash = hashCheckoutReturnToken(request.nextUrl.searchParams.get("return_token"));
     if (tokenHash) {
@@ -25,7 +33,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         $set: { checkoutReturnTokenUsedAt: new Date() },
       }, {
         new: true,
-      }).select("+checkoutReturnTokenHash buyerId organizationId").lean();
+      }).select("+checkoutReturnTokenHash").lean();
 
       if (order) {
         const [user, membership, organization] = await Promise.all([
@@ -34,18 +42,29 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           OrganizationDB.exists({ _id: order.organizationId, active: true }),
         ]);
         if (user && membership && organization) {
-          const response = NextResponse.redirect(new URL("/organizador", request.url));
-          response.headers.set("Cache-Control", "private, no-store");
-          response.headers.set("Referrer-Policy", "no-referrer");
-          await issueSession(response, "organizer", order.buyerId, order.organizationId);
-          return response;
+          authorizedOrder = order;
+          restoredScope = { userId: order.buyerId, organizationId: order.organizationId };
         }
       }
     }
   }
 
-  const destination = scope ? "/organizador" : `/entrar?next=${encodeURIComponent("/organizador")}`;
-  return NextResponse.redirect(new URL(destination, request.url), {
+  if (authorizedOrder && restoredScope) {
+    try {
+      await syncMercadoPagoPayment(authorizedOrder, paymentId ?? undefined);
+    } catch (error) {
+      console.error("Não foi possível reconciliar o pagamento no retorno do checkout.", error);
+    }
+    const response = NextResponse.redirect(new URL(destinationPath, request.url));
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    if (!scope) {
+      await issueSession(response, "organizer", restoredScope.userId, restoredScope.organizationId);
+    }
+    return response;
+  }
+
+  return NextResponse.redirect(new URL(`/entrar?next=${encodeURIComponent(destinationPath)}`, request.url), {
     headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
   });
 }

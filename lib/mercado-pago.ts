@@ -1,11 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import AdminSettingsDB from "@/models/AdminSettingsDB";
 
 export const mercadoPagoMode = z.enum(["test", "production"]);
 export type MercadoPagoMode = z.infer<typeof mercadoPagoMode>;
 
 export async function mercadoPagoActiveMode(): Promise<MercadoPagoMode> {
+  const { default: AdminSettingsDB } = await import("@/models/AdminSettingsDB");
   const settings = await AdminSettingsDB.findOne({ key: "primary" }).select("mercadoPagoTestMode").lean();
   return settings?.mercadoPagoTestMode === true ? "test" : "production";
 }

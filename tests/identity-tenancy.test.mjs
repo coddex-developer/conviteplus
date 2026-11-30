@@ -777,6 +777,9 @@ test("Mercado Pago rotates one credential at a time and revalidates the saved to
         return { matchedCount: 1 };
       },
     },
+    "@/models/AdminSettingsDB": {
+      findOneAndUpdate: async () => ({ _id: ownEventId, mercadoPagoTestMode: true }),
+    },
   });
   const request = (method, fields) => new NextRequest(origin + "/api/admin/mercado-pago", {
     method, body: JSON.stringify({ mode: "test", ...fields }),
@@ -937,6 +940,9 @@ test("monthly and package orders use the checkout origin resolved for the saved 
         availability: { monthly: !sandbox, package: true },
       }),
     },
+    "@/lib/checkout-return": {
+      createCheckoutReturnToken: () => ({ token: "return-token-fixture", hash: "return-token-hash" }),
+    },
     "@/models/CheckoutOrderDB": {
       init: async () => {},
       findOne: () => ({ lean: async () => null }),
@@ -957,7 +963,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   const monthly = await request("comprador@example.com");
   assert.equal(monthly.status, 201);
   assert.equal(provider.path, "/preapproval");
-  const returnUrl = origin + "/api/organizador/checkout/" + ownEventId + "/retorno";
+  const returnUrl = origin + "/api/organizador/checkout/" + ownEventId + "/retorno?return_token=return-token-fixture";
   assert.equal(provider.payload.back_url, returnUrl);
   assert.equal(provider.payload.payer_email, "comprador@example.com");
 
@@ -978,16 +984,28 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   assert.equal((await testSellerPackage.json()).url, "https://www.mercadopago.com.br/checkout");
 });
 
-test("checkout return preserves the purchase through login and discards provider status parameters", async () => {
+test("checkout return reconciles the purchase and opens its status page", async () => {
   const checkout = loadSource("lib/checkout-return.ts", {});
   const { safeOrganizerReturnTo } = loadSource("lib/guest-login.ts", {
     "@/lib/checkout-return": checkout,
     "@/lib/support-display": loadSource("lib/support-display.ts", {}),
   });
   let authenticated = false;
+  const reconciled = [];
+  const order = {
+    _id: new ObjectId(ownEventId),
+    organizationId: new ObjectId(owner.organizationId),
+    buyerId: new ObjectId(owner.userId),
+  };
   const { GET } = loadSource("app/api/organizador/checkout/[orderId]/retorno/route.ts", {
     "@/lib/checkout-return": checkout,
     "@/lib/organizer-auth": { getOrganizerScope: async () => authenticated ? owner : null },
+    "@/lib/session": { issueSession: async () => {} },
+    "@/lib/mercado-pago-payment-sync": { syncMercadoPagoPayment: async (value, paymentId) => reconciled.push([value, paymentId]) },
+    "@/models/CheckoutOrderDB": { findOne: () => ({ lean: async () => order }) },
+    "@/models/OrganizationDB": { exists: async () => true },
+    "@/models/OrganizationMemberDB": { exists: async () => true },
+    "@/models/UserDB": { exists: async () => true },
   });
   const request = new NextRequest(origin + "/api/organizador/checkout/" + ownEventId + "/retorno?payment_id=12345&status=approved");
   const context = { params: Promise.resolve({ orderId: ownEventId }) };
@@ -997,6 +1015,9 @@ test("checkout return preserves the purchase through login and discards provider
   assert.equal(safeOrganizerReturnTo("//another.example.com/organizador/checkout/" + ownEventId), "/organizador");
   authenticated = true;
   assert.equal((await GET(request, context)).headers.get("location"), origin + checkout.checkoutPath(ownEventId, "12345"));
+  assert.equal(reconciled.length, 1);
+  assert.equal(reconciled[0][0], order);
+  assert.equal(reconciled[0][1], "12345");
 });
 
 test("payment recovery validates package and monthly payments before granting the purchase", async () => {
