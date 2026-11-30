@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import {
   ArrowLeft,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Check,
   CircleAlert,
   Eye,
@@ -102,6 +104,120 @@ const detailFields = [
 
 function inputId(field: string) {
   return `invitation-studio-${field}`;
+}
+
+function TemplateCarousel({
+  templates,
+  selected,
+  design,
+  event,
+  onSelect,
+  label,
+}: {
+  templates: typeof INVITATION_TEMPLATE_CATALOG;
+  selected: InvitationTemplateId;
+  design: InvitationDesign;
+  event: {
+    eventName: string;
+    dateOfEvent: string;
+    timeOfEvent: string;
+    addressOfEvent: string;
+    city: string;
+    state: string;
+    image?: string;
+  };
+  onSelect: (id: InvitationTemplateId) => void;
+  label: string;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const pointerStart = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+
+  function scroll(direction: -1 | 1) {
+    const container = containerRef.current;
+    if (!container) return;
+    const firstCard = container.querySelector<HTMLElement>("[data-template-card]");
+    container.scrollBy({
+      left: direction * ((firstCard?.offsetWidth ?? 280) + 12),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }
+
+  return (
+    <div className="relative min-w-0">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <p className="text-xs font-medium text-app-ink-muted">{label}</p>
+        <div className="flex gap-1">
+          <Button type="button" size="icon" variant="outline" className="size-9 rounded-full" aria-label="Modelo anterior" onClick={() => scroll(-1)}>
+            <ChevronLeft className="size-4" />
+          </Button>
+          <Button type="button" size="icon" variant="outline" className="size-9 rounded-full" aria-label="Próximo modelo" onClick={() => scroll(1)}>
+            <ChevronRight className="size-4" />
+          </Button>
+        </div>
+      </div>
+      <div
+        ref={containerRef}
+        className="cp-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-3 touch-pan-x"
+        aria-label={label}
+      >
+        {templates.map((item, index) => {
+          const active = selected === item.id;
+          return (
+            <button
+              key={item.id}
+              data-template-card
+              type="button"
+              aria-pressed={active}
+              aria-label={`${item.label}, modelo ${index + 1} de ${templates.length}`}
+              className={`w-[78vw] max-w-[18rem] shrink-0 snap-start select-none rounded-[1.25rem] border bg-app-surface p-2 text-left transition sm:w-[17rem] ${active ? "border-app-brand bg-app-brand-soft/50 ring-2 ring-app-brand/15" : "border-app-line hover:border-app-brand/40"}`}
+              onPointerDown={(pointer) => {
+                pointerStart.current = { x: pointer.clientX, y: pointer.clientY, moved: false };
+              }}
+              onPointerMove={(pointer) => {
+                if (!pointerStart.current) return;
+                if (Math.hypot(pointer.clientX - pointerStart.current.x, pointer.clientY - pointerStart.current.y) > 8) {
+                  pointerStart.current.moved = true;
+                }
+              }}
+              onPointerCancel={() => {
+                pointerStart.current = null;
+              }}
+              onClick={(click) => {
+                const moved = pointerStart.current?.moved;
+                pointerStart.current = null;
+                if (moved) {
+                  click.preventDefault();
+                  return;
+                }
+                onSelect(item.id);
+              }}
+            >
+              <InvitationAppearance design={designForTemplate(design, item.id)} event={event} compact />
+              <div className="flex items-center justify-between gap-2 px-1 pt-3">
+                <div className="min-w-0">
+                  <strong className="block truncate text-sm">{item.label}</strong>
+                  <span className="mt-0.5 block text-xs text-app-ink-muted">
+                    {OCCASION_CATALOG.find(({ id }) => id === item.occasion)?.label}
+                  </span>
+                </div>
+                <span
+                  className={`grid size-6 shrink-0 place-items-center rounded-full border ${active ? "border-app-brand bg-app-brand text-white" : "border-app-line bg-app-surface"}`}
+                  aria-hidden="true"
+                >
+                  {active ? <Check className="size-3.5" /> : index + 1}
+                </span>
+              </div>
+              <div className="mt-2 flex overflow-hidden rounded-full px-1" aria-hidden="true">
+                {Object.values(INVITATION_PALETTES[item.palette]).map((color) => (
+                  <span key={color} className="h-1.5 flex-1" style={{ backgroundColor: color }} />
+                ))}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 async function uploadCover(file: File, onProgress: (value: number) => void) {
@@ -461,28 +577,27 @@ export function InvitationStudio({ organizationId }: { organizationId: string })
                     </div>
                     <Button type="button" size="sm" variant="ghost" onClick={fillExample}>Usar exemplo</Button>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {recommended.map((item) => (
-                      <button key={item.id} type="button" aria-pressed={draft.design.template === item.id} onClick={() => selectTemplate(item.id)}
-                        className={`rounded-[1.25rem] border p-2 text-left transition ${draft.design.template === item.id ? "border-app-brand ring-2 ring-app-brand/15" : "border-app-line hover:border-app-brand/40"}`}>
-                        <InvitationAppearance design={designForTemplate(draft.design, item.id)} event={previewEvent} compact />
-                        <strong className="mt-2 block px-1 text-sm">{item.label}</strong>
-                      </button>
-                    ))}
-                    <details className="col-span-2 sm:col-span-3">
-                      <summary className="cursor-pointer rounded-full border border-app-line px-4 py-3 text-center text-sm font-semibold">Ver os 20 modelos</summary>
-                      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                        {INVITATION_TEMPLATE_CATALOG.map((item) => (
-                          <button key={item.id} type="button" aria-pressed={draft.design.template === item.id} onClick={() => selectTemplate(item.id)}
-                            className={`rounded-[1rem] border p-2 text-left ${draft.design.template === item.id ? "border-app-brand bg-app-brand-soft" : "border-app-line"}`}>
-                            <InvitationAppearance design={designForTemplate(draft.design, item.id)} event={previewEvent} compact />
-                            <span className="mt-2 block text-xs font-semibold">{item.label}</span>
-                            <span className="block text-[11px] text-app-ink-muted">{OCCASION_CATALOG.find(({ id }) => id === item.occasion)?.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </details>
-                  </div>
+                  <TemplateCarousel
+                    templates={recommended}
+                    selected={draft.design.template}
+                    design={draft.design}
+                    event={previewEvent}
+                    onSelect={selectTemplate}
+                    label={`${recommended.length} modelos recomendados`}
+                  />
+                  <details className="mt-4">
+                    <summary className="cursor-pointer rounded-full border border-app-line bg-app-surface-muted/50 px-4 py-3 text-center text-sm font-semibold">Explorar todos os 20 modelos</summary>
+                    <div className="mt-3 rounded-[1.25rem] border border-app-line bg-app-surface-muted/30 p-3">
+                      <TemplateCarousel
+                        templates={INVITATION_TEMPLATE_CATALOG}
+                        selected={draft.design.template}
+                        design={draft.design}
+                        event={previewEvent}
+                        onSelect={selectTemplate}
+                        label="Deslize para explorar os 20 modelos"
+                      />
+                    </div>
+                  </details>
                 </div>
                 {savedTemplates.length > 0 && (
                   <div className="space-y-3 rounded-[1.25rem] border border-app-line bg-app-surface-muted/40 p-4">
