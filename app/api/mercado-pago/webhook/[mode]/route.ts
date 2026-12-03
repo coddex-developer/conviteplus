@@ -10,6 +10,8 @@ import {
   recurringInvoice,
 } from "@/lib/mercado-pago-reconciliation";
 import { finishWebhookEvent, startWebhookEvent } from "@/lib/mercado-pago-webhook-log";
+import { flushOutboxSoon } from "@/lib/notifications/flush";
+import { notifyOrganizationOwner } from "@/lib/notifications/triggers";
 import MercadoPagoSettingsDB from "@/models/MercadoPagoSettingsDB";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
@@ -133,6 +135,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     eventLog = await startWebhookEvent({ mode, type: type!, resourceId: id, requestId });
     const done = async () => {
       await finishWebhookEvent(eventLog, "processed");
+      flushOutboxSoon(10);
       return new NextResponse(null, { status: 200 });
     };
 
@@ -240,6 +243,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
 
     if (agreement.status === "cancelled") {
+      const current = await SubscriptionDB.findOne({ organizationId: order.organizationId, providerSubscriptionId: preapprovalId })
+        .select("expiresAt").lean();
+      await notifyOrganizationOwner("subscription_cancelled", order.organizationId, {
+        dedupeKey: `subscription_cancelled:${preapprovalId}`, mode,
+        payload: { planName: order.planName, scheduled: Boolean(current && current.expiresAt.getTime() > Date.now()), expiresAt: current?.expiresAt?.toISOString() },
+      });
       await SubscriptionDB.updateOne(
         { organizationId: order.organizationId, providerSubscriptionId: preapprovalId },
         {

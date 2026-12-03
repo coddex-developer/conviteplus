@@ -182,11 +182,7 @@ export function buildEmailHtml(
     '<tr><td style="height:6px;background-color:' +
       PRIMARY_COLOR +
       ';font-size:0;">&nbsp;</td></tr>',
-    '<tr><td style="padding:28px 28px 8px;">',
-    '<span style="font-size:20px;font-weight:700;color:' +
-      PRIMARY_COLOR +
-      ';">Convite<span style="color:#1a1a1a;">Plus</span></span>',
-    "</td></tr>",
+    '<tr><td style="padding:28px 28px 8px;"><!--conviteplus-logo--></td></tr>',
     '<tr><td style="padding:16px 28px 8px;font-size:15px;line-height:1.6;color:' +
       TEXT_COLOR +
       ';">',

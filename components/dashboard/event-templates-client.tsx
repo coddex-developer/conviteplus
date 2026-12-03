@@ -36,6 +36,7 @@ import {
   type EmailTemplateKey,
   type EmailTemplateMap,
 } from "@/lib/email-notifications";
+import { previewWithBrandLogo } from "@/lib/email-brand-shared";
 
 type Props = { eventId: string; organizer?: boolean };
 
@@ -329,7 +330,7 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
         buildPreviewVariables(previewData?.variables ?? SAMPLE_VARIABLES),
       );
       setPreviewSubject(rendered.subject);
-      setPreviewHtml(rendered.html);
+      setPreviewHtml(previewWithBrandLogo(rendered.html, window.location.origin));
       setPreviewKey(key);
     } catch (error) {
       toast.error("Não foi possível gerar a prévia", {

@@ -1,6 +1,7 @@
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { googleProfileName, googleProfilePicture } from "@/lib/google-profile";
+import { notifyUser } from "@/lib/notifications/triggers";
 import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import UserDB from "@/models/UserDB";
@@ -47,6 +48,9 @@ export async function authenticateGoogleOrganizer(identity: {
     const organization = await new OrganizationDB({ name }).save({ session });
     await new OrganizationMemberDB({ userId: created._id, organizationId: organization._id, role: "owner" }).save({ session });
     await recordAudit({ role: "organizer", actorId: created._id, organizationId: organization._id, resourceId: created._id, action: "organizer.signup_google" }, session);
+    await notifyUser("organizer_welcome", created._id, {
+      organizationId: organization._id, dedupeKey: `organizer_welcome:${created._id}`,
+    }, session);
     return { userId: created._id, organizationId: organization._id };
   });
 }

@@ -6,6 +6,7 @@ const schema = new mongoose.Schema(
     login: { type: String, required: true },
     name: { type: String, required: true, trim: true },
     phone: { type: String, trim: true, maxlength: 11 },
+    marketingOptOutAt: { type: Date, default: null },
     active: { type: Boolean, default: true, required: true },
     emailVerifiedAt: { type: Date, default: null },
     googleSub: { type: String, select: false },

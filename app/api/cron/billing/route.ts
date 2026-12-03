@@ -9,6 +9,8 @@ import CheckoutChargeDB from "@/models/CheckoutChargeDB";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
 import { syncMercadoPagoPayment } from "@/lib/mercado-pago-payment-sync";
+import { runAutomationCycle } from "@/lib/notifications/cycle";
+import { notifyOrganizationOwner } from "@/lib/notifications/triggers";
 
 function isAuthorized(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -73,6 +75,10 @@ export async function GET(request: NextRequest) {
         actorRole: "system",
       }]);
       subscriptionsExpired++;
+      await notifyOrganizationOwner("subscription_expired", subscription.organizationId, {
+        dedupeKey: `subscription_expired:${subscription._id}:${subscription.expiresAt.toISOString()}`,
+        payload: { planName: subscription.planName }, mode,
+      });
     }
 
     const monthlyRights = await EventPublicationDB.find({
@@ -126,9 +132,13 @@ export async function GET(request: NextRequest) {
       validUntil: { $lte: now },
     });
 
+    // Roda depois da conciliação: lembretes de pendência só consideram o estado já consultado no provedor.
+    const automations = await runAutomationCycle();
+
     return NextResponse.json({
       ran: true,
       ...reconciliation,
+      automations,
       subscriptionsExpired,
       monthlyRightsExpired,
       packageRightsExpired,

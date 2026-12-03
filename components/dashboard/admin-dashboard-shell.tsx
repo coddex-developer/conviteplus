@@ -19,6 +19,7 @@ import {
   LogOut,
   Menu,
   Settings2,
+  Zap,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -46,6 +47,7 @@ export function AdminDashboardShell({
     pathname.startsWith("/admin/planos") || pathname.startsWith("/admin/assinaturas") || pathname.startsWith("/admin/pagamentos") ? "Cobrança" :
     pathname.startsWith("/admin/documentacao") ? "Central de Ajuda" :
     pathname.startsWith("/admin/suporte") ? "Suporte" :
+    pathname.startsWith("/admin/automacoes") ? "Automações" :
     pathname.startsWith("/admin/logs") ? "Auditoria" :
     onSettings ? "Configurações" : "Painel";
 
@@ -87,6 +89,12 @@ export function AdminDashboardShell({
       active: pathname.startsWith("/admin/suporte"),
     },
     {
+      href: "/admin/automacoes",
+      label: "Automações",
+      icon: Zap,
+      active: pathname.startsWith("/admin/automacoes"),
+    },
+    {
       href: "/admin/logs",
       label: "Auditoria",
       icon: ClipboardList,
@@ -104,7 +112,7 @@ export function AdminDashboardShell({
     navItems[1],
     { href: "/admin/organizadores", label: "Contas", icon: UsersRound, active: pathname.startsWith("/admin/organizadores") || pathname.startsWith("/admin/convidados") },
     navItems[3],
-    navItems[7],
+    navItems[8],
   ];
   const accountsActive = pathname.startsWith("/admin/organizadores") || pathname.startsWith("/admin/convidados");
 

@@ -1,0 +1,69 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getAdminSession } from "@/lib/admin-auth";
+import { getAdminSettingsRecord, getSmtpSettings } from "@/lib/admin-settings";
+import { recordAudit } from "@/lib/audit";
+import { resolveBrandOrigin } from "@/lib/email-brand";
+import dbConnect from "@/lib/mongodb";
+import { NOTIFICATION_CATALOG } from "@/lib/notifications/catalog";
+import { renderNotificationEmail } from "@/lib/notifications/layout";
+import { SAMPLE_PAYLOAD } from "@/lib/notifications/samples";
+import { processOutbox } from "@/lib/notifications/outbox";
+import { isSmtpConfigured, sendNotificationEmail } from "@/lib/smtp";
+import NotificationOutboxDB from "@/models/NotificationOutboxDB";
+import NotificationSettingDB from "@/models/NotificationSettingDB";
+
+const types = Object.keys(NOTIFICATION_CATALOG) as [string, ...string[]];
+const Body = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("settings"), type: z.enum(types), enabled: z.boolean().optional(), delayMinutes: z.number().int().min(0).max(60 * 24 * 90).optional() }).strict(),
+  z.object({ action: z.literal("retry"), id: z.string().regex(/^[a-f0-9]{24}$/i) }).strict(),
+  z.object({ action: z.literal("test"), type: z.enum(types) }).strict(),
+]);
+
+export async function POST(request: NextRequest) {
+  try {
+    const actor = await getAdminSession(request);
+    if (!actor) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401 });
+    const parsed = Body.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ message: "Confira os dados informados." }, { status: 400 });
+    await dbConnect();
+    const body = parsed.data;
+
+    if (body.action === "settings") {
+      const def = NOTIFICATION_CATALOG[body.type];
+      if (def.essential && body.enabled === false) {
+        return NextResponse.json({ message: "Mensagens essenciais não podem ser desativadas." }, { status: 400 });
+      }
+      const row = await NotificationSettingDB.findOneAndUpdate({ type: body.type }, {
+        $set: { ...(body.enabled !== undefined && { enabled: body.enabled }), ...(body.delayMinutes !== undefined && { delayMinutes: body.delayMinutes }) },
+      }, { upsert: true, new: true });
+      await recordAudit({ actorId: actor.id, role: "admin", resourceId: row._id, action: "automation.settings", reason: body.type });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (body.action === "retry") {
+      // Só falhas definitivas voltam à fila; estados incertos exigem verificação no provedor antes de qualquer reenvio.
+      const entry = await NotificationOutboxDB.findOneAndUpdate(
+        { _id: body.id, status: "failed" },
+        { $set: { status: "scheduled", nextAttemptAt: new Date(), attempts: 0, error: "", reason: "Reprocessado pelo administrador" } },
+      );
+      if (!entry) return NextResponse.json({ message: "Somente falhas definitivas podem ser reprocessadas." }, { status: 409 });
+      await recordAudit({ actorId: actor.id, role: "admin", resourceId: entry._id, action: "automation.retry", reason: entry.type });
+      await processOutbox({ limit: 3 });
+      const current = await NotificationOutboxDB.findById(entry._id).select("status reason").lean();
+      return NextResponse.json({ status: current?.status, reason: current?.reason });
+    }
+
+    // Teste: sempre para o contato configurado do administrador, nunca para um endereço informado no navegador.
+    const [smtp, settings, origin] = await Promise.all([getSmtpSettings(), getAdminSettingsRecord(), resolveBrandOrigin()]);
+    const to = settings?.contactEmail || smtp.fromEmail;
+    if (!isSmtpConfigured(smtp) || !to || !origin) {
+      return NextResponse.json({ message: "Configure o SMTP, o e-mail de contato e a URL pública antes de enviar um teste." }, { status: 409 });
+    }
+    const content = renderNotificationEmail(NOTIFICATION_CATALOG[body.type].render(SAMPLE_PAYLOAD), origin);
+    await sendNotificationEmail(smtp, { to, ...content, subject: `[Teste] ${content.subject}` });
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ message: "Não foi possível concluir a ação." }, { status: 500 });
+  }
+}

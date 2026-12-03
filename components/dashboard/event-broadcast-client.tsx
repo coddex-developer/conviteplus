@@ -37,6 +37,7 @@ import {
   emailBodyToHtml,
   isValidEmailButtonUrl,
 } from "@/lib/email-notifications";
+import { previewWithBrandLogo } from "@/lib/email-brand-shared";
 import type {
   BroadcastOverview,
   BroadcastRecipient,
@@ -313,10 +314,13 @@ export function EventBroadcastClient({ eventId, organizer = false }: Props) {
       fillVariables(subject.trim(), variables) || "(sem assunto)",
     );
     setPreviewHtml(
-      buildEmailHtml(
-        emailBodyToHtml(fillVariables(message.trim(), variables)),
-        link,
-        { buttonLabel: fillVariables(buttonLabel, variables) },
+      previewWithBrandLogo(
+        buildEmailHtml(
+          emailBodyToHtml(fillVariables(message.trim(), variables)),
+          link,
+          { buttonLabel: fillVariables(buttonLabel, variables) },
+        ),
+        window.location.origin,
       ),
     );
     setPreviewOpen(true);

@@ -8,6 +8,7 @@ import BillingLedgerDB from "@/models/BillingLedgerDB";
 import EventPublicationDB from "@/models/EventPublicationDB";
 import EventDB from "@/models/EventDB";
 import { activateEventPublication } from "@/lib/billing";
+import { notifyUser } from "@/lib/notifications/triggers";
 
 const providerId = z.union([z.number().int().positive(), z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/)]).transform(String);
 const providerDate = z.string().transform((value) => new Date(value)).refine((value) => Number.isFinite(value.getTime()));
@@ -184,6 +185,11 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
       }], { session });
     }
 
+    let coverageUntil: Date | undefined = awarded && order.kind === "package" && payment.date_approved
+      ? paidInterval(payment.date_approved, "package", creditValidityDays)
+      : undefined;
+    let publicationOutcome: "none" | "published" | "failed" = "none";
+
     if (order.kind === "monthly") {
       if (approved && !previouslyApproved) {
         const existingSubscription = await SubscriptionDB.findOne({ organizationId: order.organizationId }).session(session).lean();
@@ -193,6 +199,7 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
           order.periodDays,
           existingSubscription?.expiresAt,
         );
+        coverageUntil = validUntil;
         const nextPlan = existingSubscription?.pendingPlanId
           ? {
               planId: existingSubscription.pendingPlanId,
@@ -281,7 +288,9 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
           { $set: { autoPublishedAt: new Date() } },
           { session },
         );
+        publicationOutcome = "published";
       } catch (error) {
+        publicationOutcome = "failed";
         await BillingLedgerDB.create([{
           organizationId: order.organizationId,
           kind: "publication_suspended",
@@ -294,6 +303,38 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
           actorRole: "system",
         }], { session });
       }
+    }
+
+    // Outbox na mesma transação: o registro só existe se a conciliação foi confirmada; o envio ocorre fora dela.
+    const base = { organizationId: order.organizationId, orderId: order._id, providerPaymentId: payment.id, mode: order.mode };
+    const eventName = order.eventId
+      ? (await EventDB.findById(order.eventId).select("eventName").session(session).lean())?.eventName
+      : undefined;
+    const money = { planName: order.planName, amountCents: order.amountCents, orderId: String(order._id) };
+    if (awarded && !previouslyApproved) {
+      await notifyUser("payment_approved", order.buyerId, {
+        ...base, dedupeKey: `payment_approved:${payment.id}`,
+        payload: {
+          ...money, kind: order.kind, credits: order.kind === "package" ? order.eventLimit : 0,
+          validUntil: coverageUntil?.toISOString(), publication: publicationOutcome, eventName,
+        },
+      }, session);
+      if (publicationOutcome === "failed" && order.eventId) {
+        await notifyUser("auto_publication_failed", order.buyerId, {
+          ...base, eventId: order.eventId, dedupeKey: `auto_publication_failed:${payment.id}`,
+          payload: { ...money, eventId: String(order.eventId), eventName },
+        }, session);
+      }
+    } else if (payment.status === "rejected" && existing?.status !== "rejected") {
+      await notifyUser("payment_rejected", order.buyerId, { ...base, dedupeKey: `payment_rejected:${payment.id}`, payload: money }, session);
+    } else if (payment.status === "refunded" && existing?.paymentState !== "refunded") {
+      await notifyUser("payment_refunded", order.buyerId, { ...base, dedupeKey: `payment_refunded:${payment.id}`, payload: money }, session);
+    } else if (["charged_back", "in_mediation"].includes(payment.status) && existing?.status !== payment.status) {
+      await notifyUser("payment_disputed", order.buyerId, { ...base, dedupeKey: `payment_disputed:${payment.id}:${payment.status}`, payload: money }, session);
+    } else if (partiallyRefunded && refundedAmount !== (existing?.refundedAmountCents ?? 0)) {
+      await notifyUser("payment_partially_refunded", order.buyerId, {
+        ...base, dedupeKey: `payment_partially_refunded:${payment.id}:${refundedAmount}`, payload: { ...money, refundedAmountCents: refundedAmount },
+      }, session);
     }
   });
 }

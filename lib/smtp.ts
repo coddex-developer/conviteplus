@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import type { SmtpEncryption, SmtpSettings } from "@/lib/admin-settings";
+import { applyBrandLogo } from "@/lib/email-brand";
 
 export type SmtpConfigInput = {
   fromEmail: string;
@@ -93,7 +94,7 @@ export async function sendTestEmail(
       to: testEmail,
       subject: "Teste de e-mail — ConvitePlus",
       text: "Este é um e-mail de teste do ConvitePlus. Se você recebeu esta mensagem, o servidor SMTP está configurado corretamente.",
-      html: '<div style="font-family:Arial,sans-serif;color:#1a1a1a;"><h2 style="color:#5b46e0;">ConvitePlus</h2><p>Este é um e-mail de teste. Se você recebeu esta mensagem, o servidor SMTP está configurado corretamente.</p></div>',
+      html: await applyBrandLogo('<div style="font-family:Arial,sans-serif;color:#1a1a1a;"><!--conviteplus-logo--><p>Este é um e-mail de teste. Se você recebeu esta mensagem, o servidor SMTP está configurado corretamente.</p></div>'),
     });
     return {
       success: true,
@@ -142,7 +143,7 @@ export async function sendNotificationEmail(
       to: payload.to,
       subject: payload.subject,
       text: payload.text,
-      html: payload.html,
+      html: await applyBrandLogo(payload.html),
     });
     return info;
   } finally {
@@ -208,6 +209,7 @@ export async function sendNotificationEmailBatch(
     password: config.password,
   });
   const results: BatchEmailResult[] = [];
+  const branded = await Promise.all(payloads.map((payload) => applyBrandLogo(payload.html)));
 
   try {
     for (let index = 0; index < payloads.length; index += 1) {
@@ -218,7 +220,7 @@ export async function sendNotificationEmailBatch(
           to: payload.to,
           subject: payload.subject,
           text: payload.text,
-          html: payload.html,
+          html: branded[index],
         });
         results.push({ to: payload.to, status: "sent" });
       } catch (error) {

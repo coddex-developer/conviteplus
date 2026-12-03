@@ -5,6 +5,8 @@ import { verifyOtp } from "@/lib/guest-otp";
 import dbConnect from "@/lib/mongodb";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import { endSession, issueSession } from "@/lib/session";
+import { flushOutboxSoon } from "@/lib/notifications/flush";
+import { notifyUser } from "@/lib/notifications/triggers";
 import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import UserDB from "@/models/UserDB";
@@ -67,6 +69,9 @@ export async function POST(request: NextRequest) {
           organizationId: organization._id,
           action: "organizer.signup_email",
         }, session);
+        await notifyUser("organizer_welcome", user._id, {
+          organizationId: organization._id, dedupeKey: `organizer_welcome:${user._id}`,
+        }, session);
         return { kind: "created" as const, user, organization };
       }
 
@@ -120,6 +125,7 @@ export async function POST(request: NextRequest) {
       created: result.kind === "created",
       organizationId: String(result.organization._id),
     });
+    if (result.kind === "created") flushOutboxSoon(5);
     await issueSession(response, "organizer", result.user._id, result.organization._id);
     return response;
   } catch (error) {

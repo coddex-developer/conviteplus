@@ -2,6 +2,7 @@ import { publicationGrant, requireEventCapacity } from "@/lib/billing";
 import type { Types } from "mongoose";
 import { eventSlug } from "@/lib/event-slug";
 import { recordAudit } from "@/lib/audit";
+import { notifyUser } from "@/lib/notifications/triggers";
 import { withDbTransaction } from "@/lib/db-transaction";
 import type { EventSchema } from "@/lib/event-schema";
 import type { InvitationDesign } from "@/lib/invitation-design";
@@ -136,6 +137,11 @@ export async function createOrganizerEvent(
       organizationId: scope.organizationId,
       resourceId: event._id,
       action: "event.create",
+    }, session);
+    // Chave por organização: só o primeiro convite gera a mensagem.
+    await notifyUser("first_invitation_created", scope.userId, {
+      organizationId: scope.organizationId, eventId: event._id, dedupeKey: `first_invitation:${scope.organizationId}`,
+      payload: { eventId: String(event._id), eventName: event.eventName },
     }, session);
     return EventDB.findOne({ _id: event._id, organizationId: scope.organizationId })
       .select(ORGANIZER_EVENT_FIELDS).session(session).lean();
@@ -312,6 +318,7 @@ export async function updateOrganizerEvent(
       timeOfEvent: event.timeOfEvent,
       rsvpDeadline: event.rsvpDeadline,
     };
+    const previousPublished = event.published;
     event.set(fields);
     validateCompanionNotice(event);
     validateSchedule({
@@ -333,6 +340,14 @@ export async function updateOrganizerEvent(
       resourceId: event._id,
       action: "event.update",
     }, session);
+    if (fields.published !== undefined && Boolean(fields.published) !== (previousPublished !== false)) {
+      await notifyUser(fields.published ? "invitation_published" : "invitation_unpublished", scope.userId, {
+        organizationId: scope.organizationId, eventId: event._id,
+        // A chave inclui a versão para que ciclos distintos de publicar/despublicar gerem mensagens distintas.
+        dedupeKey: `${fields.published ? "invitation_published" : "invitation_unpublished"}:${event._id}:${updated.updatedAt?.getTime() ?? Date.now()}`,
+        payload: { eventId: String(event._id), eventName: updated.eventName },
+      }, session);
+    }
     return updated;
   });
 }

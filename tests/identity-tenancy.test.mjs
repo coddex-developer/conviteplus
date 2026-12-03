@@ -10,6 +10,11 @@ import { matchesLegacyIndex, processPlan } from "../scripts/migrate-identities.m
 const { NextRequest, NextResponse } = nextServer;
 const loadPackage = createRequire(import.meta.url);
 
+const notificationStubs = {
+  notifyUser: async () => {}, notifyOrganizationOwner: async () => {}, flushOutboxSoon: () => {},
+  runAutomationCycle: async () => ({ ran: true, scheduled: {}, processed: 0 }),
+};
+
 function loadSource(filename, dependencies) {
   const source = readFileSync(new URL(`../${filename}`, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, {
@@ -20,7 +25,9 @@ function loadSource(filename, dependencies) {
     },
   });
   const mod = { exports: {} };
-  const resolve = (name) => Object.hasOwn(dependencies, name) ? dependencies[name] : loadPackage(name);
+  // O motor de notificações é testado separadamente; nos demais testes os gatilhos são no-ops.
+  const resolve = (name) => Object.hasOwn(dependencies, name) ? dependencies[name]
+    : name.startsWith("@/lib/notifications/") ? notificationStubs : loadPackage(name);
   Function("require", "module", "exports", outputText)(resolve, mod, mod.exports);
   return mod.exports;
 }
@@ -1006,7 +1013,9 @@ test("Mercado Pago rejects altered signatures and duplicate package approvals ne
   const order = { _id: ownEventId, organizationId: owner.organizationId, mode: "test", kind: "package", amountCents: 14900,
     periodDays: 30, eventLimit: 3, peoplePerEvent: 100, collectorId: "345", save: async () => {} };
   const charges = new Map();
+  const notified = [];
   const { reconcileCheckoutPayment, paidInterval } = loadSource("lib/mercado-pago-reconciliation.ts", {
+    "@/lib/notifications/triggers": { notifyUser: async (type, _user, extra) => { notified.push([type, extra.dedupeKey]); } },
     "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
     "@/lib/billing": {
       lockOrganizationBilling: async (organizationId) => organizationId === owner.organizationId,
@@ -1048,6 +1057,9 @@ test("Mercado Pago rejects altered signatures and duplicate package approvals ne
   await reconcileCheckoutPayment(ownEventId, approved);
   assert.equal(charges.get("333").packageCreditGrant, 0);
   assert.equal(charges.get("333").status, "refunded");
+  // Uma notificação por evento financeiro: o segundo pagamento real (444) não concede nem avisa "aprovado" de novo.
+  assert.deepEqual(notified.map(([type]) => type), ["payment_approved", "payment_refunded"]);
+  assert.deepEqual(notified[0], ["payment_approved", "payment_approved:333"]);
   assert.equal(paidInterval(approved.date_approved, "monthly", 30).toISOString(), "2027-02-28T10:00:00.000Z");
 });
 

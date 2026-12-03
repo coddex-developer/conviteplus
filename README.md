@@ -135,6 +135,50 @@ página do evento do convidado.
 
 ## Publicação e Mercado Pago
 
+### Notificações e automações
+
+Um único motor persistente (`lib/notifications/`) cuida das mensagens do organizador, separado do agendador de
+lembretes de evento (`lib/email-scheduler.ts`, que continua responsável pelos lembretes aos convidados).
+
+- **Outbox** (`NotificationOutboxDB`): cada mensagem é registrada de forma idempotente por evento de negócio e
+  ambiente (`modo:chave`), sem nunca enviar SMTP dentro de transações. Eventos financeiros gravam o registro na mesma
+  transação da conciliação; o envio ocorre depois. O worker (`processOutbox`) usa claim atômico, lease de 5 min,
+  retentativas com backoff exponencial e jitter (máx. 5), erros permanentes separados dos temporários e revalida a
+  condição imediatamente antes de enviar (um agendamento obsoleto vira “cancelada”).
+- **Estados**: agendada, em envio, aceita pelo SMTP, sem confirmação (incerta), falhou, cancelada, suprimida. “Aceita”
+  significa aceita pelo SMTP, não entregue nem lida. Se o processo cai entre o aceite e a gravação, o registro fica
+  “sem confirmação” e **não é reenviado automaticamente** (limitação residual de SMTP genérico: sem exatamente-uma-vez).
+- **Catálogo implementado**: boas-vindas do organizador (e-mail e Google), primeiro convite, convite publicado e
+  despublicado, pagamento aprovado (compondo créditos/assinatura/publicação), recusado, em processamento prolongado,
+  estorno total e parcial, contestação, falha de publicação automática, assinatura cancelada/encerrada, publicação
+  perto de expirar e o funil (cadastro sem convite, criação abandonada, convite pronto não publicado, checkout
+  abandonado). Mensagens essenciais (financeiras) não podem ser desativadas no painel.
+- **Funil**: `scheduleFunnelNotifications` procura marcos reais (cadastro, rascunho, pedido) e agenda; mensagens
+  comerciais respeitam descadastro (`UserDB.marketingOptOutAt`, link com token HMAC limitado ao propósito), 1 por 24 h
+  e teto semanal (`NOTIFICATIONS_WEEKLY_COMMERCIAL_CAP`, padrão 3). Não há desconto nem urgência artificial.
+- **Execução**: o ciclo (`runAutomationCycle`) roda nos crons existentes (`/api/cron/billing` e
+  `/api/cron/notifications`, ambos diários no `vercel.json`) e, logo após webhooks/cadastros, via `after()`.
+  Atrasos de 30 min ou 2 h só são cumpridos com precisão se o cron rodar com essa frequência: no plano Hobby da
+  Vercel (diário) o atraso efetivo é de até 24 h; use um agendador externo autenticado (`Authorization: Bearer
+  <CRON_SECRET>`) a cada 5–15 min para a precisão sugerida. Nenhum serviço foi contratado.
+- **Admin** (`/admin/automacoes`): visão geral por estado, ambiente e período; funil com denominador (aceitas pelo
+  SMTP) e conversão atribuída (marco real em até 7 dias; atribuição por proximidade, não causalidade); catálogo com
+  ativar/desativar (não essenciais), atraso, prévia fiel (com a logo) e envio de teste ao contato do administrador;
+  histórico paginado e filtrável com reprocessamento de falhas definitivas (revalida a condição; nunca reenvia estado
+  incerto ou já aceito). Ações ficam na auditoria.
+- **Logo oficial**: `public/images/logo.png` (usada no site) é servida em versão leve `public/images/email-logo.png`
+  (mesma arte, 420 px). Todos os e-mails passam por `applyBrandLogo` na camada SMTP (`lib/smtp.ts`): os templates usam
+  o marcador `<!--conviteplus-logo-->` e, se um e-mail não tiver o marcador, o cabeçalho é injetado. O domínio vem de
+  `PUBLIC_APP_URL` (ou `MERCADO_PAGO_CHECKOUT_ORIGIN`/URL de produção/URL pública salva no admin); sem domínio, fica a
+  identificação textual “ConvitePlus”. Prévias administrativas usam o mesmo cabeçalho.
+- **Entregabilidade (externo, não verificado)**: confirme SPF, DKIM e DMARC do domínio remetente e a política de
+  bounce no provedor; o sistema não afirma que estão ativos.
+- **Ainda não implementados**: segurança da conta (e-mail alterado, suspeita de acesso, suspensão/reativação,
+  exclusão), `checkout_created`/`payment_pending` separados, expiração confirmada pelo provedor (o modelo hoje não
+  registra expiração do provedor), renovação (lembrete/falha), `credits_expiring`, mudança relevante do evento,
+  RSVP (confirmação, resumo, prazo), agradecimento pós-evento e reativação de contas inativas.
+
+
 ### Privacidade e estados de publicação
 
 Publicar é disponibilizar o convite por link, não divulgá-lo: a home mostra apenas

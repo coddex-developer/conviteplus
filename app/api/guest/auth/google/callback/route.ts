@@ -10,6 +10,7 @@ import GuestAccountDB from "@/models/GuestAccountDB";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { issueSession } from "@/lib/session";
+import { flushOutboxSoon } from "@/lib/notifications/flush";
 import { authenticateGoogleOrganizer } from "@/lib/organizer-google";
 import { googleProfileName, googleProfilePicture } from "@/lib/google-profile";
 import * as z from "zod";
@@ -207,6 +208,7 @@ export async function GET(request: NextRequest) {
       if (!scope) return fail(request, "organizer_account", mode);
       const response = redirectTo(request, safeOrganizerReturnTo(stateFlow?.nextPath ?? request.cookies.get(NEXT_COOKIE)?.value), true);
       await issueSession(response, "organizer", scope.userId, scope.organizationId);
+      flushOutboxSoon(5);
       return response;
     }
     const existingGoogleAccount = await GuestAccountDB.findOne({

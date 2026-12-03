@@ -58,7 +58,7 @@ export async function sendEmailVerification(input: {
     '<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;">',
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">',
     '<tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #e8e8ee;border-radius:14px;overflow:hidden;">',
-    '<tr><td style="padding:28px 28px 8px;font-size:20px;font-weight:700;color:#5b46e0;">ConvitePlus</td></tr>',
+    '<tr><td style="padding:28px 28px 8px;"><!--conviteplus-logo--></td></tr>',
     '<tr><td style="padding:16px 28px 8px;font-size:15px;line-height:1.6;">',
     `Olá, ${input.name}! Confirme seu endereço de e-mail para receber as notificações dos seus eventos no ConvitePlus.`,
     "</td></tr>",
@@ -176,11 +176,7 @@ function buildGuestAccountEmailHtml(input: {
     '<tr><td style="height:6px;background-color:' +
       BRAND_COLOR +
       ';font-size:0;line-height:0;">&nbsp;</td></tr>',
-    '<tr><td style="padding:28px 32px 0;"><span style="font-size:20px;font-weight:700;color:' +
-      BRAND_COLOR +
-      ';">Convite<span style="color:' +
-      TEXT_COLOR +
-      ';">Plus</span></span></td></tr>',
+    '<tr><td style="padding:28px 32px 0;"><!--conviteplus-logo--></td></tr>',
     '<tr><td style="padding:20px 32px 0;"><h1 style="margin:0;font-size:24px;line-height:1.3;font-weight:700;color:' +
       TEXT_COLOR +
       ';">' +

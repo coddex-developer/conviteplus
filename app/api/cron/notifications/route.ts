@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { runEmailNotificationCycle } from "@/lib/email-scheduler";
+import { runAutomationCycle } from "@/lib/notifications/cycle";
 import { NextRequest, NextResponse } from "next/server";
 
 function isAuthorized(request: NextRequest) {
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const result = await runEmailNotificationCycle();
+    const automations = await runAutomationCycle();
     return NextResponse.json({
       ran: result.ran,
       ...(result.reason ? { reason: result.reason } : {}),
@@ -30,6 +32,7 @@ export async function GET(request: NextRequest) {
       skipped: result.skipped,
       alreadySent: result.alreadySent,
       warnings: result.warnings,
+      automations,
     });
   } catch (error) {
     console.error("Erro ao executar ciclo de notificações por e-mail:", error);
