@@ -22,6 +22,7 @@ import { InvitationView } from "@/components/invitation-view";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
+import { StudioExtras } from "@/components/organizer/studio-extras";
 import {
   Dialog,
   DialogContent,
@@ -1241,6 +1242,13 @@ export function InvitationStudio({
                     </div>
                   ))}
                 </div>
+                {initialEvent && (
+                  <StudioExtras
+                    eventId={initialEvent.id}
+                    design={{ ...draft.design, attentionMessage: draft.attentionMessage }}
+                    onApplyDesign={(applied) => update({ design: applied, attentionMessage: applied.attentionMessage })}
+                  />
+                )}
                 <p className="studio-review-note">
                   {editing
                     ? "As alterações serão validadas pelo servidor e o histórico de versões do convite será preservado."
@@ -1289,24 +1297,20 @@ export function InvitationStudio({
             </DialogTitle>
             <DialogDescription>
               {initialEvent?.published
-                ? "O evento já está publicado. Você pode manter as alterações privadas ou atualizar o convite publicado."
+                ? "O evento está publicado: as alterações valem para o mesmo link, sem novo crédito. Para testar antes, despublique o convite."
                 : "Salvar como rascunho é gratuito. Publicar depende do benefício mensal ou dos créditos disponíveis."}
             </DialogDescription>
           </DialogHeader>
           <div className="studio-finalize-options">
-            <button disabled={saving} onClick={() => void createEventDraft(false)} type="button">
+            {!initialEvent?.published && <button disabled={saving} onClick={() => void createEventDraft(false)} type="button">
               <span>{editing ? "Salvar alterações" : "Salvar como rascunho"}</span>
-              <small>
-                {initialEvent?.published
-                  ? "Atualiza os dados do evento e mantém a versão visual publicada."
-                  : "Guarda o evento para continuar depois, sem consumir créditos."}
-              </small>
-            </button>
+              <small>Guarda o evento para continuar depois, sem consumir créditos.</small>
+            </button>}
             <button disabled={saving} onClick={() => void createEventDraft(true)} type="button">
-              <span>{initialEvent?.published ? "Atualizar convite publicado" : "Publicar convite"}</span>
+              <span>{initialEvent?.published ? "Salvar e atualizar convite" : "Publicar convite"}</span>
               <small>
                 {initialEvent?.published
-                  ? "Aplica também o design revisado ao convite que já está no ar."
+                  ? "Aplica dados, design e presentes de uma vez ao convite no ar, mantendo respostas e link."
                   : "Clientes mensais usam o plano; demais usuários usam o saldo de créditos."}
               </small>
             </button>

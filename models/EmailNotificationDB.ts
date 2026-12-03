@@ -5,6 +5,7 @@ export const EMAIL_NOTIFICATION_TYPES = [
   "maybe_reminder",
   "maybe_final_reminder",
   "declined_followup",
+  "broadcast",
   "email_verification",
   "test",
 ] as const;

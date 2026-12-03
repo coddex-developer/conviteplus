@@ -37,7 +37,7 @@ import {
   type EmailTemplateMap,
 } from "@/lib/email-notifications";
 
-type Props = { eventId: string };
+type Props = { eventId: string; organizer?: boolean };
 
 type NotificationsPreview = {
   guestName: string;
@@ -123,8 +123,13 @@ function buildPreviewVariables(
   };
 }
 
-export function EventTemplatesClient({ eventId }: Props) {
+export function EventTemplatesClient({ eventId, organizer = false }: Props) {
   const router = useRouter();
+  const endpoint = organizer
+    ? `/api/organizador/eventos/${eventId}/notificacoes`
+    : `/api/dashboard/events/${eventId}/notifications`;
+  const loginPath = organizer ? "/entrar" : "/admin/entrar";
+  const eventPath = organizer ? `/organizador/eventos/${eventId}` : `/admin/eventos/${eventId}`;
   const searchParams = useSearchParams();
   const requested = searchParams.get("modelo");
   const activeKey: EmailTemplateKey =
@@ -155,7 +160,7 @@ export function EventTemplatesClient({ eventId }: Props) {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      fetch(`/api/dashboard/events/${eventId}/notifications`, {
+      fetch(endpoint, {
         cache: "no-store",
       })
         .then(async (response) => {
@@ -163,7 +168,7 @@ export function EventTemplatesClient({ eventId }: Props) {
             | NotificationsData
             | { message?: string };
           if (response.status === 401) {
-            router.replace("/admin/entrar");
+            router.replace(loginPath);
             return null;
           }
           if (!response.ok || !("emailTemplates" in data)) {
@@ -197,14 +202,14 @@ export function EventTemplatesClient({ eventId }: Props) {
         .finally(() => setLoading(false));
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [eventId, router]);
+  }, [endpoint, loginPath, router]);
 
   const activeTemplate = templates[activeKey];
   const dirty = !isSameTemplate(activeTemplate, savedTemplates[activeKey]);
   const editingDisabled = !customizing || togglingCustom;
 
   function switchTab(key: EmailTemplateKey) {
-    router.replace(`/admin/eventos/${eventId}/modelos?modelo=${key}`);
+    router.replace(`${eventPath}/modelos?modelo=${key}`);
   }
 
   function updateTemplate(
@@ -233,7 +238,7 @@ export function EventTemplatesClient({ eventId }: Props) {
     setSavingKey(key);
     try {
       const response = await fetch(
-        `/api/dashboard/events/${eventId}/notifications`,
+        endpoint,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -245,7 +250,7 @@ export function EventTemplatesClient({ eventId }: Props) {
       );
       const data = (await response.json()) as { message?: string };
       if (response.status === 401) {
-        router.replace("/admin/entrar");
+        router.replace(loginPath);
         return;
       }
       if (!response.ok) {
@@ -274,7 +279,7 @@ export function EventTemplatesClient({ eventId }: Props) {
     setTogglingCustom(true);
     try {
       const response = await fetch(
-        `/api/dashboard/events/${eventId}/notifications`,
+        endpoint,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -283,7 +288,7 @@ export function EventTemplatesClient({ eventId }: Props) {
       );
       const data = (await response.json()) as { message?: string };
       if (response.status === 401) {
-        router.replace("/admin/entrar");
+        router.replace(loginPath);
         return;
       }
       if (!response.ok) {
@@ -340,7 +345,7 @@ export function EventTemplatesClient({ eventId }: Props) {
       <div className="mx-auto w-full max-w-6xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
-          href={`/admin/eventos/${eventId}`}
+          href={eventPath}
         >
           <ArrowLeft className="size-4" />
           Voltar para o evento

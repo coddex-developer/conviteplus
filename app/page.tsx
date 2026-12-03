@@ -1,44 +1,30 @@
-"use client";
-
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import {
-  ArrowDown,
   ArrowRight,
   CalendarDays,
-  Clock3,
   Heart,
   ShieldCheck,
 } from "lucide-react";
-import { formatEventDate } from "@/lib/date-format";
-import { toast } from "sonner";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { buttonVariants } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-} from "@/components/ui/card";
-import { PageSpinner } from "@/components/ui/page-spinner";
+import { Card } from "@/components/ui/card";
+import { INVITATION_TEMPLATE_CATALOG } from "@/lib/invitation-design";
 
-type EventProps = {
-  _id: string;
-  slug?: string;
-  image: string;
-  eventName: string;
-  dateOfEvent: string;
-  timeOfEvent: string;
+const occasionLabels: Record<string, string> = {
+  casamento: "Casamento",
+  aniversario: "Aniversário",
+  "festa-infantil": "Festa infantil",
 };
 
+// Modelos demonstrativos do catálogo: a home nunca exibe eventos reais de clientes.
+const showcase = INVITATION_TEMPLATE_CATALOG.slice(0, 6);
 const benefits = [
   {
     icon: CalendarDays,
     title: "Tudo em um só lugar",
     description:
-      "Encontre os detalhes do evento e acompanhe suas participações com facilidade.",
+      "Crie o convite, compartilhe o link e acompanhe cada resposta e presente.",
   },
   {
     icon: Heart,
@@ -48,55 +34,13 @@ const benefits = [
   },
   {
     icon: ShieldCheck,
-    title: "Acompanhamento tranquilo",
+    title: "Compartilhamento privado",
     description:
-      "Consulte seus pedidos e atualizações diretamente na sua área de convidado.",
+      "Seu convite só é acessado por quem recebe o link; nada é divulgado em vitrines públicas.",
   },
 ];
 
 export default function Home() {
-  const [events, setEvents] = useState<EventProps[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function getEvents() {
-      try {
-        const response = await fetch("/api/event", {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        const data = (await response.json()) as
-          | EventProps[]
-          | { message?: string };
-        if (!response.ok || !Array.isArray(data)) {
-          throw new Error(
-            !Array.isArray(data) && data.message
-              ? data.message
-              : "Não foi possível buscar os eventos.",
-          );
-        }
-        setEvents(data);
-      } catch (loadError) {
-        if (controller.signal.aborted) return;
-        const message =
-          loadError instanceof Error
-            ? loadError.message
-            : "Erro desconhecido ao carregar os eventos.";
-        toast.error("Não foi possível carregar os eventos", {
-          description: message,
-        });
-        setError(message);
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }
-
-    void getEvents();
-    return () => controller.abort();
-  }, []);
-
   return (
     <main className="min-h-screen bg-app-canvas text-app-ink">
       <PublicSiteHeader showSectionLinks />
@@ -119,13 +63,16 @@ export default function Home() {
               </span>
             </h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-app-ink-muted sm:text-lg sm:leading-8">
-              Descubra celebrações, encontre os detalhes que precisa e acompanhe
-              seus convites de um jeito simples e acolhedor.
+              Crie convites bonitos, compartilhe por link e acompanhe cada
+              resposta, presente e confirmação em um só lugar.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <a className={buttonVariants({ size: "lg" })} href="#events">
-                Explorar eventos
-                <ArrowDown className="size-4" />
+              <Link className={buttonVariants({ size: "lg" })} href="/entrar">
+                Criar meu convite gratuito
+                <ArrowRight className="size-4" />
+              </Link>
+              <a className={buttonVariants({ size: "lg", variant: "outline" })} href="#models">
+                Ver modelos
               </a>
             </div>
             <dl className="mt-10 grid max-w-lg grid-cols-1 gap-4 sm:grid-cols-2">
@@ -194,105 +141,58 @@ export default function Home() {
       </section>
 
       <section
-        aria-labelledby="events-heading"
+        aria-labelledby="models-heading"
         className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-20 lg:px-8"
-        id="events"
+        id="models"
       >
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-col gap-5 border-b border-app-line pb-8 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-2xl">
               <p className="text-[11px] font-semibold tracking-[0.18em] text-app-brand uppercase">
-                Agenda
+                Modelos
               </p>
               <h2
                 className="mt-2 font-heading text-3xl font-semibold tracking-tight sm:text-4xl"
-                id="events-heading"
+                id="models-heading"
               >
-                Eventos para você descobrir
+                Escolha um modelo e personalize
               </h2>
               <p className="mt-2 text-base leading-7 text-app-ink-muted">
-                Explore os detalhes e encontre a celebração que combina com
-                você.
+                Exemplos ilustrativos. Criar, editar e visualizar é gratuito; você só paga ao publicar.
               </p>
             </div>
+            <Link className={buttonVariants({ size: "lg" })} href="/entrar">
+              Criar meu convite gratuito
+              <ArrowRight className="size-4" />
+            </Link>
           </div>
 
-          <div className="mt-10">
-            {loading ? (
-              <PageSpinner mode="section" label="Carregando eventos" />
-            ) : error ? (
-              <Card className="items-center gap-1 border-app-danger/25 bg-app-danger-soft px-6 py-12 text-center">
-                <p className="font-heading text-lg font-semibold text-app-danger-ink">
-                  Não foi possível carregar os eventos
-                </p>
-                <p className="mt-1 max-w-md text-sm leading-6 text-app-danger-ink/80">
-                  {error} Verifique sua conexão e tente novamente em instantes.
-                </p>
-              </Card>
-            ) : events.length === 0 ? (
-              <EmptyState
-                description="Quando novos eventos forem publicados, você poderá encontrá-los aqui."
-                icon={<CalendarDays className="size-5" />}
-                title="Novas celebrações estão a caminho"
-              />
-            ) : (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-                {events.map((event) => (
-                  <article
-                    className="group/card rounded-app-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-ring"
-                    key={event._id}
-                  >
-                    <Card className="h-full gap-0 p-0 transition duration-300 hover:-translate-y-1 hover:shadow-app-md">
-                      <div className="relative aspect-[1.55] overflow-hidden bg-app-surface-muted">
-                        <Image
-                          alt={event.eventName}
-                          className="object-cover transition duration-500 group-hover/card:scale-[1.04]"
-                          fill
-                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                          src={event.image}
-                          unoptimized
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-app-ink/55 via-transparent to-transparent" />
-                        <span className="absolute top-4 left-4 inline-flex items-center rounded-full bg-app-surface/90 px-2.5 py-0.5 text-[11px] font-semibold text-app-ink shadow-app-xs backdrop-blur">
-                          Celebração
-                        </span>
-                      </div>
-
-                      <CardContent className="flex flex-1 flex-col gap-5 p-5 sm:p-6">
-                        <CardHeader className="gap-1 p-0">
-                          <h3 className="font-heading text-xl leading-snug font-semibold tracking-tight">
-                            <Link href={`/e/${event.slug ?? event._id}`}>
-                              {event.eventName}
-                            </Link>
-                          </h3>
-                        </CardHeader>
-
-                        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-app-ink-muted">
-                          <span className="inline-flex items-center gap-2">
-                            <CalendarDays className="size-4 text-app-brand" />
-                            {formatEventDate(event.dateOfEvent)}
-                          </span>
-                          <span className="inline-flex items-center gap-2">
-                            <Clock3 className="size-4 text-app-brand" />
-                            {event.timeOfEvent}
-                          </span>
-                        </div>
-                      </CardContent>
-
-                      <CardFooter className="justify-between gap-2 px-5 py-4 sm:px-6">
-                        <Link
-                          className="text-sm font-semibold text-app-brand"
-                          href={`/e/${event.slug ?? event._id}`}
-                        >
-                          Ver detalhes do evento
-                        </Link>
-                        <ArrowRight className="size-4 text-app-brand transition-transform group-hover/card:translate-x-1" />
-                      </CardFooter>
-                    </Card>
-                  </article>
-                ))}
-              </div>
-            )}
+          <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
+            {showcase.map((template) => (
+              <article className="group/card rounded-app-xl" key={template.id}>
+                <Card className="h-full gap-0 p-0 transition duration-300 hover:-translate-y-1 hover:shadow-app-md">
+                  <div className="relative aspect-[1.55] overflow-hidden bg-app-surface-muted">
+                    <Image
+                      alt={`Modelo ${template.label}`}
+                      className="object-cover transition duration-500 group-hover/card:scale-[1.04]"
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      src={template.photo}
+                      unoptimized
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-app-ink/55 via-transparent to-transparent" />
+                    <span className="absolute top-4 left-4 inline-flex items-center rounded-full bg-app-surface/90 px-2.5 py-0.5 text-[11px] font-semibold text-app-ink shadow-app-xs backdrop-blur">
+                      {occasionLabels[template.occasion] ?? "Celebração"}
+                    </span>
+                  </div>
+                  <div className="p-5 sm:p-6">
+                    <h3 className="font-heading text-xl leading-snug font-semibold tracking-tight">
+                      {template.label}
+                    </h3>
+                  </div>
+                </Card>
+              </article>
+            ))}
           </div>
         </div>
       </section>
@@ -357,17 +257,16 @@ export default function Home() {
               Bons encontros começam com um convite.
             </h2>
             <p className="mt-4 max-w-2xl text-base leading-7 text-app-brand-fg/75">
-              Explore os eventos, consulte cada detalhe e acompanhe suas
-              participações com praticidade. O próximo momento especial pode
-              estar esperando por você.
+              Escolha um modelo, personalize cada detalhe e compartilhe o
+              link com quem você quer ver na celebração.
             </p>
-            <a
+            <Link
               className="mt-8 inline-flex h-11 items-center justify-center gap-2 rounded-app-md bg-app-brand-fg px-5 text-sm font-semibold text-app-brand transition hover:bg-app-brand-fg/90"
-              href="#events"
+              href="/entrar"
             >
-              Encontrar um evento
+              Criar meu convite gratuito
               <ArrowRight className="size-4" />
-            </a>
+            </Link>
           </div>
         </div>
       </section>

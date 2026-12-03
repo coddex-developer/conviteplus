@@ -25,7 +25,10 @@ import type {
 } from "@/lib/event-management-types";
 import dbConnect from "@/lib/mongodb";
 import { isSmtpConfigured, sendNotificationEmailBatch } from "@/lib/smtp";
+import { isEventPublicationActive } from "@/lib/billing";
 import EventDB from "@/models/EventDB";
+import EmailNotificationDB from "@/models/EmailNotificationDB";
+import { randomUUID } from "node:crypto";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
@@ -45,6 +48,7 @@ export type BroadcastUnavailableReason =
   | "smtp_not_configured"
   | "smtp_unavailable"
   | "too_many_recipients"
+  | "event_inactive"
   | "invalid_button_url";
 
 export type EventBroadcastOutcome =
@@ -55,6 +59,7 @@ type CollectedRecipients = {
   event: EventEmailSource;
   recipients: BroadcastRecipient[];
   excluded: BroadcastExcluded;
+  active: boolean;
 };
 
 type OrganizerContext = {
@@ -143,14 +148,21 @@ function buildPreview(
  */
 async function collectRecipients(
   eventId: string,
+  organizationId?: unknown,
 ): Promise<CollectedRecipients | null> {
   await dbConnect();
-  const event = await EventDB.findOne({ _id: eventId, archivedAt: null })
+  // Com organizationId (organizador) o evento só é encontrado se pertencer à organização.
+  const event = await EventDB.findOne({
+    _id: eventId,
+    archivedAt: null,
+    ...(organizationId ? { organizationId } : {}),
+  })
     .select(
-      "_id eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline",
+      "_id organizationId billingGrant published eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline",
     )
     .lean();
   if (!event) return null;
+  const active = event.published !== false && await isEventPublicationActive(event);
 
   const rsvps = await RSVPDB.find({ eventId: event._id })
     .select("_id accountId name phone status")
@@ -204,13 +216,14 @@ async function collectRecipients(
 
   recipients.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 
-  return { event: event as EventEmailSource, recipients, excluded };
+  return { event: event as EventEmailSource, recipients, excluded, active };
 }
 
 export async function getEventBroadcastOverview(
   eventId: string,
+  organizationId?: unknown,
 ): Promise<BroadcastOverview | null> {
-  const collected = await collectRecipients(eventId);
+  const collected = await collectRecipients(eventId, organizationId);
   if (!collected) return null;
 
   const [smtp, organizer] = await Promise.all([
@@ -231,6 +244,7 @@ export async function getEventBroadcastOverview(
 
 export async function sendEventBroadcast(input: {
   eventId: string;
+  organizationId?: unknown;
   recipientIds: string[];
   subject: string;
   message: string;
@@ -240,9 +254,12 @@ export async function sendEventBroadcast(input: {
     return { status: "unavailable", reason: "too_many_recipients" };
   }
 
-  const collected = await collectRecipients(input.eventId);
+  const collected = await collectRecipients(input.eventId, input.organizationId);
   if (!collected) {
     return { status: "unavailable", reason: "event_not_found" };
+  }
+  if (!collected.active) {
+    return { status: "unavailable", reason: "event_inactive" };
   }
 
   let smtp: Awaited<ReturnType<typeof getSmtpSettings>>;
@@ -305,6 +322,27 @@ export async function sendEventBroadcast(input: {
   }
 
   const results = await sendNotificationEmailBatch(smtp, payloads);
+  const recipientByEmail = new Map(selected.map((recipient) => [recipient.email, recipient]));
+  const batchId = randomUUID();
+  const attemptedAt = new Date();
+  // Resultado persistido por destinatário; "sent" significa aceito pelo SMTP, não entregue.
+  await EmailNotificationDB.insertMany(results.flatMap((result) => {
+    const recipient = recipientByEmail.get(result.to);
+    if (!recipient) return [];
+    return [{
+      eventId: collected.event._id,
+      guestName: recipient.name,
+      guestPhone: recipient.phone,
+      email: recipient.email,
+      type: "broadcast",
+      status: result.status === "failed" ? "failed" : "sent",
+      accepted: result.status !== "failed",
+      error: result.status === "failed" ? (result.error ?? "Não foi possível enviar o e-mail.").slice(0, 300) : "",
+      attemptedAt,
+      attemptCount: 1,
+      dedupeKey: `${String(collected.event._id)}:broadcast:${batchId}:${recipient.id}`,
+    }];
+  }), { ordered: false }).catch((error) => console.error("Não foi possível registrar o histórico do aviso:", error));
   const failures = results
     .filter((result) => result.status === "failed")
     .map((result) => ({

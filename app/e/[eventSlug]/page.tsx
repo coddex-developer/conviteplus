@@ -6,6 +6,9 @@ import EventDB from "@/models/EventDB";
 import { isEventPublicationActive } from "@/lib/billing";
 import { PageSpinner } from "@/components/ui/page-spinner";
 
+// Convites são acessados por link; a indexação é bloqueada, mas isso não substitui a autorização.
+export const metadata = { robots: { index: false, follow: false } };
+
 async function PublishedEvent({ params }: { params: Promise<{ eventSlug: string }> }) {
   const { eventSlug } = await params;
   if (!/^[a-z0-9-]{1,80}$/i.test(eventSlug)) notFound();

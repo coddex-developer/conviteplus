@@ -1,44 +1,10 @@
-import dbConnect from "@/lib/mongodb";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { getAdminSession } from "@/lib/admin-auth";
 import { EventSchema } from "@/lib/event-schema";
 import { eventSlug } from "@/lib/event-slug";
-import { dateStringInTimeZone } from "@/lib/timezone";
 import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
-import { isEventPublicationActive } from "@/lib/billing";
-
-export async function GET() {
-  try {
-    await dbConnect();
-    // A home pública exibe apenas eventos publicados e que ainda não
-    // aconteceram (o dia do evento continua visível até o fim do dia em
-    // America/Sao_Paulo).
-    const events = await EventDB.find({
-      published: { $ne: false },
-      archivedAt: null,
-      dateOfEvent: { $gte: dateStringInTimeZone() },
-    })
-      .select("organizationId billingGrant slug image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl")
-      .lean();
-    const activeEvents = [];
-    for (const event of events) {
-      if (await isEventPublicationActive(event)) activeEvents.push(event);
-    }
-    return NextResponse.json(
-      activeEvents.map((event) => ({
-        ...event,
-      })),
-    );
-  } catch (error) {
-    console.error("Erro ao buscar eventos:", error);
-    return NextResponse.json(
-      { message: "Erro interno no servidor" },
-      { status: 500 },
-    );
-  }
-}
 
 export async function POST(req: NextRequest) {
   const actor = await getAdminSession(req);

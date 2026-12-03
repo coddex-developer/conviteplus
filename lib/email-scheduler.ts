@@ -19,6 +19,7 @@ import {
 } from "@/lib/email-variables";
 import { dateStringInTimeZone, parseEventDateTime } from "@/lib/timezone";
 import { featureEnabled } from "@/lib/feature-flags";
+import { isEventPublicationActive } from "@/lib/billing";
 import EmailNotificationDB from "@/models/EmailNotificationDB";
 import EventDB from "@/models/EventDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
@@ -254,7 +255,7 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
   const todayStr = dateStringInTimeZone();
   const events = await EventDB.find({ dateOfEvent: { $gte: todayStr }, archivedAt: null })
     .select(
-      "_id eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline emailNotificationsEnabled emailTemplatesCustom emailTemplates emailConfirmedReminderDays emailMaybeReminderDays emailMaybeFinalReminderDays",
+      "_id organizationId billingGrant published eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline emailNotificationsEnabled emailTemplatesCustom emailTemplates emailConfirmedReminderDays emailMaybeReminderDays emailMaybeFinalReminderDays",
     )
     .lean();
 
@@ -270,6 +271,8 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
 
   for (const event of events) {
     if (event.emailNotificationsEnabled === false) continue;
+    // Lembretes do convite só saem com publicação efetivamente ativa (não despublicado, expirado ou suspenso).
+    if (event.published === false || !(await isEventPublicationActive(event))) continue;
 
     const confirmedDays = event.emailConfirmedReminderDays ?? 1;
     const maybeDays = event.emailMaybeReminderDays ?? 3;
@@ -422,10 +425,11 @@ export async function sendDeclinedFollowUp(input: {
 
   const event = await EventDB.findOne({ _id: input.eventId, archivedAt: null })
     .select(
-      "_id eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline emailNotificationsEnabled emailTemplatesCustom emailTemplates",
+      "_id organizationId billingGrant published eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline emailNotificationsEnabled emailTemplatesCustom emailTemplates",
     )
     .lean();
   if (!event || event.emailNotificationsEnabled === false) return "disabled";
+  if (event.published === false || !(await isEventPublicationActive(event))) return "disabled";
 
   const account = await GuestAccountDB.findById(input.accountId)
     .select("phone email emailVerified emailNotificationsEnabled")

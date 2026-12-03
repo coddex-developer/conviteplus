@@ -135,6 +135,44 @@ página do evento do convidado.
 
 ## Publicação e Mercado Pago
 
+### Privacidade e estados de publicação
+
+Publicar é disponibilizar o convite por link, não divulgá-lo: a home mostra apenas
+modelos demonstrativos do catálogo e não há listagem pública de eventos
+(`GET /api/event` foi removido; `/e/*` e `/convite/*` têm `noindex` e `robots.txt`
+bloqueia rastreamento, sem substituir a autorização). No painel do organizador o
+estado é calculado no servidor por evento (`lib/event-publication-status.ts`):
+Rascunho, Publicado, Despublicado, Cobertura expirada ou Arquivado. **Despublicar**
+(com confirmação) deixa o link indisponível sem apagar respostas ou presentes; a
+edição de convite publicado não consome crédito e a regra de cobrança ao
+republicar segue a vigente (cobertura ainda válida é reaproveitada).
+
+Lembretes automáticos e avisos em massa só saem com a publicação efetivamente
+ativa; os avisos em massa ficam registrados por destinatário no histórico
+(`broadcast`). No organizador, **Ajustes > Notificações por e-mail** permite ativar
+os envios do próprio evento e ajustar intervalos
+(`/api/organizador/eventos/[id]/notificacoes`, sempre escopado por organização);
+SMTP e flags continuam exclusivos do administrador.
+
+Studio único: criação e edição usam o mesmo Studio de cinco etapas (Ocasião,
+Detalhes, Modelo, Personalizar, Revisar). Na revisão de um convite existente ficam
+o histórico de versões (aplicar uma versão no editor, sem gravar) e salvar como
+modelo reutilizável (benefício do plano mensal). Em convite publicado não há
+"edição privada": como os dados gerais são lidos ao vivo, **Salvar e atualizar
+convite** aplica dados, design e presentes de forma atômica, mantendo link,
+respostas e sem novo crédito (o servidor garante isso mesmo para chamadas diretas
+da API). Para testar antes, despublique o convite. Redirect intencional:
+`/organizador/eventos/[id]/personalizar` leva ao Studio (`/editar`); o editor e a
+API secundários foram removidos.
+
+Comunicação por evento no organizador (Ajustes > Notificações por e-mail): ativar
+envios e intervalos, modelos de mensagem (`/modelos`), aviso em massa com seleção
+dos convidados elegíveis do próprio evento (`/aviso`, no máximo um por minuto por
+evento) e histórico (`/emails`, “aceito pelo provedor” não é entrega). Todas as
+rotas (`/api/organizador/eventos/[id]/notificacoes|aviso|versoes`) validam sessão e
+organização; SMTP e flags seguem exclusivos do admin.
+
+
 Criar, editar, pré-visualizar e trocar modelos são gratuitos. A publicação é
 uma ação separada e consome a cobertura do plano mensal ou um crédito avulso.
 Configure a origem HTTPS com `MERCADO_PAGO_CHECKOUT_ORIGIN` (ou

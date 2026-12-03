@@ -18,7 +18,14 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
+  organizer?: boolean;
 };
+
+export function notificationsEndpoint(eventId: string, organizer: boolean) {
+  return organizer
+    ? `/api/organizador/eventos/${eventId}/notificacoes`
+    : `/api/dashboard/events/${eventId}/notifications`;
+}
 
 type IntervalsData = {
   emailConfirmedReminderDays: number;
@@ -34,7 +41,9 @@ export function EventIntervalsDialog({
   open,
   onOpenChange,
   onSaved,
+  organizer = false,
 }: Props) {
+  const endpoint = notificationsEndpoint(eventId, organizer);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [confirmedDays, setConfirmedDays] = useState("1");
@@ -45,7 +54,7 @@ export function EventIntervalsDialog({
     if (!open) return;
     let active = true;
     const loadingTimer = window.setTimeout(() => setLoading(true), 0);
-    fetch(`/api/dashboard/events/${eventId}/notifications`, {
+    fetch(endpoint, {
       cache: "no-store",
     })
       .then(async (response) => {
@@ -81,14 +90,14 @@ export function EventIntervalsDialog({
       active = false;
       window.clearTimeout(loadingTimer);
     };
-  }, [eventId, open]);
+  }, [endpoint, open]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     try {
       const response = await fetch(
-        `/api/dashboard/events/${eventId}/notifications`,
+        endpoint,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },

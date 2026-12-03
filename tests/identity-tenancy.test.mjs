@@ -262,6 +262,20 @@ test("Studio edits preserve gift reservations and update invitation revisions", 
   assert.deepEqual(eventUpdates[0].invitationPublished, design);
   assert.equal(giftUpdates[0].order, 0);
   assert.equal(revisions[0].action, "publish");
+
+  // Convite no ar: salvar sem pedir publicação ainda atualiza design publicado e dados juntos (sem edição privada pela metade).
+  event.invitationVersion = 5;
+  await service.updateOrganizerStudioEvent(
+    { organizationId: orgId, userId: new ObjectId(owner.userId) },
+    String(eventId),
+    fields,
+    design,
+    [{ id: String(giftId), name: "Livro", description: "", quantity: 2, url: "", image: "" }],
+    5,
+    false,
+  );
+  assert.deepEqual(eventUpdates[1].invitationPublished, design);
+  assert.equal(revisions[1].action, "publish");
 });
 
 test("saved invitation templates require an active monthly benefit", async () => {
@@ -1995,4 +2009,128 @@ test("organizer profile stores a validated phone and rejects invalid numbers", a
   assert.equal(user.phone, "11912345678");
   assert.equal((await send({ name: "Ana", phone: "" })).status, 200);
   assert.equal(user.phone, undefined);
+});
+
+test("public event listing is gone and effective publication status is computed per event", async () => {
+  const route = loadSource("app/api/event/route.ts", {
+    "@/lib/audit": {}, "@/lib/db-transaction": {}, "@/lib/admin-auth": { getAdminSession: async () => null },
+    "@/lib/event-schema": {}, "@/lib/event-slug": {}, "@/models/EventDB": {},
+  });
+  assert.equal(route.GET, undefined);
+
+  let active = true;
+  const { getEffectivePublicationStatus } = loadSource("lib/event-publication-status.ts", {
+    "@/lib/billing": { isEventPublicationActive: async () => active },
+  });
+  const grant = { kind: "package" };
+  assert.equal(await getEffectivePublicationStatus({ archivedAt: new Date() }), "archived");
+  assert.equal(await getEffectivePublicationStatus({ published: false }), "draft");
+  assert.equal(await getEffectivePublicationStatus({ published: false, billingGrant: grant }), "paused");
+  assert.equal(await getEffectivePublicationStatus({ published: true, billingGrant: grant }), "published");
+  active = false;
+  assert.equal(await getEffectivePublicationStatus({ published: true, billingGrant: grant }), "expired");
+  assert.equal(await getEffectivePublicationStatus({ published: false, billingGrant: grant }), "expired");
+});
+
+test("event broadcasts are blocked while the invitation is unpublished or expired", async () => {
+  let active = false;
+  let sent = 0;
+  const chain = (rows) => ({ select: () => ({ lean: async () => rows }), lean: async () => rows });
+  const { sendEventBroadcast } = loadSource("lib/event-broadcast.ts", {
+    "@/lib/feature-flags": { featureEnabled: async () => true },
+    "@/lib/admin-settings": { getAdminSettingsRecord: async () => ({}), getSmtpSettings: async () => ({ enabled: true }) },
+    "@/lib/email-notifications": { DEFAULT_EMAIL_BUTTON_LABEL: "Abrir", DEFAULT_EMAIL_BUTTON_URL: "{{link_convite}}", VARIABLE_NAMES: [], buildEmailHtml: () => "", emailBodyToHtml: () => "", isValidEmailButtonUrl: () => true },
+    "@/lib/email-variables": { buildEventEmailVariables: () => ({}), resolveOrganizerIdentity: () => ({ name: "", contact: "" }), resolvePublicAppUrl: () => origin },
+    "@/lib/mongodb": async () => {},
+    "@/lib/smtp": { isSmtpConfigured: () => true, sendNotificationEmailBatch: async () => { sent += 1; return []; } },
+    "@/lib/billing": { isEventPublicationActive: async () => active },
+    "@/models/EventDB": { findOne: () => chain({ _id: ownEventId, published: true }) },
+    "@/models/EmailNotificationDB": { insertMany: async () => [] },
+    "@/models/GuestAccountDB": { find: () => chain([]) },
+    "@/models/RSVPDB": { find: () => chain([]) },
+  });
+  const outcome = await sendEventBroadcast({ eventId: ownEventId, recipientIds: ["r1"], subject: "Aviso", message: "Olá" });
+  assert.deepEqual(outcome, { status: "unavailable", reason: "event_inactive" });
+  assert.equal(sent, 0);
+  active = true;
+  assert.equal((await sendEventBroadcast({ eventId: ownEventId, recipientIds: ["r1"], subject: "Aviso", message: "Olá" })).reason, "no_recipients");
+});
+
+test("organizer notification settings are scoped to the owning organization and unauthenticated calls fail", async () => {
+  let scope = null;
+  const filters = [];
+  const { GET, PATCH } = loadSource("app/api/organizador/eventos/[id]/notificacoes/route.ts", {
+    "@/lib/organizer-auth": { getOrganizerScope: async () => scope, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
+    "@/lib/event-notification-settings": {
+      EventNotificationsPatchSchema: loadPackage("zod").object({ emailNotificationsEnabled: loadPackage("zod").boolean() }).strict(),
+      isEventObjectId: (id) => /^[a-f0-9]{24}$/i.test(id),
+      loadEventNotificationSettings: async (filter) => { filters.push(filter); return filter.organizationId === owner.organizationId ? { eventName: "Meu evento" } : null; },
+      updateEventNotificationSettings: async (filter) => { filters.push(filter); return { status: "ok", settings: {} }; },
+    },
+  });
+  const ctx = { params: Promise.resolve({ id: ownEventId }) };
+  const url = origin + "/api/organizador/eventos/x/notificacoes";
+  assert.equal((await GET(new NextRequest(url), ctx)).status, 401);
+  scope = { userId: owner.userId, organizationId: otherOrganization };
+  assert.equal((await GET(new NextRequest(url), ctx)).status, 404);
+  scope = owner;
+  assert.equal((await GET(new NextRequest(url), ctx)).status, 200);
+  assert.deepEqual(filters.at(-1), { _id: ownEventId, organizationId: owner.organizationId, archivedAt: null });
+  assert.equal((await PATCH(new NextRequest(url, { method: "PATCH", body: JSON.stringify({ emailNotificationsEnabled: false, extra: 1 }) }), ctx)).status, 400);
+  assert.equal((await PATCH(new NextRequest(url, { method: "PATCH", body: JSON.stringify({ emailNotificationsEnabled: false }) }), ctx)).status, 200);
+});
+
+test("organizer broadcast is scoped to the organization, throttled and delegates recipient selection to the server", async () => {
+  let scope = owner;
+  let recent = false;
+  const sends = [];
+  const lib = loadSource("lib/event-broadcast-http.ts", {
+    "next/server": { NextResponse },
+    "@/lib/event-broadcast": { MAX_BROADCAST_RECIPIENTS: 200 },
+  });
+  const { POST } = loadSource("app/api/organizador/eventos/[id]/aviso/route.ts", {
+    "@/lib/event-broadcast": {
+      getEventBroadcastOverview: async () => null,
+      unknownBroadcastVariables: () => [],
+      sendEventBroadcast: async (input) => { sends.push(input); return { status: "completed", result: { sent: 1, failed: 0, failures: [] } }; },
+    },
+    "@/lib/event-broadcast-http": lib,
+    "@/lib/organizer-auth": { getOrganizerScope: async () => scope, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
+    "@/models/EmailNotificationDB": { exists: async () => recent },
+    "@/models/EventDB": { exists: async (filter) => filter.organizationId === owner.organizationId ? { _id: ownEventId } : null },
+  });
+  const ctx = { params: Promise.resolve({ id: ownEventId }) };
+  const call = () => POST(new NextRequest(origin + "/x", { method: "POST", body: JSON.stringify({ subject: "Aviso", message: "Mensagem longa o bastante", recipientIds: ["r1"] }) }), ctx);
+  scope = null;
+  assert.equal((await call()).status, 401);
+  scope = { userId: owner.userId, organizationId: otherOrganization };
+  assert.equal((await call()).status, 404);
+  assert.equal(sends.length, 0);
+  scope = owner;
+  recent = true;
+  assert.equal((await call()).status, 429);
+  recent = false;
+  assert.equal((await call()).status, 200);
+  assert.equal(sends[0].organizationId, owner.organizationId);
+});
+
+test("invitation versions are only readable by the owning organization", async () => {
+  let ownerOrg = owner.organizationId;
+  const designModule = loadSource("lib/invitation-design.ts", {});
+  const { GET } = loadSource("app/api/organizador/eventos/[id]/versoes/route.ts", {
+    "@/lib/organizer-auth": { getOrganizerScope: async () => ({ ...owner, organizationId: ownerOrg }), organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
+    "@/lib/invitation-design": designModule,
+    "@/models/EventDB": { exists: async (filter) => filter.organizationId === owner.organizationId ? { _id: ownEventId } : null },
+    "@/models/InvitationRevisionDB": {
+      findOne: () => ({ select: () => ({ lean: async () => ({ design: designModule.DEFAULT_INVITATION_DESIGN }) }) }),
+      find: () => ({ select: () => ({ sort: () => ({ limit: () => ({ lean: async () => [{ number: 2, action: "publish", createdAt: new Date(0) }] }) }) }) }),
+    },
+  });
+  const ctx = { params: Promise.resolve({ id: ownEventId }) };
+  const get = (query = "") => GET(new NextRequest(origin + "/x" + query), ctx);
+  assert.equal((await get()).status, 200);
+  assert.equal((await get("?numero=2")).status, 200);
+  assert.equal((await get("?numero=abc")).status, 400);
+  ownerOrg = otherOrganization;
+  assert.equal((await get()).status, 404);
 });

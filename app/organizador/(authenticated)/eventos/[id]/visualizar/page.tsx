@@ -9,7 +9,10 @@ import { PageHeader } from "@/components/ui/page-header";
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const event = await getOrganizerPageEvent(id);
-  const design = invitationDesignForClient(event.invitationDraft ?? event.invitationPublished);
+  // Convite no ar: a prévia mostra a versão que o convidado realmente recebe.
+  const design = invitationDesignForClient(event.published !== false
+    ? event.invitationPublished ?? event.invitationDraft
+    : event.invitationDraft ?? event.invitationPublished);
   const image = event.image || "/images/logo.png";
 
   return (

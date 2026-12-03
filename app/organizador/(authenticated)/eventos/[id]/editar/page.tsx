@@ -36,8 +36,9 @@ async function EditEvent({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  const design = invitationDesignForClient(
-    event.invitationDraft ?? event.invitationPublished,
+  const design = invitationDesignForClient(event.published !== false
+    ? event.invitationPublished ?? event.invitationDraft
+    : event.invitationDraft ?? event.invitationPublished,
   ) ?? DEFAULT_INVITATION_DESIGN;
   const gifts = await readGiftList(id, undefined, true);
   const initialEvent: InvitationStudioEvent = {

@@ -220,6 +220,8 @@ export async function updateOrganizerStudioEvent(
     }
 
     const nextVersion = invitationVersion + 1;
+    // Convite no ar: campos gerais são lidos ao vivo, então o design publicado é atualizado junto, de forma atômica.
+    const applyToPublished = publishDesign || event.published !== false;
     const updated = await EventDB.updateOne(
       {
         ...filter,
@@ -232,7 +234,7 @@ export async function updateOrganizerStudioEvent(
           ...fields,
           invitationVersion: nextVersion,
           invitationDraft: design,
-          ...(publishDesign ? { invitationPublished: design } : {}),
+          ...(applyToPublished ? { invitationPublished: design } : {}),
         },
       },
       { session, runValidators: true },
@@ -273,7 +275,7 @@ export async function updateOrganizerStudioEvent(
       eventId: event._id,
       number: nextVersion,
       design,
-      action: publishDesign ? "publish" : "draft",
+      action: applyToPublished ? "publish" : "draft",
       authorId: scope.userId,
     }).save({ session });
     await recordAudit({
@@ -281,7 +283,7 @@ export async function updateOrganizerStudioEvent(
       role: "organizer",
       organizationId: scope.organizationId,
       resourceId: event._id,
-      action: publishDesign ? "event.studio_publish" : "event.studio_save",
+      action: applyToPublished ? "event.studio_publish" : "event.studio_save",
     }, session);
 
     return {

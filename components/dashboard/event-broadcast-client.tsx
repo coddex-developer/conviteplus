@@ -44,7 +44,7 @@ import type {
   GuestStatus,
 } from "@/lib/event-management-types";
 
-type Props = { eventId: string };
+type Props = { eventId: string; organizer?: boolean };
 
 type StepId = 1 | 2;
 
@@ -103,8 +103,13 @@ function describeExcluded(excluded: BroadcastOverview["excluded"]) {
   return parts.join(" · ");
 }
 
-export function EventBroadcastClient({ eventId }: Props) {
+export function EventBroadcastClient({ eventId, organizer = false }: Props) {
   const router = useRouter();
+  const endpoint = organizer
+    ? `/api/organizador/eventos/${eventId}/aviso`
+    : `/api/dashboard/events/${eventId}/broadcast`;
+  const loginPath = organizer ? "/entrar" : "/admin/entrar";
+  const backPath = organizer ? `/organizador/eventos/${eventId}` : `/admin/eventos/${eventId}`;
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<BroadcastOverview | null>(null);
   const [step, setStep] = useState<StepId>(1);
@@ -124,13 +129,13 @@ export function EventBroadcastClient({ eventId }: Props) {
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/dashboard/events/${eventId}/broadcast`, { cache: "no-store" })
+    fetch(endpoint, { cache: "no-store" })
       .then(async (response) => {
         const data = (await response.json()) as
           | BroadcastOverview
           | { message?: string };
         if (response.status === 401) {
-          router.replace("/admin/entrar");
+          router.replace(loginPath);
           return null;
         }
         if (!response.ok || !("recipients" in data)) {
@@ -158,7 +163,7 @@ export function EventBroadcastClient({ eventId }: Props) {
     return () => {
       active = false;
     };
-  }, [eventId, router]);
+  }, [endpoint, loginPath, router]);
 
   const recipients = useMemo(() => overview?.recipients ?? [], [overview]);
   const filteredRecipients = useMemo(() => {
@@ -234,8 +239,8 @@ export function EventBroadcastClient({ eventId }: Props) {
       label: overview?.smtp.configured
         ? "Ativar o envio de e-mails nas configurações gerais"
         : "Configurar o servidor SMTP",
-      href: "/admin/configuracoes?tab=email",
-      hrefLabel: "Abrir configurações",
+      href: organizer ? undefined : "/admin/configuracoes?tab=email",
+      hrefLabel: organizer ? undefined : "Abrir configurações",
     },
     {
       id: "recipients",
@@ -325,7 +330,7 @@ export function EventBroadcastClient({ eventId }: Props) {
     setSending(true);
     try {
       const response = await fetch(
-        `/api/dashboard/events/${eventId}/broadcast`,
+        endpoint,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -345,7 +350,7 @@ export function EventBroadcastClient({ eventId }: Props) {
         | BroadcastResult
         | { message?: string };
       if (response.status === 401) {
-        router.replace("/admin/entrar");
+        router.replace(loginPath);
         return;
       }
       if (!response.ok || !("sent" in data)) {
@@ -379,7 +384,7 @@ export function EventBroadcastClient({ eventId }: Props) {
       <div className="mx-auto w-full max-w-5xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
-          href={`/admin/eventos/${eventId}`}
+          href={backPath}
         >
           <ArrowLeft className="size-4" />
           Voltar para o evento
@@ -408,12 +413,12 @@ export function EventBroadcastClient({ eventId }: Props) {
                 {overview.smtp.configured
                   ? "Os envios estão desativados nas configurações gerais."
                   : "O servidor SMTP ainda não foi configurado."}{" "}
-                <Link
+                {organizer ? "Fale com o suporte para habilitar." : <Link
                   className="font-semibold underline"
                   href="/admin/configuracoes?tab=email"
                 >
                   Abrir configurações de e-mail
-                </Link>
+                </Link>}
               </p>
             </div>
           </div>

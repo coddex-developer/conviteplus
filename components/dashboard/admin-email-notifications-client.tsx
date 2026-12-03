@@ -30,6 +30,7 @@ const typeLabels: Record<string, string> = {
   maybe_reminder: "Lembrete de confirmação",
   maybe_final_reminder: "Lembrete final de confirmação",
   declined_followup: "Convite ainda disponível",
+  broadcast: "Aviso do evento",
   email_verification: "Verificação de e-mail",
   test: "E-mail de teste",
 };

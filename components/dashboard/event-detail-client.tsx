@@ -38,10 +38,22 @@ import {
 import { EventDetails } from "@/lib/event-management-types";
 import { formatDateTime } from "@/lib/date-format";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { PublicationToggle } from "@/components/organizer/publication-toggle";
+import type { EffectivePublicationStatus } from "@/lib/event-publication-status";
 
-type Props = { eventId: string; organizer?: boolean; publicationActive?: boolean };
+type Props = { eventId: string; organizer?: boolean; publicationStatus?: EffectivePublicationStatus };
 
-export function EventDetailClient({ eventId, organizer = false, publicationActive = true }: Props) {
+const statusBadges: Record<EffectivePublicationStatus, { label: string; tone: string; dot: string }> = {
+  published: { label: "Publicado", tone: "bg-emerald-500/10 text-emerald-900", dot: "bg-emerald-600" },
+  draft: { label: "Rascunho", tone: "bg-amber-500/10 text-amber-900", dot: "bg-amber-600" },
+  paused: { label: "Despublicado", tone: "bg-amber-500/10 text-amber-900", dot: "bg-amber-600" },
+  expired: { label: "Cobertura expirada", tone: "bg-red-500/10 text-red-900", dot: "bg-red-600" },
+  archived: { label: "Arquivado", tone: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
+};
+
+export function EventDetailClient({ eventId, organizer = false, publicationStatus }: Props) {
+  // No admin o estado segue o campo `published`; no organizador vem calculado no servidor.
+  const publicationActive = !organizer || publicationStatus === "published";
   const router = useRouter();
   const basePath = organizer ? `/organizador/eventos/${eventId}` : `/admin/eventos/${eventId}`;
   const [details, setDetails] = useState<EventDetails | null>(null);
@@ -115,6 +127,14 @@ export function EventDetailClient({ eventId, organizer = false, publicationActiv
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadDetails]);
+
+  // Publicar pelo paywall só atualiza a página do servidor; recarrega os dados do cliente quando o estado muda.
+  const lastStatus = useRef(publicationStatus);
+  useEffect(() => {
+    if (lastStatus.current === publicationStatus) return;
+    lastStatus.current = publicationStatus;
+    loadDetails().catch(() => undefined);
+  }, [publicationStatus, loadDetails]);
 
   const statCards = useMemo(() => {
     if (!details) return [];
@@ -285,10 +305,17 @@ export function EventDetailClient({ eventId, organizer = false, publicationActiv
 
           <div className="space-y-4 p-4 sm:p-6">
             <div className="flex flex-wrap gap-2" aria-label="Status do evento">
-              <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${event.published !== false ? "bg-emerald-500/10 text-emerald-900" : "bg-amber-500/10 text-amber-900"}`}>
-                <span aria-hidden="true" className={`size-1.5 rounded-full ${event.published !== false ? "bg-emerald-600" : "bg-amber-600"}`} />
-                {event.published !== false ? "Publicado" : "Rascunho"}
-              </span>
+              {(() => {
+                const badge = organizer && publicationStatus
+                  ? statusBadges[publicationStatus]
+                  : event.published !== false ? statusBadges.published : statusBadges.draft;
+                return (
+                  <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${badge.tone}`}>
+                    <span aria-hidden="true" className={`size-1.5 rounded-full ${badge.dot}`} />
+                    {badge.label}
+                  </span>
+                );
+              })()}
               
               <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${event.allowRsvpChanges ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
                 <Check aria-hidden="true" className="size-3.5" />
@@ -313,7 +340,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationActiv
         </section>
 
         <section aria-label="Ações do evento" className="mt-4">
-          <div className={`grid gap-2 ${organizer && !publicationActive ? "grid-cols-1" : "grid-cols-3"}`}>
+          <div className={`grid gap-2 ${organizer ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
             <Button
               aria-haspopup="dialog"
               className="min-h-12 gap-2 rounded-xl bg-card px-3 text-foreground hover:bg-muted"
@@ -323,6 +350,9 @@ export function EventDetailClient({ eventId, organizer = false, publicationActiv
               <Settings2 aria-hidden="true" className="size-4 text-primary" />
               <span>Ajustes</span>
             </Button>
+            {organizer && publicationStatus && (
+              <PublicationToggle eventId={eventId} status={publicationStatus} onChanged={refreshDetails} />
+            )}
             {publicationActive && event.published !== false && <Button
               aria-label="Imprimir lista de convidados"
               className="min-h-12 gap-2 rounded-xl bg-card px-3 text-foreground hover:bg-muted"
@@ -462,7 +492,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationActiv
             </DialogTitle>
             <DialogDescription>
               {organizer && !publicationActive
-                ? "A edição das informações está disponível. Contrate um plano ou use um crédito para liberar impressão e compartilhamento."
+                ? "Edite as informações a qualquer momento. Publique o convite para liberar impressão e compartilhamento."
                 : "Edite os dados e controle as opções deste evento."}
             </DialogDescription>
           </DialogHeader>
@@ -504,15 +534,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationActiv
                 </span>
               </span>
             </button>}
-            {organizer && publicationActive && <button
-              className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60"
-              onClick={() => router.push(`${basePath}/personalizar`)}
-              type="button"
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Pencil className="size-[18px]" /></span>
-              <span><span className="block text-sm font-semibold">Personalizar convite</span><span className="mt-0.5 block text-xs text-muted-foreground">Editar o visual publicado</span></span>
-            </button>}
-            {organizer && publicationActive && <button
+            {organizer && <button
               className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60"
               onClick={() => router.push(`${basePath}/confirmacoes`)}
               type="button"
@@ -520,7 +542,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationActiv
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><UserRoundCheck className="size-[18px]" /></span>
               <span><span className="block text-sm font-semibold">Confirmações</span><span className="mt-0.5 block text-xs text-muted-foreground">Analisar pedidos de participação</span></span>
             </button>}
-            {!organizer && <button
+            <button
               className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               onClick={() => {
                 setAdjustmentsOpen(false);
@@ -536,10 +558,10 @@ export function EventDetailClient({ eventId, organizer = false, publicationActiv
                   Notificações por e-mail
                 </span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">
-                  Ativar envios e personalizar mensagens
+                  {organizer ? "Ativar envios, mensagens, avisos e histórico" : "Ativar envios e personalizar mensagens"}
                 </span>
               </span>
-            </button>}
+            </button>
             {!organizer && <button
               className="flex min-h-14 items-center gap-3 rounded-xl border border-destructive/20 px-4 text-left text-destructive transition hover:bg-destructive/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive"
               onClick={() => {
@@ -580,9 +602,10 @@ export function EventDetailClient({ eventId, organizer = false, publicationActiv
           open={settingsOpen}
         />
       )}
-      {!organizer && emailNotificationsOpen && (
+      {emailNotificationsOpen && (
         <EventEmailNotificationsDialog
           eventId={eventId}
+          organizer={organizer}
           onOpenChange={setEmailNotificationsOpen}
           onSaved={refreshDetails}
           open={emailNotificationsOpen}

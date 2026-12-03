@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, LayoutTemplate, Send } from "lucide-react";
+import { CalendarClock, History, LayoutTemplate, Send } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -15,13 +15,14 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/page-spinner";
-import { EventIntervalsDialog } from "@/components/dashboard/event-intervals-dialog";
+import { EventIntervalsDialog, notificationsEndpoint } from "@/components/dashboard/event-intervals-dialog";
 
 type Props = {
   eventId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
+  organizer?: boolean;
 };
 
 export function EventEmailNotificationsDialog({
@@ -29,8 +30,12 @@ export function EventEmailNotificationsDialog({
   open,
   onOpenChange,
   onSaved,
+  organizer = false,
 }: Props) {
   const router = useRouter();
+  const endpoint = notificationsEndpoint(eventId, organizer);
+  const loginPath = organizer ? "/entrar" : "/admin/entrar";
+  const eventPath = organizer ? `/organizador/eventos/${eventId}` : `/admin/eventos/${eventId}`;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
@@ -40,7 +45,7 @@ export function EventEmailNotificationsDialog({
     if (!open) return;
     let active = true;
     const loadingTimer = window.setTimeout(() => setLoading(true), 0);
-    fetch(`/api/dashboard/events/${eventId}/notifications`, {
+    fetch(endpoint, {
       cache: "no-store",
     })
       .then(async (response) => {
@@ -48,7 +53,7 @@ export function EventEmailNotificationsDialog({
           | { emailNotificationsEnabled: boolean }
           | { message?: string };
         if (response.status === 401) {
-          router.replace("/admin/entrar");
+          router.replace(loginPath);
           return null;
         }
         if (!response.ok || !("emailNotificationsEnabled" in data)) {
@@ -77,13 +82,13 @@ export function EventEmailNotificationsDialog({
       active = false;
       window.clearTimeout(loadingTimer);
     };
-  }, [eventId, open, router]);
+  }, [endpoint, loginPath, open, router]);
 
   async function save() {
     setSaving(true);
     try {
       const response = await fetch(
-        `/api/dashboard/events/${eventId}/notifications`,
+        endpoint,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -94,7 +99,7 @@ export function EventEmailNotificationsDialog({
       );
       const data = (await response.json()) as { message?: string };
       if (response.status === 401) {
-        router.replace("/admin/entrar");
+        router.replace(loginPath);
         return;
       }
       if (!response.ok) {
@@ -175,7 +180,7 @@ export function EventEmailNotificationsDialog({
 
                 <Link
                   className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  href={`/admin/eventos/${eventId}/modelos`}
+                  href={`${eventPath}/modelos`}
                   onClick={() => onOpenChange(false)}
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -193,7 +198,7 @@ export function EventEmailNotificationsDialog({
 
                 <Link
                   className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  href={`/admin/eventos/${eventId}/aviso`}
+                  href={`${eventPath}/aviso`}
                   onClick={() => onOpenChange(false)}
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -208,6 +213,21 @@ export function EventEmailNotificationsDialog({
                     </span>
                   </span>
                 </Link>
+                {organizer && (
+                  <Link
+                    className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    href={`${eventPath}/emails`}
+                    onClick={() => onOpenChange(false)}
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <History aria-hidden="true" className="size-[18px]" />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold">Histórico de e-mails</span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">Status de cada envio deste evento</span>
+                    </span>
+                  </Link>
+                )}
               </div>
 
               <DialogFooter className="pt-2">
@@ -232,6 +252,7 @@ export function EventEmailNotificationsDialog({
         onOpenChange={setIntervalsOpen}
         onSaved={onSaved}
         open={intervalsOpen}
+        organizer={organizer}
       />
     </>
   );
