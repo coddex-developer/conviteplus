@@ -6,17 +6,19 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
-export function OrganizerProfileForm({ name }: { name: string }) {
+export function OrganizerProfileForm({ name, phone = "" }: { name: string; phone?: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const currentName = new FormData(event.currentTarget).get("name");
+    const form = new FormData(event.currentTarget);
+    const currentName = form.get("name");
+    const currentPhone = String(form.get("phone") ?? "");
     setPending(true);
     try {
       const response = await fetch("/api/organizador/conta", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: currentName }),
+        body: JSON.stringify({ name: currentName, phone: currentPhone }),
       });
       if (response.status === 401) { router.replace("/entrar"); return; }
       const data = await response.json() as { message?: string };
@@ -35,7 +37,10 @@ export function OrganizerProfileForm({ name }: { name: string }) {
       <Field htmlFor="organizer-own-name" label="Nome" required>
         <Input id="organizer-own-name" name="name" required minLength={2} maxLength={100} defaultValue={name} className="h-11" />
       </Field>
-      <Button type="submit" disabled={pending} className="min-h-11">{pending ? "Salvando…" : "Salvar nome"}</Button>
+      <Field htmlFor="organizer-own-phone" label="Telefone (opcional)">
+        <Input id="organizer-own-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} defaultValue={phone} className="h-11" />
+      </Field>
+      <Button type="submit" disabled={pending} className="min-h-11">{pending ? "Salvando…" : "Salvar perfil"}</Button>
     </form>
   );
 }

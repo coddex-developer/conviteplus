@@ -143,6 +143,24 @@ administrativas. Em modo de teste, configure
 `MERCADO_PAGO_TEST_BUYER_EMAIL` com o e-mail real do comprador de teste usado na
 recorrência; o navegador do organizador não solicita esse e-mail.
 
+### Conciliação de pagamentos
+
+O webhook é o caminho primário; o retorno do checkout, a consulta da tela de
+pagamento e o cron `/api/cron/billing` (protegido por `CRON_SECRET`) usam o mesmo
+serviço de conciliação, que confirma tudo na API do Mercado Pago. O cron
+reconcilia, em lotes de 25, pedidos pendentes, em processamento, em conciliação
+e inclusive expirados localmente dos últimos 30 dias: expirar na interface não
+encerra a cobrança, e uma aprovação tardia é concedida uma única vez. O
+`vercel.json` agenda uma execução diária; planos com frequência maior permitem
+reduzir o intervalo, ou o endpoint pode ser chamado por um agendador externo com
+`Authorization: Bearer <CRON_SECRET>`. Pix aparece no Checkout Pro hospedado
+quando a conta Mercado Pago o habilita; a aplicação não exclui meios de
+pagamento. O admin tem a página **Cobrança > Webhooks** (diagnóstico persistente,
+sem corpo nem segredos, retido por 90 dias) e a consulta auditada de pedidos em
+**Pagamentos**, que apenas consulta o Mercado Pago. Um segundo pagamento real
+para o mesmo pedido é registrado como `duplicate_payment` no ledger, sem novo
+benefício e sem estorno automático.
+
 ### E-mail e notificações automáticas
 
 O ConvitePlus envia comunicações automáticas por e-mail de acordo com a

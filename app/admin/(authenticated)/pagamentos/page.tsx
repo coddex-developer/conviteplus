@@ -6,6 +6,7 @@ import { BillingFormPanel, PaymentForm } from "@/components/dashboard/billing-fo
 import { hasValidAdminSession } from "@/lib/admin-auth";
 import OrganizationDB from "@/models/OrganizationDB";
 import { PageHeader } from "@/components/ui/page-header";
+import { ReprocessPaymentForm } from "@/components/dashboard/reprocess-payment-form";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ antes?: string }> }) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
@@ -19,6 +20,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
     <BillingFormPanel title="Registrar pagamento recebido">
       <p className="mb-3 text-sm text-app-ink-muted">Use esta opção depois de confirmar o recebimento. Gerencie a renovação em Assinaturas.</p>
       <PaymentForm organizations={organizations} />
+    </BillingFormPanel>
+    <BillingFormPanel title="Consultar pagamento no Mercado Pago">
+      <p className="mb-3 text-sm text-app-ink-muted">Consulta o provedor e aplica o resultado real pelo serviço de conciliação; não marca nenhum pedido como aprovado manualmente. A ação fica registrada na auditoria.</p>
+      <ReprocessPaymentForm />
     </BillingFormPanel>
     <PaymentHistory href="/admin/pagamentos" before={before} organizationNames={new Map(organizations.map((row) => [row.id, row.name]))} />
   </section>;

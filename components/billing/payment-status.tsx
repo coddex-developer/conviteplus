@@ -105,6 +105,7 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
   if (!data) return null;
   const rejected = ["rejected", "canceled", "refunded", "disputed"].includes(data.order.paymentState);
   const expired = data.order.paymentState === "expired";
+  const expiredMessage = expired ? "Este checkout expirou localmente, mas se o pagamento foi feito ele ainda será reconhecido após a conferência. Caso contrário, inicie uma nova cobrança." : null;
   const grantedCredits = data.charge?.packageCreditGrant ?? 0;
 
   if (approved) {
@@ -150,7 +151,7 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
       <p className="mt-2 text-sm text-app-ink-muted">
         {rejected
           ? "Consulte os detalhes desta cobrança na sua conta do Mercado Pago."
-          : "A confirmação pode levar alguns instantes. Se você já pagou, use o botão abaixo para consultar novamente."}
+          : expiredMessage ?? "A confirmação pode levar alguns instantes. Você pode fechar esta página: o pagamento continua sendo conferido em segundo plano e aparece no histórico. Voltar do checkout não confirma o pagamento."}
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => { setLoading(true); setVerification((value) => value + 1); }}>

@@ -27,6 +27,8 @@ const labels: Record<string, string> = {
   "event.owner_migrate": "Evento atribuído à organização",
   "mercado_pago.test_mode_enable": "Modo de teste do Mercado Pago ativado",
   "mercado_pago.test_mode_disable": "Modo de produção do Mercado Pago ativado",
+  "payment.record": "Pagamento manual registrado",
+  "payment.reprocess": "Pagamento consultado no Mercado Pago",
 };
 
 export default async function Page() {

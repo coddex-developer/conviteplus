@@ -16,6 +16,7 @@ export const checkoutPayment = z.object({
   id: providerId, collector_id: providerId, external_reference: z.string().nullish(), live_mode: z.boolean(),
   currency_id: z.string(), transaction_amount: z.number().positive(), status: z.string().min(1).max(60),
   transaction_amount_refunded: z.number().nonnegative().optional(),
+  payment_method_id: z.string().max(60).nullish(),
   date_last_updated: providerDate, date_approved: providerDate.nullish(),
 });
 
@@ -93,7 +94,7 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
       providerUpdatedAt: payment.date_last_updated, paidAt: payment.date_approved ?? null,
       paymentState,
       refundedAmountCents: refundedAmount,
-      creditValidityDays,
+      paymentMethod: payment.payment_method_id ?? null,
       publicationPeriodDays,
       validUntil: awarded
         ? paidInterval(payment.date_approved!, order.kind, order.kind === "package" ? creditValidityDays : order.periodDays)
@@ -138,7 +139,21 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
       }
     }
 
-    if (approved) {
+    if (approved && !awarded && order.kind === "package" && !previouslyApproved) {
+      // Pagamento real adicional para o mesmo pedido: preservado para decisão (crédito extra ou estorno autorizado).
+      await BillingLedgerDB.create([{
+        organizationId: order.organizationId,
+        kind: "duplicate_payment",
+        mode: order.mode,
+        orderId: order._id,
+        providerPaymentId: payment.id,
+        amountCents: Math.round(payment.transaction_amount * 100),
+        currency: "BRL",
+        state: "review_required",
+        metadata: { originalPaymentId: order.packagePaidBy },
+        actorRole: "system",
+      }], { session });
+    } else if (approved && !previouslyApproved) {
       await BillingLedgerDB.create([{
         organizationId: order.organizationId,
         kind: "charge_approved",

@@ -9,6 +9,7 @@ import {
   recurringAgreement,
   recurringInvoice,
 } from "@/lib/mercado-pago-reconciliation";
+import { finishWebhookEvent, startWebhookEvent } from "@/lib/mercado-pago-webhook-log";
 import MercadoPagoSettingsDB from "@/models/MercadoPagoSettingsDB";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
@@ -96,6 +97,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
   }
 
+  let eventLog: unknown = null;
   try {
     await dbConnect();
     const settings = await MercadoPagoSettingsDB.findOne({ mode })
@@ -128,6 +130,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!["payment", "subscription_preapproval", "subscription_authorized_payment"].includes(type ?? "")) {
       return new NextResponse(null, { status: 204 });
     }
+    eventLog = await startWebhookEvent({ mode, type: type!, resourceId: id, requestId });
+    const done = async () => {
+      await finishWebhookEvent(eventLog, "processed");
+      return new NextResponse(null, { status: 200 });
+    };
 
     if (!settings.firstSignedWebhookAt) {
       const receivedAt = new Date();
@@ -179,7 +186,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           await reconcileCheckoutPayment(String(order._id), payment);
         }
       }
-      return new NextResponse(null, { status: 200 });
+      return done();
     }
 
     const invoice = type === "subscription_authorized_payment"
@@ -260,8 +267,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
     }
 
-    return new NextResponse(null, { status: 200 });
+    return done();
   } catch (error) {
+    await finishWebhookEvent(eventLog, "failed", error);
     console.error("Erro ao processar webhook do Mercado Pago:", error);
     return new NextResponse(null, { status: 503 });
   }

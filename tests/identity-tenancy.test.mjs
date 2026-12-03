@@ -1131,6 +1131,7 @@ test("Mercado Pago records a signed webhook once, tied to the signing credential
       mercadoPagoRequest: async () => Response.json({ id: "123", collector_id: "999", live_mode: false }),
     },
     "@/lib/mercado-pago-reconciliation": { checkoutPayment: { parse: (value) => value } },
+    "@/lib/mercado-pago-webhook-log": { startWebhookEvent: async () => "log-1", finishWebhookEvent: async () => {} },
     "@/models/MercadoPagoSettingsDB": {
       findOne: () => ({ select: () => ({ lean: async () => ({ ...settings }) }) }),
       updateOne: async (filter, { $set }) => {
@@ -1920,4 +1921,78 @@ test("issuing individual links enforces the feature flag on the API", async () =
   });
   const result = await issue(new NextRequest(origin + "/convites", { method: "POST" }), { params: Promise.resolve({ id: ownEventId }) });
   assert.equal(result.status, 403);
+});
+
+test("billing cron reconciles pending orders and records the active mode in the ledger", async () => {
+  process.env.CRON_SECRET = "cron-secret-0123456789";
+  const synced = [];
+  const ledger = [];
+  let orderFilter;
+  const chain = (rows) => ({ lean: async () => rows });
+  const { GET } = loadSource("app/api/cron/billing/route.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "test" },
+    "@/lib/mercado-pago-payment-sync": { syncMercadoPagoPayment: async (order) => { synced.push(String(order._id)); return true; } },
+    "@/models/SubscriptionDB": {
+      find: () => chain([{ _id: "s1", organizationId: owner.organizationId, expiresAt: new Date(0) }]),
+      updateOne: async () => ({}),
+    },
+    "@/models/EventPublicationDB": { find: () => chain([]) },
+    "@/models/EventDB": {},
+    "@/models/BillingLedgerDB": { create: async (rows) => { ledger.push(...rows); } },
+    "@/models/CheckoutChargeDB": { countDocuments: async () => 0 },
+    "@/models/CheckoutOrderDB": {
+      find: (filter) => {
+        orderFilter = filter;
+        return { sort: () => ({ limit: () => chain([{ _id: "o1" }, { _id: "o2" }]) }) };
+      },
+    },
+  });
+  const denied = await GET(new NextRequest(origin + "/api/cron/billing"));
+  assert.equal(denied.status, 401);
+  const ok = await GET(new NextRequest(origin + "/api/cron/billing", { headers: { authorization: "Bearer cron-secret-0123456789" } }));
+  const body = await ok.json();
+  assert.deepEqual(synced, ["o1", "o2"]);
+  assert.equal(body.ordersChecked, 2);
+  assert.ok(orderFilter.paymentState.$in.includes("expired"));
+  assert.equal(ledger[0].mode, "test");
+});
+
+test("admin payment reprocess requires an admin, queries the provider and is audited", async () => {
+  let admin = null;
+  const audits = [];
+  let synced = 0;
+  const order = { _id: ownEventId, organizationId: owner.organizationId, paymentState: "awaiting_payment" };
+  const { POST } = loadSource("app/api/admin/pagamentos/reprocessar/route.ts", {
+    "@/lib/admin-auth": { getAdminSession: async () => admin },
+    "@/lib/audit": { recordAudit: async (entry) => { audits.push(entry); } },
+    "@/lib/mongodb": async () => {},
+    "@/lib/mercado-pago-payment-sync": { syncMercadoPagoPayment: async () => { synced += 1; order.paymentState = "approved"; return true; } },
+    "@/models/CheckoutOrderDB": { findById: () => ({ lean: async () => order, select: () => ({ lean: async () => order }) }) },
+  });
+  const call = (body) => POST(new NextRequest(origin + "/api/admin/pagamentos/reprocessar", { method: "POST", body: JSON.stringify(body) }));
+  assert.equal((await call({ orderId: ownEventId })).status, 401);
+  assert.equal(synced, 0);
+  admin = { id: owner.userId };
+  assert.equal((await call({ orderId: "invalid" })).status, 400);
+  const response = await call({ orderId: ownEventId });
+  assert.deepEqual(await response.json(), { checked: true, paymentState: "approved" });
+  assert.equal(audits[0].action, "payment.reprocess");
+});
+
+test("organizer profile stores a validated phone and rejects invalid numbers", async () => {
+  const user = { name: "Ana", phone: undefined, async save() { return this; } };
+  const { PATCH } = loadSource("app/api/organizador/conta/route.ts", {
+    "@/lib/audit": { recordAudit: async () => {} },
+    "@/lib/db-transaction": { withDbTransaction: (work) => work({}) },
+    "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
+    "@/lib/phone": loadSource("lib/phone.ts", {}),
+    "@/models/UserDB": { findOne: () => ({ select: () => ({ session: async () => user }) }) },
+  });
+  const send = (body) => PATCH(new NextRequest(origin + "/api/organizador/conta", { method: "PATCH", body: JSON.stringify(body) }));
+  assert.equal((await send({ name: "Ana", phone: "123" })).status, 400);
+  assert.equal((await send({ name: "Ana", phone: "(11) 91234-5678" })).status, 200);
+  assert.equal(user.phone, "11912345678");
+  assert.equal((await send({ name: "Ana", phone: "" })).status, 200);
+  assert.equal(user.phone, undefined);
 });

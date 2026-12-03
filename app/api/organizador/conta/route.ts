@@ -3,21 +3,27 @@ import { z } from "zod";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
+import { PhoneSchema } from "@/lib/phone";
 import UserDB from "@/models/UserDB";
 
-const Profile = z.object({ name: z.string().trim().min(2).max(100) }).strict();
+const Profile = z.object({
+  name: z.string().trim().min(2).max(100),
+  phone: z.union([z.literal(""), PhoneSchema]).optional(),
+}).strict();
 
 export async function PATCH(request: NextRequest) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
     const data = Profile.safeParse(await request.json().catch(() => null));
-    if (!data.success) return NextResponse.json({ message: "Informe um nome válido." }, { status: 400 });
+    if (!data.success) return NextResponse.json({ message: "Confira o nome e o telefone com DDD." }, { status: 400 });
     const modified = await withDbTransaction(async (session) => {
-      const user = await UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name").session(session);
+      const user = await UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name phone").session(session);
       if (!user) return false;
-      if (user.name !== data.data.name) {
+      const phone = data.data.phone ?? user.phone ?? "";
+      if (user.name !== data.data.name || (user.phone ?? "") !== phone) {
         user.name = data.data.name;
+        user.phone = phone || undefined;
         await user.save({ session });
         await recordAudit({
           actorId: scope.userId, role: "organizer", organizationId: scope.organizationId,

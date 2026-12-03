@@ -5,6 +5,7 @@ const schema = new mongoose.Schema(
     role: { type: String, enum: ["admin", "organizer"], required: true },
     login: { type: String, required: true },
     name: { type: String, required: true, trim: true },
+    phone: { type: String, trim: true, maxlength: 11 },
     active: { type: Boolean, default: true, required: true },
     emailVerifiedAt: { type: Date, default: null },
     googleSub: { type: String, select: false },

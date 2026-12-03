@@ -12,6 +12,20 @@ import { CreditCard, Landmark } from "lucide-react";
 const paymentDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: DEFAULT_TIME_ZONE });
 
 
+const methodLabels: Record<string, string> = {
+  pix: "Pix", account_money: "Saldo Mercado Pago", bolbradesco: "Boleto", debit_card: "Cartão de débito",
+  credit_card: "Cartão de crédito", visa: "Cartão de crédito", master: "Cartão de crédito", elo: "Cartão de crédito",
+  amex: "Cartão de crédito", hipercard: "Cartão de crédito", debvisa: "Cartão de débito", debmaster: "Cartão de débito",
+};
+const statusLabels: Record<string, [string, "success" | "warning" | "danger"]> = {
+  approved: ["Pago", "success"], pending: ["Aguardando pagamento", "warning"], awaiting_payment: ["Aguardando pagamento", "warning"],
+  checkout_created: ["Aguardando pagamento", "warning"], processing: ["Em processamento", "warning"],
+  reconciliation_required: ["Em conciliação", "warning"], expired: ["Checkout expirado", "danger"],
+  canceled: ["Cancelado", "danger"],   disputed: ["Em contestação", "danger"], in_process: ["Em processamento", "warning"],
+  authorized: ["Em processamento", "warning"], rejected: ["Recusado", "danger"], cancelled: ["Cancelado", "danger"],
+  refunded: ["Estornado", "danger"], charged_back: ["Em contestação", "danger"], in_mediation: ["Em contestação", "danger"],
+};
+
 export async function PaymentHistory({ href, organizationId, organizationNames, before }: {
   href: string; organizationId?: Types.ObjectId; organizationNames?: Map<string, string>; before?: string;
 }) {
@@ -36,8 +50,30 @@ export async function PaymentHistory({ href, organizationId, organizationNames, 
       mode: charge.mode,
       eventId: orderMap.get(String(charge.checkoutId))?.eventId ?? null,
       providerPaymentId: charge.providerPaymentId,
+      paymentMethod: charge.paymentMethod ?? null,
+      partiallyRefunded: charge.paymentState === "partially_refunded",
+      orderId: String(charge.checkoutId),
     }));
-  const totalRows = [...digitalRows, ...rows.map((row) => ({
+  const chargedOrders = new Set(charges.map((charge) => String(charge.checkoutId)));
+  const pendingRows = orders
+    .filter((order) => !chargedOrders.has(String(order._id)) && order.paymentState !== "approved")
+    .slice(0, 25)
+    .map((order) => ({
+      id: String(order._id),
+      reference: order.planName,
+      amountCents: order.amountCents,
+      receivedAt: order.createdAt,
+      kind: order.kind,
+      status: order.paymentState,
+      organizationId: order.organizationId,
+      mode: order.mode,
+      eventId: order.eventId ?? null,
+      providerPaymentId: null,
+      paymentMethod: null,
+      partiallyRefunded: false,
+      orderId: String(order._id),
+    }));
+  const totalRows = [...digitalRows, ...pendingRows, ...rows.map((row) => ({
     id: String(row._id),
     reference: row.reference,
     amountCents: row.amountCents,
@@ -48,6 +84,9 @@ export async function PaymentHistory({ href, organizationId, organizationNames, 
     mode: "manual" as const,
     eventId: null,
     providerPaymentId: null,
+    paymentMethod: null,
+    partiallyRefunded: false,
+    orderId: null,
   }))].sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime());
   return <div className="space-y-3">
     {!totalRows.length && <p className="text-sm text-app-ink-muted">Nenhum pagamento registrado nesta página.</p>}
@@ -60,9 +99,17 @@ export async function PaymentHistory({ href, organizationId, organizationNames, 
         {organizationNames && <p className="text-sm text-app-ink-muted">{organizationNames.get(String(row.organizationId)) ?? String(row.organizationId)}</p>}
         <p className="mt-1 text-sm text-app-ink-muted">{paymentDate.format(row.receivedAt)}</p>
         {row.providerPaymentId && <p className="mt-1 text-xs text-app-ink-muted">Referência do provedor · {row.providerPaymentId}</p>}
+        {row.paymentMethod && <p className="mt-1 text-xs text-app-ink-muted">Método confirmado · {methodLabels[row.paymentMethod] ?? row.paymentMethod}</p>}
+        {row.orderId && organizationNames && <p className="mt-1 text-xs text-app-ink-muted">Pedido · {row.orderId}</p>}
+        {row.orderId && !organizationNames && ["pending", "awaiting_payment", "checkout_created", "processing", "reconciliation_required", "expired"].includes(row.status) && (
+          <Link className="mt-2 inline-block text-sm underline" href={`/organizador/checkout/${row.orderId}`}>Verificar pagamento</Link>
+        )}
       </div>
       <div className="flex items-center gap-2">
-        <Badge tone={row.status === "approved" ? "success" : row.status === "pending" ? "warning" : "danger"}>{row.status === "approved" ? "Pago" : row.status === "pending" ? "Pendente" : row.status}</Badge>
+        {(() => {
+          const [label, tone] = row.partiallyRefunded ? ["Estorno parcial", "warning" as const] : statusLabels[row.status] ?? [row.status, "danger" as const];
+          return <Badge tone={tone}>{label}</Badge>;
+        })()}
         <p className="font-heading font-semibold">{formatBrl(row.amountCents)}</p>
       </div>
     </article>)}

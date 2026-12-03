@@ -8,6 +8,7 @@ const schema = new mongoose.Schema({
       "charge_approved",
       "charge_refunded",
       "charge_disputed",
+      "duplicate_payment",
       "subscription_renewed",
       "subscription_cancelled",
       "credit_consumed",

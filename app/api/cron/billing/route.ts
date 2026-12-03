@@ -6,6 +6,9 @@ import EventPublicationDB from "@/models/EventPublicationDB";
 import EventDB from "@/models/EventDB";
 import BillingLedgerDB from "@/models/BillingLedgerDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
+import CheckoutOrderDB from "@/models/CheckoutOrderDB";
+import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
+import { syncMercadoPagoPayment } from "@/lib/mercado-pago-payment-sync";
 
 function isAuthorized(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -18,6 +21,28 @@ function isAuthorized(request: NextRequest) {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
+const RECONCILE_BATCH = 25;
+const RECONCILE_WINDOW_DAYS = 30;
+
+async function reconcilePendingOrders(now: Date) {
+  const since = new Date(now.getTime() - RECONCILE_WINDOW_DAYS * 86_400_000);
+  // Expirações locais não encerram a cobrança: o provedor pode aprovar depois.
+  const orders = await CheckoutOrderDB.find({
+    createdAt: { $gte: since },
+    paymentState: { $in: ["checkout_created", "awaiting_payment", "processing", "reconciliation_required", "expired"] },
+  }).sort({ lastReconciliationAt: 1, _id: 1 }).limit(RECONCILE_BATCH).lean();
+  let checked = 0;
+  let failed = 0;
+  for (const order of orders) {
+    try {
+      if (await syncMercadoPagoPayment(order)) checked++;
+    } catch {
+      failed++;
+    }
+  }
+  return { ordersChecked: checked, ordersFailed: failed, ordersScanned: orders.length };
+}
+
 export async function GET(request: NextRequest) {
   if (!isAuthorized(request)) {
     return NextResponse.json({ message: "Não autorizado" }, { status: 401 });
@@ -25,6 +50,8 @@ export async function GET(request: NextRequest) {
   try {
     await dbConnect();
     const now = new Date();
+    const mode = await mercadoPagoActiveMode();
+    const reconciliation = await reconcilePendingOrders(now);
     const expiredSubscriptions = await SubscriptionDB.find({
       expiresAt: { $lte: now },
       revokedAt: null,
@@ -39,7 +66,7 @@ export async function GET(request: NextRequest) {
       await BillingLedgerDB.create([{
         organizationId: subscription.organizationId,
         kind: "publication_suspended",
-        mode: "production",
+        mode,
         subscriptionId: subscription._id,
         state: "expired",
         metadata: { reason: "coverage_expired", expiresAt: subscription.expiresAt },
@@ -101,6 +128,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       ran: true,
+      ...reconciliation,
       subscriptionsExpired,
       monthlyRightsExpired,
       packageRightsExpired,

@@ -17,6 +17,7 @@ const schema = new mongoose.Schema({
   peoplePerEvent: { type: Number, default: 0, required: true },
   paymentState: { type: String, default: "pending" },
   refundedAmountCents: { type: Number, default: 0, required: true },
+  paymentMethod: { type: String, default: null },
   disputeStatus: { type: String, default: null },
   autoPublishAttempted: { type: Boolean, default: false },
   autoPublishedAt: { type: Date, default: null },
