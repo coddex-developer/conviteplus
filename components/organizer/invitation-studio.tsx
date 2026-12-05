@@ -124,7 +124,7 @@ const emptyDraft: Draft = {
   timeOfEvent: "",
   addressOfEvent: "",
   city: "",
-  state: "SP",
+  state: "",
   image: "",
   localCoverPending: false,
   locationUrl: "",
@@ -302,6 +302,7 @@ export function InvitationStudio({
     previewGifts: draft.gifts,
   };
   const contrast = invitationContrastRatio(draft.design.colors.text, draft.design.colors.card);
+  const invalidGifts = draft.design.giftsEnabled && draft.gifts.some(gift => !gift.name.trim() || !Number.isInteger(gift.quantity) || gift.quantity < Math.max(1, (gift.reserved ?? 0) + (gift.received ?? 0)) || gift.quantity > 100);
   const detailMissing = [
     !draft.eventName.trim() && "Nome do evento",
     !draft.dateOfEvent && "Data",
@@ -364,7 +365,7 @@ export function InvitationStudio({
           const migrate = (value: number) => saved.flowVersion === 2 ? value : ([0, 2, 1, 5, 7][value] ?? 0);
           const restoredStep = Math.min(Math.max(migrate(saved.step ?? 0), 0), reviewStep);
           setStep(restoredStep);
-          setFurthestStep(Math.max(restoredStep, Math.min(migrate(saved.furthestStep ?? 0), reviewStep)));
+          setFurthestStep(Math.max(restoredStep, Math.min(saved.flowVersion === 2 ? migrate(saved.furthestStep ?? 0) : ([0, 2, 3, 6, 7][saved.furthestStep ?? 0] ?? 0), reviewStep)));
         }
       } catch {
         if (active) setSaveState("error");
@@ -491,6 +492,7 @@ export function InvitationStudio({
       timeOfEvent: draft.timeOfEvent || occasion.example.time,
       addressOfEvent: draft.addressOfEvent || "Rua do Jardim, 120",
       city: draft.city || "São Paulo",
+      state: draft.state || "SP",
       design: {
         ...draft.design,
         subtitle: draft.design.subtitle || "Você é nosso convidado",
@@ -567,7 +569,7 @@ export function InvitationStudio({
       return;
     }
     if (step === 4 && draft.localCoverPending && !isLocalCover(draft.image)) { setError("Selecione novamente a imagem local ou escolha uma imagem da biblioteca."); return; }
-    if (step === 6 && draft.design.giftsEnabled && draft.gifts.some(gift => !gift.name.trim() || !Number.isInteger(gift.quantity) || gift.quantity < 1 || gift.quantity > 100)) { setError("Confira o nome e a quantidade dos presentes."); return; }
+    if ((step === 6 || step === reviewStep) && invalidGifts) { if (step === reviewStep) goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
     if (step < reviewStep) {
       goTo(step + 1);
       return;
@@ -885,6 +887,21 @@ export function InvitationStudio({
 
                   </div>
                   <h2>Localização</h2>
+                  <Field htmlFor={inputId("addressOfEvent")} label="Endereço" required>
+                    <Input id={inputId("addressOfEvent")} required maxLength={160} placeholder="Rua, número, bairro e local" value={draft.addressOfEvent} onChange={event => update({ addressOfEvent: event.target.value })} />
+                  </Field>
+                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,6rem)] gap-3 [&>*]:min-w-0">
+                    <Field htmlFor={inputId("city")} label="Cidade" required>
+                      <Input id={inputId("city")} required maxLength={160} value={draft.city} onChange={event => update({ city: event.target.value })} placeholder="Cidade" />
+                    </Field>
+                    <Field htmlFor={inputId("state")} label="Estado" required>
+                      <Select id={inputId("state")} className="px-2" required value={draft.state} onChange={event => update({ state: event.target.value })}>
+                        <option value="">UF</option>
+                        {states.map(state => <option key={state} value={state}>{state}</option>)}
+                        {draft.state && !states.includes(draft.state) && <option value={draft.state}>{draft.state}</option>}
+                      </Select>
+                    </Field>
+                  </div>
                   <Field htmlFor={inputId("locationUrl")} label="Link do Google Maps" hint="Opcional. Adiciona o botão de localização ao convite.">
                     <Input id={inputId("locationUrl")} type="url" value={draft.locationUrl} onChange={(event) => update({ locationUrl: event.target.value })} />
                   </Field>
