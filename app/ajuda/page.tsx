@@ -8,7 +8,7 @@ import { helpCategories } from "@/lib/help-articles";
 import { readHelpArticles } from "@/lib/help-content";
 import { Search } from "lucide-react";
 
-export const metadata = { title: "Central de Ajuda | ConvitePlus" };
+export const metadata = { title: "Central de Ajuda | ConvitePlus", description: "Encontre orientações para criar convites digitais, gerenciar eventos e acompanhar confirmações de presença." };
 
 function normalize(value: string) {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
