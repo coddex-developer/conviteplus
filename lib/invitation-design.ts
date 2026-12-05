@@ -10,6 +10,7 @@ export const INVITATION_OCCASIONS = [
   "cha-revelacao",
   "formatura",
   "encontro",
+  "outros",
 ] as const;
 export const INVITATION_TEMPLATE_IDS = [
   "onda-de-seda",
@@ -84,6 +85,7 @@ export const OCCASION_CATALOG: {
   { id: "cha-revelacao", label: "Chá revelação", example: { title: "Quem vem aí?", date: "2027-05-22", time: "15:00", venue: "Sítio Ipê", message: "Faça seu palpite quando chegar à festa." } },
   { id: "formatura", label: "Formatura", example: { title: "Turma de 2027", date: "2027-12-04", time: "20:00", venue: "Salão Horizonte", message: "A recepção começa após a colação." } },
   { id: "encontro", label: "Encontros e confraternizações", example: { title: "Mesa de domingo", date: "2027-03-14", time: "12:00", venue: "Casa do Lago", message: "Um encontro para reunir quem a gente ama." } },
+  { id: "outros", label: "Outros", example: { title: "Uma celebração especial", date: "2027-06-12", time: "18:00", venue: "Local do evento", message: "Venha compartilhar este momento especial conosco." } },
 ];
 
 export const INVITATION_TEMPLATE_CATALOG: InvitationTemplateDefinition[] = [
