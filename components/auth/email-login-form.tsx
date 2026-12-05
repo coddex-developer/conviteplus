@@ -116,10 +116,10 @@ export function GuestLoginForm({
           <Mail className="size-6" />
         </span>
         <h1 className="mt-4 font-heading text-2xl font-semibold tracking-tight">
-          {organizer ? "Acesso do organizador" : "Acesse sua conta"}
+          {organizer ? "Acesso do organizador" : "Acesso do convidado"}
         </h1>
         <p className="mt-2 text-sm leading-6 text-app-ink-muted">
-          {organizer ? "Entre com o e-mail cadastrado pela administração." : "Entre com seu e-mail para ver seus eventos e confirmações."}
+          {organizer ? "Entre com seu e-mail para criar e gerenciar seus convites." : "Entre com seu e-mail para ver seus eventos e confirmações."}
         </p>
       </div>
 
@@ -148,11 +148,8 @@ export function GuestLoginForm({
           size="lg"
           type="submit"
         >
-          {sending ? "Enviando código..." : "Receber código de acesso"}
+          {sending ? "Enviando código..." : "Continuar com e-mail"}
         </Button>
-        <p className="text-center text-xs leading-5 text-app-ink-muted">
-          Você será direcionado para a tela em que digita o código recebido.
-        </p>
       </form>
 
       {googleEnabled ? (
@@ -192,14 +189,13 @@ export function GuestLoginForm({
               Continuar com Google
             </Button>
           </form>
-          {organizer && <p className="mt-3 text-center text-xs text-app-ink-muted">No primeiro acesso com Google, sua conta e sua organização são criadas automaticamente.</p>}
         </>
       ) : null}
 
       <p className="mt-6 border-t border-app-line pt-4 text-center text-xs leading-5 text-app-ink-muted">
         {organizer
           ? <Link className="underline" href="/convidado/entrar">Acesso do convidado</Link>
-          : "Se sua conta antiga só tinha telefone, peça ajuda ao organizador do evento para recuperar o acesso aos seus convites."}
+          : <Link className="underline" href="/entrar">Acesso do organizador</Link>}
       </p>
 
       <Link
@@ -207,7 +203,7 @@ export function GuestLoginForm({
         href="/"
       >
         <ArrowLeft className="size-4" />
-        Voltar para os eventos
+        Voltar para o início
       </Link>
     </GuestAuthShell>
   );
