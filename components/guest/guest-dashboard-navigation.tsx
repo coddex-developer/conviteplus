@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bell,
   CalendarDays,
   ChevronRight,
   LogOut,
-  MapPin,
+  House,
+  LifeBuoy,
   Menu,
   Settings2,
   X,
@@ -78,7 +78,7 @@ export function GuestDashboardNavigation() {
         </Link>
 
         <div className="flex shrink-0 items-center gap-2">
-          {pathname !== "/convidado/notificacoes" && <GuestNotificationBell />}
+          <GuestNotificationBell />
 
           <button
             aria-expanded={menuOpen}
@@ -102,8 +102,11 @@ export function GuestDashboardNavigation() {
           className="cp-popover-enter max-h-[calc(100dvh-68px-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain border-t border-app-line bg-app-surface px-4 py-3 shadow-app-md"
         >
           <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-5">
+            <Link className="hidden min-h-11 items-center gap-3 rounded-full px-3 text-sm font-semibold text-app-ink-muted hover:bg-app-surface-muted lg:flex" href="/convidado" onClick={closeMenu}>
+              <House className="size-[18px]" /> Início
+            </Link>
             <Link
-              className="flex min-h-11 items-center gap-3 rounded-full px-3 text-left text-sm font-semibold text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink"
+              className="hidden min-h-11 items-center gap-3 rounded-full px-3 text-left text-sm font-semibold text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink lg:flex"
               href="/convidado/convites"
               onClick={closeMenu}
             >
@@ -112,25 +115,20 @@ export function GuestDashboardNavigation() {
             </Link>
 
             <Link
-              className="flex min-h-11 items-center gap-3 rounded-full px-3 text-left text-sm font-semibold text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink"
+              className="hidden min-h-11 items-center gap-3 rounded-full px-3 text-left text-sm font-semibold text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink lg:flex"
               href="/convidado/conta" onClick={closeMenu}
             >
               <Settings2 className="size-[18px]" />
               Minha conta
             </Link>
-            <Link className="flex min-h-11 items-center gap-3 rounded-full px-3 text-sm font-medium text-app-ink-muted hover:bg-app-surface-muted"
-              href="/convidado/notificacoes" onClick={closeMenu}>
-              <Bell className="size-[18px]" />
-              Notificações
-            </Link>
 
             <Link
               className="flex min-h-11 items-center gap-3 rounded-full px-3 text-sm font-medium text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink"
-              href="/"
+              href="/convidado/ajuda"
               onClick={closeMenu}
             >
-              <MapPin className="size-[18px]" />
-              Ver eventos públicos
+              <LifeBuoy className="size-[18px]" />
+              Ajuda e atendimento
               <ChevronRight className="ml-auto size-4" />
             </Link>
 
@@ -151,11 +149,10 @@ export function GuestDashboardNavigation() {
       )}
     </header>
     <nav data-dashboard-quick-nav aria-label="Navegação rápida do convidado"
-      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-4 rounded-[1.5rem] border border-app-line bg-app-surface/95 p-1.5 shadow-app-lg backdrop-blur-xl lg:hidden print:hidden">
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-3 rounded-[1.5rem] border border-app-line bg-app-surface/95 p-1.5 shadow-app-lg backdrop-blur-xl lg:hidden print:hidden">
       {[
-        { href: "/convidado", label: "Início", icon: CalendarDays },
+        { href: "/convidado", label: "Início", icon: House },
         { href: "/convidado/convites", label: "Convites", icon: CalendarDays },
-        { href: "/convidado/notificacoes", label: "Avisos", icon: Bell },
         { href: "/convidado/conta", label: "Conta", icon: Settings2 },
       ].map(({ href, label, icon: Icon }) => {
         const active = pathname === href || (href !== "/convidado" && pathname.startsWith(href + "/"));
