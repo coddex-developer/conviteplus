@@ -1,3 +1,4 @@
+import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import {
   getGuestSessionIdentity,
   guestAuthorizationError,
@@ -76,7 +77,7 @@ export async function GET(request: NextRequest) {
             status: response.status,
             companionCount: response.companionCount,
             childCompanionCount: response.childCompanionCount ?? 0,
-            event,
+            event: confirmationDeadlinePassed(event.rsvpDeadline) ? closedInvitationSummary(event) : event,
           },
         ];
       }),
