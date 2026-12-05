@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
         purchaseKind: offer.purchaseKind,
         priceCents: offer.priceCents,
         periodDays: offer.periodDays,
-        creditValidityDays: offer.creditValidityDays ?? offer.periodDays,
+        creditValidityDays: offer.creditValidityDays ?? null,
         publicationPeriodDays: offer.publicationPeriodDays ?? 30,
         maxActiveEvents: offer.maxActiveEvents,
         peoplePerEvent: offer.peoplePerEvent,
@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const creditValidityDays = plan.purchaseKind === "package" ? (plan.creditValidityDays ?? plan.periodDays) : 30;
+    const creditValidityDays = null;
     const publicationPeriodDays = plan.purchaseKind === "package" ? (plan.publicationPeriodDays ?? 30) : 30;
     await CheckoutOrderDB.init();
     const filter = { organizationId: scope.organizationId, nonce };

@@ -23,7 +23,7 @@ const schema = new mongoose.Schema({
   amountCents: { type: Number, required: true },
   currency: { type: String, enum: ["BRL"], default: "BRL" },
   periodDays: { type: Number, required: true },
-  creditValidityDays: { type: Number, default: 30 },
+  creditValidityDays: { type: Number, default: null },
   publicationPeriodDays: { type: Number, default: 30 },
   eventLimit: { type: Number, required: true },
   peoplePerEvent: { type: Number, required: true },

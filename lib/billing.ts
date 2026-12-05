@@ -119,7 +119,7 @@ export type AvailableCredit = {
   chargeId: Types.ObjectId;
   available: number;
   peoplePerEvent: number;
-  validUntil: Date;
+  validUntil: Date | null;
 };
 
 export type BillingEntitlements = {
@@ -159,7 +159,7 @@ export async function getAvailablePublicationCredits(
     organizationId,
     mode,
     status: "approved",
-    validUntil: { $gt: now },
+    $or: [{ validUntil: null }, { validUntil: { $gt: now } }],
     packageCreditGrant: { $gt: 0 },
     peoplePerEvent: { $gte: requiredPeople },
   }).sort({ validUntil: 1, _id: 1 }).lean();
@@ -168,13 +168,13 @@ export async function getAvailablePublicationCredits(
   for (const charge of charges) {
     const used = await consumedPublicationCredits(organizationId, charge._id);
     const remaining = Math.max(0, charge.packageCreditGrant - used);
-    if (remaining > 0 && charge.validUntil) {
+    if (remaining > 0) {
       available += remaining;
       options.push({
         chargeId: charge._id,
         available: remaining,
         peoplePerEvent: charge.peoplePerEvent,
-        validUntil: charge.validUntil,
+        validUntil: charge.validUntil ?? null,
       });
     }
   }
@@ -427,7 +427,7 @@ export async function activateEventPublication(
         organizationId,
         mode,
         status: "approved",
-        validUntil: { $gt: now },
+        $or: [{ validUntil: null }, { validUntil: { $gt: now } }],
       }).session(session).lean();
       if (charge && people <= previous.peoplePerEvent) {
         const validUntil = previous.validUntil
@@ -550,7 +550,7 @@ export async function activateEventPublication(
       organizationId,
       mode,
       status: "approved",
-      validUntil: { $gt: now },
+      $or: [{ validUntil: null }, { validUntil: { $gt: now } }],
       packageCreditGrant: { $gt: 0 },
       peoplePerEvent: { $gte: people },
     }).sort({ validUntil: 1, _id: 1 }).session(session).lean();
@@ -728,7 +728,7 @@ export async function isEventPublicationActive(
     organizationId: event.organizationId,
     mode,
     status: "approved",
-    validUntil: { $gt: now },
+    $or: [{ validUntil: null }, { validUntil: { $gt: now } }],
   }).lean();
   return Boolean(charge);
 }

@@ -56,7 +56,7 @@ type EditablePlan = {
   maxActiveEvents: number;
   purchaseKind: "manual" | "monthly" | "package";
   peoplePerEvent?: number;
-  creditValidityDays?: number;
+  creditValidityDays?: number | null;
   publicationPeriodDays?: number;
 };
 
@@ -111,7 +111,7 @@ function PlanForm({ plan, pending, onSave, onCancel }: {
       periodDays: kind === "manual" ? Number(data.get("days")) : 30,
       maxActiveEvents: Number(data.get("limit")),
       purchaseKind: kind,
-      ...(kind === "package" ? { creditValidityDays: Number(data.get("creditDays")), publicationPeriodDays: Number(data.get("publicationDays")) } : {}),
+      ...(kind === "package" ? { publicationPeriodDays: Number(data.get("publicationDays")) } : {}),
       ...(people ? { peoplePerEvent: Number(people) } : {}),
     });
   }
@@ -150,9 +150,7 @@ function PlanForm({ plan, pending, onSave, onCancel }: {
         <Input id={`${id}-days`} name="days" type="number" min={1} max={3660} defaultValue={plan?.purchaseKind === "manual" ? plan.periodDays : 30} required />
       </Field>}
       {kind === "package" && <>
-        <Field label="Validade dos créditos (dias)" htmlFor={`${id}-credit-days`} required>
-          <Input id={`${id}-credit-days`} name="creditDays" type="number" min={1} max={3660} defaultValue={plan?.purchaseKind === "package" ? (plan.creditValidityDays ?? plan.periodDays) : 30} required />
-        </Field>
+        <p className="sm:col-span-2 rounded-app-lg bg-app-brand-soft px-3 py-2 text-sm text-app-brand-ink">Os créditos deste pacote não expiram. Eles permanecem disponíveis até serem consumidos.</p>
         <Field label="Validade da publicação (dias)" htmlFor={`${id}-publication-days`} required>
           <Input id={`${id}-publication-days`} name="publicationDays" type="number" min={1} max={3660} defaultValue={plan?.publicationPeriodDays ?? 30} required />
         </Field>

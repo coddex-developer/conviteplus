@@ -43,7 +43,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
               : `${plan.maxActiveEvents} ${plan.maxActiveEvents === 1 ? "crédito" : "créditos"} de publicação`,
             `Até ${plan.peoplePerEvent} pessoas por evento`,
             ...(!monthly ? [
-              `Use os créditos em até ${plan.creditValidityDays ?? plan.periodDays} dias`,
+              "Créditos sem prazo de validade",
               `Cada convite fica publicado por ${plan.publicationPeriodDays ?? 30} dias`,
             ] : []),
           ];
@@ -81,7 +81,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
   );
 }
 
-export async function CheckoutCatalog() {
+export async function CheckoutCatalog({ monthlyOnly = false }: { monthlyOnly?: boolean } = {}) {
   const { mode, monthly, packages } = await getBillingCatalog();
   const { availability } = await getMercadoPagoCheckout(mode);
   const defaultType = (monthly.length === 0 || (!availability.monthly && availability.package)) && packages.length > 0
@@ -89,12 +89,12 @@ export async function CheckoutCatalog() {
 
   return (
     <section id="ofertas" aria-labelledby="offers-title" className="space-y-4 scroll-mt-24">
-      <h2 id="offers-title" className="font-heading text-xl font-semibold text-app-ink">Escolha como publicar</h2>
-      <PlanTypeTabs
+      <h2 id="offers-title" className="font-heading text-xl font-semibold text-app-ink">{monthlyOnly ? "Assinaturas disponíveis" : "Escolha como publicar"}</h2>
+      {monthlyOnly ? <PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} /> : <PlanTypeTabs
         defaultType={defaultType}
         monthly={<PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} />}
         packages={<PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} />}
-      />
+      />}
     </section>
   );
 }

@@ -34,7 +34,7 @@ function normalizePlan(data: z.infer<typeof planFields>) {
     maxActiveEvents: data.maxActiveEvents,
     purchaseKind: data.purchaseKind,
     ...(data.peoplePerEvent !== undefined && { peoplePerEvent: data.peoplePerEvent }),
-    creditValidityDays: data.purchaseKind === "package" ? (data.creditValidityDays ?? data.periodDays) : 30,
+    creditValidityDays: null,
     publicationPeriodDays: data.purchaseKind === "package" ? (data.publicationPeriodDays ?? 30) : 30,
   };
 }

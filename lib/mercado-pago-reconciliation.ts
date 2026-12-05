@@ -29,17 +29,16 @@ export const recurringAgreement = z.object({
 export function paidInterval(approvedAt: Date, kind: "monthly" | "package", periodDays: number, existingExpiresAt?: Date) {
   const end = new Date(approvedAt);
   if (kind === "package") {
-    end.setUTCDate(end.getUTCDate() + periodDays);
+    // Créditos avulsos não expiram. A validade da publicação é controlada
+    // separadamente quando o crédito é consumido.
     return end;
   }
   if (existingExpiresAt && existingExpiresAt.getTime() > approvedAt.getTime()) {
     end.setTime(existingExpiresAt.getTime());
   }
-  const day = end.getUTCDate();
-  end.setUTCDate(1);
-  end.setUTCMonth(end.getUTCMonth() + 1);
-  const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
-  end.setUTCDate(Math.min(day, last));
+  // Renovação antecipada soma dias ao vencimento atual e preserva hora,
+  // minuto, segundo e milissegundo. Se já venceu, parte da aprovação.
+  end.setUTCDate(end.getUTCDate() + (Number.isInteger(periodDays) && periodDays > 0 ? periodDays : 30));
   return end;
 }
 
@@ -87,7 +86,6 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
       await order.save({ session });
     }
     const awarded = approved && (order.kind === "monthly" || order.packagePaidBy === payment.id);
-    const creditValidityDays = order.creditValidityDays ?? order.periodDays;
     const publicationPeriodDays = order.publicationPeriodDays ?? 30;
     await CheckoutChargeDB.findOneAndUpdate(filter, { $set: {
       checkoutId: order._id, organizationId: order.organizationId, status: revoked && payment.status === "approved" ? "refunded" : payment.status,
@@ -96,8 +94,8 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
       refundedAmountCents: refundedAmount,
       paymentMethod: payment.payment_method_id ?? null,
       publicationPeriodDays,
-      validUntil: awarded
-        ? paidInterval(payment.date_approved!, order.kind, order.kind === "package" ? creditValidityDays : order.periodDays)
+      validUntil: awarded && order.kind === "monthly"
+        ? paidInterval(payment.date_approved!, order.kind, order.periodDays)
         : null,
       packageCreditGrant: awarded && order.kind === "package" ? order.eventLimit : 0,
       monthlyEventLimit: awarded && order.kind === "monthly" ? order.eventLimit : 0,

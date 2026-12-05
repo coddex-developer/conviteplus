@@ -9,7 +9,7 @@ const schema = new mongoose.Schema({
   providerUpdatedAt: { type: Date, required: true },
   paidAt: { type: Date },
   validUntil: { type: Date },
-  creditValidityDays: { type: Number, default: 30 },
+  creditValidityDays: { type: Number, default: null },
   publicationPeriodDays: { type: Number, default: 30 },
   packageCreditGrant: { type: Number, default: 0, required: true },
   packageCreditConsumed: { type: Number, default: 0, required: true },

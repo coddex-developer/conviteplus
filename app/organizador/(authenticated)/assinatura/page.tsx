@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSpinner } from "@/components/ui/page-spinner";
-import { CheckoutCatalog, CheckoutOrders } from "@/components/billing/checkout-catalog";
+import { CheckoutCatalog } from "@/components/billing/checkout-catalog";
 import { buttonVariants } from "@/components/ui/button";
 import { formatBrl, subscriptionStatus } from "@/lib/billing-display";
 import { getOrganizerBillingSummary, requireOrganizerPage } from "@/lib/organizer-page";
@@ -11,12 +11,8 @@ import SubscriptionDB from "@/models/SubscriptionDB";
 import { PageHeader } from "@/components/ui/page-header";
 import { SubscriptionManagementDialog } from "@/components/billing/subscription-management-dialog";
 
-type Props = { searchParams: Promise<{ pedido?: string | string[] }> };
-
-async function Billing({ searchParams }: Props) {
+async function Billing() {
   const { organizationId } = await requireOrganizerPage();
-  const { pedido } = await searchParams;
-  const orderId = typeof pedido === "string" && /^[a-f0-9]{24}$/i.test(pedido) ? pedido : undefined;
   const [row, billing] = await Promise.all([
     SubscriptionDB.findOne({ organizationId }).lean(),
     getOrganizerBillingSummary(String(organizationId)),
@@ -25,12 +21,12 @@ async function Billing({ searchParams }: Props) {
   return (
     <section className="mx-auto max-w-6xl space-y-7">
       <PageHeader
-        title="Planos e pagamentos"
-        description="Escolha a modalidade de publicação que faz sentido para seus eventos."
-        actions={<Link href="/organizador/assinatura/pagamentos" className={buttonVariants({ variant: "outline" })}>Histórico de pagamentos</Link>}
+        eyebrow="Assinatura"
+        title="Planos"
+        description="Escolha uma assinatura mensal para organizar seus eventos e publicar sem misturar o histórico financeiro."
+        actions={<Link href="/organizador/assinatura/pagamentos" className={buttonVariants({ variant: "outline" })}>Ver pagamentos</Link>}
       />
-      {orderId && <CheckoutOrders organizationId={organizationId} orderId={orderId} />}
-      <CheckoutCatalog />
+      <CheckoutCatalog monthlyOnly />
       {(row || activeCredits > 0) && (
         <section aria-labelledby="my-plan" className="space-y-3">
           <h2 id="my-plan" className="font-heading text-xl font-semibold">Sua contratação</h2>
@@ -57,14 +53,13 @@ async function Billing({ searchParams }: Props) {
           </div>
         </section>
       )}
-      {!orderId && <CheckoutOrders organizationId={organizationId} />}
       <div>
-        <Link href="/organizador/ajuda" className={buttonVariants({ variant: "ghost" })}>Ajuda com planos e pagamentos</Link>
+        <Link href="/organizador/ajuda" className={buttonVariants({ variant: "ghost" })}>Ajuda com planos</Link>
       </div>
     </section>
   );
 }
 
-export default function Page({ searchParams }: Props) {
-  return <Suspense fallback={<PageSpinner label="Carregando oferta e pagamentos" />}><Billing searchParams={searchParams} /></Suspense>;
+export default function Page() {
+  return <Suspense fallback={<PageSpinner label="Carregando planos" />}><Billing /></Suspense>;
 }

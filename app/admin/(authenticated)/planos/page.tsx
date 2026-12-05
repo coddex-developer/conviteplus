@@ -94,7 +94,7 @@ export default async function Page() {
                     {peoplePerEvent && <PlanDetail label="Pessoas por evento" value={peoplePerEvent} />}
                     {purchaseKind === "package" && (
                       <>
-                        <PlanDetail label="Validade dos créditos" value={`${creditValidityDays ?? periodDays} dias`} />
+                        <PlanDetail label="Validade dos créditos" value="Sem validade" />
                         <PlanDetail label="Duração da publicação" value={`${publicationPeriodDays ?? 30} dias`} />
                       </>
                     )}

@@ -769,14 +769,14 @@ export function InvitationStudio({
         })}
       </ol>
 
-      {step >= 3 && (
+      {step === 4 && (
         <div className="studio-mobile-preview-switch lg:hidden">
           <Button type="button" size="sm" variant={!preview ? "default" : "outline"} onClick={() => setPreview(false)}><Pencil />Editar</Button>
           <Button type="button" size="sm" variant={preview ? "default" : "outline"} onClick={() => setPreview(true)}><Eye />Prévia</Button>
         </div>
       )}
 
-      <div className={`studio-workspace ${step >= 3 ? "studio-workspace--split" : ""} ${preview ? "studio-workspace--preview" : ""}`}>
+      <div className={`studio-workspace ${step === 4 ? "studio-workspace--split" : ""} ${preview ? "studio-workspace--preview" : ""}`}>
         <form onSubmit={submit} className={`${preview ? "hidden lg:block" : ""}`}>
           <fieldset disabled={!ready || saving} className="studio-panel">
             {step === 0 && (
@@ -1269,7 +1269,7 @@ export function InvitationStudio({
           </fieldset>
         </form>
 
-        {step >= 3 && (
+        {step === 4 && (
           <aside className={`${preview ? "block" : "hidden lg:block"} studio-preview`}>
             <div className="studio-preview__header">
               <div>

@@ -286,13 +286,13 @@ body.invitation-studio-open [data-dashboard-content] {
   width: 100%;
   max-width: 71rem;
   margin-inline: auto;
-  padding: 1.9rem 1.5rem 2rem;
+  padding: 1.15rem 1.5rem 1.5rem;
 }
 
 .studio-workspace--split {
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(21rem, 1.05fr);
-  gap: 1.4rem;
+  gap: 1rem;
   align-items: start;
 }
 
@@ -303,7 +303,7 @@ body.invitation-studio-open [data-dashboard-content] {
 .studio-panel {
   display: grid;
   min-width: 0;
-  gap: 1.35rem;
+  gap: 0.95rem;
   border: 1px solid #e6e2ee;
   border-radius: 1.1rem;
   background: white;
@@ -342,19 +342,19 @@ body.invitation-studio-open [data-dashboard-content] {
 .studio-occasion-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.9rem;
+  gap: 0.65rem;
 }
 
 .studio-occasion-card {
   display: grid;
-  min-height: 7.5rem;
+  min-height: 6.25rem;
   align-content: center;
   justify-items: start;
-  gap: 0.65rem;
+  gap: 0.45rem;
   border: 1px solid #ddd8e6;
   border-radius: 0.8rem;
   background: white;
-  padding: 1rem;
+  padding: 0.85rem;
   color: #302b3b;
   text-align: left;
   transition:
@@ -814,6 +814,66 @@ body.invitation-studio-open [data-dashboard-content] {
   justify-content: flex-end;
   gap: 0.35rem;
   padding: 0.75rem 1rem 0;
+}
+
+.account-profile-card,
+.account-plan-card,
+.account-credit-card,
+.account-usage-card,
+.account-options-card,
+.account-edit-card,
+.account-security-card {
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 1.25rem;
+  background: linear-gradient(145deg, #211a32, #151321);
+  color: #f7f4ff;
+  box-shadow: 0 16px 40px -30px rgb(21 11 38 / 0.7);
+}
+
+.account-profile-card { display: flex; align-items: center; gap: 1rem; padding: 1.25rem; }
+.account-avatar { display: grid; width: 4.5rem; height: 4.5rem; flex: 0 0 auto; place-items: center; border: 3px solid #c896ff; border-radius: 999px; background: linear-gradient(145deg, #8250c8, #33204d); font-family: var(--font-heading); font-size: 1.55rem; font-weight: 800; }
+.account-eyebrow { display: inline-flex; align-items: center; gap: .4rem; color: #c99cff; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.account-profile-name { margin-top: .25rem; overflow: hidden; font-family: var(--font-heading); font-size: clamp(1.35rem, 4vw, 1.8rem); font-weight: 750; letter-spacing: -.04em; text-overflow: ellipsis; white-space: nowrap; }
+.account-profile-contact { color: #b5aec7; font-size: .82rem; line-height: 1.45; }
+.account-settings-link { align-self: flex-start; color: #d49eff; font-size: .8rem; font-weight: 700; }
+.account-plan-card { border-color: #55d99a; padding: 1.15rem; }
+.account-plan-icon { display: grid; width: 2.8rem; height: 2.8rem; flex: 0 0 auto; place-items: center; border-radius: .85rem; background: rgb(255 196 69 / .16); color: #ffd34f; }
+.account-plan-card h2 { font-family: var(--font-heading); font-size: 1.1rem; font-weight: 750; }
+.account-plan-card p { margin-top: .2rem; color: #beb7ca; font-size: .8rem; line-height: 1.45; }
+.account-row-arrow { color: #eee8fa; }
+.account-plan-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; border-top: 1px solid rgb(255 255 255 / .1); padding-top: 1rem; }
+.account-plan-meta > div { display: flex; align-items: flex-start; gap: .55rem; color: #ffd34f; }
+.account-plan-meta span { display: grid; gap: .1rem; color: #bcb5c7; font-size: .7rem; }
+.account-plan-meta strong { color: #fff; font-size: .88rem; }
+.account-credit-card { display: flex; align-items: center; gap: .85rem; border-color: #9b62e8; background: linear-gradient(130deg, #38215e, #201536); padding: 1rem 1.15rem; color: #d49eff; }
+.account-credit-card p { color: #fff; font-size: .82rem; font-weight: 700; }
+.account-credit-card strong { display: block; color: #fff; font-family: var(--font-heading); font-size: 1.55rem; line-height: 1.1; }
+.account-credit-card small { display: block; margin-top: .2rem; color: #d5cae1; font-size: .7rem; }
+.account-outline-button { flex: 0 0 auto; border: 1px solid #cb85ff; border-radius: 999px; padding: .6rem .85rem; color: #dfadff; font-size: .75rem; font-weight: 750; }
+.account-usage-card { padding: 1.15rem; }
+.account-usage-card h2 { font-size: .95rem; font-weight: 750; }
+.account-usage-card > div > strong { color: #ddd5e8; font-size: .75rem; }
+.account-progress { height: .65rem; margin-top: .85rem; overflow: hidden; border-radius: 999px; background: #514668; }
+.account-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #a758ff, #cf72ff); }
+.account-usage-card > p { margin-top: .5rem; color: #beb7ca; font-size: .72rem; }
+.account-options-card { overflow: hidden; }
+.account-option-row { display: flex; min-height: 4.1rem; align-items: center; gap: .85rem; padding: .8rem 1rem; color: #f4effb; }
+.account-option-row + .account-option-row { border-top: 1px solid rgb(255 255 255 / .09); }
+.account-option-row > svg:first-child { color: #eee7fb; }
+.account-option-row span { display: grid; min-width: 0; gap: .15rem; }
+.account-option-row strong { font-size: .88rem; }
+.account-option-row small { overflow: hidden; color: #b9b1c4; font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
+.account-edit-card, .account-security-card { padding: 1.15rem; }
+.account-edit-card form { margin-top: .9rem; }
+.account-edit-card label { color: #dcd5e6; }
+.account-edit-card input { border-color: #514568; background: #191526; color: #fff; }
+.account-security-card { display: flex; gap: .7rem; color: #a4f1c8; }
+.account-security-card h2 { color: #fff; font-size: .88rem; font-weight: 750; }
+.account-security-card p { margin-top: .2rem; color: #c4bdcc; font-size: .75rem; line-height: 1.5; }
+
+@media (min-width: 48rem) {
+  .account-profile-card, .account-plan-card, .account-credit-card, .account-usage-card, .account-options-card, .account-edit-card, .account-security-card { border-radius: 1.5rem; }
+  .account-profile-card, .account-plan-card, .account-credit-card, .account-usage-card { padding: 1.4rem 1.5rem; }
 }
 
 .professional-date-picker__trigger {
