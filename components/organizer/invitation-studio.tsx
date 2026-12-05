@@ -589,7 +589,15 @@ export function InvitationStudio({
       goTo(step + 1);
       return;
     }
+    openFinalization();
+  }
+
+  function openFinalization() {
+    if (!ready || saving || uploading || createdEventId) return;
+    setError("");
+    if (invalidGifts) { goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
     if (missing.length) {
+      setPreview(false);
       setError(`Complete: ${missing.join(", ")}.`);
       return;
     }
@@ -602,6 +610,7 @@ export function InvitationStudio({
   }
 
   async function createEventDraft(publishAfter: boolean) {
+    if (saving || uploading || createdEventId) return;
     setSaving(true);
     setError("");
     try {
@@ -1297,7 +1306,7 @@ export function InvitationStudio({
             <div className={`studio-navigation ${step === 5 ? "studio-navigation--visual" : ""}`}>
               {step > 0 ? <Button onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
               {step === 5 ? <Button type="button" variant="outline" onClick={() => { setPreview(true); window.scrollTo({ top: 0, behavior: "instant" }); }}><Eye />Prévia</Button> : <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>}
-              <Button disabled={saving || uploading || !ready} type="submit">
+              <Button disabled={saving || uploading || !ready || Boolean(createdEventId)} type={step === reviewStep ? "button" : "submit"} onClick={step === reviewStep ? openFinalization : undefined}>
                 {saving ? "Salvando…" : step === reviewStep ? "Finalizar convite" : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
                 {step < reviewStep && <ArrowRight />}
               </Button>
@@ -1323,7 +1332,7 @@ export function InvitationStudio({
             </div>
 
             <small>Interações simuladas. Nenhuma autenticação ou RSVP é enviado nesta prévia.</small>
-            {preview && <div className="studio-preview-return studio-preview-return--active"><Button type="button" onClick={() => { setPreview(false); window.scrollTo({ top: 0, behavior: "instant" }); }}><Pencil />{step === 5 ? "Voltar à personalização" : "Voltar à revisão"}</Button></div>}
+            {preview && <div className={`studio-preview-return studio-preview-return--active ${step === reviewStep ? "studio-preview-return--final" : ""}`}><Button type="button" variant={step === reviewStep ? "outline" : "default"} onClick={() => { setPreview(false); window.scrollTo({ top: 0, behavior: "instant" }); }}><Pencil />{step === 5 ? "Voltar à personalização" : "Voltar"}</Button>{step === reviewStep && <Button type="button" disabled={!ready || saving || uploading || Boolean(createdEventId)} onClick={openFinalization}>Finalizar convite <Check /></Button>}</div>}
           </aside>
         )}
       </div>
@@ -1337,12 +1346,12 @@ export function InvitationStudio({
             <DialogDescription>
               {initialEvent?.published
                 ? "O evento está publicado: as alterações valem para o mesmo link, sem novo crédito. Para testar antes, despublique o convite."
-                : "Salvar como rascunho é gratuito. Publicar depende do benefício mensal ou dos créditos disponíveis."}
+                : "Seu convite está pronto para a próxima etapa. Escolha como deseja continuar."}
             </DialogDescription>
           </DialogHeader>
           <div className="studio-finalize-options">
             {!initialEvent?.published && <button disabled={saving} onClick={() => void createEventDraft(false)} type="button">
-              <span>{editing ? "Salvar alterações" : "Salvar como rascunho"}</span>
+              <span>Salvar como rascunho</span>
               <small>Guarda o evento para continuar depois, sem consumir créditos.</small>
             </button>}
             <button disabled={saving} onClick={() => void createEventDraft(true)} type="button">
@@ -1350,7 +1359,7 @@ export function InvitationStudio({
               <small>
                 {initialEvent?.published
                   ? "Aplica dados, design e presentes de uma vez ao convite no ar, mantendo respostas e link."
-                  : "Clientes mensais usam o plano; demais usuários usam o saldo de créditos."}
+                  : "Use seu plano ou créditos. Se não tiver saldo disponível, escolha uma opção de publicação."}
               </small>
             </button>
           </div>
