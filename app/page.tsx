@@ -1,3 +1,6 @@
+import type { Metadata } from "next";
+import { publicSiteOrigin, homeTitle, homeDescription } from "@/lib/public-site-seo";
+import { HomeAnalytics } from "@/components/home-analytics";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -15,6 +18,15 @@ import {
 } from "lucide-react";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { buttonVariants } from "@/components/ui/button";
+
+const origin = publicSiteOrigin();
+export const metadata: Metadata = {
+  title: homeTitle, description: homeDescription,
+  ...(origin ? { metadataBase: new URL(origin), alternates: { canonical: "/" } } : {}),
+  openGraph: { title: homeTitle, description: homeDescription, type: "website", locale: "pt_BR", siteName: "ConvitePlus", ...(origin ? { url: origin, images: [{ url: origin + "/images/logo.png", alt: "ConvitePlus" }] } : {}) },
+  twitter: { card: "summary", title: homeTitle, description: homeDescription },
+  robots: { index: true, follow: true },
+};
 
 const occasions = [
   { icon: Heart, title: "Casamentos", description: "Cerimônias e celebrações a dois." },
@@ -59,9 +71,9 @@ export default function Home() {
         <div className="mx-auto grid w-full max-w-7xl items-center gap-14 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-24">
           <div className="cp-enter max-w-2xl">
             <h1 className="mt-6 font-heading text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-              Bons momentos
+              Convites digitais
               <span className="block text-app-brand">
-                merecem ser vividos.
+                para momentos especiais.
               </span>
             </h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-app-ink-muted sm:text-lg sm:leading-8">
@@ -69,7 +81,7 @@ export default function Home() {
               Compartilhe por link e acompanhe confirmações de presença e presentes em um só lugar.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link className={buttonVariants({ size: "lg" })} href="/entrar">
+              <Link className={buttonVariants({ size: "lg" })} href="/entrar" data-home-cta="create">
                 Criar meu convite gratuito
                 <ArrowRight className="size-4" />
               </Link>
@@ -168,7 +180,7 @@ export default function Home() {
             </p>
             <Link
               className="mt-8 inline-flex h-11 items-center justify-center gap-2 rounded-app-md bg-app-brand-fg px-5 text-sm font-semibold text-app-brand transition hover:bg-app-brand-fg/90"
-              href="/entrar"
+              href="/entrar" data-home-cta="create"
             >
               Criar meu convite gratuito
               <ArrowRight className="size-4" />
@@ -191,6 +203,7 @@ export default function Home() {
           </p>
         </div>
       </footer>
+      <HomeAnalytics measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID} />
     </main>
   );
 }
