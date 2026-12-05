@@ -42,6 +42,7 @@ export async function POST(request: NextRequest) {
           },
         ];
       }),
+      { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
     console.error("Erro ao buscar confirmações:", error);
