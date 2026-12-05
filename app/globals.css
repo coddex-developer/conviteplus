@@ -2575,3 +2575,11 @@ body:has(.app-scope) {
   .studio-panel input[type="time"] { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
   .studio-panel input[type="time"]::-webkit-date-and-time-value { min-height: 1.25em; text-align: left; }
 }
+
+.professional-date-picker__trigger--compact { gap: 0.35rem; padding-inline: 0.6rem; min-width: 0; }
+.professional-date-picker__trigger--compact > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) {
+  .professional-date-picker__trigger--compact { font-size: 0.8rem; }
+  .professional-date-picker__trigger--compact svg { width: 0.95rem; height: 0.95rem; }
+  .studio-stepper { position: relative; }
+}
