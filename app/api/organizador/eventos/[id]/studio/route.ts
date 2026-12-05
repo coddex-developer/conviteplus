@@ -18,6 +18,7 @@ const StudioSave = EventSchema.omit({ published: true }).extend({
   image: EventSchema.shape.image.refine(validOrganizerImage, {
     message: "Informe um link HTTPS de imagem.",
   }),
+  localCoverPending: z.boolean().optional(),
   invitationVersion: z.number().int().nonnegative(),
   design: invitationDesignSchema,
   publishDesign: z.boolean().default(false),
