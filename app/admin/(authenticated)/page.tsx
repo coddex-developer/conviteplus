@@ -202,7 +202,7 @@ async function ExecutiveOverview({ searchParams }: DashboardProps) {
           <Metric title="Conversão de novos organizadores" value={current.organizations ? percent.format(current.converted / current.organizations) : "Sem cadastros"} icon={<Star className={commonIcon} />}>{number.format(current.converted)} compraram no mesmo período do cadastro · não é conversão atribuída a anúncios</Metric>
         </div>
         <section className="rounded-xl border border-app-line bg-app-surface p-4">
-          <h3 className="font-heading text-lg font-semibold">Divulgação e SEO</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-heading text-lg font-semibold">Divulgação e SEO</h3><Link href="/admin/marketing" className="text-sm font-semibold text-app-brand-ink underline">Configurar remarketing</Link></div>
           <p className="mt-1 text-sm text-app-ink-muted">Gerencie campanhas nos serviços externos e acompanhe as visitas aqui. Nenhuma campanha é criada ou paga automaticamente.</p>
           <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-app-brand-ink">
             <a href="https://ads.google.com/" target="_blank" rel="noopener noreferrer">Google Ads</a>
