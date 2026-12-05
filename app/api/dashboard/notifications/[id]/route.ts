@@ -35,7 +35,10 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 
   try {
     await dbConnect();
-    const application = await ParticipationRequestDB.findById(id);
+    // O painel administrativo só recebe avisos de eventos legados sem organização.
+    const legacyEventIds = await EventDB.distinct("_id", { organizationId: null });
+    const adminEventScope = { eventId: { $in: legacyEventIds } };
+    const application = await ParticipationRequestDB.findOne({ _id: id, ...adminEventScope });
     if (!application) {
       return NextResponse.json({ message: "Pedido não encontrado" }, { status: 404 });
     }
@@ -47,7 +50,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     }
 
     if (result.data.decision === "approved") {
-      const event = await EventDB.findOne({ _id: application.eventId, archivedAt: null }).select(
+      const event = await EventDB.findOne({ _id: application.eventId, organizationId: null, archivedAt: null }).select(
         "allowCompanions rsvpDeadline",
       );
       if (!event) {
