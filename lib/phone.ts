@@ -51,6 +51,15 @@ export function formatBrazilianMobile(phone: string) {
   return `(${digits.slice(0, 2)}) ${subscriber.slice(0, 1)}${subscriber.length > 1 ? " " + subscriber.slice(1, 5) : ""}${subscriber.length > 5 ? "-" + subscriber.slice(5) : ""}`;
 }
 
-export function organizerWhatsAppUrl(phone: string | null | undefined) {
-  return phone && isValidBrazilianMobile(phone) ? `https://wa.me/55${normalizePhone(phone)}` : null;
+export function organizerWhatsAppMessage(eventName: string, guestName?: string | null) {
+  const name = guestName?.trim();
+  const event = eventName.trim();
+  const greeting = name && name.toLocaleLowerCase("pt-BR") !== "convidado" ? `Olá! Meu nome é ${name}.` : "Olá! Tudo bem?";
+  return `${greeting} Gostaria de esclarecer algumas dúvidas sobre o evento ${event || "para o qual recebi o convite"}. Poderia me ajudar, por favor?`;
+}
+
+export function organizerWhatsAppUrl(phone: string | null | undefined, message?: string) {
+  if (!phone || !isValidBrazilianMobile(phone)) return null;
+  const url = `https://wa.me/55${normalizePhone(phone)}`;
+  return message ? `${url}?text=${encodeURIComponent(message)}` : url;
 }
