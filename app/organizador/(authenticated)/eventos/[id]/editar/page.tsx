@@ -55,6 +55,7 @@ async function EditEvent({ params }: { params: Promise<{ id: string }> }) {
       city: event.city,
       state: event.state,
       image: event.image,
+      localCoverPending: event.localCoverPending === true,
       locationUrl: event.locationUrl ?? "",
       attentionMessage: design.attentionMessage,
       allowCompanions: event.allowCompanions === true,
