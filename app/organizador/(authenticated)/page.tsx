@@ -1,3 +1,4 @@
+import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSpinner } from "@/components/ui/page-spinner";
@@ -97,7 +98,7 @@ async function OrganizerOverview() {
             <div className="space-y-4 p-5 sm:px-6">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-sm font-medium text-app-ink-muted">Créditos disponíveis</span>
-                <strong className="font-heading text-2xl text-app-brand-ink tabular-nums">{billing.availableCredits.toLocaleString("pt-BR")}</strong>
+                <strong className="font-heading text-2xl text-app-brand-ink tabular-nums"><CreditOdometer value={billing.availableCredits} /></strong>
               </div>
               <div className="space-y-2 border-t border-app-line pt-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
