@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { hasValidAdminSession } from "@/lib/admin-auth";
 import { dashboardPeriods, getAdminDashboardMetrics } from "@/lib/admin-dashboard-metrics";
+import { CampaignLinkBuilder } from "@/components/dashboard/campaign-link-builder";
+import { publicSiteOrigin } from "@/lib/public-site-seo";
 import { getCommercialSales } from "@/lib/admin-commercial-sales";
 import { getHomeAnalytics } from "@/lib/home-analytics-report";
 import { formatBrl } from "@/lib/billing-display";
@@ -208,6 +210,7 @@ async function ExecutiveOverview({ searchParams }: DashboardProps) {
             <a href="https://search.google.com/search-console/" target="_blank" rel="noopener noreferrer">Google Search Console</a>
             <a href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer">Google Analytics</a>
           </div>
+          <CampaignLinkBuilder origin={publicSiteOrigin()} />
         </section>
       </section>
     </main>
