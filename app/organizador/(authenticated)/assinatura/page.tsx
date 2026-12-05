@@ -1,4 +1,5 @@
 
+import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSpinner } from "@/components/ui/page-spinner";
@@ -46,7 +47,7 @@ async function Billing() {
               <article className="premium-surface space-y-2 p-5">
                 <h3 className="font-heading text-lg font-semibold">Créditos de publicação</h3>
                 <p className="text-sm text-app-ink-muted">
-                  {activeCredits} {activeCredits === 1 ? "crédito disponível" : "créditos disponíveis"}
+                  <CreditOdometer value={activeCredits} /> {activeCredits === 1 ? "crédito disponível" : "créditos disponíveis"}
                 </p>
               </article>
             )}
