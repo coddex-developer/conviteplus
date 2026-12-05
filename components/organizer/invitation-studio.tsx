@@ -74,6 +74,7 @@ const occasionIcons: Record<InvitationOccasion, string> = {
   "cha-revelacao": "🎁",
   formatura: "🎓",
   encontro: "🥂",
+  outros: "🎉",
 };
 
 type Draft = {
@@ -274,7 +275,7 @@ export function InvitationStudio({
   const occasion = OCCASION_CATALOG.find(({ id }) => id === draft.design.occasion) ?? OCCASION_CATALOG[0];
   const template = getInvitationTemplate(draft.design.template);
   const recommended = useMemo(
-    () => INVITATION_TEMPLATE_CATALOG.filter(({ occasion: value }) => value === draft.design.occasion),
+    () => draft.design.occasion === "outros" ? INVITATION_TEMPLATE_CATALOG : INVITATION_TEMPLATE_CATALOG.filter(({ occasion: value }) => value === draft.design.occasion),
     [draft.design.occasion],
   );
   const previewEvent = {
@@ -473,7 +474,7 @@ export function InvitationStudio({
       templateSelected: false,
       design: { ...designForTemplate(draft.design, nextTemplate.id), occasion: value },
     });
-    setCatalogFilter("recommended");
+    setCatalogFilter(value === "outros" ? "all" : "recommended");
   }
 
   function selectTemplate(value: InvitationTemplateId) {
@@ -782,8 +783,8 @@ export function InvitationStudio({
         </div>
       )}
 
-      <div className={`studio-workspace ${step === reviewStep ? "studio-workspace--split" : ""} ${preview ? "studio-workspace--preview" : ""}`}>
-        <form onSubmit={submit} className={`${preview && step === reviewStep ? "hidden lg:block" : ""}`}>
+      <div className={`studio-workspace ${step === reviewStep && !preview ? "studio-workspace--split" : ""} ${preview ? "studio-workspace--preview" : ""}`}>
+        <form onSubmit={submit} className={`${preview ? "hidden" : ""}`}>
           <fieldset disabled={!ready || saving} className="studio-panel">
             {step === 0 && (
               <>
@@ -1058,6 +1059,13 @@ export function InvitationStudio({
                 <section className="studio-details-panel">
                   <input ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
                   {draft.localCoverPending && !isLocalCover(draft.image) ? <p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm">A imagem local não está disponível neste navegador. Escolha a foto novamente ou selecione uma da biblioteca.</p> : <div role="img" aria-label="Imagem selecionada" className="mx-auto h-44 w-full max-w-sm rounded-app-xl bg-app-surface-muted bg-contain bg-center bg-no-repeat" style={{ backgroundImage: "url(" + JSON.stringify(draft.image || template.photo) + ")" }} />}
+                  {(!draft.localCoverPending || isLocalCover(draft.image)) && <div className="grid gap-3 rounded-app-lg border border-app-line p-3">
+                    <p className="text-sm font-semibold">Posição da imagem no convite</p>
+                    <div className="studio-position-preview"><InvitationAppearance compact design={draft.design} event={previewEvent} /></div>
+                    <label className="grid gap-1 text-sm">Horizontal · {draft.design.photoPositionX}%<input className="w-full min-w-0" type="range" min={0} max={100} value={draft.design.photoPositionX} onChange={event => update({ design: { ...draft.design, photoPositionX: Number(event.target.value) } })} /></label>
+                    <label className="grid gap-1 text-sm">Vertical · {draft.design.photoPositionY}%<input className="w-full min-w-0" type="range" min={0} max={100} value={draft.design.photoPositionY} onChange={event => update({ design: { ...draft.design, photoPositionY: Number(event.target.value) } })} /></label>
+                    <Button type="button" variant="outline" onClick={() => update({ design: { ...draft.design, photoPositionX: 50, photoPositionY: 50 } })}><RotateCcw />Centralizar imagem</Button>
+                  </div>}
                   <div className="grid grid-cols-2 gap-2">
                     <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => fileRef.current?.click()}><ImagePlus />Minha galeria</Button>
                     <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => setShowLibrary(value => !value)}><Upload />Imagens do sistema</Button>
@@ -1130,7 +1138,7 @@ export function InvitationStudio({
                     <p className={`studio-contrast ${contrast >= 4.5 ? "is-good" : "is-low"}`}>
                       {contrast >= 4.5 ? <Check /> : <CircleAlert />} Contraste {contrast.toFixed(1)}:1 · {contrast >= 4.5 ? "adequado" : "aumente o contraste"}
                     </p>
-                    <p className="text-xs text-app-ink-muted">Você poderá experimentar o efeito na prévia da última etapa.</p>
+                    <p className="text-xs text-app-ink-muted">Abra a prévia abaixo para conferir as cores e experimentar o efeito.</p>
                   </div>
                 )}
 
@@ -1286,9 +1294,9 @@ export function InvitationStudio({
             )}
 
             {error && <p role="alert" className="rounded-xl bg-app-danger-soft px-4 py-3 text-sm text-app-danger-ink">{error}</p>}
-            <div className="studio-navigation">
+            <div className={`studio-navigation ${step === 5 ? "studio-navigation--visual" : ""}`}>
               {step > 0 ? <Button onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
-              <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>
+              {step === 5 ? <Button type="button" variant="outline" onClick={() => { setPreview(true); window.scrollTo({ top: 0, behavior: "instant" }); }}><Eye />Prévia</Button> : <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>}
               <Button disabled={saving || uploading || !ready} type="submit">
                 {saving ? "Salvando…" : step === reviewStep ? "Finalizar convite" : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
                 {step < reviewStep && <ArrowRight />}
@@ -1297,7 +1305,7 @@ export function InvitationStudio({
           </fieldset>
         </form>
 
-        {step === reviewStep && (
+        {(step === reviewStep || (step === 5 && preview)) && (
           <aside className={`${preview ? "block" : "hidden lg:block"} studio-preview`}>
             <div className="studio-preview__header">
               <div>
@@ -1309,12 +1317,13 @@ export function InvitationStudio({
                 <button aria-pressed={previewDevice === "desktop"} className="studio-tab" onClick={() => setPreviewDevice("desktop")} type="button">Desktop</button>
               </div>
             </div>
+            <Button type="button" variant="outline" disabled={draft.design.effect === "none"} onClick={() => setEffectRun(value => value + 1)}><Sparkles />Experimentar efeito</Button>
             <div className="studio-preview__frame" data-device={previewDevice}>
               <InvitationView effectRun={effectRun} previewEvent={{ ...previewEvent, invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />
             </div>
-            <Button type="button" variant="outline" onClick={() => setEffectRun((value) => value + 1)}><Sparkles />Experimentar efeito</Button>
+
             <small>Interações simuladas. Nenhuma autenticação ou RSVP é enviado nesta prévia.</small>
-            <div className="studio-preview-return"><Button type="button" onClick={() => { setPreview(false); window.scrollTo({ top: 0, behavior: "instant" }); }}><Pencil />Voltar à revisão</Button></div>
+            {preview && <div className="studio-preview-return studio-preview-return--active"><Button type="button" onClick={() => { setPreview(false); window.scrollTo({ top: 0, behavior: "instant" }); }}><Pencil />{step === 5 ? "Voltar à personalização" : "Voltar à revisão"}</Button></div>}
           </aside>
         )}
       </div>
