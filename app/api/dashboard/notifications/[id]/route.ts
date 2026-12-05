@@ -80,6 +80,8 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 
     application.status = result.data.decision;
     application.adminReadAt = new Date();
+    application.guestReadAt = null;
+    application.guestDismissedAt = null;
     await application.save();
     return NextResponse.json({
       message:

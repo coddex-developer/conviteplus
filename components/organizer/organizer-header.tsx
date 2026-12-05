@@ -8,6 +8,7 @@ import { Bell, CalendarDays, ChevronLeft, ChevronRight, CreditCard, LayoutDashbo
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { OrganizerSupportBell } from "@/components/support/support-notices";
+import { OrganizerRequestBell } from "@/components/organizer/organizer-request-bell";
 
 const items = [
   { href: "/organizador", title: "Visão geral", icon: LayoutDashboard },
@@ -76,6 +77,7 @@ export function OrganizerHeader({ organization, availableCredits }: { organizati
               <span className="block truncate font-heading text-sm font-semibold">{organization}</span>
             </span>
           </Link>
+          {!compact && <OrganizerRequestBell />}
           {!compact && <OrganizerSupportBell />}
           <Button type="button" size="icon" variant="ghost" aria-label={compact ? "Expandir menu lateral" : "Recolher menu lateral"} title={compact ? "Expandir menu lateral" : "Recolher menu lateral"} onClick={toggleCompact}>
             {compact ? <ChevronRight /> : <ChevronLeft />}
@@ -111,6 +113,7 @@ export function OrganizerHeader({ organization, availableCredits }: { organizati
             </span>
           </Link>
           <CreditBalance count={availableCredits} className="ml-auto" />
+          <OrganizerRequestBell />
           <OrganizerSupportBell />
           <Button type="button" variant="ghost" size="icon" className="shrink-0 md:hidden"
             aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open} aria-controls="organizer-navigation"

@@ -144,6 +144,8 @@ export async function decideOrganizerRequest(
 
     request.status = decision;
     request.adminReadAt = new Date();
+    request.guestReadAt = null;
+    request.guestDismissedAt = null;
     await request.save({ session });
     await recordAudit({
       actorId: scope.userId, role: "organizer", organizationId: scope.organizationId,

@@ -22,7 +22,7 @@ const EmailNotificationSchema = new mongoose.Schema(
     },
     guestName: { type: String, trim: true, default: "" },
     guestPhone: { type: String, trim: true, default: "" },
-    email: { type: String, trim: true, lowercase: true, required: true },
+    email: { type: String, trim: true, lowercase: true, default: "", required: function (this: { status: string }): boolean { return this.status !== "skipped"; } },
     type: {
       type: String,
       enum: EMAIL_NOTIFICATION_TYPES,

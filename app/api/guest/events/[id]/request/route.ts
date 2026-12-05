@@ -88,6 +88,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           {
             guestName: result.data.name,
             status: "pending",
+            adminReadAt: null,
+            adminDismissedAt: null,
+            guestReadAt: null,
+            guestDismissedAt: null,
           },
           { new: true },
         )

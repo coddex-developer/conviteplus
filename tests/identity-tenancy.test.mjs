@@ -32,6 +32,15 @@ const otherEventId = "507f1f77bcf86cd799439014";
 const legacyEventId = "507f1f77bcf86cd799439015";
 const origin = "https://conviteplus.test";
 
+test("skipped email reminders accept a missing address without accepting it for deliveries", async () => {
+  const { default: EmailNotification } = loadSource("models/EmailNotificationDB.ts", {});
+  const eventId = new ObjectId();
+  const skipped = new EmailNotification({ eventId, type: "confirmed_reminder", status: "skipped", email: "", dedupeKey: "fixture-skip" });
+  const pending = new EmailNotification({ eventId, type: "confirmed_reminder", status: "pending", email: "", dedupeKey: "fixture-pending" });
+  await skipped.validate();
+  await assert.rejects(pending.validate(), (error) => Boolean(error.errors.email));
+});
+
 test("signed invitations preserve the model selected at creation and keep edited drafts private", async () => {
   const model = { template: "garden", subtitle: "Celebrar", message: "", blocks: ["schedule"] };
   const privateDraft = { ...model, template: "celebration" };
