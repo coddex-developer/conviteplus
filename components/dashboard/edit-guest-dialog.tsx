@@ -149,7 +149,7 @@ export function EditGuestForm({
                 maxCompanionsPerGuest > 0 &&
                 companionCount >= maxCompanionsPerGuest ? (
                 <span className="block rounded-lg bg-amber-500/10 p-2 text-xs text-amber-900" role="alert">
-                  Limite de {maxCompanionsPerGuest} acompanhante(s) atingido.
+                  Limite total de {maxCompanionsPerGuest + 1} pessoa(s) atingido, incluindo o convidado principal.
                 </span>
               ) : null}
             </label>
