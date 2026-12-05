@@ -35,7 +35,7 @@ async function checkoutStatus(request: NextRequest, { params }: Context, refresh
   let publication = null;
   if (order.eventId) {
     event = await EventDB.findOne({ _id: order.eventId, organizationId: scope.organizationId })
-      .select("_id eventName image published billingGrant")
+      .select("_id eventName image published billingGrant localCoverPending")
       .lean();
     publication = await EventPublicationDB.findOne({ eventId: order.eventId, organizationId: scope.organizationId })
       .lean();
@@ -85,6 +85,7 @@ async function checkoutStatus(request: NextRequest, { params }: Context, refresh
       eventName: event.eventName,
       image: event.image,
       published: event.published !== false,
+      localCoverPending: event.localCoverPending === true,
     } : null,
     publication: publication ? {
       kind: publication.kind,
