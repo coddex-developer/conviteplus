@@ -4,16 +4,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bell, CalendarDays, ChevronLeft, ChevronRight, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Menu, Ticket, UserRound, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Menu, Ticket, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { OrganizerSupportBell } from "@/components/support/support-notices";
 import { OrganizerRequestBell } from "@/components/organizer/organizer-request-bell";
 
 const items = [
   { href: "/organizador", title: "Visão geral", icon: LayoutDashboard },
   { href: "/organizador/eventos", title: "Meus eventos", icon: CalendarDays },
-  { href: "/organizador/notificacoes", title: "Notificações", icon: Bell },
   { href: "/organizador/assinatura", title: "Assinatura", icon: CreditCard },
   { href: "/organizador/ajuda", title: "Ajuda", icon: LifeBuoy },
   { href: "/organizador/conta", title: "Minha conta", icon: UserRound },
@@ -78,12 +76,12 @@ export function OrganizerHeader({ organization, availableCredits }: { organizati
             </span>
           </Link>
           {!compact && <OrganizerRequestBell />}
-          {!compact && <OrganizerSupportBell />}
           <Button type="button" size="icon" variant="ghost" aria-label={compact ? "Expandir menu lateral" : "Recolher menu lateral"} title={compact ? "Expandir menu lateral" : "Recolher menu lateral"} onClick={toggleCompact}>
             {compact ? <ChevronRight /> : <ChevronLeft />}
           </Button>
         </div>
         {!compact && <CreditBalance count={availableCredits} className="mx-4 mt-3" />}
+        {compact && <div className="mx-auto mt-3"><OrganizerRequestBell /></div>}
         <nav aria-label="Navegação do organizador" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-5 cp-scrollbar">
           {items.map(({ href, title, icon: Icon }) => {
             const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
@@ -114,7 +112,6 @@ export function OrganizerHeader({ organization, availableCredits }: { organizati
           </Link>
           <CreditBalance count={availableCredits} className="ml-auto" />
           <OrganizerRequestBell />
-          <OrganizerSupportBell />
           <Button type="button" variant="ghost" size="icon" className="shrink-0 md:hidden"
             aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open} aria-controls="organizer-navigation"
             onClick={() => setOpen((current) => !current)}>
@@ -123,7 +120,7 @@ export function OrganizerHeader({ organization, availableCredits }: { organizati
         </div>
         <nav id="organizer-navigation" aria-label="Navegação do organizador"
           className={`${open ? "flex cp-popover-enter" : "hidden"} -mx-3 max-h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] flex-col gap-1 overflow-y-auto overscroll-contain border-t border-app-line/70 px-3 py-3 sm:-mx-6 sm:px-6 md:mx-0 md:flex md:max-h-none md:flex-row md:items-center md:overflow-visible md:border-t-0 md:px-0 md:py-2`}>
-          {items.map(({ href, title, icon: Icon }) => {
+          {items.filter((item) => item.href === "/organizador/ajuda").map(({ href, title, icon: Icon }) => {
             const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
             return (
               <Link key={href} href={href} aria-current={active ? "page" : undefined} onClick={() => setOpen(false)}
@@ -140,8 +137,8 @@ export function OrganizerHeader({ organization, availableCredits }: { organizati
         </div>
       </header>
       <nav data-dashboard-quick-nav aria-label="Navegação rápida do organizador"
-        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-[1.5rem] border border-app-line bg-app-surface/95 p-1.5 shadow-app-lg backdrop-blur-xl lg:hidden print:hidden">
-        {items.slice(0, 5).map(({ href, title, icon: Icon }) => {
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-4 rounded-[1.5rem] border border-app-line bg-app-surface/95 p-1.5 shadow-app-lg backdrop-blur-xl lg:hidden print:hidden">
+        {items.filter((item) => item.href !== "/organizador/ajuda").map(({ href, title, icon: Icon }) => {
           const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
           return (
             <Link key={href} href={href} aria-label={title} aria-current={active ? "page" : undefined}
