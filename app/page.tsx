@@ -46,13 +46,7 @@ export default function Home() {
       <PublicSiteHeader showSectionLinks />
 
       <section className="relative isolate overflow-hidden border-b border-app-line">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10"
-        >
-          <div className="absolute -top-44 right-[-12%] size-[34rem] rounded-full bg-app-brand-soft/80 blur-3xl" />
-          <div className="absolute bottom-[-16rem] left-[-10rem] size-[28rem] rounded-full bg-app-accent-soft/70 blur-3xl" />
-        </div>
+        <div aria-hidden="true" className="decorative-background decorative-background-home" />
 
         <div className="mx-auto grid w-full max-w-7xl items-center gap-14 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-24">
           <div className="cp-enter max-w-2xl">
@@ -98,7 +92,6 @@ export default function Home() {
           </div>
 
           <div aria-hidden="true" className="cp-enter cp-enter-delay-2 relative mx-auto w-full max-w-md">
-            <div className="absolute -inset-5 -z-10 rounded-app-2xl bg-app-brand/10 blur-2xl" />
             <div className="rotate-[-2.5deg] rounded-app-2xl border border-app-line bg-app-surface p-7 shadow-app-lg">
               <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.22em] text-app-ink-muted uppercase">
                 <span>Você está convidado</span>

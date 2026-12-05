@@ -13,13 +13,7 @@ import { PageSpinner } from "@/components/ui/page-spinner";
 export function GuestAuthShell({ children, organizer = false }: { children: ReactNode; organizer?: boolean }) {
   return (
     <main className="relative isolate grid min-h-screen overflow-hidden bg-app-canvas text-app-ink lg:grid-cols-[minmax(0,1.05fr)_minmax(28rem,0.95fr)]">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10"
-      >
-        <div className="absolute -top-32 left-[12%] size-[28rem] rounded-full bg-app-brand-soft/65 blur-3xl" />
-        <div className="absolute bottom-[-12rem] left-[24%] size-[24rem] rounded-full bg-app-accent-soft/55 blur-3xl" />
-      </div>
+      <div aria-hidden="true" className="decorative-background decorative-background-auth" />
 
       <section className="relative hidden flex-col justify-between overflow-hidden p-10 lg:flex xl:p-16">
         <Link className="relative flex w-fit items-center gap-3" href="/">

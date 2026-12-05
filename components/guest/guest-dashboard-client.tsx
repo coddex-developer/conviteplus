@@ -437,7 +437,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
 
         {view === "overview" && (
           <section className="relative mt-9 overflow-hidden rounded-[2rem] bg-[#21173c] px-6 py-8 text-white shadow-app-lg sm:px-9 sm:py-10">
-            <div aria-hidden="true" className="absolute -right-16 -top-24 size-72 rounded-full bg-[#8b5cf6]/30 blur-3xl" />
+            <div aria-hidden="true" className="decorative-background decorative-background-guest" />
             <div className="relative grid items-center gap-8 sm:grid-cols-[1fr_auto]">
               <div className="max-w-xl">
                 <p className="text-[11px] font-bold tracking-[0.18em] text-[#cfb5ff]">
