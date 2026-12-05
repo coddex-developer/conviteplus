@@ -36,6 +36,7 @@ export async function POST(request: NextRequest) {
             name: response.name,
             status: response.status,
             companionCount: response.companionCount,
+            childCompanionCount: response.childCompanionCount ?? 0,
             event,
           },
         ];
