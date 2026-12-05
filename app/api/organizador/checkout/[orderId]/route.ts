@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
+import { mercadoPagoCheckoutUrl } from "@/lib/mercado-pago";
 import { syncMercadoPagoPayment } from "@/lib/mercado-pago-payment-sync";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
@@ -40,6 +41,7 @@ async function checkoutStatus(request: NextRequest, { params }: Context, refresh
     publication = await EventPublicationDB.findOne({ eventId: order.eventId, organizationId: scope.organizationId })
       .lean();
   }
+  const checkoutExpired = Boolean(order.checkoutExpiresAt && order.checkoutExpiresAt.getTime() <= Date.now());
   const paymentState = charge?.status === "approved" && charge.paidAt
     ? charge.paymentState === "partially_refunded" ? "partially_refunded" : "approved"
     : charge?.status === "rejected"
@@ -63,7 +65,8 @@ async function checkoutStatus(request: NextRequest, { params }: Context, refresh
       peoplePerEvent: order.peoplePerEvent,
       paymentState,
       checkoutState: order.checkoutState,
-      checkoutUrl: order.checkoutUrl,
+      checkoutExpiresAt: order.checkoutExpiresAt ?? null,
+      checkoutUrl: !checkoutExpired && order.checkoutState === "ready" && ["checkout_created", "awaiting_payment", "rejected"].includes(paymentState) && (!order.providerSubscriptionState || order.providerSubscriptionState === "pending") ? mercadoPagoCheckoutUrl(order.checkoutUrl ?? "") : null,
       eventId: order.eventId ? String(order.eventId) : null,
       purchaseContext: order.purchaseContext,
       intendedAction: order.intendedAction,
