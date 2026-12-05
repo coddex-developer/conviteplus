@@ -23,6 +23,7 @@ const EventDBModelSchema = new mongoose.Schema(
       default: undefined,
     },
     guestQuotaGuard: { type: Number, default: 0 },
+    localCoverPending: { type: Boolean, default: false },
     image: {
       type: String,
       required: true,
@@ -180,6 +181,7 @@ if (
     !cachedModel.schema.path("archivedAt") ||
     !cachedModel.schema.path("slug") ||
     !cachedModel.schema.path("invitationVersion") ||
+    !cachedModel.schema.path("localCoverPending") ||
     !cachedModel.schema.path("billingGrant") ||
     !cachedModel.schema.path("locationUrl") ||
     !cachedPolicyPath ||
