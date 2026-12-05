@@ -1003,8 +1003,8 @@ export function InvitationStudio({
                     {draft.allowCompanions && (
                       <div className="studio-participation-box">
                         <div className="grid gap-4 sm:grid-cols-2">
-                          <Field htmlFor={inputId("companionLimit")} label="Limite por convidado">
-                            <Input id={inputId("companionLimit")} max={100} min={0} onChange={(event) => update({ maxCompanionsPerGuest: event.target.value === "" ? null : Number(event.target.value) })} type="number" value={draft.maxCompanionsPerGuest ?? ""} />
+                          <Field htmlFor={inputId("companionLimit")} label="Limite total de pessoas" hint="Inclui o convidado principal, adultos e crianças.">
+                            <Input id={inputId("companionLimit")} max={101} min={1} onChange={(event) => update({ maxCompanionsPerGuest: event.target.value === "" ? null : Math.max(0, Number(event.target.value) - 1) })} type="number" value={draft.maxCompanionsPerGuest == null ? "" : draft.maxCompanionsPerGuest + 1} />
                           </Field>
                           <Field htmlFor={inputId("companionPolicy")} label="Quem pode acompanhar">
                             <Select id={inputId("companionPolicy")} onChange={(event) => update({ companionPolicy: event.target.value as Draft["companionPolicy"] })} value={draft.companionPolicy}>
