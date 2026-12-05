@@ -18,6 +18,7 @@ import { organizerWhatsAppUrl } from "@/lib/phone";
 import { OrganizerWhatsAppSupport } from "@/components/guest/organizer-whatsapp-support";
 import type { CompanionPolicy } from "@/lib/event-management-types";
 import { clearRsvpDraft, readRsvpDraft } from "@/lib/rsvp-draft";
+import { CompanionCounters } from "@/components/guest/companion-counters";
 import { ClosedInvitation } from "@/components/closed-invitation";
 import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import { InvitationAppearance } from "@/components/invitation-appearance";
@@ -556,98 +557,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                       ) : (
                         <>
                           {companionNotice && <MarkdownContent content={companionNotice} />}
-                          <fieldset>
-                            <legend>Vai levar alguém?</legend>
-                            <div className="invitation-companion-choices">
-                              <label>
-                                <input
-                                  checked={willBringCompanion}
-                                  name="companion"
-                                  onChange={() => {
-                                    setWillBringCompanion(true);
-                                    setCompanionCount((count) => Math.max(1, count));
-                                  }}
-                                  type="radio"
-                                />
-                                Sim
-                              </label>
-                              <label>
-                                <input
-                                  checked={!willBringCompanion}
-                                  name="companion"
-                                  onChange={() => {
-                                    setWillBringCompanion(false);
-                                    setCompanionCount(0);
-                                 setChildCompanionCount(0);
-                                  }}
-                                  type="radio"
-                                />
-                                Não
-                              </label>
-                            </div>
-                          </fieldset>
-
-                          {willBringCompanion && (
-                            <div className="invitation-companion-counter">
-                              <div>
-                                <strong>Quantidade</strong>
-                                <span>Não inclua você na contagem.</span>
-                              </div>
-                              <div aria-label="Quantidade de acompanhantes" className="invitation-counter">
-                                <button
-                                  aria-label="Diminuir acompanhantes"
-                                  disabled={companionCount <= 1}
-                                  onClick={() => {
-                                    const nextCount = Math.max(1, companionCount - 1);
-                                    setCompanionCount(nextCount);
-                                    setChildCompanionCount(count => Math.min(count, nextCount));
-                                  }}
-                                  type="button"
-                                >
-                                  −
-                                </button>
-                                <output aria-live="polite">{companionCount}</output>
-                                <button
-                                  aria-label="Adicionar acompanhante"
-                                  disabled={companionCount >= (event.maxCompanionsPerGuest ?? Number.MAX_SAFE_INTEGER)}
-                                  onClick={() => setCompanionCount((count) => count + 1)}
-                                  type="button"
-                                >
-                                  +
-                                </button>
-                              </div>
-                              <small>
-                                Total: {companionCount + 1} {companionCount + 1 === 1 ? "pessoa" : "pessoas"}, incluindo você.
-                              </small>
-                              <fieldset className="mt-3">
-                                <legend>Vai levar crianças?</legend>
-                                <div className="invitation-companion-choices">
-                                  <label>
-                                    <input type="radio" name="child-companion" checked={childCompanionCount > 0} onChange={() => setChildCompanionCount(count => Math.min(companionCount, Math.max(1, count)))} />
-                                    Sim
-                                  </label>
-                                  <label>
-                                    <input type="radio" name="child-companion" checked={childCompanionCount === 0} onChange={() => setChildCompanionCount(0)} />
-                                    Não
-                                  </label>
-                                </div>
-                              </fieldset>
-                              {childCompanionCount > 0 && (
-                                <div className="invitation-companion-counter">
-                                  <div><strong>Quantidade de crianças</strong><span>Entre os acompanhantes informados.</span></div>
-                                  <div aria-label="Quantidade de crianças" className="invitation-counter">
-                                    <button aria-label="Diminuir crianças" disabled={childCompanionCount <= 1} onClick={() => setChildCompanionCount(count => Math.max(1, count - 1))} type="button">−</button>
-                                    <output aria-live="polite">{childCompanionCount}</output>
-                                    <button aria-label="Adicionar criança" disabled={childCompanionCount >= companionCount} onClick={() => setChildCompanionCount(count => Math.min(companionCount, count + 1))} type="button">+</button>
-                                  </div>
-                                </div>
-                              )}
-                              <small>{companionCount - childCompanionCount} adulto(s) e {childCompanionCount} criança(s) acompanhantes.</small>
-                            </div>
-                          )}
-                          {event.maxCompanionsPerGuest !== null && (
-                            <small>Limite de {event.maxCompanionsPerGuest} acompanhante(s) por convidado.</small>
-                          )}
+                          <CompanionCounters total={companionCount} children={childCompanionCount} limit={event.maxCompanionsPerGuest} disabled={saving} onChange={(total, kids) => { setCompanionCount(total); setChildCompanionCount(kids); setWillBringCompanion(total > 0); }} />
                         </>
                       )}
                     </section>
