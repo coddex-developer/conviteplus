@@ -1,5 +1,6 @@
 "use client";
 
+import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Check, CreditCard, Sparkles, UsersRound } from "lucide-react";
@@ -234,8 +235,8 @@ export function PublicationPaywall({
                     Utilizar {publicationCreditCost} crédito(s) avulso(s)
                   </h2>
                   <p className="mt-2 text-sm text-app-accent-ink">
-                    {entitlements.availableCredits} crédito(s) disponível(is) · restará{" "}
-                    {Math.max(0, entitlements.availableCredits - publicationCreditCost)} após publicar.
+                    <CreditOdometer value={entitlements.availableCredits} /> crédito(s) disponível(is) · restará{" "}
+                    <CreditOdometer value={Math.max(0, entitlements.availableCredits - publicationCreditCost)} /> após publicar.
                   </p>
                   {entitlements.creditOptions[0]?.validUntil && <p className="mt-1 text-xs text-app-accent-ink">Crédito válido até {new Date(entitlements.creditOptions[0].validUntil).toLocaleDateString("pt-BR")}.</p>}
                   <Button type="button" className="mt-4 min-h-11" disabled={pending} onClick={() => void publishWithBenefit("package")}>
