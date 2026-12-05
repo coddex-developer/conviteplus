@@ -525,6 +525,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                               if (option.value !== "confirmed") {
                                 setWillBringCompanion(false);
                                 setCompanionCount(0);
+                                 setChildCompanionCount(0);
                               }
                             }}
                             type="button"
@@ -567,6 +568,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                                   onChange={() => {
                                     setWillBringCompanion(false);
                                     setCompanionCount(0);
+                                 setChildCompanionCount(0);
                                   }}
                                   type="radio"
                                 />
@@ -605,14 +607,10 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                               </small>
                               <label className="mt-3 grid gap-1 text-sm">
                                 Quantas crianças entre os acompanhantes?
-                                <select value={Math.min(childCompanionCount, companionCount)}
-                                  onChange={(change) => setChildCompanionCount(Number(change.target.value))}
-                                  className="rounded-lg border border-current/20 bg-transparent p-2">
-                                  {Array.from({ length: Math.min(companionCount, 100) + 1 }, (_, count) => (
-                                    <option key={count} value={count}>{count}</option>
-                                  ))}
-                                </select>
-                                <small>Crianças já estão incluídas no total de acompanhantes.</small>
+                                <input type="number" min={0} max={companionCount} step={1} value={Math.min(childCompanionCount, companionCount)}
+                                  onChange={(change) => setChildCompanionCount(Math.max(0, Math.min(companionCount, Math.trunc(Number(change.target.value) || 0))))}
+                                  className="rounded-lg border border-current/20 bg-transparent p-2" />
+                                <small>{companionCount - Math.min(childCompanionCount, companionCount)} adulto(s) e {Math.min(childCompanionCount, companionCount)} criança(s) acompanhantes.</small>
                               </label>
                             </div>
                           )}
