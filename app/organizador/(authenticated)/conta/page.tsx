@@ -1,3 +1,4 @@
+import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Image from "next/image";
@@ -68,7 +69,7 @@ async function Account() {
 
       <section className="account-credit-card cp-enter cp-enter-delay-2">
         <Coins size={25} aria-hidden="true" />
-        <div className="min-w-0 flex-1"><p>Créditos avulsos</p><strong>{plan.availableCredits.toLocaleString("pt-BR")}</strong><small>{plan.active ? "Preservados enquanto seu plano estiver ativo." : "Disponíveis para publicar seus convites."}</small></div>
+        <div className="min-w-0 flex-1"><p>Créditos avulsos</p><strong><CreditOdometer value={plan.availableCredits} /></strong><small>{plan.active ? "Preservados enquanto seu plano estiver ativo." : "Disponíveis para publicar seus convites."}</small></div>
         <Link href="/organizador/assinatura/pagamentos" className="account-outline-button">Comprar créditos</Link>
       </section>
 
