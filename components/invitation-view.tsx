@@ -736,7 +736,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       {!previewMode && organizerWhatsAppUrl(event.publicContactPhone) && (
         <>
           <div aria-hidden="true" className="h-24 print:hidden" />
-          <OrganizerWhatsAppSupport phone={event.publicContactPhone} dashboardMode={dashboardMode} />
+          <OrganizerWhatsAppSupport phone={event.publicContactPhone} dashboardMode={dashboardMode} eventName={event.eventName} guestName={loggedIn && !checkingGuestSession ? name : undefined} />
         </>
       )}
       {showEffect && (
