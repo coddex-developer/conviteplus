@@ -1243,6 +1243,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   let kind = "monthly";
   let sandbox = false;
   let provider;
+  let activeSubscription = null;
   const { POST } = loadSource("app/api/organizador/checkout/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
     "@/lib/mercado-pago": {
@@ -1276,6 +1277,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
     "@/models/PlanDB": { findOne: () => ({ lean: async () => ({ ...plan, purchaseKind: kind }) }) },
     "@/models/UserDB": { findById: () => ({ select: () => ({ lean: async () => ({ role: "organizer", active: true }) }) }) },
     "@/models/EventDB": {},
+    "@/models/SubscriptionDB": { findOne: () => ({ lean: async () => activeSubscription }) },
     "@/lib/billing": {},
   });
   const request = (payerEmail) => POST(new NextRequest(origin + "/api/organizador/checkout", {
@@ -1293,6 +1295,10 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   const returnUrl = origin + "/api/organizador/checkout/" + ownEventId + "/retorno?return_token=return-token-fixture";
   assert.equal(provider.payload.back_url, returnUrl);
   assert.equal(provider.payload.payer_email, "comprador@example.com");
+
+  activeSubscription = { expiresAt: new Date(Date.now() + 86400000) };
+  assert.equal((await request()).status, 409);
+  activeSubscription = null;
 
   sandbox = true;
   assert.equal((await request()).status, 503);
@@ -1505,7 +1511,7 @@ test("admin plan edits validate the offer and preserve its current availability"
   assert.equal((await request({})).status, 200);
   assert.equal(plan.name, "Pacote renovado");
   assert.equal(plan.priceCents, 14990);
-  assert.equal(plan.creditValidityDays, 120);
+  assert.equal(plan.creditValidityDays, null);
   assert.equal(plan.publicationPeriodDays, 45);
   assert.equal(plan.available, false);
 
