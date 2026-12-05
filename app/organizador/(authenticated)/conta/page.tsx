@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BarChart3, Bell, CalendarDays, ChevronRight, Coins, CreditCard, Crown, Layers3, ShieldCheck, Ticket, UserRound } from "lucide-react";
+import Image from "next/image";
+import { Bell, CalendarDays, ChevronRight, Coins, CreditCard, Crown, ShieldCheck, Ticket, UserRound } from "lucide-react";
 import { OrganizerProfileForm } from "@/components/organizer/organizer-profile-form";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import UserDB from "@/models/UserDB";
@@ -9,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { getOrganizerPlanSummary } from "@/lib/organizer-plan-badge";
 import { DEFAULT_TIME_ZONE } from "@/lib/timezone";
+import { googleProfilePicture } from "@/lib/google-profile";
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: DEFAULT_TIME_ZONE });
 
@@ -21,23 +23,22 @@ function initials(name: string) {
 async function Account() {
   const scope = await requireOrganizerPage();
   const [user, plan] = await Promise.all([
-    UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name login phone").lean(),
+    UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name login phone googlePicture").lean(),
     getOrganizerPlanSummary(scope.organizationId),
   ]);
   if (!user) notFound();
 
   const accountRows = [
-    { href: "#profile", icon: UserRound, title: "Dados da conta", description: "Nome, e-mail e telefone" },
+    { href: "#profile-form", icon: UserRound, title: "Dados da conta", description: "Nome, e-mail e telefone" },
     { href: "/organizador/notificacoes", icon: Bell, title: "Notificações", description: "Acompanhe atualizações dos seus eventos" },
-    { href: "/organizador/assinatura", icon: CreditCard, title: "Planos e pagamentos", description: "Gerencie assinatura e créditos" },
-    { href: "/organizador/conta#security", icon: Layers3, title: "Preferências do sistema", description: "Ajustes de uso e experiência" },
+    { href: "/organizador/assinatura/pagamentos", icon: CreditCard, title: "Pagamentos", description: "Acompanhe compras e créditos" },
     { href: "/organizador/conta#security", icon: ShieldCheck, title: "Privacidade e segurança", description: "Controle o acesso à sua conta" },
   ];
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 sm:space-y-5">
       <section className="account-profile-card cp-enter" id="profile">
-        <div className="account-avatar" aria-hidden="true">{initials(user.name)}</div>
+        <div className="account-avatar relative overflow-hidden">{googleProfilePicture(user.googlePicture) ? <Image src={googleProfilePicture(user.googlePicture)!} alt="Foto do perfil do Google" fill unoptimized sizes="80px" className="object-cover" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initials(user.name)}</span>}</div>
         <div className="min-w-0 flex-1">
           <p className="account-eyebrow"><UserRound size={14} aria-hidden="true" /> Minha conta</p>
           <h1 className="account-profile-name">{user.name}</h1>
@@ -68,10 +69,8 @@ async function Account() {
       <section className="account-credit-card cp-enter cp-enter-delay-2">
         <Coins size={25} aria-hidden="true" />
         <div className="min-w-0 flex-1"><p>Créditos avulsos</p><strong>{plan.availableCredits.toLocaleString("pt-BR")}</strong><small>{plan.active ? "Preservados enquanto seu plano estiver ativo." : "Disponíveis para publicar seus convites."}</small></div>
-        <Link href="/organizador/assinatura" className="account-outline-button">Comprar créditos</Link>
+        <Link href="/organizador/assinatura/pagamentos" className="account-outline-button">Comprar créditos</Link>
       </section>
-
-      <section className="account-usage-card cp-enter cp-enter-delay-3"><div className="flex items-center gap-2"><BarChart3 size={20} aria-hidden="true" /><h2>Limites do plano</h2></div><p>{plan.maxActiveEvents ? `Até ${plan.maxActiveEvents} eventos ativos.` : "Consulte os planos para conhecer os limites disponíveis."}</p></section>
 
       <section className="account-options-card cp-enter cp-enter-delay-4" aria-label="Configurações da conta">
         {accountRows.map(({ href, icon: Icon, title, description }) => <Link className="account-option-row" href={href} key={title}><Icon size={23} aria-hidden="true" /><span><strong>{title}</strong><small>{description}</small></span><ChevronRight className="ml-auto" size={20} aria-hidden="true" /></Link>)}
