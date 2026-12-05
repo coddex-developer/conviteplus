@@ -35,15 +35,15 @@ function Metric({ title, value, icon, children }: {
   title: string; value: ReactNode; icon: ReactNode; children: ReactNode;
 }) {
   return (
-    <article className="premium-surface flex min-w-0 flex-col gap-3 p-4 sm:p-5">
-      <div className="flex items-center gap-2.5">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-app-brand-soft text-app-brand-ink">
+    <article className="flex min-w-0 items-start gap-3 rounded-xl border border-app-line bg-app-surface p-4 shadow-app-sm">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-app-brand-soft text-app-brand-ink">
           {icon}
         </span>
-        <h2 className="text-sm leading-tight font-semibold text-app-ink-muted">{title}</h2>
+      <div className="min-w-0 space-y-1">
+        <h2 className="text-xs leading-tight font-medium text-app-ink">{title}</h2>
+        <p className="font-heading text-xl leading-tight font-bold tracking-tight break-words tabular-nums">{value}</p>
+        <div className="text-xs leading-5 text-app-ink-muted">{children}</div>
       </div>
-      <p className="font-heading text-xl leading-tight font-semibold tracking-tight break-words tabular-nums xl:text-2xl">{value}</p>
-      <div className="mt-auto text-xs leading-5 text-app-ink-muted">{children}</div>
     </article>
   );
 }
@@ -61,7 +61,7 @@ function MonthChart({ id, title, detail, series, format, variant = "bars" }: {
   const upperEdge = points.map(({ x, y }) => `${x}% ${y}%`).join(", ");
   const lowerEdge = [...points].reverse().map(({ x, y }) => `${x}% calc(${y}% + 2px)`).join(", ");
   return (
-    <section aria-labelledby={id} className="premium-surface min-w-0 p-4 sm:p-5">
+    <section aria-labelledby={id} className="min-w-0 rounded-xl border border-app-line bg-app-surface p-4 shadow-app-sm">
       <h2 id={id} className="font-heading text-lg font-semibold">{title}</h2>
       <p className="mt-1 text-sm text-app-ink-muted">{detail}</p>
       {max === 0 ? (
@@ -113,7 +113,7 @@ function CreditChart({ rows }: { rows: { label: string; count: number }[] }) {
   });
 
   return (
-    <section aria-labelledby="credits-chart" className="premium-surface min-w-0 p-4 sm:p-5">
+    <section aria-labelledby="credits-chart" className="min-w-0 rounded-xl border border-app-line bg-app-surface p-4 shadow-app-sm">
       <h2 id="credits-chart" className="font-heading text-lg font-semibold">Uso dos créditos por pacote</h2>
       <p className="mt-1 text-sm text-app-ink-muted">Créditos debitados em publicações no período.</p>
       {total === 0 ? (
@@ -172,7 +172,7 @@ async function ExecutiveOverview({ searchParams }: DashboardProps) {
     <main className="premium-page mx-auto max-w-[100rem] space-y-5 p-4 [--app-brand:#6d28d9] [--app-brand-ink:#5b21b6] [--app-brand-soft:#ede9fe] [--app-ink-muted:#626979] sm:p-7 dark:[--app-brand:#a78bfa] dark:[--app-brand-ink:#ddd6fe] dark:[--app-brand-soft:#382354] dark:[--app-ink-muted:#b5b2c2]">
       <PageHeader
         title="Dashboard executivo"
-        description="Acompanhe receitas, cadastros e publicações do ConvitePlus."
+        description="Visão geral do negócio e da utilização da plataforma."
         actions={(
           <nav aria-label="Período dos indicadores" className="flex flex-wrap gap-1 rounded-xl border border-app-line bg-app-surface p-1">
             {dashboardPeriods.map((period) => (
@@ -194,14 +194,6 @@ async function ExecutiveOverview({ searchParams }: DashboardProps) {
           <Compared value={change(current.finance.gross, previous.finance.gross)} />
           <p>{number.format(current.finance.approvals)} cobranças reconhecidas</p>
         </Metric>
-        <Metric title="Receita após estornos" value={current.finance.unverified ? "Indisponível" : formatBrl(adjustedRevenue)} icon={<CreditCard aria-hidden="true" className={commonIcon} />}>
-          {current.finance.unverified ? <p>{number.format(current.finance.unverified)} cobranças sem conciliação verificável</p> :
-            <>
-              {previous.finance.unverified ? <p>Conciliação anterior incompleta</p> : <Compared value={change(adjustedRevenue, previousAdjusted)} />}
-              <p>{formatBrl(current.finance.refunds)} em estornos acumulados</p>
-            </>}
-          {current.finance.pending > 0 && <p>{number.format(current.finance.pending)} cobranças em mediação</p>}
-        </Metric>
         <Metric title="Novos organizadores" value={number.format(current.organizations)} icon={<UsersRound aria-hidden="true" className={commonIcon} />}>
           <Compared value={change(current.organizations, previous.organizations)} />
         </Metric>
@@ -211,6 +203,41 @@ async function ExecutiveOverview({ searchParams }: DashboardProps) {
         <Metric title="Convites publicados" value={number.format(current.published)} icon={<Mail aria-hidden="true" className={commonIcon} />}>
           <Compared value={change(current.published, previous.published)} />
           <p>{number.format(metrics.activeEvents)} vigentes hoje, incluindo publicações legadas</p>
+        </Metric>
+      </section>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <MonthChart id="revenue-chart" title="Receita bruta mensal" detail="Últimos seis meses, até ontem."
+          series={metrics.revenueByMonth} format={formatBrl} variant="area" />
+        <CreditChart rows={metrics.distribution} />
+        <MonthChart id="organizations-chart" title="Evolução dos cadastros" detail="Novos organizadores por mês, até ontem."
+          series={metrics.organizationsByMonth} format={(value) => number.format(value)} />
+        <section aria-labelledby="quick-summary" className="rounded-xl border border-app-line bg-app-surface p-4 shadow-app-sm">
+          <h2 id="quick-summary" className="font-heading text-lg font-semibold">Resumo rápido</h2>
+          <dl className="mt-3 divide-y divide-app-line text-sm">
+            {[
+              ["Convites ativos", number.format(metrics.activeEvents)],
+              ["Créditos vendidos", number.format(current.finance.sold)],
+              ["Créditos consumidos", number.format(current.consumption)],
+              ["Conversão de novos organizadores", currentConversion === null ? "Sem cadastros" : percent.format(currentConversion)],
+              ["Receita após estornos", current.finance.unverified ? "Indisponível" : formatBrl(adjustedRevenue)],
+              ["Recebimentos manuais", formatBrl(metrics.manual.cents)],
+            ].map(([label, value]) => <div key={label} className="flex items-center justify-between gap-4 py-2.5"><dt className="text-app-ink-muted">{label}</dt><dd className="text-right font-semibold tabular-nums">{value}</dd></div>)}
+          </dl>
+          <Link href="/admin/pagamentos" className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-app-brand-ink hover:underline">Consultar pagamentos</Link>
+        </section>
+      </div>
+
+      <details className="rounded-xl border border-app-line bg-app-surface p-4 text-sm text-app-ink-muted shadow-app-sm sm:p-5">
+        <summary className="w-fit cursor-pointer font-semibold text-app-ink">Mais indicadores do período</summary>
+        <section aria-label="Mais indicadores" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric title="Receita após estornos" value={current.finance.unverified ? "Indisponível" : formatBrl(adjustedRevenue)} icon={<CreditCard aria-hidden="true" className={commonIcon} />}>
+          {current.finance.unverified ? <p>{number.format(current.finance.unverified)} cobranças sem conciliação verificável</p> :
+            <>
+              {previous.finance.unverified ? <p>Conciliação anterior incompleta</p> : <Compared value={change(adjustedRevenue, previousAdjusted)} />}
+              <p>{formatBrl(current.finance.refunds)} em estornos acumulados</p>
+            </>}
+          {current.finance.pending > 0 && <p>{number.format(current.finance.pending)} cobranças em mediação</p>}
         </Metric>
         <Metric title="Créditos vendidos" value={number.format(current.finance.sold)} icon={<Package aria-hidden="true" className={commonIcon} />}>
           <Compared value={change(current.finance.sold, previous.finance.sold)} />
@@ -224,23 +251,10 @@ async function ExecutiveOverview({ searchParams }: DashboardProps) {
           {currentConversion !== null && <Compared value={conversionChange} unit=" p.p." />}
           <p>{number.format(current.converted)} de {number.format(current.organizations)} com compra aprovada no período do cadastro</p>
         </Metric>
-      </section>
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <MonthChart id="revenue-chart" title="Receita bruta mensal" detail="Últimos seis meses, até ontem."
-          series={metrics.revenueByMonth} format={formatBrl} variant="area" />
-        <CreditChart rows={metrics.distribution} />
-        <MonthChart id="organizations-chart" title="Evolução dos cadastros" detail="Novos organizadores por mês, até ontem."
-          series={metrics.organizationsByMonth} format={(value) => number.format(value)} />
-        <section aria-labelledby="manual-receipts" className="premium-surface space-y-3 p-4 sm:p-5">
-          <h2 id="manual-receipts" className="font-heading text-lg font-semibold">Recebimentos manuais</h2>
-          <p className="font-heading text-xl font-semibold tabular-nums">{formatBrl(metrics.manual.cents)}</p>
-          <p className="text-sm text-app-ink-muted">{metrics.manual.count === 0 ? "Nenhum recebimento registrado no período." : `${number.format(metrics.manual.count)} recebimentos registrados pelo administrador no período.`}</p>
-          <Link href="/admin/pagamentos" className="inline-flex min-h-10 items-center text-sm font-semibold text-app-brand-ink hover:underline">Consultar pagamentos</Link>
         </section>
-      </div>
+      </details>
 
-      <details className="premium-surface p-4 text-sm text-app-ink-muted sm:p-5">
+      <details className="rounded-xl border border-app-line bg-app-surface p-4 text-sm text-app-ink-muted shadow-app-sm sm:p-5">
         <summary className="w-fit cursor-pointer font-semibold text-app-ink">Como os indicadores são calculados</summary>
         <ul className="mt-3 list-disc space-y-2 pl-5">
           <li>A receita bruta soma uma aprovação reconhecida por cobrança do Mercado Pago em produção. Recebimentos manuais e pagamentos duplicados em revisão ficam fora da série.</li>
