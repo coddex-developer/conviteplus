@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
           },
         ];
       }),
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Erro ao carregar dashboard do convidado:", error);
     return NextResponse.json(
