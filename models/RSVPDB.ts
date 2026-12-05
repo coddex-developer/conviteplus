@@ -34,6 +34,7 @@ const RSVPDBModelSchema = new mongoose.Schema(
       min: 0,
       default: 0,
     },
+    childCompanionCount: { type: Number, min: 0, default: 0 },
     answers: {
       type: Map,
       of: String,
@@ -56,7 +57,7 @@ RSVPDBModelSchema.index(
 );
 
 const cachedModel = mongoose.models.RSVPDB;
-if (cachedModel && (!cachedModel.schema.path("accountId") || !cachedModel.schema.path("answers"))) {
+if (cachedModel && (!cachedModel.schema.path("accountId") || !cachedModel.schema.path("answers") || !cachedModel.schema.path("childCompanionCount"))) {
   mongoose.deleteModel("RSVPDB");
 }
 

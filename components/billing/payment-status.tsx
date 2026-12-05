@@ -1,5 +1,6 @@
 "use client";
 
+import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -127,7 +128,7 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
           </div>
           {data.order.kind === "package" && grantedCredits > 0 && (
             <p className="text-sm font-semibold text-app-success-ink">
-              {grantedCredits} {grantedCredits === 1 ? "crédito de publicação liberado" : "créditos de publicação liberados"}
+              <CreditOdometer value={grantedCredits} /> {grantedCredits === 1 ? "crédito de publicação liberado" : "créditos de publicação liberados"}
             </p>
           )}
           {data.publication?.status === "active" || data.event?.published ? (

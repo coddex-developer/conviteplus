@@ -108,7 +108,8 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     const companionCount = event.allowCompanions && status === "confirmed" ? result.data.companionCount : 0;
     const guest = await withDbTransaction(async (session) => {
       await requireGuestCapacity(id, session, status === "declined" ? 0 : 1 + companionCount, new mongoose.Types.ObjectId(guestId));
-      return RSVPDB.findOneAndUpdate({ _id: guestId, eventId: id }, { name, phone, status, companionCount },
+      const previous = await RSVPDB.findOne({ _id: guestId, eventId: id }).select("childCompanionCount").session(session).lean();
+      return RSVPDB.findOneAndUpdate({ _id: guestId, eventId: id }, { name, phone, status, companionCount, childCompanionCount: Math.min(previous?.childCompanionCount ?? 0, companionCount) },
         { new: true, runValidators: true, session }).select("_id name phone status companionCount");
     });
 

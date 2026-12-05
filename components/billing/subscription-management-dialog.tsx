@@ -27,14 +27,14 @@ export function SubscriptionManagementDialog({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [reason, setReason] = useState("");
-  const [plans, setPlans] = useState<Array<{ id: string; name: string; priceCents: number; maxActiveEvents: number; peoplePerEvent: number }>>([]);
+  const [plans, setPlans] = useState<Array<{ id: string; name: string; priceCents: number; maxActiveEvents: number | null; peoplePerEvent: number }>>([]);
 
   useEffect(() => {
     if (!open) return;
     let active = true;
     fetch("/api/organizador/checkout", { cache: "no-store" })
       .then(async (response) => {
-        const result = await response.json() as { offers?: Array<{ id: string; name: string; purchaseKind: string; priceCents: number; maxActiveEvents: number; peoplePerEvent: number }> };
+        const result = await response.json() as { offers?: Array<{ id: string; name: string; purchaseKind: string; priceCents: number; maxActiveEvents: number | null; peoplePerEvent: number }> };
         if (!response.ok) return;
         if (!active) return;
         setPlans((result.offers ?? []).filter((offer) => offer.purchaseKind === "monthly").map((offer) => ({
@@ -128,7 +128,7 @@ export function SubscriptionManagementDialog({
                 >
                   <span className="block font-heading font-semibold">{plan.name}</span>
                   <span className="mt-1 block text-sm text-app-ink-muted">{formatBrl(plan.priceCents)} por mês</span>
-                  <span className="mt-1 block text-xs text-app-ink-muted">{plan.maxActiveEvents} eventos · até {plan.peoplePerEvent} pessoas</span>
+                  <span className="mt-1 block text-xs text-app-ink-muted">{plan.maxActiveEvents === null ? "Eventos ilimitados" : `${plan.maxActiveEvents} eventos`} · até {plan.peoplePerEvent} pessoas</span>
                 </button>
               ))}
             </div>

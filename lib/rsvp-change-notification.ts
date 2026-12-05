@@ -2,7 +2,7 @@ import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import type { ClientSession, Types } from "mongoose";
 
 export type RSVPChange = {
-  field: "name" | "phone" | "status" | "companionCount";
+  field: "name" | "phone" | "status" | "companionCount" | "childCompanionCount";
   from: string | number;
   to: string | number;
 };

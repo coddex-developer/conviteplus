@@ -37,7 +37,7 @@ export async function getOrganizerPlanSummary(organizationId: Types.ObjectId): P
     expiresAt: subscription.expiresAt,
     renewsAt: cancellationScheduled ? null : subscription.nextChargeAt ?? subscription.expiresAt,
     cancellationScheduled,
-    maxActiveEvents: subscription.maxActiveEvents,
+    maxActiveEvents: subscription.maxActiveEvents ?? null,
     peoplePerEvent: subscription.peoplePerEvent ?? null,
     availableCredits: entitlements.availableCredits,
   };

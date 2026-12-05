@@ -1,5 +1,6 @@
 "use client";
 
+import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -22,9 +23,9 @@ type Offer = {
   purchaseKind: "monthly" | "package";
   priceCents: number;
   periodDays: number;
-  creditValidityDays: number;
+  creditValidityDays: number | null;
   publicationPeriodDays: number;
-  maxActiveEvents: number;
+  maxActiveEvents: number | null;
   peoplePerEvent: number;
 };
 
@@ -35,8 +36,8 @@ type Entitlements = {
   benefitKind: "monthly" | "package" | null;
   subscriptionStatus: string;
   availableCredits: number;
-  creditOptions: Array<{ chargeId: string; available: number; peoplePerEvent: number; validUntil: string }>;
-  monthlyUsage: { used: number; limit: number };
+  creditOptions: Array<{ chargeId: string; available: number; peoplePerEvent: number; validUntil: string | null }>;
+  monthlyUsage: { used: number; limit: number | null };
   subscription: { planName: string; expiresAt: string } | null;
   currentPeopleCapacity: number;
   requiredPeopleCapacity: number;
@@ -216,7 +217,7 @@ export function PublicationPaywall({
                       <p className="text-xs font-semibold tracking-[0.14em] text-app-success-ink uppercase">Assinatura disponível</p>
                       <h2 className="mt-1 font-heading text-xl font-semibold">{entitlements.subscription?.planName ?? "Utilizar minha vaga mensal"}</h2>
                       <p className="mt-2 text-sm text-app-success-ink">
-                        Uso atual: {entitlements.monthlyUsage.used} de {entitlements.monthlyUsage.limit} publicações mensais.
+                        Uso atual: {entitlements.monthlyUsage.used} {entitlements.monthlyUsage.limit === null ? "eventos ativos · ilimitado" : `de ${entitlements.monthlyUsage.limit} eventos ativos`}.
                       </p>
                       {entitlements.subscription?.expiresAt && <p className="mt-1 text-xs text-app-success-ink">Cobertura vigente até {new Date(entitlements.subscription.expiresAt).toLocaleDateString("pt-BR")}.</p>}
                     </div>
@@ -235,8 +236,8 @@ export function PublicationPaywall({
                     Utilizar {publicationCreditCost} crédito(s) avulso(s)
                   </h2>
                   <p className="mt-2 text-sm text-app-accent-ink">
-                    {entitlements.availableCredits} crédito(s) disponível(is) · restará{" "}
-                    {Math.max(0, entitlements.availableCredits - publicationCreditCost)} após publicar.
+                    <CreditOdometer value={entitlements.availableCredits} /> crédito(s) disponível(is) · restará{" "}
+                    <CreditOdometer value={Math.max(0, entitlements.availableCredits - publicationCreditCost)} /> após publicar.
                   </p>
                   {entitlements.creditOptions[0]?.validUntil && <p className="mt-1 text-xs text-app-accent-ink">Crédito válido até {new Date(entitlements.creditOptions[0].validUntil).toLocaleDateString("pt-BR")}.</p>}
                   <Button type="button" className="mt-4 min-h-11" disabled={pending} onClick={() => void publishWithBenefit("package")}>
@@ -277,9 +278,9 @@ export function PublicationPaywall({
                         {offer.description && <p className="mt-2 text-sm text-app-ink-muted">{offer.description}</p>}
                         <p className="mt-4 font-heading text-2xl font-semibold">{formatBrl(offer.priceCents)}{offer.purchaseKind === "monthly" && <span className="text-sm font-normal text-app-ink-muted"> / mês</span>}</p>
                         <ul className="mt-3 space-y-1 text-sm text-app-ink-muted">
-                          <li>{offer.purchaseKind === "package" ? `${offer.maxActiveEvents} crédito(s) de publicação` : `${offer.maxActiveEvents} evento(s) ativo(s)`}</li>
+                          <li>{offer.purchaseKind === "package" ? `${offer.maxActiveEvents} crédito(s) de publicação` : offer.maxActiveEvents === null ? "Eventos ativos ilimitados" : `${offer.maxActiveEvents} evento(s) ativo(s)`}</li>
                           <li>Até {offer.peoplePerEvent} pessoas por evento</li>
-                          {offer.purchaseKind === "package" && <li>Créditos por {offer.creditValidityDays} dias · publicação por {offer.publicationPeriodDays} dias</li>}
+                          {offer.purchaseKind === "package" && <li>Créditos sem validade · publicação por {offer.publicationPeriodDays} dias</li>}
                         </ul>
                         {!available && <p className="mt-3 text-xs font-semibold text-app-ink-muted">Contratação indisponível.</p>}
                         {available && !compatible && <p className="mt-3 text-xs font-semibold text-app-danger-ink">Não comporta a quantidade atual de pessoas.</p>}

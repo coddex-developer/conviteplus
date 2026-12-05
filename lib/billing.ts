@@ -119,7 +119,7 @@ export type AvailableCredit = {
   chargeId: Types.ObjectId;
   available: number;
   peoplePerEvent: number;
-  validUntil: Date;
+  validUntil: Date | null;
 };
 
 export type BillingEntitlements = {
@@ -131,12 +131,12 @@ export type BillingEntitlements = {
   subscription: {
     planName?: string;
     expiresAt?: Date;
-    maxActiveEvents?: number;
+    maxActiveEvents?: number | null;
     peoplePerEvent?: number;
   } | null;
   availableCredits: number;
   creditOptions: AvailableCredit[];
-  monthlyUsage: { used: number; limit: number };
+  monthlyUsage: { used: number; limit: number | null };
   currentPeopleCapacity: number;
   requiredPeopleCapacity: number;
   publicationCreditCost: number;
@@ -154,12 +154,10 @@ export async function getAvailablePublicationCredits(
   requiredPeople = 0,
 ) {
   const mode = await mercadoPagoActiveMode();
-  const now = new Date();
   const charges = await CheckoutChargeDB.find({
     organizationId,
     mode,
     status: "approved",
-    validUntil: { $gt: now },
     packageCreditGrant: { $gt: 0 },
     peoplePerEvent: { $gte: requiredPeople },
   }).sort({ validUntil: 1, _id: 1 }).lean();
@@ -168,13 +166,13 @@ export async function getAvailablePublicationCredits(
   for (const charge of charges) {
     const used = await consumedPublicationCredits(organizationId, charge._id);
     const remaining = Math.max(0, charge.packageCreditGrant - used);
-    if (remaining > 0 && charge.validUntil) {
+    if (remaining > 0) {
       available += remaining;
       options.push({
         chargeId: charge._id,
         available: remaining,
         peoplePerEvent: charge.peoplePerEvent,
-        validUntil: charge.validUntil,
+        validUntil: null,
       });
     }
   }
@@ -247,7 +245,7 @@ export async function getBillingEntitlements(
     "billingGrant.kind": "monthly",
   });
   const monthlyLimit = subscriptionStatus === "active" || subscriptionStatus === "cancellation_scheduled"
-    ? subscription?.maxActiveEvents ?? 0
+    ? (subscription?.maxActiveEvents === null ? null : subscription?.maxActiveEvents ?? 0)
     : 0;
   let existingRight = false;
   if (eventId) {
@@ -311,7 +309,7 @@ export async function getBillingEntitlements(
         eventId: eventId ? String(eventId) : null,
       };
     }
-    if (monthlyUsed < monthlyLimit) {
+    if (monthlyLimit === null || monthlyUsed < monthlyLimit) {
       return {
         code: "PUBLICATION_ALLOWED",
         message: "Sua assinatura possui uma vaga disponível para publicar este convite.",
@@ -427,7 +425,6 @@ export async function activateEventPublication(
         organizationId,
         mode,
         status: "approved",
-        validUntil: { $gt: now },
       }).session(session).lean();
       if (charge && people <= previous.peoplePerEvent) {
         const validUntil = previous.validUntil
@@ -491,7 +488,7 @@ export async function activateEventPublication(
       "billingGrant.kind": "monthly",
       _id: { $ne: eventId },
     }).session(session);
-    if (publishedMonthly < subscription.maxActiveEvents) {
+    if (subscription.maxActiveEvents === null || publishedMonthly < (subscription.maxActiveEvents ?? 0)) {
       const activatedAt = now;
       const grant: PublicationGrant = {
         kind: "monthly",
@@ -550,7 +547,6 @@ export async function activateEventPublication(
       organizationId,
       mode,
       status: "approved",
-      validUntil: { $gt: now },
       packageCreditGrant: { $gt: 0 },
       peoplePerEvent: { $gte: people },
     }).sort({ validUntil: 1, _id: 1 }).session(session).lean();
@@ -588,7 +584,7 @@ export async function activateEventPublication(
     }
     const activatedAt = now;
     const validUntil = publicationPeriodEnd(
-      primary.paidAt,
+      activatedAt,
       primary.publicationPeriodDays ?? 30,
     );
     const grant: PublicationGrant = {
@@ -728,7 +724,6 @@ export async function isEventPublicationActive(
     organizationId: event.organizationId,
     mode,
     status: "approved",
-    validUntil: { $gt: now },
   }).lean();
   return Boolean(charge);
 }

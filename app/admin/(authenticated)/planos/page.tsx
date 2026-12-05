@@ -90,11 +90,11 @@ export default async function Page() {
                   </div>
 
                   <dl className="mx-5 mb-5 space-y-2 rounded-app-xl border border-app-line bg-app-surface-muted/40 px-3.5 py-3 text-sm">
-                    <PlanDetail label={purchaseKind === "package" ? "Créditos de publicação" : "Eventos ativos"} value={maxActiveEvents} />
+                    <PlanDetail label={purchaseKind === "package" ? "Créditos de publicação" : "Eventos ativos"} value={maxActiveEvents ?? "Ilimitado"} />
                     {peoplePerEvent && <PlanDetail label="Pessoas por evento" value={peoplePerEvent} />}
                     {purchaseKind === "package" && (
                       <>
-                        <PlanDetail label="Validade dos créditos" value={`${creditValidityDays ?? periodDays} dias`} />
+                        <PlanDetail label="Validade dos créditos" value="Sem validade" />
                         <PlanDetail label="Duração da publicação" value={`${publicationPeriodDays ?? 30} dias`} />
                       </>
                     )}
@@ -102,7 +102,7 @@ export default async function Page() {
 
                   <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-app-line px-5 py-3.5">
                     <PlanEditor plan={{
-                      id, name, description, priceCents, periodDays, maxActiveEvents, purchaseKind,
+                      id, name, description, priceCents, periodDays, maxActiveEvents: maxActiveEvents ?? null, purchaseKind,
                       peoplePerEvent: peoplePerEvent ?? undefined, creditValidityDays, publicationPeriodDays,
                     }} />
                     <PlanAvailability id={id} available={plan.available} />

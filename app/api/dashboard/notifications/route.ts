@@ -12,6 +12,9 @@ export async function GET(request: NextRequest) {
 
   try {
     await dbConnect();
+    // O painel administrativo só recebe avisos de eventos legados sem organização.
+    const legacyEventIds = await EventDB.distinct("_id", { organizationId: null });
+    const adminEventScope = { eventId: { $in: legacyEventIds } };
     const requestedPage = Number(request.nextUrl.searchParams.get("page"));
     const page =
       Number.isSafeInteger(requestedPage) && requestedPage > 0
@@ -19,10 +22,10 @@ export async function GET(request: NextRequest) {
         : 1;
     const pageSize = 10;
     const [total, pending, applications, changes, changesUnread, requestsUnread] = await Promise.all([
-      ParticipationRequestDB.countDocuments({ adminDismissedAt: null }),
-      ParticipationRequestDB.countDocuments({ status: "pending" }),
+      ParticipationRequestDB.countDocuments({ ...adminEventScope, adminDismissedAt: null }),
+      ParticipationRequestDB.countDocuments({ ...adminEventScope, status: "pending" }),
       ParticipationRequestDB.aggregate([
-        { $match: { adminDismissedAt: null } },
+        { $match: { ...adminEventScope, adminDismissedAt: null } },
         {
           $addFields: {
             statusOrder: { $cond: [{ $eq: ["$status", "pending"] }, 0, 1] },
@@ -32,16 +35,18 @@ export async function GET(request: NextRequest) {
         { $skip: (page - 1) * pageSize },
         { $limit: pageSize },
       ]),
-      RSVPChangeNotificationDB.find()
+      RSVPChangeNotificationDB.find(adminEventScope)
         .where({ dismissedAt: null })
         .sort({ createdAt: -1 })
         .limit(pageSize)
         .lean(),
       RSVPChangeNotificationDB.countDocuments({
+        ...adminEventScope,
         readAt: null,
         dismissedAt: null,
       }),
       ParticipationRequestDB.countDocuments({
+        ...adminEventScope,
         adminReadAt: null,
         adminDismissedAt: null,
       }),
@@ -151,6 +156,9 @@ export async function PATCH(request: NextRequest) {
 
   try {
     await dbConnect();
+    // O painel administrativo só recebe avisos de eventos legados sem organização.
+    const legacyEventIds = await EventDB.distinct("_id", { organizationId: null });
+    const adminEventScope = { eventId: { $in: legacyEventIds } };
     const now = new Date();
     const changeIds = [
       ...(result.data.changeIds ?? []),
@@ -160,6 +168,7 @@ export async function PATCH(request: NextRequest) {
       result.data.requestIds?.length
         ? ParticipationRequestDB.updateMany(
             {
+              ...adminEventScope,
               _id: { $in: result.data.requestIds },
               adminReadAt: null,
             },
@@ -168,7 +177,7 @@ export async function PATCH(request: NextRequest) {
         : Promise.resolve({ modifiedCount: 0 }),
       changeIds.length
         ? RSVPChangeNotificationDB.updateMany(
-            { _id: { $in: changeIds }, readAt: null },
+            { ...adminEventScope, _id: { $in: changeIds }, readAt: null },
             { $set: { readAt: now } },
           )
         : Promise.resolve({ modifiedCount: 0 }),
@@ -191,14 +200,17 @@ export async function DELETE(request: NextRequest) {
 
   try {
     await dbConnect();
+    // O painel administrativo só recebe avisos de eventos legados sem organização.
+    const legacyEventIds = await EventDB.distinct("_id", { organizationId: null });
+    const adminEventScope = { eventId: { $in: legacyEventIds } };
     const dismissedAt = new Date();
     const [requests, changes] = await Promise.all([
       ParticipationRequestDB.updateMany(
-        { adminDismissedAt: null },
+        { ...adminEventScope, adminDismissedAt: null },
         { $set: { adminDismissedAt: dismissedAt } },
       ),
       RSVPChangeNotificationDB.updateMany(
-        { dismissedAt: null },
+        { ...adminEventScope, dismissedAt: null },
         { $set: { dismissedAt } },
       ),
     ]);

@@ -10,7 +10,7 @@ import { withDbTransaction } from "@/lib/db-transaction";
 import { BillingError, EventPlanLimitError, isEventPublicationActive, requireGuestCapacity } from "@/lib/billing";
 import IndividualInvitationDB from "@/models/IndividualInvitationDB";
 import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
-import { sendDeclinedFollowUp } from "@/lib/email-scheduler";
+import { sendRsvpResponseEmails } from "@/lib/rsvp-response-email";
 import EventDB from "@/models/EventDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -34,12 +34,14 @@ const CreateRSVPSchema = z.object({
   code: z.string().trim().regex(/^\d{6}$/).optional(),
   status: RSVPStatusSchema,
   companionCount: CompanionCountSchema.default(0),
+  childCompanionCount: CompanionCountSchema.optional(),
   invitationToken: z.string().max(60).optional(),
   answers: z.record(z.string().max(80), z.string().trim().max(500)).default({}),
 });
 const UpdateRSVPSchema = z.object({
   status: RSVPStatusSchema,
   companionCount: CompanionCountSchema.optional(),
+  childCompanionCount: CompanionCountSchema.optional(),
 });
 
 type RouteContext = { params: Promise<{ eventId: string }> };
@@ -99,7 +101,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
     await dbConnect();
     const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true })
-      .select("organizationId billingGrant published rsvpDeadline archivedAt allowCompanions maxCompanionsPerGuest allowRsvpChanges");
+      .select("organizationId billingGrant published rsvpDeadline archivedAt allowCompanions maxCompanionsPerGuest allowRsvpChanges invitationPublished invitationDraft");
     if (!event || !(await isEventPublicationActive(event))) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
@@ -210,7 +212,11 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const fields = { name, accountId, phone, status: result.data.status, companionCount, answers };
+    const childCompanionCount = result.data.childCompanionCount ?? Math.min(existing?.childCompanionCount ?? 0, companionCount);
+    if (childCompanionCount > companionCount) {
+      return NextResponse.json({ message: "O número de crianças não pode superar o total de acompanhantes." }, { status: 400 });
+    }
+    const fields = { name, accountId, phone, status: result.data.status, companionCount, childCompanionCount, answers };
     const response = await withDbTransaction(async (session) => {
       await requireGuestCapacity(event._id, session, fields.status === "declined" ? 0 : 1 + companionCount, existing?._id);
       if (invitation.kind === "individual" && existing) {
@@ -249,51 +255,20 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       await sendGuestWelcomeEmail({ email: account.email, name });
     }
 
-    if (existing) {
-      await recordRSVPChanges({
-        eventId: event._id,
-        guestName: name,
-        phone: phone ?? "",
-        changes: [
-          ...(existing.name !== name
-            ? [{ field: "name" as const, from: existing.name, to: name }]
-            : []),
-          ...(existing.status !== response.status
-            ? [{
-                field: "status" as const,
-                from: existing.status,
-                to: response.status,
-              }]
-            : []),
-          ...(existing.companionCount !== companionCount
-            ? [{
-                field: "companionCount" as const,
-                from: existing.companionCount,
-                to: companionCount,
-              }]
-            : []),
-        ],
-      });
-    }
-
-    if (response.status === "declined") {
+    const changed = !existing || existing.status !== response.status || existing.companionCount !== companionCount || (existing.childCompanionCount ?? 0) !== childCompanionCount || existing.name !== name || JSON.stringify(Object.entries(existing.answers instanceof Map ? Object.fromEntries(existing.answers) : existing.answers ?? {}).sort()) !== JSON.stringify(Object.entries(answers).sort());
+    if (changed) {
       try {
-        await sendDeclinedFollowUp({
-          eventId: String(event._id),
-          phone: phone ?? "",
-          accountId,
-          guestName: name,
+        await recordRSVPChanges({
+          eventId: event._id, guestName: name, phone: phone ?? "",
+          changes: [
+            ...(!existing || existing.status !== response.status ? [{ field: "status" as const, from: existing?.status ?? "pending", to: response.status }] : []),
+            ...(existing && existing.name !== name ? [{ field: "name" as const, from: existing.name, to: name }] : []),
+            ...((existing?.companionCount ?? 0) !== companionCount ? [{ field: "companionCount" as const, from: existing?.companionCount ?? 0, to: companionCount }] : []),
+            ...((existing?.childCompanionCount ?? 0) !== childCompanionCount ? [{ field: "childCompanionCount" as const, from: existing?.childCompanionCount ?? 0, to: childCompanionCount }] : []),
+          ],
         });
-      } catch (error) {
-        if (error instanceof BillingError) {
-          return NextResponse.json({
-            code: error.code,
-            message: error.message,
-            ...error.details,
-          }, { status: error.status });
-        }
-        console.error("Erro ao enviar e-mail de acompanhamento (não vai):", error);
-      }
+      } catch (error) { console.error("Falha ao registrar notificação RSVP:", error); }
+      await sendRsvpResponseEmails({ eventId, accountId, name, status: result.data.status, companionCount, childCompanionCount, updated: Boolean(existing && existing.status !== "pending") });
     }
 
     const responseJson = NextResponse.json(
@@ -353,7 +328,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     await dbConnect();
     const { accountId } = identity;
     const existing = await RSVPDB.findOne({ eventId, accountId })
-      .select("name phone status companionCount");
+      .select("name phone status companionCount childCompanionCount");
     if (!existing) {
       return NextResponse.json(
         { message: "Não encontramos uma resposta sua para o evento" },
@@ -396,8 +371,12 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       );
     }
 
+    const count = update.companionCount ?? existing.companionCount ?? 0;
+    const childCompanionCount = result.data.childCompanionCount ?? Math.min(existing.childCompanionCount ?? 0, count);
+    if (childCompanionCount > count) {
+      return NextResponse.json({ message: "O número de crianças não pode superar o total de acompanhantes." }, { status: 400 });
+    }
     const response = await withDbTransaction(async (session) => {
-      const count = update.companionCount ?? existing.companionCount ?? 0;
       await requireGuestCapacity(event._id, session, update.status === "declined" ? 0 : 1 + count, existing._id);
       return RSVPDB.findOneAndUpdate(
       {
@@ -406,7 +385,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         accountId,
         ...(event.allowRsvpChanges === false ? { status: "pending" } : {}),
       },
-      { ...update, companionCount: count },
+      { ...update, companionCount: count, childCompanionCount },
         { session, new: true, runValidators: true },
       );
     });
@@ -416,41 +395,18 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         { status: 404 },
       );
     }
-    if (existing) {
-      await recordRSVPChanges({
-        eventId: event._id,
-        guestName: response.name,
-        phone: phone ?? "",
-        changes: [
-          ...(existing.status !== response.status
-            ? [{
-                field: "status" as const,
-                from: existing.status,
-                to: response.status,
-              }]
-            : []),
-          ...(existing.companionCount !== response.companionCount
-            ? [{
-                field: "companionCount" as const,
-                from: existing.companionCount,
-                to: response.companionCount,
-              }]
-            : []),
-        ],
-      });
-    }
-
-    if (response.status === "declined") {
+    if (existing.status !== response.status || existing.companionCount !== count || (existing.childCompanionCount ?? 0) !== childCompanionCount) {
       try {
-        await sendDeclinedFollowUp({
-          eventId: String(event._id),
-          phone: phone ?? "",
-          accountId,
-          guestName: response.name,
+        await recordRSVPChanges({
+          eventId: event._id, guestName: response.name, phone,
+          changes: [
+            ...(existing.status !== response.status ? [{ field: "status" as const, from: existing.status, to: response.status }] : []),
+            ...(existing.companionCount !== count ? [{ field: "companionCount" as const, from: existing.companionCount, to: count }] : []),
+            ...((existing.childCompanionCount ?? 0) !== childCompanionCount ? [{ field: "childCompanionCount" as const, from: existing.childCompanionCount ?? 0, to: childCompanionCount }] : []),
+          ],
         });
-      } catch (error) {
-        console.error("Erro ao enviar e-mail de acompanhamento (não vai):", error);
-      }
+      } catch (error) { console.error("Falha ao registrar notificação RSVP:", error); }
+      await sendRsvpResponseEmails({ eventId, accountId, name: response.name, status: result.data.status, companionCount: count, childCompanionCount, updated: existing.status !== "pending" });
     }
 
     return NextResponse.json({ message: "Resposta atualizada" });
