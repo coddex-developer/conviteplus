@@ -34,7 +34,7 @@ export function CreditOdometer({ value }: { value: number }) {
       const start = end - Math.sign(difference) * steps;
       animations.push(reel.animate(
         [{ transform: offset(start) }, { transform: offset(end) }],
-        { duration: 650, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+        { duration: 1200, easing: "cubic-bezier(0.25, 0.46, 0.45, 0.94)" },
       ));
     }
 
