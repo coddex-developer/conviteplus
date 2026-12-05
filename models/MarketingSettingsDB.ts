@@ -7,6 +7,12 @@ const schema = new mongoose.Schema({
   metaEnabled: { type: Boolean, default: false },
   metaPixelId: { type: String, default: "" },
   trackInviteClick: { type: Boolean, default: true },
+  googleTrackInviteClick: { type: Boolean, default: true },
+  metaTrackInviteClick: { type: Boolean, default: true },
+  googleVerifiedAt: { type: Date, default: null },
+  metaVerifiedAt: { type: Date, default: null },
+  googleTestStartedAt: { type: Date, default: null },
+  metaTestStartedAt: { type: Date, default: null },
 }, { timestamps: true });
 
 type Settings = InferSchemaType<typeof schema>;
