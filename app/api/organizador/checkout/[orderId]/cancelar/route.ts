@@ -6,10 +6,10 @@ import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-
 import { mercadoPagoRequest } from "@/lib/mercado-pago";
 import { getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
 import { recurringAgreement } from "@/lib/mercado-pago-reconciliation";
-import CheckoutOrderDB from "@/models/CheckoutOrderDB";
+import CheckoutOrderDB, { type CheckoutOrder } from "@/models/CheckoutOrderDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
 
-const cancellable = ["checkout_created", "awaiting_payment", "reconciliation_required", "expired", "rejected"];
+const cancellable: CheckoutOrder["paymentState"][] = ["checkout_created", "awaiting_payment", "reconciliation_required", "expired", "rejected"];
 const searchPage = z.object({ results: z.array(z.unknown()), paging: z.object({ total: z.number() }).optional() });
 const preference = z.object({
   id: z.string(), external_reference: z.string(), collector_id: z.union([z.number(), z.string()]).transform(String),
