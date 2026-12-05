@@ -10,9 +10,10 @@ export async function GET() {
     return NextResponse.json({
       googleAdsId: settings.googleEnabled ? settings.googleAdsId : "",
       metaPixelId: settings.metaEnabled ? settings.metaPixelId : "",
-      trackInviteClick: settings.trackInviteClick,
+      googleTrackInviteClick: settings.googleTrackInviteClick,
+      metaTrackInviteClick: settings.metaTrackInviteClick,
     }, { headers });
   } catch {
-    return NextResponse.json({ googleAdsId: "", metaPixelId: "", trackInviteClick: false }, { status: 503, headers });
+    return NextResponse.json({ googleAdsId: "", metaPixelId: "", googleTrackInviteClick: false, metaTrackInviteClick: false }, { status: 503, headers });
   }
 }
