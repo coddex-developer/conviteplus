@@ -7,6 +7,7 @@ export type GuestEventDetails = {
     name: string;
     status: GuestStatus;
     companionCount: number;
+    childCompanionCount?: number;
     answers?: Record<string, string>;
   };
 };
