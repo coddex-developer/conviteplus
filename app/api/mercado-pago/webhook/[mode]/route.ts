@@ -236,7 +236,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         providerSubscriptionState: agreement.status,
         providerSubscriptionUpdatedAt: agreement.last_modified,
       },
-      ...(agreement.status === "cancelled" ? { $unset: { monthlySlot: 1, checkoutSlot: 1 } } : {}),
+      // A canceled agreement may still have an unsettled invoice; release the checkout lock only after reconciliation.
     });
 
     if (agreement.status === "cancelled") {
