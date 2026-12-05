@@ -1,5 +1,6 @@
 "use client";
 
+import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -22,7 +23,7 @@ function CreditBalance({ count, className }: { count: number; className?: string
     <Link href="/organizador/assinatura" aria-label={`${count} ${count === 1 ? "crédito disponível" : "créditos disponíveis"}. Ver planos e pagamentos.`}
       className={`inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-app-brand/15 bg-app-brand-soft px-2.5 py-1.5 text-xs font-semibold text-app-brand-ink tabular-nums hover:border-app-brand/50 focus-visible:outline-2 focus-visible:outline-app-ring ${className ?? ""}`}>
       <Ticket aria-hidden="true" className="size-4" />
-      {count.toLocaleString("pt-BR")} {count === 1 ? "crédito" : "créditos"}
+      <CreditOdometer value={count} /> {count === 1 ? "crédito" : "créditos"}
     </Link>
   );
 }
