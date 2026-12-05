@@ -7,6 +7,7 @@ import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import PlanDB from "@/models/PlanDB";
 import UserDB from "@/models/UserDB";
 import EventDB from "@/models/EventDB";
+import SubscriptionDB from "@/models/SubscriptionDB";
 import mongoose from "mongoose";
 import { countEventPeople, getBillingEntitlements } from "@/lib/billing";
 import { createCheckoutReturnToken } from "@/lib/checkout-return";
@@ -100,6 +101,12 @@ export async function POST(request: NextRequest) {
     const plan = await PlanDB.findOne({ _id: planId, available: true }).lean();
     if (!plan || (plan.purchaseKind !== "monthly" && plan.purchaseKind !== "package") || !plan.peoplePerEvent || plan.priceCents <= 0) {
       return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Oferta indisponível." }, { status: 404 });
+    }
+    if (plan.purchaseKind === "monthly") {
+      const existingSubscription = await SubscriptionDB.findOne({ organizationId: scope.organizationId, revokedAt: null, expiresAt: { $gt: new Date() } }).lean();
+      if (existingSubscription) {
+        return NextResponse.json({ code: "SUBSCRIPTION_ACTIVE", message: "Você já possui uma assinatura vigente. A renovação antecipada ainda está indisponível; sua assinatura atual segue suas regras de cobrança." }, { status: 409 });
+      }
     }
     const buyer = await UserDB.findById(scope.userId).select("login active role").lean();
     if (!buyer || !buyer.active || buyer.role !== "organizer") return organizerAuthorizationError();
