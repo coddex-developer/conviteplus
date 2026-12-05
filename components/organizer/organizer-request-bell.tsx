@@ -9,6 +9,7 @@ import { SupportNotices, useSupportNotices } from "@/components/support/support-
 
 export function OrganizerRequestBell() {
   const [pending, setPending] = useState<number | null>(null);
+  const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const support = useSupportNotices("organizer");
   useEffect(() => {
@@ -17,8 +18,9 @@ export function OrganizerRequestBell() {
       try {
         const response = await fetch("/api/organizador/notificacoes", { cache: "no-store", signal: controller.signal });
         if (!response.ok) return;
-        const result = await response.json() as { pending: number };
+        const result = await response.json() as { pending: number; unread: number };
         setPending(result.pending);
+        setUnread(result.unread ?? 0);
       } catch {
         // A próxima atualização tentará novamente.
       }
@@ -28,7 +30,7 @@ export function OrganizerRequestBell() {
     window.addEventListener("focus", refresh);
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, []);
-  const total = (pending ?? 0) + support.count;
+  const total = (pending ?? 0) + unread + support.count;
   return <>
     <Button type="button" size="icon" variant="outline" className="relative shrink-0"
       aria-label={`Notificações${total ? `, ${total} pendentes` : ""}`}
@@ -38,10 +40,10 @@ export function OrganizerRequestBell() {
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Notificações</DialogTitle><DialogDescription>Acompanhe pedidos e respostas do suporte.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Notificações</DialogTitle><DialogDescription>Acompanhe confirmações, pedidos e respostas do suporte.</DialogDescription></DialogHeader>
         <Link href="/organizador/notificacoes" onClick={() => setOpen(false)} className="block rounded-app-xl border border-app-line p-3.5 hover:bg-app-surface-muted">
-          <span className="block font-semibold">Pedidos de participação</span>
-          <span className="text-sm text-app-ink-muted">{pending === null ? "Ver pedidos" : `${pending} pendente(s)`}</span>
+          <span className="block font-semibold">Respostas e pedidos de participação</span>
+          <span className="text-sm text-app-ink-muted">{pending === null ? "Ver pedidos" : `${pending} pedido(s) pendente(s) · ${unread} nova(s) resposta(s)`}</span>
         </Link>
         {support.notices.length > 0 && <SupportNotices role="organizer" notices={support.notices} onOpen={() => setOpen(false)} />}
       </DialogContent>
