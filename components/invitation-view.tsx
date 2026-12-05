@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { formatDateTime } from "@/lib/date-format";
 import { toast } from "sonner";
 import {
@@ -17,7 +16,7 @@ import { MarkdownContent } from "@/components/ui/markdown-content";
 import { PublicNavbar } from "@/components/public-navbar";
 import { getCompanionNotice } from "@/lib/companion-policy";
 import type { CompanionPolicy } from "@/lib/event-management-types";
-import { clearRsvpDraft, readRsvpDraft, writeRsvpDraft } from "@/lib/rsvp-draft";
+import { clearRsvpDraft, readRsvpDraft } from "@/lib/rsvp-draft";
 import { InvitationAppearance } from "@/components/invitation-appearance";
 import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
@@ -60,7 +59,6 @@ type Props =
   | { previewEvent: InvitationViewEvent; id?: never; invitationToken?: never; loginReturnTo?: never; effectRun?: number };
 
 export function InvitationView({ id: routeId, invitationToken = "", loginReturnTo = "/", previewEvent, effectRun = 0 }: Props) {
-  const router = useRouter();
   const previewMode = Boolean(previewEvent);
   const id = routeId ?? previewEvent?._id ?? "";
   const [loadedInvite, setLoadedInvite] = useState<{ event: InvitationViewEvent; token: string } | null>(null);
@@ -74,6 +72,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const [name, setName] = useState("");
   const [status, setStatus] = useState<RSVPStatus | null>(null);
   const [companionCount, setCompanionCount] = useState(0);
+  const [childCompanionCount, setChildCompanionCount] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [willBringCompanion, setWillBringCompanion] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -192,9 +191,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   }, [previewMode]);
 
   useEffect(() => {
-    if (previewMode || loggedIn || !googleOAuthEnabled || !googleClientId) return;
-    const promptKey = `conviteplus:one-tap:${id}`;
-    if (sessionStorage.getItem(promptKey)) return;
+    if (previewMode || checkingGuestSession || loggedIn || !event || !googleOAuthEnabled || !googleClientId) return;
     const googleWindow = window as typeof window & {
       google?: {
         accounts: {
@@ -205,23 +202,27 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
               auto_select?: boolean;
               cancel_on_tap_outside?: boolean;
               use_fedcm_for_prompt?: boolean;
+              itp_support?: boolean;
             }) => void;
             prompt: () => void;
+            cancel: () => void;
           };
         };
       };
     };
     let active = true;
+    let prompted = false;
     function startOneTap() {
-      if (!active || !googleWindow.google) return;
-      sessionStorage.setItem(promptKey, "1");
+      if (!active || prompted || !googleWindow.google) return;
+      prompted = true;
       googleWindow.google.accounts.id.initialize({
         client_id: googleClientId,
         auto_select: false,
-        cancel_on_tap_outside: true,
+        cancel_on_tap_outside: false,
+        itp_support: true,
         use_fedcm_for_prompt: true,
         callback: async ({ credential }) => {
-          if (!credential) return;
+          if (!active || !credential) return;
           try {
             const response = await fetch("/api/guest/auth/google/one-tap", {
               method: "POST",
@@ -253,8 +254,11 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       script.onload = startOneTap;
       document.head.appendChild(script);
     }
-    return () => { active = false; };
-  }, [googleClientId, googleOAuthEnabled, id, loggedIn, loginReturnTo, previewMode]);
+    return () => {
+      active = false;
+      if (prompted) googleWindow.google?.accounts.id.cancel();
+    };
+  }, [checkingGuestSession, event, googleClientId, googleOAuthEnabled, loggedIn, loginReturnTo, previewMode]);
 
   useEffect(() => {
     if (previewMode) return;
@@ -284,24 +288,6 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     ? getCompanionNotice(event.companionPolicy, event.companionNotice)
     : null;
 
-  function rememberResponseBeforeGoogleLogin() {
-    if (!event || !status) return;
-    const nowMs = Date.now();
-    writeRsvpDraft(event._id, {
-      name: name || "Convidado",
-      email: "",
-      status,
-      companionCount:
-        event.allowCompanions && status === "confirmed" && willBringCompanion
-          ? companionCount
-          : 0,
-      answers,
-      expiresAt: nowMs + 10 * 60 * 1000,
-      resendAt: nowMs + 10 * 60 * 1000,
-      remainingResends: 0,
-    });
-  }
-
   async function submitResponse(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     if (previewMode || !event || submittingRef.current) return;
@@ -316,16 +302,9 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         ? companionCount
         : 0;
 
-    if (!loggedIn) {
-      rememberResponseBeforeGoogleLogin();
+    if (!loggedIn || checkingGuestSession) {
       submittingRef.current = false;
-      if (!googleOAuthEnabled) {
-        toast.error("O acesso com Google está indisponível no momento.");
-        return;
-      }
-      router.push(
-        `/api/guest/auth/google?mode=login&next=${encodeURIComponent(loginReturnTo)}`,
-      );
+      toast.error("Entre na sua conta antes de enviar uma resposta.");
       return;
     }
 
@@ -338,6 +317,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           name,
           status,
           companionCount: effectiveCompanionCount,
+          childCompanionCount: Math.min(childCompanionCount, effectiveCompanionCount),
           invitationToken,
           answers,
         }),
@@ -414,6 +394,13 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           onLogout={() => {
             setLoggedIn(false);
             setName("");
+            setStatus(null);
+            setCompanionCount(0);
+            setChildCompanionCount(0);
+            setWillBringCompanion(false);
+            setAnswers({});
+            setSuccess(false);
+            clearRsvpDraft(id);
           }}
         />
       )}
@@ -496,6 +483,29 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                   </p>
                 )}
 
+                {!previewMode && checkingGuestSession ? (
+                  <PageSpinner mode="section" label="Verificando sua conta" />
+                ) : !previewMode && !loggedIn ? (
+                  <div className="invitation-auth space-y-3">
+                    <div className="invitation-auth__heading">
+                      <ShieldCheck aria-hidden="true" />
+                      <div>
+                        <strong>Entre para responder ao convite</strong>
+                        <p>Acesse ou crie sua conta antes de preencher a confirmação de presença.</p>
+                      </div>
+                    </div>
+                    {googleOAuthEnabled && (
+                      <a className="invitation-rsvp-panel__primary"
+                        href={`/api/guest/auth/google?mode=login&next=${encodeURIComponent(loginReturnTo)}`}>
+                        <GoogleIcon /> Continuar com Google
+                      </a>
+                    )}
+                    <Link className="invitation-rsvp-panel__link"
+                      href={`/convidado/entrar?next=${encodeURIComponent(loginReturnTo)}`}>
+                      Acessar ou criar minha conta
+                    </Link>
+                  </div>
+                ) : (
                 <form className="invitation-rsvp-form" onSubmit={submitResponse}>
                   <fieldset>
                     <legend className="sr-only">Escolha sua resposta</legend>
@@ -593,6 +603,17 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                               <small>
                                 Total: {companionCount + 1} {companionCount + 1 === 1 ? "pessoa" : "pessoas"}, incluindo você.
                               </small>
+                              <label className="mt-3 grid gap-1 text-sm">
+                                Quantas crianças entre os acompanhantes?
+                                <select value={Math.min(childCompanionCount, companionCount)}
+                                  onChange={(change) => setChildCompanionCount(Number(change.target.value))}
+                                  className="rounded-lg border border-current/20 bg-transparent p-2">
+                                  {Array.from({ length: Math.min(companionCount, 100) + 1 }, (_, count) => (
+                                    <option key={count} value={count}>{count}</option>
+                                  ))}
+                                </select>
+                                <small>Crianças já estão incluídas no total de acompanhantes.</small>
+                              </label>
                             </div>
                           )}
                           {event.maxCompanionsPerGuest !== null && (
@@ -629,59 +650,21 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                     </label>
                   ))}
 
-                  <div className="invitation-auth">
-                    {checkingGuestSession ? (
-                      <PageSpinner mode="section" label="Verificando sua conta" />
-                    ) : loggedIn ? (
-                      <p className="invitation-auth__signed-in">
-                        <ShieldCheck aria-hidden="true" />
-                        <span>
-                          <small>Conectado como</small>
-                          <strong>{name}</strong>
-                        </span>
-                      </p>
-                    ) : (
-                      <div className="invitation-auth__heading">
-                        <ShieldCheck aria-hidden="true" />
-                        <div>
-                          <strong>Confirme com segurança</strong>
-                          <p>Use sua conta Google para registrar a resposta e acompanhar seus convites.</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {loggedIn ? (
-                    <button
-                      className="invitation-rsvp-panel__primary"
-                      disabled={saving || checkingGuestSession || !status}
-                      type="submit"
-                    >
-                      {saving ? "Enviando..." : "Enviar minha resposta"}
-                    </button>
-                  ) : (
-                    <a
-                      aria-disabled={!status || !googleOAuthEnabled}
-                      className="invitation-rsvp-panel__primary"
-                      href={`/api/guest/auth/google?mode=login&next=${encodeURIComponent(loginReturnTo)}`}
-                      onClick={(click) => {
-                        if (!status) {
-                          click.preventDefault();
-                          toast.error("Escolha uma resposta antes de continuar.");
-                          return;
-                        }
-                        if (!googleOAuthEnabled) {
-                          click.preventDefault();
-                          toast.error("O acesso com Google está indisponível no momento.");
-                          return;
-                        }
-                        rememberResponseBeforeGoogleLogin();
-                      }}
-                    >
-                      <GoogleIcon />
-                      Continuar com Google e enviar
-                    </a>
-                  )}
+                  {!previewMode && (
+                     <div className="invitation-auth">
+                       <p className="invitation-auth__signed-in">
+                         <ShieldCheck aria-hidden="true" />
+                         <span><small>Conectado como</small><strong>{name}</strong></span>
+                       </p>
+                     </div>
+                   )}
+                   <button
+                     className="invitation-rsvp-panel__primary"
+                     disabled={saving || checkingGuestSession || !status}
+                     type="submit"
+                   >
+                     {saving ? "Enviando..." : "Enviar minha resposta"}
+                   </button>
 
                   {event.rsvpDeadline && (
                     <p className="invitation-rsvp-panel__deadline">
@@ -693,6 +676,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                     <p className="invitation-rsvp-panel__deadline">Você poderá revisar a resposta na sua área de convidado.</p>
                   )}
                 </form>
+                )}
               </>
             )}
           </section>
