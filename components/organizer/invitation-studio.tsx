@@ -285,7 +285,7 @@ export function InvitationStudio({
   const [error, setError] = useState("");
   const [effectRun, setEffectRun] = useState(0);
   const [savedTemplates, setSavedTemplates] = useState<{ id: string; name: string; design: InvitationDesign }[]>([]);
-  const [customizeTab, setCustomizeTab] = useState<"appearance" | "content" | "participation">("appearance");
+  const [customizeTab, setCustomizeTab] = useState<"appearance" | "content">("appearance");
   const [catalogFilter, setCatalogFilter] = useState<"recommended" | "all">("recommended");
   const [previewDevice, setPreviewDevice] = useState<"mobile" | "desktop">("mobile");
   const [zoomedTemplate, setZoomedTemplate] = useState<InvitationTemplateId | null>(null);
@@ -575,6 +575,8 @@ export function InvitationStudio({
     setError("");
     setSaveState("saving");
     setStep(nextStep);
+    setPreview(false);
+    window.scrollTo({ top: 0, behavior: "instant" });
     setFurthestStep((current) => Math.max(current, nextStep));
   }
 
@@ -590,9 +592,6 @@ export function InvitationStudio({
     }
     if (step === 1 && scheduleIssue) {
       setError(scheduleIssue.message);
-      if (scheduleIssue.field === "rsvpDeadline") {
-        setCustomizeTab("participation");
-      }
       return;
     }
     if (step === 2 && !draft.templateSelected) {
@@ -608,13 +607,8 @@ export function InvitationStudio({
       return;
     }
     if (scheduleIssue) {
+      goTo(1);
       setError(scheduleIssue.message);
-      if (scheduleIssue.field === "rsvpDeadline") {
-        goTo(3);
-        setCustomizeTab("participation");
-      } else {
-        goTo(1);
-      }
       return;
     }
     setFinalizeOpen(true);
@@ -777,7 +771,7 @@ export function InvitationStudio({
       )}
 
       <div className={`studio-workspace ${step === 4 ? "studio-workspace--split" : ""} ${preview ? "studio-workspace--preview" : ""}`}>
-        <form onSubmit={submit} className={`${preview ? "hidden lg:block" : ""}`}>
+        <form onSubmit={submit} className={`${preview && step === 4 ? "hidden lg:block" : ""}`}>
           <fieldset disabled={!ready || saving} className="studio-panel">
             {step === 0 && (
               <>
@@ -808,7 +802,7 @@ export function InvitationStudio({
                 <div className="studio-heading">
                   <p>Etapa 2 de 5 · Evento</p>
                   <h1>Conte sobre seu evento</h1>
-                  <span>Só o essencial agora. Você poderá personalizar o restante depois.</span>
+                  <span>Preencha os dados, prazos, textos e regras de participação em um só lugar.</span>
                 </div>
                 <section className="studio-details-panel">
                   <h2>Informações principais</h2>
@@ -859,224 +853,9 @@ export function InvitationStudio({
                   <Field htmlFor={inputId("locationUrl")} label="Link do Google Maps" hint="Opcional. Adiciona o botão de localização ao convite.">
                     <Input id={inputId("locationUrl")} type="url" value={draft.locationUrl} onChange={(event) => update({ locationUrl: event.target.value })} />
                   </Field>
-                  <Field htmlFor={inputId("message")} label="Mensagem do convite">
-                    <Textarea id={inputId("message")} maxLength={1200} value={draft.design.message} onChange={(event) => update({ design: { ...draft.design, message: event.target.value } })} />
-                  </Field>
-                </section>
-              </>
-            )}
 
-            {step === 2 && (
-              <>
-                <div>
-                  <div className="studio-heading">
-                    <p>Etapa 3 de 5 · Galeria</p>
-                    <h1>Encontre seu estilo</h1>
-                    <span>Cada modelo tem uma composição própria, não apenas outra cor.</span>
-                  </div>
-                </div>
-                <div className="studio-catalog-toolbar">
-                  <div className="studio-tabs" role="tablist" aria-label="Filtro de modelos">
-                    <button aria-pressed={catalogFilter === "recommended"} className="studio-tab" onClick={() => setCatalogFilter("recommended")} type="button">Recomendados</button>
-                    <button aria-pressed={catalogFilter === "all"} className="studio-tab" onClick={() => setCatalogFilter("all")} type="button">Todos os estilos</button>
-                  </div>
-                  <Button onClick={fillExample} size="sm" type="button" variant="ghost">Usar exemplo</Button>
-                </div>
-                <TemplateGallery
-                  templates={catalogFilter === "recommended" ? recommended : INVITATION_TEMPLATE_CATALOG}
-                  selected={draft.templateSelected ? draft.design.template : null}
-                  design={draft.design}
-                  event={previewEvent}
-                  onSelect={selectTemplate}
-                  onZoom={setZoomedTemplate}
-                />
-                {savedTemplates.length > 0 && (
-                  <div className="studio-saved-models">
-                    <h2 className="text-sm font-semibold">Meus modelos salvos</h2>
-                    <p className="text-xs text-app-ink-muted">
-                      Reutiliza somente visual, textos e perguntas. Os dados deste evento permanecem intactos.
-                    </p>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {savedTemplates.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className="rounded-xl border border-app-line bg-app-surface p-3 text-left"
-                          onClick={() => {
-                            update({ templateSelected: true, design: { ...item.design, occasion: draft.design.occasion } });
-                            toast.success(`Modelo “${item.name}” aplicado.`);
-                          }}
-                        >
-                          <strong className="block text-sm">{item.name}</strong>
-                          <span className="mt-1 block text-xs text-app-ink-muted">{getInvitationTemplate(item.design.template).label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-
-            {step === 3 && (
-              <>
-                <div className="studio-heading">
-                  <p>Etapa 4 de 5 · Design</p>
-                  <h1>Deixe com a sua cara</h1>
-                  <span>Personalize o visual e configure a participação sem poluir o convite.</span>
-                </div>
-                <div className="studio-tabs" aria-label="Áreas de personalização">
-                  {([
-                    ["appearance", "Aparência"],
-                    ["content", "Conteúdo"],
-                    ["participation", "Participação"],
-                  ] as const).map(([value, label]) => (
-                    <button
-                      aria-pressed={customizeTab === value}
-                      className="studio-tab"
-                      key={value}
-                      onClick={() => setCustomizeTab(value)}
-                      type="button"
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                {customizeTab === "appearance" && (
-                  <div className="studio-tab-panel">
-                    <div className="studio-upload">
-                      <input ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
-                      <div>
-                        <p className="font-semibold">Foto da capa</p>
-                        <small>JPG, PNG ou WebP, até 5 MB.</small>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <Button disabled={uploading} onClick={() => fileRef.current?.click()} type="button" variant="outline">
-                          {draft.image ? <ImagePlus /> : <Upload />}{draft.image ? "Trocar foto" : "Escolher foto"}
-                        </Button>
-                        {draft.image && (
-                          <Button aria-label="Remover foto" onClick={() => update({ image: "" })} size="icon" type="button" variant="ghost"><Trash2 /></Button>
-                        )}
-                      </div>
-                      {uploading && (
-                        <div className="studio-upload__progress">
-                          <span style={{ width: `${uploadProgress}%` }} />
-                          <small>Enviando foto · {uploadProgress}%</small>
-                        </div>
-                      )}
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <label className="studio-range">
-                        Enquadramento horizontal
-                        <input aria-label="Enquadramento horizontal" min={0} max={100} type="range" value={draft.design.photoPositionX}
-                          onChange={(event) => update({ design: { ...draft.design, photoPositionX: Number(event.target.value) } })} />
-                      </label>
-                      <label className="studio-range">
-                        Enquadramento vertical
-                        <input aria-label="Enquadramento vertical" min={0} max={100} type="range" value={draft.design.photoPositionY}
-                          onChange={(event) => update({ design: { ...draft.design, photoPositionY: Number(event.target.value) } })} />
-                      </label>
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between gap-3">
-                        <h2 className="text-sm font-semibold">Paletas prontas</h2>
-                        <Button onClick={() => selectTemplate(draft.design.template)} size="sm" type="button" variant="ghost"><RotateCcw />Restaurar</Button>
-                      </div>
-                      <div className="studio-palettes">
-                        {Object.entries(INVITATION_PALETTES).map(([name, colors]) => (
-                          <button key={name} onClick={() => update({ design: { ...draft.design, colors: { ...colors } } })} type="button">
-                            <span>{Object.values(colors).map((color) => <i key={color} style={{ backgroundColor: color }} />)}</span>
-                            <strong>{name}</strong>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field htmlFor={inputId("ornament")} label="Adornos">
-                        <Select id={inputId("ornament")} value={draft.design.ornament} onChange={(event) => update({ design: { ...draft.design, ornament: event.target.value as InvitationDesign["ornament"] } })}>
-                          {INVITATION_ORNAMENTS.map((value) => <option key={value} value={value}>{ornamentLabels[value]}</option>)}
-                        </Select>
-                      </Field>
-                      <Field htmlFor={inputId("effect")} label="Efeito de confirmação">
-                        <Select id={inputId("effect")} value={draft.design.effect} onChange={(event) => update({ design: { ...draft.design, effect: event.target.value as InvitationEffect } })}>
-                          {INVITATION_EFFECTS.map((value) => <option key={value} value={value}>{effectLabels[value]}</option>)}
-                        </Select>
-                      </Field>
-                    </div>
-                    <p className={`studio-contrast ${contrast >= 4.5 ? "is-good" : "is-low"}`}>
-                      {contrast >= 4.5 ? <Check /> : <CircleAlert />} Contraste {contrast.toFixed(1)}:1 · {contrast >= 4.5 ? "adequado" : "aumente o contraste"}
-                    </p>
-                    <Button onClick={() => setEffectRun((value) => value + 1)} type="button" variant="outline"><Sparkles />Experimentar efeito</Button>
-                  </div>
-                )}
-
-                {customizeTab === "content" && (
-                  <div className="studio-tab-panel">
-                    <Field htmlFor={inputId("subtitle")} label="Subtítulo">
-                      <Input id={inputId("subtitle")} maxLength={120} value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
-                    </Field>
-                    <Field htmlFor={inputId("message")} label="Mensagem">
-                      <Textarea id={inputId("message")} maxLength={1200} value={draft.design.message} onChange={(event) => update({ design: { ...draft.design, message: event.target.value } })} />
-                    </Field>
-                    <Field htmlFor={inputId("attentionMessage")} label="Mensagem de atenção" hint="Traje, entrada, estacionamento ou outra orientação.">
-                      <Textarea id={inputId("attentionMessage")} maxLength={500} value={draft.attentionMessage} onChange={(event) => update({ attentionMessage: event.target.value })} />
-                    </Field>
-                    <fieldset className="studio-checks">
-                      <legend>Blocos visíveis</legend>
-                      {([
-                        ["message", "Mensagem"],
-                        ["schedule", "Data e horário"],
-                        ["venue", "Local"],
-                      ] as const).map(([block, label]) => (
-                        <label key={block}>
-                          <input
-                            checked={draft.design.blocks.includes(block)}
-                            disabled={draft.design.blocks.length === 1 && draft.design.blocks.includes(block)}
-                            onChange={(event) => update({
-                              design: {
-                                ...draft.design,
-                                blocks: event.target.checked
-                                  ? [...draft.design.blocks, block]
-                                  : draft.design.blocks.filter((item) => item !== block),
-                              },
-                            })}
-                            type="checkbox"
-                          />
-                          {label}
-                        </label>
-                      ))}
-                    </fieldset>
-                  </div>
-                )}
-
-                {customizeTab === "participation" && (
-                  <div className="studio-tab-panel">
-                    <label className="studio-toggle">
-                      <input checked={draft.allowCompanions} onChange={(event) => update({ allowCompanions: event.target.checked })} type="checkbox" />
-                      Permitir acompanhantes
-                    </label>
-                    {draft.allowCompanions && (
-                      <div className="studio-participation-box">
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          <Field htmlFor={inputId("companionLimit")} label="Limite por convidado">
-                            <Input id={inputId("companionLimit")} max={100} min={0} onChange={(event) => update({ maxCompanionsPerGuest: event.target.value === "" ? null : Number(event.target.value) })} type="number" value={draft.maxCompanionsPerGuest ?? ""} />
-                          </Field>
-                          <Field htmlFor={inputId("companionPolicy")} label="Quem pode acompanhar">
-                            <Select id={inputId("companionPolicy")} onChange={(event) => update({ companionPolicy: event.target.value as Draft["companionPolicy"] })} value={draft.companionPolicy}>
-                              <option value="anyone">Qualquer pessoa</option>
-                              <option value="family">Cônjuge e filhos</option>
-                              <option value="custom">Regra personalizada</option>
-                              <option value="none">Sem aviso</option>
-                            </Select>
-                          </Field>
-                        </div>
-                        {draft.companionPolicy === "custom" && (
-                          <Field htmlFor={inputId("companionNotice")} label="Regra personalizada">
-                            <Textarea id={inputId("companionNotice")} maxLength={2000} onChange={(event) => update({ companionNotice: event.target.value })} value={draft.companionNotice} />
-                          </Field>
-                        )}
-                      </div>
-                    )}
+                  <h2>Prazo de confirmação</h2>
+                  <p className="text-sm text-app-ink-muted">Opcional. Define até quando os convidados podem responder, sem alterar a data do evento nem a vigência da publicação.</p>
                     <div className="grid gap-4 sm:grid-cols-[minmax(0,1.35fr)_minmax(8rem,0.65fr)]">
                       <Field
                         error={scheduleIssue?.field === "rsvpDeadline" ? scheduleIssue.message : undefined}
@@ -1109,6 +888,48 @@ export function InvitationStudio({
                         />
                       </Field>
                     </div>
+
+                  <h2>Textos e orientações</h2>
+                  <Field htmlFor={inputId("message")} label="Mensagem do convite">
+                    <Textarea id={inputId("message")} maxLength={1200} value={draft.design.message} onChange={(event) => update({ design: { ...draft.design, message: event.target.value } })} />
+                  </Field>
+                    <Field htmlFor={inputId("subtitle")} label="Subtítulo">
+                      <Input id={inputId("subtitle")} maxLength={120} value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
+                    </Field>
+                    <Field htmlFor={inputId("attentionMessage")} label="Mensagem de atenção" hint="Traje, entrada, estacionamento ou outra orientação.">
+                      <Textarea id={inputId("attentionMessage")} maxLength={500} value={draft.attentionMessage} onChange={(event) => update({ attentionMessage: event.target.value })} />
+                    </Field>
+
+                </section>
+                <section className="studio-details-panel">
+                  <h2>Participação dos convidados</h2>
+                  <div className="studio-tab-panel">
+                    <label className="studio-toggle">
+                      <input checked={draft.allowCompanions} onChange={(event) => update({ allowCompanions: event.target.checked })} type="checkbox" />
+                      Permitir acompanhantes
+                    </label>
+                    {draft.allowCompanions && (
+                      <div className="studio-participation-box">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <Field htmlFor={inputId("companionLimit")} label="Limite por convidado">
+                            <Input id={inputId("companionLimit")} max={100} min={0} onChange={(event) => update({ maxCompanionsPerGuest: event.target.value === "" ? null : Number(event.target.value) })} type="number" value={draft.maxCompanionsPerGuest ?? ""} />
+                          </Field>
+                          <Field htmlFor={inputId("companionPolicy")} label="Quem pode acompanhar">
+                            <Select id={inputId("companionPolicy")} onChange={(event) => update({ companionPolicy: event.target.value as Draft["companionPolicy"] })} value={draft.companionPolicy}>
+                              <option value="anyone">Qualquer pessoa</option>
+                              <option value="family">Cônjuge e filhos</option>
+                              <option value="custom">Regra personalizada</option>
+                              <option value="none">Sem aviso</option>
+                            </Select>
+                          </Field>
+                        </div>
+                        {draft.companionPolicy === "custom" && (
+                          <Field htmlFor={inputId("companionNotice")} label="Regra personalizada">
+                            <Textarea id={inputId("companionNotice")} maxLength={2000} onChange={(event) => update({ companionNotice: event.target.value })} value={draft.companionNotice} />
+                          </Field>
+                        )}
+                      </div>
+                    )}
                     <div className="studio-checks">
                       <label><input checked={draft.allowRsvpChanges} onChange={(event) => update({ allowRsvpChanges: event.target.checked })} type="checkbox" />Permitir alterar a resposta</label>
                       <label><input checked={draft.allowOpenList} onChange={(event) => update({ allowOpenList: event.target.checked })} type="checkbox" />Receber pedidos na lista aberta</label>
@@ -1192,7 +1013,184 @@ export function InvitationStudio({
                     </details>
                     <small className="text-app-ink-muted">Limites, permissões e demais regras continuam validados pelo servidor.</small>
                   </div>
+
+                </section>
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <div>
+                  <div className="studio-heading">
+                    <p>Etapa 3 de 5 · Galeria</p>
+                    <h1>Encontre seu estilo</h1>
+                    <span>Cada modelo tem uma composição própria, não apenas outra cor.</span>
+                  </div>
+                </div>
+                <div className="studio-catalog-toolbar">
+                  <div className="studio-tabs" role="tablist" aria-label="Filtro de modelos">
+                    <button aria-pressed={catalogFilter === "recommended"} className="studio-tab" onClick={() => setCatalogFilter("recommended")} type="button">Recomendados</button>
+                    <button aria-pressed={catalogFilter === "all"} className="studio-tab" onClick={() => setCatalogFilter("all")} type="button">Todos os estilos</button>
+                  </div>
+                  <Button onClick={fillExample} size="sm" type="button" variant="ghost">Usar exemplo</Button>
+                </div>
+                <TemplateGallery
+                  templates={catalogFilter === "recommended" ? recommended : INVITATION_TEMPLATE_CATALOG}
+                  selected={draft.templateSelected ? draft.design.template : null}
+                  design={draft.design}
+                  event={previewEvent}
+                  onSelect={selectTemplate}
+                  onZoom={setZoomedTemplate}
+                />
+                {savedTemplates.length > 0 && (
+                  <div className="studio-saved-models">
+                    <h2 className="text-sm font-semibold">Meus modelos salvos</h2>
+                    <p className="text-xs text-app-ink-muted">
+                      Reutiliza somente visual, textos e perguntas. Os dados deste evento permanecem intactos.
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {savedTemplates.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="rounded-xl border border-app-line bg-app-surface p-3 text-left"
+                          onClick={() => {
+                            update({ templateSelected: true, design: { ...item.design, occasion: draft.design.occasion } });
+                            toast.success(`Modelo “${item.name}” aplicado.`);
+                          }}
+                        >
+                          <strong className="block text-sm">{item.name}</strong>
+                          <span className="mt-1 block text-xs text-app-ink-muted">{getInvitationTemplate(item.design.template).label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
+              </>
+            )}
+
+            {step === 3 && (
+              <>
+                <div className="studio-heading">
+                  <p>Etapa 4 de 5 · Design</p>
+                  <h1>Deixe com a sua cara</h1>
+                  <span>Ajuste apenas o visual e os blocos exibidos no convite.</span>
+                </div>
+                <div className="studio-tabs" aria-label="Áreas de personalização">
+                  {([
+                    ["appearance", "Aparência"],
+                    ["content", "Blocos visíveis"],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      aria-pressed={customizeTab === value}
+                      className="studio-tab"
+                      key={value}
+                      onClick={() => setCustomizeTab(value)}
+                      type="button"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {customizeTab === "appearance" && (
+                  <div className="studio-tab-panel">
+                    <div className="studio-upload">
+                      <input ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
+                      <div>
+                        <p className="font-semibold">Foto da capa</p>
+                        <small>JPG, PNG ou WebP, até 5 MB.</small>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button disabled={uploading} onClick={() => fileRef.current?.click()} type="button" variant="outline">
+                          {draft.image ? <ImagePlus /> : <Upload />}{draft.image ? "Trocar foto" : "Escolher foto"}
+                        </Button>
+                        {draft.image && (
+                          <Button aria-label="Remover foto" onClick={() => update({ image: "" })} size="icon" type="button" variant="ghost"><Trash2 /></Button>
+                        )}
+                      </div>
+                      {uploading && (
+                        <div className="studio-upload__progress">
+                          <span style={{ width: `${uploadProgress}%` }} />
+                          <small>Enviando foto · {uploadProgress}%</small>
+                        </div>
+                      )}
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="studio-range">
+                        Enquadramento horizontal
+                        <input aria-label="Enquadramento horizontal" min={0} max={100} type="range" value={draft.design.photoPositionX}
+                          onChange={(event) => update({ design: { ...draft.design, photoPositionX: Number(event.target.value) } })} />
+                      </label>
+                      <label className="studio-range">
+                        Enquadramento vertical
+                        <input aria-label="Enquadramento vertical" min={0} max={100} type="range" value={draft.design.photoPositionY}
+                          onChange={(event) => update({ design: { ...draft.design, photoPositionY: Number(event.target.value) } })} />
+                      </label>
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between gap-3">
+                        <h2 className="text-sm font-semibold">Paletas prontas</h2>
+                        <Button onClick={() => selectTemplate(draft.design.template)} size="sm" type="button" variant="ghost"><RotateCcw />Restaurar</Button>
+                      </div>
+                      <div className="studio-palettes">
+                        {Object.entries(INVITATION_PALETTES).map(([name, colors]) => (
+                          <button key={name} onClick={() => update({ design: { ...draft.design, colors: { ...colors } } })} type="button">
+                            <span>{Object.values(colors).map((color) => <i key={color} style={{ backgroundColor: color }} />)}</span>
+                            <strong>{name}</strong>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field htmlFor={inputId("ornament")} label="Adornos">
+                        <Select id={inputId("ornament")} value={draft.design.ornament} onChange={(event) => update({ design: { ...draft.design, ornament: event.target.value as InvitationDesign["ornament"] } })}>
+                          {INVITATION_ORNAMENTS.map((value) => <option key={value} value={value}>{ornamentLabels[value]}</option>)}
+                        </Select>
+                      </Field>
+                      <Field htmlFor={inputId("effect")} label="Efeito de confirmação">
+                        <Select id={inputId("effect")} value={draft.design.effect} onChange={(event) => update({ design: { ...draft.design, effect: event.target.value as InvitationEffect } })}>
+                          {INVITATION_EFFECTS.map((value) => <option key={value} value={value}>{effectLabels[value]}</option>)}
+                        </Select>
+                      </Field>
+                    </div>
+                    <p className={`studio-contrast ${contrast >= 4.5 ? "is-good" : "is-low"}`}>
+                      {contrast >= 4.5 ? <Check /> : <CircleAlert />} Contraste {contrast.toFixed(1)}:1 · {contrast >= 4.5 ? "adequado" : "aumente o contraste"}
+                    </p>
+                    <p className="text-xs text-app-ink-muted">Você poderá experimentar o efeito na prévia da última etapa.</p>
+                  </div>
+                )}
+
+                {customizeTab === "content" && (
+                  <div className="studio-tab-panel">
+                    <fieldset className="studio-checks">
+                      <legend>Blocos visíveis</legend>
+                      {([
+                        ["message", "Mensagem"],
+                        ["schedule", "Data e horário"],
+                        ["venue", "Local"],
+                      ] as const).map(([block, label]) => (
+                        <label key={block}>
+                          <input
+                            checked={draft.design.blocks.includes(block)}
+                            disabled={draft.design.blocks.length === 1 && draft.design.blocks.includes(block)}
+                            onChange={(event) => update({
+                              design: {
+                                ...draft.design,
+                                blocks: event.target.checked
+                                  ? [...draft.design.blocks, block]
+                                  : draft.design.blocks.filter((item) => item !== block),
+                              },
+                            })}
+                            type="checkbox"
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </fieldset>
+                  </div>
+                )}
+
               </>
             )}
 
@@ -1234,7 +1232,8 @@ export function InvitationStudio({
                     ["Ocasião", occasion.label, 0],
                     ["Detalhes", `${draft.eventName || "Pendente"} · ${draft.dateOfEvent || "Data pendente"}`, 1],
                     ["Modelo", template.label, 2],
-                    ["Personalização", `${draft.design.giftsEnabled ? "Presentes ativos" : "Sem lista de presentes"} · ${draft.allowCompanions ? "Acompanhantes permitidos" : "Sem acompanhantes"}`, 3],
+                    ["Prazo de confirmação", draft.rsvpDeadline ? `${draft.rsvpDeadline.slice(0, 10).split("-").reverse().join("/")} às ${draft.rsvpDeadline.slice(11, 16)}` : "Sem prazo definido", 1],
+                     ["Participação", `${draft.design.giftsEnabled ? "Presentes ativos" : "Sem lista de presentes"} · ${draft.allowCompanions ? "Acompanhantes permitidos" : "Sem acompanhantes"}`, 1],
                   ] as const).map(([label, value, target]) => (
                     <div key={label}>
                       <span><strong>{label}</strong><small>{value}</small></span>
@@ -1276,7 +1275,7 @@ export function InvitationStudio({
                 <p>Mesmo renderizador da página publicada</p>
                 <h2>Prévia do convidado</h2>
               </div>
-              <div className="studio-tabs studio-tabs--device">
+              <div className="studio-tabs studio-tabs--device studio-desktop-device-switch">
                 <button aria-pressed={previewDevice === "mobile"} className="studio-tab" onClick={() => setPreviewDevice("mobile")} type="button">Celular</button>
                 <button aria-pressed={previewDevice === "desktop"} className="studio-tab" onClick={() => setPreviewDevice("desktop")} type="button">Desktop</button>
               </div>
@@ -1284,7 +1283,9 @@ export function InvitationStudio({
             <div className="studio-preview__frame" data-device={previewDevice}>
               <InvitationView effectRun={effectRun} previewEvent={previewEvent} />
             </div>
+            <Button type="button" variant="outline" onClick={() => setEffectRun((value) => value + 1)}><Sparkles />Experimentar efeito</Button>
             <small>Interações simuladas. Nenhuma autenticação ou RSVP é enviado nesta prévia.</small>
+            <div className="studio-preview-return"><Button type="button" onClick={() => { setPreview(false); window.scrollTo({ top: 0, behavior: "instant" }); }}><Pencil />Voltar à revisão</Button></div>
           </aside>
         )}
       </div>
