@@ -5,6 +5,7 @@ import { withDbTransaction } from "@/lib/db-transaction";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import { PhoneSchema } from "@/lib/phone";
 import UserDB from "@/models/UserDB";
+import OrganizationDB from "@/models/OrganizationDB";
 
 const Profile = z.object({
   name: z.string().trim().min(2).max(100),
@@ -22,6 +23,9 @@ export async function PATCH(request: NextRequest) {
       if (!user) return false;
       const phone = data.data.phone ?? user.phone ?? "";
       if (user.name !== data.data.name || (user.phone ?? "") !== phone) {
+        if ((user.phone ?? "") !== phone) {
+          await OrganizationDB.updateMany({ publicContactUserId: user._id }, { $set: { publicContactUserId: null } }, { session });
+        }
         user.name = data.data.name;
         user.phone = phone || undefined;
         await user.save({ session });
