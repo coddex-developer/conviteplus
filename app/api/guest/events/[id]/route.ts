@@ -46,6 +46,7 @@ export async function GET(
 
     if (confirmationDeadlinePassed(event.rsvpDeadline)) return NextResponse.json({ event: closedInvitationSummary(event), response: null }, { headers: { "Cache-Control": "private, no-store" } });
     const publicContactPhone = await getOrganizerPublicContact(event.organizationId);
+    if (confirmationDeadlinePassed(event.rsvpDeadline)) return NextResponse.json({ event: closedInvitationSummary(event), response: null }, { headers: { "Cache-Control": "private, no-store" } });
     const { invitationPublished, invitationDraft, invitationVersion, ...publicEvent } = event;
     return NextResponse.json({
       event: {
