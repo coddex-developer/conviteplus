@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 
 type Choice = { analytics: boolean; marketing: boolean; version: 2; savedAt: number; providers: string };
-type PublicMarketing = { googleAdsId: string; metaPixelId: string; trackInviteClick: boolean };
+type PublicMarketing = { googleAdsId: string; metaPixelId: string; googleTrackInviteClick: boolean; metaTrackInviteClick: boolean };
 type Pixel = ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue: unknown[]; push?: Pixel; loaded?: boolean; version?: string };
 type TrackingWindow = Window & { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void; fbq?: Pixel; _fbq?: Pixel };
 const key = "conviteplus_cookie_consent_v2";
 const maxAge = 180 * 24 * 60 * 60 * 1000;
-const disabled = { googleAdsId: "", metaPixelId: "", trackInviteClick: false };
+const disabled = { googleAdsId: "", metaPixelId: "", googleTrackInviteClick: false, metaTrackInviteClick: false };
 const consent = (analytics: boolean, marketing: boolean) => ({
   analytics_storage: analytics ? "granted" : "denied",
   ad_storage: marketing ? "granted" : "denied",
@@ -92,7 +92,8 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
       .then(data => { if (!controller.signal.aborted) setConfig({
         googleAdsId: typeof data.googleAdsId === "string" ? data.googleAdsId : "",
         metaPixelId: typeof data.metaPixelId === "string" ? data.metaPixelId : "",
-        trackInviteClick: data.trackInviteClick === true,
+        googleTrackInviteClick: data.googleTrackInviteClick === true,
+        metaTrackInviteClick: data.metaTrackInviteClick === true,
       }); })
       .catch(() => { if (!controller.signal.aborted) setConfig(disabled); });
     return () => controller.abort();
@@ -159,9 +160,9 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
       if (!link) return;
       if (link.hasAttribute("data-home-cta")) {
         if (allowAnalytics) w.gtag?.("event", "home_create_invite_click", { send_to: ga, page_location: page.href, page_referrer: referrer });
-        if (allowMarketing && config.trackInviteClick) {
-          if (aw) w.gtag?.("event", "home_create_invite_click", { send_to: aw, page_location: current.href });
-          if (pixel) w.fbq?.("trackSingleCustom", pixel, "HomeCreateInviteClick");
+        if (allowMarketing) {
+          if (aw && config.googleTrackInviteClick) w.gtag?.("event", "home_create_invite_click", { send_to: aw, page_location: current.href });
+          if (pixel && config.metaTrackInviteClick) w.fbq?.("trackSingleCustom", pixel, "HomeCreateInviteClick");
         }
       }
       // Keep vendor scripts in the public document, not the authenticated SPA.
