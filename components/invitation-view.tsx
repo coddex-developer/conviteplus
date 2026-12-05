@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import {
   Check,
   Clock3,
-  ExternalLink,
   Info,
   ShieldCheck,
   X,
