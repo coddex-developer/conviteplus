@@ -2611,3 +2611,11 @@ body:has(.app-scope) {
   .studio-navigation--visual button { min-width: 0; padding-inline: .25rem; font-size: .8rem; gap: .25rem; }
   .studio-navigation--visual button svg { width: .9rem; flex-shrink: 0; }
 }
+
+/* Finalize remains reachable while reviewing the actual invitation. */
+.studio-preview-return--final { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); gap: .6rem; }
+.studio-preview-return--final button { width: 100%; min-width: 0; white-space: normal; }
+.studio-finalize-dialog { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.studio-finalize-options button { min-height: 4.5rem; transition: border-color .15s, background-color .15s; }
+.studio-finalize-options button:hover:not(:disabled) { border-color: #6947b7; background: #f6f2fc; }
+.studio-finalize-options button:focus-visible { outline: 2px solid #6947b7; outline-offset: 2px; }
