@@ -74,9 +74,10 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
               : "awaiting_payment";
 
     if (order.kind !== "package" || !order.packagePaidBy || order.packagePaidBy === payment.id) {
+      const releaseMonthlySlot = order.kind === "monthly" && ["approved", "rejected", "cancelled", "refunded", "charged_back", "in_mediation"].includes(paymentState);
       await CheckoutOrderDB.updateOne(
         { _id: order._id },
-        { $set: { paymentState } },
+        { $set: { paymentState }, ...(releaseMonthlySlot ? { $unset: { monthlySlot: 1 } } : {}) },
         { session },
       );
     }
