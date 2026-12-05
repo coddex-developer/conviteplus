@@ -29,7 +29,7 @@ type PublicSiteHeaderProps = {
 };
 
 const sectionLinks = [
-  { href: "#models", label: "Modelos" },
+
   { href: "#benefits", label: "Benefícios" },
   { href: "#about", label: "Sobre" },
 ];
