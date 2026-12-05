@@ -75,6 +75,7 @@ export async function GET(request: NextRequest) {
             name: response.name,
             status: response.status,
             companionCount: response.companionCount,
+            childCompanionCount: response.childCompanionCount ?? 0,
             event,
           },
         ];
