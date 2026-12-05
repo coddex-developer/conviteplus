@@ -1,21 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, CalendarDays, LayoutDashboard, LogOut, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 type Role = "guest" | "organizer";
 type Profile = { name: string; email: string | null; googlePicture: string | null };
 const roles = ["guest", "organizer"] as const;
 const destinations = { guest: "/convidado", organizer: "/organizador" };
-const labels = { guest: "Área do convidado", organizer: "Área do organizador" };
 const endpoints = { guest: "/api/guest/auth/session", organizer: "/api/organizador/auth" };
 
 export function PublicAccountAccess({ loginReturnTo, onGuestLogout }: { loginReturnTo?: string; onGuestLogout?: () => void }) {
   const [profiles, setProfiles] = useState<Record<Role, Profile | null>>({ guest: null, organizer: null });
   const [loading, setLoading] = useState(true);
-  const [open, setOpen] = useState<Role | null>(null);
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(event: PointerEvent) { if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setOpen(false); }
+    function escape(event: KeyboardEvent) { if (event.key === "Escape") { setOpen(false); triggerRef.current?.focus(); } }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, [open]);
   const [signingOut, setSigningOut] = useState<Role | null>(null);
 
   useEffect(() => {
@@ -45,7 +54,7 @@ export function PublicAccountAccess({ loginReturnTo, onGuestLogout }: { loginRet
       const response = await fetch(endpoints[role], { method: "DELETE" });
       if (!response.ok) throw new Error("Não foi possível encerrar a sessão.");
       setProfiles(current => ({ ...current, [role]: null }));
-      setOpen(null);
+      setOpen(false);
       if (role === "guest") onGuestLogout?.();
       toast.success("Sessão encerrada");
     } catch { toast.error("Não foi possível sair. Tente novamente."); }
@@ -57,22 +66,26 @@ export function PublicAccountAccess({ loginReturnTo, onGuestLogout }: { loginRet
   const guestLogin = loginReturnTo ? "/convidado/entrar?next=" + encodeURIComponent(loginReturnTo) : "/convidado/entrar";
   if (!active.length) return <div className="flex items-center gap-1 text-xs sm:gap-2 sm:text-sm"><Link className="rounded-full px-2 py-2 font-semibold text-app-brand-ink" href="/entrar">Organizador</Link><Link className="rounded-full border border-app-line px-2 py-2 font-semibold" href={guestLogin}>Convidado</Link></div>;
 
-  return <div className="flex min-w-0 items-center gap-1 sm:gap-2">
-    {active.map(role => {
-      const profile = profiles[role]!;
-      return <div key={role} className="relative flex min-w-0 items-center rounded-full border border-app-line bg-app-surface">
-        <Link href={destinations[role]} aria-label={labels[role]} title={labels[role]} className="flex min-h-10 min-w-0 items-center gap-1 rounded-full px-1.5 sm:gap-2 sm:px-2.5">
-          {profile.googlePicture ? <span role="img" aria-label={"Foto de " + (profile.name || labels[role])} className="size-6 shrink-0 rounded-full bg-cover bg-center" style={{ backgroundImage: "url(" + JSON.stringify(profile.googlePicture) + ")" }} /> : <UserRound aria-hidden="true" className="size-5 shrink-0 text-app-ink-muted" />}
-          <span className="text-[10px] font-semibold leading-tight sm:text-xs"><span className="hidden sm:inline">Área do </span>{role === "guest" ? "Convidado" : "Organizador"}</span>
-        </Link>
-        <button type="button" aria-label={"Opções: " + labels[role]} aria-expanded={open === role} onClick={() => setOpen(value => value === role ? null : role)} className="flex min-h-10 items-center px-1 text-app-ink-muted"><ChevronDown className="size-3.5" /></button>
-        {open === role && <div className="absolute top-full right-0 z-50 mt-2 w-56 rounded-app-xl border border-app-line bg-app-surface p-3 shadow-app-md">
-          <p className="break-words text-sm font-semibold">{profile.name || labels[role]}</p>
-          <p className="break-all text-xs text-app-ink-muted">{profile.email}</p>
-          <Link href={destinations[role]} className="mt-2 block rounded-app-md px-2 py-2 text-sm font-semibold text-app-brand-ink" onClick={() => setOpen(null)}>{labels[role]}</Link>
-          <button type="button" disabled={signingOut !== null} onClick={() => void logout(role)} className="flex min-h-10 w-full items-center gap-2 rounded-app-md px-2 text-sm hover:bg-app-surface-muted"><LogOut className="size-4" />{signingOut === role ? "Saindo..." : "Sair desta conta"}</button>
-        </div>}
-      </div>;
-    })}
+  const available = (["organizer", "guest"] as const).filter(role => profiles[role]);
+  const profile = available.map(role => profiles[role]!).find(item => item.googlePicture) ?? profiles[available[0]]!;
+  return <div ref={menuRef} className="relative shrink-0">
+    <button ref={triggerRef} type="button" aria-label="Opções da conta" aria-expanded={open} aria-controls="public-account-options" onClick={() => setOpen(value => !value)} className="flex min-h-11 items-center gap-2 rounded-full border border-app-line bg-app-surface px-2.5 transition hover:bg-app-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+      {profile.googlePicture ? <span role="img" aria-label={"Foto de " + (profile.name || "perfil")} className="size-8 shrink-0 rounded-full bg-cover bg-center" style={{ backgroundImage: "url(" + JSON.stringify(profile.googlePicture) + ")" }} /> : <span className="grid size-8 place-items-center rounded-full bg-app-surface-muted"><UserRound aria-hidden="true" className="size-5 text-app-ink-muted" /></span>}
+      <ChevronDown aria-hidden="true" className={"size-4 text-app-ink-muted transition-transform " + (open ? "rotate-180" : "")} />
+    </button>
+    {open && <div id="public-account-options" className="absolute top-full right-0 z-50 mt-2 w-[min(17rem,calc(100vw-2rem))] rounded-app-xl border border-app-line bg-app-surface p-2 shadow-app-md">
+      <nav aria-label="Dashboards disponíveis" className="grid gap-1">
+        {available.map(role => {
+          const Icon = role === "organizer" ? LayoutDashboard : CalendarDays;
+          return <Link key={role} href={destinations[role]} onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-app-md px-3 py-2 text-sm font-semibold text-app-ink hover:bg-app-surface-muted">
+            <Icon aria-hidden="true" className="size-5 shrink-0 text-app-brand-ink" />
+            <span className="min-w-0">{available.length === 1 ? "Acessar " : ""}Dashboard {role === "organizer" ? "Organizador" : "Convidado"}{available.length > 1 && profiles.organizer?.email !== profiles.guest?.email && <small className="block break-all font-normal text-app-ink-muted">{profiles[role]?.email}</small>}</span>
+          </Link>;
+        })}
+      </nav>
+      <div className="mt-2 grid gap-1 border-t border-app-line pt-2">
+        {available.map(role => <button key={role} type="button" disabled={signingOut !== null} onClick={() => void logout(role)} className="flex min-h-10 w-full items-center gap-3 rounded-app-md px-3 text-left text-xs text-app-ink-muted hover:bg-app-surface-muted"><LogOut aria-hidden="true" className="size-4 shrink-0" />{signingOut === role ? "Saindo..." : available.length === 1 ? "Sair da conta" : "Sair como " + (role === "organizer" ? "organizador" : "convidado")}</button>)}
+      </div>
+    </div>}
   </div>;
 }
