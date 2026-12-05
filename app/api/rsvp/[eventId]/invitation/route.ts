@@ -27,6 +27,7 @@ export async function GET(
 
     if (confirmationDeadlinePassed(event.rsvpDeadline)) return NextResponse.json(closedInvitationSummary(event), { headers });
     const publicContactPhone = await getOrganizerPublicContact(event.organizationId);
+    if (confirmationDeadlinePassed(event.rsvpDeadline)) return NextResponse.json(closedInvitationSummary(event), { headers });
     const { invitationPublished, invitationDraft, invitationVersion, ...publicEvent } = event;
     return NextResponse.json({
       ...publicEvent,
