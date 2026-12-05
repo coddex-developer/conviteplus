@@ -1,11 +1,13 @@
 import { CalendarDays, Layers3, Package, SlidersHorizontal } from "lucide-react";
 import { redirect } from "next/navigation";
 import { PlanAvailability, PlanEditor } from "@/components/dashboard/billing-forms";
+import { PublicationCreditCostForm } from "@/components/dashboard/publication-credit-cost-form";
 import { BillingNav } from "@/components/dashboard/billing-nav";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasValidAdminSession } from "@/lib/admin-auth";
+import { getPublicationCreditCost } from "@/lib/admin-settings";
 import { formatBrl } from "@/lib/billing-display";
 import PlanDB from "@/models/PlanDB";
 
@@ -26,18 +28,22 @@ function PlanDetail({ label, value }: { label: string; value: string | number })
 
 export default async function Page() {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
-  const plans = await PlanDB.find().sort({ available: -1, _id: -1 }).lean();
+  const [plans, publicationCreditCost] = await Promise.all([
+    PlanDB.find().sort({ available: -1, _id: -1 }).lean(),
+    getPublicationCreditCost(),
+  ]);
   const available = plans.filter((plan) => plan.available).length;
 
   return (
     <section className="premium-page space-y-6 p-4 sm:p-7">
       <PageHeader
         eyebrow="Cobrança"
-        title="Planos"
+        title="Planos e créditos"
         description="Gerencie as assinaturas mensais, os pacotes de publicação e os planos de ativação manual."
         actions={<PlanEditor />}
       />
-      <BillingNav current="Planos" />
+      <BillingNav current="Planos e créditos" />
+      <PublicationCreditCostForm initialCost={publicationCreditCost} />
 
       {plans.length === 0 ? (
         <EmptyState

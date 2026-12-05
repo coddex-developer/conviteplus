@@ -328,23 +328,21 @@ export async function getBillingEntitlements(
         eventId: eventId ? String(eventId) : null,
       };
     }
-    if (credit.available >= publicationCreditCost) {
-      return {
-        code: "PLAN_LIMIT_REACHED",
-        message: "Sua assinatura atingiu o limite mensal. Você pode usar um crédito avulso.",
-        publicationAllowed: false,
-        benefitKind: null,
-        subscriptionStatus,
-        subscription: { planName: subscription?.planName, expiresAt: subscription?.expiresAt, maxActiveEvents: subscription?.maxActiveEvents, peoplePerEvent: subscription?.peoplePerEvent },
-        availableCredits: credit.available,
-        creditOptions: credit.options,
-        monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
-        currentPeopleCapacity: people,
-        requiredPeopleCapacity: people,
-        publicationCreditCost,
-        eventId: eventId ? String(eventId) : null,
-      };
-    }
+    return {
+      code: "PLAN_LIMIT_REACHED",
+      message: "Sua assinatura atingiu o limite de eventos ativos. Seus créditos avulsos foram preservados.",
+      publicationAllowed: false,
+      benefitKind: null,
+      subscriptionStatus,
+      subscription: { planName: subscription?.planName, expiresAt: subscription?.expiresAt, maxActiveEvents: subscription?.maxActiveEvents, peoplePerEvent: subscription?.peoplePerEvent },
+      availableCredits: credit.available,
+      creditOptions: credit.options,
+      monthlyUsage: { used: monthlyUsed, limit: monthlyLimit },
+      currentPeopleCapacity: people,
+      requiredPeopleCapacity: people,
+      publicationCreditCost,
+      eventId: eventId ? String(eventId) : null,
+    };
   }
 
   if (credit.available >= publicationCreditCost) {
@@ -472,10 +470,11 @@ export async function activateEventPublication(
     subscription &&
     !subscription.revokedAt &&
     subscription.expiresAt.getTime() > now.getTime() &&
-    (subscription.status !== "past_due"),
+    subscription.status !== "past_due" &&
+    !subscription.pastDueAt,
   );
 
-  if (preferredKind !== "package" && subscriptionActive && subscription) {
+  if (subscriptionActive && subscription) {
     const peopleCapacity = subscription.peoplePerEvent ?? 100000;
     if (people > peopleCapacity) {
       throw new EventPlanLimitError(
@@ -545,8 +544,8 @@ export async function activateEventPublication(
     }
   }
 
-  if (preferredKind === "package") {
-    const publicationCreditCost = await getPublicationCreditCost();
+  if (preferredKind === "package" && !subscriptionActive) {
+    const publicationCreditCost = await getPublicationCreditCost(session);
     const packs = await CheckoutChargeDB.find({
       organizationId,
       mode,

@@ -335,7 +335,7 @@ export function AdminNotificationBell() {
                       <div className="min-w-0">
                         <Link
                           className="font-semibold hover:text-primary hover:underline"
-                          href={`/admin/notificacoes/request/${notification._id}`}
+                          href={`/admin/notificacoes/historico/request/${notification._id}`}
                           onClick={() => setOpen(false)}
                         >
                           {notification.guestName}
@@ -411,7 +411,7 @@ export function AdminNotificationBell() {
                       <div>
                         <Link
                           className="font-semibold hover:text-primary hover:underline"
-                          href={`/admin/notificacoes/change/${change._id}`}
+                          href={`/admin/notificacoes/historico/change/${change._id}`}
                           onClick={() => setOpen(false)}
                         >
                           {change.guestName}

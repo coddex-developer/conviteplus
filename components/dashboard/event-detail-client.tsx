@@ -474,7 +474,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
       </div>
 
       <Button
-        className="fixed right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 h-14 gap-2 rounded-full px-5 shadow-xl shadow-primary/25 sm:right-8 sm:bottom-8"
+        className="fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 h-14 gap-2 rounded-full px-5 shadow-xl shadow-primary/25 sm:right-8 lg:bottom-8"
         onClick={() => setGuestOpen(true)}
       >
         <UserPlus aria-hidden="true" className="size-5" />

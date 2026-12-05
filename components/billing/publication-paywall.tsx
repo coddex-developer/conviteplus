@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Check, CreditCard, Sparkles, UsersRound } from "lucide-react";
@@ -244,7 +245,15 @@ export function PublicationPaywall({
                 </article>
               )}
 
-              {!entitlements.publicationAllowed && (
+              {!entitlements.publicationAllowed && hasMonthlyCoverage && (
+                <div className="space-y-2 rounded-app-xl border border-app-line bg-app-surface-muted p-4">
+                  <p className="text-sm text-app-ink">{entitlements.message}</p>
+                  <Link className="inline-flex min-h-10 items-center text-sm font-semibold text-app-brand-ink hover:underline"
+                    href="/organizador/assinatura">Gerenciar assinatura</Link>
+                </div>
+              )}
+
+              {!entitlements.publicationAllowed && !hasMonthlyCoverage && (
                 <div className="grid gap-3 md:grid-cols-2">
                   {data.offers.length === 0 && <p className="col-span-full text-sm text-app-ink-muted">Ainda não há ofertas de publicação disponíveis.</p>}
                   {data.offers.map((offer) => {
@@ -280,7 +289,7 @@ export function PublicationPaywall({
                 </div>
               )}
 
-              {!entitlements.publicationAllowed && selected && data.checkoutAvailability[selected.purchaseKind] && (
+              {!entitlements.publicationAllowed && !hasMonthlyCoverage && selected && data.checkoutAvailability[selected.purchaseKind] && (
                 <div className="space-y-4 rounded-[1.25rem] border border-app-line bg-app-surface-muted/50 p-4">
                   <label className="flex min-h-11 items-center gap-3 text-sm">
                     <input type="checkbox" checked={autoPublish} onChange={(event) => setAutoPublish(event.target.checked)} />

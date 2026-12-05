@@ -91,7 +91,7 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
     const publicationPeriodDays = order.publicationPeriodDays ?? 30;
     await CheckoutChargeDB.findOneAndUpdate(filter, { $set: {
       checkoutId: order._id, organizationId: order.organizationId, status: revoked && payment.status === "approved" ? "refunded" : payment.status,
-      providerUpdatedAt: payment.date_last_updated, paidAt: payment.date_approved ?? null,
+      providerUpdatedAt: payment.date_last_updated, paidAt: payment.date_approved ?? existing?.paidAt ?? null,
       paymentState,
       refundedAmountCents: refundedAmount,
       paymentMethod: payment.payment_method_id ?? null,

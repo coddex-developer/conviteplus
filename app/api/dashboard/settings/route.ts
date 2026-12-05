@@ -1,10 +1,13 @@
-import { adminAuthorizationError } from "@/lib/admin-auth";
+import { adminAuthorizationError, getAdminSession } from "@/lib/admin-auth";
 import {
   encryptAdminSecret,
   getCloudinaryCredentials,
   getAdminSettingsForClient,
   getAdminSettingsRecord,
+  normalizePublicationCreditCost,
 } from "@/lib/admin-settings";
+import { recordAudit } from "@/lib/audit";
+import { withDbTransaction } from "@/lib/db-transaction";
 import AdminSettingsDB from "@/models/AdminSettingsDB";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
@@ -75,8 +78,11 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const authorizationError = await adminAuthorizationError(request);
-  if (authorizationError) return authorizationError;
+  const actor = await getAdminSession(request).catch(() => undefined);
+  if (actor === undefined) {
+    return NextResponse.json({ message: "Autenticação indisponível" }, { status: 503 });
+  }
+  if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
 
   let body: unknown;
   try {
@@ -226,9 +232,28 @@ export async function PATCH(request: NextRequest) {
       $setOnInsert: { key: "primary" },
       ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}),
     };
-    await (settings
-      ? settings.updateOne(update)
-      : AdminSettingsDB.updateOne({ key: "primary" }, update, { upsert: true }));
+    const cost = data.publicationCreditCost;
+    if (cost === undefined) {
+      await AdminSettingsDB.updateOne({ key: "primary" }, update, { upsert: true, runValidators: true });
+    } else {
+      await withDbTransaction(async (session) => {
+        const current = await AdminSettingsDB.findOne({ key: "primary" })
+          .select("publicationCreditCost").session(session).lean();
+        const saved = await AdminSettingsDB.findOneAndUpdate({ key: "primary" }, update, {
+          upsert: true, returnDocument: "after", runValidators: true, session,
+        });
+        const previous = normalizePublicationCreditCost(current?.publicationCreditCost);
+        if (previous !== cost) {
+          await recordAudit({
+            role: "admin",
+            actorId: actor.id,
+            resourceId: saved._id,
+            action: "billing.publication_credit_cost.update",
+            reason: `${previous} → ${cost} crédito(s) por publicação`,
+          }, session);
+        }
+      });
+    }
 
     return NextResponse.json({
       message: "Configurações salvas",
@@ -237,12 +262,7 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     console.error("Erro ao salvar configurações administrativas:", error);
     return NextResponse.json(
-      {
-        message:
-          error instanceof Error
-            ? error.message
-            : "Não foi possível salvar as configurações",
-      },
+      { message: "Não foi possível salvar as configurações" },
       { status: 500 },
     );
   }

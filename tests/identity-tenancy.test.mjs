@@ -1044,10 +1044,11 @@ test("Mercado Pago rejects altered signatures and duplicate package approvals ne
   await reconcileCheckoutPayment(ownEventId, { ...approved, id: "444" });
   assert.equal(charges.size, 2);
   assert.equal([...charges.values()].reduce((total, charge) => total + charge.packageCreditGrant, 0), 3);
-  await reconcileCheckoutPayment(ownEventId, { ...approved, status: "refunded", date_last_updated: new Date("2027-01-31T10:03:00Z") });
+  await reconcileCheckoutPayment(ownEventId, { ...approved, status: "refunded", date_approved: null, date_last_updated: new Date("2027-01-31T10:03:00Z") });
   await reconcileCheckoutPayment(ownEventId, approved);
   assert.equal(charges.get("333").packageCreditGrant, 0);
   assert.equal(charges.get("333").status, "refunded");
+  assert.equal(charges.get("333").paidAt, approved.date_approved);
   assert.equal(paidInterval(approved.date_approved, "monthly", 30).toISOString(), "2027-02-28T10:00:00.000Z");
 });
 
@@ -1706,6 +1707,7 @@ test("billing entitlements prioritize monthly capacity and expose package credit
     validUntil: new Date(Date.now() + 30 * 86400000),
   }];
   let publicationCreditCost = 1;
+  let activeMonthlyEvents = 1;
   const billing = loadSource("lib/billing.ts", {
     "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
     "@/lib/admin-settings": { getPublicationCreditCost: async () => publicationCreditCost },
@@ -1730,7 +1732,7 @@ test("billing entitlements prioritize monthly capacity and expose package credit
     },
     "@/models/EventDB": {
       findById: () => ({ select: () => ({ lean: async () => null }) }),
-      countDocuments: async () => 1,
+      countDocuments: async () => activeMonthlyEvents,
     },
     "@/models/OrganizationDB": {},
     "@/models/RSVPDB": {},
@@ -1742,8 +1744,15 @@ test("billing entitlements prioritize monthly capacity and expose package credit
   assert.equal(monthly.monthlyUsage.limit, 3);
   assert.equal(monthly.availableCredits, 2);
 
-  subscription = null;
+  activeMonthlyEvents = 3;
+  const atLimit = await billing.getBillingEntitlements(orgId);
+  assert.equal(atLimit.code, "PLAN_LIMIT_REACHED");
+  assert.equal(atLimit.publicationAllowed, false);
+  assert.equal(atLimit.availableCredits, 2);
   charges = [];
+  assert.equal((await billing.getBillingEntitlements(orgId)).code, "PLAN_LIMIT_REACHED");
+
+  subscription = null;
   const packageOnly = await billing.getBillingEntitlements(orgId);
   assert.equal(packageOnly.publicationAllowed, false);
   assert.equal(packageOnly.code, "PLAN_REQUIRED");
@@ -1797,6 +1806,8 @@ test("package publication debits the configured credit cost across compatible ba
     publicationPeriodDays: 30,
     validUntil: new Date(Date.now() + 30 * 86400000),
   }));
+  let subscription = null;
+  let activeMonthlyEvents = 0;
   const consumed = new Map();
   const savedPublications = [];
   const ledgers = [];
@@ -1838,10 +1849,11 @@ test("package publication debits the configured credit cost across compatible ba
         }),
       }),
       updateOne: async () => ({ matchedCount: 1 }),
+      countDocuments: () => ({ session: async () => activeMonthlyEvents }),
     },
     "@/models/RSVPDB": { aggregate: () => ({ session: async () => [] }) },
     "@/models/SubscriptionDB": {
-      findOne: () => ({ session: () => ({ lean: async () => null }) }),
+      findOne: () => ({ session: () => ({ lean: async () => subscription }) }),
     },
     "@/models/CheckoutChargeDB": {
       find: () => ({
@@ -1859,6 +1871,26 @@ test("package publication debits the configured credit cost across compatible ba
     },
   });
 
+  subscription = {
+    _id: new ObjectId(),
+    status: "active",
+    expiresAt: new Date(Date.now() + 30 * 86400000),
+    peoplePerEvent: 100,
+    maxActiveEvents: 1,
+  };
+  const priorityGrant = await billing.activateEventPublication(orgId, eventId, session, "package");
+  assert.equal(priorityGrant.kind, "monthly");
+  assert.equal(consumed.size, 0);
+  assert.ok(ledgers.every((entry) => entry.kind !== "credit_consumed"));
+  activeMonthlyEvents = 1;
+  await assert.rejects(
+    billing.activateEventPublication(orgId, eventId, session, "package"),
+    (error) => error.code === "PLAN_LIMIT_REACHED",
+  );
+  assert.equal(consumed.size, 0);
+
+  subscription = null;
+  savedPublications.length = 0;
   const grant = await billing.activateEventPublication(orgId, eventId, session, "package");
   assert.equal(grant.kind, "package");
   assert.equal(grant.chargeId, charges[0]._id);
@@ -2133,4 +2165,24 @@ test("invitation versions are only readable by the owning organization", async (
   assert.equal((await get("?numero=abc")).status, 400);
   ownerOrg = otherOrganization;
   assert.equal((await get()).status, 404);
+});
+
+test("executive dashboard windows use equivalent completed calendar days in São Paulo", () => {
+  const { dashboardDateRanges } = loadSource("lib/admin-dashboard-metrics.ts", {
+    "@/lib/mongodb": {},
+    "@/lib/timezone": loadSource("lib/timezone.ts", {}),
+    ...Object.fromEntries([
+      "BillingLedgerDB", "CheckoutChargeDB", "CheckoutOrderDB", "EventDB",
+      "OrganizationDB", "PaymentDB", "SubscriptionDB",
+    ].map((model) => [`@/models/${model}`, {}])),
+  });
+  const now = new Date("2026-12-05T02:59:59Z");
+  const range = dashboardDateRanges(7, now);
+  assert.equal(range.start.toISOString(), "2026-11-27T03:00:00.000Z");
+  assert.equal(range.previousStart.toISOString(), "2026-11-20T03:00:00.000Z");
+  assert.equal(range.end.toISOString(), "2026-12-04T03:00:00.000Z");
+  assert.deepEqual(range.months.map(({ key }) => key), [
+    "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12",
+  ]);
+  assert.equal(dashboardDateRanges(90, now).queryStart.toISOString(), "2026-06-07T03:00:00.000Z");
 });

@@ -1,7 +1,7 @@
 
 import Link from "next/link";
 
-const sections = [["Planos", "/admin/planos"], ["Assinaturas", "/admin/assinaturas"], ["Pagamentos", "/admin/pagamentos"], ["Webhooks", "/admin/webhooks"]] as const;
+const sections = [["Planos e créditos", "/admin/planos"], ["Assinaturas", "/admin/assinaturas"], ["Pagamentos", "/admin/pagamentos"]] as const;
 
 export function BillingNav({ current }: { current: (typeof sections)[number][0] }) {
   return <nav aria-label="Cobrança e assinaturas" className="flex w-fit flex-wrap rounded-full border border-app-line bg-app-surface p-1">

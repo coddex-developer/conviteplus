@@ -36,6 +36,7 @@ const schema = new mongoose.Schema({
 
 schema.index({ organizationId: 1, createdAt: -1 });
 schema.index({ providerPaymentId: 1, kind: 1 });
+schema.index({ mode: 1, kind: 1, createdAt: 1, _id: 1 });
 
 type BillingLedger = InferSchemaType<typeof schema>;
 const BillingLedgerDB = (mongoose.models.BillingLedgerDB as Model<BillingLedger> | undefined)
