@@ -101,7 +101,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
     await dbConnect();
     const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true })
-      .select("organizationId billingGrant published rsvpDeadline archivedAt allowCompanions maxCompanionsPerGuest allowRsvpChanges");
+      .select("organizationId billingGrant published rsvpDeadline archivedAt allowCompanions maxCompanionsPerGuest allowRsvpChanges invitationPublished invitationDraft");
     if (!event || !(await isEventPublicationActive(event))) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
@@ -255,7 +255,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       await sendGuestWelcomeEmail({ email: account.email, name });
     }
 
-    const changed = !existing || existing.status !== response.status || existing.companionCount !== companionCount || (existing.childCompanionCount ?? 0) !== childCompanionCount || existing.name !== name || JSON.stringify(Object.fromEntries(existing.answers ?? new Map())) !== JSON.stringify(answers);
+    const changed = !existing || existing.status !== response.status || existing.companionCount !== companionCount || (existing.childCompanionCount ?? 0) !== childCompanionCount || existing.name !== name || JSON.stringify(Object.entries(existing.answers instanceof Map ? Object.fromEntries(existing.answers) : existing.answers ?? {}).sort()) !== JSON.stringify(Object.entries(answers).sort());
     if (changed) {
       try {
         await recordRSVPChanges({
