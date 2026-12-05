@@ -3,13 +3,13 @@ import { z } from "zod";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
-import { PhoneSchema } from "@/lib/phone";
+import { OrganizerMobileSchema } from "@/lib/phone";
 import UserDB from "@/models/UserDB";
 import OrganizationDB from "@/models/OrganizationDB";
 
 const Profile = z.object({
   name: z.string().trim().min(2).max(100),
-  phone: z.union([z.literal(""), PhoneSchema]).optional(),
+  phone: z.union([z.literal(""), OrganizerMobileSchema]).optional(),
 }).strict();
 
 export async function PATCH(request: NextRequest) {
@@ -17,7 +17,7 @@ export async function PATCH(request: NextRequest) {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
     const data = Profile.safeParse(await request.json().catch(() => null));
-    if (!data.success) return NextResponse.json({ message: "Confira o nome e o telefone com DDD." }, { status: 400 });
+    if (!data.success) return NextResponse.json({ message: "Confira o nome e informe um celular válido com DDD: (99) 9 9999-9999." }, { status: 400 });
     const modified = await withDbTransaction(async (session) => {
       const user = await UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name phone").session(session);
       if (!user) return false;
