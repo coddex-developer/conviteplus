@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { dateStringInTimeZone } from "@/lib/timezone";
+import { ClosedInvitation } from "@/components/closed-invitation";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { getGoogleMapsEmbedUrl } from "@/lib/google-maps";
 import { getCompanionNotice } from "@/lib/companion-policy";
@@ -107,6 +108,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
     }
     if (requestId !== detailsRequestId.current) return;
     setDetails(result);
+    if (!result.response || (result.event as EventCore & { deadlinePassed?: boolean }).deadlinePassed) return;
     const companionLimit = result.event.maxCompanionsPerGuest;
     const savedCompanionCount =
       !result.event.allowCompanions || companionLimit === 0
@@ -238,6 +240,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
   }
 
   const { event, response } = details;
+  if (!response || (event as EventCore & { deadlinePassed?: boolean }).deadlinePassed || isResponseClosed(event)) return <main className="mx-auto max-w-xl px-4 py-10"><ClosedInvitation eventName={event.eventName} /></main>;
   const responseStyle = responseStyles[response.status];
   const ResponseIcon = responseStyle.icon;
   const responseClosed = isResponseClosed(event);
