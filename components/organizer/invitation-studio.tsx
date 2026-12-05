@@ -550,7 +550,7 @@ export function InvitationStudio({
     const list = stepperRef.current;
     const current = list?.querySelector<HTMLElement>('[aria-current="step"]');
     if (list && current && list.scrollWidth > list.clientWidth) {
-      const left = current.offsetLeft - list.offsetLeft - (list.clientWidth - current.clientWidth) / 2;
+      const left = current.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft - (list.clientWidth - current.clientWidth) / 2;
       list.scrollTo({ left: Math.max(0, left), behavior: "auto" });
     }
   }, [step]);
@@ -673,7 +673,15 @@ export function InvitationStudio({
       if (draft.localCoverPending && !publishExistingDesign) {
         const cover = await readLocalCover(imageStorageKey);
         if (!cover) throw new Error("A foto local não está disponível. Abra o estúdio novamente para concluir.");
-        if (imageStorageKey !== pendingCoverKey(result.event._id)) await saveLocalCover(pendingCoverKey(result.event._id), cover);
+        if (imageStorageKey !== pendingCoverKey(result.event._id)) {
+          try { await saveLocalCover(pendingCoverKey(result.event._id), cover); }
+          catch {
+            setFinalizeOpen(false);
+            toast.error("Evento salvo, mas não foi possível transferir a foto local. Abra a edição e selecione novamente a imagem.");
+            router.replace(`/organizador/eventos/${result.event._id}/editar`);
+            return;
+          }
+        }
       }
       if (!draft.localCoverPending || publishExistingDesign || imageStorageKey !== pendingCoverKey(result.event._id)) {
         await removeLocalCover(imageStorageKey).catch(() => {});
