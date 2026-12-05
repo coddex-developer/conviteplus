@@ -79,6 +79,7 @@ export function PublicationPaywall({
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [autoPublish, setAutoPublish] = useState(true);
   const [error, setError] = useState("");
+  const [imageProgress, setImageProgress] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -89,6 +90,7 @@ export function PublicationPaywall({
         if (!response.ok) throw new Error(result.message ?? "Não foi possível consultar as ofertas.");
         if (!active) return;
         setData(result);
+        setError("");
         const recommended = result.offers.find((offer) =>
           result.checkoutAvailability[offer.purchaseKind] &&
           result.entitlements.requiredPeopleCapacity <= offer.peoplePerEvent,
@@ -109,7 +111,7 @@ export function PublicationPaywall({
     setPending(true);
     setError("");
     try {
-      const image = data?.event?.localCoverPending ? await uploadStoredCover(pendingCoverKey(eventId)) : undefined;
+      const image = data?.event?.localCoverPending ? await uploadStoredCover(pendingCoverKey(eventId), setImageProgress) : undefined;
       const response = await fetch(`/api/organizador/eventos/${eventId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -125,6 +127,7 @@ export function PublicationPaywall({
       setError(cause instanceof Error ? cause.message : "Não foi possível publicar o convite.");
     } finally {
       setPending(false);
+      setImageProgress(null);
     }
   }
 
@@ -169,7 +172,7 @@ export function PublicationPaywall({
   );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => { if (!pending) onOpenChange(next); }}>
       <DialogContent
         showCloseButton
         className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-4xl gap-0 overflow-hidden rounded-[1.75rem] p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:h-[92dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none"
@@ -216,6 +219,7 @@ export function PublicationPaywall({
 
               {event?.localCoverPending && <div className="rounded-app-xl border border-app-line bg-app-surface-muted p-3 text-sm">A foto do convite está salva neste navegador. Ela será enviada ao publicar. Se você precisar contratar um plano, volte a este evento após o pagamento para finalizar a publicação. <Link className="font-semibold underline" href={`/organizador/eventos/${eventId}/editar`}>Abrir estúdio</Link></div>}
 
+              {imageProgress !== null && <p role="status" className="text-sm text-app-ink-muted">Enviando foto · {imageProgress}%</p>}
               {canUseMonthly && (
                 <article className="rounded-[1.25rem] border border-app-success/30 bg-app-success-soft p-5">
                   <div className="flex items-start justify-between gap-4">
