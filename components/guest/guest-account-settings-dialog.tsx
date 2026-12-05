@@ -2,28 +2,15 @@
 
 import { FormEvent, useState } from "react";
 import {
-  AlertTriangle,
   BadgeCheck,
   Mail,
   Phone,
   Save,
-  Trash2,
   UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import {
   Dialog,
   DialogContent,
@@ -48,7 +35,6 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (account: GuestAccount) => void;
-  onDeleted: () => void;
 };
 
 const inputClass =
@@ -59,7 +45,6 @@ export function GuestAccountSettingsDialog({
   open,
   onOpenChange,
   onSaved,
-  onDeleted,
 }: Props) {
   const [name, setName] = useState(account.name);
   const [phone, setPhone] = useState(account.phone ?? "");
@@ -72,8 +57,6 @@ export function GuestAccountSettingsDialog({
   const [verifyingCode, setVerifyingCode] = useState(false);
   const [resending, setResending] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -189,32 +172,11 @@ export function GuestAccountSettingsDialog({
     }
   }
 
-  async function deleteAccount() {
-    setDeleting(true);
-    try {
-      const response = await fetch("/api/guest/account", { method: "DELETE" });
-      const result = (await response.json()) as { message?: string };
-      if (!response.ok) {
-        throw new Error(result.message ?? "Não foi possível excluir sua conta.");
-      }
-
-      toast.success("Conta excluída");
-      onDeleted();
-    } catch (error) {
-      toast.error("Não foi possível excluir sua conta", {
-        description:
-          error instanceof Error ? error.message : "Tente novamente.",
-      });
-      setDeleting(false);
-      setDeleteOpen(false);
-    }
-  }
-
   return (
     <>
       <Dialog
         onOpenChange={(nextOpen) => {
-          if (!saving && !deleting) onOpenChange(nextOpen);
+          if (!saving) onOpenChange(nextOpen);
         }}
         open={open}
       >
@@ -366,27 +328,17 @@ export function GuestAccountSettingsDialog({
               </div>
             )}
 
-            <div className="flex flex-col-reverse gap-2 border-t border-border/70 pt-5 sm:flex-row sm:justify-between">
-              <Button
-                className="sm:mr-auto"
-                disabled={saving || deleting}
-                onClick={() => setDeleteOpen(true)}
-                type="button"
-                variant="destructive"
-              >
-                <Trash2 />
-                Excluir minha conta
-              </Button>
+            <div className="flex flex-col-reverse gap-2 border-t border-border/70 pt-5 sm:flex-row sm:justify-end">
               <div className="flex flex-col-reverse gap-2 sm:flex-row">
                 <Button
-                  disabled={saving || deleting}
+                  disabled={saving}
                   onClick={() => onOpenChange(false)}
                   type="button"
                   variant="outline"
                 >
                   Cancelar
                 </Button>
-                <Button disabled={saving || deleting} type="submit">
+                <Button disabled={saving} type="submit">
                   <Save />
                   {saving ? "Salvando..." : "Salvar alterações"}
                 </Button>
@@ -396,37 +348,6 @@ export function GuestAccountSettingsDialog({
         </DialogContent>
       </Dialog>
 
-      <AlertDialog
-        onOpenChange={(nextOpen) => {
-          if (!deleting) setDeleteOpen(nextOpen);
-        }}
-        open={deleteOpen}
-      >
-        <AlertDialogContent className="sm:max-w-md">
-          <AlertDialogHeader>
-            <AlertDialogMedia className="bg-destructive/10 text-destructive">
-              <AlertTriangle />
-            </AlertDialogMedia>
-            <AlertDialogTitle>Excluir sua conta?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta ação é permanente. Sua conta, respostas aos eventos e
-              pedidos de participação serão excluídos.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>
-              Manter minha conta
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={deleting}
-              onClick={() => void deleteAccount()}
-              variant="destructive"
-            >
-              {deleting ? "Excluindo..." : "Excluir conta"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
