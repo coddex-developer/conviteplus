@@ -65,7 +65,7 @@ const effectLabels: Record<InvitationEffect, string> = {
   reveal: "Suspense de chá revelação",
 };
 const ornamentLabels = { none: "Nenhum", leaves: "Folhas", flowers: "Flores" } as const;
-const occasionIcons: Record<InvitationOccasion, string> = {
+const occasionIcons: Partial<Record<InvitationOccasion, string>> = {
   casamento: "💍",
   aniversario: "🎂",
   "festa-infantil": "🎈",
@@ -811,7 +811,7 @@ export function InvitationStudio({
                       onClick={() => selectOccasion(id)}
                       type="button"
                     >
-                      <span aria-hidden="true" className="studio-occasion-card__icon">{occasionIcons[id]}</span>
+                      <span aria-hidden="true" className="studio-occasion-card__icon">{occasionIcons[id] ?? "🎉"}</span>
                       <strong>{label}</strong>
                     </button>
                   ))}
