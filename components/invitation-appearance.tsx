@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { CalendarPlus, Gift, MapPin } from "lucide-react";
 import { formatEventDate } from "@/lib/date-format";
 import {
@@ -106,6 +109,16 @@ export function InvitationAppearance({
   const template = getInvitationTemplate(design.template);
   const family = familyForLayout(template.layout);
   const image = event.image || template.photo;
+  const [dimensions, setDimensions] = useState<{ source: string; ratio: number } | null>(null);
+  useEffect(() => {
+    let active = true;
+    const picture = new window.Image();
+    picture.onload = () => { if (active && picture.naturalHeight) setDimensions({ source: image, ratio: picture.naturalWidth / picture.naturalHeight }); };
+    picture.src = image;
+    return () => { active = false; picture.onload = null; };
+  }, [image]);
+  const ratio = dimensions?.source === image ? dimensions.ratio : null;
+  const orientation = ratio == null ? "unknown" : ratio < 0.92 ? "vertical" : ratio > 1.08 ? "horizontal" : "square";
   const date = eventDateParts(event.dateOfEvent);
   const calendar = calendarHref(event);
   const ornament = design.ornament === "flowers"
@@ -116,6 +129,7 @@ export function InvitationAppearance({
 
   return (
     <article
+      data-photo-orientation={orientation}
       data-invitation-family={family}
       data-invitation-layout={template.layout}
       className={`invitation-appearance ${compact ? "invitation-appearance--compact" : ""}`}
