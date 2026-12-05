@@ -2298,6 +2298,7 @@ test("remarketing admin API rejects unauthenticated settings changes", async () 
     "@/lib/db-transaction": {},
     "@/lib/audit": {},
     "@/models/MarketingSettingsDB": {},
+    "@/lib/mongodb": async () => {},
   });
   const response = await PATCH(new NextRequest(origin + "/api/admin/marketing", {
     method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ googleEnabled: true }),
