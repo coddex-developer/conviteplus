@@ -55,10 +55,10 @@ const responseOptions: {
 ];
 
 type Props =
-  | { id: string; invitationToken: string; loginReturnTo: string; previewEvent?: never; effectRun?: never }
-  | { previewEvent: InvitationViewEvent; id?: never; invitationToken?: never; loginReturnTo?: never; effectRun?: number };
+  | { id: string; invitationToken: string; loginReturnTo: string; dashboardMode?: boolean; previewEvent?: never; effectRun?: never }
+  | { previewEvent: InvitationViewEvent; id?: never; invitationToken?: never; loginReturnTo?: never; dashboardMode?: never; effectRun?: number };
 
-export function InvitationView({ id: routeId, invitationToken = "", loginReturnTo = "/", previewEvent, effectRun = 0 }: Props) {
+export function InvitationView({ id: routeId, invitationToken = "", loginReturnTo = "/", previewEvent, effectRun = 0, dashboardMode = false }: Props) {
   const previewMode = Boolean(previewEvent);
   const id = routeId ?? previewEvent?._id ?? "";
   const [loadedInvite, setLoadedInvite] = useState<{ event: InvitationViewEvent; token: string } | null>(null);
@@ -66,8 +66,8 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     ? loadedInvite.event
     : null);
   const [loading, setLoading] = useState(true);
-  const [checkingGuestSession, setCheckingGuestSession] = useState(!previewMode);
-  const [loggedIn, setLoggedIn] = useState(false);
+  const [checkingGuestSession, setCheckingGuestSession] = useState(!previewMode && !dashboardMode);
+  const [loggedIn, setLoggedIn] = useState(dashboardMode);
   const [now, setNow] = useState(0);
   const [name, setName] = useState("");
   const [status, setStatus] = useState<RSVPStatus | null>(null);
@@ -83,7 +83,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const [googleClientId, setGoogleClientId] = useState("");
 
   useEffect(() => {
-    if (previewMode) return;
+    if (previewMode || dashboardMode) return;
     let active = true;
     async function loadGuestSession() {
       try {
@@ -120,15 +120,15 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     return () => {
       active = false;
     };
-  }, [previewMode]);
+  }, [previewMode, dashboardMode]);
 
   useEffect(() => {
     if (previewMode) return;
     let active = true;
     async function loadEvent() {
       try {
-        if (!invitationToken) return;
-        const response = await fetch(`/api/rsvp/${id}/invitation`, {
+        if (!invitationToken && !dashboardMode) return;
+        const response = await fetch(dashboardMode ? `/api/guest/events/${id}` : `/api/rsvp/${id}/invitation`, {
           cache: "no-store",
           headers: { "X-Invitation-Token": invitationToken },
         });
@@ -148,7 +148,18 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           );
         }
         setNotFound(false);
-        setLoadedInvite({ event: data as InvitationViewEvent, token: invitationToken });
+        if (dashboardMode) {
+          const details = data as unknown as { event: InvitationViewEvent; response: { name: string; status: RSVPStatus | "pending"; companionCount: number; childCompanionCount?: number; answers?: Record<string, string> } };
+          setLoadedInvite({ event: details.event, token: invitationToken });
+          setName(details.response.name || "Convidado");
+          setStatus(details.response.status === "pending" ? null : details.response.status);
+          const count = details.event.allowCompanions && details.response.status === "confirmed" ? Math.min(details.response.companionCount ?? 0, details.event.maxCompanionsPerGuest ?? Number.MAX_SAFE_INTEGER) : 0;
+          setCompanionCount(count);
+          setChildCompanionCount(Math.min(details.response.childCompanionCount ?? 0, count));
+          setWillBringCompanion(count > 0);
+          setAnswers(details.response.answers ?? {});
+          setSuccess(details.response.status !== "pending");
+        } else setLoadedInvite({ event: data as InvitationViewEvent, token: invitationToken });
         setNow(Date.now());
       } catch (loadError) {
         if (!active) return;
@@ -164,10 +175,10 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     return () => {
       active = false;
     };
-  }, [id, invitationToken, previewMode]);
+  }, [id, invitationToken, previewMode, dashboardMode]);
 
   useEffect(() => {
-    if (previewMode) return;
+    if (previewMode || dashboardMode) return;
     let active = true;
     async function loadGoogleOptions() {
       try {
@@ -188,7 +199,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     return () => {
       active = false;
     };
-  }, [previewMode]);
+  }, [previewMode, dashboardMode]);
 
   useEffect(() => {
     if (previewMode || checkingGuestSession || loggedIn || !event || !googleOAuthEnabled || !googleClientId) return;
@@ -268,7 +279,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
 
   // Restaura o rascunho (nome, e-mail e resposta) ao voltar da tela de código.
   useEffect(() => {
-    if (previewMode) return;
+    if (previewMode || dashboardMode) return;
     const timer = window.setTimeout(() => {
       const draft = readRsvpDraft(id);
       if (!draft) return;
@@ -278,7 +289,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       setAnswers(draft.answers ?? {});
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [id, previewMode]);
+  }, [id, previewMode, dashboardMode]);
 
   const closed =
     now > 0 &&
@@ -329,6 +340,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         );
       }
       setSuccess(true);
+      window.dispatchEvent(new Event("guest-notifications-changed"));
       clearRsvpDraft(event._id);
       toast.success("Resposta registrada", {
         description: status === "confirmed"
@@ -387,7 +399,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         if (click.target instanceof Element && click.target.closest("a")) click.preventDefault();
       } : undefined}
     >
-      {!previewMode && (
+      {!previewMode && !dashboardMode && (
         <PublicNavbar
           className="invitation-public-navbar"
           loginReturnTo={loginReturnTo}
@@ -405,6 +417,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         />
       )}
 
+      {dashboardMode && <div className="mx-auto max-w-7xl px-4 pt-4"><Link className="text-sm font-semibold text-app-brand-ink" href="/convidado/convites">Voltar aos meus convites</Link></div>}
       <div className="invitation-page @container">
         <div className="invitation-page__grid">
           <div className="invitation-page__editorial">
@@ -438,11 +451,10 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                     ? `Sua participação foi registrada${companionCount > 0 ? ` para ${companionCount + 1} pessoas, incluindo você.` : " para você."}`
                     : "Sua resposta ficou salva na sua conta."}
                 </p>
-                <Link className="invitation-rsvp-panel__primary" href="/convidado">
-                  Ir para minha área
-                </Link>
+                {dashboardMode ? (!closed && event.allowRsvpChanges && <button className="invitation-rsvp-panel__primary" type="button" onClick={() => setSuccess(false)}>Alterar minha resposta</button>) : <Link className="invitation-rsvp-panel__primary" href="/convidado">Ir para minha área</Link>}
+                {dashboardMode && (closed || !event.allowRsvpChanges) && <p>As alterações de resposta estão encerradas para este evento.</p>}
               </div>
-            ) : !invitationToken && !previewMode ? (
+            ) : !invitationToken && !previewMode && !dashboardMode ? (
               <div className="invitation-rsvp-panel__state">
                 <Info aria-hidden="true" />
                 <h2 id="invitation-rsvp-title">Este link não está completo</h2>
@@ -466,8 +478,8 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                     Ver localização <ExternalLink aria-hidden="true" className="size-4" />
                   </a>
                 )}
-                <Link className="invitation-rsvp-panel__primary" href="/convidado/entrar">
-                  Acessar minha área
+                <Link className="invitation-rsvp-panel__primary" href={dashboardMode ? "/convidado/convites" : "/convidado/entrar"}>
+                  {dashboardMode ? "Meus convites" : "Acessar minha área"}
                 </Link>
               </div>
             ) : (
@@ -684,11 +696,11 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           <section className="invitation-gifts" id="invitation-gifts">
             {previewMode
               ? <PreviewGiftList items={event.previewGifts ?? []} />
-              : invitationToken && <GuestGiftList eventId={event._id} token={invitationToken} responded={success} />}
+              : (invitationToken || dashboardMode) && <GuestGiftList eventId={event._id} token={invitationToken} responded={success} />}
           </section>
         )}
 
-        {!previewMode && (
+        {!previewMode && !dashboardMode && (
           <footer className="invitation-page__footer">
             Momentos especiais merecem convites especiais.
             <strong>ConvitePlus</strong>

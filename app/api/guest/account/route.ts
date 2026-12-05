@@ -6,6 +6,7 @@ import { clearSessionCookie, revokeSubjectSessions } from "@/lib/session";
 import { normalizePhone, PhoneSchema } from "@/lib/phone";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
+import GiftItemDB from "@/models/GiftItemDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -292,6 +293,8 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return guestAuthorizationError();
+  const confirmation = z.object({ confirmation: z.literal("EXCLUIR") }).strict().safeParse(await request.json().catch(() => null));
+  if (!confirmation.success) return NextResponse.json({ message: "Confirme a exclusão definitiva da conta." }, { status: 400 });
 
   try {
     await dbConnect();
@@ -309,6 +312,7 @@ export async function DELETE(request: NextRequest) {
         deletedEmail =
           account.email && account.emailVerified === true ? account.email : null;
 
+        await GiftItemDB.updateMany({ "reservations.accountId": account._id }, { $pull: { reservations: { accountId: account._id } } }, { session });
         await RSVPDB.deleteMany({ accountId: account._id }, { session });
         await ParticipationRequestDB.deleteMany({ accountId: account._id }, { session });
         await revokeSubjectSessions("guest", account._id, session);
@@ -321,10 +325,8 @@ export async function DELETE(request: NextRequest) {
     // O e-mail só é enviado após a exclusão ser confirmada. Usamos o endereço
     // verificado capturado antes da remoção do documento.
     if (deletedEmail) {
-      await sendGuestAccountDeletedEmail({
-        email: deletedEmail,
-        name: deletedName,
-      });
+      try { await sendGuestAccountDeletedEmail({ email: deletedEmail, name: deletedName }); }
+      catch (error) { console.error("Falha no e-mail após exclusão confirmada:", error); }
     }
 
     const response = NextResponse.json({ deleted: true });

@@ -1,4 +1,4 @@
-import { GuestEventDetailsClient } from "@/components/guest/guest-event-details-client";
+import { InvitationView } from "@/components/invitation-view";
 import { hasValidGuestSession } from "@/lib/guest-auth";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -25,5 +25,5 @@ async function AuthenticatedGuestEventDetails({
 }) {
   if (!(await hasValidGuestSession())) redirect("/convidado/entrar");
   const { id } = await params;
-  return <GuestEventDetailsClient eventId={id} />;
+  return <InvitationView key={id} id={id} invitationToken="" loginReturnTo={`/convidado/convites/${id}`} dashboardMode />;
 }

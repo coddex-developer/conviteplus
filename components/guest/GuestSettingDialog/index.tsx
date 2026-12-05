@@ -1,7 +1,6 @@
 
 "use client";
 
-import { useRouter } from "next/navigation";
 
 import { GuestAccountSettingsDialog, type GuestAccount } from "../guest-account-settings-dialog";
 
@@ -18,8 +17,6 @@ export default function GuestSettingDialog({
   onOpenChange,
   onSaved,
 }: GuestSettingDialogProps) {
-  const router = useRouter();
-
   return (
     <GuestAccountSettingsDialog
       account={account}
@@ -27,10 +24,6 @@ export default function GuestSettingDialog({
       open={open}
       onOpenChange={onOpenChange}
       onSaved={onSaved}
-      onDeleted={() => {
-        onOpenChange(false);
-        router.replace("/convidado/entrar");
-      }}
     />
   );
 }

@@ -92,14 +92,16 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   }
 
   try {
-    const invitation = await resolveInvitation(eventId, result.data.invitationToken);
+    const identity = await getGuestSessionIdentity(request);
+    await dbConnect();
+    const dashboardAccess = !result.data.invitationToken && Boolean(identity && await RSVPDB.exists({ eventId, accountId: identity.accountId }));
+    const invitation = dashboardAccess ? { kind: "legacy" as const } : await resolveInvitation(eventId, result.data.invitationToken);
     if (!invitation) {
       return NextResponse.json(
         { message: "Use o link de convite enviado pelo organizador" },
         { status: 403 },
       );
     }
-    await dbConnect();
     const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true })
       .select("organizationId billingGrant published rsvpDeadline archivedAt allowCompanions maxCompanionsPerGuest allowRsvpChanges invitationPublished invitationDraft");
     if (!event || !(await isEventPublicationActive(event))) {
@@ -109,7 +111,6 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ message: "O prazo de confirmação foi encerrado" }, { status: 410 });
     }
 
-    const identity = await getGuestSessionIdentity(request);
     let account;
     let accountCreated = false;
 
@@ -198,7 +199,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       eventId: event._id,
       ...(invitation.kind === "individual" ? { _id: invitation.guestId, accountId: { $in: [null, accountId] } } : { accountId }),
     });
-    if (invitation.kind === "individual" && !existing) {
+    if ((dashboardAccess || invitation.kind === "individual") && !existing) {
       return NextResponse.json({ message: "Este convite já não está vinculado a um destinatário disponível." }, { status: 409 });
     }
     if (
@@ -216,7 +217,8 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     if (childCompanionCount > companionCount) {
       return NextResponse.json({ message: "O número de crianças não pode superar o total de acompanhantes." }, { status: 400 });
     }
-    const fields = { name, accountId, phone, status: result.data.status, companionCount, childCompanionCount, answers };
+    const changed = !existing || existing.status !== result.data.status || existing.companionCount !== companionCount || (existing.childCompanionCount ?? 0) !== childCompanionCount || existing.name !== name || JSON.stringify(Object.entries(existing.answers instanceof Map ? Object.fromEntries(existing.answers) : existing.answers ?? {}).sort()) !== JSON.stringify(Object.entries(answers).sort());
+    const fields = { name, accountId, phone, status: result.data.status, companionCount, childCompanionCount, answers, ...(changed ? { guestResponseAt: new Date(), guestResponseReadAt: null, guestResponseDismissedAt: null } : {}) };
     const response = await withDbTransaction(async (session) => {
       await requireGuestCapacity(event._id, session, fields.status === "declined" ? 0 : 1 + companionCount, existing?._id);
       if (invitation.kind === "individual" && existing) {
@@ -255,7 +257,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       await sendGuestWelcomeEmail({ email: account.email, name });
     }
 
-    const changed = !existing || existing.status !== response.status || existing.companionCount !== companionCount || (existing.childCompanionCount ?? 0) !== childCompanionCount || existing.name !== name || JSON.stringify(Object.entries(existing.answers instanceof Map ? Object.fromEntries(existing.answers) : existing.answers ?? {}).sort()) !== JSON.stringify(Object.entries(answers).sort());
+
     if (changed) {
       try {
         await recordRSVPChanges({
@@ -385,7 +387,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         accountId,
         ...(event.allowRsvpChanges === false ? { status: "pending" } : {}),
       },
-      { ...update, companionCount: count, childCompanionCount },
+      { ...update, companionCount: count, childCompanionCount, ...((existing.status !== update.status || existing.companionCount !== count || (existing.childCompanionCount ?? 0) !== childCompanionCount) ? { guestResponseAt: new Date(), guestResponseReadAt: null, guestResponseDismissedAt: null } : {}) },
         { session, new: true, runValidators: true },
       );
     });

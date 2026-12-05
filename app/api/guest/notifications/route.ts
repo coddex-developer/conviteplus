@@ -5,6 +5,7 @@ import {
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
+import RSVPDB from "@/models/RSVPDB";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
@@ -15,7 +16,8 @@ export async function GET(request: NextRequest) {
 
   try {
     await dbConnect();
-    const [notifications, unreadCount] = await Promise.all([
+    const responseLookup = { ...lookup, guestResponseAt: { $type: "date" }, guestResponseDismissedAt: null };
+    const [notifications, unreadCount, responses, responseUnreadCount] = await Promise.all([
       ParticipationRequestDB.find({
         ...lookup,
         guestDismissedAt: null,
@@ -29,9 +31,11 @@ export async function GET(request: NextRequest) {
         guestReadAt: null,
         guestDismissedAt: null,
       }),
+      RSVPDB.find(responseLookup).select("eventId status guestResponseAt guestResponseReadAt").sort({ guestResponseAt: -1 }).limit(50).lean(),
+      RSVPDB.countDocuments({ ...responseLookup, guestResponseReadAt: null }),
     ]);
     const eventIds = [
-      ...new Set(notifications.map((notification) => String(notification.eventId))),
+      ...new Set([...notifications, ...responses].map((notification) => String(notification.eventId))),
     ];
     const events = await EventDB.find({ _id: { $in: eventIds } })
       .select("eventName dateOfEvent published archivedAt")
@@ -39,15 +43,16 @@ export async function GET(request: NextRequest) {
     const eventById = new Map(events.map((event) => [String(event._id), event]));
 
     return NextResponse.json({
-      notifications: notifications.flatMap((notification) => {
+      notifications: [...notifications.map(notification => ({ ...notification, kind: "participation" as const, noticeAt: notification.updatedAt, noticeReadAt: notification.guestReadAt })), ...responses.map(response => ({ ...response, kind: "rsvp" as const, noticeAt: response.guestResponseAt, noticeReadAt: response.guestResponseReadAt }))].sort((a, b) => new Date(b.noticeAt).getTime() - new Date(a.noticeAt).getTime()).slice(0, 50).flatMap((notification) => {
         const event = eventById.get(String(notification.eventId));
         if (!event) return [];
         return [
           {
             _id: String(notification._id),
             status: notification.status,
-            updatedAt: notification.updatedAt,
-            readAt: notification.guestReadAt ?? null,
+            kind: notification.kind,
+            updatedAt: notification.noticeAt,
+            readAt: notification.noticeReadAt ?? null,
             event: {
               _id: String(event._id),
               eventName: event.eventName,
@@ -57,7 +62,7 @@ export async function GET(request: NextRequest) {
           },
         ];
       }),
-      unreadCount,
+      unreadCount: unreadCount + responseUnreadCount,
     });
   } catch (error) {
     console.error("Erro ao carregar notificações do convidado:", error);
@@ -103,7 +108,8 @@ export async function PATCH(request: NextRequest) {
       },
       { $set: { guestReadAt: new Date() } },
     );
-    return NextResponse.json({ markedRead: update.modifiedCount });
+    const responseUpdate = await RSVPDB.updateMany({ _id: { $in: result.data.ids }, ...lookup, guestResponseAt: { $type: "date" }, guestResponseReadAt: null, guestResponseDismissedAt: null }, { $set: { guestResponseReadAt: new Date() } }, { timestamps: false });
+    return NextResponse.json({ markedRead: update.modifiedCount + responseUpdate.modifiedCount });
   } catch (error) {
     console.error("Erro ao marcar notificações do convidado como lidas:", error);
     return NextResponse.json(
@@ -124,7 +130,8 @@ export async function DELETE(request: NextRequest) {
       { ...lookup, guestDismissedAt: null },
       { $set: { guestDismissedAt: new Date() } },
     );
-    return NextResponse.json({ cleared: result.modifiedCount });
+    const responseUpdate = await RSVPDB.updateMany({ ...lookup, guestResponseAt: { $type: "date" }, guestResponseDismissedAt: null }, { $set: { guestResponseDismissedAt: new Date() } }, { timestamps: false });
+    return NextResponse.json({ cleared: result.modifiedCount + responseUpdate.modifiedCount });
   } catch (error) {
     console.error("Erro ao limpar notificações do convidado:", error);
     return NextResponse.json(

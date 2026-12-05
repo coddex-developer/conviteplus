@@ -25,7 +25,7 @@ export async function GET(
     const [event, response] = await Promise.all([
       EventDB.findById(id)
         .select(
-          "organizationId billingGrant published image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline invitationPublished invitationDraft",
+          "organizationId billingGrant published image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline invitationPublished invitationDraft invitationVersion archivedAt",
         )
         .lean(),
       lookup
@@ -35,16 +35,17 @@ export async function GET(
         : null,
     ]);
 
-    if (!event || event.published === false || !(await isEventPublicationActive(event)) || !response) {
+    if (!event || event.archivedAt || event.published === false || !(await isEventPublicationActive(event)) || !response) {
       return NextResponse.json(
         { message: "Este evento não está na sua lista" },
         { status: 404 },
       );
     }
 
+    const { invitationPublished, invitationDraft, invitationVersion, ...publicEvent } = event;
     return NextResponse.json({
       event: {
-        ...event,
+        ...publicEvent,
         _id: String(event._id),
         locationUrl: event.locationUrl ?? "",
         companionNotice: event.companionNotice ?? "",
@@ -53,7 +54,7 @@ export async function GET(
         allowRsvpChanges: event.allowRsvpChanges !== false,
         allowOpenList: event.allowOpenList !== false,
         rsvpDeadline: event.rsvpDeadline ?? null,
-        invitationDesign: invitationDesignForClient(event.invitationPublished ?? event.invitationDraft),
+        invitationDesign: invitationDesignForClient(invitationPublished ?? (invitationVersion === 0 ? invitationDraft : null)),
       },
       response: {
         ...response,
