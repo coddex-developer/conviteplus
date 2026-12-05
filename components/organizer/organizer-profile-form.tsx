@@ -40,6 +40,7 @@ export function OrganizerProfileForm({ name, phone = "" }: { name: string; phone
       <Field htmlFor="organizer-own-phone" label="Telefone (opcional)">
         <Input id="organizer-own-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} defaultValue={phone} className="h-11" />
       </Field>
+      <p className="text-xs text-app-ink-muted">O telefone fica privado até você autorizar seu uso nos convites. Ao alterar o número, a autorização anterior é cancelada.</p>
       <Button type="submit" disabled={pending} className="min-h-11">{pending ? "Salvando…" : "Salvar perfil"}</Button>
     </form>
   );
