@@ -6,7 +6,7 @@ const schema = new mongoose.Schema({
   planId: { type: mongoose.Schema.Types.ObjectId, required: true },
   planName: { type: String, required: true },
   priceCents: { type: Number, required: true },
-  maxActiveEvents: { type: Number, required: true },
+  maxActiveEvents: { type: Number, default: null, min: 1 },
   peoplePerEvent: { type: Number, min: 1, max: 100000, default: 100000 },
   startedAt: { type: Date, required: true },
   expiresAt: { type: Date, required: true },

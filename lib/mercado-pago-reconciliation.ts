@@ -100,7 +100,7 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
       validUntil: awarded && order.kind === "monthly"
         ? paidInterval(payment.date_approved!, order.kind, order.periodDays)
         : null,
-      packageCreditGrant: awarded && order.kind === "package" ? order.eventLimit : 0,
+      packageCreditGrant: awarded && order.kind === "package" ? (order.eventLimit ?? 0) : 0,
       monthlyEventLimit: awarded && order.kind === "monthly" ? order.eventLimit : 0,
       peoplePerEvent: awarded ? order.peoplePerEvent : 0,
     } }, { upsert: true, session, runValidators: true });
@@ -199,7 +199,7 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
               planId: existingSubscription.pendingPlanId,
               planName: existingSubscription.pendingPlanName ?? order.planName,
               priceCents: existingSubscription.pendingPriceCents ?? order.amountCents,
-              maxActiveEvents: existingSubscription.pendingMaxActiveEvents ?? order.eventLimit,
+              maxActiveEvents: existingSubscription.pendingMaxActiveEvents === null ? null : (existingSubscription.pendingMaxActiveEvents ?? order.eventLimit),
               peoplePerEvent: existingSubscription.pendingPeoplePerEvent ?? order.peoplePerEvent,
             }
           : {

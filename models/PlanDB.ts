@@ -8,7 +8,7 @@ const schema = new mongoose.Schema({
   periodDays: { type: Number, required: true },
   creditValidityDays: { type: Number, default: null, min: 1, max: 3660 },
   publicationPeriodDays: { type: Number, default: 30, min: 1, max: 3660 },
-  maxActiveEvents: { type: Number, required: true },
+  maxActiveEvents: { type: Number, default: null, min: 1 },
   purchaseKind: { type: String, enum: ["manual", "monthly", "package"], default: "manual" },
   peoplePerEvent: { type: Number, min: 1, max: 100000 },
   available: { type: Boolean, default: true, required: true },

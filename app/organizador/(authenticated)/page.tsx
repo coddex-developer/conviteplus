@@ -29,7 +29,7 @@ async function OrganizerOverview() {
     ]),
   ]);
   const { used, limit } = billing.monthlyUsage;
-  const progress = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
+  const progress = limit !== null && limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
   return (
     <div className="space-y-6">
       <section className="cp-enter relative isolate overflow-hidden rounded-[2rem] bg-app-brand-soft p-6 shadow-app-xs sm:p-8 lg:min-h-64 lg:p-10">
@@ -90,7 +90,7 @@ async function OrganizerOverview() {
             <div className="flex items-start justify-between gap-3 bg-app-brand-soft px-5 py-4 sm:px-6">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-app-brand-ink">Assinatura e créditos</p>
-                <h2 className="mt-1 break-words font-heading text-xl font-semibold">{limit > 0 && billing.subscription ? billing.subscription.planName : "Suas publicações"}</h2>
+                <h2 className="mt-1 break-words font-heading text-xl font-semibold">{(limit === null || limit > 0) && billing.subscription ? billing.subscription.planName : "Suas publicações"}</h2>
               </div>
               <span className="grid size-10 shrink-0 place-items-center rounded-app-lg bg-app-surface text-app-brand-ink"><Ticket aria-hidden="true" className="size-5" /></span>
             </div>
@@ -102,9 +102,9 @@ async function OrganizerOverview() {
               <div className="space-y-2 border-t border-app-line pt-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                   <p className="font-medium">Eventos ativos no plano</p>
-                  {limit > 0 && <p className="font-semibold text-app-brand-ink tabular-nums">{used} de {limit}</p>}
+                  {limit !== null && limit > 0 && <p className="font-semibold text-app-brand-ink tabular-nums">{used} de {limit}</p>}
                 </div>
-                {limit > 0 ? (
+                {limit === null ? <p className="text-sm text-app-ink-muted">{used} eventos ativos · limite ilimitado.</p> : limit > 0 ? (
                   <div role="progressbar" aria-label="Limite de eventos ativos no plano" aria-valuemin={0} aria-valuemax={limit}
                     aria-valuenow={Math.min(used, limit)} aria-valuetext={`${used} de ${limit} eventos ativos`}
                     className="h-2.5 overflow-hidden rounded-full bg-app-surface-muted">

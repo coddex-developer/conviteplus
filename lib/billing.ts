@@ -131,12 +131,12 @@ export type BillingEntitlements = {
   subscription: {
     planName?: string;
     expiresAt?: Date;
-    maxActiveEvents?: number;
+    maxActiveEvents?: number | null;
     peoplePerEvent?: number;
   } | null;
   availableCredits: number;
   creditOptions: AvailableCredit[];
-  monthlyUsage: { used: number; limit: number };
+  monthlyUsage: { used: number; limit: number | null };
   currentPeopleCapacity: number;
   requiredPeopleCapacity: number;
   publicationCreditCost: number;
@@ -245,7 +245,7 @@ export async function getBillingEntitlements(
     "billingGrant.kind": "monthly",
   });
   const monthlyLimit = subscriptionStatus === "active" || subscriptionStatus === "cancellation_scheduled"
-    ? subscription?.maxActiveEvents ?? 0
+    ? (subscription?.maxActiveEvents === null ? null : subscription?.maxActiveEvents ?? 0)
     : 0;
   let existingRight = false;
   if (eventId) {
@@ -309,7 +309,7 @@ export async function getBillingEntitlements(
         eventId: eventId ? String(eventId) : null,
       };
     }
-    if (monthlyUsed < monthlyLimit) {
+    if (monthlyLimit === null || monthlyUsed < monthlyLimit) {
       return {
         code: "PUBLICATION_ALLOWED",
         message: "Sua assinatura possui uma vaga disponível para publicar este convite.",
@@ -488,7 +488,7 @@ export async function activateEventPublication(
       "billingGrant.kind": "monthly",
       _id: { $ne: eventId },
     }).session(session);
-    if (publishedMonthly < subscription.maxActiveEvents) {
+    if (subscription.maxActiveEvents === null || publishedMonthly < (subscription.maxActiveEvents ?? 0)) {
       const activatedAt = now;
       const grant: PublicationGrant = {
         kind: "monthly",

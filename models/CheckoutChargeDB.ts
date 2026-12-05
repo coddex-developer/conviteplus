@@ -13,7 +13,7 @@ const schema = new mongoose.Schema({
   publicationPeriodDays: { type: Number, default: 30 },
   packageCreditGrant: { type: Number, default: 0, required: true },
   packageCreditConsumed: { type: Number, default: 0, required: true },
-  monthlyEventLimit: { type: Number, default: 0, required: true },
+  monthlyEventLimit: { type: Number, default: 0 },
   peoplePerEvent: { type: Number, default: 0, required: true },
   paymentState: { type: String, default: "pending" },
   refundedAmountCents: { type: Number, default: 0, required: true },

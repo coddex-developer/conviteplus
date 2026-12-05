@@ -1507,6 +1507,9 @@ test("admin plan edits validate the offer and preserve its current availability"
   }));
 
   assert.equal((await request({ priceCents: 0 })).status, 400);
+  assert.equal((await request({ purchaseKind: "package", maxActiveEvents: null })).status, 400);
+  assert.equal((await request({ purchaseKind: "monthly", maxActiveEvents: null })).status, 200);
+  assert.equal(plan.maxActiveEvents, null);
   assert.equal((await request({ id: otherEventId })).status, 404);
   assert.equal((await request({})).status, 200);
   assert.equal(plan.name, "Pacote renovado");
@@ -1518,7 +1521,7 @@ test("admin plan edits validate the offer and preserve its current availability"
   assert.equal((await request({ purchaseKind: "manual", peoplePerEvent: undefined, periodDays: 90 })).status, 200);
   assert.equal(plan.periodDays, 90);
   assert.equal(plan.peoplePerEvent, undefined);
-  assert.deepEqual(audits.map((entry) => entry.action), ["plan.update", "plan.update"]);
+  assert.deepEqual(audits.map((entry) => entry.action), ["plan.update", "plan.update", "plan.update"]);
   admin = false;
   assert.equal((await request({})).status, 401);
 });
@@ -1768,6 +1771,12 @@ test("billing entitlements prioritize monthly capacity and expose package credit
   charges = [];
   assert.equal((await billing.getBillingEntitlements(orgId)).code, "PLAN_LIMIT_REACHED");
 
+  subscription.maxActiveEvents = null;
+  activeMonthlyEvents = 20000;
+  const unlimited = await billing.getBillingEntitlements(orgId);
+  assert.equal(unlimited.publicationAllowed, true);
+  assert.equal(unlimited.benefitKind, "monthly");
+  assert.equal(unlimited.monthlyUsage.limit, null);
   subscription = null;
   const packageOnly = await billing.getBillingEntitlements(orgId);
   assert.equal(packageOnly.publicationAllowed, false);
@@ -1909,6 +1918,12 @@ test("package publication debits the configured credit cost across compatible ba
     billing.activateEventPublication(orgId, eventId, session, "package"),
     (error) => error.code === "PLAN_LIMIT_REACHED",
   );
+  assert.equal(consumed.size, 0);
+
+  subscription.maxActiveEvents = null;
+  activeMonthlyEvents = 20000;
+  const unlimitedGrant = await billing.activateEventPublication(orgId, eventId, session, "monthly");
+  assert.equal(unlimitedGrant.kind, "monthly");
   assert.equal(consumed.size, 0);
 
   subscription = null;

@@ -62,7 +62,7 @@ async function Account() {
         </div>
         {plan.active && plan.expiresAt && <div className="account-plan-meta">
           <div><CalendarDays size={20} aria-hidden="true" /><span>Válido até<strong>{dateFormat.format(plan.expiresAt)}</strong></span></div>
-          <div><Ticket size={20} aria-hidden="true" /><span>Limite de eventos ativos<strong>{plan.maxActiveEvents ?? "—"}</strong></span></div>
+          <div><Ticket size={20} aria-hidden="true" /><span>Limite de eventos ativos<strong>{plan.maxActiveEvents ?? "Ilimitado"}</strong></span></div>
         </div>}
       </section>
 

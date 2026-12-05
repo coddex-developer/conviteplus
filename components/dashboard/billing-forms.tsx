@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 
 type Option = { id: string; name: string };
-type Payload = Record<string, string | number | boolean>;
+type Payload = Record<string, string | number | boolean | null>;
 
 function useBillingChange(endpoint: string) {
   const router = useRouter();
@@ -53,7 +53,7 @@ type EditablePlan = {
   description: string;
   priceCents: number;
   periodDays: number;
-  maxActiveEvents: number;
+  maxActiveEvents: number | null;
   purchaseKind: "manual" | "monthly" | "package";
   peoplePerEvent?: number;
   creditValidityDays?: number | null;
@@ -98,6 +98,7 @@ function PlanForm({ plan, pending, onSave, onCancel }: {
 }) {
   const id = useId();
   const [kind, setKind] = useState<EditablePlan["purchaseKind"]>(plan?.purchaseKind ?? "manual");
+  const [unlimited, setUnlimited] = useState(plan?.purchaseKind === "monthly" && plan.maxActiveEvents === null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,7 +110,7 @@ function PlanForm({ plan, pending, onSave, onCancel }: {
       description: String(data.get("description")),
       priceCents: moneyToCents(data.get("price")),
       periodDays: kind === "manual" ? Number(data.get("days")) : 30,
-      maxActiveEvents: Number(data.get("limit")),
+      maxActiveEvents: kind === "monthly" && unlimited ? null : Number(data.get("limit")),
       purchaseKind: kind,
       ...(kind === "package" ? { publicationPeriodDays: Number(data.get("publicationDays")) } : {}),
       ...(people ? { peoplePerEvent: Number(people) } : {}),
@@ -140,9 +141,14 @@ function PlanForm({ plan, pending, onSave, onCancel }: {
       <Field label="Preço (R$)" htmlFor={`${id}-price`} required>
         <Input id={`${id}-price`} name="price" type="number" step="0.01" min={kind === "manual" ? 0 : 0.01} max={100000} defaultValue={plan ? plan.priceCents / 100 : undefined} required />
       </Field>
-      <Field label={kind === "package" ? "Créditos de publicação" : "Limite de eventos ativos"} htmlFor={`${id}-limit`} required>
-        <Input id={`${id}-limit`} name="limit" type="number" min={1} max={10000} defaultValue={plan?.maxActiveEvents} required />
-      </Field>
+      {kind === "monthly" && <Field label="Limite de eventos ativos" htmlFor={`${id}-limit-type`}>
+        <Select id={`${id}-limit-type`} value={unlimited ? "unlimited" : "limited"} onChange={(event) => setUnlimited(event.target.value === "unlimited")}>
+          <option value="limited">Definir quantidade</option><option value="unlimited">Ilimitado</option>
+        </Select>
+      </Field>}
+      {(kind !== "monthly" || !unlimited) && <Field label={kind === "package" ? "Créditos de publicação" : "Quantidade de eventos ativos"} htmlFor={`${id}-limit`} required>
+        <Input id={`${id}-limit`} name="limit" type="number" min={1} max={10000} defaultValue={plan?.maxActiveEvents ?? undefined} required />
+      </Field>}
       <Field label="Pessoas por evento" htmlFor={`${id}-people`} required={kind !== "manual"}>
         <Input id={`${id}-people`} name="people" type="number" min={1} max={100000} defaultValue={plan?.peoplePerEvent} required={kind !== "manual"} />
       </Field>

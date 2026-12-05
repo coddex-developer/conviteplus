@@ -39,7 +39,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
         {offers.map((plan) => {
           const features = [
             monthly
-              ? `Até ${plan.maxActiveEvents} ${plan.maxActiveEvents === 1 ? "evento ativo" : "eventos ativos"} ao mesmo tempo`
+              ? (plan.maxActiveEvents === null ? "Eventos ativos ilimitados" : `Até ${plan.maxActiveEvents} ${plan.maxActiveEvents === 1 ? "evento ativo" : "eventos ativos"} ao mesmo tempo`)
               : `${plan.maxActiveEvents} ${plan.maxActiveEvents === 1 ? "crédito" : "créditos"} de publicação`,
             `Até ${plan.peoplePerEvent} pessoas por evento`,
             ...(!monthly ? [

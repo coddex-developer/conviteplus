@@ -14,7 +14,7 @@ const planFields = z.object({
   periodDays: z.number().int().min(1).max(3660),
   creditValidityDays: z.number().int().min(1).max(3660).optional(),
   publicationPeriodDays: z.number().int().min(1).max(3660).optional(),
-  maxActiveEvents: z.number().int().min(1).max(10000),
+  maxActiveEvents: z.number().int().min(1).max(10000).nullable(),
   purchaseKind: z.enum(["manual", "monthly", "package"]),
   peoplePerEvent: z.number().int().min(1).max(100000).optional(),
 }).strict();
@@ -48,6 +48,9 @@ export async function POST(request: NextRequest) {
     const data = parsed.data;
     if (data.action !== "availability" && data.purchaseKind !== "manual" && (!data.peoplePerEvent || data.priceCents <= 0)) {
       return NextResponse.json({ message: "Ofertas online exigem preço maior que zero e capacidade por evento." }, { status: 400 });
+    }
+    if (data.action !== "availability" && data.purchaseKind !== "monthly" && data.maxActiveEvents === null) {
+      return NextResponse.json({ message: "Informe o limite para esta modalidade." }, { status: 400 });
     }
     const saved = await withDbTransaction(async (session) => {
       let row;

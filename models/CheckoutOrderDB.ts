@@ -25,7 +25,7 @@ const schema = new mongoose.Schema({
   periodDays: { type: Number, required: true },
   creditValidityDays: { type: Number, default: null },
   publicationPeriodDays: { type: Number, default: 30 },
-  eventLimit: { type: Number, required: true },
+  eventLimit: { type: Number, default: null, min: 1 },
   peoplePerEvent: { type: Number, required: true },
   collectorId: { type: String, required: true },
   payerEmail: { type: String, trim: true, lowercase: true },
