@@ -122,7 +122,7 @@ export function OrganizerHeader({ organization, availableCredits }: { organizati
           </Button>
         </div>
         <nav id="organizer-navigation" aria-label="Navegação do organizador"
-          className={`${open ? "flex cp-popover-enter" : "hidden"} -mx-3 flex-col gap-1 border-t border-app-line/70 px-3 py-3 sm:-mx-6 sm:px-6 md:mx-0 md:flex md:flex-row md:items-center md:border-t-0 md:px-0 md:py-2`}>
+          className={`${open ? "flex cp-popover-enter" : "hidden"} -mx-3 max-h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] flex-col gap-1 overflow-y-auto overscroll-contain border-t border-app-line/70 px-3 py-3 sm:-mx-6 sm:px-6 md:mx-0 md:flex md:max-h-none md:flex-row md:items-center md:overflow-visible md:border-t-0 md:px-0 md:py-2`}>
           {items.map(({ href, title, icon: Icon }) => {
             const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
             return (

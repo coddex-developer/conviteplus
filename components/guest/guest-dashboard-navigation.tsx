@@ -99,7 +99,7 @@ export function GuestDashboardNavigation() {
       {menuOpen && (
         <nav
           aria-label="Menu do convidado"
-          className="cp-popover-enter border-t border-app-line bg-app-surface px-4 py-3 shadow-app-md"
+          className="cp-popover-enter max-h-[calc(100dvh-68px-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain border-t border-app-line bg-app-surface px-4 py-3 shadow-app-md"
         >
           <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-5">
             <Link
