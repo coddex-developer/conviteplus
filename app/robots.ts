@@ -6,6 +6,6 @@ export default function robots(): MetadataRoute.Robots {
   const origin = publicSiteOrigin();
   return {
     ...(origin ? { sitemap: origin + "/sitemap.xml" } : {}),
-    rules: { userAgent: "*", allow: "/", disallow: ["/convite/", "/e/", "/api/", "/admin", "/organizador", "/convidado"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/convite/", "/e/", "/api/", "/admin", "/organizador", "/convidado", "/marketing-teste/"] },
   };
 }
