@@ -1,4 +1,4 @@
-import { publicationGrant, requireEventCapacity } from "@/lib/billing";
+import { EventPlanLimitError, publicationGrant, requireEventCapacity } from "@/lib/billing";
 import type { Types } from "mongoose";
 import { eventSlug } from "@/lib/event-slug";
 import { recordAudit } from "@/lib/audit";
@@ -15,7 +15,7 @@ import InvitationRevisionDB from "@/models/InvitationRevisionDB";
 type OrganizerScope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
 
 export const ORGANIZER_EVENT_FIELDS =
-  "organizationId billingGrant guests slug image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt invitationVersion";
+  "organizationId billingGrant guests slug image localCoverPending eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt invitationVersion";
 
 export class MissingCompanionNoticeError extends Error {}
 export class InvalidEventScheduleError extends Error {
@@ -107,7 +107,7 @@ export async function getOrganizerEvent(scope: OrganizerScope, id: string) {
 
 export async function createOrganizerEvent(
   scope: OrganizerScope,
-  fields: Omit<z.infer<typeof EventSchema>, "published">,
+  fields: Omit<z.infer<typeof EventSchema>, "published"> & { localCoverPending?: boolean },
   design?: InvitationDesign,
   gifts: { name: string; description: string; quantity: number; url: string; image: string }[] = [],
 ) {
@@ -154,7 +154,7 @@ export type OrganizerStudioGift = {
 export async function updateOrganizerStudioEvent(
   scope: OrganizerScope,
   id: string,
-  fields: Omit<z.infer<typeof EventSchema>, "published">,
+  fields: Omit<z.infer<typeof EventSchema>, "published"> & { localCoverPending?: boolean },
   design: InvitationDesign,
   gifts: OrganizerStudioGift[],
   invitationVersion: number,
@@ -222,6 +222,7 @@ export async function updateOrganizerStudioEvent(
     const nextVersion = invitationVersion + 1;
     // Convite no ar: campos gerais são lidos ao vivo, então o design publicado é atualizado junto, de forma atômica.
     const applyToPublished = publishDesign || event.published !== false;
+    if (applyToPublished && fields.localCoverPending) throw new StudioEventConflictError("Envie a imagem antes de atualizar um convite publicado.");
     const updated = await EventDB.updateOne(
       {
         ...filter,
@@ -319,11 +320,17 @@ export async function updateOrganizerEvent(
       timeOfEvent: event.timeOfEvent,
       rsvpDeadline: event.rsvpDeadline,
     }, previousSchedule);
+    const replacePendingCover = fields.published === true && event.localCoverPending === true;
+    if (replacePendingCover) {
+      if (!fields.image?.startsWith("https://res.cloudinary.com/")) throw new EventPlanLimitError("Finalize a imagem local no estúdio antes de publicar.", "EVENT_NOT_READY", 409);
+      // Same transaction as the publication grant: no credit is consumed if the image cannot be committed.
+      await EventDB.updateOne(filter, { $set: { image: fields.image, localCoverPending: false } }, { session });
+    }
     const grant = fields.published === true ? await publicationGrant(scope.organizationId, event._id, session, preferredKind) : undefined;
     const initialDesign = fields.published === true && event.invitationDraft
       ? { invitationPublished: event.invitationDraft }
       : {};
-    const updated = await EventDB.findOneAndUpdate(filter, { $set: { ...fields, ...initialDesign, ...(grant ? { billingGrant: grant } : {}) } }, { session, new: true, runValidators: true })
+    const updated = await EventDB.findOneAndUpdate(filter, { $set: { ...fields, ...initialDesign, ...(replacePendingCover ? { localCoverPending: false } : {}), ...(grant ? { billingGrant: grant } : {}) } }, { session, new: true, runValidators: true })
       .select(ORGANIZER_EVENT_FIELDS).lean();
     if (!updated) return null;
     await recordAudit({

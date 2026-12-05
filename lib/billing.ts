@@ -401,6 +401,7 @@ export async function activateEventPublication(
   const now = new Date();
   const event = await EventDB.findOne({ _id: eventId, organizationId, archivedAt: null }).session(session);
   if (!event) throw new EventPlanLimitError("Evento não encontrado.", "EVENT_NOT_READY", 404);
+  if (event.localCoverPending) throw new EventPlanLimitError("Finalize a imagem local no estúdio antes de publicar.", "EVENT_NOT_READY", 409);
   if (!event.eventName || !event.dateOfEvent || !event.timeOfEvent || !event.addressOfEvent || !event.city || !event.state) {
     throw new EventPlanLimitError("Complete as informações do evento antes de publicar.", "EVENT_NOT_READY", 400);
   }

@@ -24,6 +24,7 @@ const BulkDelete = z.object({ ids: z.array(z.string().regex(/^[a-f0-9]{24}$/i)).
 const CreateEvent = EventSchema.omit({ published: true }).extend({
   image: EventSchema.shape.image.refine(validOrganizerImage, { message: "Informe um link HTTPS de imagem." }),
   design: invitationDesignSchema.optional(),
+  localCoverPending: z.boolean().optional(),
   gifts: z.array(giftInput).max(100).optional().default([]),
 }).strict();
 

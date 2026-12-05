@@ -81,6 +81,7 @@ export function DatePicker({
   disabled = false,
   invalid = false,
   allowClear = true,
+  compact = false,
   className,
 }: {
   id: string;
@@ -95,6 +96,7 @@ export function DatePicker({
   disabled?: boolean;
   invalid?: boolean;
   allowClear?: boolean;
+  compact?: boolean;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -144,7 +146,7 @@ export function DatePicker({
     setOpen(false);
   }
 
-  const selectedLabel = value ? displayDate(value) : "";
+  const selectedLabel = value ? (compact && parseIsoDate(value) ? value.split("-").reverse().join("/") : displayDate(value)) : "";
   const todayAllowed = Boolean(min && (!max || min <= max));
 
   return (
@@ -157,9 +159,10 @@ export function DatePicker({
               aria-controls={`${id}-calendar`}
               aria-haspopup="dialog"
               data-invalid={invalid ? "true" : undefined}
-              className={cn("professional-date-picker__trigger", className)}
+              className={cn("professional-date-picker__trigger", compact && "professional-date-picker__trigger--compact", className)}
               disabled={disabled}
               id={id}
+              aria-label={label + (value ? ": " + displayDate(value) : "")}
               type="button"
             />
           }
