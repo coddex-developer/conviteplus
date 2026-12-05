@@ -20,14 +20,17 @@ export async function GET(request: NextRequest) {
 
   try {
     await dbConnect();
+    // O painel administrativo só recebe avisos de eventos legados sem organização.
+    const legacyEventIds = await EventDB.distinct("_id", { organizationId: null });
+    const adminEventScope = { eventId: { $in: legacyEventIds } };
     const [requestCount, changeCount, requests, changes] = await Promise.all([
-      ParticipationRequestDB.countDocuments(),
-      RSVPChangeNotificationDB.countDocuments(),
-      ParticipationRequestDB.find()
+      ParticipationRequestDB.countDocuments(adminEventScope),
+      RSVPChangeNotificationDB.countDocuments(adminEventScope),
+      ParticipationRequestDB.find(adminEventScope)
         .sort({ createdAt: -1, _id: -1 })
         .limit(take)
         .lean(),
-      RSVPChangeNotificationDB.find()
+      RSVPChangeNotificationDB.find(adminEventScope)
         .sort({ createdAt: -1, _id: -1 })
         .limit(take)
         .lean(),

@@ -29,6 +29,7 @@ type GuestResponse = {
   name: string;
   status: GuestStatus;
   companionCount: number;
+  childCompanionCount?: number;
   event: EventCore;
 };
 
@@ -84,6 +85,7 @@ export function GuestResponseDialog({
     item.status === "pending" ? null : item.status,
   );
   const [companionCount, setCompanionCount] = useState(item.companionCount);
+  const [childCompanionCount, setChildCompanionCount] = useState(item.childCompanionCount ?? 0);
   const [saving, setSaving] = useState(false);
 
   const responseItem = item;
@@ -106,6 +108,7 @@ export function GuestResponseDialog({
             status === "confirmed" && responseItem.event.allowCompanions
               ? companionCount
               : 0,
+          childCompanionCount: status === "confirmed" && responseItem.event.allowCompanions ? Math.min(childCompanionCount, companionCount) : 0,
         }),
       });
       const result = (await response.json()) as { message?: string };
@@ -309,6 +312,13 @@ export function GuestResponseDialog({
                 </button>
               </div>
             </div>
+          )}
+          {status === "confirmed" && item.event.allowCompanions && companionCount > 0 && (
+            <label className="grid gap-1 text-sm">
+              Crianças entre os acompanhantes
+              <input type="number" min={0} max={companionCount} step={1} disabled={!canEdit || saving} value={Math.min(childCompanionCount, companionCount)} className="rounded-lg border border-border bg-card p-2" onChange={(event) => { setChildCompanionCount(Math.max(0, Math.min(companionCount, Math.trunc(Number(event.target.value) || 0)))); }} />
+              <small>{companionCount - Math.min(childCompanionCount, companionCount)} adulto(s) e {Math.min(childCompanionCount, companionCount)} criança(s) acompanhantes.</small>
+            </label>
           )}
           {status === "confirmed" &&
             item.event.allowCompanions &&

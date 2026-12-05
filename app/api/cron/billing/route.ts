@@ -123,7 +123,7 @@ export async function GET(request: NextRequest) {
 
     const expiredCharges = await CheckoutChargeDB.countDocuments({
       status: "approved",
-      validUntil: { $lte: now },
+      validUntil: { $lte: now, $ne: null },
     });
 
     return NextResponse.json({

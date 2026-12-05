@@ -21,7 +21,7 @@ export async function organizerGuestPage(scope: Scope, id: string, before?: stri
   const pageSize = 30;
   const filter = { eventId: event._id, ...(before ? { _id: { $lt: before } } : {}) };
   const [rows, total] = await Promise.all([
-    RSVPDB.find(filter).select("name phone status companionCount accountId answers").sort({ _id: -1 }).limit(pageSize + 1).lean(),
+    RSVPDB.find(filter).select("name phone status companionCount childCompanionCount accountId answers").sort({ _id: -1 }).limit(pageSize + 1).lean(),
     RSVPDB.countDocuments({ eventId: event._id }),
   ]);
   const page = rows.slice(0, pageSize);
@@ -35,6 +35,7 @@ export async function organizerGuestPage(scope: Scope, id: string, before?: stri
       phone: row.phone ?? "",
       status: row.status as GuestStatus,
       companionCount: row.companionCount ?? 0,
+      childCompanionCount: row.childCompanionCount ?? 0,
       linked: Boolean(row.accountId),
       answers: row.answers instanceof Map ? Object.fromEntries(row.answers) : row.answers ?? {},
     })),
@@ -58,7 +59,7 @@ export async function saveOrganizerGuest(scope: Scope, eventId: string, guest: G
     row.phone = guest.phone;
     if (!row.accountId) {
       row.status = guest.status;
-      if (guest.status !== "confirmed") row.companionCount = 0;
+      if (guest.status !== "confirmed") { row.companionCount = 0; row.childCompanionCount = 0; }
     }
     await requireGuestCapacity(event._id, session, row.status === "declined" ? 0 : 1 + (row.status === "confirmed" ? row.companionCount ?? 0 : 0), row._id);
     await row.save({ session });
@@ -144,6 +145,8 @@ export async function decideOrganizerRequest(
 
     request.status = decision;
     request.adminReadAt = new Date();
+    request.guestReadAt = null;
+    request.guestDismissedAt = null;
     await request.save({ session });
     await recordAudit({
       actorId: scope.userId, role: "organizer", organizationId: scope.organizationId,

@@ -32,6 +32,15 @@ const otherEventId = "507f1f77bcf86cd799439014";
 const legacyEventId = "507f1f77bcf86cd799439015";
 const origin = "https://conviteplus.test";
 
+test("skipped email reminders accept a missing address without accepting it for deliveries", async () => {
+  const { default: EmailNotification } = loadSource("models/EmailNotificationDB.ts", {});
+  const eventId = new ObjectId();
+  const skipped = new EmailNotification({ eventId, type: "confirmed_reminder", status: "skipped", email: "", dedupeKey: "fixture-skip" });
+  const pending = new EmailNotification({ eventId, type: "confirmed_reminder", status: "pending", email: "", dedupeKey: "fixture-pending" });
+  await skipped.validate();
+  await assert.rejects(pending.validate(), (error) => Boolean(error.errors.email));
+});
+
 test("signed invitations preserve the model selected at creation and keep edited drafts private", async () => {
   const model = { template: "garden", subtitle: "Celebrar", message: "", blocks: ["schedule"] };
   const privateDraft = { ...model, template: "celebration" };
@@ -1044,10 +1053,11 @@ test("Mercado Pago rejects altered signatures and duplicate package approvals ne
   await reconcileCheckoutPayment(ownEventId, { ...approved, id: "444" });
   assert.equal(charges.size, 2);
   assert.equal([...charges.values()].reduce((total, charge) => total + charge.packageCreditGrant, 0), 3);
-  await reconcileCheckoutPayment(ownEventId, { ...approved, status: "refunded", date_last_updated: new Date("2027-01-31T10:03:00Z") });
+  await reconcileCheckoutPayment(ownEventId, { ...approved, status: "refunded", date_approved: null, date_last_updated: new Date("2027-01-31T10:03:00Z") });
   await reconcileCheckoutPayment(ownEventId, approved);
   assert.equal(charges.get("333").packageCreditGrant, 0);
   assert.equal(charges.get("333").status, "refunded");
+  assert.equal(charges.get("333").paidAt, approved.date_approved);
   assert.equal(paidInterval(approved.date_approved, "monthly", 30).toISOString(), "2027-02-28T10:00:00.000Z");
 });
 
@@ -1233,6 +1243,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   let kind = "monthly";
   let sandbox = false;
   let provider;
+  let activeSubscription = null;
   const { POST } = loadSource("app/api/organizador/checkout/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
     "@/lib/mercado-pago": {
@@ -1266,6 +1277,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
     "@/models/PlanDB": { findOne: () => ({ lean: async () => ({ ...plan, purchaseKind: kind }) }) },
     "@/models/UserDB": { findById: () => ({ select: () => ({ lean: async () => ({ role: "organizer", active: true }) }) }) },
     "@/models/EventDB": {},
+    "@/models/SubscriptionDB": { findOne: () => ({ lean: async () => activeSubscription }) },
     "@/lib/billing": {},
   });
   const request = (payerEmail) => POST(new NextRequest(origin + "/api/organizador/checkout", {
@@ -1283,6 +1295,10 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   const returnUrl = origin + "/api/organizador/checkout/" + ownEventId + "/retorno?return_token=return-token-fixture";
   assert.equal(provider.payload.back_url, returnUrl);
   assert.equal(provider.payload.payer_email, "comprador@example.com");
+
+  activeSubscription = { expiresAt: new Date(Date.now() + 86400000) };
+  assert.equal((await request()).status, 409);
+  activeSubscription = null;
 
   sandbox = true;
   assert.equal((await request()).status, 503);
@@ -1491,18 +1507,21 @@ test("admin plan edits validate the offer and preserve its current availability"
   }));
 
   assert.equal((await request({ priceCents: 0 })).status, 400);
+  assert.equal((await request({ purchaseKind: "package", maxActiveEvents: null })).status, 400);
+  assert.equal((await request({ purchaseKind: "monthly", maxActiveEvents: null })).status, 200);
+  assert.equal(plan.maxActiveEvents, null);
   assert.equal((await request({ id: otherEventId })).status, 404);
   assert.equal((await request({})).status, 200);
   assert.equal(plan.name, "Pacote renovado");
   assert.equal(plan.priceCents, 14990);
-  assert.equal(plan.creditValidityDays, 120);
+  assert.equal(plan.creditValidityDays, null);
   assert.equal(plan.publicationPeriodDays, 45);
   assert.equal(plan.available, false);
 
   assert.equal((await request({ purchaseKind: "manual", peoplePerEvent: undefined, periodDays: 90 })).status, 200);
   assert.equal(plan.periodDays, 90);
   assert.equal(plan.peoplePerEvent, undefined);
-  assert.deepEqual(audits.map((entry) => entry.action), ["plan.update", "plan.update"]);
+  assert.deepEqual(audits.map((entry) => entry.action), ["plan.update", "plan.update", "plan.update"]);
   admin = false;
   assert.equal((await request({})).status, 401);
 });
@@ -1706,12 +1725,14 @@ test("billing entitlements prioritize monthly capacity and expose package credit
     validUntil: new Date(Date.now() + 30 * 86400000),
   }];
   let publicationCreditCost = 1;
+  let activeMonthlyEvents = 1;
+  let chargeFilter;
   const billing = loadSource("lib/billing.ts", {
     "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
     "@/lib/admin-settings": { getPublicationCreditCost: async () => publicationCreditCost },
     "@/models/BillingLedgerDB": { create: async () => [] },
     "@/models/CheckoutChargeDB": {
-      find: () => ({
+      find: (filter) => ((chargeFilter = filter), {
         sort: () => ({
           lean: async () => charges,
         }),
@@ -1730,7 +1751,7 @@ test("billing entitlements prioritize monthly capacity and expose package credit
     },
     "@/models/EventDB": {
       findById: () => ({ select: () => ({ lean: async () => null }) }),
-      countDocuments: async () => 1,
+      countDocuments: async () => activeMonthlyEvents,
     },
     "@/models/OrganizationDB": {},
     "@/models/RSVPDB": {},
@@ -1742,8 +1763,21 @@ test("billing entitlements prioritize monthly capacity and expose package credit
   assert.equal(monthly.monthlyUsage.limit, 3);
   assert.equal(monthly.availableCredits, 2);
 
-  subscription = null;
+  activeMonthlyEvents = 3;
+  const atLimit = await billing.getBillingEntitlements(orgId);
+  assert.equal(atLimit.code, "PLAN_LIMIT_REACHED");
+  assert.equal(atLimit.publicationAllowed, false);
+  assert.equal(atLimit.availableCredits, 2);
   charges = [];
+  assert.equal((await billing.getBillingEntitlements(orgId)).code, "PLAN_LIMIT_REACHED");
+
+  subscription.maxActiveEvents = null;
+  activeMonthlyEvents = 20000;
+  const unlimited = await billing.getBillingEntitlements(orgId);
+  assert.equal(unlimited.publicationAllowed, true);
+  assert.equal(unlimited.benefitKind, "monthly");
+  assert.equal(unlimited.monthlyUsage.limit, null);
+  subscription = null;
   const packageOnly = await billing.getBillingEntitlements(orgId);
   assert.equal(packageOnly.publicationAllowed, false);
   assert.equal(packageOnly.code, "PLAN_REQUIRED");
@@ -1759,6 +1793,12 @@ test("billing entitlements prioritize monthly capacity and expose package credit
   assert.equal(credits.benefitKind, "package");
   assert.equal(credits.availableCredits, 1);
   assert.equal(credits.publicationCreditCost, 1);
+  assert.equal(Object.hasOwn(chargeFilter, "validUntil"), false);
+  assert.equal(chargeFilter.status, "approved");
+  charges[0].validUntil = new Date("2020-01-01T00:00:00Z");
+  const oldCredits = await billing.getBillingEntitlements(orgId);
+  assert.equal(oldCredits.availableCredits, 1);
+  assert.equal(oldCredits.creditOptions[0].validUntil, null);
 
   publicationCreditCost = 2;
   const insufficient = await billing.getBillingEntitlements(orgId);
@@ -1797,6 +1837,8 @@ test("package publication debits the configured credit cost across compatible ba
     publicationPeriodDays: 30,
     validUntil: new Date(Date.now() + 30 * 86400000),
   }));
+  let subscription = null;
+  let activeMonthlyEvents = 0;
   const consumed = new Map();
   const savedPublications = [];
   const ledgers = [];
@@ -1838,10 +1880,11 @@ test("package publication debits the configured credit cost across compatible ba
         }),
       }),
       updateOne: async () => ({ matchedCount: 1 }),
+      countDocuments: () => ({ session: async () => activeMonthlyEvents }),
     },
     "@/models/RSVPDB": { aggregate: () => ({ session: async () => [] }) },
     "@/models/SubscriptionDB": {
-      findOne: () => ({ session: () => ({ lean: async () => null }) }),
+      findOne: () => ({ session: () => ({ lean: async () => subscription }) }),
     },
     "@/models/CheckoutChargeDB": {
       find: () => ({
@@ -1859,8 +1902,35 @@ test("package publication debits the configured credit cost across compatible ba
     },
   });
 
+  subscription = {
+    _id: new ObjectId(),
+    status: "active",
+    expiresAt: new Date(Date.now() + 30 * 86400000),
+    peoplePerEvent: 100,
+    maxActiveEvents: 1,
+  };
+  const priorityGrant = await billing.activateEventPublication(orgId, eventId, session, "package");
+  assert.equal(priorityGrant.kind, "monthly");
+  assert.equal(consumed.size, 0);
+  assert.ok(ledgers.every((entry) => entry.kind !== "credit_consumed"));
+  activeMonthlyEvents = 1;
+  await assert.rejects(
+    billing.activateEventPublication(orgId, eventId, session, "package"),
+    (error) => error.code === "PLAN_LIMIT_REACHED",
+  );
+  assert.equal(consumed.size, 0);
+
+  subscription.maxActiveEvents = null;
+  activeMonthlyEvents = 20000;
+  const unlimitedGrant = await billing.activateEventPublication(orgId, eventId, session, "monthly");
+  assert.equal(unlimitedGrant.kind, "monthly");
+  assert.equal(consumed.size, 0);
+
+  subscription = null;
+  savedPublications.length = 0;
   const grant = await billing.activateEventPublication(orgId, eventId, session, "package");
   assert.equal(grant.kind, "package");
+  assert.equal(grant.validUntil.getTime() - grant.activatedAt.getTime(), 30 * 86400000);
   assert.equal(grant.chargeId, charges[0]._id);
   assert.deepEqual([...consumed.values()], [1, 1]);
   assert.equal(savedPublications.length, 1);
@@ -2133,4 +2203,76 @@ test("invitation versions are only readable by the owning organization", async (
   assert.equal((await get("?numero=abc")).status, 400);
   ownerOrg = otherOrganization;
   assert.equal((await get()).status, 404);
+});
+
+test("executive dashboard windows use equivalent completed calendar days in São Paulo", () => {
+  const { dashboardDateRanges } = loadSource("lib/admin-dashboard-metrics.ts", {
+    "@/lib/mongodb": {},
+    "@/lib/timezone": loadSource("lib/timezone.ts", {}),
+    ...Object.fromEntries([
+      "BillingLedgerDB", "CheckoutChargeDB", "CheckoutOrderDB", "EventDB",
+      "OrganizationDB", "PaymentDB", "SubscriptionDB",
+    ].map((model) => [`@/models/${model}`, {}])),
+  });
+  const now = new Date("2026-12-05T02:59:59Z");
+  const range = dashboardDateRanges(7, now);
+  assert.equal(range.start.toISOString(), "2026-11-27T03:00:00.000Z");
+  assert.equal(range.previousStart.toISOString(), "2026-11-20T03:00:00.000Z");
+  assert.equal(range.end.toISOString(), "2026-12-04T03:00:00.000Z");
+  assert.deepEqual(range.months.map(({ key }) => key), [
+    "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12",
+  ]);
+  assert.equal(dashboardDateRanges(90, now).queryStart.toISOString(), "2026-06-07T03:00:00.000Z");
+});
+
+
+test("organizer RSVP unread count and read mutation are restricted to owned events", async () => {
+  const queries = [];
+  const { GET, PATCH } = loadSource("app/api/organizador/notificacoes/route.ts", {
+    "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
+    "@/lib/mongodb": async () => {},
+    "@/models/EventDB": { find: (filter) => { assert.equal(filter.organizationId, owner.organizationId); return { select: () => ({ lean: async () => [{ _id: ownEventId }] }) }; } },
+    "@/models/ParticipationRequestDB": { countDocuments: async (filter) => { queries.push(filter); return 0; } },
+    "@/models/RSVPChangeNotificationDB": { countDocuments: async (filter) => { queries.push(filter); return 1; }, updateMany: async (filter) => { queries.push(filter); return { modifiedCount: 0 }; } },
+  });
+  const url = origin + "/api/organizador/notificacoes";
+  const data = await (await GET(new NextRequest(url))).json();
+  assert.equal(data.unread, 1);
+  assert.equal((await PATCH(new NextRequest(url, { method: "PATCH", body: JSON.stringify({ ids: [otherEventId] }) }))).status, 200);
+  for (const filter of queries) assert.deepEqual(filter.eventId.$in, [ownEventId]);
+});
+
+test("global admin notification clearing never mutates organizer events", async () => {
+  const filters = [];
+  const { DELETE } = loadSource("app/api/dashboard/notifications/route.ts", {
+    "@/lib/admin-auth": { adminAuthorizationError: async () => null },
+    "@/lib/mongodb": async () => {},
+    "@/models/EventDB": { distinct: async (field, filter) => { assert.equal(field, "_id"); assert.equal(filter.organizationId, null); return [legacyEventId]; } },
+    "@/models/ParticipationRequestDB": { updateMany: async (filter) => { filters.push(filter); return { modifiedCount: 0 }; } },
+    "@/models/RSVPChangeNotificationDB": { updateMany: async (filter) => { filters.push(filter); return { modifiedCount: 0 }; } },
+  });
+  assert.equal((await DELETE(new NextRequest(origin))).status, 200);
+  assert.equal(filters.length, 2);
+  for (const filter of filters) assert.deepEqual(filter.eventId.$in, [legacyEventId]);
+});
+
+test("RSVP response emails distinguish statuses and target verified organization owners", async () => {
+  const sent = [];
+  const { sendRsvpResponseEmails } = loadSource("lib/rsvp-response-email.ts", {
+    "@/lib/admin-settings": { getSmtpSettings: async () => ({ enabled: true }), getAdminSettingsRecord: async () => ({}) },
+    "@/lib/smtp": { isSmtpConfigured: () => true, sendNotificationEmail: async (_smtp, mail) => { sent.push(mail); } },
+    "@/lib/email-variables": { resolvePublicAppUrl: () => origin },
+    "@/models/EventDB": { findById: () => ({ select: () => ({ lean: async () => ({ organizationId: owner.organizationId, eventName: "Casamento" }) }) }) },
+    "@/models/GuestAccountDB": { findById: () => ({ select: () => ({ lean: async () => ({ email: "guest@example.test", emailVerified: true }) }) }) },
+    "@/models/OrganizationMemberDB": { find: (filter) => { assert.equal(filter.organizationId, owner.organizationId); assert.equal(filter.role, "owner"); return { select: () => ({ lean: async () => [{ userId: owner.userId }] }) }; } },
+    "@/models/UserDB": { find: (filter) => { assert.equal(filter.role, "organizer"); assert.deepEqual(filter._id.$in, [owner.userId]); return { select: () => ({ lean: async () => [{ login: "owner@example.test" }] }) }; } },
+  });
+  for (const status of ["confirmed", "maybe", "declined"]) {
+    await sendRsvpResponseEmails({ eventId: ownEventId, accountId: owner.userId, name: "Convidado", status, companionCount: status === "confirmed" ? 3 : 0, childCompanionCount: status === "confirmed" ? 1 : 0, updated: false });
+  }
+  assert.equal(sent.length, 6);
+  assert.equal(new Set(sent.filter(mail => mail.to === "guest@example.test").map(mail => mail.subject)).size, 3);
+  assert.equal(sent.filter(mail => mail.to === "owner@example.test").length, 3);
+  assert.ok(sent[0].text.includes("2 adulto(s) e 1 criança(s)"));
+  assert.ok(sent.every(mail => mail.html.includes("/images/logo.png")));
 });

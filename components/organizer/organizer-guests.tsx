@@ -14,7 +14,7 @@ import type { GuestStatus } from "@/lib/event-management-types";
 
 const labels: Record<GuestStatus, string> = { pending: "Pendente", confirmed: "Vou", maybe: "Talvez", declined: "Não vou" };
 
-type GuestRow = { id: string; name: string; phone: string; status: GuestStatus; companionCount: number; linked: boolean; answers?: Record<string, string> };
+type GuestRow = { id: string; name: string; phone: string; status: GuestStatus; companionCount: number; childCompanionCount?: number; linked: boolean; answers?: Record<string, string> };
 
 function GuestForm({ eventId, row }: { eventId: string; row?: GuestRow }) {
   const router = useRouter();
@@ -132,7 +132,7 @@ export function OrganizerGuests({ eventId, guests, archived, invitationsEnabled,
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-medium">{row.name}</p>
-                  <p className="text-sm text-app-ink-muted">{row.phone || "Sem telefone"} · {labels[row.status]}{row.companionCount > 0 ? ` · ${row.companionCount} acompanhante(s)` : ""}</p>
+                  <p className="text-sm text-app-ink-muted">{row.phone || "Sem telefone"} · {labels[row.status]}{row.companionCount > 0 ? ` · ${row.companionCount - (row.childCompanionCount ?? 0)} adulto(s) e ${row.childCompanionCount ?? 0} criança(s) acompanhantes` : ""}</p>
                 </div>
                 {!archived && <GuestRemoval eventId={eventId} row={row} />}
               </div>

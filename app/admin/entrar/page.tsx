@@ -101,7 +101,6 @@ export default function LoginPage() {
             >
               <div className="absolute -top-24 -right-20 size-72 rounded-full border border-app-brand-fg/10" />
               <div className="absolute -right-12 -bottom-32 size-96 rounded-full border border-app-brand-fg/10" />
-              <div className="absolute bottom-16 left-8 size-40 rounded-full bg-app-brand-fg/5 blur-2xl" />
             </div>
 
             <Link className="relative flex items-center gap-3" href="/">

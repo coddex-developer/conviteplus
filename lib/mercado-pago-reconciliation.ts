@@ -29,7 +29,8 @@ export const recurringAgreement = z.object({
 export function paidInterval(approvedAt: Date, kind: "monthly" | "package", periodDays: number, existingExpiresAt?: Date) {
   const end = new Date(approvedAt);
   if (kind === "package") {
-    end.setUTCDate(end.getUTCDate() + periodDays);
+    // Créditos avulsos não expiram. A validade da publicação é controlada
+    // separadamente quando o crédito é consumido.
     return end;
   }
   if (existingExpiresAt && existingExpiresAt.getTime() > approvedAt.getTime()) {
@@ -75,9 +76,10 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
               : "awaiting_payment";
 
     if (order.kind !== "package" || !order.packagePaidBy || order.packagePaidBy === payment.id) {
+      const releaseMonthlySlot = order.kind === "monthly" && ["approved", "rejected", "cancelled", "refunded", "charged_back", "in_mediation"].includes(paymentState);
       await CheckoutOrderDB.updateOne(
         { _id: order._id },
-        { $set: { paymentState } },
+        { $set: { paymentState }, ...(releaseMonthlySlot ? { $unset: { monthlySlot: 1 } } : {}) },
         { session },
       );
     }
@@ -87,19 +89,18 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
       await order.save({ session });
     }
     const awarded = approved && (order.kind === "monthly" || order.packagePaidBy === payment.id);
-    const creditValidityDays = order.creditValidityDays ?? order.periodDays;
     const publicationPeriodDays = order.publicationPeriodDays ?? 30;
     await CheckoutChargeDB.findOneAndUpdate(filter, { $set: {
       checkoutId: order._id, organizationId: order.organizationId, status: revoked && payment.status === "approved" ? "refunded" : payment.status,
-      providerUpdatedAt: payment.date_last_updated, paidAt: payment.date_approved ?? null,
+      providerUpdatedAt: payment.date_last_updated, paidAt: payment.date_approved ?? existing?.paidAt ?? null,
       paymentState,
       refundedAmountCents: refundedAmount,
       paymentMethod: payment.payment_method_id ?? null,
       publicationPeriodDays,
-      validUntil: awarded
-        ? paidInterval(payment.date_approved!, order.kind, order.kind === "package" ? creditValidityDays : order.periodDays)
+      validUntil: awarded && order.kind === "monthly"
+        ? paidInterval(payment.date_approved!, order.kind, order.periodDays)
         : null,
-      packageCreditGrant: awarded && order.kind === "package" ? order.eventLimit : 0,
+      packageCreditGrant: awarded && order.kind === "package" ? (order.eventLimit ?? 0) : 0,
       monthlyEventLimit: awarded && order.kind === "monthly" ? order.eventLimit : 0,
       peoplePerEvent: awarded ? order.peoplePerEvent : 0,
     } }, { upsert: true, session, runValidators: true });
@@ -198,7 +199,7 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
               planId: existingSubscription.pendingPlanId,
               planName: existingSubscription.pendingPlanName ?? order.planName,
               priceCents: existingSubscription.pendingPriceCents ?? order.amountCents,
-              maxActiveEvents: existingSubscription.pendingMaxActiveEvents ?? order.eventLimit,
+              maxActiveEvents: existingSubscription.pendingMaxActiveEvents === null ? null : (existingSubscription.pendingMaxActiveEvents ?? order.eventLimit),
               peoplePerEvent: existingSubscription.pendingPeoplePerEvent ?? order.peoplePerEvent,
             }
           : {

@@ -1,41 +1,29 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { hasValidAdminSession } from "@/lib/admin-auth";
+import { AdminAccountDirectory } from "@/components/dashboard/admin-account-directory";
 import { AdminOrganizerForm } from "@/components/dashboard/admin-organizer-form";
-import { EmptyState } from "@/components/ui/empty-state";
+import { hasValidAdminSession } from "@/lib/admin-auth";
+import { directoryFilters, type DirectoryParams } from "@/lib/admin-account-directory";
+import dbConnect from "@/lib/mongodb";
+import { dateStringInTimeZone } from "@/lib/timezone";
 import UserDB from "@/models/UserDB";
-import { PageHeader } from "@/components/ui/page-header";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ antes?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<DirectoryParams> }) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
-  const query = await searchParams;
-  const before = typeof query.antes === "string" && /^[a-f0-9]{24}$/i.test(query.antes) ? query.antes : undefined;
-  const rows = await UserDB.find({ role: "organizer", ...(before ? { _id: { $lt: before } } : {}) })
-    .select("name login active").sort({ _id: -1 }).limit(26).lean();
-  const page = rows.slice(0, 25);
-  return (
-    <section className="premium-page space-y-6 p-4 sm:p-7">
-      <PageHeader eyebrow="Diretório" title="Organizadores" description="Cadastre, acompanhe e gerencie as organizações da plataforma." />
-      <details className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
-        <summary className="cursor-pointer font-heading font-semibold">Cadastrar organizador</summary>
-        <div className="mt-4"><AdminOrganizerForm /></div>
-      </details>
-      {page.length === 0 ? <EmptyState title="Nenhum organizador nesta página" /> : (
-        <ul className="divide-y divide-app-line rounded-app-xl border border-app-line bg-app-surface">
-          {page.map((row) => (
-            <li key={String(row._id)}>
-              <Link href={`/admin/organizadores/${row._id}`} className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-app-surface-muted">
-                <div className="min-w-0 break-all"><p className="font-medium">{row.name}</p><p className="text-sm text-app-ink-muted">{row.login}</p></div>
-                <span className="text-sm">{row.active ? "Ativo" : "Suspenso"}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <nav aria-label="Paginação" className="flex gap-4 text-sm">
-        {before && <Link href="/admin/organizadores" className="underline">Primeira página</Link>}
-        {rows.length > 25 && <Link href={`/admin/organizadores?antes=${page[page.length - 1]._id}`} className="underline">Próxima página</Link>}
-      </nav>
-    </section>
-  );
+  await dbConnect();
+  const { query, status, verification, page, filter } = directoryFilters(await searchParams, true);
+  const [rows, total, active, unverified, matched] = await Promise.all([
+    UserDB.find(filter).select("name login phone active emailVerifiedAt createdAt").sort({ _id: -1 }).skip((page - 1) * 25).limit(25).lean(),
+    UserDB.countDocuments({ role: "organizer" }),
+    UserDB.countDocuments({ role: "organizer", active: { $ne: false } }),
+    UserDB.countDocuments({ role: "organizer", emailVerifiedAt: null }),
+    UserDB.countDocuments(filter),
+  ]);
+  const accounts = rows.map(row => ({
+    id: String(row._id), name: row.name ?? "", email: row.login ?? "", phone: row.phone ?? "",
+    active: row.active !== false, verified: Boolean(row.emailVerifiedAt),
+    createdAt: row.createdAt ? dateStringInTimeZone(undefined, row.createdAt).split("-").reverse().join("/") : "Não informado",
+  }));
+  return <AdminAccountDirectory title="Contas de organizadores" singular="organizador" base="/admin/organizadores" form={<AdminOrganizerForm />}
+    accounts={accounts} total={total} active={active} unverified={unverified} matched={matched}
+    query={query} status={status} verification={verification} page={page} />;
 }

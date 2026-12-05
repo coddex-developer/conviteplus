@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { hasValidAdminSession } from "@/lib/admin-auth";
 import { formatDateTime } from "@/lib/date-format";
-import { BillingNav } from "@/components/dashboard/billing-nav";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -13,8 +12,7 @@ export default async function Page() {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
   const events = await WebhookEventDB.find().sort({ lastReceivedAt: -1 }).limit(50).lean();
   return <section className="premium-page space-y-5 p-4 sm:p-7">
-    <PageHeader eyebrow="Cobrança" title="Webhooks" description="Notificações assinadas do Mercado Pago. Segredos e corpo das notificações nunca são exibidos. A URL e o segredo são configurados em Configurações > Mercado Pago." />
-    <BillingNav current="Webhooks" />
+    <PageHeader eyebrow="Plataforma" title="Webhooks" description="Notificações assinadas do Mercado Pago. Segredos e corpo das notificações nunca são exibidos. A URL e o segredo são configurados em Configurações > Mercado Pago." />
     {events.length === 0 ? <EmptyState title="Nenhuma notificação válida recebida" /> : (
       <ul className="divide-y divide-app-line rounded-app-xl border border-app-line bg-app-surface">
         {events.map((event) => {

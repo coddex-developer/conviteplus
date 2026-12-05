@@ -29,7 +29,7 @@ type PublicSiteHeaderProps = {
 };
 
 const sectionLinks = [
-  { href: "#models", label: "Modelos" },
+
   { href: "#benefits", label: "Benefícios" },
   { href: "#about", label: "Sobre" },
 ];
@@ -49,11 +49,15 @@ export function PublicSiteHeader({
     "checking" | "signed-in" | "signed-out"
   >("checking");
   const [guest, setGuest] = useState<GuestSession | null>(null);
+  const [organizerSignedIn, setOrganizerSignedIn] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
+    fetch("/api/organizador/auth", { cache: "no-store", signal: controller.signal })
+      .then((response) => { if (response.ok) setOrganizerSignedIn(true); })
+      .catch(() => {});
     const timer = window.setTimeout(() => {
       fetch("/api/guest/auth/session", {
         cache: "no-store",
@@ -144,7 +148,7 @@ export function PublicSiteHeader({
         ) : null}
 
         <div className="relative flex shrink-0 items-center gap-2">
-          <Link href="/entrar" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "min-h-10")}>
+          <Link href={organizerSignedIn ? "/organizador" : "/entrar"} aria-label={organizerSignedIn ? "Acessar área do organizador" : "Entrar como organizador"} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "min-h-10")}>
             Organizador
           </Link>
           {sessionState === "checking" ? (
@@ -197,7 +201,7 @@ export function PublicSiteHeader({
                     role="menuitem"
                   >
                     <LayoutDashboard className="size-4 text-app-brand" />
-                    Acessar dashboard
+                    Área do convidado
                   </Link>
                   <button
                     className="flex min-h-10 items-center gap-3 rounded-app-md px-3 text-left text-sm font-medium text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink disabled:opacity-60"

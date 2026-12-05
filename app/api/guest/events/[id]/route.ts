@@ -30,7 +30,7 @@ export async function GET(
         .lean(),
       lookup
         ? RSVPDB.findOne({ eventId: id, ...lookup })
-            .select("name status companionCount answers")
+            .select("name status companionCount childCompanionCount answers")
             .lean()
         : null,
     ]);

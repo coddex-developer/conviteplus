@@ -73,6 +73,7 @@ export function GuestLoginForm({
 
     setSending(true);
     try {
+      const requestedAt = Date.now();
       const response = await fetch(organizer ? "/api/organizador/auth/codigo" : "/api/guest/auth/email/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -83,13 +84,11 @@ export function GuestLoginForm({
         expiresInSec?: number;
         retryAfterSec?: number;
       };
-      const recentOrganizerCode = organizer && response.status === 429 && typeof result.retryAfterSec === "number";
-      if (!response.ok && !recentOrganizerCode) {
+      if (!response.ok) {
         throw new Error(result.message ?? "Não foi possível enviar o código.");
       }
 
       const normalizedEmail = email.trim().toLowerCase();
-      const requestedAt = Date.now();
       writeGuestLoginDraft({
         email: normalizedEmail,
         expiresAt:

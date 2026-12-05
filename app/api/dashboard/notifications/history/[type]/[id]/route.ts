@@ -18,11 +18,14 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
   try {
     await dbConnect();
+    // O painel administrativo só recebe avisos de eventos legados sem organização.
+    const legacyEventIds = await EventDB.distinct("_id", { organizationId: null });
+    const adminEventScope = { eventId: { $in: legacyEventIds } };
     const item =
       type === "request"
-        ? await ParticipationRequestDB.findById(id).lean()
+        ? await ParticipationRequestDB.findOne({ _id: id, ...adminEventScope }).lean()
         : type === "change"
-          ? await RSVPChangeNotificationDB.findById(id).lean()
+          ? await RSVPChangeNotificationDB.findOne({ _id: id, ...adminEventScope }).lean()
           : null;
     if (!item) {
       return NextResponse.json(
@@ -34,12 +37,12 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     const markedReadAt = new Date();
     if (type === "request" && !item.adminReadAt) {
       await ParticipationRequestDB.updateOne(
-        { _id: id, adminReadAt: null },
+        { _id: id, ...adminEventScope, adminReadAt: null },
         { $set: { adminReadAt: markedReadAt } },
       );
     } else if (type === "change" && !item.readAt) {
       await RSVPChangeNotificationDB.updateOne(
-        { _id: id, readAt: null },
+        { _id: id, ...adminEventScope, readAt: null },
         { $set: { readAt: markedReadAt } },
       );
     }

@@ -48,7 +48,7 @@ type RSVPChangeNotification = {
   guestName: string;
   phone: string;
   changes: {
-    field: "name" | "phone" | "status" | "companionCount";
+    field: "name" | "phone" | "status" | "companionCount" | "childCompanionCount";
     from: string | number;
     to: string | number;
   }[];
@@ -66,6 +66,7 @@ const changeLabels: Record<RSVPChangeNotification["changes"][number]["field"], s
   phone: "Telefone",
   status: "Resposta",
   companionCount: "Acompanhantes",
+  childCompanionCount: "Crianças",
 };
 
 const responseLabels: Record<string, string> = {
@@ -335,7 +336,7 @@ export function AdminNotificationBell() {
                       <div className="min-w-0">
                         <Link
                           className="font-semibold hover:text-primary hover:underline"
-                          href={`/admin/notificacoes/request/${notification._id}`}
+                          href={`/admin/notificacoes/historico/request/${notification._id}`}
                           onClick={() => setOpen(false)}
                         >
                           {notification.guestName}
@@ -411,7 +412,7 @@ export function AdminNotificationBell() {
                       <div>
                         <Link
                           className="font-semibold hover:text-primary hover:underline"
-                          href={`/admin/notificacoes/change/${change._id}`}
+                          href={`/admin/notificacoes/historico/change/${change._id}`}
                           onClick={() => setOpen(false)}
                         >
                           {change.guestName}

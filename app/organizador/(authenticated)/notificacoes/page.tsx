@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { MarkRsvpNoticesRead } from "@/components/organizer/mark-rsvp-notices-read";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatDateTime } from "@/lib/date-format";
 import { requireOrganizerPage } from "@/lib/organizer-page";
+import type { RSVPChange } from "@/lib/rsvp-change-notification";
 import EventDB from "@/models/EventDB";
+import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -22,9 +25,18 @@ export default async function Page() {
     { $limit: 30 },
     { $project: { eventName: 1, date: "$pending.createdAt", guestName: "$pending.guestName", requestId: "$pending._id" } },
   ]);
+  const ownedEvents = await EventDB.find({ organizationId: scope.organizationId, archivedAt: null }).select("eventName").lean();
+  const names = new Map(ownedEvents.map(event => [String(event._id), event.eventName]));
+  const responses = await RSVPChangeNotificationDB.find({ eventId: { $in: ownedEvents.map(event => event._id) } }).sort({ createdAt: -1 }).limit(50).lean();
+  const labels: Record<string, string> = { confirmed: "Vai participar", maybe: "Talvez", declined: "Não vai", pending: "Pendente", companionCount: "Acompanhantes", childCompanionCount: "Crianças", name: "Nome", phone: "Telefone" };
   return (
     <section className="space-y-5">
-      <PageHeader eyebrow="Atualizações" title="Notificações" description="Pedidos recentes que ainda precisam de análise." />
+      <PageHeader eyebrow="Atualizações" title="Notificações" description="Acompanhe respostas de convidados e pedidos de participação." />
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Respostas dos convidados</h2><MarkRsvpNoticesRead ids={responses.filter(row => !row.organizerReadAt).map(row => String(row._id))} /></div>
+      {responses.length === 0 ? <EmptyState title="Nenhuma resposta recente" /> : <ul className="divide-y divide-app-line rounded-app-xl border border-app-line bg-app-surface">
+        {responses.map(row => <li key={String(row._id)} className={row.organizerReadAt ? "" : "bg-app-brand-soft/30"}><Link href={`/organizador/eventos/${row.eventId}/confirmacoes`} className="block p-4 hover:bg-app-surface-muted"><p className="font-medium">{row.guestName} · {names.get(String(row.eventId))}</p><p className="text-sm text-app-ink-muted">{row.changes.map((change: RSVPChange) => `${labels[change.field] ?? (change.field === "status" ? "Resposta" : change.field)}: ${labels[String(change.to)] ?? String(change.to)}`).join(" · ")}</p><p className="text-xs text-app-ink-muted">{formatDateTime(row.createdAt.toISOString())}</p></Link></li>)}
+      </ul>}
+      <h2 className="text-lg font-semibold">Pedidos de participação</h2>
       {events.length === 0 ? <EmptyState title="Nenhum pedido pendente" /> : (
         <ul className="divide-y divide-app-line rounded-app-xl border border-app-line bg-app-surface">
           {events.map((event) => (

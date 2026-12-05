@@ -1,11 +1,13 @@
 import { CalendarDays, Layers3, Package, SlidersHorizontal } from "lucide-react";
 import { redirect } from "next/navigation";
 import { PlanAvailability, PlanEditor } from "@/components/dashboard/billing-forms";
+import { PublicationCreditCostForm } from "@/components/dashboard/publication-credit-cost-form";
 import { BillingNav } from "@/components/dashboard/billing-nav";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasValidAdminSession } from "@/lib/admin-auth";
+import { getPublicationCreditCost } from "@/lib/admin-settings";
 import { formatBrl } from "@/lib/billing-display";
 import PlanDB from "@/models/PlanDB";
 
@@ -26,18 +28,22 @@ function PlanDetail({ label, value }: { label: string; value: string | number })
 
 export default async function Page() {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
-  const plans = await PlanDB.find().sort({ available: -1, _id: -1 }).lean();
+  const [plans, publicationCreditCost] = await Promise.all([
+    PlanDB.find().sort({ available: -1, _id: -1 }).lean(),
+    getPublicationCreditCost(),
+  ]);
   const available = plans.filter((plan) => plan.available).length;
 
   return (
     <section className="premium-page space-y-6 p-4 sm:p-7">
       <PageHeader
         eyebrow="Cobrança"
-        title="Planos"
+        title="Planos e créditos"
         description="Gerencie as assinaturas mensais, os pacotes de publicação e os planos de ativação manual."
         actions={<PlanEditor />}
       />
-      <BillingNav current="Planos" />
+      <BillingNav current="Planos e créditos" />
+      <PublicationCreditCostForm initialCost={publicationCreditCost} />
 
       {plans.length === 0 ? (
         <EmptyState
@@ -84,11 +90,11 @@ export default async function Page() {
                   </div>
 
                   <dl className="mx-5 mb-5 space-y-2 rounded-app-xl border border-app-line bg-app-surface-muted/40 px-3.5 py-3 text-sm">
-                    <PlanDetail label={purchaseKind === "package" ? "Créditos de publicação" : "Eventos ativos"} value={maxActiveEvents} />
+                    <PlanDetail label={purchaseKind === "package" ? "Créditos de publicação" : "Eventos ativos"} value={maxActiveEvents ?? "Ilimitado"} />
                     {peoplePerEvent && <PlanDetail label="Pessoas por evento" value={peoplePerEvent} />}
                     {purchaseKind === "package" && (
                       <>
-                        <PlanDetail label="Validade dos créditos" value={`${creditValidityDays ?? periodDays} dias`} />
+                        <PlanDetail label="Validade dos créditos" value="Sem validade" />
                         <PlanDetail label="Duração da publicação" value={`${publicationPeriodDays ?? 30} dias`} />
                       </>
                     )}
@@ -96,7 +102,7 @@ export default async function Page() {
 
                   <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-app-line px-5 py-3.5">
                     <PlanEditor plan={{
-                      id, name, description, priceCents, periodDays, maxActiveEvents, purchaseKind,
+                      id, name, description, priceCents, periodDays, maxActiveEvents: maxActiveEvents ?? null, purchaseKind,
                       peoplePerEvent: peoplePerEvent ?? undefined, creditValidityDays, publicationPeriodDays,
                     }} />
                     <PlanAvailability id={id} available={plan.available} />

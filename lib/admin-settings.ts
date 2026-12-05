@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
+import type { ClientSession } from "mongoose";
 import dbConnect from "@/lib/mongodb";
 import { featureEnabled } from "@/lib/feature-flags";
 import OAuthRevisionDB from "@/models/OAuthRevisionDB";
@@ -102,18 +103,20 @@ export async function getAdminSettingsForClient() {
       },
     },
     billing: {
-      publicationCreditCost: Number.isInteger(settings?.publicationCreditCost) &&
-        settings.publicationCreditCost > 0
-        ? settings.publicationCreditCost
-        : 1,
+      publicationCreditCost: normalizePublicationCreditCost(settings?.publicationCreditCost),
     },
   };
 }
 
-export async function getPublicationCreditCost() {
-  const settings = await getAdminSettingsRecord();
-  const configured = settings?.publicationCreditCost;
-  return Number.isInteger(configured) && configured > 0 ? configured : 1;
+export function normalizePublicationCreditCost(value: number | null | undefined) {
+  return value != null && Number.isInteger(value) && value >= 1 && value <= 100 ? value : 1;
+}
+
+export async function getPublicationCreditCost(session?: ClientSession) {
+  await dbConnect();
+  const settings = await AdminSettingsDB.findOne({ key: SETTINGS_KEY })
+    .select("publicationCreditCost").session(session ?? null).lean();
+  return normalizePublicationCreditCost(settings?.publicationCreditCost);
 }
 
 export function getLegacyGoogleOAuthCredentials(settings: Awaited<ReturnType<typeof getAdminSettingsRecord>>) {
