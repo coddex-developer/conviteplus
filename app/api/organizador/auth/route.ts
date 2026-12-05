@@ -19,7 +19,9 @@ const Login = z.object({
 export async function GET(request: NextRequest) {
   const scope = await getOrganizerScope(request);
   if (!scope) return organizerAuthorizationError();
-  return NextResponse.json({ authenticated: true, organizationId: String(scope.organizationId) });
+  const user = await UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name login googlePicture").lean();
+  if (!user) return organizerAuthorizationError();
+  return NextResponse.json({ authenticated: true, organizationId: String(scope.organizationId), name: user.name, email: user.login, googlePicture: user.googlePicture ?? null }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: NextRequest) {
