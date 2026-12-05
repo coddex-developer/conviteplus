@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatBrl } from "@/lib/billing-display";
+import { pendingCoverKey, uploadStoredCover, removeLocalCover } from "@/lib/studio-local-cover";
 
 type Offer = {
   id: string;
@@ -52,6 +53,7 @@ type PaywallResponse = {
     id: string;
     eventName: string;
     image: string;
+    localCoverPending?: boolean;
     dateOfEvent: string;
     timeOfEvent: string;
     addressOfEvent: string;
@@ -107,13 +109,15 @@ export function PublicationPaywall({
     setPending(true);
     setError("");
     try {
+      const image = data?.event?.localCoverPending ? await uploadStoredCover(pendingCoverKey(eventId)) : undefined;
       const response = await fetch(`/api/organizador/eventos/${eventId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ published: true, benefitKind: kind }),
+        body: JSON.stringify({ published: true, benefitKind: kind, ...(image ? { image } : {}) }),
       });
       const result = await response.json() as { message?: string };
       if (!response.ok) throw new Error(result.message ?? "Não foi possível publicar o convite.");
+      if (image) await removeLocalCover(pendingCoverKey(eventId)).catch(() => {});
       toast.success("Convite publicado");
       onOpenChange(false);
       router.refresh();
@@ -138,7 +142,7 @@ export function PublicationPaywall({
           eventId,
           purchaseContext: "publication",
           intendedAction: "publish",
-          autoPublishRequested: autoPublish,
+          autoPublishRequested: autoPublish && !data?.event?.localCoverPending,
         }),
       });
       const result = await response.json() as { url?: string; orderId?: string; message?: string; code?: string };
@@ -209,6 +213,8 @@ export function PublicationPaywall({
                   </div>
                 </article>
               )}
+
+              {event?.localCoverPending && <div className="rounded-app-xl border border-app-line bg-app-surface-muted p-3 text-sm">A foto do convite está salva neste navegador. Ela será enviada ao publicar. Se você precisar contratar um plano, volte a este evento após o pagamento para finalizar a publicação. <Link className="font-semibold underline" href={`/organizador/eventos/${eventId}/editar`}>Abrir estúdio</Link></div>}
 
               {canUseMonthly && (
                 <article className="rounded-[1.25rem] border border-app-success/30 bg-app-success-soft p-5">
@@ -292,10 +298,10 @@ export function PublicationPaywall({
 
               {!entitlements.publicationAllowed && !hasMonthlyCoverage && selected && data.checkoutAvailability[selected.purchaseKind] && (
                 <div className="space-y-4 rounded-[1.25rem] border border-app-line bg-app-surface-muted/50 p-4">
-                  <label className="flex min-h-11 items-center gap-3 text-sm">
+                  {!event?.localCoverPending && <label className="flex min-h-11 items-center gap-3 text-sm">
                     <input type="checkbox" checked={autoPublish} onChange={(event) => setAutoPublish(event.target.checked)} />
                     Publicar meu convite automaticamente após a confirmação
-                  </label>
+                  </label>}
                   <p className="text-xs leading-5 text-app-ink-muted">
                     Você será redirecionado ao Mercado Pago. Nenhuma cobrança será feita sem concluir a autorização no ambiente do provedor.
                   </p>
