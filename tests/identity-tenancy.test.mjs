@@ -2276,3 +2276,31 @@ test("RSVP response emails distinguish statuses and target verified organization
   assert.ok(sent[0].text.includes("2 adulto(s) e 1 criança(s)"));
   assert.ok(sent.every(mail => mail.html.includes("/images/logo.png")));
 });
+
+
+test("remarketing settings are disabled by default and accept only validated provider IDs", () => {
+  const { marketingSettingsSchema, marketingDefaults } = loadSource("lib/marketing-settings.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/models/MarketingSettingsDB": {},
+  });
+  assert.equal(marketingDefaults.googleEnabled, false);
+  assert.equal(marketingDefaults.metaEnabled, false);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, googleEnabled: true }).success, false);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, metaEnabled: true, metaPixelId: "<script>" }).success, false);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, googleEnabled: true, googleAdsId: "AW-123456789", metaEnabled: true, metaPixelId: "123456789012345" }).success, true);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, arbitraryScript: "alert(1)" }).success, false);
+});
+
+test("remarketing admin API rejects unauthenticated settings changes", async () => {
+  const { PATCH } = loadSource("app/api/admin/marketing/route.ts", {
+    "@/lib/admin-auth": { getAdminSession: async () => null },
+    "@/lib/marketing-settings": {},
+    "@/lib/db-transaction": {},
+    "@/lib/audit": {},
+    "@/models/MarketingSettingsDB": {},
+  });
+  const response = await PATCH(new NextRequest(origin + "/api/admin/marketing", {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ googleEnabled: true }),
+  }));
+  assert.equal(response.status, 401);
+});
