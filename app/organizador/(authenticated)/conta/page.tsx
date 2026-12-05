@@ -61,7 +61,7 @@ async function Account() {
         </div>
         <div className="account-plan-meta">
           <div><CalendarDays size={20} aria-hidden="true" /><span>Válido até<strong>{plan.expiresAt ? dateFormat.format(plan.expiresAt) : "Sem vencimento"}</strong></span></div>
-          <div><Ticket size={20} aria-hidden="true" /><span>Publicações<strong>{plan.active ? "Ilimitadas" : `${plan.maxActiveEvents ?? "—"} ativas`}</strong></span></div>
+          <div><Ticket size={20} aria-hidden="true" /><span>Limite de eventos ativos<strong>{plan.maxActiveEvents ?? "—"}</strong></span></div>
         </div>
       </section>
 
@@ -71,11 +71,7 @@ async function Account() {
         <Link href="/organizador/assinatura" className="account-outline-button">Comprar créditos</Link>
       </section>
 
-      <section className="account-usage-card cp-enter cp-enter-delay-3">
-        <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><BarChart3 size={20} aria-hidden="true" /><h2>Uso do sistema</h2></div><strong>{plan.maxActiveEvents ? `${Math.min(100, Math.round((plan.maxActiveEvents / Math.max(plan.maxActiveEvents, 20)) * 100))}% utilizado` : "Acompanhe seus limites"}</strong></div>
-        <div className="account-progress" aria-hidden="true"><span style={{ width: plan.maxActiveEvents ? `${Math.min(100, Math.round((plan.maxActiveEvents / Math.max(plan.maxActiveEvents, 20)) * 100))}%` : "0%" }} /></div>
-        <p>{plan.maxActiveEvents ? `${plan.maxActiveEvents} eventos ativos no limite do seu plano.` : "Seu limite aparecerá após a contratação de um plano."}</p>
-      </section>
+      <section className="account-usage-card cp-enter cp-enter-delay-3"><div className="flex items-center gap-2"><BarChart3 size={20} aria-hidden="true" /><h2>Limites do plano</h2></div><p>{plan.maxActiveEvents ? `Até ${plan.maxActiveEvents} eventos ativos.` : "Consulte os planos para conhecer os limites disponíveis."}</p></section>
 
       <section className="account-options-card cp-enter cp-enter-delay-4" aria-label="Configurações da conta">
         {accountRows.map(({ href, icon: Icon, title, description }) => <Link className="account-option-row" href={href} key={title}><Icon size={23} aria-hidden="true" /><span><strong>{title}</strong><small>{description}</small></span><ChevronRight className="ml-auto" size={20} aria-hidden="true" /></Link>)}

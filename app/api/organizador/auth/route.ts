@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     await dbConnect();
     const verification = await verifyOtp(email, "organizer_login", code);
     if (!verification.ok) {
-      return NextResponse.json({ message: "Código inválido ou expirado. Solicite um novo código." }, { status: 401 });
+      return NextResponse.json({ message: verification.message }, { status: 401 });
     }
 
     const result = await withDbTransaction(async (session) => {
