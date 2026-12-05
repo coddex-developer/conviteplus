@@ -871,6 +871,26 @@ body.invitation-studio-open [data-dashboard-content] {
 .account-security-card h2 { color: #fff; font-size: .88rem; font-weight: 750; }
 .account-security-card p { margin-top: .2rem; color: #c4bdcc; font-size: .75rem; line-height: 1.5; }
 
+/* Perfil acompanha os mesmos tons e superfícies do painel do organizador. */
+.account-profile-card, .account-plan-card, .account-credit-card, .account-usage-card, .account-options-card, .account-edit-card, .account-security-card {
+  border-color: var(--app-line); background: var(--app-surface); color: var(--app-ink); box-shadow: var(--shadow-app-xs);
+}
+.account-profile-card { background: var(--app-brand-soft); }
+.account-avatar { border-color: var(--app-surface); background: var(--app-surface); color: var(--app-brand-ink); }
+.account-eyebrow, .account-settings-link, .account-row-arrow, .account-outline-button { color: var(--app-brand-ink); }
+.account-profile-name { white-space: normal; overflow-wrap: anywhere; }
+.account-profile-contact { color: var(--app-ink-muted); overflow-wrap: anywhere; }
+.account-plan-card p, .account-plan-meta span, .account-credit-card small, .account-usage-card > p, .account-option-row small, .account-security-card p { color: var(--app-ink-muted); }
+.account-plan-meta { border-color: var(--app-line); }
+.account-plan-meta strong, .account-credit-card p, .account-credit-card strong, .account-security-card h2 { color: var(--app-ink); }
+.account-plan-meta > div, .account-credit-card, .account-option-row > svg:first-child, .account-security-card { color: var(--app-brand-ink); }
+.account-outline-button { border-color: var(--app-line-strong); }
+.account-option-row { color: var(--app-ink); }
+.account-option-row + .account-option-row { border-color: var(--app-line); }
+.account-edit-card label { color: var(--app-ink); }
+.account-edit-card input { border-color: var(--app-line-strong); background: var(--app-surface); color: var(--app-ink); }
+.account-usage-card > div > strong { color: var(--app-ink-muted); }
+
 @media (min-width: 48rem) {
   .account-profile-card, .account-plan-card, .account-credit-card, .account-usage-card, .account-options-card, .account-edit-card, .account-security-card { border-radius: 1.5rem; }
   .account-profile-card, .account-plan-card, .account-credit-card, .account-usage-card { padding: 1.4rem 1.5rem; }
