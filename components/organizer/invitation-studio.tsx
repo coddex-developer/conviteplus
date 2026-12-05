@@ -225,6 +225,7 @@ export function InvitationStudio({
   const storageKey = `conviteplus:invitation-draft:${organizationId}:${initialEvent?.id ?? "new"}`;
   const imageStorageKey = initialEvent ? pendingCoverKey(initialEvent.id) : storageKey;
   const fileRef = useRef<HTMLInputElement>(null);
+  const stepperRef = useRef<HTMLOListElement>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
   const [draft, setDraft] = useState<Draft>(
@@ -532,7 +533,11 @@ export function InvitationStudio({
   async function applyCrop(dataUrl: string) {
     if (!isLocalCover(dataUrl)) throw new Error("Não foi possível gerar o recorte.");
     await saveLocalCover(imageStorageKey, { dataUrl });
-    update({ image: dataUrl, localCoverPending: true, design: { ...draft.design, photoPositionX: 50, photoPositionY: 50 } });
+    const nextDraft = { ...draft, image: dataUrl, localCoverPending: true, design: { ...draft.design, photoPositionX: 50, photoPositionY: 50 } };
+    update(nextDraft);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ draft: { ...nextDraft, image: "" }, flowVersion: 2, step, furthestStep, invitationVersion: initialEvent?.invitationVersion ?? 0 }));
+    } catch { setSaveState("error"); }
     toast.success("Foto recortada e salva neste navegador.");
   }
 
@@ -540,6 +545,15 @@ export function InvitationStudio({
     update({ image, localCoverPending: false, design: { ...draft.design, photoPositionX: 50, photoPositionY: 50 } });
     setShowLibrary(false);
   }
+
+  useEffect(() => {
+    const list = stepperRef.current;
+    const current = list?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (list && current && list.scrollWidth > list.clientWidth) {
+      const left = current.offsetLeft - list.offsetLeft - (list.clientWidth - current.clientWidth) / 2;
+      list.scrollTo({ left: Math.max(0, left), behavior: "auto" });
+    }
+  }, [step]);
 
   function goTo(nextStep: number) {
     setError("");
@@ -730,7 +744,7 @@ export function InvitationStudio({
         </div>
       </header>
 
-      <ol aria-label="Etapas do convite" className="studio-stepper">
+      <ol ref={stepperRef} aria-label="Etapas do convite" className="studio-stepper">
         {steps.map((label, index) => {
           const current = index === step;
           const completed = index < furthestStep && !current;
@@ -858,6 +872,8 @@ export function InvitationStudio({
                       required
                     >
                       <DatePicker
+                        compact
+                        placeholder="dd/mm/aaaa"
                         id={inputId("dateOfEvent")}
                         invalid={scheduleIssue?.field === "dateOfEvent"}
                         label="Escolha a data do evento"
@@ -881,6 +897,7 @@ export function InvitationStudio({
                         onChange={(event) => updateEventTime(event.target.value)}
                         required
                         type="time"
+                        className="min-w-0 px-2 h-11"
                         value={draft.timeOfEvent}
                       />
                     </Field>
@@ -931,6 +948,7 @@ export function InvitationStudio({
                         label="Data-limite"
                       >
                         <DatePicker
+                          compact
                           allowClear
                           disabled={!draft.dateOfEvent}
                           id={inputId("deadline-date")}
@@ -939,7 +957,7 @@ export function InvitationStudio({
                           max={draft.dateOfEvent || undefined}
                           min={today}
                           onChange={updateDeadlineDate}
-                          placeholder="Sem prazo definido"
+                          placeholder="dd/mm/aaaa"
                           value={draft.rsvpDeadline.slice(0, 10)}
                         />
                       </Field>
@@ -951,7 +969,7 @@ export function InvitationStudio({
                           min={draft.rsvpDeadline.slice(0, 10) === today ? currentTime : undefined}
                           max={draft.rsvpDeadline.slice(0, 10) === draft.dateOfEvent ? draft.timeOfEvent || undefined : undefined}
                           onChange={(event) => updateDeadlineTime(event.target.value)}
-                          className="min-w-0 px-2" type="time"
+                          className="min-w-0 px-2 h-11" type="time"
                           value={draft.rsvpDeadline.slice(11, 16)}
                         />
                       </Field>
@@ -1039,7 +1057,7 @@ export function InvitationStudio({
                   {showLibrary && <div className="grid max-h-[45dvh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
                     {Array.from(new Map(INVITATION_TEMPLATE_CATALOG.map(item => [item.photo, item])).values()).map(item => <button type="button" key={item.photo} aria-pressed={draft.image === item.photo} onClick={() => chooseLibraryImage(item.photo)} className="overflow-hidden rounded-app-lg border border-app-line p-1 text-left"><span role="img" aria-label={item.label} className="block aspect-[4/3] rounded-lg bg-cover bg-center" style={{ backgroundImage: "url(" + JSON.stringify(item.photo) + ")" }} /><span className="block truncate px-1 py-1 text-xs">{item.label}</span></button>)}
                   </div>}
-                  {draft.image && <Button type="button" variant="ghost" onClick={() => chooseLibraryImage("")}><Trash2 />Usar imagem padrão do modelo</Button>}
+                  {(draft.image || draft.localCoverPending) && <Button type="button" variant="ghost" onClick={() => chooseLibraryImage("")}><Trash2 />Usar imagem padrão do modelo</Button>}
                   <p className="text-xs text-app-ink-muted">Fotos da sua galeria ficam neste navegador até a publicação. As imagens do sistema não precisam de upload.</p>
                       <Field htmlFor={inputId("ornament")} label="Adornos">
                         <Select id={inputId("ornament")} value={draft.design.ornament} onChange={(event) => update({ design: { ...draft.design, ornament: event.target.value as InvitationDesign["ornament"] } })}>
@@ -1284,7 +1302,7 @@ export function InvitationStudio({
               </div>
             </div>
             <div className="studio-preview__frame" data-device={previewDevice}>
-              <InvitationView effectRun={effectRun} previewEvent={previewEvent} />
+              <InvitationView effectRun={effectRun} previewEvent={{ ...previewEvent, invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />
             </div>
             <Button type="button" variant="outline" onClick={() => setEffectRun((value) => value + 1)}><Sparkles />Experimentar efeito</Button>
             <small>Interações simuladas. Nenhuma autenticação ou RSVP é enviado nesta prévia.</small>
