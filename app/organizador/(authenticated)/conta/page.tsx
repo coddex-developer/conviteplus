@@ -1,3 +1,4 @@
+import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CalendarDays, ShieldCheck, Ticket, UserRound, Users } from "lucide-react";
@@ -28,7 +29,7 @@ async function Account() {
   if (!user) notFound();
 
   const stats = [
-    { title: "Créditos avulsos", value: plan.availableCredits.toLocaleString("pt-BR"), icon: Ticket, tone: "bg-app-accent-soft text-app-accent-ink" },
+    { title: "Créditos avulsos", value: <CreditOdometer value={plan.availableCredits} />, icon: Ticket, tone: "bg-app-accent-soft text-app-accent-ink" },
     { title: "Publicações no plano", value: plan.maxActiveEvents ?? "—", icon: CalendarDays, tone: "bg-app-success-soft text-app-success-ink" },
     { title: "Pessoas por evento", value: plan.peoplePerEvent ?? "—", icon: Users, tone: "bg-app-warning-soft text-app-warning-ink", wide: "col-span-2 lg:col-span-1" },
   ];
