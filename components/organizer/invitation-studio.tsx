@@ -23,6 +23,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
 import { StudioExtras } from "@/components/organizer/studio-extras";
+import { StudioImageCrop } from "@/components/organizer/studio-image-crop";
+import { isLocalCover, pendingCoverKey, readLocalCover, saveLocalCover, removeLocalCover, uploadStoredCover } from "@/lib/studio-local-cover";
 import {
   Dialog,
   DialogContent,
@@ -50,7 +52,9 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { validateEventSchedule } from "@/lib/event-schedule";
 import { dateStringInTimeZone, parseEventDateTime } from "@/lib/timezone";
 
-const steps = ["Ocasião", "Detalhes", "Modelo", "Personalizar", "Revisar"] as const;
+const steps = ["Ocasião", "Modelo", "Evento", "Participação", "Imagens", "Visual", "Presentes", "Revisar"] as const;
+const reviewStep = steps.length - 1;
+const states = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 const effectLabels: Record<InvitationEffect, string> = {
   none: "Sem efeito",
   confetti: "Confetes",
@@ -82,6 +86,7 @@ type Draft = {
   city: string;
   state: string;
   image: string;
+  localCoverPending?: boolean;
   locationUrl: string;
   attentionMessage: string;
   allowCompanions: boolean;
@@ -121,6 +126,7 @@ const emptyDraft: Draft = {
   city: "",
   state: "SP",
   image: "",
+  localCoverPending: false,
   locationUrl: "",
   attentionMessage: "",
   allowCompanions: false,
@@ -134,11 +140,7 @@ const emptyDraft: Draft = {
   gifts: [],
 };
 
-const detailFields = [
-  ["addressOfEvent", "Endereço", "text"],
-  ["city", "Cidade", "text"],
-  ["state", "Estado", "text"],
-] as const;
+
 
 function inputId(field: string) {
   return `invitation-studio-${field}`;
@@ -209,54 +211,7 @@ function TemplateGallery({
   );
 }
 
-async function uploadCover(file: File, onProgress: (value: number) => void) {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-    throw new Error("Escolha uma imagem JPG, PNG ou WebP.");
-  }
-  if (file.size === 0 || file.size > 5 * 1024 * 1024) {
-    throw new Error("A imagem deve ter no máximo 5 MB.");
-  }
-  const signatureResponse = await fetch("/api/organizador/uploads/image", {
-    method: "POST",
-    cache: "no-store",
-  });
-  const signature = await signatureResponse.json() as {
-    cloudName?: string; apiKey?: string; timestamp?: number; folder?: string;
-    publicId?: string; signature?: string; message?: string;
-  };
-  if (!signatureResponse.ok || !signature.cloudName || !signature.apiKey ||
-    !signature.timestamp || !signature.folder || !signature.publicId || !signature.signature) {
-    throw new Error(signature.message ?? "Não foi possível preparar o envio.");
-  }
-  const body = new FormData();
-  body.set("file", file);
-  body.set("api_key", signature.apiKey);
-  body.set("timestamp", String(signature.timestamp));
-  body.set("folder", signature.folder);
-  body.set("public_id", signature.publicId);
-  body.set("signature", signature.signature);
 
-  const uploaded = await new Promise<{ secure_url?: string; resource_type?: string; error?: { message?: string } }>(
-    (resolve, reject) => {
-      const request = new XMLHttpRequest();
-      request.open("POST", `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloudName!)}/image/upload`);
-      request.upload.onprogress = (event) => {
-        if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100));
-      };
-      request.onerror = () => reject(new Error("A conexão caiu durante o envio. Tente novamente."));
-      request.onload = () => {
-        try { resolve(JSON.parse(request.responseText)); }
-        catch { reject(new Error("O serviço de imagens devolveu uma resposta inválida.")); }
-      };
-      request.send(body);
-    },
-  );
-  if (uploaded.resource_type !== "image" || !uploaded.secure_url?.startsWith("https://res.cloudinary.com/")) {
-    throw new Error(uploaded.error?.message ?? "Não foi possível enviar a imagem.");
-  }
-  onProgress(100);
-  return uploaded.secure_url;
-}
 
 export function InvitationStudio({
   organizationId,
@@ -268,13 +223,16 @@ export function InvitationStudio({
   const router = useRouter();
   const editing = Boolean(initialEvent);
   const storageKey = `conviteplus:invitation-draft:${organizationId}:${initialEvent?.id ?? "new"}`;
+  const imageStorageKey = initialEvent ? pendingCoverKey(initialEvent.id) : storageKey;
   const fileRef = useRef<HTMLInputElement>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [showLibrary, setShowLibrary] = useState(false);
   const [draft, setDraft] = useState<Draft>(
     () => initialEvent?.draft ?? emptyDraft,
   );
   const [step, setStep] = useState(0);
   const [furthestStep, setFurthestStep] = useState(
-    initialEvent ? 4 : 0,
+    initialEvent ? reviewStep : 0,
   );
   const [ready, setReady] = useState(false);
   const [saveState, setSaveState] = useState<"saving" | "saved" | "error">("saved");
@@ -350,11 +308,13 @@ export function InvitationStudio({
     !draft.timeOfEvent && "Horário",
     !draft.addressOfEvent.trim() && "Endereço",
     !draft.city.trim() && "Cidade",
+    !draft.state.trim() && "Estado",
   ].filter(Boolean) as string[];
   const missing = [
     !draft.occasionSelected && "Ocasião",
     ...detailMissing,
     !draft.templateSelected && "Modelo",
+    draft.localCoverPending && !isLocalCover(draft.image) && "Imagem local",
   ].filter(Boolean) as string[];
   const incompleteDeadline = Boolean(
     draft.rsvpDeadline &&
@@ -386,37 +346,34 @@ export function InvitationStudio({
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    let active = true;
+    const timer = window.setTimeout(async () => {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null") as {
-          draft?: Draft;
-          step?: number;
-          furthestStep?: number;
-          invitationVersion?: number;
+          draft?: Draft; step?: number; furthestStep?: number; invitationVersion?: number; flowVersion?: number;
         } | null;
         const design = invitationDesignForClient(saved?.draft?.design);
-        const compatibleEdit = !initialEvent ||
-          saved?.invitationVersion === initialEvent.invitationVersion;
+        const compatibleEdit = !initialEvent || saved?.invitationVersion === initialEvent.invitationVersion;
+        const restored = saved?.draft && design && compatibleEdit
+          ? { ...emptyDraft, ...saved.draft, occasionSelected: saved.draft.occasionSelected ?? true, templateSelected: saved.draft.templateSelected ?? true, design }
+          : initialEvent?.draft ?? emptyDraft;
+        const cover = restored.localCoverPending ? await readLocalCover(imageStorageKey) : undefined;
+        if (!active) return;
+        setDraft({ ...restored, ...(restored.localCoverPending ? { image: cover?.dataUrl ?? "" } : {}) });
         if (saved?.draft && design && compatibleEdit) {
-          setDraft({
-            ...emptyDraft,
-            ...saved.draft,
-            occasionSelected: saved.draft.occasionSelected ?? true,
-            templateSelected: saved.draft.templateSelected ?? true,
-            design,
-          });
-          const restoredStep = Number.isInteger(saved.step) ? Math.min(Math.max(saved.step ?? 0, 0), 4) : 0;
+          const migrate = (value: number) => saved.flowVersion === 2 ? value : ([0, 2, 1, 5, 7][value] ?? 0);
+          const restoredStep = Math.min(Math.max(migrate(saved.step ?? 0), 0), reviewStep);
           setStep(restoredStep);
-          setFurthestStep(Math.max(restoredStep, Math.min(saved.furthestStep ?? 0, 4)));
+          setFurthestStep(Math.max(restoredStep, Math.min(migrate(saved.furthestStep ?? 0), reviewStep)));
         }
       } catch {
-        setSaveState("error");
+        if (active) setSaveState("error");
       } finally {
-        setReady(true);
+        if (active) setReady(true);
       }
     }, 0);
-    return () => window.clearTimeout(timer);
-  }, [initialEvent, storageKey]);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [initialEvent, storageKey, imageStorageKey]);
 
   useEffect(() => {
     let active = true;
@@ -439,7 +396,8 @@ export function InvitationStudio({
     const timer = window.setTimeout(() => {
       try {
         localStorage.setItem(storageKey, JSON.stringify({
-          draft,
+          draft: { ...draft, image: draft.localCoverPending ? "" : draft.image },
+          flowVersion: 2,
           step,
           furthestStep,
           invitationVersion: initialEvent?.invitationVersion ?? 0,
@@ -554,21 +512,31 @@ export function InvitationStudio({
     });
   }
 
-  async function selectImage(event: ChangeEvent<HTMLInputElement>) {
+  function selectImage(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
-    setUploading(true);
-    setUploadProgress(0);
-    try {
-      const image = await uploadCover(file, setUploadProgress);
-      update({ image });
-      toast.success("Foto adicionada ao convite.");
-    } catch (uploadError) {
-      toast.error(uploadError instanceof Error ? uploadError.message : "Não foi possível enviar a foto.");
-    } finally {
-      setUploading(false);
-      event.target.value = "";
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast.error("Escolha uma imagem JPG, PNG ou WebP.");
+      return;
     }
+    if (!file.size || file.size > 20 * 1024 * 1024) {
+      toast.error("Escolha uma imagem de até 20 MB.");
+      return;
+    }
+    setCropFile(file);
+  }
+
+  async function applyCrop(dataUrl: string) {
+    if (!isLocalCover(dataUrl)) throw new Error("Não foi possível gerar o recorte.");
+    await saveLocalCover(imageStorageKey, { dataUrl });
+    update({ image: dataUrl, localCoverPending: true, design: { ...draft.design, photoPositionX: 50, photoPositionY: 50 } });
+    toast.success("Foto recortada e salva neste navegador.");
+  }
+
+  function chooseLibraryImage(image: string) {
+    update({ image, localCoverPending: false, design: { ...draft.design, photoPositionX: 50, photoPositionY: 50 } });
+    setShowLibrary(false);
   }
 
   function goTo(nextStep: number) {
@@ -586,19 +554,21 @@ export function InvitationStudio({
       setError("Escolha uma ocasião para continuar.");
       return;
     }
-    if (step === 1 && detailMissing.length) {
+    if (step === 2 && detailMissing.length) {
       setError(`Complete: ${detailMissing.join(", ")}.`);
       return;
     }
-    if (step === 1 && scheduleIssue) {
+    if (((step === 2 && scheduleIssue?.field !== "rsvpDeadline") || step === 3) && scheduleIssue) {
       setError(scheduleIssue.message);
       return;
     }
-    if (step === 2 && !draft.templateSelected) {
+    if (step === 1 && !draft.templateSelected) {
       setError("Escolha um modelo para continuar.");
       return;
     }
-    if (step < 4) {
+    if (step === 4 && draft.localCoverPending && !isLocalCover(draft.image)) { setError("Selecione novamente a imagem local ou escolha uma imagem da biblioteca."); return; }
+    if (step === 6 && draft.design.giftsEnabled && draft.gifts.some(gift => !gift.name.trim() || !Number.isInteger(gift.quantity) || gift.quantity < 1 || gift.quantity > 100)) { setError("Confira o nome e a quantidade dos presentes."); return; }
+    if (step < reviewStep) {
       goTo(step + 1);
       return;
     }
@@ -607,7 +577,7 @@ export function InvitationStudio({
       return;
     }
     if (scheduleIssue) {
-      goTo(1);
+      goTo(scheduleIssue.field === "rsvpDeadline" ? 3 : 2);
       setError(scheduleIssue.message);
       return;
     }
@@ -624,6 +594,13 @@ export function InvitationStudio({
       const publishExistingDesign = Boolean(
         initialEvent?.published && publishAfter,
       );
+      if (draft.localCoverPending && !isLocalCover(draft.image)) throw new Error("Selecione novamente a imagem antes de continuar.");
+      let image = draft.localCoverPending ? (initialEvent?.draft.image || template.photo) : (draft.image || template.photo);
+      if (publishExistingDesign && draft.localCoverPending) {
+        setUploading(true);
+        setUploadProgress(0);
+        image = await uploadStoredCover(imageStorageKey, setUploadProgress);
+      }
       const parsedDeadline = draft.rsvpDeadline
         ? parseEventDateTime(
             draft.rsvpDeadline.slice(0, 10),
@@ -640,7 +617,8 @@ export function InvitationStudio({
           addressOfEvent: draft.addressOfEvent,
           city: draft.city,
           state: draft.state,
-          image: draft.image || template.photo,
+          image,
+          localCoverPending: Boolean(draft.localCoverPending && !publishExistingDesign),
           locationUrl: draft.locationUrl,
           allowCompanions: draft.allowCompanions,
           maxCompanionsPerGuest: draft.allowCompanions ? draft.maxCompanionsPerGuest : null,
@@ -650,7 +628,7 @@ export function InvitationStudio({
           companionNotice: draft.allowCompanions ? draft.companionNotice : "",
           rsvpDeadline: parsedDeadline?.toISOString() ?? null,
           design: { ...draft.design, attentionMessage: draft.attentionMessage },
-          gifts: draft.gifts.map((gift) => ({
+          gifts: draft.gifts.filter(gift => draft.design.giftsEnabled || gift.id).map((gift) => ({
             ...(gift.id ? { id: gift.id } : {}),
             name: gift.name,
             description: gift.description,
@@ -676,6 +654,14 @@ export function InvitationStudio({
       if (!response.ok || !result.event?._id) {
         throw new Error(result.message ?? result.issues?.[0]?.message ?? "Não foi possível salvar o convite.");
       }
+      if (draft.localCoverPending && !publishExistingDesign) {
+        const cover = await readLocalCover(imageStorageKey);
+        if (!cover) throw new Error("A foto local não está disponível. Abra o estúdio novamente para concluir.");
+        if (imageStorageKey !== pendingCoverKey(result.event._id)) await saveLocalCover(pendingCoverKey(result.event._id), cover);
+      }
+      if (!draft.localCoverPending || publishExistingDesign || imageStorageKey !== pendingCoverKey(result.event._id)) {
+        await removeLocalCover(imageStorageKey).catch(() => {});
+      }
       localStorage.removeItem(storageKey);
       setFinalizeOpen(false);
       if (initialEvent && publishExistingDesign) {
@@ -694,6 +680,7 @@ export function InvitationStudio({
       setError(saveError instanceof Error ? saveError.message : "Não foi possível salvar o convite.");
     } finally {
       setSaving(false);
+      setUploading(false);
     }
   }
 
@@ -720,7 +707,8 @@ export function InvitationStudio({
             onClick={() => {
               try {
                 localStorage.setItem(storageKey, JSON.stringify({
-                  draft,
+                  draft: { ...draft, image: draft.localCoverPending ? "" : draft.image },
+                  flowVersion: 2,
                   step,
                   furthestStep,
                   invitationVersion: initialEvent?.invitationVersion ?? 0,
@@ -763,20 +751,20 @@ export function InvitationStudio({
         })}
       </ol>
 
-      {step === 4 && (
+      {step === reviewStep && (
         <div className="studio-mobile-preview-switch lg:hidden">
           <Button type="button" size="sm" variant={!preview ? "default" : "outline"} onClick={() => setPreview(false)}><Pencil />Editar</Button>
           <Button type="button" size="sm" variant={preview ? "default" : "outline"} onClick={() => setPreview(true)}><Eye />Prévia</Button>
         </div>
       )}
 
-      <div className={`studio-workspace ${step === 4 ? "studio-workspace--split" : ""} ${preview ? "studio-workspace--preview" : ""}`}>
-        <form onSubmit={submit} className={`${preview && step === 4 ? "hidden lg:block" : ""}`}>
+      <div className={`studio-workspace ${step === reviewStep ? "studio-workspace--split" : ""} ${preview ? "studio-workspace--preview" : ""}`}>
+        <form onSubmit={submit} className={`${preview && step === reviewStep ? "hidden lg:block" : ""}`}>
           <fieldset disabled={!ready || saving} className="studio-panel">
             {step === 0 && (
               <>
                 <div className="studio-heading">
-                  <p>Etapa 1 de 5 · Começar</p>
+                  <p>Etapa 1 de 8 · Começar</p>
                   <h1>Qual é a celebração?</h1>
                   <span>Escolha a ocasião. Você poderá definir o estilo depois.</span>
                 </div>
@@ -799,17 +787,68 @@ export function InvitationStudio({
 
             {step === 1 && (
               <>
+                <div>
+                  <div className="studio-heading">
+                    <p>Etapa 2 de 8 · Galeria</p>
+                    <h1>Encontre seu estilo</h1>
+                    <span>Cada modelo tem uma composição própria, não apenas outra cor.</span>
+                  </div>
+                </div>
+                <div className="studio-catalog-toolbar">
+                  <div className="studio-tabs" role="tablist" aria-label="Filtro de modelos">
+                    <button aria-pressed={catalogFilter === "recommended"} className="studio-tab" onClick={() => setCatalogFilter("recommended")} type="button">Recomendados</button>
+                    <button aria-pressed={catalogFilter === "all"} className="studio-tab" onClick={() => setCatalogFilter("all")} type="button">Todos os estilos</button>
+                  </div>
+                  <Button onClick={fillExample} size="sm" type="button" variant="ghost">Usar exemplo</Button>
+                </div>
+                <div className="max-h-[55dvh] overflow-y-auto overscroll-contain pr-1" aria-label="Modelos de convite"><TemplateGallery
+                  templates={catalogFilter === "recommended" ? recommended : INVITATION_TEMPLATE_CATALOG}
+                  selected={draft.templateSelected ? draft.design.template : null}
+                  design={draft.design}
+                  event={previewEvent}
+                  onSelect={selectTemplate}
+                  onZoom={setZoomedTemplate}
+                /></div>
+                {savedTemplates.length > 0 && (
+                  <div className="studio-saved-models">
+                    <h2 className="text-sm font-semibold">Meus modelos salvos</h2>
+                    <p className="text-xs text-app-ink-muted">
+                      Reutiliza somente visual, textos e perguntas. Os dados deste evento permanecem intactos.
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {savedTemplates.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="rounded-xl border border-app-line bg-app-surface p-3 text-left"
+                          onClick={() => {
+                            update({ templateSelected: true, design: { ...item.design, occasion: draft.design.occasion } });
+                            toast.success(`Modelo “${item.name}” aplicado.`);
+                          }}
+                        >
+                          <strong className="block text-sm">{item.name}</strong>
+                          <span className="mt-1 block text-xs text-app-ink-muted">{getInvitationTemplate(item.design.template).label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {step === 2 && (
+              <>
                 <div className="studio-heading">
-                  <p>Etapa 2 de 5 · Evento</p>
+                  <p>Etapa 3 de 8 · Evento</p>
                   <h1>Conte sobre seu evento</h1>
-                  <span>Preencha os dados, prazos, textos e regras de participação em um só lugar.</span>
+                  <span>Quando, onde e como será a celebração?</span>
                 </div>
                 <section className="studio-details-panel">
                   <h2>Informações principais</h2>
                   <Field htmlFor={inputId("eventName")} label="Nome do evento" required>
                     <Input id={inputId("eventName")} maxLength={120} required value={draft.eventName} onChange={(event) => update({ eventName: event.target.value })} placeholder={occasion.example.title} />
                   </Field>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 [&_input]:min-w-0">
                     <Field
                       error={scheduleIssue?.field === "dateOfEvent" ? scheduleIssue.message : undefined}
                       htmlFor={inputId("dateOfEvent")}
@@ -843,24 +882,36 @@ export function InvitationStudio({
                         value={draft.timeOfEvent}
                       />
                     </Field>
-                    {detailFields.map(([field, label, type]) => (
-                      <Field key={field} htmlFor={inputId(field)} label={label} required>
-                        <Input id={inputId(field)} type={type} required maxLength={160} value={draft[field]} onChange={(event) => update({ [field]: event.target.value })} />
-                      </Field>
-                    ))}
+
                   </div>
                   <h2>Localização</h2>
                   <Field htmlFor={inputId("locationUrl")} label="Link do Google Maps" hint="Opcional. Adiciona o botão de localização ao convite.">
                     <Input id={inputId("locationUrl")} type="url" value={draft.locationUrl} onChange={(event) => update({ locationUrl: event.target.value })} />
                   </Field>
 
-                  <h2>Prazo de confirmação</h2>
-                  <p className="text-sm text-app-ink-muted">Opcional. Define até quando os convidados podem responder, sem alterar a data do evento nem a vigência da publicação.</p>
-                    <div className="grid gap-4 sm:grid-cols-[minmax(0,1.35fr)_minmax(8rem,0.65fr)]">
+                  <h2>Textos e orientações</h2>
+                  <Field htmlFor={inputId("message")} label="Mensagem aos convidados (opcional)">
+                    <Textarea id={inputId("message")} rows={2} className="min-h-20" placeholder={occasion.example.message} maxLength={1200} value={draft.design.message} onChange={(event) => update({ design: { ...draft.design, message: event.target.value } })} />
+                  </Field>
+
+                    <Field htmlFor={inputId("attentionMessage")} label="Orientações adicionais (opcional)" hint="Traje, entrada, estacionamento ou outra orientação.">
+                      <Textarea id={inputId("attentionMessage")} rows={2} className="min-h-20" placeholder="Ex.: Traje social, estacionamento disponível." maxLength={500} value={draft.attentionMessage} onChange={(event) => update({ attentionMessage: event.target.value })} />
+                    </Field>
+
+                 </section>
+               </>
+             )}
+
+            {step === 3 && (
+              <>
+                <div className="studio-heading"><p>Etapa 4 de 8 · Participação</p><h1>Confirmação de presença</h1><span>Defina como os convidados podem responder: Eu vou, Talvez ou Não vou.</span></div>
+                <section className="studio-details-panel">
+                  <label className="studio-toggle"><input type="checkbox" checked={Boolean(draft.rsvpDeadline)} onChange={event => event.target.checked ? updateDeadlineDate(draft.dateOfEvent) : update({ rsvpDeadline: "" })} disabled={!draft.dateOfEvent} />Definir prazo de resposta</label>
+                  {draft.rsvpDeadline && (<div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] gap-3 [&>*]:min-w-0 [&_input]:min-w-0">
                       <Field
                         error={scheduleIssue?.field === "rsvpDeadline" ? scheduleIssue.message : undefined}
                         htmlFor={inputId("deadline-date")}
-                        label="Prazo de confirmação"
+                        label="Data-limite"
                       >
                         <DatePicker
                           allowClear
@@ -883,23 +934,11 @@ export function InvitationStudio({
                           min={draft.rsvpDeadline.slice(0, 10) === today ? currentTime : undefined}
                           max={draft.rsvpDeadline.slice(0, 10) === draft.dateOfEvent ? draft.timeOfEvent || undefined : undefined}
                           onChange={(event) => updateDeadlineTime(event.target.value)}
-                          type="time"
+                          className="min-w-0 px-2" type="time"
                           value={draft.rsvpDeadline.slice(11, 16)}
                         />
                       </Field>
-                    </div>
-
-                  <h2>Textos e orientações</h2>
-                  <Field htmlFor={inputId("message")} label="Mensagem do convite">
-                    <Textarea id={inputId("message")} maxLength={1200} value={draft.design.message} onChange={(event) => update({ design: { ...draft.design, message: event.target.value } })} />
-                  </Field>
-                    <Field htmlFor={inputId("subtitle")} label="Subtítulo">
-                      <Input id={inputId("subtitle")} maxLength={120} value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
-                    </Field>
-                    <Field htmlFor={inputId("attentionMessage")} label="Mensagem de atenção" hint="Traje, entrada, estacionamento ou outra orientação.">
-                      <Textarea id={inputId("attentionMessage")} maxLength={500} value={draft.attentionMessage} onChange={(event) => update({ attentionMessage: event.target.value })} />
-                    </Field>
-
+                    </div>)}
                 </section>
                 <section className="studio-details-panel">
                   <h2>Participação dos convidados</h2>
@@ -933,54 +972,7 @@ export function InvitationStudio({
                     <div className="studio-checks">
                       <label><input checked={draft.allowRsvpChanges} onChange={(event) => update({ allowRsvpChanges: event.target.checked })} type="checkbox" />Permitir alterar a resposta</label>
                       <label><input checked={draft.allowOpenList} onChange={(event) => update({ allowOpenList: event.target.checked })} type="checkbox" />Receber pedidos na lista aberta</label>
-                      <label><input checked={draft.design.giftsEnabled} onChange={(event) => update({ design: { ...draft.design, giftsEnabled: event.target.checked } })} type="checkbox" />Habilitar lista de presentes</label>
-                    </div>
-
-                    {draft.design.giftsEnabled && (
-                      <details className="studio-advanced">
-                        <summary>Presentes do convite · {draft.gifts.length}</summary>
-                        <div className="studio-advanced__body">
-                          <Button disabled={draft.gifts.length >= 100} onClick={() => update({ gifts: [...draft.gifts, { name: "", description: "", quantity: 1, url: "", image: "" }] })} size="sm" type="button" variant="outline">Adicionar presente</Button>
-                          {draft.gifts.map((gift, index) => (
-                            <div className="studio-repeatable" key={`${index}-${gift.name}`}>
-                              <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
-                                <Field htmlFor={inputId(`gift-name-${index}`)} label={`Presente ${index + 1}`}>
-                                  <Input id={inputId(`gift-name-${index}`)} maxLength={100} onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item) })} value={gift.name} />
-                                </Field>
-                                <Field htmlFor={inputId(`gift-quantity-${index}`)} label="Quantidade">
-                                  <Input
-                                    id={inputId(`gift-quantity-${index}`)}
-                                    max={100}
-                                    min={Math.max(1, (gift.reserved ?? 0) + (gift.received ?? 0))}
-                                    onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, quantity: Number(event.target.value) } : item) })}
-                                    type="number"
-                                    value={gift.quantity}
-                                  />
-                                </Field>
-                              </div>
-                              <Field htmlFor={inputId(`gift-description-${index}`)} label="Descrição">
-                                <Input id={inputId(`gift-description-${index}`)} maxLength={300} onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, description: event.target.value } : item) })} value={gift.description} />
-                              </Field>
-                              {Boolean(gift.id && ((gift.reserved ?? 0) + (gift.received ?? 0) > 0)) && (
-                                <small className="text-app-ink-muted">
-                                  {gift.reserved ?? 0} reservado(s) · {gift.received ?? 0} recebido(s). A remoção fica bloqueada.
-                                </small>
-                              )}
-                              <Button
-                                disabled={Boolean(gift.id && ((gift.reserved ?? 0) + (gift.received ?? 0) > 0))}
-                                onClick={() => update({ gifts: draft.gifts.filter((_, itemIndex) => itemIndex !== index) })}
-                                size="sm"
-                                type="button"
-                                variant="ghost"
-                              >
-                                Remover
-                              </Button>
-                            </div>
-                          ))}
-                        </div>
-                      </details>
-                    )}
-
+                     </div>
                     <details className="studio-advanced">
                       <summary>Perguntas personalizadas · {draft.design.questions.length}/5</summary>
                       <div className="studio-advanced__body">
@@ -1012,67 +1004,39 @@ export function InvitationStudio({
                       </div>
                     </details>
                     <small className="text-app-ink-muted">Limites, permissões e demais regras continuam validados pelo servidor.</small>
-                  </div>
+                   </div>
+                 </section>
+               </>
+             )}
 
+            {step === 4 && (
+              <>
+                <div className="studio-heading"><p>Etapa 5 de 8 · Imagens</p><h1>Escolha a imagem do convite</h1><span>Use sua galeria ou uma foto disponível no ConvitePlus.</span></div>
+                <section className="studio-details-panel">
+                  <input ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
+                  {draft.localCoverPending && !isLocalCover(draft.image) ? <p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm">A imagem local não está disponível neste navegador. Escolha a foto novamente ou selecione uma da biblioteca.</p> : <div role="img" aria-label="Imagem selecionada" className="mx-auto h-44 w-full max-w-sm rounded-app-xl bg-app-surface-muted bg-contain bg-center bg-no-repeat" style={{ backgroundImage: "url(" + JSON.stringify(draft.image || template.photo) + ")" }} />}
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => fileRef.current?.click()}><ImagePlus />Minha galeria</Button>
+                    <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => setShowLibrary(value => !value)}><Upload />Imagens do sistema</Button>
+                  </div>
+                  {showLibrary && <div className="grid max-h-[45dvh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
+                    {Array.from(new Map(INVITATION_TEMPLATE_CATALOG.map(item => [item.photo, item])).values()).map(item => <button type="button" key={item.photo} aria-pressed={draft.image === item.photo} onClick={() => chooseLibraryImage(item.photo)} className="overflow-hidden rounded-app-lg border border-app-line p-1 text-left"><span role="img" aria-label={item.label} className="block aspect-[4/3] rounded-lg bg-cover bg-center" style={{ backgroundImage: "url(" + JSON.stringify(item.photo) + ")" }} /><span className="block truncate px-1 py-1 text-xs">{item.label}</span></button>)}
+                  </div>}
+                  {draft.image && <Button type="button" variant="ghost" onClick={() => chooseLibraryImage("")}><Trash2 />Usar imagem padrão do modelo</Button>}
+                  <p className="text-xs text-app-ink-muted">Fotos da sua galeria ficam neste navegador até a publicação. As imagens do sistema não precisam de upload.</p>
+                      <Field htmlFor={inputId("ornament")} label="Adornos">
+                        <Select id={inputId("ornament")} value={draft.design.ornament} onChange={(event) => update({ design: { ...draft.design, ornament: event.target.value as InvitationDesign["ornament"] } })}>
+                          {INVITATION_ORNAMENTS.map((value) => <option key={value} value={value}>{ornamentLabels[value]}</option>)}
+                        </Select>
+                      </Field>
                 </section>
               </>
             )}
 
-            {step === 2 && (
-              <>
-                <div>
-                  <div className="studio-heading">
-                    <p>Etapa 3 de 5 · Galeria</p>
-                    <h1>Encontre seu estilo</h1>
-                    <span>Cada modelo tem uma composição própria, não apenas outra cor.</span>
-                  </div>
-                </div>
-                <div className="studio-catalog-toolbar">
-                  <div className="studio-tabs" role="tablist" aria-label="Filtro de modelos">
-                    <button aria-pressed={catalogFilter === "recommended"} className="studio-tab" onClick={() => setCatalogFilter("recommended")} type="button">Recomendados</button>
-                    <button aria-pressed={catalogFilter === "all"} className="studio-tab" onClick={() => setCatalogFilter("all")} type="button">Todos os estilos</button>
-                  </div>
-                  <Button onClick={fillExample} size="sm" type="button" variant="ghost">Usar exemplo</Button>
-                </div>
-                <TemplateGallery
-                  templates={catalogFilter === "recommended" ? recommended : INVITATION_TEMPLATE_CATALOG}
-                  selected={draft.templateSelected ? draft.design.template : null}
-                  design={draft.design}
-                  event={previewEvent}
-                  onSelect={selectTemplate}
-                  onZoom={setZoomedTemplate}
-                />
-                {savedTemplates.length > 0 && (
-                  <div className="studio-saved-models">
-                    <h2 className="text-sm font-semibold">Meus modelos salvos</h2>
-                    <p className="text-xs text-app-ink-muted">
-                      Reutiliza somente visual, textos e perguntas. Os dados deste evento permanecem intactos.
-                    </p>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {savedTemplates.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className="rounded-xl border border-app-line bg-app-surface p-3 text-left"
-                          onClick={() => {
-                            update({ templateSelected: true, design: { ...item.design, occasion: draft.design.occasion } });
-                            toast.success(`Modelo “${item.name}” aplicado.`);
-                          }}
-                        >
-                          <strong className="block text-sm">{item.name}</strong>
-                          <span className="mt-1 block text-xs text-app-ink-muted">{getInvitationTemplate(item.design.template).label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-
-            {step === 3 && (
+            {step === 5 && (
               <>
                 <div className="studio-heading">
-                  <p>Etapa 4 de 5 · Design</p>
+                  <p>Etapa 6 de 8 · Visual</p>
                   <h1>Deixe com a sua cara</h1>
                   <span>Ajuste apenas o visual e os blocos exibidos no convite.</span>
                 </div>
@@ -1095,43 +1059,13 @@ export function InvitationStudio({
 
                 {customizeTab === "appearance" && (
                   <div className="studio-tab-panel">
-                    <div className="studio-upload">
-                      <input ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
-                      <div>
-                        <p className="font-semibold">Foto da capa</p>
-                        <small>JPG, PNG ou WebP, até 5 MB.</small>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <Button disabled={uploading} onClick={() => fileRef.current?.click()} type="button" variant="outline">
-                          {draft.image ? <ImagePlus /> : <Upload />}{draft.image ? "Trocar foto" : "Escolher foto"}
-                        </Button>
-                        {draft.image && (
-                          <Button aria-label="Remover foto" onClick={() => update({ image: "" })} size="icon" type="button" variant="ghost"><Trash2 /></Button>
-                        )}
-                      </div>
-                      {uploading && (
-                        <div className="studio-upload__progress">
-                          <span style={{ width: `${uploadProgress}%` }} />
-                          <small>Enviando foto · {uploadProgress}%</small>
-                        </div>
-                      )}
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <label className="studio-range">
-                        Enquadramento horizontal
-                        <input aria-label="Enquadramento horizontal" min={0} max={100} type="range" value={draft.design.photoPositionX}
-                          onChange={(event) => update({ design: { ...draft.design, photoPositionX: Number(event.target.value) } })} />
-                      </label>
-                      <label className="studio-range">
-                        Enquadramento vertical
-                        <input aria-label="Enquadramento vertical" min={0} max={100} type="range" value={draft.design.photoPositionY}
-                          onChange={(event) => update({ design: { ...draft.design, photoPositionY: Number(event.target.value) } })} />
-                      </label>
-                    </div>
+                    <Field htmlFor={inputId("subtitle")} label="Subtítulo (opcional)">
+                      <Input id={inputId("subtitle")} maxLength={120} placeholder="Você está convidado" value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
+                    </Field>
                     <div>
                       <div className="flex items-center justify-between gap-3">
                         <h2 className="text-sm font-semibold">Paletas prontas</h2>
-                        <Button onClick={() => selectTemplate(draft.design.template)} size="sm" type="button" variant="ghost"><RotateCcw />Restaurar</Button>
+                        <Button onClick={() => update({ design: { ...draft.design, colors: { ...designForTemplate(draft.design, draft.design.template).colors } } })} size="sm" type="button" variant="ghost"><RotateCcw />Restaurar</Button>
                       </div>
                       <div className="studio-palettes">
                         {Object.entries(INVITATION_PALETTES).map(([name, colors]) => (
@@ -1143,11 +1077,7 @@ export function InvitationStudio({
                       </div>
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <Field htmlFor={inputId("ornament")} label="Adornos">
-                        <Select id={inputId("ornament")} value={draft.design.ornament} onChange={(event) => update({ design: { ...draft.design, ornament: event.target.value as InvitationDesign["ornament"] } })}>
-                          {INVITATION_ORNAMENTS.map((value) => <option key={value} value={value}>{ornamentLabels[value]}</option>)}
-                        </Select>
-                      </Field>
+
                       <Field htmlFor={inputId("effect")} label="Efeito de confirmação">
                         <Select id={inputId("effect")} value={draft.design.effect} onChange={(event) => update({ design: { ...draft.design, effect: event.target.value as InvitationEffect } })}>
                           {INVITATION_EFFECTS.map((value) => <option key={value} value={value}>{effectLabels[value]}</option>)}
@@ -1194,10 +1124,64 @@ export function InvitationStudio({
               </>
             )}
 
-            {step === 4 && (
+            {step === 6 && (
+              <>
+                <div className="studio-heading"><p>Etapa 7 de 8 · Presentes</p><h1>Lista de presentes</h1><span>Opcional. Os convidados poderão escolher presentes para o evento.</span></div>
+                <section className="studio-details-panel">
+                  <label className="studio-toggle"><input checked={draft.design.giftsEnabled} onChange={event => update({ design: { ...draft.design, giftsEnabled: event.target.checked } })} type="checkbox" />Adicionar lista de presentes</label>
+                    {draft.design.giftsEnabled && (
+                      <div className="studio-advanced">
+                        <h2 className="p-3">Presentes do convite · {draft.gifts.length}</h2>
+                        <div className="studio-advanced__body">
+                          <Button disabled={draft.gifts.length >= 100} onClick={() => update({ gifts: [...draft.gifts, { name: "", description: "", quantity: 1, url: "", image: "" }] })} size="sm" type="button" variant="outline">Adicionar presente</Button>
+                          {draft.gifts.map((gift, index) => (
+                            <div className="studio-repeatable" key={gift.id ?? index}>
+                              <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
+                                <Field htmlFor={inputId(`gift-name-${index}`)} label={`Presente ${index + 1}`}>
+                                  <Input id={inputId(`gift-name-${index}`)} required maxLength={100} onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item) })} value={gift.name} />
+                                </Field>
+                                <Field htmlFor={inputId(`gift-quantity-${index}`)} label="Quantidade">
+                                  <Input
+                                    id={inputId(`gift-quantity-${index}`)}
+                                    max={100}
+                                    min={Math.max(1, (gift.reserved ?? 0) + (gift.received ?? 0))}
+                                    onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, quantity: Number(event.target.value) } : item) })}
+                                    type="number"
+                                    value={gift.quantity}
+                                  />
+                                </Field>
+                              </div>
+                              <Field htmlFor={inputId(`gift-description-${index}`)} label="Descrição (opcional)">
+                                <Input id={inputId(`gift-description-${index}`)} maxLength={300} onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, description: event.target.value } : item) })} value={gift.description} />
+                              </Field>
+                              {Boolean(gift.id && ((gift.reserved ?? 0) + (gift.received ?? 0) > 0)) && (
+                                <small className="text-app-ink-muted">
+                                  {gift.reserved ?? 0} reservado(s) · {gift.received ?? 0} recebido(s). A remoção fica bloqueada.
+                                </small>
+                              )}
+                              <Button
+                                disabled={Boolean(gift.id && ((gift.reserved ?? 0) + (gift.received ?? 0) > 0))}
+                                onClick={() => update({ gifts: draft.gifts.filter((_, itemIndex) => itemIndex !== index) })}
+                                size="sm"
+                                type="button"
+                                variant="ghost"
+                              >
+                                Remover
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  {!draft.design.giftsEnabled && <p className="text-sm text-app-ink-muted">Você pode pular esta etapa sem adicionar presentes.</p>}
+                </section>
+              </>
+            )}
+
+            {step === reviewStep && (
               <>
                 <div className="studio-heading">
-                  <p>Etapa 5 de 5 · Finalização</p>
+                  <p>Etapa 8 de 8 · Finalização</p>
                   <h1>{editing ? "Revise as alterações" : "Revise e crie seu convite"}</h1>
                   <span>
                     {editing
@@ -1213,7 +1197,7 @@ export function InvitationStudio({
                         <li key={item}>
                           <button
                             className="underline underline-offset-2"
-                            onClick={() => goTo(item === "Ocasião" ? 0 : item === "Modelo" ? 2 : 1)}
+                            onClick={() => goTo(item === "Ocasião" ? 0 : item === "Modelo" ? 1 : item === "Imagem local" ? 4 : 2)}
                             type="button"
                           >
                             {item}
@@ -1230,10 +1214,12 @@ export function InvitationStudio({
                 <div className="studio-review-list">
                   {([
                     ["Ocasião", occasion.label, 0],
-                    ["Detalhes", `${draft.eventName || "Pendente"} · ${draft.dateOfEvent || "Data pendente"}`, 1],
-                    ["Modelo", template.label, 2],
-                    ["Prazo de confirmação", draft.rsvpDeadline ? `${draft.rsvpDeadline.slice(0, 10).split("-").reverse().join("/")} às ${draft.rsvpDeadline.slice(11, 16)}` : "Sem prazo definido", 1],
-                     ["Participação", `${draft.design.giftsEnabled ? "Presentes ativos" : "Sem lista de presentes"} · ${draft.allowCompanions ? "Acompanhantes permitidos" : "Sem acompanhantes"}`, 1],
+                    ["Evento", `${draft.eventName || "Pendente"} · ${draft.dateOfEvent || "Data pendente"}`, 2],
+                    ["Modelo", template.label, 1],
+                    ["Prazo de confirmação", draft.rsvpDeadline ? `${draft.rsvpDeadline.slice(0, 10).split("-").reverse().join("/")} às ${draft.rsvpDeadline.slice(11, 16)}` : "Sem prazo definido", 3],
+                     ["Participação", draft.allowCompanions ? "Acompanhantes permitidos" : "Sem acompanhantes", 3],
+                     ["Imagens", draft.localCoverPending ? "Foto local" : "Imagem do convite", 4],
+                     ["Presentes", draft.design.giftsEnabled ? `${draft.gifts.length} presente(s)` : "Sem lista de presentes", 6],
                   ] as const).map(([label, value, target]) => (
                     <div key={label}>
                       <span><strong>{label}</strong><small>{value}</small></span>
@@ -1259,16 +1245,16 @@ export function InvitationStudio({
             {error && <p role="alert" className="rounded-xl bg-app-danger-soft px-4 py-3 text-sm text-app-danger-ink">{error}</p>}
             <div className="studio-navigation">
               {step > 0 ? <Button onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
-              <span className="studio-navigation__progress">{step + 1} de 5</span>
+              <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>
               <Button disabled={saving || uploading || !ready} type="submit">
-                {saving ? "Salvando…" : step === 4 ? "Finalizar convite" : "Continuar"}
-                {step < 4 && <ArrowRight />}
+                {saving ? "Salvando…" : step === reviewStep ? "Finalizar convite" : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
+                {step < reviewStep && <ArrowRight />}
               </Button>
             </div>
           </fieldset>
         </form>
 
-        {step === 4 && (
+        {step === reviewStep && (
           <aside className={`${preview ? "block" : "hidden lg:block"} studio-preview`}>
             <div className="studio-preview__header">
               <div>
@@ -1316,6 +1302,7 @@ export function InvitationStudio({
               </small>
             </button>
           </div>
+          {uploading && <p role="status" className="text-sm">Enviando imagem · {uploadProgress}%</p>}
           {error && <p className="text-sm text-app-danger-ink" role="alert">{error}</p>}
           <small className="text-app-ink-muted">
             {initialEvent?.published
@@ -1345,6 +1332,7 @@ export function InvitationStudio({
         </DialogContent>
       </Dialog>
 
+      {cropFile && <StudioImageCrop file={cropFile} onClose={() => setCropFile(null)} onApply={applyCrop} />}
       {createdEventId && (
         <PublicationPaywall
           eventId={createdEventId}
