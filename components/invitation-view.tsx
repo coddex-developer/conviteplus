@@ -15,7 +15,8 @@ import {
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { PublicNavbar } from "@/components/public-navbar";
 import { getCompanionNotice } from "@/lib/companion-policy";
-import { formatBrazilianPhone } from "@/lib/phone";
+import { organizerWhatsAppUrl } from "@/lib/phone";
+import { OrganizerWhatsAppSupport } from "@/components/guest/organizer-whatsapp-support";
 import type { CompanionPolicy } from "@/lib/event-management-types";
 import { clearRsvpDraft, readRsvpDraft } from "@/lib/rsvp-draft";
 import { InvitationAppearance } from "@/components/invitation-appearance";
@@ -724,13 +725,6 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           </section>
         )}
 
-        {!previewMode && event.publicContactPhone && (
-          <section className="mx-auto mt-6 max-w-xl rounded-app-xl border border-app-line bg-app-surface p-5 text-app-ink">
-            <h2 className="font-heading text-lg font-semibold">Contato do organizador</h2>
-            <p className="mt-1 text-sm text-app-ink-muted">Fale com o responsável pelo evento em caso de dúvidas.</p>
-            <div className="mt-3 flex flex-wrap items-center gap-3"><a className="font-semibold text-app-brand-ink underline" href={`tel:+55${event.publicContactPhone}`}>{formatBrazilianPhone(event.publicContactPhone)}</a><button type="button" className="rounded-full border border-app-line px-3 py-2 text-sm font-medium" onClick={async () => { try { await navigator.clipboard.writeText(`+55${event.publicContactPhone}`); toast.success("Telefone copiado"); } catch { toast.error("Não foi possível copiar o telefone."); } }}>Copiar telefone</button></div>
-          </section>
-        )}
         {!previewMode && !dashboardMode && (
           <footer className="invitation-page__footer">
             Momentos especiais merecem convites especiais.
@@ -739,6 +733,12 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         )}
       </div>
 
+      {!previewMode && organizerWhatsAppUrl(event.publicContactPhone) && (
+        <>
+          <div aria-hidden="true" className="h-24 print:hidden" />
+          <OrganizerWhatsAppSupport phone={event.publicContactPhone} dashboardMode={dashboardMode} />
+        </>
+      )}
       {showEffect && (
         <ConfirmationEffect
           color={invitationDesign.colors.button}
