@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-type Choice = { analytics: boolean; marketing: boolean; version: 2; savedAt: number };
+type Choice = { analytics: boolean; marketing: boolean; version: 2; savedAt: number; providers: string };
 type PublicMarketing = { googleAdsId: string; metaPixelId: string; trackInviteClick: boolean };
 type Pixel = ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue: unknown[]; push?: Pixel; loaded?: boolean; version?: string };
 type TrackingWindow = Window & { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void; fbq?: Pixel; _fbq?: Pixel };
@@ -19,7 +19,7 @@ const consent = (analytics: boolean, marketing: boolean) => ({
 function storedChoice(): Choice | null {
   try {
     const c = JSON.parse(localStorage.getItem(key) ?? "null") as Choice | null;
-    return c?.version === 2 && typeof c.analytics === "boolean" && typeof c.marketing === "boolean" &&
+    return c?.version === 2 && typeof c.analytics === "boolean" && typeof c.marketing === "boolean" && typeof c.providers === "string" &&
       Number.isFinite(c.savedAt) && c.savedAt <= Date.now() && Date.now() - c.savedAt < maxAge ? c : null;
   } catch { return null; }
 }
@@ -77,6 +77,8 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
   const aw = config && /^AW-\d{5,20}$/.test(config.googleAdsId) ? config.googleAdsId : "";
   const pixel = config && /^\d{5,25}$/.test(config.metaPixelId) ? config.metaPixelId : "";
   const available = !!(ga || aw || pixel);
+  const providers = [ga, aw, pixel].join("|");
+  const validChoice = choice?.providers === providers ? choice : null;
 
   useEffect(() => {
     const saved = storedChoice();
@@ -97,9 +99,9 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
   }, []);
 
   useEffect(() => {
-    if (!ready || !config || !choice || !available || !safeHome()) return;
-    const allowAnalytics = Boolean(ga && choice.analytics);
-    const allowMarketing = Boolean((aw || pixel) && choice.marketing);
+    if (!ready || !config || !validChoice || !available || !safeHome()) return;
+    const allowAnalytics = Boolean(ga && validChoice.analytics);
+    const allowMarketing = Boolean((aw || pixel) && validChoice.marketing);
     if (!allowAnalytics && !allowMarketing) return;
     const w = window as TrackingWindow;
     const page = new URL("/", window.location.origin);
@@ -158,7 +160,7 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
       if (link.hasAttribute("data-home-cta")) {
         if (allowAnalytics) w.gtag?.("event", "home_create_invite_click", { send_to: ga, page_location: page.href, page_referrer: referrer });
         if (allowMarketing && config.trackInviteClick) {
-          if (aw) w.gtag?.("event", "view_item", { send_to: aw, page_location: current.href, items: [{ id: "conviteplus", google_business_vertical: "custom" }] });
+          if (aw) w.gtag?.("event", "home_create_invite_click", { send_to: aw, page_location: current.href });
           if (pixel) w.fbq?.("trackSingleCustom", pixel, "HomeCreateInviteClick");
         }
       }
@@ -187,10 +189,10 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
       window.removeEventListener("storage", onStorage);
       revoke(w, ga);
     };
-  }, [ready, config, choice, available, ga, aw, pixel]);
+  }, [ready, config, validChoice, available, ga, aw, pixel]);
 
   function save(a: boolean, m: boolean) {
-    const next: Choice = { version: 2, analytics: Boolean(ga && a), marketing: Boolean((aw || pixel) && m), savedAt: Date.now() };
+    const next: Choice = { version: 2, analytics: Boolean(ga && a), marketing: Boolean((aw || pixel) && m), savedAt: Date.now(), providers };
     revoke(window as TrackingWindow, ga);
     clearOptionalCookies(next.analytics, next.marketing);
     let persisted = false;
@@ -203,22 +205,22 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
   }
 
   if (!ready || !config || !available) return null;
-  const show = choice === null || editing;
+  const show = validChoice === null || editing;
   return <div className="mx-auto max-w-7xl px-4 pb-4 text-sm text-app-ink-muted">
     {show ? <section aria-label="Preferências de cookies" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-h-[75dvh] max-w-2xl space-y-3 overflow-y-auto rounded-app-xl border border-app-line bg-app-surface p-4 shadow-app-lg sm:p-5">
       <h2 className="font-heading text-lg font-semibold text-app-ink">Suas preferências de cookies</h2>
       <p>Usamos tecnologias essenciais para o site funcionar. Com sua autorização, também podemos medir acessos e mostrar anúncios do ConvitePlus no Google, Facebook e Instagram, conforme os serviços ativos.</p>
       <div className="space-y-2">
         <p className="text-xs"><strong>Essenciais:</strong> necessários para o funcionamento e segurança do site.</p>
-        {ga && <label className="flex items-start gap-2"><input type="checkbox" checked={analytics} onChange={e => setAnalytics(e.target.checked)} /><span><strong>Análise de visitas (Google Analytics)</strong><br />Entender acessos e melhorar o site.</span></label>}
-        {(aw || pixel) && <label className="flex items-start gap-2"><input type="checkbox" checked={marketing} onChange={e => setMarketing(e.target.checked)} /><span><strong>Publicidade personalizada</strong><br />Permitir que {aw && pixel ? "Google e Meta" : aw ? "Google" : "Meta"} registrem sua visita e usem essa informação para anúncios e públicos de remarketing.</span></label>}
+        {ga && <label className="flex items-start gap-2"><input type="checkbox" checked={validChoice || editing ? analytics : false} onChange={e => { if (!validChoice && !editing) { setMarketing(false); setEditing(true); } setAnalytics(e.target.checked); }} /><span><strong>Análise de visitas (Google Analytics)</strong><br />Entender acessos e melhorar o site.</span></label>}
+        {(aw || pixel) && <label className="flex items-start gap-2"><input type="checkbox" checked={validChoice || editing ? marketing : false} onChange={e => { if (!validChoice && !editing) { setAnalytics(false); setEditing(true); } setMarketing(e.target.checked); }} /><span><strong>Publicidade personalizada</strong><br />Permitir que {aw && pixel ? "Google e Meta" : aw ? "Google" : "Meta"} registrem sua visita e usem essa informação para anúncios e públicos de remarketing.</span></label>}
       </div>
       <p className="text-xs">As categorias opcionais são independentes. Você pode recusar ou mudar sua escolha a qualquer momento, sem impedir o uso do site. <a href="/privacidade" className="underline">Privacidade e cookies</a>.</p>
       <div className="grid gap-2 sm:grid-cols-3">
         <button type="button" className="rounded-lg border border-app-line px-3 py-2 font-semibold" onClick={() => save(false, false)}>Recusar opcionais</button>
-        <button type="button" className="rounded-lg border border-app-line px-3 py-2 font-semibold" onClick={() => save(analytics, marketing)}>Salvar escolhas</button>
+        <button type="button" className="rounded-lg border border-app-line px-3 py-2 font-semibold" onClick={() => save(validChoice || editing ? analytics : false, validChoice || editing ? marketing : false)}>Salvar escolhas</button>
         <button type="button" className="rounded-lg bg-app-brand px-3 py-2 font-semibold text-app-brand-fg" onClick={() => save(true, true)}>Aceitar todos</button>
       </div>
-    </section> : <button type="button" className="underline" onClick={() => { setAnalytics(choice.analytics); setMarketing(choice.marketing); setEditing(true); }}>Preferências de cookies</button>}
+    </section> : <button type="button" className="underline" onClick={() => { setAnalytics(validChoice?.analytics ?? false); setMarketing(validChoice?.marketing ?? false); setEditing(true); }}>Preferências de cookies</button>}
   </div>;
 }
