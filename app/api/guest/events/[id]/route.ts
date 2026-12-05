@@ -1,3 +1,4 @@
+import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
@@ -43,6 +44,7 @@ export async function GET(
       );
     }
 
+    if (confirmationDeadlinePassed(event.rsvpDeadline)) return NextResponse.json({ event: closedInvitationSummary(event), response: null }, { headers: { "Cache-Control": "private, no-store" } });
     const publicContactPhone = await getOrganizerPublicContact(event.organizationId);
     const { invitationPublished, invitationDraft, invitationVersion, ...publicEvent } = event;
     return NextResponse.json({
@@ -63,7 +65,7 @@ export async function GET(
         ...response,
         answers: response.answers instanceof Map ? Object.fromEntries(response.answers) : response.answers ?? {},
       },
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Erro ao carregar detalhes do evento do convidado:", error);
     return NextResponse.json(
