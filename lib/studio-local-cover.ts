@@ -1,0 +1,96 @@
+"use client";
+
+type LocalCover = { dataUrl: string; uploadedUrl?: string };
+const databaseName = "conviteplus-studio";
+const storeName = "covers";
+export const pendingCoverKey = (eventId: string) => "event:" + eventId;
+
+async function openCoverDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(databaseName, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(storeName)) request.result.createObjectStore(storeName);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("Não foi possível abrir o armazenamento local."));
+    request.onblocked = () => reject(new Error("Feche as outras abas do estúdio e tente novamente."));
+  });
+}
+
+async function coverRequest<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const database = await openCoverDatabase();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const transaction = database.transaction(storeName, mode);
+      const request = action(transaction.objectStore(storeName));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onerror = () => reject(transaction.error ?? request.error ?? new Error("Não foi possível salvar a imagem neste navegador."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Armazenamento da imagem interrompido."));
+    });
+  } finally { database.close(); }
+}
+
+export const readLocalCover = (key: string) => coverRequest<LocalCover | undefined>("readonly", store => store.get(key));
+export const saveLocalCover = (key: string, cover: LocalCover) => coverRequest<IDBValidKey>("readwrite", store => store.put(cover, key));
+export const removeLocalCover = (key: string) => coverRequest<undefined>("readwrite", store => store.delete(key));
+export const isLocalCover = (image: string) => image.startsWith("data:image/jpeg;base64,");
+
+export async function uploadCover(file: File, onProgress: (value: number) => void) {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Escolha uma imagem JPG, PNG ou WebP.");
+  }
+  if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+    throw new Error("A imagem deve ter no máximo 5 MB.");
+  }
+  const signatureResponse = await fetch("/api/organizador/uploads/image", {
+    method: "POST",
+    cache: "no-store",
+  });
+  const signature = await signatureResponse.json() as {
+    cloudName?: string; apiKey?: string; timestamp?: number; folder?: string;
+    publicId?: string; signature?: string; message?: string;
+  };
+  if (!signatureResponse.ok || !signature.cloudName || !signature.apiKey ||
+    !signature.timestamp || !signature.folder || !signature.publicId || !signature.signature) {
+    throw new Error(signature.message ?? "Não foi possível preparar o envio.");
+  }
+  const body = new FormData();
+  body.set("file", file);
+  body.set("api_key", signature.apiKey);
+  body.set("timestamp", String(signature.timestamp));
+  body.set("folder", signature.folder);
+  body.set("public_id", signature.publicId);
+  body.set("signature", signature.signature);
+
+  const uploaded = await new Promise<{ secure_url?: string; resource_type?: string; error?: { message?: string } }>(
+    (resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open("POST", `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloudName!)}/image/upload`);
+      request.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100));
+      };
+      request.onerror = () => reject(new Error("A conexão caiu durante o envio. Tente novamente."));
+      request.onload = () => {
+        try { resolve(JSON.parse(request.responseText)); }
+        catch { reject(new Error("O serviço de imagens devolveu uma resposta inválida.")); }
+      };
+      request.send(body);
+    },
+  );
+  if (uploaded.resource_type !== "image" || !uploaded.secure_url?.startsWith("https://res.cloudinary.com/")) {
+    throw new Error(uploaded.error?.message ?? "Não foi possível enviar a imagem.");
+  }
+  onProgress(100);
+  return uploaded.secure_url;
+}
+
+export async function uploadStoredCover(key: string, onProgress: (value: number) => void = () => {}): Promise<string> {
+  const cover = await readLocalCover(key);
+  if (!cover || !isLocalCover(cover.dataUrl)) throw new Error("A foto está em outro navegador ou não está mais disponível. Abra o estúdio e selecione a imagem novamente.");
+  if (cover.uploadedUrl) return cover.uploadedUrl;
+  const blob = await (await fetch(cover.dataUrl)).blob();
+  const url = await uploadCover(new File([blob], "convite.jpg", { type: "image/jpeg" }), onProgress);
+  // Preserve a successful upload for retries if saving or publishing fails.
+  await saveLocalCover(key, { ...cover, uploadedUrl: url });
+  return url;
+}
