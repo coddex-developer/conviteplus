@@ -79,6 +79,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
     null,
   );
   const [companionCount, setCompanionCount] = useState(0);
+  const [childCompanionCount, setChildCompanionCount] = useState(0);
   const [willBringCompanion, setWillBringCompanion] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -118,6 +119,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
         result.response.status === "pending" ? null : result.response.status,
       );
       setCompanionCount(savedCompanionCount);
+      setChildCompanionCount(Math.min(result.response.childCompanionCount ?? 0, savedCompanionCount));
       setWillBringCompanion(savedCompanionCount > 0);
       return;
     }
@@ -186,6 +188,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
             willBringCompanion
               ? companionCount
               : 0,
+          childCompanionCount: status === "confirmed" && details.event.allowCompanions && details.event.maxCompanionsPerGuest !== 0 && willBringCompanion ? Math.min(childCompanionCount, companionCount) : 0,
         }),
       });
       const result = (await response.json()) as { message?: string };
@@ -622,6 +625,13 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                             </div>
                           )}
                         </>
+                      )}
+                      {willBringCompanion && companionCount > 0 && (
+                        <label className="grid gap-1 text-sm">
+                          Crianças entre os acompanhantes
+                          <input type="number" min={0} max={companionCount} step={1} disabled={saving} value={Math.min(childCompanionCount, companionCount)} className="rounded-lg border border-border bg-card p-2" onChange={(event) => { draftDirty.current = true; setChildCompanionCount(Math.max(0, Math.min(companionCount, Math.trunc(Number(event.target.value) || 0)))); }} />
+                          <small>{companionCount - Math.min(childCompanionCount, companionCount)} adulto(s) e {Math.min(childCompanionCount, companionCount)} criança(s) acompanhantes.</small>
+                        </label>
                       )}
                     </fieldset>
                   )}
