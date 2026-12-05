@@ -19,7 +19,8 @@ import {
 
 type GuestNotification = {
   _id: string;
-  status: "pending" | "approved" | "rejected";
+  kind?: "participation" | "rsvp";
+  status: "pending" | "approved" | "rejected" | "confirmed" | "maybe" | "declined";
   updatedAt: string;
   readAt?: string | null;
   event: {
@@ -39,6 +40,9 @@ const statusLabels: Record<GuestNotification["status"], string> = {
   pending: "Aguardando resposta",
   approved: "Pedido aprovado",
   rejected: "Pedido não aprovado",
+  confirmed: "Presença confirmada",
+  maybe: "Resposta registrada: talvez",
+  declined: "Resposta registrada: não vou",
 };
 
 export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean } = {}) {
@@ -206,7 +210,7 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
                 className={`w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
                   notification.status === "pending"
                     ? "bg-amber-500/10 text-amber-800"
-                    : notification.status === "approved"
+                    : (notification.status === "approved" || notification.kind === "rsvp")
                       ? "bg-emerald-500/10 text-emerald-800"
                       : "bg-muted text-muted-foreground"
                 }`}
@@ -268,7 +272,7 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
               Notificações
             </DialogTitle>
             <DialogDescription>
-              Acompanhe suas mensagens de suporte e os pedidos de participação.
+              Acompanhe suas confirmações, pedidos de participação e mensagens de suporte.
             </DialogDescription>
           </DialogHeader>
 
