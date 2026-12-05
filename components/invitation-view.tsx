@@ -19,6 +19,8 @@ import { organizerWhatsAppUrl } from "@/lib/phone";
 import { OrganizerWhatsAppSupport } from "@/components/guest/organizer-whatsapp-support";
 import type { CompanionPolicy } from "@/lib/event-management-types";
 import { clearRsvpDraft, readRsvpDraft } from "@/lib/rsvp-draft";
+import { ClosedInvitation } from "@/components/closed-invitation";
+import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import { InvitationAppearance } from "@/components/invitation-appearance";
 import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
@@ -44,6 +46,7 @@ export type InvitationViewEvent = {
   allowOpenList: boolean;
   allowRsvpChanges: boolean;
   rsvpDeadline?: string | null;
+  deadlinePassed?: boolean;
   previewGifts?: { name: string; description: string; quantity: number }[];
 };
 type RSVPStatus = "confirmed" | "maybe" | "declined";
@@ -152,8 +155,9 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         }
         setNotFound(false);
         if (dashboardMode) {
-          const details = data as unknown as { event: InvitationViewEvent; response: { name: string; status: RSVPStatus | "pending"; companionCount: number; childCompanionCount?: number; answers?: Record<string, string> } };
+          const details = data as unknown as { event: InvitationViewEvent; response: { name: string; status: RSVPStatus | "pending"; companionCount: number; childCompanionCount?: number; answers?: Record<string, string> } | null };
           setLoadedInvite({ event: details.event, token: invitationToken });
+          if (details.event.deadlinePassed || !details.response) return;
           setName(details.response.name || "Convidado");
           setStatus(details.response.status === "pending" ? null : details.response.status);
           const count = details.event.allowCompanions && details.response.status === "confirmed" ? Math.min(details.response.companionCount ?? 0, details.event.maxCompanionsPerGuest ?? Number.MAX_SAFE_INTEGER) : 0;
@@ -205,7 +209,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   }, [previewMode, dashboardMode]);
 
   useEffect(() => {
-    if (previewMode || checkingGuestSession || loggedIn || !event || !googleOAuthEnabled || !googleClientId) return;
+    if (previewMode || checkingGuestSession || loggedIn || !event || event.deadlinePassed || confirmationDeadlinePassed(event.rsvpDeadline) || !googleOAuthEnabled || !googleClientId) return;
     const googleWindow = window as typeof window & {
       google?: {
         accounts: {
@@ -276,9 +280,15 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
 
   useEffect(() => {
     if (previewMode) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, [previewMode]);
+    const tick = () => setNow(Date.now());
+    const timer = window.setInterval(tick, 30_000);
+    const deadline = event?.rsvpDeadline ? new Date(event.rsvpDeadline).getTime() : NaN;
+    const until = deadline - Date.now();
+    const exact = Number.isFinite(until) && until > 0 && until <= 2_147_483_647 ? window.setTimeout(tick, until) : undefined;
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", tick);
+    return () => { window.clearInterval(timer); if (exact !== undefined) window.clearTimeout(exact); window.removeEventListener("focus", tick); document.removeEventListener("visibilitychange", tick); };
+  }, [previewMode, event?.rsvpDeadline]);
 
   // Restaura o rascunho (nome, e-mail e resposta) ao voltar da tela de código.
   useEffect(() => {
@@ -295,17 +305,14 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     return () => window.clearTimeout(timer);
   }, [id, previewMode, dashboardMode]);
 
-  const closed =
-    now > 0 &&
-    !!event?.rsvpDeadline &&
-    new Date(event.rsvpDeadline).getTime() <= now;
+  const closed = !previewMode && Boolean(event?.deadlinePassed || (now > 0 && confirmationDeadlinePassed(event?.rsvpDeadline, now)));
   const companionNotice = event
     ? getCompanionNotice(event.companionPolicy, event.companionNotice)
     : null;
 
   async function submitResponse(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
-    if (previewMode || !event || submittingRef.current) return;
+    if (previewMode || !event || closed || submittingRef.current) return;
     if (!status) {
       toast.error("Escolha uma resposta antes de continuar");
       return;
@@ -391,6 +398,15 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     );
   }
 
+  if (closed) return (
+    <main className="app-scope min-h-dvh bg-app-canvas text-app-ink">
+      {!dashboardMode && <PublicNavbar className="invitation-public-navbar" loginReturnTo={loginReturnTo} />}
+      <div className={`mx-auto max-w-xl px-4 pb-12 ${dashboardMode ? "pt-10" : "pt-28"}`}>
+        <ClosedInvitation eventName={event.eventName} />
+      </div>
+    </main>
+  );
+
   const Container = previewMode ? "div" : "main";
   const invitationDesign = event.invitationDesign ?? DEFAULT_INVITATION_DESIGN;
   const selectedEffect = invitationDesign.effect;
@@ -464,27 +480,6 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                 <h2 id="invitation-rsvp-title">Este link não está completo</h2>
                 <p>Peça ao organizador para compartilhar novamente o convite atualizado.</p>
                 <Link className="invitation-rsvp-panel__link" href="/">Voltar para a página inicial</Link>
-              </div>
-            ) : closed ? (
-              <div className="invitation-rsvp-panel__state">
-                <Clock3 aria-hidden="true" />
-                <p className="invitation-rsvp-panel__eyebrow">Prazo encerrado</p>
-                <h2 id="invitation-rsvp-title">As confirmações deste evento foram encerradas.</h2>
-                <p>
-                  O prazo terminou em{" "}
-                  <time dateTime={event.rsvpDeadline ?? undefined}>
-                    {formatDateTime(event.rsvpDeadline!)}
-                  </time>
-                  .
-                </p>
-                {event.locationUrl && (
-                  <a className="invitation-rsvp-panel__link" href={event.locationUrl} rel="noopener noreferrer" target="_blank">
-                    Ver localização <ExternalLink aria-hidden="true" className="size-4" />
-                  </a>
-                )}
-                <Link className="invitation-rsvp-panel__primary" href={dashboardMode ? "/convidado/convites" : "/convidado/entrar"}>
-                  {dashboardMode ? "Meus convites" : "Acessar minha área"}
-                </Link>
               </div>
             ) : (
               <>
