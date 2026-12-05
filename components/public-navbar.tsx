@@ -36,6 +36,7 @@ export function PublicNavbar({
     "checking" | "signed-in" | "signed-out"
   >("checking");
   const [guest, setGuest] = useState<GuestSession | null>(null);
+  const [organizerSignedIn, setOrganizerSignedIn] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const loginHref = loginReturnTo
@@ -44,6 +45,9 @@ export function PublicNavbar({
 
   useEffect(() => {
     const controller = new AbortController();
+    fetch("/api/organizador/auth", { cache: "no-store", signal: controller.signal })
+      .then((response) => { if (response.ok) setOrganizerSignedIn(true); })
+      .catch(() => {});
     const timer = window.setTimeout(() => {
       fetch("/api/guest/auth/session", {
         cache: "no-store",
@@ -124,6 +128,7 @@ export function PublicNavbar({
       )}
 
       <div className="ml-auto flex shrink-0 items-center gap-2 px-2 sm:gap-4">
+        {organizerSignedIn && <Link href="/organizador" className="inline-flex min-h-11 items-center rounded-full px-2 text-xs font-semibold text-app-brand-ink sm:text-sm">Organizador</Link>}
         <Link href="/ajuda" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink">Ajuda</Link>
         <div className="relative shrink-0">
         {sessionState === "signed-in" ? (
@@ -170,7 +175,7 @@ export function PublicNavbar({
                   role="menuitem"
                 >
                   <LayoutDashboard className="size-[18px] text-primary" />
-                  Acessar dashboard
+                  Área do convidado
                 </Link>
                 <button
                   className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60"
