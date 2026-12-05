@@ -2,12 +2,30 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
+  Baby,
+  Cake,
   CalendarDays,
+  Gift,
+  GraduationCap,
+  House,
+  PartyPopper,
+  Users,
   Heart,
   ShieldCheck,
 } from "lucide-react";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { buttonVariants } from "@/components/ui/button";
+
+const occasions = [
+  { icon: Heart, title: "Casamentos", description: "Cerimônias e celebrações a dois." },
+  { icon: Cake, title: "Aniversários", description: "Festas infantis, de adultos e de 15 anos." },
+  { icon: Baby, title: "Chás de bebê", description: "Celebre a chegada de uma nova vida." },
+  { icon: Gift, title: "Chás revelação", description: "Compartilhe a emoção da surpresa." },
+  { icon: House, title: "Casa nova", description: "Chás de casa nova e de panela, com convites de encontros." },
+  { icon: GraduationCap, title: "Formaturas", description: "Comemore suas grandes conquistas." },
+  { icon: Users, title: "Confraternizações", description: "Reúna amigos, familiares ou colegas." },
+  { icon: PartyPopper, title: "Outras celebrações", description: "Personalize seu convite para cada ocasião." },
+];
 
 const benefits = [
   {
@@ -53,8 +71,8 @@ export default function Home() {
               </span>
             </h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-app-ink-muted sm:text-lg sm:leading-8">
-              Crie convites bonitos, compartilhe por link e acompanhe cada
-              resposta, presente e confirmação em um só lugar.
+              Crie convites digitais personalizados para seus momentos especiais.
+              Compartilhe por link e acompanhe confirmações de presença e presentes em um só lugar.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link className={buttonVariants({ size: "lg" })} href="/entrar">
@@ -62,68 +80,33 @@ export default function Home() {
                 <ArrowRight className="size-4" />
               </Link>
             </div>
-            <dl className="mt-10 grid max-w-lg grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="rounded-app-lg border border-app-line bg-app-surface/80 p-4">
-                <dt className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.12em] text-app-ink-muted uppercase">
-                  <ShieldCheck className="size-4 text-app-success" />
-                  Simples de acompanhar
-                </dt>
-                <dd className="mt-1.5 text-sm leading-6 text-app-ink">
-                  Confirmação e atualizações em um só lugar.
-                </dd>
-              </div>
-              <div className="rounded-app-lg border border-app-line bg-app-surface/80 p-4">
-                <dt className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.12em] text-app-ink-muted uppercase">
-                  <Heart className="size-4 text-app-accent" />
-                  Feito para celebrar
-                </dt>
-                <dd className="mt-1.5 text-sm leading-6 text-app-ink">
-                  Uma experiência acolhedora do convite ao evento.
-                </dd>
-              </div>
-            </dl>
+            <p className="mt-4 text-sm leading-6 text-app-ink-muted">
+              Crie, edite e visualize gratuitamente. Você só paga ao publicar.
+            </p>
           </div>
 
-          <div aria-hidden="true" className="cp-enter cp-enter-delay-2 relative mx-auto w-full max-w-md">
-            <div className="absolute -inset-5 -z-10 rounded-app-2xl bg-app-brand/10 blur-2xl" />
-            <div className="rotate-[-2.5deg] rounded-app-2xl border border-app-line bg-app-surface p-7 shadow-app-lg">
-              <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.22em] text-app-ink-muted uppercase">
-                <span>Você está convidado</span>
-                <span className="size-2 rounded-full bg-app-accent" />
-              </div>
-              <div className="mt-8 space-y-2">
-                <p className="font-heading text-3xl leading-tight font-semibold tracking-tight text-balance">
-                  Uma noite para lembrar
-                </p>
-                <p className="text-sm leading-6 text-app-ink-muted">
-                  Encontros que merecem ser celebrados com quem importa.
-                </p>
-              </div>
-              <div className="mt-8 grid grid-cols-2 gap-3 border-t border-app-line pt-5 text-sm">
-                <div>
-                  <p className="text-[10px] font-semibold tracking-[0.16em] text-app-ink-muted uppercase">
-                    Data
-                  </p>
-                  <p className="mt-1 font-medium">Sábado, 20h</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold tracking-[0.16em] text-app-ink-muted uppercase">
-                    Local
-                  </p>
-                  <p className="mt-1 font-medium">Salão principal</p>
-                </div>
-              </div>
-            </div>
-            <div className="absolute -right-3 -bottom-6 rotate-[4deg] rounded-app-lg border border-app-line bg-app-surface px-4 py-3 shadow-app-md">
-              <p className="text-[10px] font-semibold tracking-[0.16em] text-app-ink-muted uppercase">
-                Confirmação
-              </p>
-              <p className="mt-0.5 flex items-center gap-1.5 font-heading text-sm font-semibold text-app-success-ink">
-                <span className="size-1.5 rounded-full bg-app-success" />
-                Presença confirmada
-              </p>
-            </div>
-          </div>
+          <section aria-labelledby="occasions-heading" className="cp-enter cp-enter-delay-2 min-w-0 lg:border-l lg:border-app-line lg:pl-10">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-app-brand">
+              Para cada momento especial
+            </p>
+            <h2 id="occasions-heading" className="mt-2 font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
+              Uma solução para suas celebrações
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-app-ink-muted">
+              Escolha uma ocasião e personalize seu convite no Studio.
+            </p>
+            <ul className="mt-6 grid gap-x-6 sm:grid-cols-2">
+              {occasions.map(({ icon: Icon, title, description }) => (
+                <li key={title} className="flex min-w-0 items-start gap-3 border-b border-app-line py-4">
+                  <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-app-brand" />
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-app-ink">{title}</h3>
+                    <p className="mt-1 text-xs leading-5 text-app-ink-muted">{description}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       </section>
 
@@ -144,8 +127,7 @@ export default function Home() {
               Mais simples, do convite à celebração
             </h2>
             <p className="mt-2 text-base leading-7 text-app-ink-muted">
-              O essencial para encontrar eventos e cuidar das suas respostas sem
-              complicação.
+              Organize sua celebração, compartilhe o convite e acompanhe as respostas dos convidados sem complicação.
             </p>
           </div>
 
