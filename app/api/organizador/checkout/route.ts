@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
     };
     if (eventId) {
       const event = await EventDB.findOne({ _id: eventId, organizationId: scope.organizationId, archivedAt: null })
-        .select("_id eventName image dateOfEvent timeOfEvent addressOfEvent city state published")
+        .select("_id eventName image localCoverPending dateOfEvent timeOfEvent addressOfEvent city state published")
         .lean();
       if (!event) return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento não encontrado." }, { status: 404 });
       return NextResponse.json({
@@ -70,6 +70,7 @@ export async function GET(request: NextRequest) {
           id: String(event._id),
           eventName: event.eventName,
           image: event.image,
+          localCoverPending: event.localCoverPending === true,
           dateOfEvent: event.dateOfEvent,
           timeOfEvent: event.timeOfEvent,
           addressOfEvent: event.addressOfEvent,
@@ -133,9 +134,10 @@ export async function POST(request: NextRequest) {
     const monthlyPayerEmail = mode === "test" ? validTestBuyerEmail : productionBuyerEmail;
 
     let peoplePerEvent = 0;
+    let localCoverPending = false;
     if (eventId) {
       const event = await EventDB.findOne({ _id: eventId, organizationId: scope.organizationId, archivedAt: null })
-        .select("_id eventName dateOfEvent timeOfEvent addressOfEvent city state published")
+        .select("_id eventName localCoverPending dateOfEvent timeOfEvent addressOfEvent city state published")
         .lean();
       if (!event) return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento não encontrado.", eventId }, { status: 404 });
       if (!event.eventName || !event.dateOfEvent || !event.timeOfEvent || !event.addressOfEvent || !event.city || !event.state) {
@@ -144,6 +146,7 @@ export async function POST(request: NextRequest) {
       if (event.published !== false) {
         return NextResponse.json({ code: "EVENT_ALREADY_PUBLISHED", message: "Este evento já está publicado.", eventId }, { status: 409 });
       }
+      localCoverPending = event.localCoverPending === true;
       peoplePerEvent = await countEventPeople(eventId);
       if (peoplePerEvent > plan.peoplePerEvent) {
         return NextResponse.json({
@@ -194,7 +197,7 @@ export async function POST(request: NextRequest) {
       eventId: eventId ?? null,
       purchaseContext: purchaseContext ?? (eventId ? "publication" : plan.purchaseKind === "package" ? "credits" : "subscription"),
       intendedAction: intendedAction ?? (eventId ? "publish" : "contract"),
-      autoPublishRequested: autoPublishRequested === true,
+      autoPublishRequested: autoPublishRequested === true && !localCoverPending,
       checkoutExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
       checkoutReturnTokenHash: returnCredential.hash,
       checkoutReturnTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
