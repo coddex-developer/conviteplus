@@ -1,7 +1,7 @@
-import { organizerWhatsAppUrl } from "@/lib/phone";
+import { organizerWhatsAppMessage, organizerWhatsAppUrl } from "@/lib/phone";
 
-export function OrganizerWhatsAppSupport({ phone, dashboardMode = false }: { phone?: string | null; dashboardMode?: boolean }) {
-  const href = organizerWhatsAppUrl(phone);
+export function OrganizerWhatsAppSupport({ phone, dashboardMode = false, eventName, guestName }: { phone?: string | null; dashboardMode?: boolean; eventName: string; guestName?: string | null }) {
+  const href = organizerWhatsAppUrl(phone, organizerWhatsAppMessage(eventName, guestName));
   if (!href) return null;
   return (
     <a
