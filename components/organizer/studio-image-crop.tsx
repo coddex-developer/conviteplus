@@ -33,6 +33,8 @@ export function StudioImageCrop({ file, onClose, onApply }: {
       if (!active) return;
       if (!picture.naturalWidth || !picture.naturalHeight) return;
       image.current = picture;
+      const aspect = picture.naturalWidth / picture.naturalHeight;
+      setFormat(aspect > 1.08 ? "horizontal" : aspect < 0.92 ? "vertical" : "square");
       setSource(url);
       setSize({ width: picture.naturalWidth, height: picture.naturalHeight });
     };
