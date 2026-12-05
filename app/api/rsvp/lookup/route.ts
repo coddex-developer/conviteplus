@@ -1,3 +1,4 @@
+import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import dbConnect from "@/lib/mongodb";
 import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
 import RSVPDB from "@/models/RSVPDB";
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
             status: response.status,
             companionCount: response.companionCount,
             childCompanionCount: response.childCompanionCount ?? 0,
-            event,
+            event: confirmationDeadlinePassed(event.rsvpDeadline) ? closedInvitationSummary(event) : event,
           },
         ];
       }),
