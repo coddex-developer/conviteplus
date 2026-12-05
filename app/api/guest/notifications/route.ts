@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
         ];
       }),
       unreadCount: unreadCount + responseUnreadCount,
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Erro ao carregar notificações do convidado:", error);
     return NextResponse.json(
