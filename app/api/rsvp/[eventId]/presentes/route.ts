@@ -16,7 +16,10 @@ const bodySchema = z.object({ id: giftIdSchema, action: z.enum(["reserve", "rele
 type Context = { params: Promise<{ eventId: string }> };
 
 async function giftAccess(request: NextRequest, eventId: string) {
-  const invitation = await resolveInvitation(eventId, request.headers.get("X-Invitation-Token"));
+  const token = request.headers.get("X-Invitation-Token");
+  const identity = await getGuestSessionIdentity(request);
+  const dashboardAccess = !token && Boolean(identity);
+  const invitation = dashboardAccess ? { kind: "legacy" as const } : await resolveInvitation(eventId, token);
   if (!invitation) return null;
   await dbConnect();
   const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true })
@@ -24,14 +27,13 @@ async function giftAccess(request: NextRequest, eventId: string) {
     .lean();
   if (!event || !(await isEventPublicationActive(event)) ||
     invitationDesignForClient(event.invitationPublished)?.giftsEnabled !== true) return null;
-  const identity = await getGuestSessionIdentity(request);
   if (!identity) return {};
   const account = await GuestAccountDB.findOne({ _id: identity.accountId, emailVerified: true }).select("email name").lean();
-  if (!account?.email || !invitationMayUseEmail(invitation, account.email)) return {};
+  if (!account?.email || !invitationMayUseEmail(invitation, account.email)) return dashboardAccess ? null : {};
   const response = await RSVPDB.exists({
     eventId, accountId: account._id, ...(invitation.kind === "individual" ? { _id: invitation.guestId } : {}),
   });
-  return response ? { accountId: String(account._id), name: account.name || "Convidado" } : {};
+  return response ? { accountId: String(account._id), name: account.name || "Convidado" } : dashboardAccess ? null : {};
 }
 
 export async function GET(request: NextRequest, { params }: Context) {
