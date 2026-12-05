@@ -28,7 +28,8 @@ export function OrganizerRequestBell() {
     void refresh();
     const timer = window.setInterval(refresh, 15000);
     window.addEventListener("focus", refresh);
-    return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+    window.addEventListener("conviteplus:rsvp-notices-read", refresh);
+    return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", refresh); window.removeEventListener("conviteplus:rsvp-notices-read", refresh); };
   }, []);
   const total = (pending ?? 0) + unread + support.count;
   return <>
