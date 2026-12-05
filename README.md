@@ -434,3 +434,25 @@ implantado (`https://seu-dominio/api/guest/auth/google/callback`) no Google
 Cloud Console. A Vercel cria deployments Preview para branches quando a
 integração Git está habilitada; o deployment de produção segue a branch
 Production configurada no projeto.
+
+
+## Dashboard comercial, Analytics e divulgação
+
+O painel /admin mostra o mês calendário atual (horário de Brasília, incluindo hoje) a partir do ledger de cobranças reconhecidas em produção, com deduplicação pelo ID do pagamento. Vendas incluem renovações, e estornos são apresentados à parte. A receita após estornos não equivale a lucro nem desconta tarifas ou impostos.
+
+### Configurar audiência da home
+
+1. Crie uma propriedade Google Analytics 4 e um fluxo web exclusivo do ConvitePlus. Configure o fuso da propriedade como America/Sao_Paulo.
+2. Na Vercel (ambiente Production), configure NEXT_PUBLIC_GA_MEASUREMENT_ID com o identificador G-... e faça novo deploy. A coleta só começa após o aceite opcional na home. Não adicione a mesma tag em outro layout.
+3. Desative a medição otimizada automática no fluxo web (especialmente mudanças de histórico, cliques e formulários) para evitar coletar URLs privadas ou duplicar pageviews. A implementação envia somente page_view da home e home_create_invite_click, sem identificadores de conta nem informações de convidados. A personalização de anúncios permanece desabilitada.
+4. Ative Google Analytics Data API no Google Cloud. Crie uma conta de serviço dedicada, adicione seu e-mail como leitor da propriedade GA4 e configure GA_PROPERTY_ID (ID numérico da propriedade), GA_SERVICE_ACCOUNT_EMAIL e GA_SERVICE_ACCOUNT_PRIVATE_KEY (chave privada PEM) como segredos do servidor na Vercel. Nunca use NEXT_PUBLIC_ nas credenciais de leitura nem faça commit da chave.
+5. Configure a política de privacidade real do serviço e revise o consentimento conforme os tratamentos efetivamente utilizados antes da publicação. Verifique no DebugView que nenhuma rota privada está sendo coletada.
+6. Os relatórios do painel utilizam dias completos, não são em tempo real e mostram apenas o tráfego medido. Se não houver credencial ou se a API falhar, o painel informa a indisponibilidade; não inventa números. Sessões e engajamento são filtrados por sessões iniciadas na home; usuários/visualizações são filtrados por pagePath = /.
+
+### SEO e campanhas
+
+- Configure PUBLIC_APP_URL com a origem HTTPS do domínio oficial (sem caminho). O sitemap.xml e a canonical usam essa origem; na Vercel Production existe fallback para o domínio de produção.
+- Verifique a propriedade no Google Search Console, envie /sitemap.xml e solicite inspeção da home. Cadastre também no Bing Webmaster Tools, se desejado. Indexação e posicionamento dependem dos buscadores.
+- A página inicial tem título, descrição, Open Graph, canonical e H1 descritivos; convites privados e áreas autenticadas não fazem parte do sitemap.
+- No painel, use o gerador de links UTM e os atalhos do Google Ads e Meta Ads. As campanhas, orçamento, faturamento e publicação são gerenciados nas plataformas externas. Não há compra automática de mídia, anúncios de terceiros no site nem integração de custos/ROAS neste estágio. Para medir compras atribuídas às campanhas, implemente posteriormente a atribuição com consentimento e eventos de conversão confirmados pelo servidor, sem duplicar cobranças.
+- Valide npm run typecheck, npm run lint, npm run build e testes do projeto antes de publicar. Confira dados reais de produção versus painel, relatórios GA4, consentimento/recusa, navegação privada, sitemap e metadados.
