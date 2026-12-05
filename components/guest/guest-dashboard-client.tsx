@@ -27,6 +27,7 @@ type GuestResponse = {
   name: string;
   status: GuestStatus;
   companionCount: number;
+    childCompanionCount?: number;
   event: EventCore & { image: string };
 };
 
