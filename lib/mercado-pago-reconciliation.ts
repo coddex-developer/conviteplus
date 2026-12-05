@@ -36,9 +36,11 @@ export function paidInterval(approvedAt: Date, kind: "monthly" | "package", peri
   if (existingExpiresAt && existingExpiresAt.getTime() > approvedAt.getTime()) {
     end.setTime(existingExpiresAt.getTime());
   }
-  // Renovação antecipada soma dias ao vencimento atual e preserva hora,
-  // minuto, segundo e milissegundo. Se já venceu, parte da aprovação.
-  end.setUTCDate(end.getUTCDate() + (Number.isInteger(periodDays) && periodDays > 0 ? periodDays : 30));
+  const day = end.getUTCDate();
+  end.setUTCDate(1);
+  end.setUTCMonth(end.getUTCMonth() + 1);
+  const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+  end.setUTCDate(Math.min(day, last));
   return end;
 }
 
