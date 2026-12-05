@@ -85,6 +85,7 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
     if (!draft || resending || resendAt > Date.now()) return;
     setResending(true);
     try {
+      const requestedAt = Date.now();
       const response = await fetch(organizer ? "/api/organizador/auth/codigo" : "/api/guest/auth/email/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -102,7 +103,6 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
         throw new Error(data.message ?? "Não foi possível reenviar o código.");
       }
 
-      const requestedAt = Date.now();
       const nextExpiresAt =
         requestedAt + (data.expiresInSec ?? CODE_TTL_SECONDS) * 1000;
       const nextResendAt =
