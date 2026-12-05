@@ -236,7 +236,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         providerSubscriptionState: agreement.status,
         providerSubscriptionUpdatedAt: agreement.last_modified,
       },
-      ...(agreement.status === "cancelled" ? { $unset: { monthlySlot: 1 } } : {}),
+      ...(agreement.status === "cancelled" ? { $unset: { monthlySlot: 1, checkoutSlot: 1 } } : {}),
     });
 
     if (agreement.status === "cancelled") {
