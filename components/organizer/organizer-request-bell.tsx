@@ -3,9 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SupportNotices, useSupportNotices } from "@/components/support/support-notices";
 
 export function OrganizerRequestBell() {
   const [pending, setPending] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const support = useSupportNotices("organizer");
   useEffect(() => {
     const controller = new AbortController();
     async function refresh() {
@@ -23,8 +28,23 @@ export function OrganizerRequestBell() {
     window.addEventListener("focus", refresh);
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, []);
-  return <Link href="/organizador/notificacoes" aria-label={pending ? `Pedidos de participação, ${pending} pendentes` : "Pedidos de participação"} className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-app-line bg-app-surface text-app-ink focus-visible:ring-2 focus-visible:ring-app-ring">
-    <Bell aria-hidden="true" className="size-5" />
-    {pending !== null && pending > 0 && <span className="absolute -top-1 -right-1 rounded-full bg-violet-700 px-1.5 text-xs leading-5 font-bold text-white">{pending > 99 ? "99+" : pending}</span>}
-  </Link>;
+  const total = (pending ?? 0) + support.count;
+  return <>
+    <Button type="button" size="icon" variant="outline" className="relative shrink-0"
+      aria-label={`Notificações${total ? `, ${total} pendentes` : ""}`}
+      onClick={() => { support.refresh(); setOpen(true); }}>
+      <Bell aria-hidden="true" className="size-5" />
+      {total > 0 && <span className="absolute -top-1 -right-1 rounded-full bg-app-brand px-1.5 text-xs leading-5 font-bold text-app-brand-fg">{total > 99 ? "99+" : total}</span>}
+    </Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Notificações</DialogTitle><DialogDescription>Acompanhe pedidos e respostas do suporte.</DialogDescription></DialogHeader>
+        <Link href="/organizador/notificacoes" onClick={() => setOpen(false)} className="block rounded-app-xl border border-app-line p-3.5 hover:bg-app-surface-muted">
+          <span className="block font-semibold">Pedidos de participação</span>
+          <span className="text-sm text-app-ink-muted">{pending === null ? "Ver pedidos" : `${pending} pendente(s)`}</span>
+        </Link>
+        {support.notices.length > 0 && <SupportNotices role="organizer" notices={support.notices} onOpen={() => setOpen(false)} />}
+      </DialogContent>
+    </Dialog>
+  </>;
 }
