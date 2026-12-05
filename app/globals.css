@@ -2541,3 +2541,29 @@ body:has(.app-scope) {
   --sidebar-border: var(--app-line);
   --sidebar-ring: var(--app-ring);
 }
+
+/* Studio navigation stays within reach even in long mobile galleries. */
+@media (max-width: 63.999rem) {
+  .studio-shell { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
+  .studio-workspace--split { grid-template-columns: minmax(0, 1fr); }
+  .studio-navigation, .studio-preview-return {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 45;
+    border-radius: 1rem 1rem 0 0;
+    min-height: 4.5rem;
+    padding: .65rem max(1rem, env(safe-area-inset-right, 0px)) calc(.65rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+    background: #fff;
+    box-shadow: 0 -6px 24px rgb(47 37 55 / .12);
+  }
+  .studio-navigation button, .studio-preview-return button { min-height: 44px; }
+  .studio-navigation__progress { display: none; }
+  .studio-desktop-device-switch { display: none; }
+  .studio-preview__frame[data-device] { max-width: 25rem; margin-inline: auto; }
+  .studio-preview-return { display: flex; justify-content: center; }
+  .studio-preview-return button { width: 100%; }
+}
+@media (min-width: 64rem) {
+  .studio-mobile-preview-switch, .studio-preview-return { display: none; }
+}
