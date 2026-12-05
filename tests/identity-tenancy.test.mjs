@@ -2072,9 +2072,12 @@ test("organizer profile stores a validated phone and rejects invalid numbers", a
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
     "@/lib/phone": loadSource("lib/phone.ts", {}),
     "@/models/UserDB": { findOne: () => ({ select: () => ({ session: async () => user }) }) },
+    "@/models/OrganizationDB": { updateMany: async () => ({ matchedCount: 1 }) },
   });
   const send = (body) => PATCH(new NextRequest(origin + "/api/organizador/conta", { method: "PATCH", body: JSON.stringify(body) }));
   assert.equal((await send({ name: "Ana", phone: "123" })).status, 400);
+  assert.equal((await send({ name: "Ana", phone: "(11) 3456-7890" })).status, 400);
+  assert.equal((await send({ name: "Ana", phone: "(00) 9 1234-5678" })).status, 400);
   assert.equal((await send({ name: "Ana", phone: "(11) 91234-5678" })).status, 200);
   assert.equal(user.phone, "11912345678");
   assert.equal((await send({ name: "Ana", phone: "" })).status, 200);
@@ -2275,4 +2278,23 @@ test("RSVP response emails distinguish statuses and target verified organization
   assert.equal(sent.filter(mail => mail.to === "owner@example.test").length, 3);
   assert.ok(sent[0].text.includes("2 adulto(s) e 1 criança(s)"));
   assert.ok(sent.every(mail => mail.html.includes("/images/logo.png")));
+});
+
+
+test("organizer WhatsApp uses valid Brazilian mobile numbers and an encoded personalized message", () => {
+  const { OrganizerMobileSchema, formatBrazilianMobile, organizerWhatsAppUrl, organizerWhatsAppMessage } = loadSource("lib/phone.ts", {});
+  assert.equal(formatBrazilianMobile("11912345678"), "(11) 9 1234-5678");
+  assert.equal(OrganizerMobileSchema.parse("(11) 9 1234-5678"), "11912345678");
+  assert.equal(organizerWhatsAppUrl("+55 (11) 9 1234-5678"), "https://wa.me/5511912345678");
+  const message = organizerWhatsAppMessage("Casamento de Ana & João", "José");
+  const url = new URL(organizerWhatsAppUrl("11912345678", message));
+  assert.equal(url.searchParams.get("text"), message);
+  assert.ok(message.includes("José") && message.includes("Casamento de Ana & João"));
+  assert.ok(!organizerWhatsAppMessage("Aniversário", "Convidado").includes("Meu nome é"));
+  assert.ok(!organizerWhatsAppMessage("Aniversário").includes("undefined"));
+  for (const invalid of ["123", "912345678", "(00) 9 1234-5678", "(11) 3456-7890", "(11) 8 1234-5678", "abc11912345678", "119123456789"]) {
+    assert.equal(OrganizerMobileSchema.safeParse(invalid).success, false);
+    assert.equal(organizerWhatsAppUrl(invalid), null);
+  }
+  assert.equal(organizerWhatsAppUrl(null), null);
 });
