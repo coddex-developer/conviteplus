@@ -1723,12 +1723,13 @@ test("billing entitlements prioritize monthly capacity and expose package credit
   }];
   let publicationCreditCost = 1;
   let activeMonthlyEvents = 1;
+  let chargeFilter;
   const billing = loadSource("lib/billing.ts", {
     "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
     "@/lib/admin-settings": { getPublicationCreditCost: async () => publicationCreditCost },
     "@/models/BillingLedgerDB": { create: async () => [] },
     "@/models/CheckoutChargeDB": {
-      find: () => ({
+      find: (filter) => ((chargeFilter = filter), {
         sort: () => ({
           lean: async () => charges,
         }),
@@ -1783,6 +1784,12 @@ test("billing entitlements prioritize monthly capacity and expose package credit
   assert.equal(credits.benefitKind, "package");
   assert.equal(credits.availableCredits, 1);
   assert.equal(credits.publicationCreditCost, 1);
+  assert.equal(Object.hasOwn(chargeFilter, "validUntil"), false);
+  assert.equal(chargeFilter.status, "approved");
+  charges[0].validUntil = new Date("2020-01-01T00:00:00Z");
+  const oldCredits = await billing.getBillingEntitlements(orgId);
+  assert.equal(oldCredits.availableCredits, 1);
+  assert.equal(oldCredits.creditOptions[0].validUntil, null);
 
   publicationCreditCost = 2;
   const insufficient = await billing.getBillingEntitlements(orgId);
@@ -1908,6 +1915,7 @@ test("package publication debits the configured credit cost across compatible ba
   savedPublications.length = 0;
   const grant = await billing.activateEventPublication(orgId, eventId, session, "package");
   assert.equal(grant.kind, "package");
+  assert.equal(grant.validUntil.getTime() - grant.activatedAt.getTime(), 30 * 86400000);
   assert.equal(grant.chargeId, charges[0]._id);
   assert.deepEqual([...consumed.values()], [1, 1]);
   assert.equal(savedPublications.length, 1);
