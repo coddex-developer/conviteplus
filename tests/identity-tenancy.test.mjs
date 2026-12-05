@@ -2224,3 +2224,55 @@ test("executive dashboard windows use equivalent completed calendar days in São
   ]);
   assert.equal(dashboardDateRanges(90, now).queryStart.toISOString(), "2026-06-07T03:00:00.000Z");
 });
+
+
+test("organizer RSVP unread count and read mutation are restricted to owned events", async () => {
+  const queries = [];
+  const { GET, PATCH } = loadSource("app/api/organizador/notificacoes/route.ts", {
+    "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
+    "@/lib/mongodb": async () => {},
+    "@/models/EventDB": { find: (filter) => { assert.equal(filter.organizationId, owner.organizationId); return { select: () => ({ lean: async () => [{ _id: ownEventId }] }) }; } },
+    "@/models/ParticipationRequestDB": { countDocuments: async (filter) => { queries.push(filter); return 0; } },
+    "@/models/RSVPChangeNotificationDB": { countDocuments: async (filter) => { queries.push(filter); return 1; }, updateMany: async (filter) => { queries.push(filter); return { modifiedCount: 0 }; } },
+  });
+  const url = origin + "/api/organizador/notificacoes";
+  const data = await (await GET(new NextRequest(url))).json();
+  assert.equal(data.unread, 1);
+  assert.equal((await PATCH(new NextRequest(url, { method: "PATCH", body: JSON.stringify({ ids: [otherEventId] }) }))).status, 200);
+  for (const filter of queries) assert.deepEqual(filter.eventId.$in, [ownEventId]);
+});
+
+test("global admin notification clearing never mutates organizer events", async () => {
+  const filters = [];
+  const { DELETE } = loadSource("app/api/dashboard/notifications/route.ts", {
+    "@/lib/admin-auth": { adminAuthorizationError: async () => null },
+    "@/lib/mongodb": async () => {},
+    "@/models/EventDB": { distinct: async (field, filter) => { assert.equal(field, "_id"); assert.equal(filter.organizationId, null); return [legacyEventId]; } },
+    "@/models/ParticipationRequestDB": { updateMany: async (filter) => { filters.push(filter); return { modifiedCount: 0 }; } },
+    "@/models/RSVPChangeNotificationDB": { updateMany: async (filter) => { filters.push(filter); return { modifiedCount: 0 }; } },
+  });
+  assert.equal((await DELETE(new NextRequest(origin))).status, 200);
+  assert.equal(filters.length, 2);
+  for (const filter of filters) assert.deepEqual(filter.eventId.$in, [legacyEventId]);
+});
+
+test("RSVP response emails distinguish statuses and target verified organization owners", async () => {
+  const sent = [];
+  const { sendRsvpResponseEmails } = loadSource("lib/rsvp-response-email.ts", {
+    "@/lib/admin-settings": { getSmtpSettings: async () => ({ enabled: true }), getAdminSettingsRecord: async () => ({}) },
+    "@/lib/smtp": { isSmtpConfigured: () => true, sendNotificationEmail: async (_smtp, mail) => { sent.push(mail); } },
+    "@/lib/email-variables": { resolvePublicAppUrl: () => origin },
+    "@/models/EventDB": { findById: () => ({ select: () => ({ lean: async () => ({ organizationId: owner.organizationId, eventName: "Casamento" }) }) }) },
+    "@/models/GuestAccountDB": { findById: () => ({ select: () => ({ lean: async () => ({ email: "guest@example.test", emailVerified: true }) }) }) },
+    "@/models/OrganizationMemberDB": { find: (filter) => { assert.equal(filter.organizationId, owner.organizationId); assert.equal(filter.role, "owner"); return { select: () => ({ lean: async () => [{ userId: owner.userId }] }) }; } },
+    "@/models/UserDB": { find: (filter) => { assert.equal(filter.role, "organizer"); assert.deepEqual(filter._id.$in, [owner.userId]); return { select: () => ({ lean: async () => [{ login: "owner@example.test" }] }) }; } },
+  });
+  for (const status of ["confirmed", "maybe", "declined"]) {
+    await sendRsvpResponseEmails({ eventId: ownEventId, accountId: owner.userId, name: "Convidado", status, companionCount: status === "confirmed" ? 3 : 0, childCompanionCount: status === "confirmed" ? 1 : 0, updated: false });
+  }
+  assert.equal(sent.length, 6);
+  assert.equal(new Set(sent.filter(mail => mail.to === "guest@example.test").map(mail => mail.subject)).size, 3);
+  assert.equal(sent.filter(mail => mail.to === "owner@example.test").length, 3);
+  assert.ok(sent[0].text.includes("2 adulto(s) e 1 criança(s)"));
+  assert.ok(sent.every(mail => mail.html.includes("/images/logo.png")));
+});
