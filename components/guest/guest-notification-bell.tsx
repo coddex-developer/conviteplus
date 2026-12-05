@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Bell, Check, ExternalLink, Trash2 } from "lucide-react";
@@ -50,8 +50,10 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
   const support = useSupportNotices("guest");
   const unread = unreadCount + support.count;
   const [loading, setLoading] = useState(true);
+  const revision = useRef(0);
 
   const loadNotifications = useCallback(async () => {
+    const sequence = ++revision.current;
     const response = await fetch("/api/guest/notifications", {
       cache: "no-store",
     });
@@ -73,6 +75,7 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
           : "Não foi possível carregar suas notificações.",
       );
     }
+    if (sequence !== revision.current) return;
     setNotifications(data.notifications);
     setUnreadCount(data.unreadCount);
     return data;
@@ -99,15 +102,8 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
       if (!response.ok) {
         throw new Error(patchData.message ?? "Não foi possível marcar como lidas.");
       }
-      const readAt = new Date().toISOString();
-      setNotifications((current) =>
-        current.map((notification) =>
-          unreadIds.includes(notification._id)
-            ? { ...notification, readAt }
-            : notification,
-        ),
-      );
-      setUnreadCount((count) => Math.max(0, count - unreadIds.length));
+      window.dispatchEvent(new Event("guest-notifications-changed"));
+      await loadNotifications();
     } catch (error) {
       toast.error("Não foi possível atualizar as notificações", {
         description:
@@ -126,8 +122,8 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
       if (!response.ok) {
         throw new Error(data.message ?? "Não foi possível limpar as notificações.");
       }
-      setNotifications([]);
-      setUnreadCount(0);
+      window.dispatchEvent(new Event("guest-notifications-changed"));
+      await loadNotifications();
       toast.success("Notificações limpas");
     } catch (error) {
       toast.error("Não foi possível limpar as notificações", {
@@ -148,14 +144,21 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
         });
       }).finally(() => setLoading(false));
     }, 0);
-    const interval = window.setInterval(() => {
+    const refresh = () => {
       void loadNotifications().catch((error: unknown) => {
         console.error("Falha ao atualizar notificações do convidado:", error);
       });
-    }, 15_000);
+    };
+    const interval = window.setInterval(refresh, 15_000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("guest-notifications-changed", refresh);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       window.clearTimeout(initialLoad);
       window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("guest-notifications-changed", refresh);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, [loadNotifications]);
 
@@ -236,7 +239,7 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
     </div>
     </>
   );
-  if (fullPage) return activity;
+  if (fullPage) return <><SupportNotices role="guest" notices={support.notices} onOpen={() => {}} />{activity}</>;
 
   return (
     <>
