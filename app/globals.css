@@ -2583,3 +2583,31 @@ body:has(.app-scope) {
   .professional-date-picker__trigger--compact svg { width: 0.95rem; height: 0.95rem; }
   .studio-stepper { position: relative; }
 }
+
+/* Preview uses explicit widths because its container-query child has no intrinsic inline size. */
+.studio-preview { width: 100%; min-width: 0; }
+.studio-preview__frame { width: 100%; min-width: 0; box-sizing: border-box; }
+.studio-preview__frame > .invitation-view, .studio-preview__frame .invitation-page { width: 100%; min-width: 0; }
+.studio-workspace--preview { display: block; }
+.studio-workspace--preview .studio-preview { position: static; }
+.studio-preview-return--active { display: flex; justify-content: center; }
+.studio-preview__frame[data-device="desktop"] .invitation-page__grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.invitation-appearance[data-photo-orientation="vertical"]:not(.invitation-appearance--compact) .invitation-appearance__art { height: auto; aspect-ratio: 3/4; max-height: 34rem; }
+.invitation-appearance[data-photo-orientation="horizontal"]:not(.invitation-appearance--compact) .invitation-appearance__art { height: auto; aspect-ratio: 16/9; }
+.invitation-appearance[data-photo-orientation="square"]:not(.invitation-appearance--compact) .invitation-appearance__art { height: auto; aspect-ratio: 1; max-height: 30rem; }
+.studio-template-card .invitation-appearance--compact .invitation-appearance__art { height: 9.5rem; }
+.studio-template-card .invitation-appearance--compact[data-photo-orientation="vertical"] .invitation-appearance__art { height: 11rem; }
+.studio-position-preview { width: 100%; max-width: 24rem; margin-inline: auto; }
+.studio-position-preview .invitation-appearance__paper { display: none; }
+.studio-position-preview .invitation-appearance__art { height: auto; aspect-ratio: 16/9; }
+.studio-position-preview [data-photo-orientation="vertical"] .invitation-appearance__art { aspect-ratio: 3/4; }
+.studio-position-preview [data-photo-orientation="square"] .invitation-appearance__art { aspect-ratio: 1; }
+@media (max-width: 63.999rem) {
+  .studio-workspace--preview { padding-inline: .5rem; }
+  .studio-workspace--preview .studio-preview { padding: .65rem; }
+  .studio-preview__frame[data-device] { width: 100%; max-width: 100%; max-height: none; overflow: visible; padding: 0; }
+  .studio-preview__frame[data-device] .invitation-page__grid { grid-template-columns: minmax(0,1fr); }
+  .studio-navigation--visual { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .35rem; padding-inline: .5rem; }
+  .studio-navigation--visual button { min-width: 0; padding-inline: .25rem; font-size: .8rem; gap: .25rem; }
+  .studio-navigation--visual button svg { width: .9rem; flex-shrink: 0; }
+}
