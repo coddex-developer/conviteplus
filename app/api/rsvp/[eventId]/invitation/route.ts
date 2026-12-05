@@ -1,6 +1,7 @@
 import dbConnect from "@/lib/mongodb";
 import { resolveInvitation } from "@/lib/individual-invitations";
 import { invitationDesignForClient } from "@/lib/invitation-design";
+import { getOrganizerPublicContact } from "@/lib/organizer-public-contact";
 import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
 import { isEventPublicationActive } from "@/lib/billing";
@@ -23,9 +24,11 @@ export async function GET(
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404, headers });
     }
 
+    const publicContactPhone = await getOrganizerPublicContact(event.organizationId);
     const { invitationPublished, invitationDraft, invitationVersion, ...publicEvent } = event;
     return NextResponse.json({
       ...publicEvent,
+        publicContactPhone,
       invitationDesign: invitationDesignForClient(invitationPublished ?? (invitationVersion === 0 ? invitationDraft : null)),
       _id: String(event._id),
       locationUrl: event.locationUrl ?? "",

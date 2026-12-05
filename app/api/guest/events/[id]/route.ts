@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { isEventPublicationActive } from "@/lib/billing";
 import { invitationDesignForClient } from "@/lib/invitation-design";
+import { getOrganizerPublicContact } from "@/lib/organizer-public-contact";
 
 export async function GET(
   request: NextRequest,
@@ -42,10 +43,12 @@ export async function GET(
       );
     }
 
+    const publicContactPhone = await getOrganizerPublicContact(event.organizationId);
     const { invitationPublished, invitationDraft, invitationVersion, ...publicEvent } = event;
     return NextResponse.json({
       event: {
         ...publicEvent,
+        publicContactPhone,
         _id: String(event._id),
         locationUrl: event.locationUrl ?? "",
         companionNotice: event.companionNotice ?? "",

@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Image from "next/image";
 import { Bell, CalendarDays, ChevronRight, Coins, CreditCard, Crown, ShieldCheck, Ticket, UserRound } from "lucide-react";
-import { OrganizerProfileForm } from "@/components/organizer/organizer-profile-form";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import UserDB from "@/models/UserDB";
 import Link from "next/link";
@@ -14,8 +13,6 @@ import { DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import { googleProfilePicture } from "@/lib/google-profile";
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: DEFAULT_TIME_ZONE });
-
-const sectionTitle = "font-heading text-lg font-semibold";
 
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
@@ -30,10 +27,10 @@ async function Account() {
   if (!user) notFound();
 
   const accountRows = [
-    { href: "#profile-form", icon: UserRound, title: "Dados da conta", description: "Nome, e-mail e telefone" },
+    { href: "/organizador/conta/dados", icon: UserRound, title: "Dados da conta", description: "Nome, e-mail e telefone" },
     { href: "/organizador/notificacoes", icon: Bell, title: "Notificações", description: "Acompanhe atualizações dos seus eventos" },
-    { href: "/organizador/assinatura/pagamentos", icon: CreditCard, title: "Pagamentos", description: "Acompanhe compras e créditos" },
-    { href: "/organizador/conta#security", icon: ShieldCheck, title: "Privacidade e segurança", description: "Controle o acesso à sua conta" },
+    { href: "/organizador/assinatura/pagamentos", icon: CreditCard, title: "Transações", description: "Histórico de compras e pagamentos" },
+    { href: "/organizador/conta/seguranca", icon: ShieldCheck, title: "Privacidade e segurança", description: "Controle o acesso à sua conta" },
   ];
 
   return (
@@ -46,7 +43,7 @@ async function Account() {
           <p className="account-profile-contact">{user.login}</p>
           {user.phone && <p className="account-profile-contact">{user.phone}</p>}
         </div>
-        <Link href="#profile-form" className="account-settings-link" aria-label="Editar dados da conta">Editar</Link>
+        <Link href="/organizador/conta/dados" className="account-settings-link" aria-label="Editar dados da conta">Editar</Link>
       </section>
 
       <section className="account-plan-card cp-enter cp-enter-delay-1">
@@ -77,11 +74,6 @@ async function Account() {
         {accountRows.map(({ href, icon: Icon, title, description }) => <Link className="account-option-row" href={href} key={title}><Icon size={23} aria-hidden="true" /><span><strong>{title}</strong><small>{description}</small></span><ChevronRight className="ml-auto" size={20} aria-hidden="true" /></Link>)}
       </section>
 
-      <section className="account-edit-card" id="profile-form">
-        <p className="account-eyebrow">Dados editáveis</p><h2 className={sectionTitle}>Atualizar perfil</h2>
-        <OrganizerProfileForm key={`${user.name}|${user.phone ?? ""}`} name={user.name} phone={user.phone ?? ""} />
-      </section>
-      <section className="account-security-card" id="security"><ShieldCheck size={18} aria-hidden="true" /><div><h2>Segurança da conta</h2><p>O acesso é feito por código enviado ao seu e-mail ou pelo Google. Sair encerra a sessão deste dispositivo.</p></div></section>
     </div>
   );
 }
