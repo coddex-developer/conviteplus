@@ -154,12 +154,10 @@ export async function getAvailablePublicationCredits(
   requiredPeople = 0,
 ) {
   const mode = await mercadoPagoActiveMode();
-  const now = new Date();
   const charges = await CheckoutChargeDB.find({
     organizationId,
     mode,
     status: "approved",
-    $or: [{ validUntil: null }, { validUntil: { $gt: now } }],
     packageCreditGrant: { $gt: 0 },
     peoplePerEvent: { $gte: requiredPeople },
   }).sort({ validUntil: 1, _id: 1 }).lean();
@@ -174,7 +172,7 @@ export async function getAvailablePublicationCredits(
         chargeId: charge._id,
         available: remaining,
         peoplePerEvent: charge.peoplePerEvent,
-        validUntil: charge.validUntil ?? null,
+        validUntil: null,
       });
     }
   }
@@ -427,7 +425,6 @@ export async function activateEventPublication(
         organizationId,
         mode,
         status: "approved",
-        $or: [{ validUntil: null }, { validUntil: { $gt: now } }],
       }).session(session).lean();
       if (charge && people <= previous.peoplePerEvent) {
         const validUntil = previous.validUntil
@@ -550,7 +547,6 @@ export async function activateEventPublication(
       organizationId,
       mode,
       status: "approved",
-      $or: [{ validUntil: null }, { validUntil: { $gt: now } }],
       packageCreditGrant: { $gt: 0 },
       peoplePerEvent: { $gte: people },
     }).sort({ validUntil: 1, _id: 1 }).session(session).lean();
@@ -588,7 +584,7 @@ export async function activateEventPublication(
     }
     const activatedAt = now;
     const validUntil = publicationPeriodEnd(
-      primary.paidAt,
+      activatedAt,
       primary.publicationPeriodDays ?? 30,
     );
     const grant: PublicationGrant = {
@@ -728,7 +724,6 @@ export async function isEventPublicationActive(
     organizationId: event.organizationId,
     mode,
     status: "approved",
-    $or: [{ validUntil: null }, { validUntil: { $gt: now } }],
   }).lean();
   return Boolean(charge);
 }
