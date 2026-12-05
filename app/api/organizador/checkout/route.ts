@@ -198,7 +198,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ url, orderId: String(existing._id), paymentState: existing.paymentState,
           eventId: existing.eventId ? String(existing.eventId) : null });
       }
-      if (existing.mode === mode && (existing.monthlySlot || existing.checkoutSlot ||
+      if (existing.mode === mode && existing.providerSubscriptionState !== "cancelled" && (existing.monthlySlot || existing.checkoutSlot ||
         ["checkout_created", "awaiting_payment", "processing", "reconciliation_required", "expired"].includes(existing.paymentState))) {
         return checkoutConflict(existing);
       }
