@@ -1,3 +1,4 @@
+import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import {
   getGuestSessionIdentity,
   guestAuthorizationError,
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
       ...new Set([...notifications, ...responses].map((notification) => String(notification.eventId))),
     ];
     const events = await EventDB.find({ _id: { $in: eventIds } })
-      .select("eventName dateOfEvent published archivedAt")
+      .select("eventName dateOfEvent published archivedAt rsvpDeadline")
       .lean();
     const eventById = new Map(events.map((event) => [String(event._id), event]));
 
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
             event: {
               _id: String(event._id),
               eventName: event.eventName,
-              dateOfEvent: event.dateOfEvent,
+              ...(confirmationDeadlinePassed(event.rsvpDeadline) ? { deadlinePassed: true } : { dateOfEvent: event.dateOfEvent }),
               published: event.published !== false && !event.archivedAt,
             },
           },
