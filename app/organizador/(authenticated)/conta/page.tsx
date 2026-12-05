@@ -60,10 +60,10 @@ async function Account() {
           </div>
           <Link href="/organizador/assinatura" className="account-row-arrow" aria-label="Gerenciar plano"><ChevronRight aria-hidden="true" /></Link>
         </div>
-        <div className="account-plan-meta">
-          <div><CalendarDays size={20} aria-hidden="true" /><span>Válido até<strong>{plan.expiresAt ? dateFormat.format(plan.expiresAt) : "Sem vencimento"}</strong></span></div>
+        {plan.active && plan.expiresAt && <div className="account-plan-meta">
+          <div><CalendarDays size={20} aria-hidden="true" /><span>Válido até<strong>{dateFormat.format(plan.expiresAt)}</strong></span></div>
           <div><Ticket size={20} aria-hidden="true" /><span>Limite de eventos ativos<strong>{plan.maxActiveEvents ?? "—"}</strong></span></div>
-        </div>
+        </div>}
       </section>
 
       <section className="account-credit-card cp-enter cp-enter-delay-2">
