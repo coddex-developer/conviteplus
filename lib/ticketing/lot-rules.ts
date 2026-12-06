@@ -5,6 +5,7 @@ export type TicketLotDraft = {
   startsAt: Date;
   endsAt: Date;
   entryClosesAt: Date | null;
+  predecessorLotId: string | null;
 };
 export function parseBrlCents(value: string): number | null {
   const text = value.trim();
@@ -28,5 +29,7 @@ export function validateLotDraft(input: unknown, now = new Date()): TicketLotDra
   if (rawEntry != null && typeof rawEntry !== "string") return null;
   const entryClosesAt = rawEntry ? new Date(rawEntry) : null;
   if (entryClosesAt && (!Number.isFinite(entryClosesAt.getTime()) || entryClosesAt < endsAt)) return null;
-  return { name, priceCents, capacity, startsAt, endsAt, entryClosesAt };
+  const predecessorLotId = row.predecessorLotId ?? null;
+  if (predecessorLotId !== null && (typeof predecessorLotId !== "string" || !/^[a-f0-9]{24}$/i.test(predecessorLotId))) return null;
+  return { name, priceCents, capacity, startsAt, endsAt, entryClosesAt, predecessorLotId };
 }

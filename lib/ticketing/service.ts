@@ -9,6 +9,7 @@ import RSVPDB from "@/models/RSVPDB";
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import { recordAudit } from "@/lib/audit";
 import { mayCheckIn } from "./gate-permission";
+import { lotSequenceAllows } from "./lot-sequence";
 import { marketplaceSettings } from "./marketplace";
 import { TICKET_TOKEN_TTL_MS } from "./token-format";
 import GuestAccountDB from "@/models/GuestAccountDB";
@@ -49,6 +50,7 @@ export async function issueFreeTicket(eventId: string, accountId: string, lotId:
     }, { $inc: { allocated: 1 } }, { session, new: true });
     if (!config) throw new TicketError("REGISTRATION_UNAVAILABLE", 409);
     if (event.guests?.length || await RSVPDB.exists({ eventId: eventKey }).session(session)) throw new TicketError("RSVP_CONFLICT", 409);
+    if(!await lotSequenceAllows(lotKey,eventKey,event.organizationId,now,session))throw new TicketError("LOT_UNAVAILABLE",409);
     const lot = await EventTicketLotDB.findOneAndUpdate({ _id: lotKey, eventId: eventKey, organizationId: event.organizationId, status: "active", priceCents: 0, startsAt: { $lte: now }, endsAt: { $gt: now }, $expr: { $lt: [{ $ifNull: ["$allocated", 0] }, "$capacity"] } }, { $inc: { allocated: 1 } }, { new: true, session });
     if (!lot) throw new TicketError("LOT_UNAVAILABLE", 409);
     const token = createTicketToken();

@@ -24,7 +24,7 @@ async function authorize(request: NextRequest, context: Context) {
 export async function GET(request: NextRequest, context: Context) {
   const auth = await authorize(request, context);
   if (!auth || !await EventDB.exists({ _id: auth.eventId, organizationId: auth.organizationId, archivedAt: null })) return result({ code: "NOT_FOUND" }, 404);
-  const lots = await EventTicketLotDB.find(auth).select("_id name priceCents capacity allocated startsAt endsAt entryClosesAt status").sort({ startsAt: 1, _id: 1 }).limit(100).lean();
+  const lots = await EventTicketLotDB.find(auth).select("_id name priceCents capacity allocated startsAt endsAt entryClosesAt status predecessorLotId").sort({ startsAt: 1, _id: 1 }).limit(100).lean();
   return result({ lots });
 }
 export async function POST(request: NextRequest, context: Context) {
@@ -39,6 +39,7 @@ export async function POST(request: NextRequest, context: Context) {
     if (!event) return null;
     const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId }).session(session);
     if (!config || config.cancelledAt || draft.endsAt > config.registrationClosesAt) return null;
+    if(draft.predecessorLotId&&!await EventTicketLotDB.exists({...auth,_id:draft.predecessorLotId}).session(session))return null;
     const totals = await EventTicketLotDB.aggregate<{ count: number; capacity: number }>([{ $match: auth }, { $group: { _id: null, count: { $sum: 1 }, capacity: { $sum: "$capacity" } } }]).session(session);
     if ((totals[0]?.count ?? 0) >= 100 || (totals[0]?.capacity ?? 0) + draft.capacity > Math.min(config.capacity, event.billingGrant?.peoplePerEvent ?? config.capacity)) return null;
     const [lot] = await EventTicketLotDB.create([{ ...auth, ...draft, status: config.enabled && event.ticketingMode && (draft.priceCents === 0 || paidEnabled) && process.env.TICKETING_FREE_ENABLED === "true" ? "active" : "draft" }], { session });
@@ -58,6 +59,7 @@ export async function DELETE(request: NextRequest, context: Context) {
     if (!event) return false;
     const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId, enabled: false, cancelledAt: null }).session(session);
     if (!config || config.allocated !== 0) return false;
+    if(await EventTicketLotDB.exists({...auth,predecessorLotId:body.id}).session(session))return false;
     const deletion = await EventTicketLotDB.deleteOne({ ...auth, _id: body.id, status: "draft" }, { session });
     if (deletion.deletedCount === 1) await EventTicketConfigDB.updateOne({ eventId: auth.eventId }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     return deletion.deletedCount === 1;

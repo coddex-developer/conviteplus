@@ -14,6 +14,7 @@ import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import RSVPDB from "@/models/RSVPDB";
 import TicketPaymentObservationDB from "@/models/TicketPaymentObservationDB";
 import { verifyPayment } from "./payment-verification";
+import { lotSequenceAllows } from "./lot-sequence";
 
 function id(value: string) { if (!/^[a-f0-9]{24}$/i.test(value)) throw new TicketError("INVALID_ID", 400); return new Types.ObjectId(value); }
 
@@ -43,6 +44,7 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
     if (await EventTicketDB.exists({ eventId: eventKey, accountId: accountKey }).session(session) || await EventTicketOrderDB.exists({ eventId: eventKey, accountId: accountKey }).session(session)) throw new TicketError("ORDER_EXISTS", 409);
     const config = await EventTicketConfigDB.findOneAndUpdate({ eventId: eventKey, enabled: true, registrationClosesAt: { $gt: now }, $expr: { $lt: ["$allocated", { $min: ["$capacity", event.billingGrant.peoplePerEvent] }] } }, { $inc: { allocated: 1 } }, { new: true, session });
     if (!config) throw new TicketError("EVENT_FULL", 409);
+    if(!await lotSequenceAllows(lotKey,eventKey,event.organizationId,now,session))throw new TicketError("LOT_UNAVAILABLE",409);
     const lot = await EventTicketLotDB.findOneAndUpdate({ _id: lotKey, eventId: eventKey, organizationId: event.organizationId, status: "active", priceCents: { $gt: 0 }, startsAt: { $lte: now }, endsAt: { $gt: now }, $expr: { $lt: [{ $ifNull: ["$allocated", 0] }, "$capacity"] } }, { $inc: { allocated: 1 } }, { new: true, session });
     if (!lot) throw new TicketError("LOT_UNAVAILABLE", 409);
     if (lot.priceCents !== expectedPriceCents) throw new TicketError("PRICE_CHANGED", 409);

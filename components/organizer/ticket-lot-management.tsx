@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { parseBrlCents } from "@/lib/ticketing/lot-rules";
 import { parseEventDateTime } from "@/lib/timezone";
 const iso = (value: string) => { const result = parseEventDateTime(value.slice(0, 10), value.slice(11, 16)); if (!result) throw new Error("Horário inválido."); return result.toISOString(); };
-type Lot = { _id: string; name: string; priceCents: number; capacity: number; startsAt: string; endsAt: string; entryClosesAt?: string | null; status: "draft" | "active" | "closed"; allocated?: number };
+type Lot = { _id: string; name: string; priceCents: number; capacity: number; startsAt: string; endsAt: string; entryClosesAt?: string | null; status: "draft" | "active" | "closed"; allocated?: number; predecessorLotId?: string|null };
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const field = "block w-full rounded-lg border border-app-line bg-app-surface p-2";
@@ -21,6 +21,7 @@ export default function TicketLotManagement({ eventId }: { eventId: string }) {
   const [end, setEnd] = useState("");
   const [entryEnd, setEntryEnd] = useState("");
   const [deleteId, setDeleteId] = useState("");
+  const [predecessor,setPredecessor]=useState("");
   const url = "/api/organizador/eventos/" + encodeURIComponent(eventId) + "/ticket-lots";
   useEffect(() => { let active = true; void fetch(url, { cache: "no-store" }).then(async response => { if (!response.ok) throw new Error(); const data = await response.json(); if (active) { setLots(data.lots); setLoaded(true); } }).catch(() => { if (active) setMessage("Não foi possível carregar os lotes."); }); return () => { active = false; }; }, [url]);
   async function load() {
@@ -35,7 +36,7 @@ export default function TicketLotManagement({ eventId }: { eventId: string }) {
       if (action !== "load") {
         const priceCents = kind === "paid" ? parseBrlCents(price) : 0;
         if (action === "create" && (priceCents === null || (kind === "paid" && priceCents === 0))) throw new Error("Informe um valor válido em reais.");
-        const body = action === "create" ? { name, priceCents, capacity: Number(capacity), startsAt: iso(start), endsAt: iso(end), entryClosesAt: entryEnd ? iso(entryEnd) : null } : { id };
+        const body = action === "create" ? { name, priceCents, capacity: Number(capacity), startsAt: iso(start), endsAt: iso(end), entryClosesAt: entryEnd ? iso(entryEnd) : null, predecessorLotId:predecessor||null } : { id };
         const response = await fetch(url, { method: action === "create" ? "POST" : "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
         if (!response.ok) throw new Error("Confira a capacidade configurada, os prazos e as vagas disponíveis.");
         if (action === "create") setName("");
@@ -57,12 +58,13 @@ export default function TicketLotManagement({ eventId }: { eventId: string }) {
       <label>Início<input required type="datetime-local" className={field} value={start} onChange={e => setStart(e.target.value)} /></label>
       <label>Encerramento das inscrições<input required type="datetime-local" className={field} value={end} onChange={e => setEnd(e.target.value)} /></label>
       <label className="sm:col-span-2">Limite de entrada {kind === "courtesy" ? "(obrigatório)" : "(opcional)"}<input required={kind === "courtesy"} type="datetime-local" className={field} value={entryEnd} onChange={e => setEntryEnd(e.target.value)} /><small>Ex.: cortesia válida para entrar até 00h. Após esse horário o check-in será recusado.</small></label>
+      <label className="sm:col-span-2">Virada de lote<select className={field} value={predecessor} onChange={e=>setPredecessor(e.target.value)}><option value="">Independente · segue apenas os horários</option>{lots.map(lot=><option key={lot._id} value={lot._id}>Após esgotar ou encerrar: {lot.name}</option>)}</select><small>O lote continua sujeito ao próprio período de vendas. Se houver vaga devolvida antes do término do anterior, ele volta a ter prioridade.</small></label>
       <button className={button} disabled={busy}>Salvar lote</button>
       <button type="button" className={button} disabled={busy} onClick={() => void run("load")}>Consultar lotes</button>
     </form>
     {loaded && (lots.length ? <ul className="divide-y divide-app-line">{lots.map(lot => <li key={lot._id} className="space-y-2 py-3">
       <p className="font-semibold">{lot.name} · {lot.priceCents ? money.format(lot.priceCents / 100) : "Gratuito"}</p>
-      <p className="text-sm text-app-ink-muted">{lot.capacity} vagas · {date.format(new Date(lot.startsAt))} a {date.format(new Date(lot.endsAt))} · {lot.status === "active" ? "Ativo" : lot.status === "closed" ? "Encerrado" : "Rascunho"} · {lot.allocated ?? 0} ocupadas</p>{lot.entryClosesAt && <p className="text-sm">Entrada até {date.format(new Date(lot.entryClosesAt))}</p>}
+      <p className="text-sm text-app-ink-muted">{lot.capacity} vagas · {date.format(new Date(lot.startsAt))} a {date.format(new Date(lot.endsAt))} · {lot.status === "active" ? "Ativo" : lot.status === "closed" ? "Encerrado" : "Rascunho"} · {lot.allocated ?? 0} ocupadas</p>{lot.predecessorLotId&&<p className="text-sm">Após: {lots.find(row=>row._id===lot.predecessorLotId)?.name??"Lote anterior"}</p>}{lot.entryClosesAt && <p className="text-sm">Entrada até {date.format(new Date(lot.entryClosesAt))}</p>}
       {deleteId === lot._id ? <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={button} onClick={() => void run("delete", lot._id)}>Confirmar remoção</button><button type="button" className={button} onClick={() => setDeleteId("")}>Manter lote</button></div> : lot.status === "draft" ? <button type="button" disabled={busy} className={button + " text-app-danger-ink"} onClick={() => setDeleteId(lot._id)}>Remover lote</button> : null}
     </li>)}</ul> : <p className="text-sm">Nenhum lote configurado.</p>)}
     <p role="status" className="text-sm text-app-ink-muted">{message}</p>

@@ -13,8 +13,9 @@ import { PageSpinner } from "@/components/ui/page-spinner";
 import TicketRegistration from "@/components/guest/ticket-registration";
 import TicketEventSummary from "@/components/guest/ticket-event-summary";
 import { invitationDesignForClient } from "@/lib/invitation-design";
+import { sequenceOpen,type SequenceLot } from "@/lib/ticketing/lot-sequence-rules";
 export const metadata: Metadata = { title: "ConvitePlus | Ingressos", robots: { index: false, follow: false } };
-type Lot = { _id: unknown; name: string; priceCents: number; capacity: number; allocated?: number; entryClosesAt?: Date | null };
+type Lot = SequenceLot & {name:string;priceCents:number;startsAt:Date;entryClosesAt?:Date|null};
 async function Content({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (process.env.TICKETING_EXPERIMENTAL !== "true" || process.env.TICKETING_FREE_ENABLED !== "true" || !/^[a-f0-9]{24}$/i.test(id)) notFound();
@@ -27,7 +28,9 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const now = new Date();
   const open = config.registrationClosesAt > now && (!event.rsvpDeadline || event.rsvpDeadline > now);
   const paidEnabled = process.env.TICKETING_SALES_PAUSED !== "true" && Boolean(event.organizationId && await sellerCredentials(event.organizationId));
-  const lots = open ? await EventTicketLotDB.find({ eventId: id, organizationId: event.organizationId, status: "active", ...(paidEnabled ? {} : { priceCents: 0 }), startsAt: { $lte: now }, endsAt: { $gt: now } }).select("name priceCents capacity allocated entryClosesAt").sort({ startsAt: 1 }).limit(100).lean<Lot[]>() : [];
+  const all = open ? await EventTicketLotDB.find({eventId:id,organizationId:event.organizationId}).select("name priceCents capacity allocated entryClosesAt predecessorLotId status startsAt endsAt").sort({startsAt:1}).limit(100).lean<Lot[]>() : [];
+  const byId=new Map<string,SequenceLot>(all.map(lot=>[String(lot._id),lot]));
+  const lots=all.filter(lot=>lot.status==="active"&&lot.startsAt<=now&&new Date(lot.endsAt)>now&&(lot.allocated??0)<lot.capacity&&(paidEnabled||lot.priceCents===0)&&sequenceOpen(lot,byId,now));
   const identity = await getGuestSessionFromCookies();
   return <main className="app-scope mx-auto min-h-screen max-w-3xl space-y-5 bg-app-canvas p-4 text-app-ink sm:p-8">
     <Link href="/" className="text-sm font-semibold text-app-brand-ink">ConvitePlus</Link>

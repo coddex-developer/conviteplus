@@ -116,6 +116,7 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
     },
     "./marketplace": { marketplaceSettings: () => ({}) },
     "./gate-permission": {mayCheckIn:async()=>owner},
+    "./lot-sequence": {lotSequenceAllows:async()=>true},
     "./token-format": format,
     "./token": tokenModule,
   });
@@ -217,4 +218,8 @@ test("local QR decoder reads ConvitePlus credentials without a remote service",(
  const format=load("lib/ticketing/token-format.ts");const {createTicketToken}=load("lib/ticketing/token.ts",{"./token-format":format});const {ticketQr}=load("lib/ticketing/qr.ts");const decode=require("jsqr");const token=createTicketToken(),matrix=ticketQr(token),scale=8,margin=4,size=(matrix.length+2*margin)*scale;const rgba=new Uint8ClampedArray(size*size*4).fill(255);
  for(let y=0;y<matrix.length;y++)for(let x=0;x<matrix.length;x++)if(matrix[y][x])for(let dy=0;dy<scale;dy++)for(let dx=0;dx<scale;dx++){const i=(((y+margin)*scale+dy)*size+(x+margin)*scale+dx)*4;rgba[i]=rgba[i+1]=rgba[i+2]=0;}
  assert.equal(decode(rgba,size,size)?.data,token);
+});
+
+test("sequential lots only open after all predecessors are exhausted or ended",()=>{
+ const {sequenceOpen}=load("lib/ticketing/lot-sequence-rules.ts");const now=new Date("2026-12-06T12:00:00Z");const previous={_id:"a",status:"active",endsAt:"2026-12-07T12:00:00Z",capacity:10,allocated:9};const next={...previous,_id:"b",predecessorLotId:"a"};const rows=new Map([["a",previous],["b",next]]);assert.equal(sequenceOpen(next,rows,now),false);previous.allocated=10;assert.equal(sequenceOpen(next,rows,now),true);previous.predecessorLotId="b";assert.equal(sequenceOpen(next,rows,now),false);assert.equal(sequenceOpen({...next,predecessorLotId:"missing"},rows,now),false);
 });

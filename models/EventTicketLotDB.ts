@@ -8,6 +8,7 @@ const schema = new mongoose.Schema({
   startsAt: { type: Date, required: true },
   endsAt: { type: Date, required: true },
   entryClosesAt: { type: Date, default: null },
+  predecessorLotId: { type: mongoose.Schema.Types.ObjectId, default: null, immutable: true },
   allocated: { type: Number, min: 0, default: 0, validate: Number.isSafeInteger },
   status: { type: String, enum: ["draft", "active", "closed"], default: "draft", required: true },
 }, { timestamps: true });
