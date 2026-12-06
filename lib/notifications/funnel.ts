@@ -1,6 +1,7 @@
 import type { Types } from "mongoose";
 import dbConnect from "@/lib/mongodb";
 import { enqueueNotification, getNotificationSettings } from "@/lib/notifications/outbox";
+import CheckoutChargeDB from "@/models/CheckoutChargeDB";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import EventDB from "@/models/EventDB";
 import SubscriptionDB from "@/models/SubscriptionDB";
@@ -95,11 +96,11 @@ export async function scheduleFunnelNotifications(now = new Date()) {
 
   if (settings.subscription_expiring.enabled) {
     const horizon = new Date(now.getTime()+minutes(settings.subscription_expiring.delayMinutes));
-    const rows=await SubscriptionDB.find({revokedAt:null,status:{$in:["active","cancellation_scheduled"]},expiresAt:{$gt:now,$lte:horizon}}).select("organizationId planName expiresAt").limit(BATCH).lean();
+    const rows=await SubscriptionDB.find({revokedAt:null,status:{$in:["active","cancellation_scheduled"]},expiresAt:{$gt:now,$lte:horizon}}).select("organizationId planName expiresAt startedAt").limit(BATCH).lean();
     const owners=await ownersByOrganization(rows.map(row=>row.organizationId));
     for(const row of rows){
       const owner=owners.get(String(row.organizationId));
-      if(!owner)continue;
+      if(!owner||!(await CheckoutChargeDB.exists({organizationId:row.organizationId,mode:"production",paidAt:row.startedAt,status:"approved"})))continue;
       count("subscription_expiring",await enqueueNotification({type:"subscription_expiring",recipientUserId:owner,organizationId:row.organizationId,mode,delayMinutes:0,payload:{planName:row.planName,expiresAt:row.expiresAt.toISOString()},dedupeKey:`subscription_expiring:${row._id}:${row.expiresAt.toISOString()}`}));
     }
   }

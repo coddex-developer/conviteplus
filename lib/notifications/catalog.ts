@@ -20,6 +20,7 @@ export type OutboxEntry = {
   orderId?: Types.ObjectId | null;
   payload?: Record<string, unknown> | null;
   scheduledAt: Date;
+  providerPaymentId?: string | null;
   mode: "test" | "production";
 };
 
@@ -122,7 +123,10 @@ export const NOTIFICATION_CATALOG: Record<string, NotificationDefinition> = {
       paragraphs: [`“${text(p.eventName, "Seu convite")}” já pode receber respostas. Copie o link de compartilhamento na página do evento.`],
       ctaLabel: "Gerenciar evento", ctaPath: `/organizador/eventos/${text(p.eventId)}`,
     }),
-    revalidate: activeRecipient,
+    revalidate: async entry => {
+      const base=await activeRecipient(entry);if(base.action!=="send")return base;
+      return await EventDB.exists({_id:entry.eventId,organizationId:entry.organizationId,published:true,archivedAt:null})?SEND:{action:"cancel",reason:"Convite não está mais publicado"};
+    },
   },
   invitation_unpublished: {
     label: "Convite despublicado", category: "event", audience: "Organizador",
@@ -132,7 +136,10 @@ export const NOTIFICATION_CATALOG: Record<string, NotificationDefinition> = {
       paragraphs: [`O link de “${text(p.eventName, "seu convite")}” está indisponível e os convidados não podem responder por enquanto. Respostas e presentes foram preservados.`],
       ctaLabel: "Abrir evento", ctaPath: `/organizador/eventos/${text(p.eventId)}`,
     }),
-    revalidate: activeRecipient,
+    revalidate: async entry => {
+      const base=await activeRecipient(entry);if(base.action!=="send")return base;
+      return await EventDB.exists({_id:entry.eventId,organizationId:entry.organizationId,published:false,archivedAt:null})?SEND:{action:"cancel",reason:"Estado do convite mudou"};
+    },
   },
   auto_publication_failed: {
     label: "Publicação automática não concluída", category: "transactional", audience: "Organizador",
@@ -202,6 +209,11 @@ export const NOTIFICATION_CATALOG: Record<string, NotificationDefinition> = {
         : `Sua assinatura “${text(p.planName)}” foi encerrada.`],
       ctaLabel: "Ver assinatura", ctaPath: "/organizador/assinatura",
     }),
+    revalidate: async entry => {
+      const expiresAt=new Date(text(entry.payload?.expiresAt));
+      if(!Number.isFinite(expiresAt.getTime()))return {action:"cancel",reason:"Vigência não identificada"};
+      return await SubscriptionDB.exists({organizationId:entry.organizationId,expiresAt,status:{$in:["cancellation_scheduled","cancelled","expired"]}})?SEND:{action:"cancel",reason:"Estado da assinatura mudou"};
+    },
   },
   subscription_expired: {
     label: "Assinatura encerrada", category: "transactional", audience: "Organizador",
@@ -211,6 +223,11 @@ export const NOTIFICATION_CATALOG: Record<string, NotificationDefinition> = {
       paragraphs: [`A cobertura da assinatura “${text(p.planName)}” terminou. Convites cobertos por ela podem ter sido despublicados; edições continuam gratuitas.`],
       ctaLabel: "Ver opções", ctaPath: "/organizador/assinatura/ofertas",
     }),
+    revalidate: async entry => {
+      const expiresAt=new Date(text(entry.payload?.expiresAt));
+      if(!Number.isFinite(expiresAt.getTime()))return {action:"cancel",reason:"Vigência não identificada"};
+      return await SubscriptionDB.exists({organizationId:entry.organizationId,expiresAt,status:"expired"})?SEND:{action:"cancel",reason:"Assinatura renovada ou alterada"};
+    },
   },
   subscription_expiring: {
     label: "Assinatura perto de vencer", category: "event", audience: "Organizador",
@@ -266,7 +283,7 @@ export const NOTIFICATION_CATALOG: Record<string, NotificationDefinition> = {
   },
   checkout_abandoned: {
     label: "Checkout abandonado", category: "commercial", audience: "Comprador",
-    trigger: "Pedido iniciado e ainda sem confirmação após consulta ao provedor", defaultDelayMinutes: 30, defaultEnabled: false, essential: false,
+    trigger: "Pedido iniciado e ainda sem confirmação registrada", defaultDelayMinutes: 30, defaultEnabled: false, essential: false,
     render: (p) => ({
       subject: "Sua compra ainda não foi concluída", heading: "Acompanhe sua compra",
       paragraphs: [`Você iniciou a compra de “${text(p.planName, "um plano")}”. Se já pagou, ela será reconhecida automaticamente; confira o estado antes de pagar novamente.`],

@@ -134,6 +134,14 @@ export async function PATCH(request: NextRequest) {
       actorId: scope.userId,
       actorRole: "organizer",
     }]);
+    try {
+      const {default:CheckoutChargeDB}=await import("@/models/CheckoutChargeDB");
+      if(await CheckoutChargeDB.exists({organizationId:scope.organizationId,mode:"production",paidAt:subscription.startedAt,status:"approved"})){
+        const {notifyOrganizationOwner}=await import("@/lib/notifications/triggers");
+        await notifyOrganizationOwner("subscription_cancelled",scope.organizationId,{mode:"production",dedupeKey:`subscription_cancelled:${subscription._id}:${subscription.expiresAt.toISOString()}`,payload:{planName:subscription.planName,scheduled:true,expiresAt:subscription.expiresAt.toISOString()}});
+        const {flushOutboxSoon}=await import("@/lib/notifications/flush");flushOutboxSoon(3);
+      }
+    } catch(error){console.error("Falha ao agendar aviso de cancelamento",error);}
     return NextResponse.json({
       cancelled: true,
       status: "cancellation_scheduled",

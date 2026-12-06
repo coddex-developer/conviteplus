@@ -19,13 +19,14 @@ const COMMERCIAL_GAP_MS = 24 * 3_600_000;
 const WEEKLY_COMMERCIAL_CAP = Math.max(1, Number(process.env.NOTIFICATIONS_WEEKLY_COMMERCIAL_CAP) || 3);
 
 export async function getNotificationSettings() {
+  await dbConnect();
   const overrides = await NotificationSettingDB.find().lean();
   const byType = new Map(overrides.map((row) => [row.type, row]));
   return Object.fromEntries(Object.entries(NOTIFICATION_CATALOG).map(([type, def]) => {
     const override = byType.get(type);
     return [type, {
       enabled: def.essential ? true : override?.enabled ?? def.defaultEnabled,
-      delayMinutes: override?.delayMinutes ?? def.defaultDelayMinutes,
+      delayMinutes: def.essential ? 0 : override?.delayMinutes ?? def.defaultDelayMinutes,
     }];
   }));
 }
@@ -144,7 +145,7 @@ async function deliver(entry: NonNullable<Claimed>, now: Date) {
     const slot = await UserDB.updateOne({ _id:entry.recipientUserId,active:true,marketingOptOutAt:null,$or:[{marketingLastAttemptAt:null},{marketingLastAttemptAt:{$lte:new Date(Date.now()-COMMERCIAL_GAP_MS)}}]},{$set:{marketingLastAttemptAt:new Date()}},{timestamps:false});
     if (!slot.matchedCount) return settle(entry,{status:"scheduled",nextAttemptAt:new Date(Date.now()+COMMERCIAL_GAP_MS),reason:"Aguardando intervalo de mensagens opcionais"});
   }
-  const started = await NotificationOutboxDB.updateOne({ _id: entry._id, status:"processing", claimToken:entry.claimToken, leaseUntil:{$gt:new Date()} }, { $set: { sendStartedAt: new Date() } });
+  const started = await NotificationOutboxDB.updateOne({ _id: entry._id, status:"processing", claimToken:entry.claimToken, leaseUntil:{$gt:now} }, { $set: { sendStartedAt: new Date() } });
   if (!started.matchedCount) return;
   try {
     const info = await sendNotificationEmail(smtp, { to: user.login, ...content });
@@ -164,18 +165,20 @@ async function deliver(entry: NonNullable<Claimed>, now: Date) {
 /** Processa um lote com claim atômico e lease recuperável; nenhuma falha de e-mail afeta a operação de origem. */
 export async function processOutbox(options: { limit?: number; now?: Date } = {}) {
   await dbConnect();
-  const now = options.now ?? new Date();
   const limit = options.limit ?? 25;
   let processed = 0;
   for (; processed < limit; processed++) {
-    const entry = await claimNext(options.now ?? new Date());
+    const now = options.now ?? new Date();
+    const entry = await claimNext(now);
     if (!entry) break;
     try {
       await deliver(entry, now);
     } catch (error) {
       console.error("Falha ao processar notificação:", entry.type);
+      const current = await NotificationOutboxDB.findOne({_id:entry._id,claimToken:entry.claimToken,status:"processing"}).select("sendStartedAt").lean();
+      if(!current)continue;
       await settle(entry, {
-        status: entry.sendStartedAt ? "uncertain" : entry.attempts >= MAX_ATTEMPTS ? "failed" : "scheduled",
+        status: current.sendStartedAt ? "uncertain" : entry.attempts >= MAX_ATTEMPTS ? "failed" : "scheduled",
         nextAttemptAt: new Date(now.getTime() + backoffMinutes(entry.attempts) * 60_000),
         error: error instanceof Error ? error.message.slice(0, 300) : "Erro interno",
       });
