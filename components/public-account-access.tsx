@@ -45,7 +45,8 @@ export function PublicAccountAccess({ loginReturnTo, onGuestLogout }: { loginRet
     }
     void load();
     window.addEventListener("focus", load);
-    return () => { controller.abort(); window.removeEventListener("focus", load); };
+    window.addEventListener("profile-picture-changed", load);
+    return () => { controller.abort(); window.removeEventListener("focus", load); window.removeEventListener("profile-picture-changed", load); };
   }, []);
 
   async function logout(role: Role) {

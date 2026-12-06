@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { getOrganizerPlanSummary } from "@/lib/organizer-plan-badge";
 import { DEFAULT_TIME_ZONE } from "@/lib/timezone";
-import { googleProfilePicture } from "@/lib/google-profile";
+import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: DEFAULT_TIME_ZONE });
 
@@ -21,12 +21,12 @@ function initials(name: string) {
 async function Account() {
   const scope = await requireOrganizerPage();
   const [user, plan] = await Promise.all([
-    UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name login phone googlePicture profilePicture").lean(),
+    UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name login phone googlePicture profilePicture profilePictureUpdatedAt emailVerifiedAt").lean(),
     getOrganizerPlanSummary(scope.organizationId),
   ]);
   if (!user) notFound();
 
-  const picture = user.profilePicture || googleProfilePicture(user.googlePicture);
+  const picture = (await resolveProfilePicture("organizer",user)) ?? "";
   const accountRows = [
     { href: "/organizador/conta/dados", icon: UserRound, title: "Dados da conta", description: "Foto, nome, e-mail e telefone" },
     { href: "/organizador/notificacoes", icon: Bell, title: "Notificações", description: "Acompanhe atualizações dos seus eventos" },

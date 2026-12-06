@@ -40,6 +40,7 @@ export function OrganizerProfileForm({ name, phone = "", picture = "" }: { name:
       if (!response.ok) throw new Error(data.message ?? "Não foi possível salvar.");
       if (data.picture) { setSavedPicture(data.picture); setPhoto(""); }
       toast.success("Conta atualizada");
+      window.dispatchEvent(new Event("profile-picture-changed"));
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível salvar.");
