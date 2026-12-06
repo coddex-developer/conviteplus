@@ -30,6 +30,7 @@ async function OrganizerOverview() {
     ]),
   ]);
   const { used, limit } = billing.monthlyUsage;
+  const monthlyActive = billing.subscriptionStatus === "active" || billing.subscriptionStatus === "cancellation_scheduled";
   const progress = limit !== null && limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
   return (
     <div className="space-y-6">
@@ -97,9 +98,10 @@ async function OrganizerOverview() {
             </div>
             <div className="space-y-4 p-5 sm:px-6">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="text-sm font-medium text-app-ink-muted">Créditos disponíveis</span>
+                <span className="text-sm font-medium text-app-ink-muted">{monthlyActive ? "Créditos avulsos preservados" : "Créditos disponíveis"}</span>
                 <strong className="font-heading text-2xl text-app-brand-ink tabular-nums"><CreditOdometer value={billing.availableCredits} /></strong>
               </div>
+              {monthlyActive && <p className="text-xs text-app-ink-muted">Seu plano mensal está em uso. O saldo avulso permanece guardado.</p>}
               <div className="space-y-2 border-t border-app-line pt-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                   <p className="font-medium">Eventos ativos no plano</p>
