@@ -212,3 +212,9 @@ test("financial CSV neutralizes formula injection and quotes cells",()=>{
  assert.equal(csvCell('a"b'),'"a""b"');
  assert.equal(csvLine([null,123]),'"";"123"\r\n');
 });
+
+test("local QR decoder reads ConvitePlus credentials without a remote service",()=>{
+ const format=load("lib/ticketing/token-format.ts");const {createTicketToken}=load("lib/ticketing/token.ts",{"./token-format":format});const {ticketQr}=load("lib/ticketing/qr.ts");const decode=require("jsqr");const token=createTicketToken(),matrix=ticketQr(token),scale=8,margin=4,size=(matrix.length+2*margin)*scale;const rgba=new Uint8ClampedArray(size*size*4).fill(255);
+ for(let y=0;y<matrix.length;y++)for(let x=0;x<matrix.length;x++)if(matrix[y][x])for(let dy=0;dy<scale;dy++)for(let dx=0;dx<scale;dx++){const i=(((y+margin)*scale+dy)*size+(x+margin)*scale+dx)*4;rgba[i]=rgba[i+1]=rgba[i+2]=0;}
+ assert.equal(decode(rgba,size,size)?.data,token);
+});
