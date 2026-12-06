@@ -10,7 +10,6 @@ import {
   Eye,
   ImagePlus,
   Pencil,
-  RotateCcw,
   Sparkles,
   Trash2,
   Upload,
@@ -21,6 +20,7 @@ import { InvitationView } from "@/components/invitation-view";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
+import { StudioVisualSelectors } from "@/components/organizer/studio-visual-selectors";
 import { StudioExtras } from "@/components/organizer/studio-extras";
 import { StudioImageCrop } from "@/components/organizer/studio-image-crop";
 import { isLocalCover, pendingCoverKey, readLocalCover, saveLocalCover, removeLocalCover, uploadStoredCover } from "@/lib/studio-local-cover";
@@ -34,10 +34,7 @@ import {
 import {
   DEFAULT_INVITATION_DESIGN,
   INVITATION_EFFECTS,
-  INVITATION_FONTS,
-  INVITATION_FONT_OPTIONS,
   INVITATION_ORNAMENTS,
-  INVITATION_PALETTES,
   INVITATION_TEMPLATE_CATALOG,
   OCCASION_CATALOG,
   designForTemplate,
@@ -1093,34 +1090,7 @@ export function InvitationStudio({
                     <Field htmlFor={inputId("subtitle")} label="Subtítulo (opcional)">
                       <Input id={inputId("subtitle")} maxLength={120} placeholder="Você está convidado" value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
                     </Field>
-                    <div>
-                      <div className="flex items-center justify-between gap-3">
-                        <h2 className="text-sm font-semibold">Paletas prontas</h2>
-                        <Button onClick={() => update({ design: { ...draft.design, colors: { ...designForTemplate(draft.design, draft.design.template).colors } } })} size="sm" type="button" variant="ghost"><RotateCcw />Restaurar</Button>
-                      </div>
-                      <div className="studio-palettes">
-                        {Object.entries(INVITATION_PALETTES).map(([name, colors]) => (
-                          <button key={name} onClick={() => update({ design: { ...draft.design, colors: { ...colors } } })} type="button">
-                            <span>{Object.values(colors).map((color,index) => <i key={index} style={{ backgroundColor: color }} />)}</span>
-                            <strong>{name}</strong>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <fieldset className="grid gap-3 rounded-xl border border-app-line p-3 sm:grid-cols-2">
-                      <legend className="px-2 text-sm font-semibold">Minha paleta de cores</legend>
-                      {([["background","Fundo"],["card","Card"],["text","Texto"],["button","Botões"]] as const).map(([key,label]) => <label key={key} className="flex items-center gap-3 rounded-lg border border-app-line p-2 text-sm">
-                        <input aria-label={label} type="color" className="h-10 w-12 cursor-pointer" value={draft.design.colors[key]} onChange={event => update({ design: { ...draft.design, colors: { ...draft.design.colors, [key]: event.target.value } } })} />
-                        <span>{label}<small className="block font-mono text-app-ink-muted">{draft.design.colors[key].toUpperCase()}</small></span>
-                      </label>)}
-                    </fieldset>
-                    <fieldset className="grid gap-3 rounded-xl border border-app-line p-3">
-                      <legend className="px-2 text-sm font-semibold">Tipografia personalizada</legend>
-                      {([["titleFont","Fonte do título"],["bodyFont","Fonte dos textos"]] as const).map(([key,label]) => <div key={key} className="space-y-2">
-                        <p className="text-sm font-semibold">{label}</p>
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{INVITATION_FONTS.map(font => <button type="button" key={font} aria-pressed={draft.design[key] === font} onClick={() => update({ design: { ...draft.design, [key]: font } })} className="invite-font-choice"><span style={{ fontFamily: INVITATION_FONT_OPTIONS[font].family }}>Celebre</span><small>{INVITATION_FONT_OPTIONS[font].label}</small></button>)}</div>
-                      </div>)}
-                    </fieldset>
+                    <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Field htmlFor={inputId("dateDisplay")} label="Apresentação da data">
                         <Select id={inputId("dateDisplay")} value={draft.design.dateDisplay} onChange={event => update({ design: { ...draft.design, dateDisplay: event.target.value as InvitationDesign["dateDisplay"] } })}><option value="date">Data tradicional</option><option value="countdown">Contagem regressiva</option><option value="both">Data e contagem regressiva</option></Select>
