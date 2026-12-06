@@ -409,7 +409,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   if (closed) return (
     <main className="app-scope min-h-dvh bg-app-canvas text-app-ink">
       {!dashboardMode && <PublicNavbar className="invitation-public-navbar" loginReturnTo={loginReturnTo} />}
-      <div className={`mx-auto max-w-xl px-4 pb-12 ${dashboardMode ? "pt-10" : "pt-28"}`}>
+      <div className={`mx-auto max-w-xl px-4 pb-12 ${dashboardMode ? "pt-10" : "pt-8"}`}>
         <ClosedInvitation eventName={event.eventName} />
       </div>
     </main>
@@ -423,6 +423,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const openingVisible = !(previewMode && effectRun > 0) && invitationDesign.opening !== "none" && openedKey !== openingKey;
   const canViewGifts = invitationDesign.giftsEnabled && !closed && (previewMode || Boolean(invitationToken) || dashboardMode);
   const giftColors = invitationDesign.colors;
+  const hasSupport = !previewMode && Boolean(organizerWhatsAppUrl(event.publicContactPhone));
   const giftTheme = {
     "--app-canvas": giftColors.background,
     "--app-surface": giftColors.card,
@@ -440,7 +441,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   return (
     <Dialog open={giftsOpen && canViewGifts} onOpenChange={setGiftsOpen}>
     <Container
-      className={`app-scope invitation-view ${previewMode ? "invitation-view--preview relative isolate overflow-hidden" : "min-h-screen"}`}
+      className={`app-scope invitation-view ${previewMode ? "invitation-view--preview relative isolate overflow-hidden" : dashboardMode ? "invitation-view--dashboard" : "invitation-view--public"}`}
       style={{ backgroundColor: invitationDesign.colors.background, color: invitationReadableInk(invitationDesign.colors.background) }}
       onClickCapture={previewMode ? (click) => {
         if (click.target instanceof Element && click.target.closest("a")) click.preventDefault();
@@ -664,16 +665,16 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         )}
 
         {!previewMode && !dashboardMode && (
-          <footer className="invitation-page__footer">
-            Momentos especiais merecem convites especiais.
+          <footer className={`invitation-page__footer${hasSupport ? " invitation-page__footer--support" : ""}`}>
+            <p>Momentos especiais merecem convites especiais.</p>
             <BrandLogo width={120} height={40} className="mx-auto h-10 w-28" />
           </footer>
         )}
       </div>
 
-      {!previewMode && organizerWhatsAppUrl(event.publicContactPhone) && (
+      {hasSupport && (
         <>
-          <div aria-hidden="true" className="h-24 print:hidden" />
+          {dashboardMode && !openingVisible && <div aria-hidden="true" className="h-24 print:hidden" />}
           <OrganizerWhatsAppSupport phone={event.publicContactPhone} dashboardMode={dashboardMode} eventName={event.eventName} guestName={loggedIn && !checkingGuestSession ? name : undefined} />
         </>
       )}

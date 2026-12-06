@@ -1916,7 +1916,7 @@ html.dark {
 }
 
 .invitation-public-navbar {
-  position: fixed;
+  position: sticky;
   top: 0;
   z-index: 40;
   height: 4.25rem;
@@ -1931,13 +1931,13 @@ html.dark {
   width: 100%;
   max-width: 76rem;
   margin-inline: auto;
-  padding: calc(4.25rem + 1.6rem) 1.5rem 0;
+  padding: 0 1.5rem;
 }
 
 .invitation-page__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(20rem, 0.92fr);
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   align-items: start;
 }
 
@@ -2386,8 +2386,8 @@ html.dark {
 .invitation-page__footer {
   display: grid;
   gap: 0.2rem;
-  padding: 2rem 1rem 2.2rem;
-  color: #8b8391;
+  padding: 1.1rem 1rem calc(1.1rem + env(safe-area-inset-bottom, 0px));
+  color: #716a79;
   font-size: 0.72rem;
   text-align: center;
 }
@@ -2470,7 +2470,7 @@ html.dark {
   }
 
   .invitation-page {
-    padding: calc(4.25rem + 0.75rem) 0 0;
+    padding: 0;
   }
 
   .invitation-page__grid {
@@ -2591,7 +2591,7 @@ body:has(.app-scope) {
 .studio-workspace--preview { display: block; }
 .studio-workspace--preview .studio-preview { position: static; }
 .studio-preview-return--active { display: flex; justify-content: center; }
-.studio-preview__frame[data-device="desktop"] .invitation-page__grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+/* The desktop preview uses the same available-width breakpoint as the published page. */
 .invitation-appearance[data-photo-orientation="vertical"]:not(.invitation-appearance--compact) .invitation-appearance__art { height: auto; aspect-ratio: 3/4; max-height: 34rem; }
 .invitation-appearance[data-photo-orientation="horizontal"]:not(.invitation-appearance--compact) .invitation-appearance__art { height: auto; aspect-ratio: 16/9; }
 .invitation-appearance[data-photo-orientation="square"]:not(.invitation-appearance--compact) .invitation-appearance__art { height: auto; aspect-ratio: 1; max-height: 30rem; }
@@ -2606,7 +2606,7 @@ body:has(.app-scope) {
   .studio-workspace--preview { padding-inline: .5rem; }
   .studio-workspace--preview .studio-preview { padding: .65rem; }
   .studio-preview__frame[data-device] { width: 100%; max-width: 100%; max-height: none; overflow: visible; padding: 0; }
-  .studio-preview__frame[data-device] .invitation-page__grid { grid-template-columns: minmax(0,1fr); }
+
   .studio-navigation--visual { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .35rem; padding-inline: .5rem; }
   .studio-navigation--visual button { min-width: 0; padding-inline: .25rem; font-size: .8rem; gap: .25rem; }
   .studio-navigation--visual button svg { width: .9rem; flex-shrink: 0; }
@@ -2722,7 +2722,7 @@ body:has(.app-scope) {
 @keyframes invite-rise { 0%{opacity:0;transform:translateY(0) scale(.5)} 15%{opacity:1} 80%{opacity:.85} 100%{opacity:0;transform:translate3d(var(--cp-drift),-80vh,0) rotate(35deg) scale(1.2)} }
 .invite-particle-rise { bottom:-1.5rem; animation:invite-rise 2.2s ease-out both; text-shadow:0 0 12px currentColor; }
 .invite-particle-premium { text-shadow:0 0 8px currentColor; }
-@media(max-width:360px){.invitation-appearance[data-invitation-layout="dividido"]{grid-template-columns:1fr}.invitation-appearance[data-invitation-layout="dividido"] .invitation-appearance__art{height:12rem!important}}
+@media(max-width:40rem){.invitation-appearance[data-invitation-layout="dividido"]{grid-template-columns:minmax(0,1fr)}.invitation-appearance[data-invitation-layout="dividido"] .invitation-appearance__art{height:15.5rem!important;min-height:0;aspect-ratio:16/9!important}}
 @media(prefers-reduced-motion:reduce){.invite-opening-symbol{animation:none}.invite-particle-rise,.invite-particle-premium{display:none}}
 
 .invitation-page[hidden] { display:none!important; }
@@ -2801,3 +2801,66 @@ body:has(.app-scope) {
 .studio-experience-choice .invitation-appearance__schedule { width:100%; min-width:0; margin:0; }
 .studio-experience-choice .invitation-appearance__date { font-size:clamp(1.2rem,5vw,2rem); }
 .studio-experience-choice .invite-countdown { margin:.5rem auto; }
+
+/* Invitation layout: navbar participates in the document flow and remains
+   pinned while scrolling. Only the guest dashboard reserves room for its
+   separate fixed bottom navigation/support button. */
+.invitation-view--public {
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  min-width:0;
+  min-height:100vh;
+  min-height:100dvh;
+}
+.invitation-view--public > .invitation-public-navbar { flex:0 0 4.25rem; }
+.invitation-view--public > .invitation-page:not([hidden]) { display:flex; flex:1 0 auto; flex-direction:column; }
+.invitation-view--public .invitation-page__footer { margin-top:auto; }
+.invitation-view--public > .cp-opening { flex:1 0 auto; min-height:0; padding:2rem 1rem; }
+.invitation-view--dashboard { min-height:0; width:100%; min-width:0; }
+.invitation-view--dashboard > .invitation-page { padding-top:1rem; }
+.invitation-page { container:invitation-page / inline-size; min-width:0; box-sizing:border-box; }
+.invitation-page__grid, .invitation-page__editorial, .invitation-rsvp-panel { width:100%; min-width:0; box-sizing:border-box; }
+.invitation-page__editorial { container:invitation-editorial / inline-size; }
+.invitation-page__grid .invitation-appearance { min-width:0; max-width:100%; box-sizing:border-box; }
+.invitation-page__grid .invitation-appearance__art,
+.invitation-page__grid .invitation-appearance__paper { min-width:0; max-width:100%; box-sizing:border-box; }
+.invitation-page__grid .invitation-appearance__paper { grid-template-columns:minmax(0,1fr); }
+.invitation-page__grid .invitation-appearance__paper > *,
+.invitation-rsvp-panel :is(fieldset,form,textarea,select,input,button) { min-width:0; max-width:100%; }
+.invitation-page__grid .invitation-appearance :is(p,h2,span),
+.invitation-rsvp-panel :is(p,h2,h3,label,button) { overflow-wrap:anywhere; }
+.invitation-page__grid .invitation-appearance__actions:empty { display:none; }
+.invitation-page__grid .invitation-appearance__actions { max-width:100%; }
+.invitation-page__grid .invitation-rsvp-panel { position:static; }
+.invitation-page__footer p { margin:0; }
+.invitation-page__footer--support { min-height:6.25rem; align-content:center; }
+@container invitation-page (min-width:56rem) {
+  .invitation-view .invitation-page__grid { grid-template-columns:minmax(0,1.08fr) minmax(20rem,.92fr); gap:1.5rem; }
+  .invitation-view:not(.invitation-view--preview) .invitation-rsvp-panel { position:sticky; top:5.25rem; }
+}
+@container invitation-editorial (max-width:40rem) {
+  .invitation-page__grid .invitation-appearance[data-invitation-layout="dividido"] { grid-template-columns:minmax(0,1fr); }
+  .invitation-page__grid .invitation-appearance[data-invitation-layout="dividido"] .invitation-appearance__art {
+    height:auto!important; min-height:0; max-height:34rem!important; aspect-ratio:16/9!important;
+  }
+  .invitation-page__grid .invitation-appearance[data-invitation-layout="dividido"][data-photo-orientation="vertical"] .invitation-appearance__art { aspect-ratio:3/4!important; }
+  .invitation-page__grid .invitation-appearance[data-invitation-layout="dividido"][data-photo-orientation="square"] .invitation-appearance__art { aspect-ratio:1!important; }
+  .invitation-page__grid .invitation-appearance__title { max-width:100%; font-size:clamp(1.8rem,10cqi,3.5rem); line-height:1.08; }
+  .invitation-page__grid .invitation-appearance__date { font-size:clamp(1.05rem,5.5cqi,1.75rem); }
+  .invitation-page__grid .invitation-appearance__actions { width:100%; gap:.35rem; }
+  .invitation-page__grid .invitation-appearance__actions :is(a,.invitation-gift-action) { flex:1 1 4.5rem; min-width:0; max-width:100%; padding-inline:.2rem; }
+}
+@media(max-width:40rem) {
+  .invitation-view--public .invitation-page { padding:0; }
+  .invitation-view--public .invitation-page__grid .invitation-appearance { border-top-left-radius:0; border-top-right-radius:0; }
+  .invitation-view--public .invitation-page__footer--support {
+    padding-inline:max(5.5rem,calc(4.75rem + env(safe-area-inset-left,0px)));
+    padding-bottom:calc(1.1rem + env(safe-area-inset-bottom,0px));
+  }
+  .invitation-view--public .invitation-page__footer--support img { max-width:100%; height:auto; }
+}
+@media print {
+  .invitation-view--public { min-height:0; }
+  .invitation-page__footer--support { padding-inline:1rem; min-height:0; }
+}
