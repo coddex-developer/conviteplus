@@ -170,12 +170,14 @@ export function PlanAvailability({ id, available }: { id: string; available: boo
 
 export function SubscriptionForm({ organizations, plans }: { organizations: Option[]; plans: Option[] }) {
   const { pending, send } = useBillingChange("assinaturas");
+  const [confirming, setConfirming] = useState(false);
   const [action, setAction] = useState("grant");
   const [submission, setSubmission] = useState<{ key: string; nonce: string } | null>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (!window.confirm(action === "grant" ? "Confirmar a ativação ou renovação?" : "Revogar a assinatura selecionada?")) return;
+    if (pending) return;
+    if (!confirming) { setConfirming(true); return; }
     const data = new FormData(form);
     const fields = { action, organizationId: String(data.get("organizationId")), reason: String(data.get("reason")),
       ...(action === "grant" ? { planId: String(data.get("planId")) } : {}) };
@@ -185,9 +187,11 @@ export function SubscriptionForm({ organizations, plans }: { organizations: Opti
     if (await send({ ...fields, nonce }, action === "grant" ? "Assinatura atualizada" : "Assinatura revogada")) {
       setSubmission(null);
       form.reset();
+      setConfirming(false);
     }
   }
-  return <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+  return <form onSubmit={submit} className="space-y-4">
+    <fieldset className={confirming ? "hidden" : "grid gap-3 sm:grid-cols-2"}>
     <OrganizationField options={organizations} />
     <Field label="Ação" htmlFor="subscription-action"><Select id="subscription-action" value={action} onChange={(event) => setAction(event.target.value)}>
       <option value="grant">Ativar ou renovar</option><option value="revoke">Revogar</option>
@@ -199,26 +203,33 @@ export function SubscriptionForm({ organizations, plans }: { organizations: Opti
       </Select>
     </Field>}
     <Field label="Motivo" htmlFor="subscription-reason" required={action === "revoke"} className="sm:col-span-2"><Input id="subscription-reason" name="reason" required={action === "revoke"} minLength={action === "revoke" ? 3 : undefined} maxLength={300} /></Field>
-    <div><Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Confirmar alteração"}</Button></div>
+    </fieldset>
+    {confirming && <p role="status" className="rounded-app-lg border border-app-line p-3 text-sm">{action === "revoke" ? "Confirme a revogação dos benefícios da assinatura selecionada." : "Confirme a ativação ou renovação administrativa sem gerar nova cobrança."}</p>}
+    <div className="flex flex-wrap justify-end gap-2">{confirming && <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirming(false)}>Voltar</Button>}<Button type="submit" variant={confirming && action === "revoke" ? "destructive" : "default"} disabled={pending}>{pending ? "Salvando…" : confirming ? "Confirmar alteração" : "Revisar alteração"}</Button></div>
   </form>;
 }
 
 export function PaymentForm({ organizations }: { organizations: Option[] }) {
   const { pending, send } = useBillingChange("pagamentos");
+  const [confirming, setConfirming] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (!window.confirm("Confirmar que o pagamento já foi recebido?")) return;
+    if (pending) return;
+    if (!confirming) { setConfirming(true); return; }
     const data = new FormData(form);
     if (await send({ organizationId: String(data.get("organizationId")), reference: String(data.get("reference")),
-      amountCents: moneyToCents(data.get("amount")), receivedAt: String(data.get("receivedAt")) }, "Pagamento registrado")) form.reset();
+      amountCents: moneyToCents(data.get("amount")), receivedAt: String(data.get("receivedAt")) }, "Pagamento registrado")) { form.reset(); setConfirming(false); }
   }
-  return <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+  return <form onSubmit={submit} className="space-y-4">
+    <fieldset className={confirming ? "hidden" : "grid gap-3 sm:grid-cols-2"}>
     <OrganizationField options={organizations} />
     <Field label="Referência da transação" htmlFor="payment-reference" required><Input id="payment-reference" name="reference" required minLength={3} maxLength={120} /></Field>
     <Field label="Valor recebido (R$)" htmlFor="payment-amount" required><Input id="payment-amount" name="amount" type="number" step="0.01" min="0.01" max={100000} required /></Field>
     <Field label="Data de recebimento" htmlFor="payment-date" required><Input id="payment-date" name="receivedAt" type="date" required /></Field>
-    <div><Button type="submit" disabled={pending}>{pending ? "Registrando…" : "Registrar pagamento"}</Button></div>
+    </fieldset>
+    {confirming && <p role="status" className="rounded-app-lg border border-app-line p-3 text-sm">Confirme que o valor foi efetivamente recebido. Esta ação registra o recebimento, não aprova um pedido do Mercado Pago.</p>}
+    <div className="flex flex-wrap justify-end gap-2">{confirming && <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirming(false)}>Voltar</Button>}<Button type="submit" disabled={pending}>{pending ? "Registrando…" : confirming ? "Confirmar recebimento" : "Revisar pagamento"}</Button></div>
   </form>;
 }
 
