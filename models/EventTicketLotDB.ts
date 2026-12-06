@@ -7,6 +7,7 @@ const schema = new mongoose.Schema({
   capacity: { type: Number, required: true, min: 1, max: 100000, validate: Number.isSafeInteger },
   startsAt: { type: Date, required: true },
   endsAt: { type: Date, required: true },
+  entryClosesAt: { type: Date, default: null },
   allocated: { type: Number, min: 0, default: 0, validate: Number.isSafeInteger },
   status: { type: String, enum: ["draft", "active", "closed"], default: "draft", required: true },
 }, { timestamps: true });

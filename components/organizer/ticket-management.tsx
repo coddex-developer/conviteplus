@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import TicketScanner from "@/components/organizer/ticket-scanner";
+import { parseEventDateTime } from "@/lib/timezone";
 
 export default function TicketManagement({ eventId, freeEnabled = false }: { eventId: string; freeEnabled?: boolean }) {
   const [capacity, setCapacity] = useState("100");
@@ -16,14 +17,14 @@ export default function TicketManagement({ eventId, freeEnabled = false }: { eve
       const response = await fetch(base + (action === "check" ? "/ticket-check-in" : "/tickets"), {
         method: action === "save" ? "PUT" : action === "check" || action === "enable" ? "POST" : "GET",
         headers: { "Content-Type": "application/json" },
-        ...(action === "save" ? { body: JSON.stringify({ capacity: Number(capacity), registrationClosesAt: new Date(deadline).toISOString() }) } : action === "check" ? { body: JSON.stringify({ token: token.trim() }) } : action === "enable" ? { body: JSON.stringify({ action: "enable" }) } : {}),
+        ...(action === "save" ? { body: JSON.stringify({ capacity: Number(capacity), registrationClosesAt: parseEventDateTime(deadline.slice(0, 10), deadline.slice(11, 16))?.toISOString() }) } : action === "check" ? { body: JSON.stringify({ token: token.trim() }) } : action === "enable" ? { body: JSON.stringify({ action: "enable" }) } : {}),
         cache: "no-store",
       });
-      if (!response.ok) throw new Error("Operação indisponível ou dados inválidos.");
+      if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(error.code === "ENTRY_DEADLINE_PASSED" ? "O prazo de entrada deste ingresso encerrou." : "Operação indisponível ou dados inválidos."); }
       const data = await response.json();
       if (action === "refresh" && data.config) setStats({ allocated: data.config.allocated, capacity: data.config.capacity, used: data.used });
       if (action === "check") setToken("");
-      setMessage(action === "save" ? "Configuração salva." : action === "check" ? "Entrada validada." : action === "enable" ? "Inscrições gratuitas habilitadas." : "Consulta concluída.");
+      setMessage(action === "save" ? "Configuração salva." : action === "check" ? "Entrada validada." : action === "enable" ? "Inscrições habilitadas." : "Consulta concluída.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Não foi possível concluir."); }
     finally { setBusy(false); }
   }
@@ -32,11 +33,11 @@ export default function TicketManagement({ eventId, freeEnabled = false }: { eve
     <p>Configure capacidade e lotes; a ativação exige evento publicado e sem convidados tradicionais.</p>
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); void run("save"); }}>
       <label className="block">Capacidade<input className="block w-full rounded-lg border p-2" type="number" min="1" max="100000" required value={capacity} onChange={e => setCapacity(e.target.value)} /></label>
-      <label className="block">Encerramento das inscrições<input className="block w-full rounded-lg border p-2" type="datetime-local" required value={deadline} onChange={e => setDeadline(e.target.value)} /></label>
+      <label className="block">Encerramento das inscrições (horário de Brasília)<input className="block w-full rounded-lg border p-2" type="datetime-local" required value={deadline} onChange={e => setDeadline(e.target.value)} /></label>
       <button className="rounded-lg border px-4 py-2" disabled={busy}>Salvar configuração</button>
     </form>
     <button className="rounded-lg border px-4 py-2" disabled={busy} onClick={() => void run("refresh")}>Consultar ocupação</button>
-    {freeEnabled && <div className="space-y-2 rounded-xl border p-3"><a className="block underline" href={`/ingressos/${encodeURIComponent(eventId)}`}>Página de inscrições</a><button type="button" disabled={busy} className="rounded-lg border px-3 py-2" onClick={() => { if (window.confirm("Habilitar inscrições gratuitas e substituir a lista tradicional deste evento?")) void run("enable"); }}>Habilitar ingressos gratuitos</button></div>}
+    {freeEnabled && <div className="space-y-2 rounded-xl border p-3"><a className="block underline" href={`/ingressos/${encodeURIComponent(eventId)}`}>Página de inscrições</a><button type="button" disabled={busy} className="rounded-lg border px-3 py-2" onClick={() => { if (window.confirm("Habilitar inscrições por ingressos e substituir a lista tradicional deste evento? Lotes pagos só estarão disponíveis no sandbox.")) void run("enable"); }}>Habilitar ingressos</button></div>}
     {stats && <p>Ocupação: {stats.allocated}/{stats.capacity} · Entradas: {stats.used}</p>}
     <TicketScanner onScan={setToken} />
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); void run("check"); }}>

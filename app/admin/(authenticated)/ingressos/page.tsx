@@ -30,7 +30,7 @@ async function Content() {
     <PageHeader title="ConvitePlus Ingressos" description="Acompanhamento operacional de inscrições e entradas. Não inclui vendas de planos ou créditos." />
     <section className="rounded-xl border border-app-line bg-app-surface p-4">
       <h2 className="font-semibold">Estado do módulo: {process.env.TICKETING_EXPERIMENTAL === "true" ? "Experimental" : "Desativado"}</h2>
-      <p className="text-sm text-app-ink-muted">Venda de ingressos, repasses e liberação pública ainda não estão disponíveis. Nenhum valor financeiro é estimado.</p>
+      <p className="text-sm text-app-ink-muted">Inscrições gratuitas dependem de ativação. Vendas e split disponíveis somente para testes, sem repasse real.</p>
     </section>
     <section className="rounded-xl border border-app-line bg-app-surface p-4"><h2 className="font-semibold">Pedidos marketplace · somente teste</h2><p className="text-sm text-app-ink-muted">Valores simulados; não somar ao faturamento real. Comissão contratada não equivale a repasse liquidado.</p>{paymentRows.map((row: { _id: string; count: number; gross: number; fees: number }) => <p key={row._id} className="text-sm">{row._id}: {row.count} pedidos · R$ {(row.gross / 100).toFixed(2)} · comissão prevista R$ {(row.fees / 100).toFixed(2)}</p>)}</section>
     <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Indicadores de ingressos">

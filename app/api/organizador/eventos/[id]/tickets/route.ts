@@ -44,7 +44,7 @@ export async function PUT(request: NextRequest, context: Context) {
     const lotTotals = await EventTicketLotDB.aggregate<{ capacity: number; lastEnd: Date }>([{ $match: { eventId: auth.eventId, organizationId: auth.scope.organizationId } }, { $group: { _id: null, capacity: { $sum: "$capacity" }, lastEnd: { $max: "$endsAt" } } }]).session(session);
     if (lotTotals[0] && (capacity < lotTotals[0].capacity || closes < lotTotals[0].lastEnd)) return null;
     if (event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session)) return null;
-    // Activation remains prohibited until all legacy RSVP entry points are isolated.
+    // Keep the existing enabled status; activation is a separate, explicit action.
     return EventTicketConfigDB.findOneAndUpdate({ eventId: auth.eventId }, { $set: { capacity, registrationClosesAt: closes }, $setOnInsert: { allocated: 0, enabled: false } }, { upsert: true, new: true, session, runValidators: true });
   });
   if (!result) return NextResponse.json({ code: "CONFIG_CONFLICT" }, { status: 409 });

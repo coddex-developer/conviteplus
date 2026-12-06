@@ -24,7 +24,7 @@ async function authorize(request: NextRequest, context: Context) {
 export async function GET(request: NextRequest, context: Context) {
   const auth = await authorize(request, context);
   if (!auth || !await EventDB.exists({ _id: auth.eventId, organizationId: auth.organizationId, archivedAt: null })) return result({ code: "NOT_FOUND" }, 404);
-  const lots = await EventTicketLotDB.find(auth).select("_id name priceCents capacity allocated startsAt endsAt status").sort({ startsAt: 1, _id: 1 }).limit(100).lean();
+  const lots = await EventTicketLotDB.find(auth).select("_id name priceCents capacity allocated startsAt endsAt entryClosesAt status").sort({ startsAt: 1, _id: 1 }).limit(100).lean();
   return result({ lots });
 }
 export async function POST(request: NextRequest, context: Context) {

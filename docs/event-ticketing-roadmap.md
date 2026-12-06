@@ -54,3 +54,6 @@ Este documento é planejamento inicial, não comprovação de implementação ou
 ## Pedidos pagos em sandbox
 - Pedido próprio e reserva de vaga por lote e evento, com ticket reservado sem credencial recuperável. Preferência de teste com split e vencimento, retorno do navegador não emite ingresso. Webhook valida assinatura, consulta pagamento pelo token do vendedor, confere valor, BRL, identificador, conta e live_mode=false antes de emitir. Estorno e disputa invalidam credencial não usada.
 - Uma compra por conta/evento no MVP. Retentativas e reservas expiradas ou ambíguas ficam retidas para conciliação; não liberar automaticamente até confirmar impossibilidade de pagamento tardio. Reembolso iniciado pelo comprador, rotina automática de conciliação/expiração, renovação OAuth, confirmação de taxas e liquidação, operação real e testes com contas separadas continuam pendentes. Nenhuma cobrança de produção autorizada.
+
+## Cortesias com prazo de entrada
+- Prazo de inscrição e limite opcional de entrada são distintos, informados no horário de Brasília. Check-in posterior ao limite é recusado atomicamente sem consumir o ingresso. O limite é exibido antes da inscrição. Cortesias são abertas a qualquer conta elegível; não existe classificação de gênero automática.

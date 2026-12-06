@@ -70,3 +70,12 @@ test("QR version 3-L matches independent byte-mode mask-zero reference", () => {
   assert.ok(matrix.every(row => row.length === 29));
   assert.equal(createHash("sha256").update(matrix.flat().map(x => x ? "1" : "0").join("")).digest("hex"), "b9c763bc182ca0de6563a186200b1f7b9e02d1becccf39ef41a812d5d8742c4b");
 });
+
+test("courtesy admission cutoff must not precede the end of registration", () => {
+  const { validateLotDraft } = load("lib/ticketing/lot-rules.ts");
+  const now = new Date("2026-12-06T00:00:00Z");
+  const base = { name: "Cortesia", priceCents: 0, capacity: 10, startsAt: "2026-12-07T00:00:00Z", endsAt: "2026-12-07T03:00:00Z" };
+  assert.equal(validateLotDraft(base, now)?.entryClosesAt, null);
+  assert.equal(validateLotDraft({ ...base, entryClosesAt: "2026-12-07T02:00:00Z" }, now), null);
+  assert.equal(validateLotDraft({ ...base, entryClosesAt: "2026-12-07T04:00:00Z" }, now)?.entryClosesAt.toISOString(), "2026-12-07T04:00:00.000Z");
+});

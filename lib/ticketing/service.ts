@@ -69,6 +69,10 @@ export async function checkInTicket(eventId: string, token: unknown, scope: { or
     if (!event || !(await isEventPublicationActive(event))) throw new TicketError("EVENT_UNAVAILABLE", 404);
     const ticket = await EventTicketDB.findOneAndUpdate({ eventId: eventKey, tokenHash, status: "issued" }, { $set: { status: "used", checkedInAt: new Date(), checkedInBy: scope.userId } }, { session, new: true });
     if (!ticket) throw new TicketError("TICKET_INVALID_OR_USED", 409);
+    if (ticket.lotId) {
+      const lot = await EventTicketLotDB.findOne({ _id: ticket.lotId, eventId: eventKey, organizationId: scope.organizationId }).select("entryClosesAt").session(session);
+      if (!lot || (lot.entryClosesAt && lot.entryClosesAt <= new Date())) throw new TicketError("ENTRY_DEADLINE_PASSED", 410);
+    }
     return { id: String(ticket._id), checkedInAt: ticket.checkedInAt };
   });
 }
