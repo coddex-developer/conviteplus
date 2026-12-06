@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
@@ -723,47 +722,9 @@ export function InvitationStudio({
 
   return (
     <section className="studio-shell">
-      <header className="studio-topbar">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link className="studio-brand" href="/organizador/eventos">
-            ConvitePlus
-          </Link>
-          <span className="studio-topbar__divider">/</span>
-          <span className="studio-topbar__label">Studio</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className={`studio-save-state ${saveState === "error" ? "text-app-danger-ink" : ""}`}>
-            {saveState === "saving"
-              ? "Salvando…"
-              : saveState === "saved"
-                ? "Salvo neste navegador"
-                : "Não foi possível salvar no navegador"}
-          </span>
-          <Button
-            className="studio-save-button"
-            onClick={() => {
-              try {
-                localStorage.setItem(storageKey, JSON.stringify({
-                  draft: { ...draft, image: draft.localCoverPending ? "" : draft.image },
-                  flowVersion: 2,
-                  step,
-                  furthestStep,
-                  invitationVersion: initialEvent?.invitationVersion ?? 0,
-                }));
-                setSaveState("saved");
-                toast.success("Rascunho salvo neste navegador.");
-              } catch {
-                setSaveState("error");
-                toast.error("Não foi possível salvar o rascunho.");
-              }
-            }}
-            type="button"
-            variant="outline"
-          >
-            Salvar rascunho
-          </Button>
-        </div>
-      </header>
+      <span className="sr-only" role="status">
+        {saveState === "error" ? "Não foi possível salvar no navegador" : ""}
+      </span>
 
       <ol ref={stepperRef} aria-label="Etapas do convite" className="studio-stepper">
         {steps.map((label, index) => {
