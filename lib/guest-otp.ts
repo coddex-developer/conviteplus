@@ -1,6 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import dbConnect from "@/lib/mongodb";
-import { getSmtpSettings } from "@/lib/admin-settings";
+import { getAdminSettingsRecord, getSmtpSettings } from "@/lib/admin-settings";
+import { resolvePublicAppUrl } from "@/lib/email-variables";
 import {
   describeSmtpError,
   isSmtpConfigured,
@@ -45,6 +46,7 @@ export function hashOtpCode(code: string) {
 
 async function sendOtpEmail(email: string, code: string, purpose: OtpPurpose) {
   const smtp = await getSmtpSettings();
+  const appUrl = resolvePublicAppUrl(await getAdminSettingsRecord()).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const subject = {
     login: "Seu código de acesso — ConvitePlus",
     organizer_login: "Seu código de acesso de organizador — ConvitePlus",
@@ -66,7 +68,7 @@ async function sendOtpEmail(email: string, code: string, purpose: OtpPurpose) {
     '<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;">',
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">',
     '<tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #e8e8ee;border-radius:14px;overflow:hidden;">',
-    '<tr><td style="padding:28px 28px 8px;font-size:20px;font-weight:700;color:#5b46e0;">ConvitePlus</td></tr>',
+    '<tr><td style="padding:28px 28px 8px;font-size:20px;font-weight:700;color:#5b46e0;"><img src="' + appUrl + '/images/logo.png" alt="ConvitePlus" width="120" style="display:block;max-width:100%;height:auto;" /></td></tr>',
     '<tr><td style="padding:16px 28px 8px;font-size:15px;line-height:1.6;">' +
       intro +
       "</td></tr>",
@@ -249,7 +251,7 @@ export async function requestRsvpOtp(email: string, eventId: string, invitationS
   }
 
   const code = generateOtpCode();
-  await GuestOtpDB.create({
+  const pendingOtp = await GuestOtpDB.create({
     email: normalized,
     purpose: "rsvp",
     eventId,
@@ -263,6 +265,7 @@ export async function requestRsvpOtp(email: string, eventId: string, invitationS
   try {
     await sendOtpEmail(normalized, code, "rsvp");
   } catch (error) {
+    await GuestOtpDB.updateOne({ _id: pendingOtp._id, consumedAt: null }, { $set: { consumedAt: new Date() } });
     console.error("Erro ao enviar código de confirmação:", error);
     return { ok: false, message: describeSmtpError(error), status: 502 };
   }
