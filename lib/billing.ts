@@ -180,19 +180,22 @@ async function consumedPublicationCredits(
 ) {
   const query = EventPublicationDB.find({
     organizationId,
-    kind: "package",
-    status: { $ne: "revoked" },
     $or: [
       { creditChargeId: chargeId },
       { chargeId },
       { "creditAllocations.creditChargeId": chargeId },
+      { "priorCreditAllocations.creditChargeId": chargeId },
     ],
-  }).select("chargeId creditChargeId creditsConsumed creditAllocations");
+  }).select("kind status chargeId creditChargeId creditsConsumed creditAllocations priorCreditAllocations");
   const rows = session ? await query.session(session).lean() : await query.lean();
   return rows.reduce((used, row) => {
+    const historical = (row.priorCreditAllocations ?? []).reduce(
+      (total, allocation) => total + (String(allocation.creditChargeId) === String(chargeId) ? allocation.credits : 0), 0,
+    );
+    if (row.kind !== "package" || row.status === "revoked") return used + historical;
     const allocations = row.creditAllocations ?? [];
     if (allocations.length) {
-      return used + allocations.reduce(
+      return used + historical + allocations.reduce(
         (total, allocation) =>
           String(allocation.creditChargeId) === String(chargeId)
             ? total + allocation.credits
@@ -201,7 +204,7 @@ async function consumedPublicationCredits(
       );
     }
     const direct = String(row.creditChargeId ?? row.chargeId) === String(chargeId);
-    return used + (direct ? row.creditsConsumed ?? 1 : 0);
+    return used + historical + (direct ? row.creditsConsumed ?? 1 : 0);
   }, 0);
 }
 
@@ -242,7 +245,7 @@ export async function getBillingEntitlements(
     ? (subscription?.maxActiveEvents === null ? null : subscription?.maxActiveEvents ?? 0)
     : 0;
   let existingRight = false;
-  if (eventId) {
+  if (eventId && event?.published) {
     const publication = await EventPublicationDB.findOne({ organizationId, eventId }).lean();
     if (publication?.status === "active") {
       if (publication.kind === "package") {
@@ -412,7 +415,7 @@ export async function activateEventPublication(
   }
 
   const previous = await EventPublicationDB.findOne({ eventId, organizationId }).session(session).lean();
-  if (previous?.status === "active") {
+  if (event.published && previous?.status === "active") {
     if (previous.kind === "package") {
       const chargeId = previous.creditChargeId ?? previous.chargeId;
       const charge = await CheckoutChargeDB.findOne({
@@ -457,6 +460,12 @@ export async function activateEventPublication(
   }
 
   const subscription = await SubscriptionDB.findOne({ organizationId }).session(session).lean();
+  // Keep every earlier debit when the single current publication record is replaced.
+  const priorCreditAllocations: { creditChargeId: Types.ObjectId; credits: number }[] = [...(previous?.priorCreditAllocations ?? [])];
+  if (previous?.kind === "package" && previous.status !== "revoked") {
+    if (previous.creditAllocations?.length) priorCreditAllocations.push(...previous.creditAllocations);
+    else priorCreditAllocations.push({ creditChargeId: previous.creditChargeId ?? previous.chargeId, credits: previous.creditsConsumed ?? 1 });
+  }
   const subscriptionActive = Boolean(
     subscription &&
     !subscription.revokedAt &&
@@ -511,7 +520,8 @@ export async function activateEventPublication(
         await EventPublicationDB.updateOne(
           { _id: previous._id },
           { $set: { kind: "monthly", chargeId: subscription._id, peoplePerEvent: peopleCapacity, mode,
-            subscriptionId: subscription._id, status: "active", activatedAt, validUntil: subscription.expiresAt } },
+            subscriptionId: subscription._id, priorCreditAllocations, creditAllocations: [], creditChargeId: null,
+            status: "active", activatedAt, validUntil: subscription.expiresAt } },
           { session },
         );
       }
@@ -618,6 +628,7 @@ export async function activateEventPublication(
             peoplePerEvent: primary.peoplePerEvent,
             creditsConsumed: publicationCreditCost,
             creditAllocations,
+            priorCreditAllocations,
             mode,
             status: "active",
             activatedAt,
