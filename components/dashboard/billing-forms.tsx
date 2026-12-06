@@ -114,7 +114,6 @@ function PlanForm({ plan, modality, pending, onSave, onCancel }: {
       periodDays: kind === "manual" ? Number(data.get("days")) : 30,
       maxActiveEvents: kind === "monthly" && unlimited ? null : Number(data.get("limit")),
       purchaseKind: kind,
-      ...(kind === "package" ? { publicationPeriodDays: Number(data.get("publicationDays")) } : {}),
       ...(people ? { peoplePerEvent: Number(people) } : {}),
     });
   }
@@ -146,10 +145,7 @@ function PlanForm({ plan, modality, pending, onSave, onCancel }: {
         <Input id={`${id}-days`} name="days" type="number" min={1} max={3660} defaultValue={plan?.purchaseKind === "manual" ? plan.periodDays : 30} required />
       </Field>}
       {kind === "package" && <>
-        <p className="sm:col-span-2 rounded-app-lg bg-app-brand-soft px-3 py-2 text-sm text-app-brand-ink">Os créditos deste pacote não expiram. Eles permanecem disponíveis até serem consumidos.</p>
-        <Field label="Validade da publicação (dias)" htmlFor={`${id}-publication-days`} required>
-          <Input id={`${id}-publication-days`} name="publicationDays" type="number" min={1} max={3660} defaultValue={plan?.publicationPeriodDays ?? 30} required />
-        </Field>
+        <p className="sm:col-span-2 rounded-app-lg bg-app-brand-soft px-3 py-2 text-sm text-app-brand-ink">Os créditos deste pacote não expiram. Eles permanecem disponíveis até serem consumidos. A publicação não tem prazo financeiro de validade.</p>
       </>}
     </fieldset>
     <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-app-line pt-4">
