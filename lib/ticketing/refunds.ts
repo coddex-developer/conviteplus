@@ -27,7 +27,7 @@ export async function requestRefund(id: string, accountId: string, reason: strin
   });
 }
 export async function approveRefund(id: string, scope: Scope) {
-  if (!marketplaceSettings() || !await isSellerOwner(scope)) return "unavailable";
+  if (!marketplaceSettings() || process.env.TICKETING_REFUNDS_TEST_ENABLED!=="true" || !await isSellerOwner(scope)) return "unavailable";
   const initial = await EventTicketOrderDB.findOne({ _id: id, organizationId: scope.organizationId, mode: "test", status: "approved", refundState: "requested", financialReview: { $ne: true } });
   if (!initial || typeof initial.paymentId !== "string" || !/^\d{1,30}$/.test(initial.paymentId)) return "conflict";
   const seller = await sellerCredentials(scope.organizationId);

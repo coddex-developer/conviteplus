@@ -114,3 +114,6 @@ Este documento é planejamento inicial, não comprovação de implementação ou
 
 ## Liberação de reservas — evidência terminal
 - A liberação sandbox agora aceita uma busca completa sem pagamentos ou somente pagamentos rejeitados/cancelados, com observações autenticadas e valores íntegros. Duas verificações do mesmo conjunto separadas por 15 minutos, preferência expirada há 24 horas, nenhuma confirmação financeira, transação de estoque e cupom. Pagamentos pendentes, inconsistentes ou sem preferência verificável permanecem retidos para conciliação. Não é homologação do Mercado Pago real.
+
+## Reembolso coletivo sandbox
+- Autorização explícita na confirmação de cancelamento (flag TICKETING_AUTO_REFUNDS_TEST_ENABLED), armazenada com ator e auditoria. Worker autenticado /api/cron/ticket-refunds processa um pedido por chamada com lease, revalida proprietário ativo e os requisitos existentes de reembolso integral. Pedidos conflitantes são adiados sem impedir a fila; operações de resultado incerto nunca são reenviadas automaticamente. Somente devolução integral autenticada e todos os ingressos não utilizados permitem restituir estoque e cupom atomicamente. Disputas, reembolsos parciais, pagamentos tardios e divergências permanecem em conciliação. Exige agendamento sandbox e homologação externa.

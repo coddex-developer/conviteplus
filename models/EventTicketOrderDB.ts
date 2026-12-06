@@ -29,6 +29,7 @@ const schema = new mongoose.Schema({
   refundState: { type: String, enum: ["none","requested","submitting","review","confirmed"], default: "none" },
   refundKey: { type: String, default: null, select: false },
   refundRequestedAt: { type: Date, default: null },
+  nextRefundBatchAt: { type: Date, default: null },
   refundConfirmedAt: { type: Date, default: null },
   refundReason: { type: String, default: "", maxlength: 500 },
   nextReconcileAt: { type: Date, default: null },

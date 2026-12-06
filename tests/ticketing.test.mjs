@@ -293,3 +293,12 @@ test("reservation release requires a complete unique search, terminal observatio
   assert.equal(expiredPreference(preference,"other","pref",expiry,now),false);
   assert.equal(expiredPreference(preference,"order","pref",expiry,now-2000),false);
 });
+
+test("only full verified refunds are confirmed; disputes and partial refunds remain distinct",()=>{
+  const {refundedPaymentState}=load("lib/ticketing/refund-state.ts");
+  assert.deepEqual(refundedPaymentState("refunded",100,100),{status:"refunded",fullRefund:true,issue:"none"});
+  assert.equal(refundedPaymentState("approved",100,100).fullRefund,true);
+  assert.equal(refundedPaymentState("refunded",40,100).status,"review");
+  assert.equal(refundedPaymentState("charged_back",100,100).fullRefund,false);
+  assert.equal(refundedPaymentState("in_mediation",100,100).status,"in_mediation");
+});

@@ -10,7 +10,7 @@ export function completeSearchIds(value: unknown, orderId: string): string[] | n
   for (const row of data.results) {
     if (!row || row.external_reference !== orderId) return null;
     const id = typeof row.id === "string" ? row.id : Number.isSafeInteger(row.id) ? String(row.id) : "";
-    if (!/^[1-9]\\d{0,29}$/.test(id) || ids.includes(id)) return null;
+    if (!/^[1-9]\d{0,29}$/.test(id) || ids.includes(id)) return null;
     ids.push(id);
   }
   return ids.sort();

@@ -11,6 +11,7 @@ import { marketplaceSettings, sellerCredentials } from "@/lib/ticketing/marketpl
 import { invitationDesignForClient } from "@/lib/invitation-design";
 import TicketCreationStudio from "@/components/organizer/ticket-creation-studio";
 import TicketCancellation from "@/components/organizer/ticket-cancellation";
+import { autoRefundsEnabled } from "@/lib/ticketing/event-cancellation";
 import TicketTeam from "@/components/organizer/ticket-team";
 import TicketCoupons from "@/components/organizer/ticket-coupons";
 import TicketVisibility from "@/components/organizer/ticket-visibility";
@@ -25,7 +26,7 @@ async function Content({ params }: Props) {
   if (!await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true })) notFound();
   const event = await getOrganizerPageEvent(id);
   if (event.archivedAt) notFound();
-  const config = await EventTicketConfigDB.findOne({ eventId: id }).select("enabled cancelledAt publicListing waitlistEnabled").lean();
+  const config = await EventTicketConfigDB.findOne({ eventId: id }).select("enabled cancelledAt publicListing waitlistEnabled autoRefundsAuthorizedAt").lean();
   const waiting=await TicketWaitlistDB.countDocuments({eventId:id,status:"waiting"});
   const settings = marketplaceSettings();
   const paidReady = process.env.TICKETING_SALES_PAUSED !== "true" && Boolean(await sellerCredentials(scope.organizationId));
@@ -42,7 +43,7 @@ async function Content({ params }: Props) {
     {config?.enabled&&!config.cancelledAt&&settings&&process.env.TICKETING_COUPONS_TEST_ENABLED==="true"&&<TicketCoupons eventId={id}/>}
     {config?.enabled&&!config.cancelledAt&&<TicketVisibility eventId={id} publicListing={config.publicListing===true} waitlistEnabled={config.waitlistEnabled===true} waiting={waiting}/>}
     {config?.enabled && !config.cancelledAt && <TicketTeam eventId={id} />}
-    {config && <TicketCancellation eventId={id} cancelled={Boolean(config.cancelledAt)} canRefund={Boolean(settings)&&process.env.TICKETING_REFUNDS_TEST_ENABLED==="true"} />}
+    {config && <TicketCancellation eventId={id} cancelled={Boolean(config.cancelledAt)} canRefund={Boolean(settings)&&process.env.TICKETING_REFUNDS_TEST_ENABLED==="true"} canAutoRefund={autoRefundsEnabled()} autoRefundAuthorized={Boolean(config.autoRefundsAuthorizedAt)} />}
   </main>;
 }
 export default function Page(props: Props) {

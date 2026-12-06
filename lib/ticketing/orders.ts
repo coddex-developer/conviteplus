@@ -20,6 +20,8 @@ import {ticketQuantity,ticketTotal,orderSeatIds} from "./order-seats";
 import {ticketIndexV2Ready} from "./index-readiness";
 import TicketCouponDB from "@/models/TicketCouponDB";
 import {couponCode,discountedUnitPrice} from "./coupon-rules";
+import { refundedPaymentState } from "./refund-state";
+import { releaseFullyRefundedSeats } from "./refunded-seats";
 
 function id(value: string) { if (!/^[a-f0-9]{24}$/i.test(value)) throw new TicketError("INVALID_ID", 400); return new Types.ObjectId(value); }
 
@@ -139,10 +141,14 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     }
     if (payment.status === "refunded" || payment.status === "charged_back" || payment.status === "in_mediation" || payment.refundedCents > 0) {
       await invalidate();
-      const status = payment.status === "refunded" || payment.refundedCents === current.grossCents ? "refunded" : payment.status === "charged_back" ? "charged_back" : payment.status === "in_mediation" ? "in_mediation" : "review";
-      const issue = status === "review" ? "partial_refund" : "none";
+      const {status,fullRefund,issue} = refundedPaymentState(payment.status,payment.refundedCents,current.grossCents);
+      const released=fullRefund && Boolean(event) && await releaseFullyRefundedSeats(current,session);
       await record(issue);
-      await update({ status, paymentId, refundedCents: payment.refundedCents, releaseStatus: "unknown", netCents: null, providerFeeCents: null, ...(status === "refunded" && payment.refundedCents === current.grossCents ? { refundState: "confirmed", refundConfirmedAt: new Date(), checkoutSlot:false, ...(current.reviewReason === "refund_pending" ? { financialReview: false, reviewReason: null } : {}) } : {}), ...(issue === "none" ? {} : { financialReview: true, reviewReason: issue }) });
+      await update({ status, paymentId, refundedCents: payment.refundedCents, releaseStatus: "unknown", netCents: null, providerFeeCents: null,
+        ...(fullRefund ? { refundState:"confirmed",refundConfirmedAt:current.refundConfirmedAt??new Date(),
+          ...(released?{checkoutSlot:false,reservationReleasedAt:current.reservationReleasedAt??new Date()}:{}),
+          ...(["refund_pending","partial_refund"].includes(current.reviewReason??"")?{financialReview:false,reviewReason:null}:{}) } : {}),
+        ...(issue === "none" ? {} : { financialReview: true, reviewReason: issue }) });
       await queueOrderNotice(status==="refunded"?"payment_refunded":status==="review"?"payment_review":"payment_disputed",current,session,status+":"+paymentId);
       return true;
     }
