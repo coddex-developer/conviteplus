@@ -50,7 +50,7 @@ export type InvitationViewEvent = {
   allowRsvpChanges: boolean;
   rsvpDeadline?: string | null;
   deadlinePassed?: boolean;
-  previewGifts?: { name: string; description: string; quantity: number }[];
+  previewGifts?: { name: string; description: string; quantity: number; kind?: "physical" | "pix"; url?: string; image?: string; pixKey?: string; pixQr?: string; pixCopyPaste?: string; suggestedAmount?: number }[];
 };
 type RSVPStatus = "confirmed" | "maybe" | "declined";
 

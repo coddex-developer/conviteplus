@@ -21,6 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
 import { StudioExperienceSelectors } from "@/components/organizer/studio-experience-selectors";
+import { GiftEditor, giftPayload, type GiftDraft } from "@/components/organizer/gift-editor";
+import { GiftItemSummary } from "@/components/gift-list";
 import { StudioVisualSelectors } from "@/components/organizer/studio-visual-selectors";
 import { StudioExtras } from "@/components/organizer/studio-extras";
 import { StudioImageCrop } from "@/components/organizer/studio-image-crop";
@@ -101,16 +103,7 @@ type Draft = {
   companionPolicy: "family" | "anyone" | "custom" | "none";
   companionNotice: string;
   design: InvitationDesign;
-  gifts: {
-    id?: string;
-    name: string;
-    description: string;
-    quantity: number;
-    url: string;
-    image: string;
-    reserved?: number;
-    received?: number;
-  }[];
+  gifts: GiftDraft[];
 };
 
 export type InvitationStudioEvent = {
@@ -247,6 +240,7 @@ export function InvitationStudio({
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState("");
+  const [giftEditor, setGiftEditor] = useState<{ index?: number } | null>(null);
   const [effectRun, setEffectRun] = useState(0);
   const [openingRun, setOpeningRun] = useState(0);
   const [previewAction, setPreviewAction] = useState<"opening" | "effect">("opening");
@@ -666,11 +660,7 @@ export function InvitationStudio({
           design: { ...draft.design, attentionMessage: draft.attentionMessage },
           gifts: draft.gifts.filter(gift => draft.design.giftsEnabled || gift.id).map((gift) => ({
             ...(gift.id ? { id: gift.id } : {}),
-            name: gift.name,
-            description: gift.description,
-            quantity: gift.quantity,
-            url: gift.url,
-            image: gift.image,
+            ...giftPayload(gift),
           })),
           ...(initialEvent ? {
             invitationVersion: initialEvent.invitationVersion,
@@ -1170,43 +1160,14 @@ export function InvitationStudio({
                       <div className="studio-advanced">
                         <h2 className="p-3">Presentes do convite · {draft.gifts.length}</h2>
                         <div className="studio-advanced__body">
-                          <Button disabled={draft.gifts.length >= 100} onClick={() => update({ gifts: [...draft.gifts, { name: "", description: "", quantity: 1, url: "", image: "" }] })} size="sm" type="button" variant="outline">Adicionar presente</Button>
-                          {draft.gifts.map((gift, index) => (
-                            <div className="studio-repeatable" key={gift.id ?? index}>
-                              <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
-                                <Field htmlFor={inputId(`gift-name-${index}`)} label={`Presente ${index + 1}`}>
-                                  <Input id={inputId(`gift-name-${index}`)} required maxLength={100} onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item) })} value={gift.name} />
-                                </Field>
-                                <Field htmlFor={inputId(`gift-quantity-${index}`)} label="Quantidade">
-                                  <Input
-                                    id={inputId(`gift-quantity-${index}`)}
-                                    max={100}
-                                    min={Math.max(1, (gift.reserved ?? 0) + (gift.received ?? 0))}
-                                    onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, quantity: Number(event.target.value) } : item) })}
-                                    type="number"
-                                    value={gift.quantity}
-                                  />
-                                </Field>
-                              </div>
-                              <Field htmlFor={inputId(`gift-description-${index}`)} label="Descrição (opcional)">
-                                <Input id={inputId(`gift-description-${index}`)} maxLength={300} onChange={(event) => update({ gifts: draft.gifts.map((item, itemIndex) => itemIndex === index ? { ...item, description: event.target.value } : item) })} value={gift.description} />
-                              </Field>
-                              {Boolean(gift.id && ((gift.reserved ?? 0) + (gift.received ?? 0) > 0)) && (
-                                <small className="text-app-ink-muted">
-                                  {gift.reserved ?? 0} reservado(s) · {gift.received ?? 0} recebido(s). A remoção fica bloqueada.
-                                </small>
-                              )}
-                              <Button
-                                disabled={Boolean(gift.id && ((gift.reserved ?? 0) + (gift.received ?? 0) > 0))}
-                                onClick={() => update({ gifts: draft.gifts.filter((_, itemIndex) => itemIndex !== index) })}
-                                size="sm"
-                                type="button"
-                                variant="ghost"
-                              >
-                                Remover
-                              </Button>
-                            </div>
-                          ))}
+                          <Button disabled={draft.gifts.length >= 100} onClick={()=>setGiftEditor({})} type="button">+ Adicionar presente</Button>
+                          {!draft.gifts.length&&<p className="rounded-xl border border-dashed border-app-line p-4 text-sm text-app-ink-muted">Adicione presentes físicos ou contribuições via Pix.</p>}
+                          <div className="grid gap-3 sm:grid-cols-2">
+                          {draft.gifts.map((gift,index)=><div className="studio-repeatable" key={gift.id??index}>
+                            <GiftItemSummary item={gift}/>
+                            <div className="flex flex-wrap gap-2"><Button size="sm" type="button" variant="outline" onClick={()=>setGiftEditor({index})}>Editar</Button><Button size="sm" type="button" variant="ghost" disabled={Boolean((gift.reserved??0)+(gift.received??0))} onClick={()=>update({gifts:draft.gifts.filter((_,i)=>i!==index)})}>Remover</Button></div>
+                          </div>)}
+                          </div>
                         </div>
                       </div>
                     )}
@@ -1314,6 +1275,7 @@ export function InvitationStudio({
         )}
       </div>
 
+      {giftEditor&&<GiftEditor item={giftEditor.index===undefined?undefined:draft.gifts[giftEditor.index]} onClose={()=>setGiftEditor(null)} onSave={gift=>{update({gifts:giftEditor.index===undefined?[...draft.gifts,gift]:draft.gifts.map((item,index)=>index===giftEditor.index?gift:item)});}}/>}
       <Dialog open={finalizeOpen} onOpenChange={(open) => !saving && setFinalizeOpen(open)}>
         <DialogContent className="studio-finalize-dialog">
           <DialogHeader>

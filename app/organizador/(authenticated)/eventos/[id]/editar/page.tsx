@@ -73,6 +73,7 @@ async function EditEvent({ params }: { params: Promise<{ id: string }> }) {
         quantity: gift.quantity,
         url: gift.url,
         image: gift.image,
+        kind: gift.kind, pixKey: gift.pixKey, pixQr: gift.pixQr, pixCopyPaste: gift.pixCopyPaste, suggestedAmount: gift.suggestedAmount,
         reserved: gift.reserved,
         received: gift.received,
       })),
