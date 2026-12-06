@@ -1,14 +1,22 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import Image from "next/image";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
-export function OrganizerProfileForm({ name, phone = "" }: { name: string; phone?: string }) {
+import { ProfilePhotoCrop } from "@/components/organizer/profile-photo-crop";
+
+export function OrganizerProfileForm({ name, phone = "", picture = "" }: { name: string; phone?: string; picture?: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [photo, setPhoto] = useState("");
+  const [savedPicture, setSavedPicture] = useState(picture);
+  const input = useRef<HTMLInputElement>(null);
+  const closeCrop = useCallback(() => setFile(null), []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -18,11 +26,12 @@ export function OrganizerProfileForm({ name, phone = "" }: { name: string; phone
     try {
       const response = await fetch("/api/organizador/conta", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: currentName, phone: currentPhone }),
+        body: JSON.stringify({ name: currentName, phone: currentPhone, ...(photo ? { photo } : {}) }),
       });
       if (response.status === 401) { router.replace("/entrar"); return; }
-      const data = await response.json() as { message?: string };
+      const data = await response.json() as { message?: string; picture?: string };
       if (!response.ok) throw new Error(data.message ?? "Não foi possível salvar.");
+      if (data.picture) { setSavedPicture(data.picture); setPhoto(""); }
       toast.success("Conta atualizada");
       router.refresh();
     } catch (error) {
@@ -34,6 +43,12 @@ export function OrganizerProfileForm({ name, phone = "" }: { name: string; phone
 
   return (
     <form onSubmit={submit} className="space-y-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-app-brand-soft text-xl font-semibold text-app-brand-ink">{photo || savedPicture ? <Image src={photo || savedPicture} alt="Prévia da foto de perfil" fill unoptimized sizes="80px" className="object-cover" referrerPolicy="no-referrer" /> : name.trim().slice(0,1).toUpperCase()}</span>
+        <div className="grid gap-2"><Button type="button" variant="outline" disabled={pending} onClick={()=>input.current?.click()}>Alterar foto</Button>{photo && <Button type="button" variant="ghost" disabled={pending} onClick={()=>setPhoto("")}>Desfazer alteração</Button>}</div>
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={event=>{const selected=event.currentTarget.files?.[0]; event.currentTarget.value=""; if(!selected)return; if(!["image/jpeg","image/png","image/webp"].includes(selected.type)||selected.size>15*1024*1024||!selected.size){toast.error("Escolha JPG, PNG ou WebP de até 15 MB.");return;} setFile(selected);}} />
+      </div>
+      {file && <ProfilePhotoCrop file={file} onClose={closeCrop} onApply={setPhoto} />}
       <Field htmlFor="organizer-own-name" label="Nome" required>
         <Input id="organizer-own-name" name="name" required minLength={2} maxLength={100} defaultValue={name} className="h-11" />
       </Field>

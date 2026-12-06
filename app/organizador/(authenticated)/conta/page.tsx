@@ -21,13 +21,14 @@ function initials(name: string) {
 async function Account() {
   const scope = await requireOrganizerPage();
   const [user, plan] = await Promise.all([
-    UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name login phone googlePicture").lean(),
+    UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name login phone googlePicture profilePicture").lean(),
     getOrganizerPlanSummary(scope.organizationId),
   ]);
   if (!user) notFound();
 
+  const picture = user.profilePicture || googleProfilePicture(user.googlePicture);
   const accountRows = [
-    { href: "/organizador/conta/dados", icon: UserRound, title: "Dados da conta", description: "Nome, e-mail e telefone" },
+    { href: "/organizador/conta/dados", icon: UserRound, title: "Dados da conta", description: "Foto, nome, e-mail e telefone" },
     { href: "/organizador/notificacoes", icon: Bell, title: "Notificações", description: "Acompanhe atualizações dos seus eventos" },
     { href: "/organizador/assinatura/pagamentos", icon: CreditCard, title: "Transações", description: "Histórico de compras e pagamentos" },
     { href: "/organizador/conta/seguranca", icon: ShieldCheck, title: "Privacidade e segurança", description: "Controle o acesso à sua conta" },
@@ -36,7 +37,7 @@ async function Account() {
   return (
     <div className="mx-auto max-w-5xl space-y-4 sm:space-y-5">
       <section className="account-profile-card cp-enter" id="profile">
-        <div className="account-avatar relative overflow-hidden">{googleProfilePicture(user.googlePicture) ? <Image src={googleProfilePicture(user.googlePicture)!} alt="Foto do perfil do Google" fill unoptimized sizes="80px" className="object-cover" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initials(user.name)}</span>}</div>
+        <div className="account-avatar relative overflow-hidden">{picture ? <Image src={picture} alt="Foto de perfil" fill unoptimized sizes="80px" className="object-cover" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initials(user.name)}</span>}</div>
         <div className="min-w-0 flex-1">
           <p className="account-eyebrow"><UserRound size={14} aria-hidden="true" /> Minha conta</p>
           <h1 className="account-profile-name">{user.name}</h1>

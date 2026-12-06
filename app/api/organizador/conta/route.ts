@@ -3,6 +3,7 @@ import { z } from "zod";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
+import { uploadProfilePhoto, deleteProfilePhoto } from "@/lib/profile-photo";
 import { PhoneSchema } from "@/lib/phone";
 import UserDB from "@/models/UserDB";
 import OrganizationDB from "@/models/OrganizationDB";
@@ -10,6 +11,7 @@ import OrganizationDB from "@/models/OrganizationDB";
 const Profile = z.object({
   name: z.string().trim().min(2).max(100),
   phone: z.union([z.literal(""), PhoneSchema]).optional(),
+  photo: z.string().max(900000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/).optional(),
 }).strict();
 
 export async function PATCH(request: NextRequest) {
@@ -18,25 +20,35 @@ export async function PATCH(request: NextRequest) {
     if (!scope) return organizerAuthorizationError();
     const data = Profile.safeParse(await request.json().catch(() => null));
     if (!data.success) return NextResponse.json({ message: "Confira o nome e o telefone com DDD." }, { status: 400 });
+    const newPhoto = data.data.photo ? await uploadProfilePhoto(String(scope.userId), data.data.photo) : undefined;
     const modified = await withDbTransaction(async (session) => {
-      const user = await UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name phone").session(session);
+      const user = await UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name phone profilePicture").session(session);
       if (!user) return false;
       const phone = data.data.phone ?? user.phone ?? "";
-      if (user.name !== data.data.name || (user.phone ?? "") !== phone) {
+      const previousPhoto = user.profilePicture as string | undefined;
+      if (user.name !== data.data.name || (user.phone ?? "") !== phone || newPhoto) {
         if ((user.phone ?? "") !== phone) {
           await OrganizationDB.updateMany({ publicContactUserId: user._id }, { $set: { publicContactUserId: null } }, { session });
         }
         user.name = data.data.name;
         user.phone = phone || undefined;
+        if (newPhoto) user.profilePicture = newPhoto;
         await user.save({ session });
         await recordAudit({
           actorId: scope.userId, role: "organizer", organizationId: scope.organizationId,
           resourceId: user._id, action: "organizer.profile_update",
         }, session);
       }
-      return true;
+      return { previousPhoto };
     });
-    return modified ? NextResponse.json({ name: data.data.name }) : organizerAuthorizationError();
+    if (!modified) {
+      if (newPhoto) await deleteProfilePhoto(String(scope.userId), newPhoto).catch(() => console.warn("Profile photo cleanup failed"));
+      return organizerAuthorizationError();
+    }
+    if (newPhoto && modified.previousPhoto && modified.previousPhoto !== newPhoto) {
+      await deleteProfilePhoto(String(scope.userId), modified.previousPhoto).catch(() => console.warn("Previous profile photo cleanup failed"));
+    }
+    return NextResponse.json({ name: data.data.name, ...(newPhoto ? { picture: newPhoto } : {}) });
   } catch {
     return NextResponse.json({ message: "Não foi possível atualizar a conta." }, { status: 500 });
   }

@@ -2119,6 +2119,8 @@ test("admin payment reprocess requires an admin, queries the provider and is aud
 test("organizer profile stores a validated phone and rejects invalid numbers", async () => {
   const user = { name: "Ana", phone: undefined, async save() { return this; } };
   const { PATCH } = loadSource("app/api/organizador/conta/route.ts", {
+    "@/lib/profile-photo": { uploadProfilePhoto: async () => { throw new Error("unexpected upload"); }, deleteProfilePhoto: async () => {} },
+    "@/models/OrganizationDB": { updateMany: async () => {} },
     "@/lib/audit": { recordAudit: async () => {} },
     "@/lib/db-transaction": { withDbTransaction: (work) => work({}) },
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
@@ -2370,4 +2372,13 @@ test("live billing balance is scoped to the authenticated organizer and version 
   const updated = await (await GET(request)).json();
   assert.equal(updated.availableCredits, 5);
   assert.notEqual(updated.version, first.version);
+});
+
+
+test("profile photo ownership is restricted to its own Cloudinary folder", () => {
+  const { managedProfilePhoto } = loadSource("lib/profile-photo.ts", {"@/lib/admin-settings":{}});
+  const photo = "https://res.cloudinary.com/demo/image/upload/v123/conviteplus/profiles/" + owner.userId + "/12345678-abcd-4321-abcd-123456789012.jpg";
+  assert.ok(managedProfilePhoto(photo, owner.userId));
+  assert.equal(managedProfilePhoto(photo, otherOrganization), null);
+  assert.equal(managedProfilePhoto("https://lh3.googleusercontent.com/photo", owner.userId), null);
 });
