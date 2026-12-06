@@ -103,11 +103,12 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     };
     const financial = ["approved","refunded","charged_back","in_mediation"].includes(payment.status) || payment.refundedCents > 0;
     if (!payment.amountMatches) return review("amount_mismatch");
+    if (current.reservationReleasedAt && financial && payment.status === "approved") return review("released_reservation_payment", { status: "review", paymentId });
     if (current.paymentId && current.paymentId !== paymentId) {
       if (financial) return review("additional_payment");
       await record("none"); return true;
     }
-    if (!financial) { await record("none"); await update({}); return true; }
+    if (!financial) { await record("none"); await update({ emptySearchVerifiedAt: null }); return true; }
     if (["refunded","charged_back","in_mediation"].includes(current.status) && payment.status === "approved") {
       await record("state_conflict"); return true;
     }

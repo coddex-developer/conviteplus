@@ -40,6 +40,7 @@ export async function PUT(request: NextRequest, context: Context) {
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
     if (!event || (event.billingGrant && capacity > event.billingGrant.peoplePerEvent) || (event.rsvpDeadline && closes > event.rsvpDeadline)) return null;
     const existing = await EventTicketConfigDB.findOne({ eventId: auth.eventId }).session(session);
+    if (existing?.cancelledAt) return null;
     if (existing && capacity < existing.allocated) return null;
     const lotTotals = await EventTicketLotDB.aggregate<{ capacity: number; lastEnd: Date }>([{ $match: { eventId: auth.eventId, organizationId: auth.scope.organizationId } }, { $group: { _id: null, capacity: { $sum: "$capacity" }, lastEnd: { $max: "$endsAt" } } }]).session(session);
     if (lotTotals[0] && (capacity < lotTotals[0].capacity || closes < lotTotals[0].lastEnd)) return null;
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest, context: Context) {
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null, published: true }, { $inc: { guestQuotaGuard: 1 } }, { new: true, session });
     if (!event?.billingGrant || !await isEventPublicationActive(event) || event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session) || await ParticipationRequestDB.exists({ eventId: auth.eventId }).session(session)) return false;
     const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId, registrationClosesAt: { $gt: now } }).session(session);
-    if (!config || (!config.enabled && (!config.reviewedAt || config.reviewVersion !== 1)) || config.capacity > event.billingGrant.peoplePerEvent || (event.rsvpDeadline && config.registrationClosesAt > event.rsvpDeadline)) return false;
+    if (!config || config.cancelledAt || (!config.enabled && (!config.reviewedAt || config.reviewVersion !== 1)) || config.capacity > event.billingGrant.peoplePerEvent || (event.rsvpDeadline && config.registrationClosesAt > event.rsvpDeadline)) return false;
     const liveLots = await EventTicketLotDB.find({ eventId: auth.eventId, organizationId: auth.scope.organizationId, status: { $in: ["draft","active"] }, endsAt: { $gt: now } }).select("capacity priceCents endsAt").session(session).lean();
     if (!liveLots.length || liveLots.reduce((sum: number, lot: { capacity: number }) => sum + lot.capacity, 0) > config.capacity || liveLots.some((lot: { priceCents: number; endsAt: Date }) => (!paidEnabled && lot.priceCents > 0) || lot.endsAt > config.registrationClosesAt)) return false;
     const filter = { eventId: auth.eventId, organizationId: auth.scope.organizationId, status: "draft", endsAt: { $gt: now } };

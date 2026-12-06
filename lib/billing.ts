@@ -418,7 +418,7 @@ export async function activateEventPublication(
   if (event.ticketingMode) {
     const { default: Config } = await import("@/models/EventTicketConfigDB");
     const config = await Config.findOne({ eventId }).session(session);
-    if (!config || (!config.enabled && (!config.reviewedAt || config.reviewVersion !== 1))) throw new EventPlanLimitError("Conclua a revisão dos ingressos antes de publicar.", "EVENT_NOT_READY", 409);
+    if (!config || config.cancelledAt || (!config.enabled && (!config.reviewedAt || config.reviewVersion !== 1))) throw new EventPlanLimitError("Conclua a revisão dos ingressos antes de publicar.", "EVENT_NOT_READY", 409);
     if (!config.enabled) {
       const { default: Lots } = await import("@/models/EventTicketLotDB");
       const { checkTicketDraft } = await import("@/lib/ticketing/creation-rules");

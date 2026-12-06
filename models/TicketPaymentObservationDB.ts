@@ -13,7 +13,7 @@ const schema = new mongoose.Schema({
   releaseAt: { type: Date, default: null },
   refundedCents: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
   providerUpdatedAt: { type: Date, required: true },
-  issue: { type: String, enum: ["none","amount_mismatch","additional_payment","late_approval","partial_refund","unavailable_event","missing_reservation","state_conflict"], default: "none" },
+  issue: { type: String, enum: ["none","amount_mismatch","additional_payment","late_approval","partial_refund","unavailable_event","missing_reservation","state_conflict","released_reservation_payment"], default: "none" },
 }, { timestamps: true });
 schema.index({ orderId: 1, updatedAt: -1 });
 schema.index({ organizationId: 1, updatedAt: -1 });

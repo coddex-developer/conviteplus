@@ -4,13 +4,14 @@ import { reconcileTestPayment } from "./orders";
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import type { Types } from "mongoose";
 import { allowFinancialAction } from "./financial-rate";
+import { releaseVerifiedEmptyReservation } from "./reservation-release";
 
 export type OrderReadScope = { accountId: string } | { organizationId: Types.ObjectId } | { admin: true };
 /** Only lookup payment IDs returned by the provider for the already-authorized order. */
 export async function reconcileAuthorizedOrder(orderId: string, scope: OrderReadScope) {
   if (!marketplaceSettings() || !/^[a-f0-9]{24}$/i.test(orderId)) return "unavailable";
   const filter = "admin" in scope ? {} : scope;
-  const order = await EventTicketOrderDB.findOne({ ...filter, _id: orderId, mode: "test" }).select("organizationId collectorId paymentId");
+  const order = await EventTicketOrderDB.findOne({ ...filter, _id: orderId, mode: "test" }).select("organizationId collectorId paymentId preferenceId expiresAt status");
   if (!order) return "not_found";
   if (!await allowFinancialAction("reconcile-order", String(order._id), 2)) return "rate_limited";
   const seller = await sellerCredentials(order.organizationId);
@@ -31,5 +32,14 @@ export async function reconcileAuthorizedOrder(orderId: string, scope: OrderRead
   // Bound external calls. Never conclude that an empty search means a reservation is safe to release.
   if (ids.size > 3) return "unavailable";
   for (const id of ids) if (!await reconcileTestPayment(String(order._id), id)) return "unavailable";
+  if (!ids.size && data.paging.total === 0 && order.preferenceId && order.expiresAt.getTime() <= Date.now() - 86400000) {
+    const preference = await mercadoPagoRequest("/checkout/preferences/" + encodeURIComponent(order.preferenceId), seller.accessToken);
+    if (preference.ok) {
+      const details = await preference.json();
+      if (details.id === order.preferenceId && details.external_reference === String(order._id) && details.expires === true && typeof details.expiration_date_to === "string" && Date.parse(details.expiration_date_to) <= order.expiresAt.getTime() && Date.parse(details.expiration_date_to) <= Date.now() - 86400000) {
+        if (await releaseVerifiedEmptyReservation(String(order._id))) return "released";
+      }
+    }
+  }
   return ids.size ? "checked" : "no_payment";
 }

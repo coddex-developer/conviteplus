@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
     await dbConnect();
     const now = new Date();
     // Small bounded batch. A lease prevents duplicate invocations and preserves fairness across orders.
-    const order = await EventTicketOrderDB.findOneAndUpdate({ mode:"test", status:{ $in:["creating","pending","review","approved","in_mediation","charged_back"] }, $or:[{nextReconcileAt:null},{nextReconcileAt:{$lte:now}}] },{$set:{nextReconcileAt:new Date(now.getTime()+300000)}},{new:true,sort:{nextReconcileAt:1,_id:1}}).select("_id expiresAt");
+    const order = await EventTicketOrderDB.findOneAndUpdate({ mode:"test", status:{ $in:["creating","pending","review","approved","in_mediation","charged_back","expired"] }, $or:[{nextReconcileAt:null},{nextReconcileAt:{$lte:now}}] },{$set:{nextReconcileAt:new Date(now.getTime()+300000)}},{new:true,sort:{nextReconcileAt:1,_id:1}}).select("_id expiresAt");
     if (!order) return NextResponse.json({checked:0},{headers:{"Cache-Control":"no-store"}});
     let outcome = "unavailable";
     try { outcome = await reconcileAuthorizedOrder(String(order._id),{admin:true}); } catch { /* retry on a subsequent invocation */ }

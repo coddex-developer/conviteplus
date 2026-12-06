@@ -27,7 +27,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const event = await EventDB.findOneAndUpdate({ _id: id, organizationId: scope.organizationId, archivedAt: null }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
       if (!event) return "NOT_FOUND";
       if (event.guests?.length || await RSVPDB.exists({ eventId: event._id }).session(session) || await ParticipationRequestDB.exists({ eventId: event._id }).session(session)) return "RSVP_CONFLICT";
-      const config = await EventTicketConfigDB.findOne({ eventId: event._id, enabled: false }).session(session);
+      const config = await EventTicketConfigDB.findOne({ eventId: event._id, enabled: false, cancelledAt: null }).session(session);
       if (!config || config.allocated !== 0 || config.updatedAt.getTime() !== input.configUpdatedAt.getTime()) return "REVIEW_CHANGED";
       const lots = await EventTicketLotDB.find({ eventId: event._id, organizationId: scope.organizationId }).select("capacity priceCents startsAt endsAt entryClosesAt status").session(session).lean();
       const invalid = checkTicketDraft(config.capacity, config.registrationClosesAt, lots);
