@@ -1,3 +1,4 @@
+import { FireworksEffect } from "@/components/fireworks-effect";
 import type { InvitationEffect } from "@/lib/invitation-design";
 
 const symbols: Record<InvitationEffect, string> = {
@@ -21,6 +22,7 @@ export function ConfirmationEffect({
   runKey: string | number;
   scoped?: boolean;
 }) {
+  if (effect === "fireworks") return <div key={`fireworks-${runKey}`} aria-hidden="true" className={`pointer-events-none inset-0 z-50 overflow-hidden ${scoped ? "absolute invitation-effect--scoped" : "fixed"}`}><FireworksEffect color={color} scoped={scoped} /></div>;
   const symbol = symbols[effect];
   if (!symbol) return null;
   return <div key={`${effect}-${runKey}`} className={`pointer-events-none inset-0 z-50 overflow-hidden ${scoped ? "absolute invitation-effect--scoped" : "fixed"}`}>
