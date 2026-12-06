@@ -1,7 +1,7 @@
 "use client";
 
+import { BrandLogo } from "@/components/brand-logo";
 import { useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -108,7 +108,7 @@ function AdminLogo({ desktop = false, onNavigate }: { desktop?: boolean; onNavig
       href="/admin"
       onClick={onNavigate}
     >
-      <Image alt="" width={40} height={40} className="size-9 rounded-lg" src="/images/logoIcon.png" />
+      <BrandLogo alt="" width={40} height={40} className="size-9 rounded-lg" icon />
       <span className="font-heading text-sm font-semibold">ConvitePlus Admin</span>
     </Link>
   );

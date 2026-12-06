@@ -1,8 +1,8 @@
 "use client";
 
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { PublicAccountAccess } from "@/components/public-account-access";
-import Image from "next/image";
 import { cn } from "cn";
 
 type Props = {
@@ -30,7 +30,7 @@ export function PublicNavbar({
         className="flex min-w-0 items-center gap-3"
         href="/"
       >
-        <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
+        <BrandLogo alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent"/>
       </Link>
 
       {tagline && (

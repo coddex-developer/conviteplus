@@ -1,9 +1,9 @@
 "use client";
 
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { cn } from "cn";
 import { PublicAccountAccess } from "@/components/public-account-access";
-import Image from "next/image";
 
 type PublicSiteHeaderProps = {
   /** Exibe os atalhos de âncoras usados na página inicial. */
@@ -44,7 +44,7 @@ export function PublicSiteHeader({
           className="flex min-w-0 items-center gap-2.5"
           href="/"
         >
-          <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
+          <BrandLogo alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent"/>
         </Link>
 
         {showSectionLinks ? (

@@ -1,6 +1,6 @@
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { ReactNode } from "react";
-import Image from "next/image";
 import { PageSpinner } from "@/components/ui/page-spinner";
 
 /**
@@ -18,7 +18,7 @@ export function GuestAuthShell({ children, organizer = false }: { children: Reac
       <section className="relative hidden flex-col justify-between overflow-hidden p-10 lg:flex xl:p-16">
         <Link className="relative flex w-fit items-center gap-3" href="/">
           <span className="grid size-11 place-items-center rounded-full bg-app-surface shadow-app-sm">
-            <Image src="/images/logoIcon.ico" alt="" width={30} height={30} className="size-8 rounded-xl" />
+            <BrandLogo icon alt="" width={30} height={30} className="size-8 rounded-xl" />
           </span>
           <span>
             <span className="block font-heading text-lg font-semibold">ConvitePlus</span>
@@ -44,7 +44,7 @@ export function GuestAuthShell({ children, organizer = false }: { children: Reac
           <div className="mb-6 flex items-center justify-between gap-3 lg:hidden">
           <Link className="flex items-center gap-2.5" href="/">
             <span className="grid size-10 place-items-center rounded-full bg-app-surface shadow-app-xs">
-              <Image src="/images/logoIcon.ico" alt="" width={28} height={28} className="size-7 rounded-lg" />
+              <BrandLogo icon alt="" width={28} height={28} className="size-7 rounded-lg" />
             </span>
             <span className="font-heading text-base font-semibold tracking-tight">
               ConvitePlus
