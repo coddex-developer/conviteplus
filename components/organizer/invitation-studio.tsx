@@ -60,7 +60,7 @@ const effectLabels: Record<InvitationEffect, string> = {
   hearts: "Corações",
   petals: "Pétalas",
   stars: "Estrelas",
-  fireworks: "Fogos animados",
+  fireworks: "Fogos de artifício — lançamento e explosão",
   reveal: "Suspense de chá revelação",
 };
 const ornamentLabels = { none: "Nenhum", leaves: "Folhas", flowers: "Flores" } as const;

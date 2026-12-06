@@ -11,6 +11,7 @@ import {
 } from "@/components/guest/guest-code-page-shell";
 import { EmailCodePanel } from "@/components/guest/email-code-panel";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
+import { FIREWORKS_DURATION_MS } from "@/lib/fireworks-animation";
 import { invitationDesignForClient, type InvitationDesign } from "@/lib/invitation-design";
 import {
   clearRsvpDraft,
@@ -190,7 +191,7 @@ function ConfirmCodeContent() {
       });
       if (draft.status === "confirmed" && design && design.effect !== "none") {
         setCelebrating(true);
-        window.setTimeout(() => window.location.replace("/convidado"), 1600);
+        window.setTimeout(() => window.location.replace("/convidado"), design.effect === "fireworks" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? FIREWORKS_DURATION_MS : 1600);
       } else {
         window.location.replace("/convidado");
       }
