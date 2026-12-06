@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { Stat } from "@/components/ui/stat";
+import { ContextualAction } from "@/components/dashboard/billing-forms";
 import { EventCard } from "@/components/dashboard/event-card";
 import { EventFormDialog } from "@/components/dashboard/event-form-dialog";
 import {
@@ -60,6 +61,7 @@ export default function DashboardClient() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
+  const createEventRef = useRef<HTMLDivElement>(null);
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedEvents, setSelectedEvents] = useState<Set<string>>(new Set());
@@ -221,6 +223,7 @@ export default function DashboardClient() {
           description="Encontre um evento, acompanhe as confirmações e organize cada detalhe."
           eyebrow="Seu espaço de celebração"
           title="Seus eventos"
+          actions={<div ref={createEventRef} className="inline-flex"><Button type="button" onClick={() => setFormOpen(true)}><Plus aria-hidden="true" className="size-4" />Criar evento</Button></div>}
         />
 
         <section
@@ -429,15 +432,7 @@ export default function DashboardClient() {
         </section>
       </div>
 
-      <button
-        aria-label="Criar evento"
-        className="fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 inline-flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-xl shadow-primary/25 transition hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:right-8 lg:bottom-8"
-        onClick={() => setFormOpen(true)}
-        type="button"
-      >
-        <Plus aria-hidden="true" className="size-5" />
-        <span>Criar evento</span>
-      </button>
+      <ContextualAction anchor={createEventRef} label="Criar evento" onClick={() => setFormOpen(true)} hidden={formOpen || selectionMode || bulkDeleteOpen} />
 
       {formOpen && (
         <EventFormDialog
