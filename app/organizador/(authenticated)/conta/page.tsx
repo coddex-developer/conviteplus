@@ -67,7 +67,7 @@ async function Account() {
       <section className="account-credit-card cp-enter cp-enter-delay-2">
         <Coins size={25} aria-hidden="true" />
         <div className="min-w-0 flex-1"><p>Créditos avulsos</p><strong><CreditOdometer value={plan.availableCredits} /></strong><small>{plan.active ? "Preservados enquanto seu plano estiver ativo." : "Disponíveis para publicar seus convites."}</small></div>
-        <Link href="/organizador/assinatura/pagamentos" className="account-outline-button">Comprar créditos</Link>
+        <Link href="/organizador/assinatura#creditos" className="account-outline-button">Comprar créditos</Link>
       </section>
 
       <section className="account-options-card cp-enter cp-enter-delay-4" aria-label="Configurações da conta">
