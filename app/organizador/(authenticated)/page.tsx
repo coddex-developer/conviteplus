@@ -31,6 +31,7 @@ async function OrganizerOverview() {
   ]);
   const { used, limit } = billing.monthlyUsage;
   const monthlyActive = billing.subscriptionStatus === "active" || billing.subscriptionStatus === "cancellation_scheduled";
+  const hasCredits = billing.availableCredits > 0;
   const progress = limit !== null && limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
   return (
     <div className="space-y-6">
@@ -88,21 +89,21 @@ async function OrganizerOverview() {
         </section>
 
         <div className="grid gap-4">
-          <section className="overflow-hidden rounded-[1.5rem] border border-app-brand/15 bg-app-surface">
+          {(monthlyActive || hasCredits) && <section className="overflow-hidden rounded-[1.5rem] border border-app-brand/15 bg-app-surface">
             <div className="flex items-start justify-between gap-3 bg-app-brand-soft px-5 py-4 sm:px-6">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-app-brand-ink">Assinatura e créditos</p>
-                <h2 className="mt-1 break-words font-heading text-xl font-semibold">{(limit === null || limit > 0) && billing.subscription ? billing.subscription.planName : "Suas publicações"}</h2>
+                <p className="text-xs font-semibold text-app-brand-ink">{monthlyActive ? (hasCredits ? "Assinatura e créditos" : "Assinatura") : "Créditos avulsos"}</p>
+                <h2 className="mt-1 break-words font-heading text-xl font-semibold">{monthlyActive && billing.subscription ? billing.subscription.planName : "Suas publicações"}</h2>
               </div>
               <span className="grid size-10 shrink-0 place-items-center rounded-app-lg bg-app-surface text-app-brand-ink"><Ticket aria-hidden="true" className="size-5" /></span>
             </div>
             <div className="space-y-4 p-5 sm:px-6">
-              <div className="flex items-baseline justify-between gap-3">
+              {hasCredits && <div className="flex items-baseline justify-between gap-3">
                 <span className="text-sm font-medium text-app-ink-muted">{monthlyActive ? "Créditos avulsos preservados" : "Créditos disponíveis"}</span>
                 <strong className="font-heading text-2xl text-app-brand-ink tabular-nums"><CreditOdometer value={billing.availableCredits} /></strong>
-              </div>
-              {monthlyActive && <p className="text-xs text-app-ink-muted">Seu plano mensal está em uso. O saldo avulso permanece guardado.</p>}
-              <div className="space-y-2 border-t border-app-line pt-4">
+              </div>}
+              {monthlyActive && hasCredits && <p className="text-xs text-app-ink-muted">Seu plano mensal está em uso. O saldo avulso permanece guardado.</p>}
+              {monthlyActive && <div className={hasCredits ? "space-y-2 border-t border-app-line pt-4" : "space-y-2"}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                   <p className="font-medium">Eventos ativos no plano</p>
                   {limit !== null && limit > 0 && <p className="font-semibold text-app-brand-ink tabular-nums">{used} de {limit}</p>}
@@ -113,11 +114,11 @@ async function OrganizerOverview() {
                     className="h-2.5 overflow-hidden rounded-full bg-app-surface-muted">
                     <div className="h-full rounded-full bg-linear-to-r from-app-brand to-app-accent" style={{ width: `${progress}%` }} />
                   </div>
-                ) : <p className="text-sm text-app-ink-muted">Sem assinatura mensal ativa.</p>}
-              </div>
-              <Link href="/organizador/assinatura" className={buttonVariants({ variant: "outline", className: "w-full" })}>Ver planos e pagamentos</Link>
+                ) : <p className="text-sm text-app-ink-muted">{used} de {limit} eventos ativos.</p>}
+              </div>}
+              <Link href="/organizador/assinatura" className={buttonVariants({ variant: "outline", className: "w-full" })}>{monthlyActive ? (hasCredits ? "Gerenciar assinatura e créditos" : "Gerenciar assinatura") : "Gerenciar créditos"}</Link>
             </div>
-          </section>
+          </section>}
 
           <section className="rounded-[1.5rem] border border-app-line bg-app-surface p-5 sm:p-6">
             <h2 className="font-heading text-lg font-semibold">Confirmações recentes</h2>

@@ -47,15 +47,15 @@ async function Account() {
         <Link href="/organizador/conta/dados" className="account-settings-link" aria-label="Editar dados da conta">Editar</Link>
       </section>
 
-      <section className="account-plan-card cp-enter cp-enter-delay-1">
+      {plan.active && <section className="account-plan-card cp-enter cp-enter-delay-1">
         <div className="flex items-start gap-3">
           <span className="account-plan-icon"><Crown size={23} aria-hidden="true" /></span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2>{plan.active && plan.planName ? plan.planName : "Plano gratuito"}</h2>
-              <Badge tone={plan.active ? "success" : "neutral"}>{plan.active ? "Ativo" : "Disponível"}</Badge>
+              <h2>{plan.planName ?? "Assinatura"}</h2>
+              <Badge tone="success">Ativo</Badge>
             </div>
-            <p>{plan.active ? "Aproveite os recursos premium sem custo por publicação." : "Compre créditos ou assine quando quiser publicar."}</p>
+            <p>Aproveite os benefícios da sua assinatura.</p>
           </div>
           <Link href="/organizador/assinatura" className="account-row-arrow" aria-label="Gerenciar plano"><ChevronRight aria-hidden="true" /></Link>
         </div>
@@ -63,13 +63,13 @@ async function Account() {
           <div><CalendarDays size={20} aria-hidden="true" /><span>Válido até<strong>{dateFormat.format(plan.expiresAt)}</strong></span></div>
           <div><Ticket size={20} aria-hidden="true" /><span>Limite de eventos ativos<strong>{plan.maxActiveEvents ?? "Ilimitado"}</strong></span></div>
         </div>}
-      </section>
+      </section>}
 
-      <section className="account-credit-card cp-enter cp-enter-delay-2">
+      {plan.availableCredits > 0 && <section className="account-credit-card cp-enter cp-enter-delay-2">
         <Coins size={25} aria-hidden="true" />
         <div className="min-w-0 flex-1"><p>Créditos avulsos</p><strong><CreditOdometer value={plan.availableCredits} /></strong><small>{plan.active ? "Preservados enquanto seu plano estiver ativo." : "Disponíveis para publicar seus convites."}</small></div>
-        <Link href="/organizador/assinatura#creditos" className="account-outline-button">Comprar créditos</Link>
-      </section>
+        <Link href="/organizador/assinatura/ofertas?tipo=creditos" className="account-outline-button">Comprar créditos</Link>
+      </section>}
 
       <section className="account-options-card cp-enter cp-enter-delay-4" aria-label="Configurações da conta">
         {accountRows.map(({ href, icon: Icon, title, description }) => <Link className="account-option-row" href={href} key={title}><Icon size={23} aria-hidden="true" /><span><strong>{title}</strong><small>{description}</small></span><ChevronRight className="ml-auto" size={20} aria-hidden="true" /></Link>)}

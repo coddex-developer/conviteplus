@@ -19,7 +19,7 @@ async function OrganizerPaymentHistory({ searchParams }: Props) {
 export default function Page({ searchParams }: Props) {
   return (
     <section className="space-y-4">
-      <Link href="/organizador/assinatura" className="text-sm underline underline-offset-4">Voltar à loja de planos</Link>
+      <Link href="/organizador/assinatura" className="text-sm underline underline-offset-4">Voltar aos benefícios</Link>
       <PageHeader eyebrow="Cobrança" title="Pagamentos" description="Acompanhe compras, renovações e o estado de cada checkout." />
       <Suspense fallback={<PageSpinner mode="section" label="Carregando pagamentos" />}>
         <OrganizerPaymentHistory searchParams={searchParams} />
