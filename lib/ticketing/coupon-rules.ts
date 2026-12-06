@@ -1,0 +1,2 @@
+export function couponCode(value:unknown){if(typeof value!=="string")return null;const code=value.trim().toUpperCase();return /^[A-Z0-9_-]{4,32}$/.test(code)?code:null;}
+export function discountedUnitPrice(price:number,bps:number){if(!Number.isSafeInteger(price)||price<1||price>99999999||!Number.isSafeInteger(bps)||bps<100||bps>9000)return null;return Math.max(1,price-Math.floor(price*bps/10000));}

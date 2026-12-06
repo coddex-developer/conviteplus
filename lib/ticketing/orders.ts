@@ -17,10 +17,14 @@ import { verifyPayment } from "./payment-verification";
 import { lotSequenceAllows } from "./lot-sequence";
 import {ticketQuantity,ticketTotal,orderSeatIds} from "./order-seats";
 import {ticketIndexV2Ready} from "./index-readiness";
+import TicketCouponDB from "@/models/TicketCouponDB";
+import {couponCode,discountedUnitPrice} from "./coupon-rules";
 
 function id(value: string) { if (!/^[a-f0-9]{24}$/i.test(value)) throw new TicketError("INVALID_ID", 400); return new Types.ObjectId(value); }
 
-export async function startTestOrder(eventId: string, lotId: string, accountId: string, expectedPriceCents: number, quantity=1) {
+export async function startTestOrder(eventId: string, lotId: string, accountId: string, expectedPriceCents: number, quantity=1, rawCoupon?:unknown) {
+  const code=rawCoupon?couponCode(rawCoupon):null;
+  if(rawCoupon&&(!code||process.env.TICKETING_COUPONS_TEST_ENABLED!=="true"))throw new TicketError("INVALID_COUPON",400);
   if(!ticketQuantity(quantity)||ticketTotal(expectedPriceCents,quantity)===null)throw new TicketError("INVALID_QUANTITY",400);
   if (!Number.isSafeInteger(expectedPriceCents) || expectedPriceCents <= 0 || expectedPriceCents > 99999999) throw new TicketError("INVALID_PRICE", 400);
   const settings = marketplaceSettings();
@@ -35,9 +39,9 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
   const v2=await ticketIndexV2Ready();
   if(quantity>1&&!v2)throw new TicketError("MULTI_UNAVAILABLE",409);
   const activeOrder={eventId:eventKey,accountId:accountKey,mode:"test",...(v2?{checkoutSlot:{$ne:false}}:{})};
-  const prior = await EventTicketOrderDB.findOne(activeOrder).select("+checkoutUrl");
+  const prior = await EventTicketOrderDB.findOne(activeOrder).select("+checkoutUrl +couponCode");
   if (prior) {
-    if (String(prior.lotId) !== lotId || prior.grossCents !== ticketTotal(expectedPriceCents,quantity) || (prior.quantity??1)!==quantity) throw new TicketError("ORDER_EXISTS", 409);
+    if ((prior.couponCode??null)!==code || String(prior.lotId) !== lotId || prior.grossCents !== ticketTotal(expectedPriceCents,quantity) || (prior.quantity??1)!==quantity) throw new TicketError("ORDER_EXISTS", 409);
     if (!prior.financialReview && await EventTicketConfigDB.exists({ eventId: eventKey, enabled: true, registrationClosesAt: { $gt: new Date() } }) && prior.status === "pending" && prior.expiresAt > new Date() && prior.checkoutUrl && prior.collectorId === seller.collectorId) return { orderId: String(prior._id), checkoutUrl: prior.checkoutUrl };
     throw new TicketError("ORDER_EXISTS", 409);
   }
@@ -53,16 +57,23 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
     if(!await lotSequenceAllows(lotKey,eventKey,event.organizationId,now,session))throw new TicketError("LOT_UNAVAILABLE",409);
     const lot = await EventTicketLotDB.findOneAndUpdate({ _id: lotKey, eventId: eventKey, organizationId: event.organizationId, status: "active", priceCents: { $gt: 0 }, startsAt: { $lte: now }, endsAt: { $gt: now }, $expr: { $lte: [{ $add:[{$ifNull:["$allocated",0]},quantity] }, "$capacity"] } }, { $inc: { allocated: quantity } }, { new: true, session });
     if (!lot) throw new TicketError("LOT_UNAVAILABLE", 409);
-    if (lot.priceCents !== expectedPriceCents) throw new TicketError("PRICE_CHANGED", 409);
+    let unitPrice=lot.priceCents,couponId=null;
+    if(code){
+      const coupon=await TicketCouponDB.findOneAndUpdate({eventId:eventKey,organizationId:event.organizationId,code,active:true,expiresAt:{$gt:now},$expr:{$lt:["$uses","$maxUses"]}},{$inc:{uses:1}},{session,new:true});
+      const discounted=coupon?discountedUnitPrice(lot.priceCents,coupon.bps):null;
+      if(!coupon||discounted===null)throw new TicketError("INVALID_COUPON",409);
+      unitPrice=discounted;couponId=coupon._id;
+    }
+    if (unitPrice !== expectedPriceCents) throw new TicketError("PRICE_CHANGED", 409);
     const expiresAt = new Date(Math.min(now.getTime() + 30 * 60_000, lot.endsAt.getTime(), config.registrationClosesAt.getTime(), event.rsvpDeadline?.getTime() ?? Infinity));
     if (expiresAt.getTime() - now.getTime() < 120_000) throw new TicketError("REGISTRATION_CLOSED", 409);
     const orderId = new Types.ObjectId();
     const ticketIds=Array.from({length:quantity},()=>new Types.ObjectId());
     await EventTicketDB.insertMany(ticketIds.map((_id,i)=>({_id,eventId:eventKey,accountId:accountKey,lotId:lotKey,orderId,seatNumber:i+1,status:"reserved",tokenHash:hashTicketToken(createTicketToken())})),{session,ordered:true});
-    const grossCents=ticketTotal(lot.priceCents,quantity);if(grossCents===null)throw new TicketError("INVALID_PRICE",400);
+    const grossCents=ticketTotal(unitPrice,quantity);if(grossCents===null)throw new TicketError("INVALID_PRICE",400);
     const feeCents=splitFeeCents(grossCents,settings.feeBps);
-    await EventTicketOrderDB.create([{_id:orderId,eventId:eventKey,organizationId:event.organizationId,accountId:accountKey,lotId:lotKey,ticketId:ticketIds[0],ticketIds,quantity,unitPriceCents:lot.priceCents,checkoutSlot:true,collectorId:seller.collectorId,grossCents,feeCents,expiresAt}],{session});
-    return {id:String(orderId),name:String(lot.name),grossCents,feeCents,expiresAt,quantity,unitPriceCents:lot.priceCents};
+    await EventTicketOrderDB.create([{_id:orderId,eventId:eventKey,organizationId:event.organizationId,accountId:accountKey,lotId:lotKey,ticketId:ticketIds[0],ticketIds,quantity,unitPriceCents:unitPrice,listPriceCents:lot.priceCents,couponId,couponCode:code,checkoutSlot:true,collectorId:seller.collectorId,grossCents,feeCents,expiresAt}],{session});
+    return {id:String(orderId),name:String(lot.name),grossCents,feeCents,expiresAt,quantity,unitPriceCents:unitPrice};
   });
   // No network call inside a database transaction. Ambiguous failures retain the seat for reconciliation.
   try {

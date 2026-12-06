@@ -7,6 +7,7 @@ import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import TicketPaymentObservationDB from "@/models/TicketPaymentObservationDB";
 import { marketplaceSettings } from "./marketplace";
 import {orderSeatIds} from "./order-seats";
+import TicketCouponDB from "@/models/TicketCouponDB";
 
 export const EMPTY_SEARCH_GAP_MS = 15 * 60_000;
 // Called only after an authenticated, complete empty search and verified expired preference.
@@ -31,6 +32,7 @@ export async function releaseVerifiedEmptyReservation(id: string) {
     const config = await EventTicketConfigDB.updateOne({eventId:order.eventId,allocated:{$gte:ids.length}},{$inc:{allocated:-ids.length}},{session});
     const lot = await EventTicketLotDB.updateOne({_id:order.lotId,eventId:order.eventId,organizationId:order.organizationId,allocated:{$gte:ids.length}},{$inc:{allocated:-ids.length}},{session});
     if (config.modifiedCount!==1 || lot.modifiedCount!==1) throw new Error("Reservation accounting conflict");
+    if(order.couponId){const coupon=await TicketCouponDB.updateOne({_id:order.couponId,eventId:order.eventId,organizationId:order.organizationId,uses:{$gt:0}},{$inc:{uses:-1}},{session});if(coupon.modifiedCount!==1)throw new Error("Coupon accounting conflict");}
     const saved = await EventTicketOrderDB.updateOne({_id:order._id,reservationReleasedAt:null,paymentId:null},{$set:{status:"expired",checkoutSlot:false,reservationReleasedAt:now,financialReview:false,reviewReason:null,nextReconcileAt:new Date(now.getTime()+3600000)}},{session});
     if (saved.modifiedCount!==1) throw new Error("Reservation state conflict");
     return true;
