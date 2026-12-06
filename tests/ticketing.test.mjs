@@ -82,3 +82,77 @@ test("courtesy admission cutoff must not precede the end of registration", () =>
   assert.equal(validateLotDraft({ ...base, entryClosesAt: "2026-12-07T02:00:00Z" }, now), null);
   assert.equal(validateLotDraft({ ...base, entryClosesAt: "2026-12-07T04:00:00Z" }, now)?.entryClosesAt.toISOString(), "2026-12-07T04:00:00.000Z");
 });
+
+test("check-in only admits a matching, unexpired, approved ticket once", async () => {
+  const { ObjectId } = require("mongodb");
+  const eventId = new ObjectId(), otherEventId = new ObjectId(), organizationId = new ObjectId(), userId = new ObjectId(), accountId = new ObjectId(), lotId = new ObjectId(), ticketId = new ObjectId(), orderId = new ObjectId();
+  const format = load("lib/ticketing/token-format.ts");
+  const tokenModule = load("lib/ticketing/token.ts", { "./token-format": format });
+  const token = tokenModule.createTicketToken();
+  const original = { _id: ticketId, accountId, lotId, eventId, status: "issued", tokenExpiresAt: new Date(Date.now() + 60000), orderId: null };
+  let ticket = { ...original }, owner = true, paid = false, orderApproved = false, enabled = true, entryClosesAt = null, audits = 0, mutations = 0;
+  const scope = { organizationId, userId };
+  const chain = value => ({ session: async () => value, select() { return this; } });
+  const same = (a, b) => String(a) === String(b);
+  const service = load("lib/ticketing/service.ts", {
+    "mongoose": { Types: { ObjectId } },
+    "@/lib/db-transaction": { withDbTransaction: async work => work({}) },
+    "@/lib/billing": { isEventPublicationActive: async () => true },
+    "@/lib/audit": { recordAudit: async () => { audits++; } },
+    "@/models/EventDB": { findOneAndUpdate: async filter => same(filter.organizationId, organizationId) && filter.ticketingMode === true ? { _id: filter._id } : null },
+    "@/models/EventTicketConfigDB": { exists: () => chain(enabled) },
+    "@/models/EventTicketLotDB": { findOne: filter => chain(same(filter._id, lotId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) ? { priceCents: paid ? 5000 : 0, entryClosesAt } : null) },
+    "@/models/EventTicketOrderDB": { exists: filter => chain(orderApproved && filter.status === "approved" && filter.mode === "test" && same(filter._id, orderId) && same(filter.ticketId, ticketId) && same(filter.accountId, accountId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) && same(filter.lotId, lotId) && filter.grossCents === 5000) },
+    "@/models/OrganizationMemberDB": { exists: () => chain(owner) },
+    "@/models/GuestAccountDB": { exists: () => chain(true) },
+    "@/models/RSVPDB": {},
+    "@/models/EventTicketDB": {
+      findOne: filter => chain(same(filter.eventId, ticket.eventId) && filter.tokenHash === tokenModule.hashTicketToken(token) ? ticket : null),
+      findOneAndUpdate: async (filter, update) => {
+        assert.ok(same(filter.eventId, eventId));
+        if (ticket.status !== filter.status || !(ticket.tokenExpiresAt > filter.tokenExpiresAt.$gt)) return null;
+        mutations++; ticket = { ...ticket, ...update.$set }; return ticket;
+      },
+    },
+    "./marketplace": { marketplaceSettings: () => ({}) },
+    "./token-format": format,
+    "./token": tokenModule,
+  });
+  const scan = (event = eventId, value = token) => service.checkInTicket(String(event), value, scope);
+  const rejects = (promise, code) => assert.rejects(promise, error => error.code === code);
+  await rejects(scan(otherEventId), "INVALID_TICKET");
+  await rejects(scan(eventId, "https://example.com"), "INVALID_TICKET");
+  await rejects(scan(eventId, tokenModule.createTicketToken()), "INVALID_TICKET");
+  owner = false; await rejects(scan(), "FORBIDDEN"); owner = true;
+  enabled = false; await rejects(scan(), "EVENT_UNAVAILABLE"); enabled = true;
+  ticket = { ...original, status: "cancelled" }; await rejects(scan(), "TICKET_CANCELLED");
+  ticket = { ...original, status: "reserved" }; await rejects(scan(), "TICKET_NOT_APPROVED");
+  ticket = { ...original, tokenExpiresAt: new Date(0) }; await rejects(scan(), "TICKET_CODE_EXPIRED");
+  ticket = { ...original, tokenExpiresAt: null }; await rejects(scan(), "TICKET_CODE_EXPIRED");
+  ticket = { ...original }; entryClosesAt = new Date(0); await rejects(scan(), "ENTRY_DEADLINE_PASSED"); entryClosesAt = null;
+  paid = true; ticket = { ...original, orderId }; await rejects(scan(), "TICKET_NOT_APPROVED");
+  assert.equal(mutations, 0); assert.equal(audits, 0);
+  orderApproved = true;
+  const result = await scan();
+  assert.equal(result.id, String(ticketId)); assert.ok(result.checkedInAt instanceof Date);
+  await rejects(scan(), "TICKET_ALREADY_USED");
+  assert.equal(mutations, 1); assert.equal(audits, 1);
+});
+test("scanner rate bucket is shared across events and denies excess attempts", async () => {
+  const buckets = new Map();
+  const model = { findOneAndUpdate: async ({ _id }, update) => {
+    const count = (buckets.get(_id) ?? 0) + update.$inc.count;
+    buckets.set(_id, count); return { count };
+  } };
+  const { allowTicketScan, CHECK_IN_LIMIT_PER_MINUTE } = load("lib/ticketing/scan-rate.ts", { "@/models/TicketScanRateDB": model });
+  for (let i = 0; i < CHECK_IN_LIMIT_PER_MINUTE; i++) assert.equal(await allowTicketScan("org", "owner", 0), true);
+  assert.equal(await allowTicketScan("org", "owner", 0), false);
+  assert.equal(await allowTicketScan("org", "other", 0), true);
+  assert.equal(await allowTicketScan("org", "owner", 60_000), true);
+});
+test("versioned QR format rejects whitespace and links", () => {
+  const format = load("lib/ticketing/token-format.ts");
+  const { createTicketToken } = load("lib/ticketing/token.ts", { "./token-format": format });
+  const token = createTicketToken();
+  for (const bad of [token + "\n", " " + token, token + " ", "https://conviteplus.com/" + token, "A".repeat(43)]) assert.equal(format.isTicketTokenFormat(bad), false);
+});
