@@ -6,6 +6,11 @@ const schema = new mongoose.Schema({
   allocated: { type: Number, required: true, default: 0, min: 0, validate: Number.isSafeInteger },
   enabled: { type: Boolean, default: false },
   registrationClosesAt: { type: Date, required: true },
+  organizerDisplayName: { type: String, default: "", maxlength: 100 },
+  publicRules: { type: String, default: "", maxlength: 2000 },
+  reviewedAt: { type: Date, default: null },
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, default: null },
+  reviewVersion: { type: Number, default: 0 },
 }, { timestamps: true });
 
 export default mongoose.models.EventTicketConfigDB || mongoose.model("EventTicketConfigDB", schema);

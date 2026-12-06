@@ -15,7 +15,7 @@ import InvitationRevisionDB from "@/models/InvitationRevisionDB";
 type OrganizerScope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
 
 export const ORGANIZER_EVENT_FIELDS =
-  "organizationId billingGrant guests slug image localCoverPending eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt invitationVersion";
+  "organizationId billingGrant guests slug image localCoverPending eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt invitationVersion ticketingMode";
 
 export class MissingCompanionNoticeError extends Error {}
 export class InvalidEventScheduleError extends Error {
@@ -107,7 +107,7 @@ export async function getOrganizerEvent(scope: OrganizerScope, id: string) {
 
 export async function createOrganizerEvent(
   scope: OrganizerScope,
-  fields: Omit<z.infer<typeof EventSchema>, "published"> & { localCoverPending?: boolean },
+  fields: Omit<z.infer<typeof EventSchema>, "published"> & { localCoverPending?: boolean; ticketingMode?: true },
   design?: InvitationDesign,
   gifts: OrganizerStudioGift[] = [],
 ) {

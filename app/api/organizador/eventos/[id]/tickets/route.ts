@@ -45,7 +45,7 @@ export async function PUT(request: NextRequest, context: Context) {
     if (lotTotals[0] && (capacity < lotTotals[0].capacity || closes < lotTotals[0].lastEnd)) return null;
     if (event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session)) return null;
     // Keep the existing enabled status; activation is a separate, explicit action.
-    return EventTicketConfigDB.findOneAndUpdate({ eventId: auth.eventId }, { $set: { capacity, registrationClosesAt: closes }, $setOnInsert: { allocated: 0, enabled: false } }, { upsert: true, new: true, session, runValidators: true });
+    return EventTicketConfigDB.findOneAndUpdate({ eventId: auth.eventId }, { $set: { capacity, registrationClosesAt: closes, ...(existing?.enabled ? {} : { reviewedAt: null, reviewedBy: null, reviewVersion: 0 }) }, $setOnInsert: { allocated: 0, enabled: false } }, { upsert: true, new: true, session, runValidators: true });
   });
   if (!result) return NextResponse.json({ code: "CONFIG_CONFLICT" }, { status: 409 });
   return NextResponse.json({ config: result }, { headers: { "Cache-Control": "no-store" } });
@@ -58,14 +58,16 @@ export async function POST(request: NextRequest, context: Context) {
   if (!auth) return new NextResponse(null, { status: 404 });
   const body = await request.json().catch(() => null);
   if (body?.action !== "enable") return new NextResponse(null, { status: 400 });
-  const paidEnabled = Boolean(await sellerCredentials(auth.scope.organizationId));
+  const paidEnabled = process.env.TICKETING_SALES_PAUSED !== "true" && Boolean(await sellerCredentials(auth.scope.organizationId));
   const result = await withDbTransaction(async session => {
     const now = new Date();
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null, published: true }, { $inc: { guestQuotaGuard: 1 } }, { new: true, session });
     if (!event?.billingGrant || !await isEventPublicationActive(event) || event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session) || await ParticipationRequestDB.exists({ eventId: auth.eventId }).session(session)) return false;
     const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId, registrationClosesAt: { $gt: now } }).session(session);
-    if (!config || config.capacity > event.billingGrant.peoplePerEvent || (event.rsvpDeadline && config.registrationClosesAt > event.rsvpDeadline)) return false;
-    const filter = { eventId: auth.eventId, organizationId: auth.scope.organizationId, ...(paidEnabled ? {} : { priceCents: 0 }), status: "draft", endsAt: { $gt: now } };
+    if (!config || (!config.enabled && (!config.reviewedAt || config.reviewVersion !== 1)) || config.capacity > event.billingGrant.peoplePerEvent || (event.rsvpDeadline && config.registrationClosesAt > event.rsvpDeadline)) return false;
+    const liveLots = await EventTicketLotDB.find({ eventId: auth.eventId, organizationId: auth.scope.organizationId, status: { $in: ["draft","active"] }, endsAt: { $gt: now } }).select("capacity priceCents endsAt").session(session).lean();
+    if (!liveLots.length || liveLots.reduce((sum: number, lot: { capacity: number }) => sum + lot.capacity, 0) > config.capacity || liveLots.some((lot: { priceCents: number; endsAt: Date }) => (!paidEnabled && lot.priceCents > 0) || lot.endsAt > config.registrationClosesAt)) return false;
+    const filter = { eventId: auth.eventId, organizationId: auth.scope.organizationId, status: "draft", endsAt: { $gt: now } };
     if (!await EventTicketLotDB.exists({ ...filter, status: { $in: ["draft", "active"] } }).session(session)) return false;
     await EventDB.updateOne({ _id: auth.eventId }, { $set: { ticketingMode: true, allowOpenList: false } }, { session });
     await EventTicketConfigDB.updateOne({ eventId: auth.eventId }, { $set: { enabled: true } }, { session });

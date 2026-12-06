@@ -409,7 +409,13 @@ export async function activateEventPublication(
   }
 
   await EventDB.updateOne({ _id: eventId }, { $inc: { guestQuotaGuard: 1 } }, { session });
-  const people = await countEventPeople(eventId, session);
+  let people = await countEventPeople(eventId, session);
+  if (event.ticketingMode) {
+    const { default: Config } = await import("@/models/EventTicketConfigDB");
+    const config = await Config.findOne({ eventId }).session(session);
+    if (!config || (!config.enabled && (!config.reviewedAt || config.reviewVersion !== 1))) throw new EventPlanLimitError("Conclua a revisão dos ingressos antes de publicar.", "EVENT_NOT_READY", 409);
+    people = Math.max(people, config.capacity);
+  }
   if (event.billingGrant?.peoplePerEvent && people > event.billingGrant.peoplePerEvent) {
     throw new EventPlanLimitError(
       "A quantidade atual de pessoas excede a capacidade deste direito de publicação.",

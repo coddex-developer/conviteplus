@@ -42,6 +42,7 @@ export async function POST(request: NextRequest, context: Context) {
     const totals = await EventTicketLotDB.aggregate<{ count: number; capacity: number }>([{ $match: auth }, { $group: { _id: null, count: { $sum: 1 }, capacity: { $sum: "$capacity" } } }]).session(session);
     if ((totals[0]?.count ?? 0) >= 100 || (totals[0]?.capacity ?? 0) + draft.capacity > Math.min(config.capacity, event.billingGrant?.peoplePerEvent ?? config.capacity)) return null;
     const [lot] = await EventTicketLotDB.create([{ ...auth, ...draft, status: config.enabled && event.ticketingMode && (draft.priceCents === 0 || paidEnabled) && process.env.TICKETING_FREE_ENABLED === "true" ? "active" : "draft" }], { session });
+    if (!config.enabled) await EventTicketConfigDB.updateOne({ eventId: auth.eventId }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     return String(lot._id);
   });
   return created ? result({ id: created }, 201) : result({ code: "LOT_CONFLICT" }, 409);
@@ -58,6 +59,7 @@ export async function DELETE(request: NextRequest, context: Context) {
     const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId, enabled: false }).session(session);
     if (!config || config.allocated !== 0) return false;
     const deletion = await EventTicketLotDB.deleteOne({ ...auth, _id: body.id, status: "draft" }, { session });
+    if (deletion.deletedCount === 1) await EventTicketConfigDB.updateOne({ eventId: auth.eventId }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     return deletion.deletedCount === 1;
   });
   return removed ? result({ removed: true }) : result({ code: "LOT_CONFLICT" }, 409);

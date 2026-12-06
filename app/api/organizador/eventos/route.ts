@@ -17,6 +17,7 @@ import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import IndividualInvitationDB from "@/models/IndividualInvitationDB";
 import InvitationRevisionDB from "@/models/InvitationRevisionDB";
 import GiftItemDB from "@/models/GiftItemDB";
+import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { giftInput } from "@/lib/gift-list";
 
 const BulkDelete = z.object({ ids: z.array(z.string().regex(/^[a-f0-9]{24}$/i)).min(1).max(100) }).strict();
@@ -24,6 +25,7 @@ const BulkDelete = z.object({ ids: z.array(z.string().regex(/^[a-f0-9]{24}$/i)).
 const CreateEvent = EventSchema.omit({ published: true }).extend({
   image: EventSchema.shape.image.refine(validOrganizerImage, { message: "Informe um link HTTPS de imagem." }),
   design: invitationDesignSchema.optional(),
+  ticketingMode: z.literal(true).optional(),
   localCoverPending: z.boolean().optional(),
   gifts: z.array(giftInput).max(100).optional().default([]),
 }).strict();
@@ -63,11 +65,12 @@ export async function POST(request: NextRequest) {
     if (!body.success) {
       return NextResponse.json({ message: "Confira os dados do evento.", issues: body.error.issues }, { status: 400 });
     }
-    const { design, gifts, ...fields } = body.data;
+    const { design, gifts, ticketingMode, ...fields } = body.data;
+    if (ticketingMode && (process.env.TICKETING_EXPERIMENTAL !== "true" || request.headers.get("origin") !== request.nextUrl.origin || !await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, active: true, role: "owner" }))) return NextResponse.json({ message: "Modalidade indisponível." }, { status: 403 });
     if (design && !(await featureEnabled("inviteEditor"))) {
       return NextResponse.json({ message: "A personalização de convites está indisponível." }, { status: 403 });
     }
-    const event = await createOrganizerEvent(scope, fields, design, gifts);
+    const event = await createOrganizerEvent(scope, ticketingMode ? { ...fields, ticketingMode: true, allowOpenList: false, allowCompanions: false, allowRsvpChanges: false, maxCompanionsPerGuest: null, companionPolicy: "none", companionNotice: "", rsvpDeadline: null } : fields, ticketingMode && design ? { ...design, giftsEnabled: false } : design, ticketingMode ? [] : gifts);
     return NextResponse.json({ event }, { status: 201 });
   } catch (error) {
     if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
