@@ -218,9 +218,11 @@ export function PaymentForm({ organizations }: { organizations: Option[] }) {
   </form>;
 }
 
-export function BillingFormPanel({ title, children }: { title: string; children: ReactNode }) {
-  return <Dialog>
-    <DialogTrigger render={<Button type="button" variant="outline" />}>{title}</DialogTrigger>
+export function BillingFormPanel({ title, children, floating = false }: { title: string; children: ReactNode; floating?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return <Dialog open={open} onOpenChange={setOpen}>
+    <DialogTrigger render={<Button type="button" variant={floating ? "default" : "outline"} />}>{title}</DialogTrigger>
+    {floating && <ContextualAction label={title} onClick={() => setOpen(true)} hidden={open} />}
     <DialogContent className="sm:max-w-2xl">
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>Preencha os dados para continuar.</DialogDescription></DialogHeader>
       {children}
@@ -243,7 +245,7 @@ function ContextualAction({ label, onClick, hidden }: { label: string; onClick: 
   const visible = above && !hidden;
   return <>
     <span ref={anchor} aria-hidden="true" className="inline-block size-px" />
-    <div className={`fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 transition-[transform,opacity,visibility] duration-300 motion-reduce:transition-none md:bottom-6 ${visible ? "translate-y-0 opacity-100 visible" : "translate-y-8 opacity-0 invisible pointer-events-none"}`}>
+    <div className={`fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 transition-[transform,opacity,visibility] duration-300 motion-reduce:transition-none lg:bottom-6 ${visible ? "translate-y-0 opacity-100 visible" : "translate-y-8 opacity-0 invisible pointer-events-none"}`}>
       <Button type="button" size="lg" onClick={onClick} tabIndex={visible ? 0 : -1} className="shadow-app-lg"><Plus aria-hidden="true" />{label}</Button>
     </div>
   </>;
