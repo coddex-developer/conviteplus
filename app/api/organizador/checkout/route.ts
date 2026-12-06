@@ -106,7 +106,15 @@ export async function POST(request: NextRequest) {
     if (plan.purchaseKind === "monthly") {
       const existingSubscription = await SubscriptionDB.findOne({ organizationId: scope.organizationId, revokedAt: null, expiresAt: { $gt: new Date() } }).lean();
       if (existingSubscription) {
-        return NextResponse.json({ code: "SUBSCRIPTION_ACTIVE", message: "Você já possui uma assinatura vigente. A renovação antecipada ainda está indisponível; sua assinatura atual segue suas regras de cobrança." }, { status: 409 });
+        // Only prepaid/manual coverage without a provider agreement can be renewed early.
+        // Never create a second recurring agreement for an existing Mercado Pago subscription.
+        const earlyManualRenewal = intendedAction === "renew" && purchaseContext === "renewal" && !eventId &&
+          !existingSubscription.providerSubscriptionId && !existingSubscription.pastDueAt &&
+          existingSubscription.status === "active" && String(existingSubscription.planId) === planId &&
+          existingSubscription.expiresAt.getTime() - Date.now() <= 7 * 86400000;
+        if (!earlyManualRenewal) {
+          return NextResponse.json({ code: "SUBSCRIPTION_ACTIVE", message: "Você já possui uma assinatura vigente. Consulte sua cobertura e a cobrança atual antes de renovar." }, { status: 409 });
+        }
       }
     }
     const buyer = await UserDB.findById(scope.userId).select("login active role").lean();
