@@ -5,14 +5,14 @@ import { PublicSiteHeader } from "@/components/public-site-header";
 import { buttonVariants } from "@/components/ui/button";
 
 const occasions = [
-  { icon: Heart, title: "Casamentos", tone: "bg-app-brand-soft text-app-brand-ink" },
-  { icon: Cake, title: "Aniversários", tone: "bg-app-warning-soft text-app-warning-ink" },
-  { icon: Baby, title: "Chás de bebê", tone: "bg-app-accent-soft text-app-accent-ink" },
-  { icon: Gift, title: "Chás revelação", tone: "bg-app-success-soft text-app-success-ink" },
-  { icon: House, title: "Casa nova", tone: "bg-app-brand-soft text-app-brand-ink" },
-  { icon: GraduationCap, title: "Formaturas", tone: "bg-app-accent-soft text-app-accent-ink" },
-  { icon: Users, title: "Confraternizações", tone: "bg-app-success-soft text-app-success-ink" },
-  { icon: PartyPopper, title: "Outras ocasiões", tone: "bg-app-warning-soft text-app-warning-ink" },
+  { icon: Heart, title: "Casamentos", photo: "/invite-assets/casal.jpg", tone: "bg-app-brand-soft text-app-brand-ink" },
+  { icon: Cake, title: "Aniversários", photo: "/invite-assets/bolo.jpg", tone: "bg-app-warning-soft text-app-warning-ink" },
+  { icon: Baby, title: "Chás de bebê", photo: "/invite-assets/ursinho.jpg", tone: "bg-app-accent-soft text-app-accent-ink" },
+  { icon: Gift, title: "Chás revelação", photo: "/invite-assets/baloes.jpg", tone: "bg-app-success-soft text-app-success-ink" },
+  { icon: House, title: "Casa nova", photo: "/invite-assets/mesa.jpg", tone: "bg-app-brand-soft text-app-brand-ink" },
+  { icon: GraduationCap, title: "Formaturas", photo: "/invite-assets/formatura.jpg", tone: "bg-app-accent-soft text-app-accent-ink" },
+  { icon: Users, title: "Confraternizações", photo: "/invite-assets/festa.jpg", tone: "bg-app-success-soft text-app-success-ink" },
+  { icon: PartyPopper, title: "Outras ocasiões", photo: "/invite-assets/buque.jpg", tone: "bg-app-warning-soft text-app-warning-ink" },
 ];
 
 export default function Home() {
@@ -33,7 +33,7 @@ export default function Home() {
           <div className="rounded-[1.8rem] border-[5px] border-[#263b55] bg-[#fffaf2] p-3 text-[#304b45] shadow-app-lg sm:p-5">
             <div className="mx-auto mb-5 h-1.5 w-12 rounded-full bg-[#263b55]/25" />
             <div className="rounded-[1.1rem] border border-[#b9c9b6] p-3 text-center sm:p-5">
-              <Heart className="mx-auto mt-2 size-7 text-[#64856f]" strokeWidth={1.4} />
+              <div className="relative mx-auto h-24 w-full overflow-hidden rounded-t-full sm:h-32"><Image src="/invite-assets/casal.jpg" alt="Imagem de casamento disponível no estúdio" fill sizes="(max-width: 640px) 160px, 240px" className="object-cover" /></div>
               <p className="mt-5 text-[10px] uppercase tracking-[0.16em]">Você é nosso convidado</p>
               <p className="mt-3 font-heading text-2xl font-semibold leading-tight sm:text-3xl">Um dia especial</p>
               <div className="mx-auto my-4 h-px w-14 bg-[#a4b9a1]" />
@@ -64,7 +64,7 @@ export default function Home() {
     </section>
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-app-brand-ink">Feito para sua ocasião</p><h2 className="mt-2 font-heading text-3xl font-semibold sm:text-4xl">Cada história merece um convite.</h2></div><Link href="/entrar" className="text-sm font-semibold text-app-brand-ink underline underline-offset-4">Começar a criar</Link></div>
-      <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{occasions.map(({icon:Icon,title,tone}) => <div key={title} className={`flex min-h-28 flex-col justify-between gap-3 rounded-[1.25rem] p-4 sm:p-5 ${tone}`}><Icon className="size-7" strokeWidth={1.5} /><p className="font-heading text-base font-semibold">{title}</p></div>)}</div>
+      <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{occasions.map(({icon:Icon,title,tone,photo}) => <article key={title} className={`group overflow-hidden rounded-[1.25rem] ${tone}`}><div className="relative aspect-[5/3] overflow-hidden"><Image src={photo} alt="" fill sizes="(max-width: 640px) 50vw, (max-width: 1280px) 25vw, 280px" className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" /></div><div className="flex items-center gap-2 p-3 sm:p-4"><Icon className="size-5 shrink-0" strokeWidth={1.5} /><p className="font-heading text-sm font-semibold sm:text-base">{title}</p></div></article>)}</div>
     </section>
     <section id="about" className="scroll-mt-24 mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
       <div className="grid gap-5 rounded-[2rem] bg-app-surface p-6 border border-app-line sm:p-9 lg:grid-cols-[1fr_1fr] lg:items-center">
