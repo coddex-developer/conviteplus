@@ -1,5 +1,5 @@
 
-import Link from "next/link";
+import { AdminSearchFilters } from "@/components/dashboard/admin-search-filters";
 import { Types } from "mongoose";
 import { redirect } from "next/navigation";
 import { PaymentHistory } from "@/components/billing/payment-history";
@@ -10,11 +10,19 @@ import OrganizationDB from "@/models/OrganizationDB";
 import { PageHeader } from "@/components/ui/page-header";
 import { ReprocessPaymentForm } from "@/components/dashboard/reprocess-payment-form";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ antes?: string; organizacao?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ antes?: string; organizacao?: string; busca?: string; modalidade?: string; status?: string; metodo?: string }> }) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
-  const { antes, organizacao } = await searchParams;
+  const { antes, organizacao, busca, modalidade, status, metodo } = await searchParams;
   const organizationId = typeof organizacao === "string" && /^[a-f0-9]{24}$/i.test(organizacao) ? new Types.ObjectId(organizacao) : undefined;
-  const href = organizationId ? `/admin/pagamentos?organizacao=${organizationId}` : "/admin/pagamentos";
+  const query = typeof busca === "string" ? busca.trim().slice(0,100) : "";
+  const kinds = [{value:"monthly",label:"Mensal"},{value:"package",label:"Avulso"},{value:"manual",label:"Registro manual"}];
+  const statuses = [{value:"approved",label:"Pago"},{value:"pending",label:"Aguardando pagamento"},{value:"processing",label:"Em processamento"},{value:"rejected",label:"Recusado"},{value:"canceled",label:"Cancelado ou expirado"},{value:"refunded",label:"Estornado"},{value:"partial",label:"Estorno parcial"},{value:"disputed",label:"Em contestação"}];
+  const methods = [{value:"pix",label:"Pix"},{value:"boleto",label:"Boleto"},{value:"card",label:"Cartão"},{value:"balance",label:"Saldo Mercado Pago"},{value:"unknown",label:"Não informado"}];
+  const kind = kinds.some(option=>option.value===modalidade) ? modalidade! : "";
+  const selectedStatus = statuses.some(option=>option.value===status) ? status! : "";
+  const method = methods.some(option=>option.value===metodo) ? metodo! : "";
+  const params = new URLSearchParams({ ...(organizationId ? {organizacao:String(organizationId)} : {}), ...(query ? {busca:query} : {}), ...(kind ? {modalidade:kind} : {}), ...(selectedStatus ? {status:selectedStatus} : {}), ...(method ? {metodo:method} : {}) });
+  const href = "/admin/pagamentos" + (params.size ? "?" + params.toString() : "");
   const before = typeof antes === "string" && /^[a-f0-9]{24}$/i.test(antes) ? antes : undefined;
   const rows = await OrganizationDB.find({}).select("name").sort({ name: 1 }).lean();
   const organizations = rows.map((row) => ({ id: String(row._id), name: row.name }));
@@ -29,11 +37,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       <p className="mb-3 text-sm text-app-ink-muted">Consulta o provedor e aplica o resultado real pelo serviço de conciliação; não marca nenhum pedido como aprovado manualmente. A ação fica registrada na auditoria.</p>
       <ReprocessPaymentForm />
     </BillingFormPanel>
-    <form action="/admin/pagamentos" className="flex flex-wrap items-end gap-3 rounded-app-lg border border-app-line bg-app-surface p-4">
-      <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm">Filtrar por organização<select name="organizacao" defaultValue={organizationId?.toString() ?? ""} className="rounded-app-lg border border-app-line bg-app-canvas p-2"><option value="">Todas as organizações</option>{organizations.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
-      <button className="rounded-app-lg bg-app-brand-soft px-4 py-2 font-semibold text-app-brand-ink" type="submit">Filtrar</button>
-      <Link href="/admin/pagamentos" className="p-2 text-sm underline">Limpar</Link>
-    </form>
-    <PaymentHistory href={href} organizationId={organizationId} before={before} organizationNames={new Map(organizations.map((row) => [row.id, row.name]))} />
+    <div className="rounded-app-lg border border-app-line bg-app-surface"><AdminSearchFilters key={href} action="/admin/pagamentos" query={query} placeholder="Organização ou referência" filters={[
+      {name:"organizacao",label:"Organização",value:organizationId?.toString() ?? "",options:organizations.map(row=>({value:row.id,label:row.name}))},
+      {name:"modalidade",label:"Modalidade",value:kind,options:kinds},
+      {name:"status",label:"Status",value:selectedStatus,options:statuses},
+      {name:"metodo",label:"Forma de pagamento",value:method,options:methods},
+    ]} /></div>
+    <PaymentHistory adminFilters={{query,kind,status:selectedStatus,method}} href={href} organizationId={organizationId} before={before} organizationNames={new Map(organizations.map((row) => [row.id, row.name]))} />
   </section>;
 }
