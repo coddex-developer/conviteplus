@@ -362,7 +362,7 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
       const template = rsvp.status === "pending" && isDeadlineReminder
         ? {
             subject: isFinal ? "Último dia para confirmar sua presença!" : "Você ainda não respondeu ao convite",
-            body: "Olá, {{nome_convidado}}!\\n\\nVocê ainda não respondeu ao convite para **{{nome_evento}}**, no dia {{data_evento}}.\\n\\nO prazo de confirmação termina em {{prazo_confirmacao}}.\\n\\nAcesse sua área de convidado para registrar sua resposta.",
+            body: "Olá, {{nome_convidado}}!\n\nVocê ainda não respondeu ao convite para **{{nome_evento}}**, no dia {{data_evento}}.\n\nO prazo de confirmação termina em {{prazo_confirmacao}}.\n\nAcesse sua área de convidado para registrar sua resposta.",
           }
         : resolveEventTemplate(
             event,
