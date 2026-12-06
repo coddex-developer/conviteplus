@@ -1481,16 +1481,16 @@ test("admin plan edits validate the offer and preserve its current availability"
   const id = new ObjectId(ownEventId);
   const session = {};
   const audits = [];
-  const plan = { _id: id, name: "Pacote", available: false, peoplePerEvent: 80 };
+  const plan = { _id: id, name: "Pacote", available: false, purchaseKind: "package", peoplePerEvent: 80, deletedAt: null };
   let admin = true;
   const { POST } = loadSource("app/api/admin/planos/route.ts", {
     "@/lib/admin-auth": { getAdminSession: async () => admin ? { id: owner.userId } : null },
     "@/lib/audit": { recordAudit: async (entry, tx) => { assert.equal(tx, session); audits.push(entry); } },
     "@/lib/db-transaction": { withDbTransaction: async (work) => work(session) },
     "@/models/PlanDB": {
-      findByIdAndUpdate: async (key, update, options) => {
+      findOneAndUpdate: async (filter, update, options) => {
         assert.equal(options.session, session);
-        if (key !== String(id)) return null;
+        if (filter._id !== String(id) || plan.deletedAt || (filter.purchaseKind && filter.purchaseKind !== plan.purchaseKind)) return null;
         Object.assign(plan, update.$set);
         for (const field of Object.keys(update.$unset ?? {})) delete plan[field];
         return plan;
@@ -1508,8 +1508,7 @@ test("admin plan edits validate the offer and preserve its current availability"
 
   assert.equal((await request({ priceCents: 0 })).status, 400);
   assert.equal((await request({ purchaseKind: "package", maxActiveEvents: null })).status, 400);
-  assert.equal((await request({ purchaseKind: "monthly", maxActiveEvents: null })).status, 200);
-  assert.equal(plan.maxActiveEvents, null);
+  assert.equal((await request({ purchaseKind: "monthly", maxActiveEvents: null })).status, 404);
   assert.equal((await request({ id: otherEventId })).status, 404);
   assert.equal((await request({})).status, 200);
   assert.equal(plan.name, "Pacote renovado");
@@ -1518,10 +1517,13 @@ test("admin plan edits validate the offer and preserve its current availability"
   assert.equal(plan.publicationPeriodDays, 45);
   assert.equal(plan.available, false);
 
-  assert.equal((await request({ purchaseKind: "manual", peoplePerEvent: undefined, periodDays: 90 })).status, 200);
-  assert.equal(plan.periodDays, 90);
-  assert.equal(plan.peoplePerEvent, undefined);
-  assert.deepEqual(audits.map((entry) => entry.action), ["plan.update", "plan.update", "plan.update"]);
+  assert.equal((await request({ purchaseKind: "manual", peoplePerEvent: undefined, periodDays: 90 })).status, 404);
+  const action = (body) => POST(new NextRequest(origin + "/api/admin/planos", { method: "POST", body: JSON.stringify({ id: String(id), ...body }) }));
+  assert.equal((await action({ action: "delete" })).status, 200);
+  assert.ok(plan.deletedAt instanceof Date);
+  assert.equal(plan.available, false);
+  assert.equal((await action({ action: "availability", available: true })).status, 404);
+  assert.deepEqual(audits.map((entry) => entry.action), ["plan.update", "plan.delete"]);
   admin = false;
   assert.equal((await request({})).status, 401);
 });
@@ -1939,14 +1941,15 @@ test("package publication debits the configured credit cost across compatible ba
   assert.ok(ledgers.some((entry) => entry.kind === "credit_consumed" && entry.metadata.creditsConsumed === 2));
 });
 
-test("event publication rights expire independently for package and monthly benefits", async () => {
+test("prepaid publication rights ignore dates but require approved charges; monthly rights expire", async () => {
   const orgId = new ObjectId(owner.organizationId);
+  let chargeApproved = true;
   const billing = loadSource("lib/billing.ts", {
     "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
     "@/lib/admin-settings": { getPublicationCreditCost: async () => 1 },
     "@/models/BillingLedgerDB": { create: async () => [] },
     "@/models/CheckoutChargeDB": {
-      findOne: () => ({ lean: async () => null }),
+      findOne: () => ({ lean: async () => chargeApproved ? { _id: new ObjectId() } : null }),
     },
     "@/models/EventPublicationDB": {},
     "@/models/SubscriptionDB": {
@@ -1974,7 +1977,9 @@ test("event publication rights expire independently for package and monthly bene
       validUntil: new Date(Date.now() - 1000),
     },
   });
-  assert.equal(expiredPackage, false);
+  assert.equal(expiredPackage, true);
+  chargeApproved = false;
+  assert.equal(await billing.isEventPublicationActive({ organizationId: orgId, billingGrant: { kind: "package", chargeId: new ObjectId(), peoplePerEvent: 100, mode: "test", status: "active" } }), false);
 
   const expiredMonthly = await billing.isEventPublicationActive({
     organizationId: orgId,
