@@ -10,6 +10,7 @@ import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import { recordAudit } from "@/lib/audit";
 import { mayCheckIn } from "./gate-permission";
 import { lotSequenceAllows } from "./lot-sequence";
+import {holderFilter,currentHolder} from "./holder";
 import { marketplaceSettings } from "./marketplace";
 import { TICKET_TOKEN_TTL_MS } from "./token-format";
 import GuestAccountDB from "@/models/GuestAccountDB";
@@ -58,7 +59,7 @@ export async function issueFreeTicket(eventId: string, accountId: string, lotId:
     const token = createTicketToken();
     const tokenExpiresAt = new Date(Date.now() + TICKET_TOKEN_TTL_MS);
     if (existing) {
-      const restored = await EventTicketDB.findOneAndUpdate({ _id: existing._id, status: "cancelled" }, { $set: { status: "issued", lotId: lotKey, tokenHash: hashTicketToken(token), tokenExpiresAt, checkedInAt: null, checkedInBy: null } }, { session, new: true });
+      const restored = await EventTicketDB.findOneAndUpdate({ _id: existing._id, status: "cancelled" }, { $set: { status: "issued", lotId: lotKey, tokenHash: hashTicketToken(token), tokenExpiresAt, holderAccountId:null, checkedInAt: null, checkedInBy: null } }, { session, new: true });
       if (!restored) throw new TicketError("TICKET_STATE_CONFLICT", 409);
       return { id: String(restored._id), token, tokenExpiresAt };
     }
@@ -86,7 +87,7 @@ export async function checkInTicket(eventId: string, token: unknown, scope: { or
     if (ticket.status !== "issued") throw new TicketError("TICKET_NOT_APPROVED", 409);
     const now = new Date();
     if (!ticket.tokenExpiresAt || ticket.tokenExpiresAt <= now) throw new TicketError("TICKET_CODE_EXPIRED", 410);
-    if (!await GuestAccountDB.exists({ _id: ticket.accountId, active: { $ne: false }, emailVerified: true }).session(session)) throw new TicketError("TICKET_NOT_APPROVED", 409);
+    if (!await GuestAccountDB.exists({ _id: currentHolder(ticket), active: { $ne: false }, emailVerified: true }).session(session)) throw new TicketError("TICKET_NOT_APPROVED", 409);
     if (!ticket.lotId) throw new TicketError("INVALID_TICKET", 409);
     const lot = await EventTicketLotDB.findOne({ _id: ticket.lotId, eventId: eventKey, organizationId: scope.organizationId }).select("entryClosesAt priceCents").session(session);
     if (!lot) throw new TicketError("INVALID_TICKET", 409);
@@ -110,16 +111,16 @@ export async function recoverTicket(eventId: string, accountId: string, ticketId
     if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
     const event = await EventDB.findOneAndUpdate({_id:eventKey,published:true,archivedAt:null,ticketingMode:true},{$inc:{guestQuotaGuard:1}},{session,new:true});
     if (!event || !(await isEventPublicationActive(event)) || !await EventTicketConfigDB.exists({eventId:eventKey,enabled:true,cancelledAt:null}).session(session)) throw new TicketError("EVENT_UNAVAILABLE", 404);
-    if(!ticketId&&await EventTicketDB.countDocuments({eventId:eventKey,accountId:accountKey,status:"issued"}).session(session)>1)throw new TicketError("SELECT_TICKET",400);
+    if(!ticketId&&await EventTicketDB.countDocuments({eventId:eventKey,...holderFilter(accountKey),status:"issued"}).session(session)>1)throw new TicketError("SELECT_TICKET",400);
     const token = createTicketToken();
     const tokenExpiresAt = new Date(Date.now() + TICKET_TOKEN_TTL_MS);
     const ticket = await EventTicketDB.findOneAndUpdate(
-      {eventId:eventKey,accountId:accountKey,status:"issued",...(ticketId?{_id:objectId(ticketId)}:{})},
+      {eventId:eventKey,...holderFilter(accountKey),status:"issued",...(ticketId?{_id:objectId(ticketId)}:{})},
       { $set: { tokenHash: hashTicketToken(token), tokenExpiresAt } },
       { session, new: true }
     );
     if (!ticket) throw new TicketError("TICKET_UNAVAILABLE", 404);
-    if (ticket.orderId && (!marketplaceSettings() || !await EventTicketOrderDB.exists({ _id: ticket.orderId, eventId:eventKey,accountId:accountKey,$or:[{ticketId:ticket._id},{ticketIds:ticket._id}],status: "approved", mode: "test", financialReview: { $ne: true } }).session(session))) throw new TicketError("TICKET_NOT_APPROVED", 409);
+    if (ticket.orderId && (!marketplaceSettings() || !await EventTicketOrderDB.exists({ _id: ticket.orderId, eventId:eventKey,accountId:ticket.accountId,$or:[{ticketId:ticket._id},{ticketIds:ticket._id}],status: "approved", mode: "test", financialReview: { $ne: true } }).session(session))) throw new TicketError("TICKET_NOT_APPROVED", 409);
     return { id: String(ticket._id), token, tokenExpiresAt };
   });
 }
@@ -136,7 +137,7 @@ export async function cancelFreeTicket(eventId: string, accountId: string, ticke
     );
     if (!event) throw new TicketError("EVENT_UNAVAILABLE", 404);
     const ticket = await EventTicketDB.findOneAndUpdate(
-      { eventId: eventKey, accountId: accountKey, status: "issued", orderId: null,...(ticketId?{_id:objectId(ticketId)}:{}) },
+      { eventId: eventKey,...holderFilter(accountKey),status:"issued",orderId:null,...(ticketId?{_id:objectId(ticketId)}:{}) },
       { $set: { status: "cancelled" } }, { session, new: true }
     );
     if (!ticket) throw new TicketError("TICKET_NOT_CANCELLABLE", 409);

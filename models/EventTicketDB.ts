@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const schema = new mongoose.Schema({
   eventId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   accountId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  holderAccountId:{type:mongoose.Schema.Types.ObjectId,default:null},
   lotId: { type: mongoose.Schema.Types.ObjectId, default: null },
   tokenHash: { type: String, required: true, select: false },
   tokenExpiresAt: { type: Date, default: null },
@@ -18,5 +19,6 @@ schema.index({orderId:1,seatNumber:1},{name:"ticket_order_seat",unique:true,part
 schema.index({eventId:1,accountId:1,status:1});
 schema.index({ tokenHash: 1 }, { unique: true });
 schema.index({ eventId: 1, status: 1 });
+schema.index({holderAccountId:1,status:1});
 
 export default mongoose.models.EventTicketDB || mongoose.model("EventTicketDB", schema);

@@ -117,6 +117,7 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
     "./marketplace": { marketplaceSettings: () => ({}) },
     "./gate-permission": {mayCheckIn:async()=>owner},
     "./lot-sequence": {lotSequenceAllows:async()=>true},
+    "./holder":load("lib/ticketing/holder.ts"),
     "./token-format": format,
     "./token": tokenModule,
   });
@@ -227,3 +228,5 @@ test("sequential lots only open after all predecessors are exhausted or ended",(
 test("multiple tickets enforce integer quantity, exact total and unique order seats",()=>{const {ticketQuantity,ticketTotal,orderSeatIds}=load("lib/ticketing/order-seats.ts");assert.equal(ticketQuantity(10),10);for(const bad of [0,11,1.5,"2",null])assert.equal(ticketQuantity(bad),null);assert.equal(ticketTotal(1999,3),5997);assert.equal(ticketTotal(99999999,2),null);assert.deepEqual(orderSeatIds({ticketId:"a",ticketIds:["a","b"],quantity:2}),["a","b"]);assert.throws(()=>orderSeatIds({ticketId:"a",ticketIds:["a","a"],quantity:2}));assert.deepEqual(orderSeatIds({ticketId:"a"}),["a"]);});
 
 test("coupon normalizes code and calculates discounts in integer cents",()=>{const {couponCode,discountedUnitPrice}=load("lib/ticketing/coupon-rules.ts");assert.equal(couponCode(" verão "),null);assert.equal(couponCode(" vip10 "),"VIP10");assert.equal(discountedUnitPrice(1999,1000),1800);assert.equal(discountedUnitPrice(1,9000),1);assert.equal(discountedUnitPrice(1000,10000),null);});
+
+test("transferred holder no longer matches the original account",()=>{const {holderFilter,currentHolder}=load("lib/ticketing/holder.ts");assert.equal(currentHolder({accountId:"buyer"}),"buyer");assert.equal(currentHolder({accountId:"buyer",holderAccountId:"recipient"}),"recipient");assert.deepEqual(holderFilter("buyer"),{$or:[{holderAccountId:"buyer"},{holderAccountId:null,accountId:"buyer"}]});});

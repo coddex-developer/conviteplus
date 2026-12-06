@@ -19,7 +19,7 @@ export async function requestRefund(id: string, accountId: string, reason: strin
     if (!order) return false;
     if (!await GuestAccountDB.exists({ _id: accountId, active: { $ne: false }, emailVerified: true }).session(session)) return false;
     await EventDB.updateOne({ _id: order.eventId, organizationId: order.organizationId }, { $inc: { guestQuotaGuard: 1 } }, { session });
-    if (await EventTicketDB.countDocuments({_id:{$in:orderSeatIds(order)},orderId:order._id,accountId,...unused}).session(session)!==orderSeatIds(order).length) return false;
+    if (await EventTicketDB.countDocuments({_id:{$in:orderSeatIds(order)},orderId:order._id,accountId,$or:[{holderAccountId:null},{holderAccountId:accountId}],...unused}).session(session)!==orderSeatIds(order).length) return false;
     const saved = await EventTicketOrderDB.updateOne({ _id: order._id, refundState: { $in: [null,"none"] }, status: "approved" }, { $set: { refundState: "requested", refundRequestedAt: new Date(), refundReason: reason } }, { session });
     return saved.modifiedCount === 1;
   });
