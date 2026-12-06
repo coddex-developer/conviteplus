@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, CreditCard, Crown, LayoutDashboard, LifeBuoy, LogOut, ShieldCheck, Ticket, UserRound, Wallet } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Crown, LayoutDashboard, LifeBuoy, LogOut, Settings, Ticket, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,7 +17,7 @@ const items = [
   { href: "/organizador/assinatura", title: "Assinatura", icon: CreditCard },
   { href: "/organizador/assinatura/pagamentos", title: "Ver pagamentos", icon: Wallet },
   { href: "/organizador/ajuda", title: "Ajuda", icon: LifeBuoy },
-  { href: "/organizador/conta", title: "Minha conta", icon: UserRound },
+  { href: "/organizador/conta", title: "Ajustes", icon: Settings },
 ];
 
 function CreditBalance({ count, className }: { count: number; className?: string }) {
@@ -87,8 +87,8 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
             {compact ? <ChevronRight /> : <ChevronLeft />}
           </Button>
         </div>
-        {!compact && <div className="mx-4 mt-3 flex flex-wrap items-center gap-2"><CreditBalance count={availableCredits} />{planBadge}</div>}
-        {compact && <div className="mx-auto mt-3 grid justify-items-center gap-2"><OrganizerRequestBell />{activePlan && <Link href="/organizador/assinatura" aria-label={"Plano ativo: " + activePlan} title={activePlan} className="grid size-9 place-items-center rounded-full bg-app-success-soft text-app-success-ink"><Crown className="size-5" /></Link>}</div>}
+        {!compact && <div className="mx-4 mt-3 flex min-w-0 items-center gap-2">{planBadge ?? <CreditBalance count={availableCredits} />}</div>}
+        {compact && <div className="mx-auto mt-3 grid justify-items-center gap-2"><OrganizerRequestBell />{activePlan ? <Link href="/organizador/assinatura" aria-label={"Plano ativo: " + activePlan} title={activePlan} className="grid size-9 place-items-center rounded-full bg-app-success-soft text-app-success-ink"><Crown className="size-5" /></Link> : <Link href="/organizador/assinatura" aria-label={`${availableCredits} créditos disponíveis`} title={`${availableCredits} créditos disponíveis`} className="grid min-h-10 min-w-10 place-items-center rounded-xl bg-app-brand-soft px-1 py-1 text-xs font-semibold text-app-brand-ink"><Ticket className="size-4" /><CreditOdometer value={availableCredits} /></Link>}</div>}
         <nav aria-label="Navegação do organizador" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-5 cp-scrollbar">
           {items.map(({ href, title, icon: Icon }) => {
             const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/") && !items.some(item => item.href !== href && item.href.startsWith(href + "/") && (pathname === item.href || pathname.startsWith(item.href + "/"))));
@@ -98,10 +98,10 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
               <Icon size={18} aria-hidden="true" /><span className={compact ? "sr-only" : ""}>{title}</span>
             </Link>;
           })}
-          <button type="button" onClick={() => setOpen(true)} className={`mt-auto flex min-h-12 items-center gap-2 rounded-app-xl p-2 text-left hover:bg-app-surface ${compact ? "justify-center" : ""}`} aria-label="Abrir menu de perfil">
+          <button type="button" onClick={() => setOpen(true)} className={`mt-auto flex min-h-12 items-center gap-2 rounded-app-xl border border-app-line bg-app-surface p-2 text-left hover:border-app-brand/40 focus-visible:ring-2 focus-visible:ring-app-ring ${compact ? "justify-center" : ""}`} aria-label="Abrir menu de perfil" aria-haspopup="dialog" aria-expanded={open}>
             {avatar("size-9 text-xs")}
             {!compact && <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{profile.name}</span><span className="block truncate text-xs text-app-ink-muted">{activePlan || "Minha conta"}</span></span>}
-            {!compact && <ChevronRight className="size-4 shrink-0" />}
+            {!compact && <ChevronDown className={`size-4 shrink-0 text-app-ink-muted motion-safe:transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />}
           </button>
         </nav>
       </aside>
@@ -118,9 +118,9 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
               <span className="block max-w-48 truncate text-sm font-semibold">{organization}</span>
             </span>
           </Link>
-          <div className="ml-auto flex min-w-0 flex-col items-end gap-1"><CreditBalance count={availableCredits} />{planBadge}</div>
+          <div className="ml-auto flex min-w-0 max-w-[45%] items-center">{planBadge ?? <CreditBalance count={availableCredits} />}</div>
           <OrganizerRequestBell />
-          <button type="button" className="shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-app-ring" aria-label="Abrir menu de perfil" onClick={() => setOpen(true)}>{avatar("size-10 text-sm")}</button>
+          <button type="button" className="flex min-h-11 shrink-0 items-center gap-0.5 rounded-full border border-app-line bg-app-surface p-0.5 pr-1.5 hover:border-app-brand/40 focus-visible:ring-2 focus-visible:ring-app-ring" aria-label="Abrir menu de perfil" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>{avatar("size-9 text-sm")}<ChevronDown aria-hidden="true" className={`size-3.5 text-app-ink-muted motion-safe:transition-transform ${open ? "rotate-180" : ""}`} /></button>
         </div>
         </div>
       </header>
@@ -129,12 +129,15 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
           <DialogHeader><DialogTitle>Seu perfil</DialogTitle><DialogDescription>Gerencie sua experiência no ConvitePlus.</DialogDescription></DialogHeader>
           <div className="flex items-center gap-3 rounded-[1.25rem] bg-app-surface-muted p-4">
             {avatar("size-14 text-lg")}
-            <div className="min-w-0 flex-1"><p className="truncate font-heading text-lg font-semibold">{profile.name}</p><p className="break-all text-xs text-app-ink-muted">{profile.email}</p><div className="mt-2">{planBadge ?? <span className="text-xs text-app-ink-muted">Sem assinatura mensal ativa</span>}</div></div>
+            <div className="min-w-0 flex-1"><p className="break-words font-heading text-lg font-semibold">{profile.name}</p><p className="break-all text-xs text-app-ink-muted">{profile.email}</p></div>
+          </div>
+          <div className="grid min-w-0 grid-cols-2 gap-2">
+            <Link href="/organizador/assinatura" onClick={() => setOpen(false)} className="flex min-w-0 flex-col gap-1 rounded-app-xl border border-app-line bg-app-surface p-3 hover:border-app-brand/40"><Crown aria-hidden="true" className={`size-5 ${activePlan ? "text-app-success-ink" : "text-app-ink-muted"}`} /><span className="text-xs text-app-ink-muted">Plano mensal</span><strong className="break-words text-sm leading-tight">{activePlan ?? "Sem assinatura"}</strong><span className={`text-xs ${activePlan ? "text-app-success-ink" : "text-app-ink-muted"}`}>{activePlan ? "Ativo · em uso" : "Conhecer planos"}</span></Link>
+            <Link href="/organizador/assinatura#creditos" onClick={() => setOpen(false)} className="flex min-w-0 flex-col gap-1 rounded-app-xl border border-app-line bg-app-surface p-3 hover:border-app-brand/40"><Ticket aria-hidden="true" className="size-5 text-app-brand-ink" /><span className="text-xs text-app-ink-muted">Créditos avulsos</span><strong className="font-heading text-xl leading-tight tabular-nums"><CreditOdometer value={availableCredits} /></strong><span className="text-xs text-app-ink-muted">{activePlan ? "Preservados" : "Disponíveis"}</span></Link>
           </div>
           <div className="divide-y divide-app-line">
             {[
-              { href: "/organizador/conta/dados", title: "Dados da conta", icon: UserRound },
-              { href: "/organizador/conta/seguranca", title: "Privacidade e segurança", icon: ShieldCheck },
+              { href: "/organizador/conta", title: "Ajustes da conta", icon: Settings },
               { href: "/organizador/assinatura/pagamentos", title: "Ver pagamentos", icon: Wallet },
               { href: "/organizador/ajuda", title: "Ajuda e suporte", icon: LifeBuoy },
             ].map(({ href, title, icon: Icon }) => <Link key={href} href={href} onClick={() => setOpen(false)} className="flex min-h-12 items-center gap-3 py-3 text-sm font-medium hover:text-app-brand-ink"><Icon className="size-5 text-app-ink-muted" />{title}<ChevronRight className="ml-auto size-4 text-app-ink-muted" /></Link>)}
@@ -148,8 +151,8 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
           const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
           return (
             <Link key={href} href={href} aria-label={title} aria-current={active ? "page" : undefined}
-              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-[1.1rem] px-1 text-[10px] font-semibold ${active ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted"}`}>
-              <Icon size={17} aria-hidden="true" /><span className="max-w-full truncate">{title === "Visão geral" ? "Início" : title === "Minha conta" ? "Conta" : title.replace("Meus ", "")}</span>
+              className={`group flex min-h-14 flex-col items-center justify-center gap-1 rounded-[1.1rem] px-1 text-[10px] font-semibold motion-safe:transition-colors ${active ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted"}`}>
+              <span key={`${href}:${active}`} className={`grid place-items-center motion-safe:transition-transform motion-safe:group-active:scale-90 ${active ? "motion-safe:animate-[cp-scale-in_240ms_ease-out_both]" : ""}`}><Icon size={19} aria-hidden="true" className={`motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-active:rotate-12 ${active ? href === "/organizador/conta" ? "motion-safe:rotate-[20deg]" : "motion-safe:-rotate-6" : ""}`} /></span><span className="max-w-full truncate">{title === "Visão geral" ? "Início" : title.replace("Meus ", "")}</span>
             </Link>
           );
         })}
