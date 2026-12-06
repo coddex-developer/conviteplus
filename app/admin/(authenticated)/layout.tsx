@@ -13,6 +13,7 @@ export const metadata: Metadata = {
     shortcut: '/images/logoIcon.ico'
   },
   title: "ConvitePlus | Admin",
+  robots: { index: false, follow: false },
   description: "Descubra eventos especiais e celebre cada momento com a ConvitePlus.",
 };
 

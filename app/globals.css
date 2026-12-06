@@ -183,7 +183,7 @@ body.invitation-studio-open [data-dashboard-quick-nav] {
 }
 
 body.invitation-studio-open [data-dashboard-content] {
-  padding-bottom: 0;
+  padding: 0;
 }
 
 .studio-shell {
@@ -2619,3 +2619,23 @@ body:has(.app-scope) {
 .studio-finalize-options button { min-height: 4.5rem; transition: border-color .15s, background-color .15s; }
 .studio-finalize-options button:hover:not(:disabled) { border-color: #6947b7; background: #f6f2fc; }
 .studio-finalize-options button:focus-visible { outline: 2px solid #6947b7; outline-offset: 2px; }
+
+
+/* Compact outer and inner margins exclusively in the invitation studio. */
+.studio-shell .studio-stepper {
+  max-width: 76rem;
+  padding: .5rem .75rem 0;
+}
+.studio-shell .studio-workspace {
+  max-width: 76rem;
+  padding: .75rem .75rem 1rem;
+}
+.studio-shell .studio-panel {
+  padding: clamp(.75rem, 2vw, 1.15rem);
+}
+@media (max-width: 63.999rem) {
+  .studio-shell .studio-stepper { padding-inline: .5rem; }
+  .studio-shell .studio-workspace { padding: .5rem .5rem .75rem; }
+  .studio-shell .studio-panel { padding: .75rem; }
+  .studio-shell .studio-preview { padding: .5rem; }
+}

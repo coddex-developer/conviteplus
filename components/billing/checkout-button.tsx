@@ -2,10 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { PendingCheckoutDialog, type PendingCheckout } from "@/components/billing/pending-checkout-dialog";
 
 export function CheckoutButton({ planId, monthly }: { planId: string; monthly: boolean; testMode: boolean }) {
   const [nonce, setNonce] = useState<string>();
   const [pending, setPending] = useState(false);
+  const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(null);
   const [message, setMessage] = useState("");
 
   async function open(event: FormEvent<HTMLFormElement>) {
@@ -19,7 +21,13 @@ export function CheckoutButton({ planId, monthly }: { planId: string; monthly: b
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ planId, nonce: key }),
       });
-      const result = await response.json();
+      const result = await response.json() as { url?: string; message?: string; code?: string; pendingCheckout?: PendingCheckout };
+      if (result.code === "CHECKOUT_ALREADY_OPEN" && result.pendingCheckout) {
+        setPendingCheckout(result.pendingCheckout);
+        setPending(false);
+        return;
+      }
+      if (result.code === "CHECKOUT_NONCE_USED") setNonce(undefined);
       if (!response.ok || !result.url) throw new Error(result.message ?? "Não foi possível abrir o checkout.");
       window.location.assign(result.url);
     } catch (error) {
@@ -28,10 +36,13 @@ export function CheckoutButton({ planId, monthly }: { planId: string; monthly: b
     }
   }
   const label = monthly ? "Assinar plano" : "Comprar pacote";
-  return <form onSubmit={open} className="space-y-3">
+  return <>
+  <form onSubmit={open} className="space-y-3">
     {message && <p role="alert" className="text-sm text-app-danger-ink">{message}</p>}
     <Button type="submit" disabled={pending} size="lg" className="w-full">
       {pending ? "Abrindo checkout…" : label}
     </Button>
-  </form>;
+  </form>
+  <PendingCheckoutDialog order={pendingCheckout} onClose={() => setPendingCheckout(null)} onCanceled={() => { setPendingCheckout(null); setNonce(undefined); setMessage(""); }} />
+  </>;
 }

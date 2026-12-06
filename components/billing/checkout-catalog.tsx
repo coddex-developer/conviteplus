@@ -117,10 +117,11 @@ export async function CheckoutOrders({ organizationId, orderId }: { organization
           {orders.map((order) => {
             const latest = charges.find((charge) => String(charge.checkoutId) === String(order._id) &&
               (!order.packagePaidBy || charge.providerPaymentId === order.packagePaidBy));
-            const status = order.providerSubscriptionState === "cancelled" ? "Assinatura cancelada" :
+            const expired = Boolean(order.checkoutExpiresAt && order.checkoutExpiresAt.getTime() <= Date.now());
+            const status = order.paymentState === "canceled" ? "Checkout cancelado" : order.providerSubscriptionState === "cancelled" ? "Assinatura cancelada" :
               latest ? paymentLabels[latest.status] ?? "Atualização recebida" :
-                order.checkoutState === "uncertain" ? "Pedido em revisão" : "Aguardando confirmação";
-            const resumeUrl = order.checkoutState === "ready" && order.checkoutUrl && !latest &&
+                order.checkoutState === "uncertain" ? "Pedido em revisão" : expired ? "Checkout expirado" : "Aguardando confirmação";
+            const resumeUrl = !expired && ["checkout_created", "awaiting_payment", "rejected"].includes(order.paymentState) && order.checkoutState === "ready" && order.checkoutUrl && !latest &&
               (!order.providerSubscriptionState || order.providerSubscriptionState === "pending")
               ? mercadoPagoCheckoutUrl(order.checkoutUrl) : null;
             return <li key={String(order._id)} className="flex flex-wrap items-center justify-between gap-3 py-3">

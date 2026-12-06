@@ -1247,6 +1247,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   let sandbox = false;
   let provider;
   let activeSubscription = null;
+  let existingCheckout = null;
   const { POST } = loadSource("app/api/organizador/checkout/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
     "@/lib/mercado-pago": {
@@ -1273,7 +1274,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
     },
     "@/models/CheckoutOrderDB": {
       init: async () => {},
-      findOne: () => ({ lean: async () => null }),
+      findOne: (filter) => ({ lean: async () => filter.nonce ? null : existingCheckout }),
       create: async (data) => ({ _id: ownEventId, ...data }),
       updateOne: async () => {},
     },
@@ -1302,6 +1303,23 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   activeSubscription = { expiresAt: new Date(Date.now() + 86400000) };
   assert.equal((await request()).status, 409);
   activeSubscription = null;
+  existingCheckout = {
+    _id: otherEventId, planName: "Plano anterior", kind: "monthly", amountCents: 2990,
+    paymentState: "awaiting_payment", checkoutState: "ready", monthlySlot: true,
+    checkoutUrl: "https://www.mercadopago.com.br/checkout", createdAt: new Date(Date.now() - 1000),
+    checkoutExpiresAt: new Date(Date.now() + 60000),
+  };
+  const conflict = await request();
+  assert.equal(conflict.status, 409);
+  const pending = await conflict.json();
+  assert.equal(pending.code, "CHECKOUT_ALREADY_OPEN");
+  assert.equal(pending.pendingCheckout.id, otherEventId);
+  assert.equal(pending.pendingCheckout.resumeUrl, existingCheckout.checkoutUrl);
+  existingCheckout.checkoutExpiresAt = new Date(Date.now() - 1000);
+  const expired = await (await request()).json();
+  assert.equal(expired.pendingCheckout.expired, true);
+  assert.equal(expired.pendingCheckout.resumeUrl, null);
+  existingCheckout = null;
 
   sandbox = true;
   assert.equal((await request()).status, 503);
@@ -1311,6 +1329,8 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   assert.equal((await sandboxPackage.json()).url, "https://sandbox.mercadopago.com.br/checkout");
   assert.equal(provider.path, "/checkout/preferences");
   assert.equal(provider.payload.auto_return, "approved");
+  assert.equal(provider.payload.expires, true);
+  assert.ok(Date.parse(provider.payload.expiration_date_to) > Date.parse(provider.payload.expiration_date_from));
   assert.deepEqual(provider.payload.back_urls, { success: returnUrl, pending: returnUrl, failure: returnUrl });
   assert.equal(provider.payload.notification_url, origin + "/api/mercado-pago/webhook/test?source_news=webhooks");
 
@@ -2281,6 +2301,124 @@ test("RSVP response emails distinguish statuses and target verified organization
   assert.equal(sent.filter(mail => mail.to === "owner@example.test").length, 3);
   assert.ok(sent[0].text.includes("2 adulto(s) e 1 criança(s)"));
   assert.ok(sent.every(mail => mail.html.includes("/images/logo.png")));
+});
+
+test("checkout cancellation releases locks only after provider confirmation", async () => {
+  const order = {
+    _id: new ObjectId(ownEventId), organizationId: owner.organizationId, mode: "test", kind: "monthly",
+    collectorId: "345", currency: "BRL", amountCents: 2990, checkoutState: "ready", paymentState: "awaiting_payment",
+    createdAt: new Date(Date.now() - 3600000), providerResourceId: "agreement-123",
+  };
+  let agreementStatus = "pending";
+  let failProvider = false;
+  let chargeExists = false;
+  let updates = [];
+  const { POST } = loadSource("app/api/organizador/checkout/[orderId]/cancelar/route.ts", {
+    "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
+    "@/lib/mercado-pago-checkout": { getMercadoPagoCheckout: async () => ({ connection: { token: "fixture", collectorId: "345" } }) },
+    "@/lib/mercado-pago-reconciliation": { recurringAgreement: { parse: raw => raw } },
+    "@/lib/mercado-pago": { mercadoPagoRequest: async (path, token, init) => {
+      if (failProvider) return new Response(null, { status: 503 });
+      if (path.startsWith("/authorized_payments/search?")) return Response.json({ results: [], paging: { total: 0 } });
+      assert.equal(path, "/preapproval/agreement-123");
+      if (init?.method === "PUT") agreementStatus = "cancelled";
+      return Response.json({ id: "agreement-123", external_reference: ownEventId, collector_id: "345",
+        status: agreementStatus, auto_recurring: { frequency: 1, frequency_type: "months", currency_id: "BRL", transaction_amount: 29.90 } });
+    }},
+    "@/models/CheckoutOrderDB": {
+      findOne: filter => ({ lean: async () => {
+        assert.equal(filter.organizationId, owner.organizationId);
+        return filter._id === ownEventId ? order : null;
+      }}),
+      updateOne: async (filter, update) => { updates.push({ filter, update }); return { matchedCount: 1 }; },
+    },
+    "@/models/CheckoutChargeDB": { exists: async () => chargeExists },
+  });
+  const cancel = (id = ownEventId) => POST(new NextRequest(origin, { method: "POST" }), { params: Promise.resolve({ orderId: id }) });
+  assert.equal((await cancel(otherEventId)).status, 404);
+  failProvider = true;
+  assert.equal((await cancel()).status, 409);
+  assert.equal(updates.length, 0);
+  failProvider = false;
+  chargeExists = true;
+  assert.equal((await cancel()).status, 409);
+  assert.equal(updates.length, 0);
+  chargeExists = false;
+  agreementStatus = "authorized";
+  assert.equal((await cancel()).status, 409);
+  assert.equal(updates.length, 0);
+  agreementStatus = "pending";
+  assert.equal((await cancel()).status, 200);
+  assert.equal(agreementStatus, "cancelled");
+  assert.equal(updates[0].update.$set.paymentState, "canceled");
+  assert.equal(updates[0].update.$unset.monthlySlot, 1);
+  assert.equal(updates[0].update.$unset.checkoutSlot, 1);
+});
+
+test("remarketing settings are disabled by default and accept only validated provider IDs", () => {
+  const { marketingSettingsSchema, marketingDefaults } = loadSource("lib/marketing-settings.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/models/MarketingSettingsDB": {},
+  });
+  assert.equal(marketingDefaults.googleEnabled, false);
+  assert.equal(marketingDefaults.metaEnabled, false);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, googleEnabled: true }).success, false);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, metaEnabled: true, metaPixelId: "<script>" }).success, false);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, googleEnabled: true, googleAdsId: "AW-123456789", metaEnabled: true, metaPixelId: "123456789012345" }).success, true);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, arbitraryScript: "alert(1)" }).success, false);
+});
+
+test("remarketing admin API rejects unauthenticated settings changes", async () => {
+  const { PATCH } = loadSource("app/api/admin/marketing/route.ts", {
+    "@/lib/admin-auth": { getAdminSession: async () => null },
+    "@/lib/marketing-settings": {},
+    "@/lib/db-transaction": {},
+    "@/lib/audit": {},
+    "@/models/MarketingSettingsDB": {},
+    "@/lib/mongodb": async () => {},
+  });
+  const response = await PATCH(new NextRequest(origin + "/api/admin/marketing", {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ googleEnabled: true }),
+  }));
+  assert.equal(response.status, 401);
+});
+
+
+test("provider settings preserve independent validation and suppress unverified public tags", async () => {
+  const stored = { googleAdsId: "AW-123456789", googleEnabled: true, googleVerifiedAt: null,
+    metaPixelId: "123456789012345", metaEnabled: true, metaVerifiedAt: new Date("2026-01-01"), googleTrackInviteClick: false, metaTrackInviteClick: true };
+  const lib = loadSource("lib/marketing-settings.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/models/MarketingSettingsDB": { findOne: () => ({ lean: async () => stored }) },
+  });
+  const result = await lib.readMarketingSettings();
+  assert.equal(result.googleEnabled, false);
+  assert.equal(result.metaEnabled, true);
+  assert.equal(result.googleTrackInviteClick, false);
+  assert.equal(result.metaTrackInviteClick, true);
+  const googleFields = Object.values(lib.providerFields("google-ads"));
+  const metaFields = Object.values(lib.providerFields("meta-pixel"));
+  assert.equal(googleFields.some(field => metaFields.includes(field)), false);
+});
+
+test("saving Google Ads does not change Meta settings and changing ID resets only Google verification", async () => {
+  const lib = loadSource("lib/marketing-settings.ts", { "@/lib/mongodb": async () => {}, "@/models/MarketingSettingsDB": {} });
+  let change;
+  const { PATCH } = loadSource("app/api/admin/marketing/route.ts", {
+    "@/lib/admin-auth": { getAdminSession: async () => ({ id: owner.userId }) },
+    "@/lib/marketing-settings": { ...lib, readProviderSettings: async () => ({ id: "AW-123456789", enabled: false, verifiedAt: null }) },
+    "@/lib/db-transaction": { withDbTransaction: async fn => fn(null) },
+    "@/lib/audit": { recordAudit: async () => {} },
+    "@/lib/mongodb": async () => {},
+    "@/models/MarketingSettingsDB": { init: async () => {}, updateOne: async () => {},
+      findOneAndUpdate: async (_filter, update) => { change = update.$set; return { _id: ownEventId }; } },
+  });
+  const response = await PATCH(new NextRequest(origin + "/api/admin/marketing", { method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "save", provider: "google-ads", id: "AW-123456789", expectedId: "AW-987654321", trackInviteClick: true }) }));
+  assert.equal(response.status, 200);
+  assert.equal(change.googleEnabled, false);
+  assert.equal(change.googleVerifiedAt, null);
+  assert.equal(Object.keys(change).some(key => key.startsWith("meta")), false);
 });
 
 

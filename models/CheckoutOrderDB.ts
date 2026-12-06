@@ -37,15 +37,18 @@ const schema = new mongoose.Schema({
   packagePaidBy: { type: String },
   lastReconciliationAt: { type: Date },
   monthlySlot: { type: Boolean },
+  checkoutSlot: { type: Boolean },
 }, { timestamps: true });
 schema.index({ organizationId: 1, nonce: 1 }, { unique: true });
 schema.index({ organizationId: 1, _id: -1 });
 schema.index({ mode: 1, providerResourceId: 1 });
 schema.index({ organizationId: 1, mode: 1, monthlySlot: 1 }, { unique: true, partialFilterExpression: { monthlySlot: true } });
 
+schema.index({ organizationId: 1, mode: 1, checkoutSlot: 1 }, { unique: true, partialFilterExpression: { checkoutSlot: true } });
+
 export type CheckoutOrder = InferSchemaType<typeof schema>;
 const cachedModel = mongoose.models.CheckoutOrderDB as Model<CheckoutOrder> | undefined;
-if (cachedModel && !cachedModel.schema.path("checkoutReturnTokenHash")) {
+if (cachedModel && (!cachedModel.schema.path("checkoutReturnTokenHash") || !cachedModel.schema.path("checkoutSlot"))) {
   mongoose.deleteModel("CheckoutOrderDB");
 }
 const CheckoutOrderDB = (mongoose.models.CheckoutOrderDB as Model<CheckoutOrder> | undefined)

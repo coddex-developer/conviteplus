@@ -16,7 +16,8 @@ type StatusData = {
     amountCents: number;
     currency: "BRL";
     paymentState: string;
-    checkoutUrl?: string;
+    checkoutUrl?: string | null;
+    checkoutExpiresAt?: string | null;
     eventId: string | null;
     intendedAction: string;
   };
@@ -105,8 +106,8 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
 
   if (!data) return null;
   const rejected = ["rejected", "canceled", "refunded", "disputed"].includes(data.order.paymentState);
-  const expired = data.order.paymentState === "expired";
-  const expiredMessage = expired ? "Este checkout expirou localmente, mas se o pagamento foi feito ele ainda será reconhecido após a conferência. Caso contrário, inicie uma nova cobrança." : null;
+  const expired = data.order.paymentState === "expired" || (!rejected && !data.charge && Boolean(data.order.checkoutExpiresAt && Date.parse(data.order.checkoutExpiresAt) <= Date.now()));
+  const expiredMessage = expired ? "Este checkout expirou localmente, mas se o pagamento foi feito ele ainda será reconhecido após a conferência. Caso contrário, volte às ofertas para cancelar a tentativa anterior e iniciar uma nova cobrança." : null;
   const grantedCredits = data.charge?.packageCreditGrant ?? 0;
 
   if (approved) {
