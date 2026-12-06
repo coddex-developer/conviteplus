@@ -1,5 +1,6 @@
 
 import Link from "next/link";
+import { Types } from "mongoose";
 import { redirect } from "next/navigation";
 import { AdminSearchFilters } from "@/components/dashboard/admin-search-filters";
 import { BillingNav } from "@/components/dashboard/billing-nav";
@@ -20,10 +21,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const statusOptions = [{value:"active",label:"Ativa"},{value:"expired",label:"Vencida"},{value:"revoked",label:"Revogada"},{value:"past_due",label:"Pagamento atrasado"},{value:"cancellation_scheduled",label:"Cancelamento agendado"}];
   const selectedStatus = statusOptions.some(option => option.value === status) ? status! : "";
   const now = new Date();
-  const normal = { revokedAt: null, pastDueAt: null, status: { $nin: ["past_due", "cancellation_scheduled"] } };
+  const normal = { revokedAt: null, pastDueAt: null, status: { $nin: ["past_due" as const, "cancellation_scheduled" as const] } };
   const statusFilter = selectedStatus === "revoked" ? { revokedAt: { $ne: null } } :
-    selectedStatus === "past_due" ? { revokedAt: null, $or: [{ status: "past_due" }, { pastDueAt: { $ne: null } }] } :
-    selectedStatus === "cancellation_scheduled" ? { revokedAt: null, pastDueAt: null, status: "cancellation_scheduled" } :
+    selectedStatus === "past_due" ? { revokedAt: null, $or: [{ status: "past_due" as const }, { pastDueAt: { $ne: null } }] } :
+    selectedStatus === "cancellation_scheduled" ? { revokedAt: null, pastDueAt: null, status: "cancellation_scheduled" as const } :
     selectedStatus === "active" ? { ...normal, expiresAt: { $gt: now } } :
     selectedStatus === "expired" ? { ...normal, expiresAt: { $lte: now } } : {};
   const organizations = await OrganizationDB.find({}).select("name active").sort({ name: 1 }).lean();
@@ -31,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const before = typeof antes === "string" && /^[a-f0-9]{24}$/i.test(antes) ? antes : undefined;
   const [plans, rows, filterPlans] = await Promise.all([
     PlanDB.find({ available: true, deletedAt: null, purchaseKind: "monthly" }).select("name periodDays").sort({ name: 1 }).lean(),
-    SubscriptionDB.find({ ...statusFilter, ...(before ? { _id: { $lt: before } } : {}), ...(query ? { organizationId: { $in: matching.map(row => row._id) } } : {}), ...(selectedPlan ? { planId: selectedPlan } : {}) }).sort({ _id: -1 }).limit(26).lean(),
+    SubscriptionDB.find({ ...statusFilter, ...(before ? { _id: { $lt: new Types.ObjectId(before) } } : {}), ...(query ? { organizationId: { $in: matching.map(row => row._id) } } : {}), ...(selectedPlan ? { planId: new Types.ObjectId(selectedPlan) } : {}) }).sort({ _id: -1 }).limit(26).lean(),
     PlanDB.find({ purchaseKind: { $ne: "package" } }).select("name").sort({ name: 1 }).lean(),
   ]);
   const pageLink = (cursor?: string) => `/admin/assinaturas?${new URLSearchParams({ ...(query ? { busca: query } : {}), ...(selectedPlan ? { plano: selectedPlan } : {}), ...(selectedStatus ? { status: selectedStatus } : {}), ...(cursor ? { antes: cursor } : {}) })}`;
