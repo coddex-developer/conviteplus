@@ -8,6 +8,9 @@ import EventTicketDB from "@/models/EventTicketDB";
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import TicketOrderHistory, { type OrderHistoryRow } from "@/components/ticket-order-history";
+import { marketplaceSettings } from "@/lib/ticketing/marketplace";
+import TicketPaymentObservationDB from "@/models/TicketPaymentObservationDB";
 
 type Totals = { _id: null; events: number; enabled: number; capacity: number; allocated: number };
 type Status = { _id: string; count: number };
@@ -23,6 +26,8 @@ async function Content() {
     EventTicketConfigDB.find().select("eventId capacity allocated enabled registrationClosesAt").sort({ updatedAt: -1 }).limit(50).lean<Row[]>(),
   ]);
   const paymentRows = await EventTicketOrderDB.aggregate<{ _id: string; count: number; gross: number; fees: number }>([{ $match: { mode: "test" } }, { $group: { _id: "$status", count: { $sum: 1 }, gross: { $sum: "$grossCents" }, fees: { $sum: "$feeCents" } } }]);
+  const issues = await TicketPaymentObservationDB.find({ mode: "test", issue: { $ne: "none" } }).select("_id orderId issue grossCents refundedCents status").sort({ updatedAt: -1 }).limit(50).lean<{ _id: string; orderId: unknown; issue: string; grossCents: number; refundedCents: number; status: string }[]>();
+  const history = await EventTicketOrderDB.find({ mode: "test" }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>();
   const total = totals[0] ?? { events: 0, enabled: 0, capacity: 0, allocated: 0 };
   const count = (key: string) => status.find((item: Status) => item._id === key)?.count ?? 0;
   const cards = [["Eventos configurados", total.events], ["Configurações habilitadas", total.enabled], ["Capacidade cadastrada", total.capacity], ["Vagas alocadas", total.allocated], ["Ingressos válidos", count("issued")], ["Check-ins", count("used")], ["Cancelados", count("cancelled")]] as const;
@@ -41,6 +46,8 @@ async function Content() {
       <p className="text-sm text-app-ink-muted">Até 50 registros. Não são exibidos tokens de ingresso nem dados pessoais.</p>
       {!recent.length ? <p className="py-5 text-sm">Nenhuma configuração registrada.</p> : <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-app-line"><th className="p-2">Evento</th><th className="p-2">Ocupação</th><th className="p-2">Encerramento</th><th className="p-2">Estado</th></tr></thead><tbody>{recent.map((row: Row) => <tr key={String(row._id)} className="border-b border-app-line"><td className="p-2"><Link className="text-app-brand-ink underline" href={`/admin/eventos/${String(row.eventId)}`}>{String(row.eventId)}</Link></td><td className="p-2 tabular-nums">{number.format(row.allocated)} / {number.format(row.capacity)}</td><td className="p-2 whitespace-nowrap">{date.format(row.registrationClosesAt)}</td><td className="p-2">{row.enabled ? "Habilitado" : "Desativado"}</td></tr>)}</tbody></table></div>}
     </section>
+    <section className="space-y-2 rounded-xl border border-app-line bg-app-surface p-4"><h2 className="font-semibold">Divergências financeiras registradas</h2><p className="text-sm text-app-ink-muted">Atenção: um pagamento adicional pode exigir devolução pelo Mercado Pago. Não indica repasse liquidado.</p>{!issues.length && <p className="text-sm">Nenhuma divergência registrada.</p>}{issues.map((issue: { _id: string; orderId: unknown; issue: string; grossCents: number; refundedCents: number; status: string }) => <div key={issue._id} className="break-words border-t border-app-line pt-2 text-sm"><strong>{issue.issue}</strong> · pedido {String(issue.orderId)} · pagamento {issue._id} · {issue.status} · R$ {(issue.grossCents / 100).toFixed(2)}</div>)}</section>
+    <TicketOrderHistory rows={history} role="admin" canReconcile={Boolean(marketplaceSettings())} />
   </main>;
 }
 export default function Page() {

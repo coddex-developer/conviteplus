@@ -14,5 +14,6 @@ export function verifyPayment(value: unknown, expected: PaymentExpectation) {
   const refundedCents = exactCents(p.transaction_amount_refunded);
   const updated = typeof p.date_last_updated === "string" ? Date.parse(p.date_last_updated) : NaN;
   if (grossCents === null || refundedCents === null || refundedCents > grossCents || !Number.isFinite(updated) || typeof p.status !== "string" || !["approved","pending","in_process","authorized","rejected","cancelled","refunded","charged_back","in_mediation"].includes(p.status)) return null;
-  return { status: p.status, grossCents, refundedCents, providerUpdatedAt: new Date(updated), amountMatches: grossCents === expected.grossCents };
+  const approved = typeof p.date_approved === "string" ? Date.parse(p.date_approved) : NaN;
+  return { status: p.status, grossCents, refundedCents, providerUpdatedAt: new Date(updated), approvedAt: Number.isFinite(approved) ? new Date(approved) : null, amountMatches: grossCents === expected.grossCents };
 }

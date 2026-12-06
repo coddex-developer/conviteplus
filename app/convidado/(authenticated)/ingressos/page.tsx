@@ -7,6 +7,9 @@ import GuestAccountDB from "@/models/GuestAccountDB";
 import EventTicketDB from "@/models/EventTicketDB";
 import EventDB from "@/models/EventDB";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import TicketOrderHistory, { type OrderHistoryRow } from "@/components/ticket-order-history";
+import EventTicketOrderDB from "@/models/EventTicketOrderDB";
+import { marketplaceSettings } from "@/lib/ticketing/marketplace";
 import TicketWalletActions from "@/components/guest/ticket-wallet-actions";
 
 type TicketRow = { _id: unknown; eventId: unknown; orderId?: unknown; status: "reserved" | "issued" | "used" | "cancelled" };
@@ -21,6 +24,7 @@ async function Content() {
   const tickets = verified ? await EventTicketDB.find({ accountId: identity.accountId }).select("_id eventId status orderId").sort({ _id: -1 }).limit(100).lean<TicketRow[]>() : [];
   const events = tickets.length ? await EventDB.find({ _id: { $in: tickets.map((ticket: TicketRow) => ticket.eventId) }, published: true, archivedAt: null }).select("_id eventName dateOfEvent timeOfEvent").lean<EventRow[]>() : [];
   const byId = new Map(events.map((event: EventRow) => [String(event._id), event] as const));
+  const history = verified ? await EventTicketOrderDB.find({ accountId: identity.accountId, mode: "test" }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>() : [];
   return <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
     <Link href="/convidado" className="text-sm font-semibold text-app-brand-ink">Voltar ao início</Link>
     <h1 className="font-heading text-2xl font-bold">Meus ingressos</h1>
@@ -32,6 +36,7 @@ async function Content() {
         {ticket.status === "issued" && event && <TicketWalletActions eventId={String(ticket.eventId)} paid={Boolean(ticket.orderId)} />}
       </article>; })}
     </section>}
+    <TicketOrderHistory rows={history} role="guest" canReconcile={Boolean(marketplaceSettings())} />
   </main>;
 }
 export default function Page() {

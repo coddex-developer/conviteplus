@@ -85,6 +85,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     const old = await TicketPaymentObservationDB.findById(paymentId).session(session);
     if (old && String(old.orderId) !== String(current._id)) return false;
     if (old && old.providerUpdatedAt > payment.providerUpdatedAt) return true;
+    if (old && old.providerUpdatedAt.getTime() === payment.providerUpdatedAt.getTime() && old.status === payment.status && old.grossCents === payment.grossCents && old.refundedCents === payment.refundedCents && old.issue !== "none") return true;
     const observation = { status: payment.status, grossCents: payment.grossCents, refundedCents: payment.refundedCents, providerUpdatedAt: payment.providerUpdatedAt };
     const record = async (issue: string) => {
       await TicketPaymentObservationDB.updateOne({ _id: paymentId, orderId: current._id }, { $set: { ...observation, issue }, $setOnInsert: { organizationId: current.organizationId, mode: "test" } }, { session, upsert: true, runValidators: true });
@@ -123,8 +124,8 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     if (current.financialReview && current.reviewReason !== "checkout_uncertain") return review("state_conflict");
     if (!event || event.archivedAt || !event.published || !event.ticketingMode || !await isEventPublicationActive(event)) return review("unavailable_event", { status: "review", paymentId });
     // Approval after the reservation deadline is not silently accepted or discarded.
-    const approvedAt = payment.providerUpdatedAt;
-    if (approvedAt > current.expiresAt) return review("late_approval", { status: "review", paymentId });
+    const approvedAt = payment.approvedAt;
+    if (!approvedAt || approvedAt > current.expiresAt) return review("late_approval", { status: "review", paymentId });
     const ticket = await EventTicketDB.updateOne({ _id: current.ticketId, eventId: current.eventId, accountId: current.accountId, lotId: current.lotId, orderId: current._id, status: "reserved" }, { $set: { status: "issued" } }, { session });
     if (ticket.modifiedCount !== 1) return review("missing_reservation", { status: "review", paymentId });
     await record("none");

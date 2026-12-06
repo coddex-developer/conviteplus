@@ -23,7 +23,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   if (!config) notFound();
   const now = new Date();
   const open = config.registrationClosesAt > now && (!event.rsvpDeadline || event.rsvpDeadline > now);
-  const paidEnabled = Boolean(event.organizationId && await sellerCredentials(event.organizationId));
+  const paidEnabled = process.env.TICKETING_SALES_PAUSED !== "true" && Boolean(event.organizationId && await sellerCredentials(event.organizationId));
   const lots = open ? await EventTicketLotDB.find({ eventId: id, organizationId: event.organizationId, status: "active", ...(paidEnabled ? {} : { priceCents: 0 }), startsAt: { $lte: now }, endsAt: { $gt: now } }).select("name priceCents capacity allocated entryClosesAt").sort({ startsAt: 1 }).limit(100).lean<Lot[]>() : [];
   const identity = await getGuestSessionFromCookies();
   return <main className="app-scope mx-auto min-h-screen max-w-3xl space-y-5 bg-app-canvas p-4 text-app-ink sm:p-8">

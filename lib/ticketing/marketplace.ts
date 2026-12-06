@@ -24,6 +24,8 @@ export async function isSellerOwner(scope: Scope) {
 export async function beginSellerOAuth(scope: Scope) {
   const settings = marketplaceSettings();
   if (!settings || !await isSellerOwner(scope)) return null;
+  const { allowFinancialAction } = await import("./financial-rate");
+  if (!await allowFinancialAction("seller-oauth", String(scope.userId), 3)) return null;
   const state = randomBytes(32).toString("base64url"), verifier = randomBytes(48).toString("base64url");
   await TicketSellerOAuthDB.create({ stateHash: digest(state), ...scope, verifierEncrypted: encryptAdminSecret(verifier), expiresAt: new Date(Date.now() + 10 * 60_000) });
   const url = new URL("https://auth.mercadopago.com/authorization");
