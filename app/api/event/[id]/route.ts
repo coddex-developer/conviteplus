@@ -1,3 +1,4 @@
+import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import dbConnect from "@/lib/mongodb";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -31,6 +32,7 @@ export async function GET(
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
 
+        if (confirmationDeadlinePassed(event.rsvpDeadline)) return NextResponse.json(closedInvitationSummary(event), { headers: { "Cache-Control": "private, no-store" } });
         const identity = await getGuestSessionIdentity(_req);
         let participationStatus: "pending" | "approved" | "rejected" | null = null;
         if (identity) {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import { withDbTransaction } from "@/lib/db-transaction";
-import { isValidBrazilianPhone } from "@/lib/phone";
+import { isValidBrazilianMobile } from "@/lib/phone";
 import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import UserDB from "@/models/UserDB";
@@ -18,7 +18,7 @@ export async function PATCH(request: NextRequest) {
       if (!owner) return 403;
       if (body.data.sharePhone) {
         const user = await UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("phone").session(session);
-        if (!user?.phone || !isValidBrazilianPhone(user.phone)) return 400;
+        if (!user?.phone || !isValidBrazilianMobile(user.phone)) return 400;
         const updated = await OrganizationDB.updateOne({ _id: scope.organizationId, active: true, $or: [{ publicContactUserId: null }, { publicContactUserId: scope.userId }] }, { $set: { publicContactUserId: scope.userId } }, { session });
         if (!updated.matchedCount) return 409;
       } else {
@@ -26,7 +26,7 @@ export async function PATCH(request: NextRequest) {
       }
       return 200;
     });
-    if (result !== 200) return NextResponse.json({ message: result === 400 ? "Cadastre um telefone válido nos dados da conta." : result === 409 ? "Já existe outro contato autorizado nesta organização." : "Somente o proprietário pode disponibilizar seu telefone." }, { status: result });
+    if (result !== 200) return NextResponse.json({ message: result === 400 ? "Cadastre um celular válido com DDD nos dados da conta." : result === 409 ? "Já existe outro contato autorizado nesta organização." : "Somente o proprietário pode disponibilizar seu telefone." }, { status: result });
     return NextResponse.json({ shared: body.data.sharePhone });
   } catch {
     return NextResponse.json({ message: "Não foi possível salvar a preferência." }, { status: 500 });

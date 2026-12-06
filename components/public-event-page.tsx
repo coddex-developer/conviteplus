@@ -17,6 +17,8 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
+import { ClosedInvitation } from "@/components/closed-invitation";
+import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { PageSpinner } from "@/components/ui/page-spinner";
 
@@ -35,6 +37,7 @@ type PublicEvent = {
 function EventContent({ id, reference }: { id: string; reference: string }) {
   const router = useRouter();
   const [event, setEvent] = useState<PublicEvent | null>(null);
+  const [now, setNow] = useState(0);
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -55,6 +58,7 @@ function EventContent({ id, reference }: { id: string; reference: string }) {
       );
     }
     setEvent(data);
+    setNow(Date.now());
     setParticipationStatus(data.participationStatus);
   }, [id]);
 
@@ -92,6 +96,13 @@ function EventContent({ id, reference }: { id: string; reference: string }) {
       controller.abort();
     };
   }, [loadEvent]);
+
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const interval = window.setInterval(tick, 1000);
+    window.addEventListener("focus", tick);
+    return () => { window.clearInterval(interval); window.removeEventListener("focus", tick); };
+  }, []);
 
   async function requestParticipation(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
@@ -178,7 +189,8 @@ function EventContent({ id, reference }: { id: string; reference: string }) {
     );
   }
 
-  const deadlinePassed = event.deadlinePassed;
+  const deadlinePassed = event.deadlinePassed || confirmationDeadlinePassed(event.rsvpDeadline, now);
+  if (deadlinePassed) return <main className="app-scope min-h-dvh bg-app-canvas text-app-ink"><PublicSiteHeader /><div className="mx-auto max-w-xl px-4 py-10"><ClosedInvitation eventName={event.eventName} /></div></main>;
 
   return (
     <main className="app-scope min-h-screen bg-app-canvas text-app-ink">

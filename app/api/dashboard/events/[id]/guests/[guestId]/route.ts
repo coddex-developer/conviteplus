@@ -98,7 +98,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     ) {
       return NextResponse.json(
         {
-          message: `O limite deste evento é de ${event.maxCompanionsPerGuest} acompanhante(s) por convidado.`,
+          message: `O limite deste evento é de ${event.maxCompanionsPerGuest + 1} pessoa(s), incluindo o convidado principal, adultos e crianças.`,
         },
         { status: 400 },
       );

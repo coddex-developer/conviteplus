@@ -49,6 +49,8 @@ test("signed invitations preserve the model selected at creation and keep edited
   const normalizedModel = invitationDesign.invitationDesignForClient(model);
   const normalizedPrivateDraft = invitationDesign.invitationDesignForClient(privateDraft);
   const { GET } = loadSource("app/api/rsvp/[eventId]/invitation/route.ts", {
+    "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
+    "@/lib/organizer-public-contact": { getOrganizerPublicContact: async () => null },
     "@/lib/mongodb": async () => {},
     "@/lib/billing": { isEventPublicationActive: async () => true },
     "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }) },
@@ -321,8 +323,9 @@ test("gift endpoints reject a valid invitation when the organizer disabled gifts
   let listed = false;
   const designModule = loadSource("lib/invitation-design.ts", {});
   const { GET } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+    "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
     "@/lib/mongodb": async () => {},
-    "@/lib/gift-list": { giftIdSchema: { safeParse: () => ({ success: true }) }, hasAvailableGift: {}, readGiftList: async () => { listed = true; return []; } },
+    "@/lib/gift-list": { giftIdSchema: loadPackage("zod").string(), hasAvailableGift: {}, readGiftList: async () => { listed = true; return []; } },
     "@/lib/guest-auth": { getGuestSessionIdentity: async () => null },
     "@/lib/individual-invitations": {
       resolveInvitation: async () => ({ kind: "legacy" }),
@@ -2092,9 +2095,12 @@ test("organizer profile stores a validated phone and rejects invalid numbers", a
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
     "@/lib/phone": loadSource("lib/phone.ts", {}),
     "@/models/UserDB": { findOne: () => ({ select: () => ({ session: async () => user }) }) },
+    "@/models/OrganizationDB": { updateMany: async () => ({ matchedCount: 1 }) },
   });
   const send = (body) => PATCH(new NextRequest(origin + "/api/organizador/conta", { method: "PATCH", body: JSON.stringify(body) }));
   assert.equal((await send({ name: "Ana", phone: "123" })).status, 400);
+  assert.equal((await send({ name: "Ana", phone: "(11) 3456-7890" })).status, 400);
+  assert.equal((await send({ name: "Ana", phone: "(00) 9 1234-5678" })).status, 400);
   assert.equal((await send({ name: "Ana", phone: "(11) 91234-5678" })).status, 200);
   assert.equal(user.phone, "11912345678");
   assert.equal((await send({ name: "Ana", phone: "" })).status, 200);
@@ -2413,4 +2419,64 @@ test("saving Google Ads does not change Meta settings and changing ID resets onl
   assert.equal(change.googleEnabled, false);
   assert.equal(change.googleVerifiedAt, null);
   assert.equal(Object.keys(change).some(key => key.startsWith("meta")), false);
+});
+
+
+test("organizer WhatsApp uses valid Brazilian mobile numbers and an encoded personalized message", () => {
+  const { OrganizerMobileSchema, formatBrazilianMobile, organizerWhatsAppUrl, organizerWhatsAppMessage } = loadSource("lib/phone.ts", {});
+  assert.equal(formatBrazilianMobile("11912345678"), "(11) 9 1234-5678");
+  assert.equal(OrganizerMobileSchema.parse("(11) 9 1234-5678"), "11912345678");
+  assert.equal(organizerWhatsAppUrl("+55 (11) 9 1234-5678"), "https://wa.me/5511912345678");
+  const message = organizerWhatsAppMessage("Casamento de Ana & João", "José");
+  const url = new URL(organizerWhatsAppUrl("11912345678", message));
+  assert.equal(url.searchParams.get("text"), message);
+  assert.ok(message.includes("José") && message.includes("Casamento de Ana & João"));
+  assert.ok(!organizerWhatsAppMessage("Aniversário", "Convidado").includes("Meu nome é"));
+  assert.ok(!organizerWhatsAppMessage("Aniversário").includes("undefined"));
+  for (const invalid of ["123", "912345678", "(00) 9 1234-5678", "(11) 3456-7890", "(11) 8 1234-5678", "abc11912345678", "119123456789"]) {
+    assert.equal(OrganizerMobileSchema.safeParse(invalid).success, false);
+    assert.equal(organizerWhatsAppUrl(invalid), null);
+  }
+  assert.equal(organizerWhatsAppUrl(null), null);
+});
+
+
+test("expired invitation exposes only event name and closure flag, not private details", async () => {
+  const visibility = loadSource("lib/invitation-visibility.ts", {});
+  const deadline = new Date("2026-01-01T00:00:00Z");
+  assert.equal(visibility.confirmationDeadlinePassed(deadline, deadline.getTime() - 1), false);
+  assert.equal(visibility.confirmationDeadlinePassed(deadline, deadline.getTime()), true);
+  assert.equal(visibility.confirmationDeadlinePassed(null), false);
+  const stored = { _id: ownEventId, eventName: "Celebração", rsvpDeadline: new Date(0), addressOfEvent: "Privado", dateOfEvent: "2026-01-01", timeOfEvent: "19:00", image: "secret", locationUrl: "secret", invitationPublished: { message: "Privado" } };
+  const { GET } = loadSource("app/api/rsvp/[eventId]/invitation/route.ts", {
+    "@/lib/invitation-visibility": visibility,
+    "@/lib/mongodb": async () => {},
+    "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }) },
+    "@/lib/billing": { isEventPublicationActive: async () => true },
+    "@/lib/invitation-design": { invitationDesignForClient: () => assert.fail("must not read design") },
+    "@/lib/organizer-public-contact": { getOrganizerPublicContact: async () => assert.fail("must not read contact") },
+    "@/models/EventDB": { findOne: () => ({ select: () => ({ lean: async () => stored }) }) },
+  });
+  const result = await GET(new NextRequest(origin), { params: Promise.resolve({ eventId: ownEventId }) });
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("Cache-Control"), "private, no-store");
+  assert.deepEqual(await result.json(), { _id: ownEventId, eventName: "Celebração", deadlinePassed: true });
+});
+
+test("expired guest gift list cannot be read or mutated", async () => {
+  const { GET, POST } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+    "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
+    "@/lib/mongodb": async () => {},
+    "@/lib/gift-list": { giftIdSchema: loadPackage("zod").string(), readGiftList: async () => assert.fail("must not read gifts"), hasAvailableGift: {} },
+    "@/lib/guest-auth": { getGuestSessionIdentity: async () => null },
+    "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }), invitationMayUseEmail: () => true },
+    "@/lib/billing": { isEventPublicationActive: async () => true },
+    "@/lib/invitation-design": { invitationDesignForClient: () => ({ giftsEnabled: true }) },
+    "@/models/EventDB": { findOne: () => ({ select: () => ({ lean: async () => ({ rsvpDeadline: new Date(0) }) }) }) },
+    "@/models/GiftItemDB": { findOneAndUpdate: async () => assert.fail("must not update gifts") },
+    "@/models/GuestAccountDB": {}, "@/models/RSVPDB": {},
+  });
+  const context = { params: Promise.resolve({ eventId: ownEventId }) };
+  assert.equal((await GET(new NextRequest(origin), context)).status, 404);
+  assert.equal((await POST(new NextRequest(origin, { method: "POST", body: JSON.stringify({ id: ownEventId, action: "reserve" }) }), context)).status, 404);
 });

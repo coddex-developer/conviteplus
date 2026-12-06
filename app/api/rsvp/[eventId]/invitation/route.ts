@@ -1,3 +1,4 @@
+import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import dbConnect from "@/lib/mongodb";
 import { resolveInvitation } from "@/lib/individual-invitations";
 import { invitationDesignForClient } from "@/lib/invitation-design";
@@ -24,7 +25,9 @@ export async function GET(
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404, headers });
     }
 
+    if (confirmationDeadlinePassed(event.rsvpDeadline)) return NextResponse.json(closedInvitationSummary(event), { headers });
     const publicContactPhone = await getOrganizerPublicContact(event.organizationId);
+    if (confirmationDeadlinePassed(event.rsvpDeadline)) return NextResponse.json(closedInvitationSummary(event), { headers });
     const { invitationPublished, invitationDraft, invitationVersion, ...publicEvent } = event;
     return NextResponse.json({
       ...publicEvent,

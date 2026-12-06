@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import { OrganizerContactPrivacy } from "@/components/organizer/organizer-contact-privacy";
-import { isValidBrazilianPhone } from "@/lib/phone";
+import { isValidBrazilianMobile } from "@/lib/phone";
 import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import UserDB from "@/models/UserDB";
@@ -30,8 +30,8 @@ async function Security() {
     </section>
     <section className="account-edit-card space-y-3">
       <h2 className="font-heading text-lg font-semibold">Contato para convidados</h2>
-      <OrganizerContactPrivacy key={String(enabled) + "|" + String(user.phone ?? "")} enabled={enabled} canEnable={Boolean(owner && user.phone && isValidBrazilianPhone(user.phone))} anotherOwner={anotherOwner} />
-      <Link href="/organizador/conta/dados" className="text-sm font-medium text-app-brand-ink">Editar telefone</Link>
+      <OrganizerContactPrivacy key={String(enabled) + "|" + String(user.phone ?? "")} enabled={enabled} canEnable={Boolean(owner && user.phone && isValidBrazilianMobile(user.phone))} anotherOwner={anotherOwner} />
+      <Link href="/organizador/conta/dados" className="text-sm font-medium text-app-brand-ink">Editar celular / WhatsApp</Link>
     </section>
   </main>;
 }
