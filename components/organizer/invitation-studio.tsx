@@ -1142,12 +1142,17 @@ export function InvitationStudio({
                         <Select id={inputId("effect")} value={draft.design.effect} onChange={(event) => update({ design: { ...draft.design, effect: event.target.value as InvitationEffect } })}>
                           {INVITATION_EFFECTS.map((value) => <option key={value} value={value}>{effectLabels[value]}</option>)}
                         </Select>
+                        <Button type="button" variant="outline" className="mt-2 w-fit max-w-full" disabled={draft.design.effect === "none"} onClick={() => {
+                          setPreview(true);
+                          setEffectRun(value => value + 1);
+                          window.scrollTo({ top: 0, behavior: "instant" });
+                        }}><Sparkles aria-hidden="true" />Testar efeito</Button>
                       </Field>
                     </div>
                     <p className={`studio-contrast ${contrast >= 4.5 ? "is-good" : "is-low"}`}>
                       {contrast >= 4.5 ? <Check /> : <CircleAlert />} Contraste {contrast.toFixed(1)}:1 · {contrast >= 4.5 ? "adequado" : "aumente o contraste"}
                     </p>
-                    <p className="text-xs text-app-ink-muted">Abra a prévia abaixo para conferir as cores e experimentar o efeito.</p>
+                    <p className="text-xs text-app-ink-muted">Teste o efeito na prévia, sem enviar nenhuma confirmação real.</p>
                   </div>
                 )}
 
@@ -1326,7 +1331,7 @@ export function InvitationStudio({
                 <button aria-pressed={previewDevice === "desktop"} className="studio-tab" onClick={() => setPreviewDevice("desktop")} type="button">Desktop</button>
               </div>
             </div>
-            <Button type="button" variant="outline" disabled={draft.design.effect === "none"} onClick={() => setEffectRun(value => value + 1)}><Sparkles />Experimentar efeito</Button>
+            <div className="flex justify-center"><Button type="button" size="sm" variant="outline" disabled={draft.design.effect === "none"} onClick={() => setEffectRun(value => value + 1)}><Sparkles aria-hidden="true" />Experimentar efeito</Button></div>
             <div className="studio-preview__frame" data-device={previewDevice}>
               <InvitationView effectRun={effectRun} previewEvent={{ ...previewEvent, invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />
             </div>
