@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Search, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
+import { Search, ShieldCheck, UsersRound } from "lucide-react";
 import type { ReactNode } from "react";
+import { BillingFormPanel } from "@/components/dashboard/billing-forms";
 
 type Account = { id: string; name: string; email: string; phone: string; active: boolean; verified: boolean; createdAt: string; events?: number };
 type Props = { title: string; singular: string; base: string; accounts: Account[]; total: number; active: number; unverified: number; matched: number; query: string; status: string; verification: string; page: number; form: ReactNode };
@@ -18,7 +19,7 @@ export function AdminAccountDirectory({ title, singular, base, accounts, total, 
   return <main className="premium-page space-y-6 p-4 sm:p-7">
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div><h1 className="font-heading text-2xl font-bold sm:text-3xl">{title}</h1><p className="mt-1 text-sm text-app-ink-muted">Gerencie contas e acessos à plataforma.</p></div>
-      <a href="#cadastro" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-semibold text-white hover:bg-violet-800"><UserPlus className="size-4" />Adicionar {singular}</a>
+      <BillingFormPanel title={`Adicionar ${singular}`} floating>{form}</BillingFormPanel>
     </header>
     <section aria-label="Resumo das contas" className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-3">
       {[["Total de contas", total, UsersRound], ["Contas ativas", active, ShieldCheck], ["E-mail não verificado", unverified, ShieldCheck]].map(([label, count, Icon]) => {
@@ -26,7 +27,6 @@ export function AdminAccountDirectory({ title, singular, base, accounts, total, 
         return <article key={String(label)} className="flex items-center gap-3 rounded-xl border border-app-line bg-app-surface p-4 shadow-app-sm"><span className="grid size-10 place-items-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-200"><SummaryIcon aria-hidden="true" className="size-5" /></span><div><h2 className="text-xs text-app-ink-muted">{String(label)}</h2><p className="text-xl font-bold tabular-nums">{Number(count).toLocaleString("pt-BR")}</p></div></article>;
       })}
     </section>
-    <details id="cadastro" className="rounded-xl border border-app-line bg-app-surface p-4"><summary className="cursor-pointer font-semibold">Cadastrar {singular}</summary><div className="mt-4">{form}</div></details>
     <section className="overflow-hidden rounded-xl border border-app-line bg-app-surface shadow-app-sm">
       <form action={base} className="grid gap-3 border-b border-app-line p-4 lg:grid-cols-[minmax(14rem,1fr)_auto_auto_auto_auto]">
         <label className="relative"><span className="sr-only">Buscar por nome, e-mail ou telefone</span><Search aria-hidden="true" className="absolute top-3 left-3 size-4 text-app-ink-muted" /><input name="busca" defaultValue={query} maxLength={100} placeholder="Buscar por nome, e-mail ou telefone" className="min-h-10 w-full rounded-lg border border-app-line bg-app-canvas pr-3 pl-9 text-sm" /></label>
