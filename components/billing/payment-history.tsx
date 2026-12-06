@@ -33,7 +33,7 @@ export async function PaymentHistory({ href, organizationId, organizationNames, 
   if (organizationNames && adminFilters) {
     const query = adminFilters.query.toLocaleLowerCase("pt-BR");
     const ids = [...organizationNames].filter(([id, name]) => id.includes(query) || name.toLocaleLowerCase("pt-BR").includes(query)).map(([id]) => new Types.ObjectId(id));
-    const escaped = adminFilters.query.replace(/[.*+?^${}()|[\]\\]/g, "\\  const filter = { ...(organizationId");
+    const escaped = adminFilters.query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const searchMatch = query ? { $or: [{ organizationId: { $in: ids } }, { reference: { $regex: escaped, $options: "i" } }, { providerPaymentId: { $regex: escaped, $options: "i" } }] } : {};
     const statusGroups: Record<string, string[]> = { approved:["approved"], pending:["pending","awaiting_payment","checkout_created"], processing:["processing","in_process","authorized","reconciliation_required"], rejected:["rejected"], canceled:["canceled","cancelled","expired"], refunded:["refunded"], disputed:["disputed","charged_back","in_mediation"] };
     const methodGroups: Record<string, string[]> = { pix:["pix"], boleto:["bolbradesco"], card:["credit_card","visa","master","elo","amex","hipercard","debit_card","debvisa","debmaster"], balance:["account_money"] };
