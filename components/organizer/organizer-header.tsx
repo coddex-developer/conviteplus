@@ -66,7 +66,7 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
 
   const initials = profile.name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase()).join("") || "O";
   const avatar = (size: string) => <span className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-app-brand-soft font-semibold text-app-brand-ink ${size}`}>{profile.picture ? <Image src={profile.picture} alt="" fill unoptimized sizes="64px" className="object-cover" referrerPolicy="no-referrer" /> : initials}</span>;
-  const planBadge = activePlan ? <Link href="/organizador/assinatura" title={activePlan + " · plano em uso"} className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-app-success-soft px-2 py-1 text-[10px] font-semibold text-app-success-ink"><Crown className="size-3 shrink-0" /><span className="truncate">{activePlan}</span></Link> : null;
+  const planBadge = activePlan ? <Link href="/organizador/assinatura" onClick={() => setOpen(false)} title={activePlan + " · plano em uso"} className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-app-success-soft px-2 py-1 text-[10px] font-semibold text-app-success-ink"><Crown className="size-3 shrink-0" /><span className="truncate">{activePlan}</span></Link> : null;
 
   return (
     <>
@@ -87,7 +87,7 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
           </Button>
         </div>
         {!compact && <div className="mx-4 mt-3 flex flex-wrap items-center gap-2"><CreditBalance count={availableCredits} />{planBadge}</div>}
-        {compact && <div className="mx-auto mt-3"><OrganizerRequestBell /></div>}
+        {compact && <div className="mx-auto mt-3 grid justify-items-center gap-2"><OrganizerRequestBell />{activePlan && <Link href="/organizador/assinatura" aria-label={"Plano ativo: " + activePlan} title={activePlan} className="grid size-9 place-items-center rounded-full bg-app-success-soft text-app-success-ink"><Crown className="size-5" /></Link>}</div>}
         <nav aria-label="Navegação do organizador" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-5 cp-scrollbar">
           {items.map(({ href, title, icon: Icon }) => {
             const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
