@@ -48,7 +48,7 @@ type RSVPChangeNotification = {
   guestName: string;
   phone: string;
   changes: {
-    field: "name" | "phone" | "status" | "companionCount" | "childCompanionCount";
+    field: "name" | "phone" | "status" | "companionCount" | "childCompanionCount" | "giftReserved" | "giftReleased";
     from: string | number;
     to: string | number;
   }[];
@@ -67,6 +67,8 @@ const changeLabels: Record<RSVPChangeNotification["changes"][number]["field"], s
   status: "Resposta",
   companionCount: "Acompanhantes",
   childCompanionCount: "Crianças",
+  giftReserved: "Presente reservado",
+  giftReleased: "Reserva liberada",
 };
 
 const responseLabels: Record<string, string> = {
