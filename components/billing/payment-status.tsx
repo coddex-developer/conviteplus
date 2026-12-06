@@ -76,6 +76,7 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
   useEffect(() => {
     if (approved && !refreshed.current) {
       refreshed.current = true;
+      window.dispatchEvent(new Event("conviteplus:billing-check"));
       router.refresh();
     }
   }, [approved, router]);
