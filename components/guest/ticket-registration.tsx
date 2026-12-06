@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import TicketQr from "@/components/guest/ticket-qr";
+
 export default function TicketRegistration({ eventId, lotId, paid = false }: { eventId: string; lotId: string; paid?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [token, setToken] = useState("");
+  const [issued, setIssued] = useState(false);
   async function issue() {
     setBusy(true); setMessage("");
     try {
@@ -17,9 +17,9 @@ export default function TicketRegistration({ eventId, lotId, paid = false }: { e
         if (url.protocol !== "https:" || !["sandbox.mercadopago.com.br", "sandbox.mercadopago.com", "sandbox.mercadopago.com.ar"].includes(url.hostname) || url.username || url.password) throw new Error("Invalid checkout");
         window.location.assign(url.href); return;
       }
-      setToken(data.token); setMessage("Inscrição confirmada. Apresente o QR Code na entrada.");
+      setIssued(true); setMessage("Inscrição confirmada. Gere seu QR Code na carteira quando chegar à entrada.");
     } catch { setMessage("Serviço temporariamente indisponível."); }
     finally { setBusy(false); }
   }
-  return <div className="space-y-2">{!token && <button type="button" disabled={busy} onClick={() => void issue()} className="min-h-11 rounded-xl border px-4 font-semibold disabled:opacity-50">{busy ? "Confirmando..." : paid ? "Comprar ingresso (teste)" : "Emitir ingresso gratuito"}</button>}{token && <TicketQr token={token} />}<p role="status" className="text-sm">{message}</p><Link className="text-sm underline" href="/convidado/ingressos">Abrir carteira de ingressos</Link></div>;
+  return <div className="space-y-2">{!issued && <button type="button" disabled={busy} onClick={() => void issue()} className="min-h-11 rounded-xl border px-4 font-semibold disabled:opacity-50">{busy ? "Confirmando..." : paid ? "Comprar ingresso (teste)" : "Emitir ingresso gratuito"}</button>}<p role="status" className="text-sm">{message}</p><Link className="text-sm underline" href="/convidado/ingressos">Abrir carteira de ingressos</Link></div>;
 }

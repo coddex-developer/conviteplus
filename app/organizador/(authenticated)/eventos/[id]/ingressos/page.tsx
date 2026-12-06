@@ -13,13 +13,13 @@ async function Content({ params }: Props) {
   if (process.env.TICKETING_EXPERIMENTAL !== "true") notFound();
   const scope = await requireOrganizerPage();
   if (!await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true })) notFound();
-  await getOrganizerPageEvent(id);
+  const event = await getOrganizerPageEvent(id);
   return <main className="mx-auto max-w-4xl space-y-4 p-4 sm:p-7">
     <Link href={`/organizador/eventos/${encodeURIComponent(id)}`} className="text-sm font-semibold text-app-brand-ink">Voltar ao evento</Link>
     <h1 className="font-heading text-2xl font-bold">Gestão de ingressos</h1>
     <Link href="/organizador/ingressos/recebimentos" className="inline-flex min-h-11 items-center rounded-xl border border-app-line px-3 font-semibold text-app-brand-ink">Configurar recebimentos Mercado Pago</Link>
     <p className="text-sm text-app-ink-muted">Configure ingressos e lotes. Pagamentos disponíveis apenas no sandbox quando configurado.</p>
-    <TicketManagement eventId={id} freeEnabled={process.env.TICKETING_FREE_ENABLED === "true"} />
+    <TicketManagement eventId={id} eventName={event.eventName} freeEnabled={process.env.TICKETING_FREE_ENABLED === "true"} />
     <TicketLotManagement eventId={id} />
   </main>;
 }

@@ -13,16 +13,19 @@ function load(path, deps = {}) {
   return mod.exports;
 }
 test("ticket credentials are unique, canonical and stored only as hashes", () => {
-  const { createTicketToken, hashTicketToken, isTicketToken } = load("lib/ticketing/token.ts");
+  const format = load("lib/ticketing/token-format.ts");
+  const { createTicketToken, hashTicketToken, isTicketToken } = load("lib/ticketing/token.ts", { "./token-format": format });
   const tokens = Array.from({ length: 100 }, createTicketToken);
   assert.equal(new Set(tokens).size, 100);
   for (const token of tokens) {
     assert.equal(isTicketToken(token), true);
+    assert.equal(token.length, 43);
+    assert.ok(token.startsWith("CP1_"));
     assert.match(hashTicketToken(token), /^[0-9a-f]{64}$/);
     assert.notEqual(hashTicketToken(token), token);
     assert.equal(hashTicketToken(token), hashTicketToken(token));
   }
-  for (const bad of [null, "", "x".repeat(42), "x".repeat(44), "x".repeat(43), tokens[0] + "="]) {
+  for (const bad of [null, "", "x".repeat(42), "x".repeat(44), "x".repeat(43), tokens[0] + "=", "A".repeat(43), "https://example.com", "CP1_" + "x".repeat(39)]) {
     assert.equal(isTicketToken(bad), false);
     assert.throws(() => hashTicketToken(bad));
   }

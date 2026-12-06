@@ -5,6 +5,7 @@ const schema = new mongoose.Schema({
   accountId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   lotId: { type: mongoose.Schema.Types.ObjectId, default: null },
   tokenHash: { type: String, required: true, select: false },
+  tokenExpiresAt: { type: Date, default: null },
   orderId: { type: mongoose.Schema.Types.ObjectId, default: null },
   status: { type: String, enum: ["reserved", "issued", "used", "cancelled"], default: "issued", required: true },
   checkedInAt: { type: Date, default: null },

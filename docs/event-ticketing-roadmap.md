@@ -57,3 +57,9 @@ Este documento é planejamento inicial, não comprovação de implementação ou
 
 ## Cortesias com prazo de entrada
 - Prazo de inscrição e limite opcional de entrada são distintos, informados no horário de Brasília. Check-in posterior ao limite é recusado atomicamente sem consumir o ingresso. O limite é exibido antes da inscrição. Cortesias são abertas a qualquer conta elegível; não existe classificação de gênero automática.
+
+## Segurança da portaria (validação online)
+- Formato CP1 exclusivo, 232 bits aleatórios, somente hash no banco. QR temporário de cinco minutos, rotação na carteira; códigos legados devem ser regenerados, não há migração de dados nem perda de ingressos. Não interpretar links ou QR Pix; leitura de imagens removida, entrada manual aceita apenas o mesmo formato.
+- Autorização de proprietário ativo, organização/evento selecionados, modalidade e publicação válidas, configuração habilitada, titular verificado, lote vinculado e limite de entrada. Pagos exigem pedido aprovado vinculado ao ingresso, apenas sandbox isolado. Não há consulta global por token.
+- Check-in atômico com auditoria e guarda compartilhada; duplicidade, cancelamento, expiração, disputa e falta de confirmação são recusados. Limite persistente de 180 tentativas por minuto por conta/organização; indisponibilidade não aprova. Nenhuma autorização offline. O código temporário reduz risco de captura, mas não prova identidade física do portador.
+- Referência funcional pública Sympla: https://ajuda.sympla.com.br/hc/pt-br/articles/115002738546-Como-utilizar-o-aplicativo-Sympla-Organizador-Android. Não há acesso à arquitetura interna da Sympla. Testar concorrência em MongoDB, captura em iOS/Android e fluxos de pagamento antes de liberar.

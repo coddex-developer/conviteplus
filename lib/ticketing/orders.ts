@@ -73,8 +73,14 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
   if (String(payment.id) !== paymentId || payment.external_reference !== orderId || String(payment.collector_id) !== order.collectorId || payment.live_mode !== false || payment.currency_id !== "BRL" || typeof payment.transaction_amount !== "number" || Math.abs(payment.transaction_amount * 100 - order.grossCents) > 0.00001) return false;
   const status = payment.status;
   if (status === "approved" && typeof payment.transaction_amount_refunded === "number" && payment.transaction_amount_refunded > 0) {
-    await EventTicketOrderDB.updateOne({ _id: order._id, status: { $in: ["creating", "pending", "review"] } }, { $set: { status: "review", paymentId } });
-    return false;
+    return withDbTransaction(async session => {
+      const current = await EventTicketOrderDB.findOne({ _id: order._id, paymentId: { $in: [null, paymentId] }, status: { $in: ["creating", "pending", "review", "approved"] } }).session(session);
+      if (!current) return false;
+      await EventDB.updateOne({ _id: current.eventId }, { $inc: { guestQuotaGuard: 1 } }, { session });
+      await EventTicketDB.updateOne({ _id: current.ticketId, orderId: current._id, status: { $in: ["reserved", "issued"] } }, { $set: { status: "cancelled" } }, { session });
+      await EventTicketOrderDB.updateOne({ _id: current._id }, { $set: { status: "review", paymentId } }, { session });
+      return true;
+    });
   }
   if (!["approved", "refunded", "charged_back", "in_mediation"].includes(status)) return true; // keep hold: a preference can receive a later attempt
   return withDbTransaction(async session => {
