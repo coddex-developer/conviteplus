@@ -6,6 +6,7 @@ import PaymentDB from "@/models/PaymentDB";
 import { DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
+import { BillingFormPanel } from "@/components/dashboard/billing-forms";
 import { Badge } from "@/components/ui/badge";
 import { CreditCard, Landmark } from "lucide-react";
 
@@ -90,7 +91,19 @@ export async function PaymentHistory({ href, organizationId, organizationNames, 
   }))].sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime());
   return <div className="space-y-3">
     {!totalRows.length && <p className="text-sm text-app-ink-muted">Nenhum pagamento registrado nesta página.</p>}
-    {totalRows.slice(0, 25).map((row) => <article key={row.id} className="flex flex-wrap items-start justify-between gap-3 rounded-[1.25rem] border border-app-line bg-app-surface p-4 shadow-app-xs">
+    {organizationNames && <section className="overflow-hidden rounded-app-lg border border-app-line bg-app-surface">
+      <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm">
+        <thead className="bg-app-surface-muted text-app-ink-muted"><tr>{["Organização", "Referência", "Modalidade", "Valor", "Pagamento", "Data", "Status", "Ações"].map(label => <th scope="col" key={label} className="p-3 font-semibold">{label}</th>)}</tr></thead>
+        <tbody className="divide-y divide-app-line">{totalRows.slice(0, 25).map(row => {
+          const [label, tone] = row.partiallyRefunded ? ["Estorno parcial", "warning" as const] : statusLabels[row.status] ?? [row.status, "danger" as const];
+          const kindLabel = row.kind === "monthly" ? "Mensal" : row.kind === "manual" ? "Registro manual" : "Avulso";
+          const method = row.paymentMethod ? methodLabels[row.paymentMethod] ?? row.paymentMethod : "Não informado";
+          const name = organizationNames.get(String(row.organizationId)) ?? String(row.organizationId);
+          return <tr key={row.id} className="hover:bg-app-surface-muted/50"><td className="p-3 font-semibold">{name}</td><td className="p-3">{row.reference}</td><td className="p-3">{kindLabel}</td><td className="p-3 whitespace-nowrap tabular-nums">{formatBrl(row.amountCents)}</td><td className="p-3">{method}</td><td className="p-3 whitespace-nowrap">{paymentDate.format(row.receivedAt)}</td><td className="p-3"><Badge tone={tone}>{label}</Badge></td><td className="p-3"><BillingFormPanel title="Ver detalhes"><dl className="grid gap-3 text-sm">{[["Organização", name], ["Referência", row.reference], ["Modalidade", kindLabel], ["Valor", formatBrl(row.amountCents)], ["Método", method], ["Data", paymentDate.format(row.receivedAt)], ["Status", label], ["Pedido", row.orderId ?? "—"], ["Pagamento no provedor", row.providerPaymentId ?? "—"], ["Ambiente", row.mode]].map(([key, value]) => <div key={key} className="grid gap-1 border-b border-app-line pb-2"><dt className="text-app-ink-muted">{key}</dt><dd className="break-all font-medium">{value}</dd></div>)}</dl></BillingFormPanel></td></tr>;
+        })}</tbody>
+      </table></div>
+    </section>}
+    {!organizationNames && totalRows.slice(0, 25).map((row) => <article key={row.id} className="flex flex-wrap items-start justify-between gap-3 rounded-[1.25rem] border border-app-line bg-app-surface p-4 shadow-app-xs">
       <div className="min-w-0 break-words">
         <div className="flex items-center gap-2">
           {row.kind === "manual" ? <Landmark className="size-4 text-app-brand" /> : <CreditCard className="size-4 text-app-brand" />}
