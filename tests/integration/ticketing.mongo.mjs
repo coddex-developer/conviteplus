@@ -132,6 +132,17 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     assert.equal((await Config.findOne({eventId:refund.eventId})).allocated,0);
     assert.equal((await Lot.findById(refund.lotId)).allocated,0);
     assert.equal((await Coupon.findById(refund.couponId)).uses,0);
+
+    process.env.TICKETING_REFUNDS_TEST_ENABLED="true";
+    process.env.TICKETING_AUTO_REFUNDS_TEST_ENABLED="true";
+    const {cancelTicketEvent,processCancelledEventRefund}=load("lib/ticketing/event-cancellation.ts");
+    const used=await paidFixture("issued");
+    await Ticket.updateOne({orderId:used.orderId},{$set:{status:"used",checkedInAt:new Date()}});
+    assert.equal(await cancelTicketEvent(String(used.eventId),{organizationId,userId},"Cancelamento de teste " + "a".repeat(350),true),true);
+    assert.equal(await processCancelledEventRefund(String(used.eventId),{organizationId,userId}),"review");
+    assert.equal((await Order.findById(used.orderId)).reviewReason,"refund_used_ticket");
+    assert.equal((await Config.findOne({eventId:used.eventId})).allocated,2);
+    assert.equal(await processCancelledEventRefund(String(used.eventId),{organizationId,userId}),"empty");
   }finally{
     if(mongoose.connection.name===dbName)await mongoose.connection.dropDatabase();
     await mongoose.disconnect();

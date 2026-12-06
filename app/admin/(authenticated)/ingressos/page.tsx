@@ -13,6 +13,11 @@ import { marketplaceSettings } from "@/lib/ticketing/marketplace";
 import TicketPaymentObservationDB from "@/models/TicketPaymentObservationDB";
 import { ticketFinancialSummary } from "@/lib/ticketing/financial-summary";
 import TicketFinancialSummary from "@/components/ticket-financial-summary";
+import TicketWorkerHealthDB from "@/models/TicketWorkerHealthDB";
+import TicketMailDB from "@/models/TicketMailDB";
+import {workerHealthStatus} from "@/lib/ticketing/worker-health";
+import {ticketMailEnabled} from "@/lib/ticketing/notices";
+import {autoRefundsEnabled} from "@/lib/ticketing/event-cancellation";
 
 type Totals = { _id: null; events: number; enabled: number; capacity: number; allocated: number };
 type Status = { _id: string; count: number };
@@ -29,6 +34,15 @@ async function Content() {
   ]);
   const paymentRows = await EventTicketOrderDB.aggregate<{ _id: string; count: number; gross: number; fees: number }>([{ $match: { mode: "test" } }, { $group: { _id: "$status", count: { $sum: 1 }, gross: { $sum: "$grossCents" }, fees: { $sum: "$feeCents" } } }]);
   const issues = await TicketPaymentObservationDB.find({ mode: "test", issue: { $ne: "none" } }).select("_id orderId issue grossCents refundedCents status").sort({ updatedAt: -1 }).limit(50).lean<{ _id: string; orderId: unknown; issue: string; grossCents: number; refundedCents: number; status: string }[]>();
+  const [workers,expiredReservations,manualReview,refundQueue,mailQueue,mailUncertain] = await Promise.all([
+    TicketWorkerHealthDB.find().select("_id lastRunAt lastSuccessAt lastOutcome").lean<{_id:string;lastRunAt:Date;lastSuccessAt?:Date;lastOutcome:string}[]>(),
+    EventTicketOrderDB.countDocuments({mode:"test",status:{$in:["creating","pending","review"]},reservationReleasedAt:null,expiresAt:{$lte:new Date()}}),
+    EventTicketOrderDB.countDocuments({mode:"test",financialReview:true}),
+    EventTicketOrderDB.countDocuments({mode:"test",refundState:"requested"}),
+    TicketMailDB.countDocuments({status:{$in:["queued","processing"]}}),
+    TicketMailDB.countDocuments({status:"uncertain"}),
+  ]);
+  const workerRows=[{id:"marketplace",label:"Conciliação e reservas",enabled:Boolean(marketplaceSettings())},{id:"notices",label:"Notificações de teste",enabled:ticketMailEnabled()},{id:"refunds",label:"Reembolso coletivo de teste",enabled:autoRefundsEnabled()}];
   const financial = await ticketFinancialSummary();
   const history = await EventTicketOrderDB.find({ mode: "test" }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId refundState refundReason netCents providerFeeCents releaseStatus releaseAt").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>();
   const total = totals[0] ?? { events: 0, enabled: 0, capacity: 0, allocated: 0 };
@@ -39,6 +53,12 @@ async function Content() {
     <section className="rounded-xl border border-app-line bg-app-surface p-4">
       <h2 className="font-semibold">Estado do módulo: {process.env.TICKETING_EXPERIMENTAL === "true" ? "Experimental" : "Desativado"}</h2>
       <p className="text-sm text-app-ink-muted">Inscrições gratuitas dependem de ativação. Vendas e split disponíveis somente para testes, sem repasse real.</p>
+    </section>
+    <section className="space-y-3 rounded-xl border border-app-line bg-app-surface p-4">
+      <h2 className="font-semibold">Saúde operacional · homologação</h2>
+      <p className="text-sm text-app-ink-muted">Últimas execuções registradas pelos workers autenticados. Não indicam homologação financeira real.</p>
+      <div className="grid gap-3 md:grid-cols-3">{workerRows.map(row=>{const data=workers.find(w=>w._id===row.id);return <article key={row.id} className="rounded-xl border border-app-line p-3"><h3 className="font-medium">{row.label}</h3><p className="text-sm">{workerHealthStatus(row.enabled,data?.lastRunAt,data?.lastSuccessAt,data?.lastOutcome)}</p>{data?.lastRunAt&&<p className="text-xs text-app-ink-muted">Última execução: {date.format(data.lastRunAt)}</p>}</article>;})}</div>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">{([["Reservas vencidas retidas",expiredReservations],["Pedidos em revisão",manualReview],["Reembolsos solicitados",refundQueue],["E-mails na fila",mailQueue],["E-mails com entrega incerta",mailUncertain]] as const).map(([label,value])=><div key={label} className="rounded-xl border border-app-line p-3"><p className="text-xs text-app-ink-muted">{label}</p><p className="text-xl font-bold tabular-nums">{number.format(value)}</p></div>)}</div>
     </section>
     <section className="rounded-xl border border-app-line bg-app-surface p-4"><h2 className="font-semibold">Pedidos marketplace · somente teste</h2><p className="text-sm text-app-ink-muted">Valores simulados; não somar ao faturamento real. Comissão contratada não equivale a repasse liquidado.</p>{paymentRows.map((row: { _id: string; count: number; gross: number; fees: number }) => <p key={row._id} className="text-sm">{row._id}: {row.count} pedidos · R$ {(row.gross / 100).toFixed(2)} · comissão prevista R$ {(row.fees / 100).toFixed(2)}</p>)}</section>
     <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Indicadores de ingressos">

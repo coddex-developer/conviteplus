@@ -1,4 +1,5 @@
-import {queueTicketNotice} from "./notices";
+import {queueTicketNotice,queueOrderNotice} from "./notices";
+import {orderSeatIds} from "./order-seats";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { recordAudit } from "@/lib/audit";
 import EventDB from "@/models/EventDB";
@@ -24,9 +25,9 @@ export async function cancelTicketEvent(id: string, scope: Scope, reason: string
     await EventTicketLotDB.updateMany({eventId:event._id,organizationId:scope.organizationId},{$set:{status:"closed"}},{session});
     await EventTicketDB.updateMany({eventId:event._id,orderId:null,status:"issued"},{$set:{status:"cancelled",tokenExpiresAt:null}},{session});
     await EventTicketOrderDB.updateMany({eventId:event._id,organizationId:scope.organizationId,mode:"test",status:"approved",financialReview:{$ne:true},refundState:{$in:[null,"none","requested"]}},{$set:{refundState:"requested",refundRequestedAt:now,refundReason:"Evento cancelado",nextReconcileAt:now}},{session});
-    await EventTicketOrderDB.updateMany({eventId:event._id,organizationId:scope.organizationId,mode:"test",status:{$in:["creating","pending","review"]}},{$set:{financialReview:true,reviewReason:"cancelled_event_payment_review",nextReconcileAt:now}},{session});
+    await EventTicketOrderDB.updateMany({eventId:event._id,organizationId:scope.organizationId,mode:"test",status:{$in:["creating","pending","review"]},reviewReason:{$in:[null,"expired_unverified","cancelled_event_payment_review"]}},{$set:{financialReview:true,reviewReason:"cancelled_event_payment_review",nextReconcileAt:now}},{session});
     await queueTicketNotice("event_cancelled",event._id,"organization",scope.organizationId,String(event._id),session);
-    await recordAudit({actorId:scope.userId,role:"organizer",organizationId:scope.organizationId,resourceId:event._id,action:"ticket.event.cancel",reason},session);
+    await recordAudit({actorId:scope.userId,role:"organizer",organizationId:scope.organizationId,resourceId:event._id,action:"ticket.event.cancel",reason:reason.slice(0,300)},session);
     if(autoRefund)await recordAudit({actorId:scope.userId,role:"organizer",organizationId:scope.organizationId,resourceId:event._id,action:"ticket.event.refund_batch.authorize"},session);
     return true;
   });
@@ -36,8 +37,20 @@ export async function processCancelledEventRefund(id:string,scope:Scope) {
   if (!await EventDB.exists({_id:id,organizationId:scope.organizationId,ticketingMode:true})) return "not_found";
   if (!await EventTicketConfigDB.exists({eventId:id,cancelledAt:{$type:"date"}})) return "conflict";
   const now=new Date();
-  const order = await EventTicketOrderDB.findOneAndUpdate({eventId:id,organizationId:scope.organizationId,mode:"test",status:"approved",financialReview:{$ne:true},refundState:"requested",$or:[{nextRefundBatchAt:null},{nextRefundBatchAt:{$lte:now}}]},{$set:{nextRefundBatchAt:new Date(now.getTime()+300000)}},{new:true,sort:{refundRequestedAt:1,_id:1}}).select("_id");
+  const order = await EventTicketOrderDB.findOneAndUpdate({eventId:id,organizationId:scope.organizationId,mode:"test",status:"approved",financialReview:{$ne:true},refundState:"requested",$or:[{nextRefundBatchAt:null},{nextRefundBatchAt:{$lte:now}}]},{$set:{nextRefundBatchAt:new Date(now.getTime()+300000)}},{new:true,sort:{refundRequestedAt:1,_id:1}}).select("_id eventId organizationId accountId ticketId ticketIds quantity");
   if (!order) return "empty";
+  // Used admissions are not automatically refunded and must not starve the rest of the queue.
+  const used=await withDbTransaction(async session=>{
+    const event=await EventDB.updateOne({_id:order.eventId,organizationId:scope.organizationId,ticketingMode:true},{$inc:{guestQuotaGuard:1}},{session});
+    if(event.matchedCount!==1||!await OrganizationMemberDB.exists({organizationId:scope.organizationId,userId:scope.userId,role:"owner",active:true}).session(session))return false;
+    if(!await EventTicketDB.exists({_id:{$in:orderSeatIds(order)},orderId:order._id,eventId:order.eventId,$or:[{status:"used"},{checkedInAt:{$type:"date"}}]}).session(session))return false;
+    const saved=await EventTicketOrderDB.updateOne({_id:order._id,organizationId:scope.organizationId,refundState:"requested",status:"approved",financialReview:{$ne:true}},{$set:{refundState:"review",financialReview:true,reviewReason:"refund_used_ticket",nextReconcileAt:new Date()}},{session});
+    if(saved.modifiedCount!==1)return false;
+    await queueOrderNotice("payment_review",order,session,"refund_used_ticket");
+    await recordAudit({actorId:scope.userId,role:"organizer",organizationId:scope.organizationId,resourceId:order._id,action:"ticket.refund.manual_review",reason:"Ingresso utilizado"},session);
+    return true;
+  });
+  if(used)return "review";
   const outcome=await approveRefund(String(order._id),scope);
   if(outcome==="conflict"||outcome==="unavailable"){
     await EventTicketOrderDB.updateOne({_id:order._id,refundState:"requested"},{$set:{nextRefundBatchAt:new Date(Date.now()+3600000)}});

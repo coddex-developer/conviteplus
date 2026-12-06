@@ -4,6 +4,7 @@ import dbConnect from "@/lib/mongodb";
 import { marketplaceSettings } from "@/lib/ticketing/marketplace";
 import { reconcileAuthorizedOrder } from "@/lib/ticketing/reconcile-order";
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
+import {recordTicketWorker} from "@/lib/ticketing/worker-health";
 export const maxDuration = 60;
 export async function GET(request: NextRequest) {
   const secret = process.env.TICKETING_CRON_SECRET;
@@ -16,11 +17,12 @@ export async function GET(request: NextRequest) {
     const now = new Date();
     // Small bounded batch. A lease prevents duplicate invocations and preserves fairness across orders.
     const order = await EventTicketOrderDB.findOneAndUpdate({ mode:"test", status:{ $in:["creating","pending","review","approved","in_mediation","charged_back","expired"] }, $or:[{nextReconcileAt:null},{nextReconcileAt:{$lte:now}}] },{$set:{nextReconcileAt:new Date(now.getTime()+300000)}},{new:true,sort:{nextReconcileAt:1,_id:1}}).select("_id expiresAt");
-    if (!order) return NextResponse.json({checked:0},{headers:{"Cache-Control":"no-store"}});
+    if (!order) {await recordTicketWorker("marketplace","empty",true);return NextResponse.json({checked:0},{headers:{"Cache-Control":"no-store"}});}
     let outcome = "unavailable";
     try { outcome = await reconcileAuthorizedOrder(String(order._id),{admin:true}); } catch { /* retry on a subsequent invocation */ }
     if (outcome === "no_payment" && order.expiresAt <= now) await EventTicketOrderDB.updateOne({_id:order._id,status:{$in:["creating","pending"]}},{$set:{status:"review",financialReview:true,reviewReason:"expired_unverified"}});
     await EventTicketOrderDB.updateOne({_id:order._id},{$set:{nextReconcileAt:new Date(Date.now()+(outcome==="checked"?3600000:900000))}});
+    await recordTicketWorker("marketplace",outcome,["checked","released","no_payment"].includes(outcome));
     return NextResponse.json({checked:1,outcome},{headers:{"Cache-Control":"no-store"}});
-  } catch { return new NextResponse(null,{status:503}); }
+  } catch { await recordTicketWorker("marketplace","error",false);return new NextResponse(null,{status:503}); }
 }
