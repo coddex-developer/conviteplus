@@ -1304,7 +1304,7 @@ export function InvitationStudio({
             </div>
             <div className="flex justify-center"><Button type="button" size="sm" variant="outline" disabled={draft.design.effect === "none"} onClick={() => setEffectRun(value => value + 1)}><Sparkles aria-hidden="true" />Experimentar efeito</Button></div>
             <div className="studio-preview__frame" data-device={previewDevice}>
-              <InvitationView effectRun={effectRun} previewEvent={{ ...previewEvent, invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />
+              <InvitationView effectRun={effectRun} previewEvent={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />
             </div>
 
             <small>Interações simuladas. Nenhuma autenticação ou RSVP é enviado nesta prévia.</small>
@@ -1359,7 +1359,8 @@ export function InvitationStudio({
               </DialogHeader>
               <InvitationAppearance
                 design={designForTemplate(draft.design, zoomedTemplate)}
-                event={{ ...previewEvent, image: undefined }}
+                event={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), image: undefined }}
+                previewMode
               />
               <Button onClick={() => { selectTemplate(zoomedTemplate); setZoomedTemplate(null); }} type="button">
                 Usar este modelo

@@ -475,7 +475,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       <div className="invitation-page @container" hidden={openingVisible}>
         <div className="invitation-page__grid">
           <div className="invitation-page__editorial">
-            <InvitationAppearance design={invitationDesign} event={event} showGiftAction={canViewGifts} />
+            <InvitationAppearance design={invitationDesign} event={event} previewMode={previewMode} showGiftAction={canViewGifts} />
           </div>
 
           <section

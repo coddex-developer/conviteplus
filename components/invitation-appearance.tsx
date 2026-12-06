@@ -74,8 +74,14 @@ function calendarLinks(event: InvitationAppearanceEvent) {
   return { google: "https://calendar.google.com/calendar/render?" + google, apple: "/api/calendar/event?" + apple };
 }
 
-function Countdown({ date, time }: { date: string; time: string }) {
+function countdownTarget(date: string, time: string) {
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
   const target = parseEventDateTime(date, time)?.getTime();
+  return target != null && Number.isFinite(target) ? target : null;
+}
+
+function Countdown({ date, time, previewMode }: { date: string; time: string; previewMode: boolean }) {
+  const target = countdownTarget(date, time);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -83,11 +89,11 @@ function Countdown({ date, time }: { date: string; time: string }) {
     const timer = window.setInterval(tick, 1000);
     return () => { window.clearTimeout(first); window.clearInterval(timer); };
   }, []);
-  if (target == null || !Number.isFinite(target)) return null;
+  if (target === null) return previewMode ? <p role="status" className="invite-countdown-label rounded-lg border border-current px-3 py-2">A data ou o horário informado é inválido. Confira os dados do evento.</p> : null;
   const seconds = now === null ? null : Math.max(0, Math.ceil((target - now) / 1000));
-  if (seconds === 0) return <p className="invite-countdown-label">Chegou o dia do evento!</p>;
+  if (seconds === 0) return previewMode ? <p role="status" className="invite-countdown-label rounded-lg border border-current px-3 py-2">A data e o horário informados já expiraram. Escolha uma data e um horário futuros.</p> : <p className="invite-countdown-label">Chegou o dia do evento!</p>;
   const units = [ ["Dias", seconds === null ? null : Math.floor(seconds / 86400)], ["Horas", seconds === null ? null : Math.floor(seconds / 3600) % 24], ["Min", seconds === null ? null : Math.floor(seconds / 60) % 60], ["Seg", seconds === null ? null : seconds % 60] ] as const;
-  return <div className="invite-countdown" aria-label="Tempo restante para o evento">{units.map(([label, value]) => <span key={label}><strong>{value === null ? "–" : String(value).padStart(2,"0")}</strong><small>{label}</small></span>)}</div>;
+  return <><p className="invite-countdown-label">Falta pouco para celebrarmos</p><div className="invite-countdown" aria-label="Tempo restante para o evento">{units.map(([label, value]) => <span key={label}><strong>{value === null ? "–" : String(value).padStart(2,"0")}</strong><small>{label}</small></span>)}</div></>;
 }
 
 function InvitationTitle({ title }: { title: string }) {
@@ -106,12 +112,14 @@ export function InvitationAppearance({
   design,
   event,
   compact = false,
+  previewMode = false,
   showMapLink = true,
   showGiftAction = false,
 }: {
   design: InvitationDesign;
   event: InvitationAppearanceEvent;
   compact?: boolean;
+  previewMode?: boolean;
   showMapLink?: boolean;
   showGiftAction?: boolean;
 }) {
@@ -199,10 +207,10 @@ export function InvitationAppearance({
 
         {design.blocks.includes("schedule") && (
           <div className="invitation-appearance__schedule">
-            {(compact || design.dateDisplay !== "countdown" || !parseEventDateTime(event.dateOfEvent, event.timeOfEvent)) && <><p className="invitation-appearance__eyebrow">{date.eyebrow}</p>
+            {(compact || (design.dateDisplay !== "countdown" && (!previewMode || design.dateDisplay === "date" || countdownTarget(event.dateOfEvent, event.timeOfEvent) !== null)) || (!previewMode && countdownTarget(event.dateOfEvent, event.timeOfEvent) === null)) && <><p className="invitation-appearance__eyebrow">{date.eyebrow}</p>
             <p className="invitation-appearance__date">{date.date}</p>
             <p className="invitation-appearance__time">Às {event.timeOfEvent}</p></>}
-            {!compact && design.dateDisplay !== "date" && <><p className="invite-countdown-label">Falta pouco para celebrarmos</p><Countdown date={event.dateOfEvent} time={event.timeOfEvent} /></>}
+            {!compact && design.dateDisplay !== "date" && <Countdown date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} />}
           </div>
         )}
 
