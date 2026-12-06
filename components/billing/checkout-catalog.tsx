@@ -44,7 +44,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
             `Até ${plan.peoplePerEvent} pessoas por evento`,
             ...(!monthly ? [
               "Créditos sem prazo de validade",
-              `Cada convite fica publicado por ${plan.publicationPeriodDays ?? 30} dias`,
+              "Publicação sem prazo financeiro de validade",
             ] : []),
           ];
 
