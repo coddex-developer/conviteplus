@@ -3,7 +3,7 @@
 
 import { useRouter } from "next/navigation";
 import { Pencil, Plus } from "lucide-react";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -60,10 +60,10 @@ type EditablePlan = {
   publicationPeriodDays?: number;
 };
 
-export function PlanEditor({ plan }: { plan?: EditablePlan }) {
+export function PlanEditor({ plan, modality }: { plan?: EditablePlan; modality?: "monthly" | "package" }) {
   const [open, setOpen] = useState(false);
   const { pending, send } = useBillingChange("planos");
-  const title = plan ? "Editar plano" : "Novo plano";
+  const title = plan ? "Editar plano" : modality === "package" ? "Novo pacote avulso" : "Novo plano mensal";
 
   async function save(fields: Payload) {
     const target: Payload = plan ? { action: "update", id: plan.id } : { action: "create" };
@@ -72,11 +72,12 @@ export function PlanEditor({ plan }: { plan?: EditablePlan }) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!pending) setOpen(next); }}>
-      <DialogTrigger render={<Button variant={plan ? "outline" : "default"} size={plan ? "default" : "lg"} />}>
+      <div className="inline-flex"><DialogTrigger render={<Button variant={plan ? "outline" : "default"} size={plan ? "default" : "lg"} />}>
         {plan ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />}
         {plan ? "Editar" : title}
         {plan && <span className="sr-only"> {plan.name}</span>}
-      </DialogTrigger>
+      </DialogTrigger></div>
+      {!plan && <ContextualAction label={title} onClick={() => setOpen(true)} hidden={open} />}
       <DialogContent showCloseButton={false} className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -84,20 +85,21 @@ export function PlanEditor({ plan }: { plan?: EditablePlan }) {
             {plan ? "As novas condições valem para futuras compras e ativações." : "Defina o preço, a modalidade e os limites da oferta."}
           </DialogDescription>
         </DialogHeader>
-        {open && <PlanForm plan={plan} pending={pending} onSave={save} onCancel={() => setOpen(false)} />}
+        {open && <PlanForm plan={plan} modality={modality} pending={pending} onSave={save} onCancel={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function PlanForm({ plan, pending, onSave, onCancel }: {
+function PlanForm({ plan, modality, pending, onSave, onCancel }: {
   plan?: EditablePlan;
+  modality?: "monthly" | "package";
   pending: boolean;
   onSave: (fields: Payload) => Promise<void>;
   onCancel: () => void;
 }) {
   const id = useId();
-  const [kind, setKind] = useState<EditablePlan["purchaseKind"]>(plan?.purchaseKind ?? "manual");
+  const kind = plan?.purchaseKind ?? modality ?? "monthly";
   const [unlimited, setUnlimited] = useState(plan?.purchaseKind === "monthly" && plan.maxActiveEvents === null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -125,19 +127,7 @@ function PlanForm({ plan, pending, onSave, onCancel }: {
       <Field label="Descrição" htmlFor={`${id}-description`} className="sm:col-span-2">
         <Textarea id={`${id}-description`} name="description" defaultValue={plan?.description} maxLength={400} />
       </Field>
-      <Field
-        label="Modalidade"
-        htmlFor={`${id}-kind`}
-        hint={kind === "monthly" ? "Cobrança recorrente e limite de eventos ativos." :
-          kind === "package" ? "Compra única de créditos de publicação." : "Ativação pela administração."}
-        required
-      >
-        <Select id={`${id}-kind`} value={kind} onChange={(event) => setKind(event.target.value as EditablePlan["purchaseKind"])}>
-          <option value="manual">Ativação manual</option>
-          <option value="monthly">Assinatura mensal</option>
-          <option value="package">Pacote avulso</option>
-        </Select>
-      </Field>
+      <p className="sm:col-span-2 text-sm font-semibold">{kind === "monthly" ? "Assinatura mensal" : kind === "package" ? "Pacote avulso" : "Ativação administrativa legada"}</p>
       <Field label="Preço (R$)" htmlFor={`${id}-price`} required>
         <Input id={`${id}-price`} name="price" type="number" step="0.01" min={kind === "manual" ? 0 : 0.01} max={100000} defaultValue={plan ? plan.priceCents / 100 : undefined} required />
       </Field>
@@ -233,8 +223,47 @@ export function PaymentForm({ organizations }: { organizations: Option[] }) {
 }
 
 export function BillingFormPanel({ title, children }: { title: string; children: ReactNode }) {
-  return <details className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
-    <summary className="cursor-pointer font-heading text-base font-semibold">{title}</summary>
-    <div className="mt-4">{children}</div>
-  </details>;
+  return <Dialog>
+    <DialogTrigger render={<Button type="button" variant="outline" />}>{title}</DialogTrigger>
+    <DialogContent className="sm:max-w-2xl">
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>Preencha os dados para continuar.</DialogDescription></DialogHeader>
+      {children}
+    </DialogContent>
+  </Dialog>;
+}
+
+function ContextualAction({ label, onClick, hidden }: { label: string; onClick: () => void; hidden: boolean }) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [above, setAbove] = useState(false);
+  useEffect(() => {
+    const element = anchor.current;
+    if (!element || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setAbove(!entry.isIntersecting && entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0));
+    }, { rootMargin: "-80px 0px 0px 0px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const visible = above && !hidden;
+  return <>
+    <span ref={anchor} aria-hidden="true" className="inline-block size-px" />
+    <div className={`fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 transition-[transform,opacity,visibility] duration-300 motion-reduce:transition-none md:bottom-6 ${visible ? "translate-y-0 opacity-100 visible" : "translate-y-8 opacity-0 invisible pointer-events-none"}`}>
+      <Button type="button" size="lg" onClick={onClick} tabIndex={visible ? 0 : -1} className="shadow-app-lg"><Plus aria-hidden="true" />{label}</Button>
+    </div>
+  </>;
+}
+
+export function PlanDelete({ id, name }: { id: string; name: string }) {
+  const [open, setOpen] = useState(false);
+  const { pending, send } = useBillingChange("planos");
+  return <Dialog open={open} onOpenChange={(next) => { if (!pending) setOpen(next); }}>
+    <DialogTrigger render={<Button type="button" variant="outline" />}>Excluir<span className="sr-only"> {name}</span></DialogTrigger>
+    <DialogContent showCloseButton={false}>
+      <DialogHeader><DialogTitle>Excluir oferta?</DialogTitle><DialogDescription>{name} será removido do catálogo. Compras, créditos, assinaturas e registros anteriores serão preservados.</DialogDescription></DialogHeader>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>Cancelar</Button>
+        <Button type="button" disabled={pending} onClick={async () => { if (await send({ action: "delete", id }, "Oferta excluída")) setOpen(false); }}>{pending ? "Excluindo…" : "Confirmar exclusão"}</Button>
+      </div>
+    </DialogContent>
+  </Dialog>;
 }
