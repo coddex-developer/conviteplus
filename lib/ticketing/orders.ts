@@ -1,4 +1,4 @@
-import {queueTicketNotice,queueOrderNotice} from "./notices";
+import {queueOrderNotice} from "./notices";
 import { Types } from "mongoose";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { isEventPublicationActive } from "@/lib/billing";

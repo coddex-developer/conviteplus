@@ -1,4 +1,4 @@
-import {queueTicketNotice,queueOrderNotice} from "./notices";
+import {queueTicketNotice} from "./notices";
 import { Types } from "mongoose";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { isEventPublicationActive } from "@/lib/billing";
@@ -134,6 +134,7 @@ export async function cancelFreeTicket(eventId: string, accountId: string, ticke
   return withDbTransaction(async session => {
     const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session);
     if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
+    if(!ticketId&&await EventTicketDB.countDocuments({eventId:eventKey,...holderFilter(accountKey),status:"issued",orderId:null}).session(session)>1)throw new TicketError("SELECT_TICKET",400);
     const event = await EventDB.findOneAndUpdate(
       { _id: eventKey, archivedAt: null },
       { $inc: { guestQuotaGuard: 1 } }, { session, new: true }

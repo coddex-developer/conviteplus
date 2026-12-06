@@ -1,4 +1,4 @@
-import {queueTicketNotice,queueOrderNotice} from "./notices";
+import {queueTicketNotice} from "./notices";
 import {createHash,randomBytes} from "node:crypto";
 import {withDbTransaction} from "@/lib/db-transaction";
 import {isEventPublicationActive} from "@/lib/billing";

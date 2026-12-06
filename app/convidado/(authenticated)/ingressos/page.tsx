@@ -45,7 +45,7 @@ async function Content() {
     {!verified ? <p className="rounded-xl border border-app-line bg-app-surface p-4">Verifique o e-mail da sua conta para acessar seus ingressos.</p> : !tickets.length ? <p className="rounded-xl border border-app-line bg-app-surface p-4">Você ainda não possui ingressos.</p> : <section className="grid gap-3 sm:grid-cols-2">
       {tickets.map((ticket: TicketRow) => { const event = byId.get(String(ticket.eventId)); return <article key={String(ticket._id)} className="space-y-3 rounded-2xl border border-app-line bg-app-surface p-4 shadow-app-sm">
         <h2 className="font-heading text-lg font-semibold">{event?.eventName || "Evento indisponível"}</h2>
-        {ticket.orderId&&<p className="text-xs">Ingresso {ticket.seatNumber??1}</p>}<p className="text-sm font-medium">{ticket.orderId && blockedOrders.has(String(ticket.orderId)) && ticket.status === "issued" ? "Acesso suspenso · conciliação" : labels[ticket.status] ?? "Indisponível"}</p>
+        {Boolean(ticket.orderId)&&<p className="text-xs">Ingresso {ticket.seatNumber??1}</p>}<p className="text-sm font-medium">{ticket.orderId && blockedOrders.has(String(ticket.orderId)) && ticket.status === "issued" ? "Acesso suspenso · conciliação" : labels[ticket.status] ?? "Indisponível"}</p>
         {ticket.status === "issued" && event && openEvents.has(String(ticket.eventId)) && (!ticket.orderId || !blockedOrders.has(String(ticket.orderId))) && <><TicketWalletActions eventId={String(ticket.eventId)} ticketId={String(ticket._id)} paid={Boolean(ticket.orderId)} />{transfers&&<TicketTransfer ticketId={String(ticket._id)}/>}</>}
       </article>; })}
     </section>}

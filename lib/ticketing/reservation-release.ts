@@ -1,4 +1,4 @@
-import {queueTicketNotice,queueOrderNotice} from "./notices";
+import {queueOrderNotice} from "./notices";
 import { withDbTransaction } from "@/lib/db-transaction";
 import EventDB from "@/models/EventDB";
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";

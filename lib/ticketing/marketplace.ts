@@ -59,11 +59,11 @@ export async function sellerCredentials(organizationId: Types.ObjectId | string)
   const row = await TicketSellerDB.findOne({ organizationId, mode: "test" }).select("+tokenEncrypted +refreshEncrypted +refreshLock");
   if (!row) return null;
   // An unexpired credential may be used while renewal is not yet needed.
+  if (row.refreshNeedsReconnect || row.refreshLock) return null;
   if (row.expiresAt > new Date(Date.now() + 5 * 60_000)) {
     const accessToken = decryptAdminSecret(row.tokenEncrypted);
     return accessToken ? { collectorId: String(row.collectorId), accessToken } : null;
   }
-  if (row.refreshNeedsReconnect || row.refreshLock) return null;
   const lock = randomBytes(24).toString("hex");
   const locked = await TicketSellerDB.findOneAndUpdate({ _id: row._id, mode: "test", collectorId: row.collectorId, refreshLock: null, refreshNeedsReconnect: { $ne: true }, expiresAt: row.expiresAt }, { $set: { refreshLock: lock, refreshStartedAt: new Date() } }, { new: true }).select("+refreshEncrypted");
   if (!locked) return null;
