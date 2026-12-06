@@ -20,8 +20,9 @@ const planFields = z.object({
 }).strict();
 
 const schema = z.discriminatedUnion("action", [
-  planFields.extend({ action: z.literal("create"), purchaseKind: planFields.shape.purchaseKind.default("manual") }),
+  planFields.extend({ action: z.literal("create"), purchaseKind: z.enum(["monthly", "package"]) }),
   planFields.extend({ action: z.literal("update"), id: planId }),
+  z.object({ action: z.literal("delete"), id: planId }).strict(),
   z.object({ action: z.literal("availability"), id: planId, available: z.boolean() }).strict(),
 ]);
 
@@ -46,10 +47,10 @@ export async function POST(request: NextRequest) {
     const parsed = schema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ message: "Confira os dados do plano." }, { status: 400 });
     const data = parsed.data;
-    if (data.action !== "availability" && data.purchaseKind !== "manual" && (!data.peoplePerEvent || data.priceCents <= 0)) {
+    if ((data.action === "create" || data.action === "update") && data.purchaseKind !== "manual" && (!data.peoplePerEvent || data.priceCents <= 0)) {
       return NextResponse.json({ message: "Ofertas online exigem preço maior que zero e capacidade por evento." }, { status: 400 });
     }
-    if (data.action !== "availability" && data.purchaseKind !== "monthly" && data.maxActiveEvents === null) {
+    if ((data.action === "create" || data.action === "update") && data.purchaseKind !== "monthly" && data.maxActiveEvents === null) {
       return NextResponse.json({ message: "Informe o limite para esta modalidade." }, { status: 400 });
     }
     const saved = await withDbTransaction(async (session) => {
@@ -61,11 +62,15 @@ export async function POST(request: NextRequest) {
           action = "plan.create";
           break;
         case "update":
-          row = await PlanDB.findByIdAndUpdate(data.id, {
+          row = await PlanDB.findOneAndUpdate({ _id: data.id, deletedAt: null, purchaseKind: data.purchaseKind }, {
             $set: normalizePlan(data),
             ...(data.peoplePerEvent === undefined && { $unset: { peoplePerEvent: 1 } }),
           }, { session, runValidators: true });
           action = "plan.update";
+          break;
+        case "delete":
+          row = await PlanDB.findOneAndUpdate({ _id: data.id, deletedAt: null }, { $set: { available: false, deletedAt: new Date() } }, { session });
+          action = "plan.delete";
           break;
         case "availability":
           row = await PlanDB.findByIdAndUpdate(data.id, { $set: { available: data.available } }, { session });
