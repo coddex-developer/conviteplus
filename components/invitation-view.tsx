@@ -23,6 +23,7 @@ import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
 import { DEFAULT_INVITATION_DESIGN, type InvitationDesign } from "@/lib/invitation-design";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export type InvitationViewEvent = {
   invitationDesign?: InvitationDesign | null;
@@ -78,6 +79,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [willBringCompanion, setWillBringCompanion] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [giftsOpen, setGiftsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const submittingRef = useRef(false);
   const [notFound, setNotFound] = useState(false);
@@ -394,10 +396,26 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const invitationDesign = event.invitationDesign ?? DEFAULT_INVITATION_DESIGN;
   const selectedEffect = invitationDesign.effect;
   const showEffect = selectedEffect !== "none" && (previewMode ? effectRun > 0 : success && status === "confirmed");
+  const canViewGifts = invitationDesign.giftsEnabled && !closed && (previewMode || Boolean(invitationToken) || dashboardMode);
+  const giftColors = invitationDesign.colors;
+  const giftTheme = {
+    "--app-canvas": giftColors.background,
+    "--app-surface": giftColors.card,
+    "--app-surface-muted": `color-mix(in srgb, ${giftColors.card} 92%, ${giftColors.text})`,
+    "--app-ink": giftColors.text,
+    "--app-ink-muted": `color-mix(in srgb, ${giftColors.text} 82%, ${giftColors.card})`,
+    "--app-line": `color-mix(in srgb, ${giftColors.text} 19%, ${giftColors.card})`,
+    "--app-line-strong": `color-mix(in srgb, ${giftColors.text} 35%, ${giftColors.card})`,
+    "--app-brand": giftColors.button,
+    "--app-brand-ink": giftColors.text,
+    "--app-brand-soft": `color-mix(in srgb, ${giftColors.button} 12%, ${giftColors.card})`,
+    "--app-ring": giftColors.button,
+  } as React.CSSProperties;
 
   return (
+    <Dialog open={giftsOpen && canViewGifts} onOpenChange={setGiftsOpen}>
     <Container
-      className={`app-scope invitation-view ${previewMode ? "invitation-view--preview" : "min-h-screen"}`}
+      className={`app-scope invitation-view ${previewMode ? "invitation-view--preview relative isolate overflow-hidden" : "min-h-screen"}`}
       onClickCapture={previewMode ? (click) => {
         if (click.target instanceof Element && click.target.closest("a")) click.preventDefault();
       } : undefined}
@@ -424,7 +442,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       <div className="invitation-page @container">
         <div className="invitation-page__grid">
           <div className="invitation-page__editorial">
-            <InvitationAppearance design={invitationDesign} event={event} />
+            <InvitationAppearance design={invitationDesign} event={event} showGiftAction={canViewGifts} />
           </div>
 
           <section
@@ -716,12 +734,16 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           </section>
         </div>
 
-        {invitationDesign.giftsEnabled && (
-          <section className="invitation-gifts" id="invitation-gifts">
+        {canViewGifts && giftsOpen && (
+          <DialogContent style={giftTheme} className="invitation-gift-dialog sm:max-w-xl" showCloseButton>
+            <DialogHeader className="pr-8">
+              <DialogTitle>Lista de presentes</DialogTitle>
+              <DialogDescription>{previewMode ? "Prévia da lista. Nenhuma reserva será realizada." : "Confira as sugestões do organizador e escolha seu presente."}</DialogDescription>
+            </DialogHeader>
             {previewMode
-              ? <PreviewGiftList items={event.previewGifts ?? []} />
-              : (invitationToken || dashboardMode) && <GuestGiftList eventId={event._id} token={invitationToken} responded={success} />}
-          </section>
+              ? <PreviewGiftList items={event.previewGifts ?? []} embedded />
+              : <GuestGiftList eventId={event._id} token={invitationToken} responded={success} embedded />}
+          </DialogContent>
         )}
 
         {!previewMode && event.publicContactPhone && (
@@ -744,9 +766,11 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           color={invitationDesign.colors.button}
           effect={selectedEffect}
           runKey={`${effectRun}-${success}`}
+          scoped={previewMode}
         />
       )}
     </Container>
+    </Dialog>
   );
 }
 
