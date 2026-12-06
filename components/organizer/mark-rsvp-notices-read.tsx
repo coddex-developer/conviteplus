@@ -5,7 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
-export function MarkRsvpNoticesRead({ ids }: { ids: string[] }) {
+export function MarkRsvpNoticesRead({ ids, kind }: { ids: string[]; kind?: "billing" }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   if (!ids.length) return null;
@@ -15,7 +15,7 @@ export function MarkRsvpNoticesRead({ ids }: { ids: string[] }) {
       const response = await fetch("/api/organizador/notificacoes", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids }),
+        body: JSON.stringify({ ids, kind }),
       });
       if (!response.ok) throw new Error("Não foi possível marcar as notificações.");
       router.refresh();
