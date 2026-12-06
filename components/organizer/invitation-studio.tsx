@@ -20,6 +20,7 @@ import { InvitationView } from "@/components/invitation-view";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
+import { StudioExperienceSelectors } from "@/components/organizer/studio-experience-selectors";
 import { StudioVisualSelectors } from "@/components/organizer/studio-visual-selectors";
 import { StudioExtras } from "@/components/organizer/studio-extras";
 import { StudioImageCrop } from "@/components/organizer/studio-image-crop";
@@ -247,6 +248,10 @@ export function InvitationStudio({
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState("");
   const [effectRun, setEffectRun] = useState(0);
+  const [openingRun, setOpeningRun] = useState(0);
+  const [previewAction, setPreviewAction] = useState<"opening" | "effect">("opening");
+  function replayOpening() { setPreviewAction("opening"); setOpeningRun(value => value + 1); }
+  function testEffect() { setPreviewAction("effect"); setEffectRun(value => value + 1); }
   const [savedTemplates, setSavedTemplates] = useState<{ id: string; name: string; design: InvitationDesign }[]>([]);
   const [customizeTab, setCustomizeTab] = useState<"appearance" | "content">("appearance");
   const [catalogFilter, setCatalogFilter] = useState<"recommended" | "all">("recommended");
@@ -755,7 +760,7 @@ export function InvitationStudio({
       {step === reviewStep && (
         <div className="studio-mobile-preview-switch lg:hidden">
           <Button type="button" size="sm" variant={!preview ? "default" : "outline"} onClick={() => setPreview(false)}><Pencil />Editar</Button>
-          <Button type="button" size="sm" variant={preview ? "default" : "outline"} onClick={() => setPreview(true)}><Eye />Prévia</Button>
+          <Button type="button" size="sm" variant={preview ? "default" : "outline"} onClick={() => { replayOpening(); setPreview(true); }}><Eye />Prévia</Button>
         </div>
       )}
 
@@ -1091,14 +1096,10 @@ export function InvitationStudio({
                       <Input id={inputId("subtitle")} maxLength={120} placeholder="Você está convidado" value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
                     </Field>
                     <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field htmlFor={inputId("dateDisplay")} label="Apresentação da data">
-                        <Select id={inputId("dateDisplay")} value={draft.design.dateDisplay} onChange={event => update({ design: { ...draft.design, dateDisplay: event.target.value as InvitationDesign["dateDisplay"] } })}><option value="date">Data tradicional</option><option value="countdown">Contagem regressiva</option><option value="both">Data e contagem regressiva</option></Select>
-                      </Field>
-                      <Field htmlFor={inputId("opening")} label="Abertura interativa">
-                        <Select id={inputId("opening")} value={draft.design.opening} onChange={event => update({ design: { ...draft.design, opening: event.target.value as InvitationDesign["opening"] } })}><option value="none">Sem abertura</option><option value="envelope">Envelope para abrir</option><option value="magic">Revelação mágica</option></Select>
-                      </Field>
-                    </div>
+                    <StudioExperienceSelectors design={draft.design} onChange={design => {
+                      update({ design });
+                      if (design.opening !== draft.design.opening) replayOpening();
+                    }} />
                     <div className="grid min-w-0 gap-3">
                       <Field htmlFor={inputId("effect")} label="Efeito de confirmação">
                         <Select id={inputId("effect")} value={draft.design.effect} onChange={(event) => update({ design: { ...draft.design, effect: event.target.value as InvitationEffect } })}>
@@ -1116,7 +1117,7 @@ export function InvitationStudio({
                       )}
                       <Button type="button" variant="outline" className="w-full sm:w-fit" disabled={draft.design.effect === "none"} onClick={() => {
                         setPreview(true);
-                        setEffectRun(value => value + 1);
+                        testEffect();
                         window.scrollTo({ top: 0, behavior: "instant" });
                       }}><Sparkles aria-hidden="true" />Testar efeito</Button>
                     </div>
@@ -1281,7 +1282,7 @@ export function InvitationStudio({
             {error && <p role="alert" className="rounded-xl bg-app-danger-soft px-4 py-3 text-sm text-app-danger-ink">{error}</p>}
             <div className={`studio-navigation ${step === 5 ? "studio-navigation--visual" : ""}`}>
               {step > 0 ? <Button onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
-              {step === 5 ? <Button type="button" variant="outline" onClick={() => { setPreview(true); window.scrollTo({ top: 0, behavior: "instant" }); }}><Eye />Prévia</Button> : <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>}
+              {step === 5 ? <Button type="button" variant="outline" onClick={() => { replayOpening(); setPreview(true); window.scrollTo({ top: 0, behavior: "instant" }); }}><Eye />Prévia</Button> : <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>}
               <Button disabled={saving || uploading || !ready || Boolean(createdEventId)} type={step === reviewStep ? "button" : "submit"} onClick={step === reviewStep ? openFinalization : undefined}>
                 {saving ? "Salvando…" : step === reviewStep ? "Finalizar convite" : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
                 {step < reviewStep && <ArrowRight />}
@@ -1302,9 +1303,9 @@ export function InvitationStudio({
                 <button aria-pressed={previewDevice === "desktop"} className="studio-tab" onClick={() => setPreviewDevice("desktop")} type="button">Desktop</button>
               </div>
             </div>
-            <div className="flex justify-center"><Button type="button" size="sm" variant="outline" disabled={draft.design.effect === "none"} onClick={() => setEffectRun(value => value + 1)}><Sparkles aria-hidden="true" />Experimentar efeito</Button></div>
+            <div className="flex flex-wrap justify-center gap-2"><Button type="button" size="sm" variant="outline" disabled={draft.design.effect === "none"} onClick={testEffect}><Sparkles aria-hidden="true" />Experimentar efeito</Button>{draft.design.opening !== "none" && <Button type="button" size="sm" variant="outline" onClick={replayOpening}>Repetir abertura</Button>}</div>
             <div className="studio-preview__frame" data-device={previewDevice}>
-              <InvitationView effectRun={effectRun} previewEvent={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />
+              <InvitationView key={openingRun} effectRun={previewAction === "effect" ? effectRun : 0} previewEvent={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />
             </div>
 
             <small>Interações simuladas. Nenhuma autenticação ou RSVP é enviado nesta prévia.</small>
