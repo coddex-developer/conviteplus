@@ -1098,18 +1098,28 @@ export function InvitationStudio({
                       <Field htmlFor={inputId("opening")} label="Abertura interativa">
                         <Select id={inputId("opening")} value={draft.design.opening} onChange={event => update({ design: { ...draft.design, opening: event.target.value as InvitationDesign["opening"] } })}><option value="none">Sem abertura</option><option value="envelope">Envelope para abrir</option><option value="magic">Revelação mágica</option></Select>
                       </Field>
+                    </div>
+                    <div className="grid min-w-0 gap-3">
                       <Field htmlFor={inputId("effect")} label="Efeito de confirmação">
                         <Select id={inputId("effect")} value={draft.design.effect} onChange={(event) => update({ design: { ...draft.design, effect: event.target.value as InvitationEffect } })}>
                           {INVITATION_EFFECTS.map((value) => <option key={value} value={value}>{effectLabels[value]}</option>)}
                         </Select>
-                        <Button type="button" variant="outline" className="mt-2 w-fit max-w-full" disabled={draft.design.effect === "none"} onClick={() => {
-                          setPreview(true);
-                          setEffectRun(value => value + 1);
-                          window.scrollTo({ top: 0, behavior: "instant" });
-                        }}><Sparkles aria-hidden="true" />Testar efeito</Button>
                       </Field>
+                      {draft.design.effect === "fireworks" && (
+                        <Field label="Cores dos fogos" htmlFor={inputId("fireworksColor")}>
+                          <Select id={inputId("fireworksColor")} value={draft.design.fireworksColor} onChange={event => update({ design: { ...draft.design, fireworksColor: event.target.value as InvitationDesign["fireworksColor"] } })}>
+                            <option value="multi">Multicoloridos</option>
+                            <option value="gold">Dourados</option>
+                            <option value="palette">Cor da paleta</option>
+                          </Select>
+                        </Field>
+                      )}
+                      <Button type="button" variant="outline" className="w-full sm:w-fit" disabled={draft.design.effect === "none"} onClick={() => {
+                        setPreview(true);
+                        setEffectRun(value => value + 1);
+                        window.scrollTo({ top: 0, behavior: "instant" });
+                      }}><Sparkles aria-hidden="true" />Testar efeito</Button>
                     </div>
-                    {draft.design.effect === "fireworks" && <Field label="Cores dos fogos" htmlFor={inputId("fireworksColor")}><Select id={inputId("fireworksColor")} value={draft.design.fireworksColor} onChange={event => update({ design: { ...draft.design, fireworksColor: event.target.value as InvitationDesign["fireworksColor"] } })}><option value="multi">Multicoloridos</option><option value="gold">Dourados</option><option value="palette">Cor da paleta</option></Select></Field>}
                     <p className={`studio-contrast ${contrast >= 4.5 ? "is-good" : "is-low"}`}>
                       {contrast >= 4.5 ? <Check /> : <CircleAlert />} Contraste {contrast.toFixed(1)}:1 · {contrast >= 4.5 ? "adequado" : "aumente o contraste"}
                     </p>
