@@ -1,0 +1,16 @@
+import mongoose from "mongoose";
+
+const schema = new mongoose.Schema({
+  eventId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  accountId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  tokenHash: { type: String, required: true, select: false },
+  status: { type: String, enum: ["issued", "used", "cancelled"], default: "issued", required: true },
+  checkedInAt: { type: Date, default: null },
+  checkedInBy: { type: mongoose.Schema.Types.ObjectId, default: null },
+}, { timestamps: true });
+
+schema.index({ eventId: 1, accountId: 1 }, { unique: true });
+schema.index({ tokenHash: 1 }, { unique: true });
+schema.index({ eventId: 1, status: 1 });
+
+export default mongoose.models.EventTicketDB || mongoose.model("EventTicketDB", schema);
