@@ -10,6 +10,7 @@ import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/field";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import type { MercadoPagoMode } from "@/lib/mercado-pago";
@@ -192,7 +193,6 @@ function Credentials({ mode, status }: { mode: MercadoPagoMode; status?: Credent
   const [refreshing, startTransition] = useTransition();
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const busy = request !== null || refreshing;
-  const showForm = !status || editing;
   const hintId = `${mode}-credentials-hint`;
 
   async function submit(method: "PUT" | "POST", values: { accessToken?: string; webhookSecret?: string } = {}) {
@@ -283,7 +283,31 @@ function Credentials({ mode, status }: { mode: MercadoPagoMode; status?: Credent
           </p>
         )}
 
-        {showForm && (
+        {message && !editing && (
+          <p
+            role={message.error ? "alert" : "status"}
+            className={`flex items-start gap-2 rounded-app-md px-3 py-2.5 text-sm leading-5 ${message.error ? "bg-app-danger-soft text-app-danger-ink" : "bg-app-success-soft text-app-success-ink"}`}
+          >
+            {message.error
+              ? <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              : <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
+            {message.text}
+          </p>
+        )}
+      </div>
+
+      <footer className="flex flex-wrap gap-2 border-t border-app-line p-4 sm:px-5">
+        {status && <Button type="button" size="lg" disabled={busy} onClick={() => void submit("POST")}>
+          {request === "POST" ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Activity aria-hidden="true" />}
+          {request === "POST" ? "Testando token…" : "Testar Access Token"}
+        </Button>}
+        <Button type="button" variant={status ? "outline" : "default"} size="lg" disabled={busy} onClick={() => { setEditing(true); setMessage(null); }}>
+          <Pencil aria-hidden="true" />{status ? "Editar credenciais" : "Configurar credenciais"}
+        </Button>
+      </footer>
+      <Dialog open={editing} onOpenChange={next => { if (!busy) { setEditing(next); if (!next) setMessage(null); } }}>
+        <DialogContent showCloseButton={!busy}>
+          <DialogHeader><DialogTitle>{status ? "Editar credenciais" : "Configurar credenciais"}</DialogTitle><DialogDescription>Ambiente: {environments[mode].name}. Os dados serão validados antes de salvar.</DialogDescription></DialogHeader>
           <form id={`${mode}-credentials`} onSubmit={save} className="space-y-4">
             <p id={hintId} className="text-sm leading-5 text-app-ink-muted">
               {status
@@ -320,50 +344,14 @@ function Credentials({ mode, status }: { mode: MercadoPagoMode; status?: Credent
                 placeholder={status ? "Cole uma nova assinatura secreta" : "Cole a assinatura da configuração de Webhooks"}
               />
             </Field>
+            {message?.error && <p role="alert" className="rounded-app-md bg-app-danger-soft p-3 text-sm text-app-danger-ink">{message.text}</p>}
+            <div className="flex flex-wrap justify-end gap-2 border-t border-app-line pt-4">
+              <Button type="button" variant="outline" disabled={busy} onClick={() => { setEditing(false); setMessage(null); }}>Cancelar</Button>
+              <Button type="submit" disabled={busy}>{request === "PUT" ? "Validando token…" : "Validar e salvar"}</Button>
+            </div>
           </form>
-        )}
-
-        {message && (
-          <p
-            role={message.error ? "alert" : "status"}
-            className={`flex items-start gap-2 rounded-app-md px-3 py-2.5 text-sm leading-5 ${message.error ? "bg-app-danger-soft text-app-danger-ink" : "bg-app-success-soft text-app-success-ink"}`}
-          >
-            {message.error
-              ? <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              : <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
-            {message.text}
-          </p>
-        )}
-      </div>
-
-      <footer className="flex flex-wrap gap-2 border-t border-app-line p-4 sm:px-5">
-        {showForm ? (
-          <>
-            <Button type="submit" form={`${mode}-credentials`} size="lg" disabled={busy}>
-              {request === "PUT"
-                ? <LoaderCircle aria-hidden="true" className="animate-spin" />
-                : <LockKeyhole aria-hidden="true" />}
-              {request === "PUT" ? "Validando token…" : "Validar e salvar"}
-            </Button>
-            {status && (
-              <Button type="button" variant="ghost" size="lg" disabled={busy} onClick={() => { setEditing(false); setMessage(null); }}>
-                Cancelar
-              </Button>
-            )}
-          </>
-        ) : (
-          <>
-            <Button type="button" size="lg" disabled={busy} onClick={() => void submit("POST")}>
-              {request === "POST" ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Activity aria-hidden="true" />}
-              {request === "POST" ? "Testando token…" : "Testar Access Token"}
-            </Button>
-            <Button type="button" variant="outline" size="lg" disabled={busy} onClick={() => { setEditing(true); setMessage(null); }}>
-              <Pencil aria-hidden="true" />
-              Editar credenciais
-            </Button>
-          </>
-        )}
-      </footer>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
