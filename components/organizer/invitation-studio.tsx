@@ -34,6 +34,8 @@ import {
 import {
   DEFAULT_INVITATION_DESIGN,
   INVITATION_EFFECTS,
+  INVITATION_FONTS,
+  INVITATION_FONT_OPTIONS,
   INVITATION_ORNAMENTS,
   INVITATION_PALETTES,
   INVITATION_TEMPLATE_CATALOG,
@@ -62,6 +64,10 @@ const effectLabels: Record<InvitationEffect, string> = {
   stars: "Estrelas",
   fireworks: "Fogos de artifício — lançamento e explosão",
   reveal: "Suspense de chá revelação",
+  magic: "Brilho mágico",
+  "premium-confetti": "Confete premium",
+  "rising-hearts": "Corações ascendentes",
+  "rising-petals": "Pétalas ascendentes",
 };
 const ornamentLabels = { none: "Nenhum", leaves: "Folhas", flowers: "Flores" } as const;
 const occasionIcons: Partial<Record<InvitationOccasion, string>> = {
@@ -1101,8 +1107,27 @@ export function InvitationStudio({
                         ))}
                       </div>
                     </div>
+                    <fieldset className="grid gap-3 rounded-xl border border-app-line p-3 sm:grid-cols-2">
+                      <legend className="px-2 text-sm font-semibold">Minha paleta de cores</legend>
+                      {([["background","Fundo"],["card","Card"],["text","Texto"],["button","Botões"]] as const).map(([key,label]) => <label key={key} className="flex items-center gap-3 rounded-lg border border-app-line p-2 text-sm">
+                        <input aria-label={label} type="color" className="h-10 w-12 cursor-pointer" value={draft.design.colors[key]} onChange={event => update({ design: { ...draft.design, colors: { ...draft.design.colors, [key]: event.target.value } } })} />
+                        <span>{label}<small className="block font-mono text-app-ink-muted">{draft.design.colors[key].toUpperCase()}</small></span>
+                      </label>)}
+                    </fieldset>
+                    <fieldset className="grid gap-3 rounded-xl border border-app-line p-3">
+                      <legend className="px-2 text-sm font-semibold">Tipografia personalizada</legend>
+                      {([["titleFont","Fonte do título"],["bodyFont","Fonte dos textos"]] as const).map(([key,label]) => <div key={key} className="space-y-2">
+                        <p className="text-sm font-semibold">{label}</p>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{INVITATION_FONTS.map(font => <button type="button" key={font} aria-pressed={draft.design[key] === font} onClick={() => update({ design: { ...draft.design, [key]: font } })} className="invite-font-choice"><span style={{ fontFamily: INVITATION_FONT_OPTIONS[font].family }}>Celebre</span><small>{INVITATION_FONT_OPTIONS[font].label}</small></button>)}</div>
+                      </div>)}
+                    </fieldset>
                     <div className="grid gap-4 sm:grid-cols-2">
-
+                      <Field htmlFor={inputId("dateDisplay")} label="Apresentação da data">
+                        <Select id={inputId("dateDisplay")} value={draft.design.dateDisplay} onChange={event => update({ design: { ...draft.design, dateDisplay: event.target.value as InvitationDesign["dateDisplay"] } })}><option value="date">Data tradicional</option><option value="countdown">Contagem regressiva</option><option value="both">Data e contagem regressiva</option></Select>
+                      </Field>
+                      <Field htmlFor={inputId("opening")} label="Abertura interativa">
+                        <Select id={inputId("opening")} value={draft.design.opening} onChange={event => update({ design: { ...draft.design, opening: event.target.value as InvitationDesign["opening"] } })}><option value="none">Sem abertura</option><option value="envelope">Envelope para abrir</option><option value="magic">Revelação mágica</option></Select>
+                      </Field>
                       <Field htmlFor={inputId("effect")} label="Efeito de confirmação">
                         <Select id={inputId("effect")} value={draft.design.effect} onChange={(event) => update({ design: { ...draft.design, effect: event.target.value as InvitationEffect } })}>
                           {INVITATION_EFFECTS.map((value) => <option key={value} value={value}>{effectLabels[value]}</option>)}
@@ -1114,6 +1139,7 @@ export function InvitationStudio({
                         }}><Sparkles aria-hidden="true" />Testar efeito</Button>
                       </Field>
                     </div>
+                    {draft.design.effect === "fireworks" && <Field label="Cores dos fogos" htmlFor={inputId("fireworksColor")}><Select id={inputId("fireworksColor")} value={draft.design.fireworksColor} onChange={event => update({ design: { ...draft.design, fireworksColor: event.target.value as InvitationDesign["fireworksColor"] } })}><option value="multi">Multicoloridos</option><option value="gold">Dourados</option><option value="palette">Cor da paleta</option></Select></Field>}
                     <p className={`studio-contrast ${contrast >= 4.5 ? "is-good" : "is-low"}`}>
                       {contrast >= 4.5 ? <Check /> : <CircleAlert />} Contraste {contrast.toFixed(1)}:1 · {contrast >= 4.5 ? "adequado" : "aumente o contraste"}
                     </p>

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { FIREWORK_ASCENT_MS, FIREWORK_BURST_MS, FIREWORK_LAUNCHES, FIREWORKS_DURATION_MS, rocketPoint, sparkPoint } from "@/lib/fireworks-animation";
 
-export function FireworksEffect({ color, scoped }: { color: string; scoped: boolean }) {
+export function FireworksEffect({ color, scoped, mode = "multi" }: { color: string; scoped: boolean; mode?: "multi" | "gold" | "palette" }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -57,7 +57,7 @@ export function FireworksEffect({ color, scoped }: { color: string; scoped: bool
       for (const [index, launch] of FIREWORK_LAUNCHES.entries()) {
         const age = elapsed - launch.start;
         if (age < 0 || age > FIREWORK_ASCENT_MS + FIREWORK_BURST_MS) continue;
-        const hue = index === 4 ? accent : launch.hue;
+        const hue = mode === "gold" ? ["#ffc857","#f9e29c","#eeb74d"][index % 3] : mode === "palette" ? accent : launch.hue;
         if (age < FIREWORK_ASCENT_MS) {
           const t = age / FIREWORK_ASCENT_MS;
           const point = rocketPoint(launch, t, width, height);
@@ -103,7 +103,7 @@ export function FireworksEffect({ color, scoped }: { color: string; scoped: bool
     frame = requestAnimationFrame(draw);
     motion.addEventListener("change", finish);
     return () => { finish(); motion.removeEventListener("change", finish); };
-  }, [color, scoped]);
+  }, [color, scoped, mode]);
 
   return <canvas ref={ref} aria-hidden="true" className="pointer-events-none absolute motion-reduce:hidden" style={{ visibility: "hidden" }} />;
 }

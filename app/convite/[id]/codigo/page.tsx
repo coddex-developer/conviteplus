@@ -233,7 +233,7 @@ function ConfirmCodeContent() {
   if (!draft) {
     return (
       <GuestCodePageShell>
-        {celebrating && design && <ConfirmationEffect effect={design.effect} color={design.colors.button} runKey="accepted" />}
+        {celebrating && design && <ConfirmationEffect effect={design.effect} color={design.colors.button} fireworksColor={design.fireworksColor} runKey="accepted" />}
         <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
           Confirmação por e-mail
         </p>
