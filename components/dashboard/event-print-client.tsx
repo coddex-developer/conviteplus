@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -133,9 +134,7 @@ export function EventPrintClient({ eventId }: Props) {
           <div className="absolute -right-10 -bottom-40 size-72 rounded-full border border-white/15" />
           <div className="relative flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="flex size-11 items-center justify-center rounded-2xl bg-white/15 font-heading text-lg font-bold">
-                C+
-              </span>
+              <span className="flex size-11 items-center justify-center rounded-2xl bg-white/15 font-heading text-lg font-bold"><BrandLogo width={44} height={44} icon alt="" className="size-full rounded-md p-1" /></span>
               <span className="font-heading text-lg font-semibold">ConvitePlus</span>
             </div>
             <span className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[10px] font-semibold tracking-[0.16em] uppercase">

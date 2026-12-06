@@ -17,7 +17,7 @@ export async function sendAccountAccessEmail(input: { role: "organizer" | "guest
     const link = new URL(input.active ? (input.role === "organizer" ? "/entrar" : "/convidado/entrar") : "/conta/suspensa?tipo=" + input.role, origin).href;
     const text = [title + " no ConvitePlus.", "Alteração registrada em " + at + " (horário de Brasília).", input.active ? "Você já pode entrar novamente com seu método habitual de acesso." : "O acesso à conta foi interrompido. Seus dados foram preservados. Para solicitar uma revisão, acesse o atendimento exclusivo para contas suspensas."].join("\n\n");
     await sendNotificationEmail(smtp, { to: input.email, subject: title + " · ConvitePlus", text: text + "\n\n" + link,
-      html: buildEmailHtml(emailBodyToHtml(text), link, { buttonLabel: input.active ? "Acessar minha conta" : "Solicitar revisão" }) });
+      html: buildEmailHtml(emailBodyToHtml(text), link, { logoOrigin: origin.href, buttonLabel: input.active ? "Acessar minha conta" : "Solicitar revisão" }) });
     return "sent";
   } catch (error) {
     console.error("Falha ao enviar aviso de alteração de acesso:", error);

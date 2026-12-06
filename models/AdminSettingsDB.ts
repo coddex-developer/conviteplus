@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const AdminSettingsSchema = new mongoose.Schema(
   {
     key: { type: String, required: true, unique: true, default: "primary" },
+    brandLogoUrl: { type: String, trim: true, default: "" },
     displayName: { type: String, trim: true, default: "" },
     contactEmail: { type: String, trim: true, lowercase: true, default: "" },
     contactPhone: { type: String, trim: true, default: "" },
@@ -45,7 +46,8 @@ const AdminSettingsSchema = new mongoose.Schema(
 const cachedModel = mongoose.models.AdminSettingsDB;
 if (cachedModel && (
   !cachedModel.schema.path("mercadoPagoTestMode") ||
-  !cachedModel.schema.path("publicationCreditCost")
+  !cachedModel.schema.path("publicationCreditCost") ||
+  !cachedModel.schema.path("brandLogoUrl")
 )) {
   mongoose.deleteModel("AdminSettingsDB");
 }

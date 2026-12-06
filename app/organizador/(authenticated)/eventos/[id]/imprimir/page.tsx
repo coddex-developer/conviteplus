@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, MapPin, UsersRound } from "lucide-react";
@@ -46,7 +47,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <article className="mx-auto min-h-[297mm] w-full max-w-[210mm] bg-white text-slate-900 shadow-app-lg print:min-h-0 print:max-w-none print:shadow-none">
         <header className="bg-app-brand px-8 py-9 text-white print:bg-[#7d3158]">
           <div className="flex items-center justify-between gap-4">
-            <span className="font-heading text-lg font-semibold">C+ ConvitePlus</span>
+            <span className="flex items-center gap-2 font-heading text-lg font-semibold"><BrandLogo width={40} height={40} icon alt="" className="size-10 rounded-lg" />ConvitePlus</span>
             <span className="rounded-full border border-white/25 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em]">Lista do evento</span>
           </div>
           <p className="mt-8 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-white/80">

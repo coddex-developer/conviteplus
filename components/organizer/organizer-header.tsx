@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "@/components/brand-logo";
 import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import Image from "next/image";
@@ -75,7 +76,7 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
         <div className="flex h-20 items-center gap-2 border-b border-app-line px-4">
           <Link href="/organizador" aria-label="ConvitePlus, visão geral" className="flex min-w-0 flex-1 items-center gap-2.5">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-app-brand-soft">
-              <Image src="/images/logoIcon.ico" alt="" width={30} height={30} className="size-8 rounded-xl" />
+              <BrandLogo icon alt="" width={30} height={30} className="size-8 rounded-xl" />
             </span>
             <span className={`min-w-0 ${compact ? "hidden" : ""}`}>
               <span className="block text-[10px] font-semibold tracking-[0.14em] text-app-ink-muted uppercase">ConvitePlus</span>
@@ -111,7 +112,7 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
           <div className="flex min-h-16 items-center justify-between gap-2 sm:gap-4">
           <Link href="/organizador" aria-label="ConvitePlus, visão geral" className="flex min-w-0 items-center gap-3 rounded-full pr-1">
             <span className="grid size-10 place-items-center rounded-full bg-app-surface shadow-app-xs">
-              <Image src="/images/logoIcon.ico" alt="" width={28} height={28} className="size-7 rounded-lg" />
+              <BrandLogo icon alt="" width={28} height={28} className="size-7 rounded-lg" />
             </span>
             <span className="hidden min-w-0 sm:block">
               <span className="block text-[10px] font-semibold tracking-[0.14em] text-app-ink-muted uppercase">ConvitePlus</span>

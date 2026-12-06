@@ -55,8 +55,8 @@ export function AdminSettingsClient() {
   }
 
   return <section className="space-y-4 rounded-app-xl border border-app-line bg-app-surface p-5">
-    <h2 className="font-heading text-xl font-semibold">Perfil administrativo</h2>
-    {profile ? <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit}>
+    <h2 className="font-heading text-lg font-semibold">Informações de contato</h2>
+    {profile ? <form className="grid max-w-xl gap-4" onSubmit={submit}>
       <Field label="Nome de exibição" htmlFor="displayName"><Input id="displayName" name="displayName" maxLength={100} defaultValue={profile.displayName} /></Field>
       <Field label="E-mail de contato" htmlFor="contactEmail"><Input id="contactEmail" name="contactEmail" type="email" defaultValue={profile.contactEmail} /></Field>
       <Field label="Telefone de contato" htmlFor="contactPhone"><Input id="contactPhone" name="contactPhone" type="tel" maxLength={30} defaultValue={profile.contactPhone} /></Field>

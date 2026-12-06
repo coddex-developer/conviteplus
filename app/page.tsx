@@ -1,7 +1,7 @@
+import { BrandLogo } from "@/components/brand-logo";
 import type { Metadata } from "next";
 import { publicSiteOrigin, homeTitle, homeDescription } from "@/lib/public-site-seo";
 import { HomeAnalytics } from "@/components/home-analytics";
-import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -196,7 +196,7 @@ export default function Home() {
             className="flex items-center gap-2.5"
             href="/"
           >
-            <Image alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent" src={'/images/logo.png'}/>
+            <BrandLogo alt="logo-icon" width={720} height={720} className="w-20 rounded bg-transparent"/>
           </Link>
           <p className="text-sm text-app-ink-muted">
             Mais perto de quem faz cada momento valer a pena.

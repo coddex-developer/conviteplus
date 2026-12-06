@@ -1,13 +1,24 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Legacy logo URLs, including links already embedded in emails, resolve to the current brand.
+  rewrites() {
+    return { beforeFiles: [
+      { source: "/images/logo.png", destination: "/api/public/brand-logo" },
+      { source: "/images/logoIcon.png", destination: "/api/public/brand-logo?variant=icon" },
+      { source: "/images/logoIcon.ico", destination: "/api/public/brand-logo?variant=icon" },
+      { source: "/favicon.ico", destination: "/api/public/brand-logo?variant=icon" },
+    ], afterFiles: [], fallback: [] };
+  },
+  outputFileTracingIncludes: { "/api/public/brand-logo": ["./public/images/logo.png", "./public/images/logoIcon.png"] },
   redirects() {
     return [
       ["/login", "/admin/entrar"],
       ["/dashboard", "/admin"],
       ["/dashboard/settings/cloudinary", "/admin/configuracoes/integracoes"],
       ["/dashboard/settings", "/admin/configuracoes"],
-      ["/admin/perfil", "/admin/configuracoes?tab=profile"],
+      ["/admin/perfil", "/admin/configuracoes/perfil"],
+      ["/admin/configuracoes/funcionalidades", "/admin/configuracoes"],
       ["/dashboard/notifications/email", "/admin/notificacoes/emails"],
       ["/dashboard/notifications/:type/:id", "/admin/notificacoes/historico/:type/:id"],
       ["/dashboard/notifications", "/admin/notificacoes"],

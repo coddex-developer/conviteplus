@@ -165,9 +165,16 @@ export function isValidEmailButtonUrl(value: string) {
 export function buildEmailHtml(
   bodyHtml: string,
   linkConvite: string,
-  options?: { buttonLabel?: string },
+  options?: { buttonLabel?: string; logoOrigin?: string },
 ) {
   const safeLink = escapeHtml(linkConvite || "");
+  let logoUrl = "";
+  if (options?.logoOrigin) {
+    try {
+      const url = new URL("/images/logo.png", options.logoOrigin);
+      if (url.protocol === "https:" || url.protocol === "http:") logoUrl = escapeHtml(url.href);
+    } catch { /* Keep the accessible text mark if no application URL is available. */ }
+  }
   const buttonLabel = escapeHtml(
     options?.buttonLabel?.trim() || DEFAULT_EMAIL_BUTTON_LABEL,
   );
@@ -183,9 +190,11 @@ export function buildEmailHtml(
       PRIMARY_COLOR +
       ';font-size:0;">&nbsp;</td></tr>',
     '<tr><td style="padding:28px 28px 8px;">',
-    '<span style="font-size:20px;font-weight:700;color:' +
-      PRIMARY_COLOR +
-      ';">Convite<span style="color:#1a1a1a;">Plus</span></span>',
+    logoUrl
+      ? '<img src="' + logoUrl + '" alt="ConvitePlus" width="120" style="display:block;max-width:100%;height:auto;" />'
+      : '<span style="font-size:20px;font-weight:700;color:' +
+        PRIMARY_COLOR +
+        ';">Convite<span style="color:#1a1a1a;">Plus</span></span>',
     "</td></tr>",
     '<tr><td style="padding:16px 28px 8px;font-size:15px;line-height:1.6;color:' +
       TEXT_COLOR +
@@ -291,7 +300,7 @@ export function renderEmailTemplate(
   return {
     subject,
     text,
-    html: buildEmailHtml(emailBodyToHtml(text), variables.link_convite),
+    html: buildEmailHtml(emailBodyToHtml(text), variables.link_convite, { logoOrigin: variables.link_dashboard || variables.link_convite }),
   };
 }
 

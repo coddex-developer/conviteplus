@@ -1,12 +1,12 @@
 "use client";
 
+import { BrandLogo } from "@/components/brand-logo";
 import { useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell, BookOpen, Building2, CalendarDays, ClipboardList, CreditCard, Database,
-  LayoutDashboard, LifeBuoy, LogOut, Mail, Menu, Megaphone, Package, Plug, Settings2, SlidersHorizontal,
+  LayoutDashboard, LifeBuoy, LogOut, Mail, Menu, Megaphone, Package, Plug, Settings2,
   Star, UserRound, Webhook, X, type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
@@ -42,7 +42,6 @@ const groups: { label: string; items: NavItem[] }[] = [
     { href: "/admin/documentacao", label: "Central de ajuda", icon: BookOpen },
   ] },
   { label: "Plataforma", items: [
-    { href: "/admin/configuracoes/funcionalidades", label: "Funcionalidades", icon: SlidersHorizontal },
     { href: "/admin/configuracoes/integracoes", label: "Integrações", icon: Plug },
     settings,
     { href: "/admin/saude", label: "Saúde do banco", icon: Database },
@@ -108,7 +107,7 @@ function AdminLogo({ desktop = false, onNavigate }: { desktop?: boolean; onNavig
       href="/admin"
       onClick={onNavigate}
     >
-      <Image alt="" width={40} height={40} className="size-9 rounded-lg" src="/images/logoIcon.png" />
+      <BrandLogo alt="" width={40} height={40} className="size-9 rounded-lg" icon />
       <span className="font-heading text-sm font-semibold">ConvitePlus Admin</span>
     </Link>
   );
