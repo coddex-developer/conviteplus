@@ -25,3 +25,34 @@ jobs:
           TICKETING_EXPERIMENTAL: 'false'
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'false'
+
+      - name: Start disposable MongoDB replica set
+        run: |
+          docker run -d --name ticketing-mongo -p 127.0.0.1:27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec ticketing-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' | grep -qx 1; then break; fi
+            sleep 2
+          done
+          docker exec ticketing-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in $(seq 1 30); do
+            if docker exec ticketing-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -qx true; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Real MongoDB transaction integration
+        run: node --test tests/integration/ticketing.mongo.mjs
+        env:
+          TICKETING_CI_MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
+      - name: Production bundle (ticketing flags off)
+        run: npm run build
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_build?replicaSet=rs0&directConnection=true
+          JWT_SECRET: ci-only-not-a-real-secret-0123456789
+          SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
+          NEXT_TELEMETRY_DISABLED: '1'
+          TICKETING_EXPERIMENTAL: 'false'
+          TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
+          TICKETING_ISOLATED_TEST_DATABASE: 'false'
+      - name: Remove test database container
+        if: always()
+        run: docker rm -f ticketing-mongo || true
