@@ -56,7 +56,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </ul>}
     </section>
     <section className="premium-surface space-y-4 p-5">
-      <h2 className="font-heading text-xl font-semibold">Editar perfil e acesso</h2>
+      <h2 className="font-heading text-xl font-semibold">Gerenciar conta</h2>
       <AdminAccountManager kind="guest" id={id} name={guest.name || ""} email={guest.email || ""} phone={guest.phone || ""} active={guest.active !== false} />
     </section>
   </section>;
