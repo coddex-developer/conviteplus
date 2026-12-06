@@ -3,6 +3,7 @@ import { marketplaceSettings, sellerCredentials } from "./marketplace";
 import { reconcileTestPayment } from "./orders";
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import type { Types } from "mongoose";
+import { allowFinancialAction } from "./financial-rate";
 
 export type OrderReadScope = { accountId: string } | { organizationId: Types.ObjectId } | { admin: true };
 /** Only lookup payment IDs returned by the provider for the already-authorized order. */
@@ -11,6 +12,7 @@ export async function reconcileAuthorizedOrder(orderId: string, scope: OrderRead
   const filter = "admin" in scope ? {} : scope;
   const order = await EventTicketOrderDB.findOne({ ...filter, _id: orderId, mode: "test" }).select("organizationId collectorId paymentId");
   if (!order) return "not_found";
+  if (!await allowFinancialAction("reconcile-order", String(order._id), 2)) return "rate_limited";
   const seller = await sellerCredentials(order.organizationId);
   if (!seller || seller.collectorId !== order.collectorId) return "unavailable";
   const params = new URLSearchParams({ external_reference: String(order._id), sort: "date_created", criteria: "desc", limit: "10" });

@@ -9,6 +9,8 @@ export type Scope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
 const digest = (value: string) => createHash("sha256").update(value).digest("base64url");
 export function marketplaceSettings() {
   if (process.env.TICKETING_EXPERIMENTAL !== "true" || process.env.TICKETING_MARKETPLACE_TEST_ENABLED !== "true" || process.env.VERCEL_ENV === "production" || process.env.TICKETING_ISOLATED_TEST_DATABASE !== "true") return null;
+  // Seller credentials must not depend on the authentication JWT signing secret.
+  if (!process.env.SETTINGS_ENCRYPTION_KEY || Buffer.byteLength(process.env.SETTINGS_ENCRYPTION_KEY) < 32) return null;
   const clientId = process.env.TICKETING_MP_CLIENT_ID?.trim();
   const clientSecret = process.env.TICKETING_MP_CLIENT_SECRET?.trim();
   const webhookSecret = process.env.TICKETING_MP_WEBHOOK_SECRET?.trim();

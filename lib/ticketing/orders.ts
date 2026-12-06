@@ -24,14 +24,14 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
   const eventKey = id(eventId), lotKey = id(lotId), accountKey = id(accountId);
   const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true });
   if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
-  const eventScope = await EventDB.findOne({ _id: eventKey, ticketingMode: true, published: true, archivedAt: null }).select("organizationId");
-  if (!eventScope?.organizationId) throw new TicketError("EVENT_UNAVAILABLE", 404);
+  const eventScope = await EventDB.findOne({ _id: eventKey, ticketingMode: true, published: true, archivedAt: null }).select("organizationId billingGrant rsvpDeadline published");
+  if (!eventScope?.organizationId || !await isEventPublicationActive(eventScope) || (eventScope.rsvpDeadline && eventScope.rsvpDeadline <= new Date())) throw new TicketError("EVENT_UNAVAILABLE", 404);
   const seller = await sellerCredentials(eventScope.organizationId);
   if (!seller) throw new TicketError("SELLER_NOT_CONNECTED", 409);
   const prior = await EventTicketOrderDB.findOne({ eventId: eventKey, accountId: accountKey, mode: "test" }).select("+checkoutUrl");
   if (prior) {
     if (String(prior.lotId) !== lotId || prior.grossCents !== expectedPriceCents) throw new TicketError("ORDER_EXISTS", 409);
-    if (!prior.financialReview && prior.status === "pending" && prior.expiresAt > new Date() && prior.checkoutUrl && prior.collectorId === seller.collectorId) return { orderId: String(prior._id), checkoutUrl: prior.checkoutUrl };
+    if (!prior.financialReview && await EventTicketConfigDB.exists({ eventId: eventKey, enabled: true, registrationClosesAt: { $gt: new Date() } }) && prior.status === "pending" && prior.expiresAt > new Date() && prior.checkoutUrl && prior.collectorId === seller.collectorId) return { orderId: String(prior._id), checkoutUrl: prior.checkoutUrl };
     throw new TicketError("ORDER_EXISTS", 409);
   }
   await Promise.all([EventTicketOrderDB.init(), EventTicketDB.init()]);

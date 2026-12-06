@@ -35,8 +35,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (!actor || !await GuestAccountDB.exists({ _id: actor.accountId, active: { $ne: false }, emailVerified: true })) return result("FORBIDDEN", 403);
       scope = { accountId: actor.accountId }; subject = actor.accountId;
     }
-    if (!await allowFinancialAction("reconcile:" + body.role, subject, 4) || !await allowFinancialAction("reconcile-order", id, 2)) return result("RATE_LIMITED", 429);
+    if (!await allowFinancialAction("reconcile:" + body.role, subject, 4)) return result("RATE_LIMITED", 429);
     const outcome = await reconcileAuthorizedOrder(id, scope);
+    if (outcome === "rate_limited") return result("RATE_LIMITED", 429);
     if (outcome === "not_found") return result("NOT_FOUND", 404);
     if (outcome === "unavailable") return result("UNAVAILABLE", 503);
     if (body.role === "admin" || body.role === "organizer") await recordAudit({ actorId: subject, role: body.role, resourceId: id, organizationId: "organizationId" in scope ? scope.organizationId : null, action: "ticket.order.reconcile" });
