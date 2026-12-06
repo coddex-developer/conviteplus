@@ -19,11 +19,18 @@ const schema = new mongoose.Schema({
   refundedAmountCents: { type: Number, default: 0, required: true },
   paymentMethod: { type: String, default: null },
   disputeStatus: { type: String, default: null },
+  receiptStatus: { type: String, enum: ["pending", "processing", "sent", "failed", "unknown", "skipped"], default: null },
+  receiptAttempts: { type: Number, default: 0 },
+  receiptAttemptedAt: { type: Date, default: null },
+  receiptSentAt: { type: Date, default: null },
+  receiptError: { type: String, default: "" },
   autoPublishAttempted: { type: Boolean, default: false },
   autoPublishedAt: { type: Date, default: null },
 }, { timestamps: true });
 schema.index({ mode: 1, providerPaymentId: 1 }, { unique: true });
 schema.index({ organizationId: 1, mode: 1, validUntil: -1 });
+
+schema.index({ receiptStatus: 1, receiptAttemptedAt: 1 });
 
 type CheckoutCharge = InferSchemaType<typeof schema>;
 const CheckoutChargeDB = (mongoose.models.CheckoutChargeDB as Model<CheckoutCharge> | undefined)
