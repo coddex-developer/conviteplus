@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Check, Crown, Ticket, CalendarDays, Sparkles } from "lucide-react";
+import Image from "next/image";
+import { Check, Crown, Ticket } from "lucide-react";
 import type { Types } from "mongoose";
 import { CheckoutButton } from "@/components/billing/checkout-button";
 import { PlanTypeTabs } from "@/components/billing/plan-type-tabs";
@@ -11,6 +12,9 @@ import { mercadoPagoActiveMode, mercadoPagoCheckoutUrl } from "@/lib/mercado-pag
 import { checkoutUnavailableMessage, getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
+
+const monthlyPhotos = ["/invite-assets/casal.jpg", "/invite-assets/buque.jpg", "/invite-assets/festa.jpg"];
+const packagePhotos = ["/invite-assets/bolo.jpg", "/invite-assets/baloes.jpg", "/invite-assets/mesa.jpg"];
 
 const paymentLabels: Record<string, string> = {
   approved: "Pagamento aprovado", pending: "Aguardando confirmação", in_process: "Em análise",
@@ -55,9 +59,9 @@ function PlanOptions({ offers, monthly, available, testMode }: {
                   <p className="text-xs font-semibold uppercase tracking-[0.16em]">{monthly ? "ConvitePlus · Mensal" : "ConvitePlus · Avulso"}</p>
                   <p className="max-w-40 font-heading text-lg font-semibold leading-tight">{monthly ? "Celebre mais, organize melhor" : "Sua próxima celebração"}</p>
                 </div>
-                <div className="relative mr-2 grid size-20 shrink-0 rotate-6 place-items-center rounded-[1.5rem] border border-current/10 bg-white/75 shadow-app-sm">
-                  {monthly ? <Crown className="size-9" strokeWidth={1.5} /> : <Ticket className="size-9" strokeWidth={1.5} />}
-                  <span className="absolute -right-3 -top-3 grid size-8 place-items-center rounded-full bg-app-surface shadow-app-xs">{index % 2 ? <CalendarDays className="size-4" /> : <Sparkles className="size-4" />}</span>
+                <div className="relative z-10 ml-2 mr-1 h-24 w-24 shrink-0 rotate-3 rounded-[1.25rem] border-2 border-app-surface bg-app-surface shadow-app-sm sm:w-28">
+                  <div className="relative h-full w-full overflow-hidden rounded-[1.1rem]"><Image src={(monthly ? monthlyPhotos : packagePhotos)[index % 3]} alt="" fill sizes="112px" className="object-cover" /></div>
+                  <span className="absolute -bottom-1 -left-2 grid size-9 place-items-center rounded-full bg-app-surface shadow-app-xs">{monthly ? <Crown className="size-5" strokeWidth={1.5} /> : <Ticket className="size-5" strokeWidth={1.5} />}</span>
                 </div>
                 <span className="absolute -bottom-12 right-8 size-44 rounded-full border-[18px] border-current/5" />
               </div>
