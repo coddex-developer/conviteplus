@@ -171,7 +171,7 @@ export function buildEmailHtml(
   let logoUrl = "";
   if (options?.logoOrigin) {
     try {
-      const url = new URL("/images/logo.png", options.logoOrigin);
+      const url = new URL("/api/public/brand-logo?variant=full", options.logoOrigin);
       if (url.protocol === "https:" || url.protocol === "http:") logoUrl = escapeHtml(url.href);
     } catch { /* Keep the accessible text mark if no application URL is available. */ }
   }

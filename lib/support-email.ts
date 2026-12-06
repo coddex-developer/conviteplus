@@ -51,7 +51,7 @@ export async function sendSupportEmail(ticket: TicketForEmail, event: "opened" |
       to,
       subject: event === "opened" ? "Novo chamado de suporte · ConvitePlus" : "Nova mensagem de suporte · ConvitePlus",
       text: `${title}\n\n${ticket.subject}\n\n${button}: ${link.href}`,
-      html: `<div style="background:#f4f6fb;padding:28px 12px;font-family:Arial,sans-serif;color:#25324b"><div style="max-width:540px;margin:auto;background:#fff;border:1px solid #dfe5f0;border-radius:18px;padding:28px"><p style="color:#315bb1;font-weight:bold;margin:0 0 18px">ConvitePlus</p><h1 style="font-size:22px;margin:0 0 12px">${escapeHtml(title)}</h1><p style="line-height:1.5;margin:0 0 22px">${escapeHtml(ticket.subject)}</p>${action}</div></div>`,
+      html: `<div style="background:#f4f6fb;padding:28px 12px;font-family:Arial,sans-serif;color:#25324b"><div style="max-width:540px;margin:auto;background:#fff;border:1px solid #dfe5f0;border-radius:18px;padding:28px"><div style="margin:0 0 18px"><!--conviteplus-logo--></div><h1 style="font-size:22px;margin:0 0 12px">${escapeHtml(title)}</h1><p style="line-height:1.5;margin:0 0 22px">${escapeHtml(ticket.subject)}</p>${action}</div></div>`,
     });
   } catch {
     console.error("Não foi possível enviar o aviso de suporte por e-mail.");

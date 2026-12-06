@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Bell, BookOpen, Building2, CalendarDays, ClipboardList, CreditCard, Database,
   LayoutDashboard, LifeBuoy, LogOut, Mail, Menu, Megaphone, Package, Plug, Settings2,
-  Star, UserRound, Webhook, X, type LucideIcon,
+  Star, UserRound, Webhook, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
 import { toast } from "sonner";
@@ -36,6 +36,7 @@ const groups: { label: string; items: NavItem[] }[] = [
   ] },
   { label: "Comunicação", items: [
     { href: "/admin/notificacoes", label: "Notificações", icon: Bell },
+    { href: "/admin/automacoes", label: "Automações", icon: Zap },
     { href: "/admin/notificacoes/emails", label: "Histórico de e-mails", icon: Mail },
     { href: "/admin/configuracoes/email", label: "E-mail e SMTP", icon: Mail },
     { href: "/admin/suporte", label: "Suporte", icon: LifeBuoy },
