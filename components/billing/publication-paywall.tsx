@@ -290,7 +290,7 @@ export function PublicationPaywall({
                         <ul className="mt-3 space-y-1 text-sm text-app-ink-muted">
                           <li>{offer.purchaseKind === "package" ? `${offer.maxActiveEvents} crédito(s) de publicação` : offer.maxActiveEvents === null ? "Eventos ativos ilimitados" : `${offer.maxActiveEvents} evento(s) ativo(s)`}</li>
                           <li>Até {offer.peoplePerEvent} pessoas por evento</li>
-                          {offer.purchaseKind === "package" && <li>Créditos sem validade · publicação por {offer.publicationPeriodDays} dias</li>}
+                          {offer.purchaseKind === "package" && <li>Créditos e publicação sem prazo financeiro de validade</li>}
                         </ul>
                         {!available && <p className="mt-3 text-xs font-semibold text-app-ink-muted">Contratação indisponível.</p>}
                         {available && !compatible && <p className="mt-3 text-xs font-semibold text-app-danger-ink">Não comporta a quantidade atual de pessoas.</p>}
