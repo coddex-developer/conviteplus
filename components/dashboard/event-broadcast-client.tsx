@@ -316,7 +316,7 @@ export function EventBroadcastClient({ eventId, organizer = false }: Props) {
       buildEmailHtml(
         emailBodyToHtml(fillVariables(message.trim(), variables)),
         link,
-        { buttonLabel: fillVariables(buttonLabel, variables) },
+        { buttonLabel: fillVariables(buttonLabel, variables), logoOrigin: window.location.origin },
       ),
     );
     setPreviewOpen(true);

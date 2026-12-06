@@ -8,9 +8,9 @@ import { PageSpinner } from "@/components/ui/page-spinner";
 
 export const metadata: Metadata = {
   icons: {
-    icon: '/images/logoIcon.ico',
-    apple: '/images/logoIcon.ico',
-    shortcut: '/images/logoIcon.ico'
+    icon: '/api/public/brand-logo?variant=icon',
+    apple: '/api/public/brand-logo?variant=icon',
+    shortcut: '/api/public/brand-logo?variant=icon'
   },
   title: "ConvitePlus | Admin",
   robots: { index: false, follow: false },
