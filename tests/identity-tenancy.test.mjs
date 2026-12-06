@@ -2313,7 +2313,8 @@ test("RSVP response emails distinguish statuses and target verified organization
     "@/lib/admin-settings": { getSmtpSettings: async () => ({ enabled: true }), getAdminSettingsRecord: async () => ({}) },
     "@/lib/smtp": { isSmtpConfigured: () => true, sendNotificationEmail: async (_smtp, mail) => { sent.push(mail); } },
     "@/lib/email-variables": { resolvePublicAppUrl: () => origin },
-    "@/models/EventDB": { findById: () => ({ select: () => ({ lean: async () => ({ organizationId: owner.organizationId, eventName: "Casamento" }) }) }) },
+    "@/lib/timezone": { formatDateTimeInTimeZone: () => "07/12/2026 18:00" },
+    "@/models/EventDB": { findById: () => ({ select: () => ({ lean: async () => ({ organizationId: owner.organizationId, eventName: "Casamento", dateOfEvent: "2026-12-10", timeOfEvent: "19:00", addressOfEvent: "Salão", city: "Brasília", state: "DF" }) }) }) },
     "@/models/GuestAccountDB": { findById: () => ({ select: () => ({ lean: async () => ({ email: "guest@example.test", emailVerified: true }) }) }) },
     "@/models/OrganizationMemberDB": { find: (filter) => { assert.equal(filter.organizationId, owner.organizationId); assert.equal(filter.role, "owner"); return { select: () => ({ lean: async () => [{ userId: owner.userId }] }) }; } },
     "@/models/UserDB": { find: (filter) => { assert.equal(filter.role, "organizer"); assert.deepEqual(filter._id.$in, [owner.userId]); return { select: () => ({ lean: async () => [{ login: "owner@example.test" }] }) }; } },
@@ -2325,5 +2326,7 @@ test("RSVP response emails distinguish statuses and target verified organization
   assert.equal(new Set(sent.filter(mail => mail.to === "guest@example.test").map(mail => mail.subject)).size, 3);
   assert.equal(sent.filter(mail => mail.to === "owner@example.test").length, 3);
   assert.ok(sent[0].text.includes("2 adulto(s) e 1 criança(s)"));
+  assert.ok(sent[0].text.includes("10/12/2026"));
+  assert.ok(sent[0].text.includes("Salão"));
   assert.ok(sent.every(mail => mail.html.includes("/images/logo.png")));
 });
