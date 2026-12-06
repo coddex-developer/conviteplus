@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
+import { sendAccountAccessEmail } from "@/lib/account-access-email";
 import { recordAudit } from "@/lib/audit";
 import { revokeSubjectSessions } from "@/lib/session";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
@@ -33,6 +34,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         const organizer = await UserDB.findOne({ _id: id, role: "organizer" }).session(session);
         if (!organizer) return null;
         const accessChanged = active !== undefined && organizer.active !== active;
+        const noticeEmail = organizer.emailVerifiedAt ? organizer.login : null;
         if (name !== undefined) organizer.name = name;
         if (email !== undefined) organizer.login = email;
         if (active !== undefined && accessChanged) {
@@ -49,11 +51,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
             : active ? "organizer.reactivate" : "organizer.suspend",
           reason,
         }, session);
-        return { id: String(organizer._id), active: organizer.active, name: organizer.name, email: organizer.login };
+        return { id: String(organizer._id), active: organizer.active, name: organizer.name, email: organizer.login, accessChanged, noticeEmail };
       });
-      return result
-        ? NextResponse.json(result)
-        : NextResponse.json({ message: "Organizador não encontrado." }, { status: 404 });
+      if (!result) return NextResponse.json({ message: "Organizador não encontrado." }, { status: 404 });
+      const { accessChanged, noticeEmail, ...profile } = result;
+      const notification = accessChanged ? await sendAccountAccessEmail({ role: "organizer", email: noticeEmail, active: profile.active }) : undefined;
+      return NextResponse.json({ ...profile, notification });
     } finally {
       await session.endSession();
     }

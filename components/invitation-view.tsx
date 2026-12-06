@@ -250,7 +250,8 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ credential, next: loginReturnTo }),
             });
-            const result = await response.json() as { next?: string; name?: string; message?: string };
+            const result = await response.json() as { next?: string; name?: string; message?: string; code?: string };
+            if (response.status === 403 && result.code === "account_suspended") { window.location.replace("/conta/suspensa?tipo=guest"); return; }
             if (!response.ok) throw new Error(result.message ?? "Não foi possível entrar com Google.");
             toast.success("Conta reconhecida", { description: result.name ? `Olá, ${result.name}.` : undefined });
             window.location.replace(result.next ?? loginReturnTo);

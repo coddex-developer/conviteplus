@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
 
     if (account?.active === false) {
       return NextResponse.json(
-        { message: "Esta conta está suspensa. Entre em contato com o suporte." },
+        { code: "account_suspended", message: "Esta conta está suspensa. Entre em contato com o suporte." },
         { status: 403 },
       );
     }

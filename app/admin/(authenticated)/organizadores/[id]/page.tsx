@@ -45,7 +45,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </article>) : <article className="rounded-app-xl border border-app-line bg-app-surface p-5 text-sm text-app-ink-muted sm:col-span-2">Este organizador não está vinculado a uma organização.</article>}
       </section>
       <section className="space-y-4 rounded-app-xl border border-app-line bg-app-surface p-5">
-        <h2 className="font-heading text-xl font-semibold">Editar perfil e acesso</h2>
+        <h2 className="font-heading text-xl font-semibold">Gerenciar conta</h2>
         <AdminAccountManager kind="organizer" id={id} name={user.name} email={user.login} active={user.active} />
       </section>
     </section>

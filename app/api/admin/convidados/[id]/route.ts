@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
+import { sendAccountAccessEmail } from "@/lib/account-access-email";
 import { recordAudit } from "@/lib/audit";
 import { PhoneSchema } from "@/lib/phone";
 import { revokeSubjectSessions } from "@/lib/session";
@@ -36,6 +37,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         const account = await GuestAccountDB.findById(id).session(session);
         if (!account) return null;
         const accessChanged = data.data.active !== undefined && account.active !== data.data.active;
+        const noticeEmail = account.emailVerified ? account.email : null;
         if (data.data.name !== undefined) account.name = data.data.name;
         if (data.data.email !== undefined) {
           account.email = data.data.email ?? undefined;
@@ -56,11 +58,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           action: !accessChanged ? "guest.update" : data.data.active ? "guest.reactivate" : "guest.suspend",
           reason: data.data.reason,
         }, session);
-        return account;
+        return { account, accessChanged, noticeEmail };
       });
-      return guest
-        ? NextResponse.json({ id, active: guest.active, name: guest.name })
-        : NextResponse.json({ message: "Convidado não encontrado." }, { status: 404 });
+      if (!guest) return NextResponse.json({ message: "Convidado não encontrado." }, { status: 404 });
+      const notification = guest.accessChanged ? await sendAccountAccessEmail({ role: "guest", email: guest.noticeEmail, active: guest.account.active }) : undefined;
+      return NextResponse.json({ id, active: guest.account.active, name: guest.account.name, notification });
     } finally {
       await session.endSession();
     }

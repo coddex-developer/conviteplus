@@ -174,7 +174,8 @@ function ConfirmCodeContent() {
           answers: draft.answers ?? {},
         }),
       });
-      const data = (await response.json()) as { message?: string };
+      const data = (await response.json()) as { message?: string; code?: string };
+      if (response.status === 403 && data.code === "account_suspended") { window.location.replace("/conta/suspensa?tipo=guest"); return; }
       if (!response.ok) {
         if (data.message?.toLowerCase().includes("expir")) {
           setExpiresAt(Date.now());
