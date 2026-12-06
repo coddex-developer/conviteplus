@@ -49,7 +49,7 @@ export async function sendPendingBillingReceipts(paymentId?: string) {
       ]);
       if (!buyer?.login || !membership) { await finish("skipped", "Comprador sem acesso ativo ou e-mail verificado."); return; }
       const monthly = order.kind === "monthly";
-      const heading = monthly ? "Pagamento da assinatura confirmado" : "Compra de créditos confirmada";
+      const heading = monthly ? "Sua assinatura ConvitePlus está confirmada!" : "Compra de créditos confirmada";
       const amount = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(order.amountCents / 100);
       const lines = [
         "Olá, " + (buyer.name || "organizador") + "!",
@@ -57,13 +57,13 @@ export async function sendPendingBillingReceipts(paymentId?: string) {
         "Plano: " + order.planName,
         "Valor: " + amount,
         "Data do pagamento: " + formatDateTimeInTimeZone(charge.paidAt!),
-        monthly ? "Sua assinatura foi ativada ou renovada. Consulte a validade atual em sua conta." : "Créditos adquiridos: " + charge.packageCreditGrant + ". Os créditos avulsos não expiram.",
+        monthly ? "Excelente escolha! Sua assinatura foi ativada ou renovada. Organize suas próximas celebrações com mais tranquilidade e consulte sua cobertura e benefícios na sua conta." : "Créditos adquiridos: " + charge.packageCreditGrant + ". Os créditos avulsos não expiram.",
         "Referência: " + String(order._id),
       ];
-      const href = appUrl + "/organizador/assinatura/pagamentos";
+      const href = appUrl + (monthly ? "/organizador/assinatura" : "/organizador/assinatura/pagamentos");
       const body = lines.join("\n\n");
       deliveryStarted = true;
-      await sendNotificationEmail(smtp, { to: buyer.login, subject: heading + " — ConvitePlus", text: body + "\n\n" + href, html: buildEmailHtml(emailBodyToHtml(body), href, { buttonLabel: "Ver meu pagamento" }) });
+      await sendNotificationEmail(smtp, { to: buyer.login, subject: heading + " — ConvitePlus", text: body + "\n\n" + href, html: buildEmailHtml(emailBodyToHtml(body), href, { buttonLabel: monthly ? "Conhecer meus benefícios" : "Ver meu pagamento" }) });
       await finish("sent");
       sent++;
     } catch (error) {
