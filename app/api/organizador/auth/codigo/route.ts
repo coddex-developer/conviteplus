@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import dbConnect from "@/lib/mongodb";
 import { requestOtp } from "@/lib/guest-otp";
-import UserDB from "@/models/UserDB";
 
 const Email = z.object({ email: z.email().trim().toLowerCase().max(254) }).strict();
 
@@ -12,14 +11,7 @@ export async function POST(request: NextRequest) {
 
   try {
     await dbConnect();
-    const organizer = await UserDB.findOne({ role: "organizer", login: data.data.email }).select("active").lean();
-    if (organizer && organizer.active === false) {
-      return NextResponse.json({
-        expiresInSec: 600,
-        retryAfterSec: 60,
-        message: "Se o e-mail estiver cadastrado, você receberá um código de acesso. Aguarde um minuto antes de tentar novamente.",
-      });
-    }
+    // Even suspended users can prove email ownership; the verify endpoint still denies a session.
     const outcome = await requestOtp(data.data.email, "organizer_login");
     if (!outcome.ok) {
       return NextResponse.json({ message: outcome.message, retryAfterSec: outcome.retryAfterSec }, { status: outcome.status });

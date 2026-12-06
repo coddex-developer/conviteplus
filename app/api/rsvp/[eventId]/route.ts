@@ -146,6 +146,8 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           migratedAt: new Date(),
         });
         accountCreated = true;
+      } else if (account.active === false) {
+        return NextResponse.json({ code: "account_suspended", message: "Esta conta está suspensa." }, { status: 403 });
       } else if (account.emailVerified !== true) {
         return NextResponse.json(
           { message: "Este e-mail ainda precisa ser verificado na conta do convidado." },
@@ -154,6 +156,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       }
     }
 
+    if (account.active === false) return NextResponse.json({ code: "account_suspended", message: "Esta conta está suspensa." }, { status: 403 });
     if (!account.emailVerified) {
       return NextResponse.json({ message: "Verifique seu e-mail para responder ao convite." }, { status: 403 });
     }

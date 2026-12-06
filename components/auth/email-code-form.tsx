@@ -62,7 +62,12 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(organizer ? { email: draft.email, code } : { email: draft.email, code, purpose: "login" }),
       });
-      const data = (await response.json()) as { message?: string };
+      const data = (await response.json()) as { message?: string; code?: string };
+      if (response.status === 403 && data.code === "account_suspended") {
+        clearGuestLoginDraft(role);
+        window.location.replace("/conta/suspensa?tipo=" + role);
+        return;
+      }
       if (!response.ok) {
         throw new Error(data.message ?? "Código inválido.");
       }

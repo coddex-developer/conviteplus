@@ -55,14 +55,14 @@ export async function POST(request: NextRequest) {
     await dbConnect();
     let account = await GuestAccountDB.findOne({ googleSub: identity.sub }).select("+googleSub active");
     if (account?.active === false) {
-      return NextResponse.json({ message: "Esta conta está suspensa." }, { status: 403 });
+      return NextResponse.json({ code: "account_suspended", message: "Esta conta está suspensa." }, { status: 403 });
     }
     let created = false;
     if (!account) {
       const emailAccount = await GuestAccountDB.findOne({ email: email.data, emailVerified: true })
         .select("+googleSub active");
       if (emailAccount?.active === false) {
-        return NextResponse.json({ message: "Esta conta está suspensa." }, { status: 403 });
+        return NextResponse.json({ code: "account_suspended", message: "Esta conta está suspensa." }, { status: 403 });
       }
       if (emailAccount?.googleSub && emailAccount.googleSub !== identity.sub) {
         return NextResponse.json({ message: "Este e-mail já está vinculado a outra conta Google." }, { status: 409 });

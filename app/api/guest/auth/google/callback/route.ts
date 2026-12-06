@@ -7,6 +7,7 @@ import { getGoogleOAuthSettings } from "@/lib/admin-settings";
 import dbConnect from "@/lib/mongodb";
 import { sendGuestWelcomeEmail } from "@/lib/guest-email";
 import GuestAccountDB from "@/models/GuestAccountDB";
+import UserDB from "@/models/UserDB";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { issueSession } from "@/lib/session";
@@ -92,6 +93,7 @@ function redirectTo(request: NextRequest, path: string, clearCookies = false) {
 }
 
 function fail(request: NextRequest, code: string, mode: string) {
+  if (code === "account_suspended" && (mode === "organizer" || mode !== "link" && mode !== "test")) return redirectTo(request, "/conta/suspensa?tipo=" + (mode === "organizer" ? "organizer" : "guest"), true);
   return redirectTo(
     request,
     mode === "test" ? "/admin/configuracoes/oauth?teste=falha"
@@ -204,7 +206,12 @@ export async function GET(request: NextRequest) {
       const scope = await authenticateGoogleOrganizer({
         sub: identity.sub, email: email.data, ...profile, hd: identity.hd,
       });
-      if (!scope) return fail(request, "organizer_account", mode);
+      if (!scope) {
+        const authoritative = email.data.endsWith("@gmail.com") || (typeof identity.hd === "string" && identity.hd.toLowerCase() === email.data.split("@")[1]);
+        const suspended = await UserDB.exists({ role: "organizer", login: email.data, active: false,
+          $or: [{ googleSub: identity.sub }, ...(authoritative ? [{ googleSub: { $exists: false } }, { googleSub: null }] : [])] });
+        return fail(request, suspended ? "account_suspended" : "organizer_account", mode);
+      }
       const response = redirectTo(request, safeOrganizerReturnTo(stateFlow?.nextPath ?? request.cookies.get(NEXT_COOKIE)?.value), true);
       await issueSession(response, "organizer", scope.userId, scope.organizationId);
       return response;

@@ -192,6 +192,7 @@ export function GuestLoginForm({
         </>
       ) : null}
 
+      <Link href={"/conta/suspensa?tipo=" + role} className="mt-5 block text-center text-sm font-medium text-app-brand-ink underline">Minha conta está suspensa · Atendimento</Link>
       <p className="mt-6 border-t border-app-line pt-4 text-center text-xs leading-5 text-app-ink-muted">
         {organizer
           ? <Link className="underline" href="/convidado/entrar">Acesso do convidado</Link>

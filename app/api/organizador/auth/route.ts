@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (result.kind === "suspended") {
-      return NextResponse.json({ message: "Esta conta de organizador está suspensa." }, { status: 403 });
+      return NextResponse.json({ code: "account_suspended", message: "Esta conta de organizador está suspensa." }, { status: 403 });
     }
 
     const response = NextResponse.json({
