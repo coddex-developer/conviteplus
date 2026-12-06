@@ -191,3 +191,15 @@ test("ticket studio enforces capacity, valid sale periods and review acceptance"
   assert.equal(validTicketReview({ ...review, publicRules: "" }), null);
   assert.equal(validTicketReview({ ...review, configUpdatedAt: "invalid" }), null);
 });
+
+test("settlement fields are not invented and invalid amounts stay unknown", () => {
+ const {verifyPayment}=load("lib/ticketing/payment-verification.ts");
+ const e={orderId:"abc",collectorId:"42",grossCents:10000,paymentId:"123"};
+ const p={id:123,collector_id:42,external_reference:"abc",live_mode:false,currency_id:"BRL",transaction_amount:100,transaction_amount_refunded:0,status:"approved",date_last_updated:"2026-12-06T10:00:00Z"};
+ assert.equal(verifyPayment(p,e)?.netCents,null);
+ assert.equal(verifyPayment(p,e)?.releaseStatus,"unknown");
+ assert.equal(verifyPayment({...p,transaction_details:{net_received_amount:87},fee_details:[{type:"mercadopago_fee",fee_payer:"collector",amount:5}],money_release_status:"released"},e)?.netCents,8700);
+ assert.equal(verifyPayment({...p,fee_details:[{type:"mercadopago_fee",fee_payer:"collector",amount:5}]},e)?.providerFeeCents,500);
+ assert.equal(verifyPayment({...p,transaction_details:{net_received_amount:101}},e)?.netCents,null);
+ assert.equal(verifyPayment({...p,money_release_status:"unexpected"},e)?.releaseStatus,"unknown");
+});

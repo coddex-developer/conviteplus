@@ -91,7 +91,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
       await TicketPaymentObservationDB.updateOne({ _id: paymentId, orderId: current._id }, { $set: { ...observation, issue }, $setOnInsert: { organizationId: current.organizationId, mode: "test" } }, { session, upsert: true, runValidators: true });
     };
     const update = async (fields: Record<string, unknown>) => {
-      await EventTicketOrderDB.updateOne({ _id: current._id }, { $set: { ...fields, lastVerifiedAt: new Date() } }, { session, runValidators: true });
+      await EventTicketOrderDB.updateOne({ _id: current._id }, { $set: { ...fields, lastVerifiedAt: new Date(), nextReconcileAt: new Date(Date.now() + 3600000) } }, { session, runValidators: true });
     };
     const invalidate = async () => {
       await EventTicketDB.updateOne({ _id: current.ticketId, eventId: current.eventId, accountId: current.accountId, lotId: current.lotId, orderId: current._id, status: { $in: ["reserved","issued"] } }, { $set: { status: "cancelled", tokenExpiresAt: null } }, { session });
@@ -121,7 +121,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     }
     if (payment.status !== "approved") { await record("none"); return true; }
     if (current.status === "approved") { await record(old?.issue ?? "none"); await update({ netCents: payment.netCents, providerFeeCents: payment.providerFeeCents, releaseStatus: payment.releaseStatus, releaseAt: payment.releaseAt }); return true; }
-    if (current.financialReview && current.reviewReason !== "checkout_uncertain") return review("state_conflict");
+    if (current.financialReview && !["checkout_uncertain","expired_unverified"].includes(current.reviewReason)) return review("state_conflict");
     if (!event || event.archivedAt || !event.published || !event.ticketingMode || !await isEventPublicationActive(event)) return review("unavailable_event", { status: "review", paymentId });
     // Approval after the reservation deadline is not silently accepted or discarded.
     const approvedAt = payment.approvedAt;
