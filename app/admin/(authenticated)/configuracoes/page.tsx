@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
-import { ChevronRight, History, Mail, SlidersHorizontal, UserRound, type LucideIcon } from "lucide-react";
+import { ChevronRight, History, Mail, UserRound, type LucideIcon } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { providerInfo } from "@/components/dashboard/marketing-provider-info";
 import { hasValidAdminSession } from "@/lib/admin-auth";
@@ -13,7 +13,6 @@ type Setting = { href: string; title: string; subtitle: string; description: str
 const groups: { title: string; items: Setting[] }[] = [
   { title: "Plataforma", items: [
     { href: "/admin/configuracoes/identidade-visual", title: "Identidade visual", subtitle: "Marca da plataforma", description: "Personalize a logo exibida nas páginas, nos painéis, nos acessos e nos e-mails do ConvitePlus.", action: "Gerenciar identidade visual", mark: { kind: "platform" } },
-    { href: "/admin/configuracoes/funcionalidades", title: "Funcionalidades", subtitle: "Recursos do sistema", description: "Gerencie os recursos disponíveis na plataforma e seu comportamento.", action: "Gerenciar funcionalidades", mark: { kind: "icon", icon: SlidersHorizontal } },
   ] },
   { title: "Integrações e pagamentos", items: [
     { href: "/admin/configuracoes/oauth", title: "Google OAuth", subtitle: "Autenticação com Google", description: "Configure as credenciais e gerencie o acesso pela conta Google.", action: "Gerenciar integração", mark: { kind: "brand", asset: "google" } },
