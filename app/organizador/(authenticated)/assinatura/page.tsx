@@ -3,6 +3,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, CalendarDays, CheckCircle2, Crown, Ticket, UsersRound, Wallet } from "lucide-react";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { CheckoutButton } from "@/components/billing/checkout-button";
+import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
+import { getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
+import PlanDB from "@/models/PlanDB";
 import { CheckoutCatalog } from "@/components/billing/checkout-catalog";
 import { buttonVariants } from "@/components/ui/button";
 import { formatBrl } from "@/lib/billing-display";
@@ -21,6 +25,9 @@ async function Billing() {
   const scheduled = billing.subscriptionStatus === "cancellation_scheduled";
   const pastDue = billing.subscriptionStatus === "past_due";
   const limit = billing.monthlyUsage.limit;
+  const manualRenewal = Boolean(active && row && row.status === "active" && !row.providerSubscriptionId && !row.pastDueAt && row.expiresAt.getTime() - Date.now() <= 7 * 86400000);
+  const renewalMode = manualRenewal ? await mercadoPagoActiveMode() : null;
+  const canRenew = manualRenewal && row && renewalMode ? Boolean(await PlanDB.exists({_id:row.planId, available:true,purchaseKind:"monthly",priceCents:{$gt:0}})) && (await getMercadoPagoCheckout(renewalMode)).availability.monthly : false;
   return (
     <section className="mx-auto max-w-6xl space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -44,6 +51,7 @@ async function Billing() {
             <div><UsersRound className="mb-2 size-5 text-app-brand-ink" /><p className="text-xs text-app-ink-muted">Pessoas por evento</p><p className="mt-1 font-semibold">{row.peoplePerEvent}</p></div>
           </div>
           <div className="flex flex-wrap items-center gap-3 border-t border-app-line px-6 py-4 sm:px-8">
+            {canRenew && row && renewalMode && <CheckoutButton planId={String(row.planId)} monthly testMode={renewalMode === "test"} renewal />}
             {!scheduled && <SubscriptionManagementDialog planName={row.planName} coverageUntil={row.expiresAt} />}
             <Link href="/organizador/assinatura/pagamentos" className={buttonVariants({variant:"outline"})}>Histórico de pagamentos</Link>
             {scheduled && <p className="text-sm text-app-ink-muted">Você poderá contratar novamente após o fim da cobertura atual.</p>}
