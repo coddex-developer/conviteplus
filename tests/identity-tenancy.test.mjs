@@ -322,7 +322,7 @@ test("gift endpoints reject a valid invitation when the organizer disabled gifts
   const designModule = loadSource("lib/invitation-design.ts", {});
   const { GET } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
     "@/lib/mongodb": async () => {},
-    "@/lib/gift-list": { giftIdSchema: { safeParse: () => ({ success: true }) }, hasAvailableGift: {}, readGiftList: async () => { listed = true; return []; } },
+    "@/lib/gift-list": { giftIdSchema: loadPackage("zod").z.string(), hasAvailableGift: {}, readGiftList: async () => { listed = true; return []; } },
     "@/lib/guest-auth": { getGuestSessionIdentity: async () => null },
     "@/lib/individual-invitations": {
       resolveInvitation: async () => ({ kind: "legacy" }),
@@ -334,6 +334,8 @@ test("gift endpoints reject a valid invitation when the organizer disabled gifts
       _id: ownEventId,
       invitationPublished: { ...designModule.DEFAULT_INVITATION_DESIGN, giftsEnabled: false },
     }) }) }) },
+    "@/lib/rsvp-change-notification": { recordRSVPChanges: async () => {} },
+    "@/lib/gift-reservation-email": { sendGiftReservationEmail: async () => {} },
     "@/models/GiftItemDB": {},
     "@/models/GuestAccountDB": {},
     "@/models/RSVPDB": {},
@@ -343,6 +345,50 @@ test("gift endpoints reject a valid invitation when the organizer disabled gifts
   });
   assert.equal(response.status, 404);
   assert.equal(listed, false);
+});
+
+test("gift reservation notifies the event owner only after a successful identified change", async () => {
+  const notices = [];
+  const emails = [];
+  let available = true;
+  let deadline = new Date(Date.now() + 3600000);
+  const accountId = new ObjectId(owner.userId);
+  const designModule = loadSource("lib/invitation-design.ts", {});
+  const { POST } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/lib/gift-list": { giftIdSchema: loadPackage("zod").z.string(), hasAvailableGift: {}, readGiftList: async () => [] },
+    "@/lib/guest-auth": { getGuestSessionIdentity: async () => ({ accountId: String(accountId) }) },
+    "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }), invitationMayUseEmail: () => true },
+    "@/lib/billing": { isEventPublicationActive: async () => true },
+    "@/lib/invitation-design": designModule,
+    "@/lib/rsvp-change-notification": { recordRSVPChanges: async input => notices.push(input) },
+    "@/lib/gift-reservation-email": { sendGiftReservationEmail: async input => emails.push(input) },
+    "@/models/EventDB": { findOne: () => ({ select: () => ({ lean: async () => ({
+      organizationId: new ObjectId(owner.organizationId), rsvpDeadline: deadline,
+      invitationPublished: { ...designModule.DEFAULT_INVITATION_DESIGN, giftsEnabled: true },
+    }) }) }) },
+    "@/models/GuestAccountDB": { findOne: () => ({ select: () => ({ lean: async () => ({ _id: accountId, email: "guest@example.com", name: "Conta" }) }) }) },
+    "@/models/RSVPDB": { findOne: () => ({ select: () => ({ lean: async () => ({ name: "Convidado identificado" }) }) }) },
+    "@/models/GiftItemDB": { findOneAndUpdate: async (filter, update) => {
+      assert.equal(filter.eventId, ownEventId);
+      assert.equal(update.$push.reservations.accountId, String(accountId));
+      return available ? { name: "Jogo de jantar" } : null;
+    } },
+  });
+  const reserve = () => POST(new NextRequest(origin, {
+    method: "POST", headers: { "X-Invitation-Token": "legacy", "Content-Type": "application/json" },
+    body: JSON.stringify({ id: ownEventId, action: "reserve" }),
+  }), { params: Promise.resolve({ eventId: ownEventId }) });
+  assert.equal((await reserve()).status, 200);
+  assert.equal(notices[0].changes[0].field, "giftReserved");
+  assert.equal(notices[0].guestName, "Convidado identificado");
+  assert.equal(emails[0].giftName, "Jogo de jantar");
+  available = false;
+  assert.equal((await reserve()).status, 409);
+  deadline = new Date(Date.now() - 1000);
+  assert.equal((await reserve()).status, 404);
+  assert.equal(notices.length, 1);
+  assert.equal(emails.length, 1);
 });
 
 test("Google One Tap refuses a credential from a foreign origin before verification", async () => {
