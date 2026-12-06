@@ -19,6 +19,10 @@ const schema = new mongoose.Schema({
   financialReview: { type: Boolean, default: false },
   reviewReason: { type: String, default: null },
   lastVerifiedAt: { type: Date, default: null },
+  netCents: { type: Number, default: null, min: 0, validate: (v: number | null) => v === null || Number.isSafeInteger(v) },
+  providerFeeCents: { type: Number, default: null, min: 0, validate: (v: number | null) => v === null || Number.isSafeInteger(v) },
+  releaseStatus: { type: String, enum: ["released","pending","unknown"], default: "unknown" },
+  releaseAt: { type: Date, default: null },
   refundedCents: { type: Number, min: 0, default: 0, validate: Number.isSafeInteger },
 }, { timestamps: true });
 schema.index({ eventId: 1, accountId: 1 }, { unique: true });

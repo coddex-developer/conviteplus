@@ -15,5 +15,12 @@ export function verifyPayment(value: unknown, expected: PaymentExpectation) {
   const updated = typeof p.date_last_updated === "string" ? Date.parse(p.date_last_updated) : NaN;
   if (grossCents === null || refundedCents === null || refundedCents > grossCents || !Number.isFinite(updated) || typeof p.status !== "string" || !["approved","pending","in_process","authorized","rejected","cancelled","refunded","charged_back","in_mediation"].includes(p.status)) return null;
   const approved = typeof p.date_approved === "string" ? Date.parse(p.date_approved) : NaN;
-  return { status: p.status, grossCents, refundedCents, providerUpdatedAt: new Date(updated), approvedAt: Number.isFinite(approved) ? new Date(approved) : null, amountMatches: grossCents === expected.grossCents };
+  const details = p.transaction_details && typeof p.transaction_details === "object" ? p.transaction_details as Record<string, unknown> : {};
+  const netCents = exactCents(details.net_received_amount);
+  const releaseStatus = p.money_release_status === "released" ? "released" : p.money_release_status === "pending" ? "pending" : "unknown";
+  const releaseAt = typeof p.money_release_date === "string" ? Date.parse(p.money_release_date) : NaN;
+  const fees = Array.isArray(p.fee_details) ? p.fee_details : null;
+  const mpFees = fees?.filter(f => f?.type === "mercadopago_fee" && f?.fee_payer === "collector").map(f => exactCents(f.amount));
+  const providerFeeCents = mpFees?.length && mpFees.every(f => f !== null) ? mpFees.reduce<number>((sum, f) => sum + (f ?? 0), 0) : null;
+  return { netCents, providerFeeCents, releaseStatus, releaseAt: Number.isFinite(releaseAt) ? new Date(releaseAt) : null, status: p.status, grossCents, refundedCents, providerUpdatedAt: new Date(updated), approvedAt: Number.isFinite(approved) ? new Date(approved) : null, amountMatches: grossCents === expected.grossCents };
 }
