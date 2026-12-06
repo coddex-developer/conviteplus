@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
           action = "plan.delete";
           break;
         case "availability":
-          row = await PlanDB.findByIdAndUpdate(data.id, { $set: { available: data.available } }, { session });
+          row = await PlanDB.findOneAndUpdate({ _id: data.id, deletedAt: null }, { $set: { available: data.available } }, { session });
           action = data.available ? "plan.enable" : "plan.disable";
           break;
       }
