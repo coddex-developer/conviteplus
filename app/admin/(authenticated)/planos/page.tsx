@@ -102,7 +102,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                     {purchaseKind === "package" && (
                       <>
                         <PlanDetail label="Validade dos créditos" value="Sem validade" />
-                        <PlanDetail label="Duração da publicação" value={`${publicationPeriodDays ?? 30} dias`} />
+                        <PlanDetail label="Duração da publicação" value="Sem validade" />
                       </>
                     )}
                   </dl>
