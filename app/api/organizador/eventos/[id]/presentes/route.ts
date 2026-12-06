@@ -30,9 +30,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     if (change.action === "edit") {
       const current = await GiftItemDB.findOne({ eventId: id, _id: change.id })
-        .select("received reservations").lean();
+        .select("received reservations kind").lean();
       if (!current) return NextResponse.json({ message: "Presente não encontrado." }, { status: 404 });
       const reserved = current.reservations?.length ?? 0;
+      if ((current.kind ?? "physical") !== change.gift.kind) return NextResponse.json({ message: "Não é possível alterar o tipo de um presente. Crie um novo item." }, { status: 409 });
       if (change.gift.quantity < current.received + reserved) {
         return NextResponse.json({
           message: `A quantidade não pode ser menor que ${current.received + reserved}, já reservado(s) ou recebido(s).`,
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       })));
       return NextResponse.json({ saved: true });
     }
-    const target = { eventId: id, _id: change.id };
+    const target = { eventId: id, _id: change.id, ...(change.action === "receive" ? { kind: { $ne: "pix" } } : {}) };
     const reservation = change.action === "receive" && change.reservationId
       ? (await GiftItemDB.findOne({ ...target, "reservations._id": change.reservationId }).select("reservations").lean())
         ?.reservations.find((item) => String(item._id) === change.reservationId) : undefined;

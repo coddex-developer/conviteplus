@@ -109,7 +109,7 @@ export async function createOrganizerEvent(
   scope: OrganizerScope,
   fields: Omit<z.infer<typeof EventSchema>, "published"> & { localCoverPending?: boolean },
   design?: InvitationDesign,
-  gifts: { name: string; description: string; quantity: number; url: string; image: string }[] = [],
+  gifts: OrganizerStudioGift[] = [],
 ) {
   validateCompanionNotice(fields);
   validateSchedule(fields);
@@ -149,6 +149,11 @@ export type OrganizerStudioGift = {
   quantity: number;
   url: string;
   image: string;
+  kind?: "physical" | "pix";
+  pixKey?: string;
+  pixQr?: string;
+  pixCopyPaste?: string;
+  suggestedAmount?: number;
 };
 
 export async function updateOrganizerStudioEvent(
@@ -197,6 +202,7 @@ export async function updateOrganizerStudioEvent(
       if (gift.id && !current) {
         throw new StudioGiftConflictError("A lista de presentes mudou. Atualize a página antes de continuar.");
       }
+      if (current && (current.kind ?? "physical") !== (gift.kind ?? "physical")) throw new StudioGiftConflictError("O tipo do presente não pode ser alterado.");
       const occupied = current
         ? current.received + current.reservations.length
         : 0;
@@ -259,6 +265,7 @@ export async function updateOrganizerStudioEvent(
         quantity: gift.quantity,
         url: gift.url,
         image: gift.image,
+        kind: gift.kind ?? "physical", pixKey: gift.pixKey ?? "", pixQr: gift.pixQr ?? "", pixCopyPaste: gift.pixCopyPaste ?? "", suggestedAmount: gift.suggestedAmount ?? 0,
         order,
       };
       if (current) {

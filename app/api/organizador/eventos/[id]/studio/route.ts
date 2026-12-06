@@ -11,7 +11,7 @@ import {
   updateOrganizerStudioEvent,
 } from "@/lib/organizer-events";
 import { EventSchema, validOrganizerImage } from "@/lib/event-schema";
-import { giftIdSchema, giftInput } from "@/lib/gift-list";
+import { studioGiftInput } from "@/lib/gift-list";
 import { invitationDesignSchema } from "@/lib/invitation-design";
 
 const StudioSave = EventSchema.omit({ published: true }).extend({
@@ -22,9 +22,7 @@ const StudioSave = EventSchema.omit({ published: true }).extend({
   invitationVersion: z.number().int().nonnegative(),
   design: invitationDesignSchema,
   publishDesign: z.boolean().default(false),
-  gifts: z.array(giftInput.extend({
-    id: giftIdSchema.optional(),
-  }).strict()).max(100).default([]),
+  gifts: z.array(studioGiftInput).max(100).default([]),
 }).strict();
 
 export async function PATCH(

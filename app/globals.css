@@ -2748,45 +2748,14 @@ body:has(.app-scope) {
 .studio-visual-scroll { min-height:0; max-height:min(34dvh,21rem); overflow-y:auto; overscroll-behavior:contain; padding:2px; }
 
 
-/* Studio dialogs: centre using the fixed containing block, not percentage
-   translations. This avoids competing translate/transform animations on iOS. */
-[data-slot="dialog-content"]:is(.studio-visual-dialog,.studio-template-dialog,.studio-finalize-dialog,.studio-crop-dialog,.studio-publication-dialog,.studio-pending-checkout-dialog) {
-  position: fixed;
-  inset: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
-  margin: auto;
-  width: calc(100% - 1.5rem);
-  height: fit-content;
-  max-height: calc(100vh - 1.5rem);
-  max-height: calc(100dvh - max(.75rem, env(safe-area-inset-top)) - max(.75rem, env(safe-area-inset-bottom)));
-  min-width: 0;
-  translate: none !important;
-  transform: none !important;
-  scale: none !important;
-  overscroll-behavior: contain;
-  animation: none;
-}
-[data-slot="dialog-content"].studio-visual-dialog { max-width: 36rem; }
-[data-slot="dialog-content"].studio-crop-dialog,
-[data-slot="dialog-content"].studio-pending-checkout-dialog { max-width: 32rem; }
-[data-slot="dialog-content"].studio-publication-dialog { max-width: 56rem; }
-[data-slot="dialog-content"].studio-visual-dialog { overflow-y: auto; }
-[data-slot="dialog-content"].studio-visual-dialog .studio-visual-scroll {
-  min-height: 0;
-  max-height: min(34dvh, 21rem);
-  overflow-y: auto;
-}
-@media (max-width: 639px) {
-  [data-slot="dialog-content"]:is(.studio-visual-dialog,.studio-template-dialog,.studio-finalize-dialog,.studio-crop-dialog,.studio-publication-dialog,.studio-pending-checkout-dialog) {
-    width: calc(100% - 1.5rem);
-    border-radius: 1.25rem;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-slot="dialog-content"]:is(.studio-visual-dialog,.studio-template-dialog,.studio-finalize-dialog,.studio-crop-dialog,.studio-publication-dialog,.studio-pending-checkout-dialog)[data-open] {
-    animation: cp-studio-dialog-fade-in 160ms ease-out both;
-  }
-}
-@keyframes cp-studio-dialog-fade-in { from { opacity: 0; } to { opacity: 1; } }
+/* A fixed viewport grid centres studio dialogs without position translations. */
+.cp-dialog-center { position:fixed; inset:0; z-index:51; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); place-items:center; padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); pointer-events:none; box-sizing:border-box; }
+.cp-dialog-center > [data-slot="dialog-content"].cp-dialog-panel { position:relative !important; inset:auto !important; margin:0 !important; width:100% !important; min-width:0; height:auto !important; max-height:100% !important; translate:none !important; transform:none !important; scale:none !important; pointer-events:auto; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; animation:none; }
+.cp-dialog-center > .studio-visual-dialog { max-width:36rem; }
+.cp-dialog-center > .studio-crop-dialog,.cp-dialog-center > .studio-pending-checkout-dialog,.cp-dialog-center > .gift-editor-dialog { max-width:32rem; }
+.cp-dialog-center > .studio-publication-dialog { max-width:56rem; }
+@media(prefers-reduced-motion:no-preference){.cp-dialog-center > .cp-dialog-panel[data-open]{animation:cp-studio-dialog-fade-in 160ms ease-out both}}
+@keyframes cp-studio-dialog-fade-in{from{opacity:0}to{opacity:1}}
 
 /* Shared gesture opening: studio, public invitation and guest dashboard. */
 .cp-opening { display:grid; place-items:center; min-height:65vh; min-height:65dvh; padding:5.5rem 1rem 2rem; background:var(--opening-bg); color:var(--opening-ink); }

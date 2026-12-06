@@ -48,13 +48,12 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
 }) {
-  return (
-    <DialogPortal>
-      <DialogOverlay />
+  const centered = typeof className === "string" && /(?:^|\s)(?:studio-[\w-]+-dialog|gift-editor-dialog)(?:\s|$)/.test(className)
+  const popup = (
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-[1.75rem] border border-app-line bg-app-surface p-5 text-sm text-app-ink shadow-app-lg duration-150 outline-none sm:max-w-lg data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          centered ? "cp-dialog-panel grid max-h-full w-full gap-5 overflow-y-auto rounded-[1.5rem] border border-app-line bg-app-surface p-5 text-sm text-app-ink shadow-app-lg outline-none sm:max-w-lg" : "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-[1.75rem] border border-app-line bg-app-surface p-5 text-sm text-app-ink shadow-app-lg duration-150 outline-none sm:max-w-lg data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
@@ -76,8 +75,8 @@ function DialogContent({
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>
-    </DialogPortal>
   )
+  return <DialogPortal><DialogOverlay />{centered ? <div className="cp-dialog-center">{popup}</div> : popup}</DialogPortal>
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {

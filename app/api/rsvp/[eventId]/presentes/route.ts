@@ -59,7 +59,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     if (!access.accountId) return NextResponse.json({ message: "Responda ao convite com seu e-mail verificado para reservar." }, { status: 403, headers });
     const parsed = bodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ message: "Presente inválido." }, { status: 400, headers });
-    const target = { eventId, _id: parsed.data.id };
+    const target = { eventId, _id: parsed.data.id, kind: { $ne: "pix" } };
     const gift = parsed.data.action === "reserve"
       ? await GiftItemDB.findOneAndUpdate({ ...target, "reservations.accountId": { $ne: access.accountId }, $expr: hasAvailableGift },
         { $push: { reservations: { accountId: access.accountId, guestName: access.name } } })

@@ -12,6 +12,11 @@ const schema = new mongoose.Schema({
   order: { type: Number, min: 0, default: 0, index: true },
   url: { type: String, default: "" },
   image: { type: String, default: "" },
+  kind: { type: String, enum: ["physical", "pix"], default: "physical" },
+  pixKey: { type: String, default: "", maxlength: 100 },
+  pixQr: { type: String, default: "" },
+  pixCopyPaste: { type: String, default: "", maxlength: 512 },
+  suggestedAmount: { type: Number, default: 0, min: 0 },
   quantity: { type: Number, required: true },
   received: { type: Number, required: true, default: 0 },
   reservations: { type: [reservation], default: [] },
@@ -20,7 +25,7 @@ const schema = new mongoose.Schema({
 
 type GiftItem = InferSchemaType<typeof schema>;
 const cachedModel = mongoose.models.GiftItemDB;
-if (cachedModel && (!cachedModel.schema.path("description") || !cachedModel.schema.path("order"))) {
+if (cachedModel && (!cachedModel.schema.path("description") || !cachedModel.schema.path("order") || !cachedModel.schema.path("kind"))) {
   mongoose.deleteModel("GiftItemDB");
 }
 const GiftItemDB = (mongoose.models.GiftItemDB as Model<GiftItem> | undefined)
