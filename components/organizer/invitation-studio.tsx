@@ -227,7 +227,8 @@ export function InvitationStudio({
   const imageStorageKey = initialEvent ? pendingCoverKey(initialEvent.id) : storageKey;
   const fileRef = useRef<HTMLInputElement>(null);
   const stepperRef = useRef<HTMLOListElement>(null);
-  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [cropFile, setCropFile] = useState<File | string | null>(null);
+  const cropOriginal = useRef<File | string | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
   const [draft, setDraft] = useState<Draft>(
     () => initialEvent?.draft ?? emptyDraft,
@@ -534,6 +535,7 @@ export function InvitationStudio({
   async function applyCrop(dataUrl: string) {
     if (!isLocalCover(dataUrl)) throw new Error("Não foi possível gerar o recorte.");
     await saveLocalCover(imageStorageKey, { dataUrl });
+    cropOriginal.current = cropFile;
     const nextDraft = { ...draft, image: dataUrl, localCoverPending: true, design: { ...draft.design, photoPositionX: 50, photoPositionY: 50 } };
     update(nextDraft);
     try {
@@ -543,6 +545,7 @@ export function InvitationStudio({
   }
 
   function chooseLibraryImage(image: string) {
+    cropOriginal.current = null;
     update({ image, localCoverPending: false, design: { ...draft.design, photoPositionX: 50, photoPositionY: 50 } });
     setShowLibrary(false);
   }
@@ -1067,14 +1070,15 @@ export function InvitationStudio({
                 <div className="studio-heading"><p>Etapa 5 de 8 · Imagens</p><h1>Escolha a imagem do convite</h1><span>Use sua galeria ou uma foto disponível no ConvitePlus.</span></div>
                 <section className="studio-details-panel">
                   <input ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
-                  {draft.localCoverPending && !isLocalCover(draft.image) ? <p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm">A imagem local não está disponível neste navegador. Escolha a foto novamente ou selecione uma da biblioteca.</p> : <div role="img" aria-label="Imagem selecionada" className="mx-auto h-44 w-full max-w-sm rounded-app-xl bg-app-surface-muted bg-contain bg-center bg-no-repeat" style={{ backgroundImage: "url(" + JSON.stringify(draft.image || template.photo) + ")" }} />}
-                  {(!draft.localCoverPending || isLocalCover(draft.image)) && <div className="grid gap-3 rounded-app-lg border border-app-line p-3">
-                    <p className="text-sm font-semibold">Posição da imagem no convite</p>
-                    <div className="studio-position-preview"><InvitationAppearance compact design={draft.design} event={previewEvent} /></div>
-                    <label className="grid gap-1 text-sm">Horizontal · {draft.design.photoPositionX}%<input className="w-full min-w-0" type="range" min={0} max={100} value={draft.design.photoPositionX} onChange={event => update({ design: { ...draft.design, photoPositionX: Number(event.target.value) } })} /></label>
-                    <label className="grid gap-1 text-sm">Vertical · {draft.design.photoPositionY}%<input className="w-full min-w-0" type="range" min={0} max={100} value={draft.design.photoPositionY} onChange={event => update({ design: { ...draft.design, photoPositionY: Number(event.target.value) } })} /></label>
-                    <Button type="button" variant="outline" onClick={() => update({ design: { ...draft.design, photoPositionX: 50, photoPositionY: 50 } })}><RotateCcw />Centralizar imagem</Button>
-                  </div>}
+                  {draft.localCoverPending && !isLocalCover(draft.image) ? (
+                    <p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm">A imagem local não está disponível neste navegador. Escolha a foto novamente ou selecione uma da biblioteca.</p>
+                  ) : (
+                    <div className="grid gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={draft.image || template.photo} alt="Imagem selecionada para o convite" className="mx-auto block max-h-72 w-full max-w-sm rounded-app-xl bg-app-surface-muted object-contain" />
+                      <Button type="button" variant="outline" onClick={() => setCropFile(cropOriginal.current ?? (draft.image || template.photo))}><Pencil />Ajustar recorte</Button>
+                    </div>
+                  )}
                   <div className="grid grid-cols-2 gap-2">
                     <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => fileRef.current?.click()}><ImagePlus />Minha galeria</Button>
                     <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => setShowLibrary(value => !value)}><Upload />Imagens do sistema</Button>
@@ -1083,7 +1087,7 @@ export function InvitationStudio({
                     {Array.from(new Map(INVITATION_TEMPLATE_CATALOG.map(item => [item.photo, item])).values()).map(item => <button type="button" key={item.photo} aria-pressed={draft.image === item.photo} onClick={() => chooseLibraryImage(item.photo)} className="overflow-hidden rounded-app-lg border border-app-line p-1 text-left"><span role="img" aria-label={item.label} className="block aspect-[4/3] rounded-lg bg-cover bg-center" style={{ backgroundImage: "url(" + JSON.stringify(item.photo) + ")" }} /><span className="block truncate px-1 py-1 text-xs">{item.label}</span></button>)}
                   </div>}
                   {(draft.image || draft.localCoverPending) && <Button type="button" variant="ghost" onClick={() => chooseLibraryImage("")}><Trash2 />Usar imagem padrão do modelo</Button>}
-                  <p className="text-xs text-app-ink-muted">Fotos da sua galeria ficam neste navegador até a publicação. As imagens do sistema não precisam de upload.</p>
+                  <p className="text-xs text-app-ink-muted">Fotos recortadas ficam neste navegador até a publicação. Imagens do sistema sem alterações não precisam de upload.</p>
                       <Field htmlFor={inputId("ornament")} label="Adornos">
                         <Select id={inputId("ornament")} value={draft.design.ornament} onChange={(event) => update({ design: { ...draft.design, ornament: event.target.value as InvitationDesign["ornament"] } })}>
                           {INVITATION_ORNAMENTS.map((value) => <option key={value} value={value}>{ornamentLabels[value]}</option>)}
