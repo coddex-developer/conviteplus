@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { Check, Crown, Ticket, CalendarDays, Sparkles } from "lucide-react";
 import type { Types } from "mongoose";
 import { CheckoutButton } from "@/components/billing/checkout-button";
 import { PlanTypeTabs } from "@/components/billing/plan-type-tabs";
@@ -36,7 +36,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
     <div className="space-y-3">
       {!available && <p className="rounded-app-xl border border-app-line bg-app-surface px-4 py-3 text-sm text-app-ink-muted">{checkoutUnavailableMessage}</p>}
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-        {offers.map((plan) => {
+        {offers.map((plan, index) => {
           const features = [
             monthly
               ? (plan.maxActiveEvents === null ? "Eventos ativos ilimitados" : `Até ${plan.maxActiveEvents} ${plan.maxActiveEvents === 1 ? "evento ativo" : "eventos ativos"} ao mesmo tempo`)
@@ -49,7 +49,18 @@ function PlanOptions({ offers, monthly, available, testMode }: {
           ];
 
           return (
-            <article key={String(plan._id)} className={`premium-surface flex min-w-0 flex-col overflow-hidden transition ${available ? "" : "border-app-line bg-app-surface-muted/50 opacity-55 grayscale"}`}>
+            <article key={String(plan._id)} className={`group premium-surface flex min-w-0 flex-col overflow-hidden transition hover:shadow-app-md ${available ? "" : "border-app-line bg-app-surface-muted/50 opacity-55 grayscale"}`}>
+              <div aria-hidden="true" className={`relative flex h-32 items-center justify-between overflow-hidden px-5 sm:px-6 ${monthly ? "bg-app-brand-soft text-app-brand-ink" : "bg-app-accent-soft text-app-accent-ink"}`}>
+                <div className="relative z-10 space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em]">{monthly ? "ConvitePlus · Mensal" : "ConvitePlus · Avulso"}</p>
+                  <p className="max-w-40 font-heading text-lg font-semibold leading-tight">{monthly ? "Celebre mais, organize melhor" : "Sua próxima celebração"}</p>
+                </div>
+                <div className="relative mr-2 grid size-20 shrink-0 rotate-6 place-items-center rounded-[1.5rem] border border-current/10 bg-white/75 shadow-app-sm">
+                  {monthly ? <Crown className="size-9" strokeWidth={1.5} /> : <Ticket className="size-9" strokeWidth={1.5} />}
+                  <span className="absolute -right-3 -top-3 grid size-8 place-items-center rounded-full bg-app-surface shadow-app-xs">{index % 2 ? <CalendarDays className="size-4" /> : <Sparkles className="size-4" />}</span>
+                </div>
+                <span className="absolute -bottom-12 right-8 size-44 rounded-full border-[18px] border-current/5" />
+              </div>
               <div className="flex-1 space-y-4 p-5 sm:p-6">
                 <div className="space-y-1">
                   <h3 className="font-heading text-xl font-semibold break-words text-app-ink">{plan.name}</h3>
@@ -81,16 +92,16 @@ function PlanOptions({ offers, monthly, available, testMode }: {
   );
 }
 
-export async function CheckoutCatalog({ monthlyOnly = false }: { monthlyOnly?: boolean } = {}) {
+export async function CheckoutCatalog({ monthlyOnly = false, packagesOnly = false }: { monthlyOnly?: boolean; packagesOnly?: boolean } = {}) {
   const { mode, monthly, packages } = await getBillingCatalog();
   const { availability } = await getMercadoPagoCheckout(mode);
   const defaultType = (monthly.length === 0 || (!availability.monthly && availability.package)) && packages.length > 0
     ? "package" : "monthly";
 
   return (
-    <section id="ofertas" aria-labelledby="offers-title" className="space-y-4 scroll-mt-24">
-      <h2 id="offers-title" className="font-heading text-xl font-semibold text-app-ink">{monthlyOnly ? "Assinaturas disponíveis" : "Escolha como publicar"}</h2>
-      {monthlyOnly ? <PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} /> : <PlanTypeTabs
+    <section id={packagesOnly ? "creditos" : "ofertas"} aria-labelledby={packagesOnly ? "credit-offers-title" : "offers-title"} className="space-y-4 scroll-mt-24">
+      <h2 id={packagesOnly ? "credit-offers-title" : "offers-title"} className="font-heading text-xl font-semibold text-app-ink">{packagesOnly ? "Créditos avulsos" : monthlyOnly ? "Assinaturas disponíveis" : "Escolha seu jeito de publicar"}</h2>
+      {packagesOnly ? <PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} /> : monthlyOnly ? <PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} /> : <PlanTypeTabs
         defaultType={defaultType}
         monthly={<PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} />}
         packages={<PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} />}
