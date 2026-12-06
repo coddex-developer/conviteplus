@@ -24,7 +24,7 @@ async function Content() {
   const tickets = verified ? await EventTicketDB.find({ accountId: identity.accountId }).select("_id eventId status orderId").sort({ _id: -1 }).limit(100).lean<TicketRow[]>() : [];
   const events = tickets.length ? await EventDB.find({ _id: { $in: tickets.map((ticket: TicketRow) => ticket.eventId) }, published: true, archivedAt: null }).select("_id eventName dateOfEvent timeOfEvent").lean<EventRow[]>() : [];
   const byId = new Map(events.map((event: EventRow) => [String(event._id), event] as const));
-  const history = verified ? await EventTicketOrderDB.find({ accountId: identity.accountId, mode: "test" }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>() : [];
+  const history = verified ? await EventTicketOrderDB.find({ accountId: identity.accountId, mode: "test" }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId refundState refundReason netCents providerFeeCents releaseStatus releaseAt").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>() : [];
   return <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
     <Link href="/convidado" className="text-sm font-semibold text-app-brand-ink">Voltar ao início</Link>
     <h1 className="font-heading text-2xl font-bold">Meus ingressos</h1>

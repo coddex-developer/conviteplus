@@ -27,7 +27,7 @@ async function Content() {
   ]);
   const paymentRows = await EventTicketOrderDB.aggregate<{ _id: string; count: number; gross: number; fees: number }>([{ $match: { mode: "test" } }, { $group: { _id: "$status", count: { $sum: 1 }, gross: { $sum: "$grossCents" }, fees: { $sum: "$feeCents" } } }]);
   const issues = await TicketPaymentObservationDB.find({ mode: "test", issue: { $ne: "none" } }).select("_id orderId issue grossCents refundedCents status").sort({ updatedAt: -1 }).limit(50).lean<{ _id: string; orderId: unknown; issue: string; grossCents: number; refundedCents: number; status: string }[]>();
-  const history = await EventTicketOrderDB.find({ mode: "test" }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>();
+  const history = await EventTicketOrderDB.find({ mode: "test" }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId refundState refundReason netCents providerFeeCents releaseStatus releaseAt").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>();
   const total = totals[0] ?? { events: 0, enabled: 0, capacity: 0, allocated: 0 };
   const count = (key: string) => status.find((item: Status) => item._id === key)?.count ?? 0;
   const cards = [["Eventos configurados", total.events], ["Configurações habilitadas", total.enabled], ["Capacidade cadastrada", total.capacity], ["Vagas alocadas", total.allocated], ["Ingressos válidos", count("issued")], ["Check-ins", count("used")], ["Cancelados", count("cancelled")]] as const;

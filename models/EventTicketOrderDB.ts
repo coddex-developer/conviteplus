@@ -16,6 +16,12 @@ const schema = new mongoose.Schema({
   paymentId: { type: String },
   approvedAt: { type: Date, default: null },
   reconciliationVersion: { type: Number, default: 0 },
+  refundState: { type: String, enum: ["none","requested","submitting","review","confirmed"], default: "none" },
+  refundKey: { type: String, default: null, select: false },
+  refundRequestedAt: { type: Date, default: null },
+  refundConfirmedAt: { type: Date, default: null },
+  refundReason: { type: String, default: "", maxlength: 500 },
+  nextReconcileAt: { type: Date, default: null },
   financialReview: { type: Boolean, default: false },
   reviewReason: { type: String, default: null },
   lastVerifiedAt: { type: Date, default: null },
@@ -28,4 +34,5 @@ const schema = new mongoose.Schema({
 schema.index({ eventId: 1, accountId: 1 }, { unique: true });
 schema.index({ paymentId: 1 }, { unique: true, sparse: true });
 schema.index({ organizationId: 1, createdAt: -1 });
+schema.index({ mode: 1, nextReconcileAt: 1 });
 export default mongoose.models.EventTicketOrderDB || mongoose.model("EventTicketOrderDB", schema);

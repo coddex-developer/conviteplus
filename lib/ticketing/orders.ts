@@ -116,7 +116,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
       const status = payment.status === "refunded" || payment.refundedCents === current.grossCents ? "refunded" : payment.status === "charged_back" ? "charged_back" : payment.status === "in_mediation" ? "in_mediation" : "review";
       const issue = status === "review" ? "partial_refund" : "none";
       await record(issue);
-      await update({ status, paymentId, refundedCents: payment.refundedCents, ...(issue === "none" ? {} : { financialReview: true, reviewReason: issue }) });
+      await update({ status, paymentId, refundedCents: payment.refundedCents, releaseStatus: "unknown", netCents: null, providerFeeCents: null, ...(status === "refunded" && payment.refundedCents === current.grossCents ? { refundState: "confirmed", refundConfirmedAt: new Date(), ...(current.reviewReason === "refund_pending" ? { financialReview: false, reviewReason: null } : {}) } : {}), ...(issue === "none" ? {} : { financialReview: true, reviewReason: issue }) });
       return true;
     }
     if (payment.status !== "approved") { await record("none"); return true; }
