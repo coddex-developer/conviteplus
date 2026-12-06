@@ -45,3 +45,8 @@ Este documento é planejamento inicial, não comprovação de implementação ou
 ## Fluxo gratuito controlado
 - Flag TICKETING_FREE_ENABLED desativada por padrão. Ativação explícita por proprietário, após publicação válida, sem RSVP ou pedidos anteriores; modalidade persistida no evento e guarda de RSVP centralizada. Página opt-in /ingressos/[id] com noindex; emissão autenticada, estoque por lote e evento na mesma transação, cancelamento devolve vaga. Uma inscrição por conta/evento. Lotes pagos não ativados.
 - Estúdio salva rascunho e segue à configuração de lotes. Não habilitar flags em produção sem testes de concorrência e regressão de entradas legadas.
+
+## Marketplace de teste
+- OAuth vendedor separado com state descartável, PKCE S256 e credenciais cifradas, vinculadas à organização. Apenas tokens de teste aceitos. Conectar novamente a mesma conta quando a autorização expirar; renovação automática pendente.
+- Configurar aplicação Marketplace separada e redirect URI /api/organizador/ticket-marketplace/callback. Variáveis: TICKETING_EXPERIMENTAL, TICKETING_MARKETPLACE_TEST_ENABLED, TICKETING_ISOLATED_TEST_DATABASE (true apenas em banco separado), TICKETING_MP_CLIENT_ID, TICKETING_MP_CLIENT_SECRET, TICKETING_MP_WEBHOOK_SECRET, TICKETING_MP_ORIGIN (HTTPS), TICKETING_MP_FEE_BPS (comissão explícita em pontos-base). A flag é recusada em Vercel production. Não reutilizar token de planos.
+- Adapter Checkout Pro sandbox com marketplace_fee, external_reference, vencimento e callback exclusivo. A conexão e preferência ainda dependem de validação real em sandbox e do serviço de pedidos.
