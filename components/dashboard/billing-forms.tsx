@@ -3,7 +3,7 @@
 
 import { useRouter } from "next/navigation";
 import { Pencil, Plus } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -62,6 +62,7 @@ type EditablePlan = {
 
 export function PlanEditor({ plan, modality }: { plan?: EditablePlan; modality?: "monthly" | "package" }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLDivElement>(null);
   const { pending, send } = useBillingChange("planos");
   const title = plan ? "Editar plano" : modality === "package" ? "Novo pacote avulso" : "Novo plano mensal";
 
@@ -72,12 +73,12 @@ export function PlanEditor({ plan, modality }: { plan?: EditablePlan; modality?:
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!pending) setOpen(next); }}>
-      <div className="inline-flex"><DialogTrigger render={<Button variant={plan ? "outline" : "default"} size={plan ? "default" : "lg"} />}>
+      <div ref={triggerRef} className="inline-flex"><DialogTrigger render={<Button variant={plan ? "outline" : "default"} size={plan ? "default" : "lg"} />}>
         {plan ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />}
         {plan ? "Editar" : title}
         {plan && <span className="sr-only"> {plan.name}</span>}
       </DialogTrigger></div>
-      {!plan && <ContextualAction label={title} onClick={() => setOpen(true)} hidden={open} />}
+      {!plan && <ContextualAction anchor={triggerRef} label={title} onClick={() => setOpen(true)} hidden={open} />}
       <DialogContent showCloseButton={false} className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -235,9 +236,10 @@ export function PaymentForm({ organizations }: { organizations: Option[] }) {
 
 export function BillingFormPanel({ title, children, floating = false, description = "Preencha os dados para continuar." }: { title: string; children: ReactNode; floating?: boolean; description?: string }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLDivElement>(null);
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger render={<Button type="button" variant={floating ? "default" : "outline"} />}>{title}</DialogTrigger>
-    {floating && <ContextualAction label={title} onClick={() => setOpen(true)} hidden={open} />}
+    <div ref={triggerRef} className="inline-flex max-w-full"><DialogTrigger render={<Button type="button" variant={floating ? "default" : "outline"} />}>{title}</DialogTrigger></div>
+    {floating && <ContextualAction anchor={triggerRef} label={title} onClick={() => setOpen(true)} hidden={open} />}
     <DialogContent className="sm:max-w-2xl">
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
       {children}
@@ -245,8 +247,7 @@ export function BillingFormPanel({ title, children, floating = false, descriptio
   </Dialog>;
 }
 
-function ContextualAction({ label, onClick, hidden }: { label: string; onClick: () => void; hidden: boolean }) {
-  const anchor = useRef<HTMLSpanElement>(null);
+export function ContextualAction({ anchor, label, onClick, hidden }: { anchor: RefObject<HTMLDivElement | null>; label: string; onClick: () => void; hidden: boolean }) {
   const [above, setAbove] = useState(false);
   useEffect(() => {
     const element = anchor.current;
@@ -256,12 +257,11 @@ function ContextualAction({ label, onClick, hidden }: { label: string; onClick: 
     }, { rootMargin: "-80px 0px 0px 0px" });
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [anchor]);
   const visible = above && !hidden;
   return <>
-    <span ref={anchor} aria-hidden="true" className="inline-block size-px" />
-    <div className={`fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 transition-[transform,opacity,visibility] duration-300 motion-reduce:transition-none lg:bottom-6 ${visible ? "translate-y-0 opacity-100 visible" : "translate-y-8 opacity-0 invisible pointer-events-none"}`}>
-      <Button type="button" size="lg" onClick={onClick} tabIndex={visible ? 0 : -1} className="shadow-app-lg"><Plus aria-hidden="true" />{label}</Button>
+    <div className={`fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 max-w-[calc(100%-2rem)] transition-[transform,opacity,visibility] duration-300 motion-reduce:transition-none lg:bottom-6 ${visible ? "translate-y-0 opacity-100 visible" : "translate-y-8 opacity-0 invisible pointer-events-none"}`}>
+      <Button type="button" size="lg" onClick={onClick} tabIndex={visible ? 0 : -1} className="max-w-full shadow-app-lg"><Plus aria-hidden="true" /><span className="truncate">{label}</span></Button>
     </div>
   </>;
 }
