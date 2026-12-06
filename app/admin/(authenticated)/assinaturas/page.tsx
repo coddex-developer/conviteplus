@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   return <section className="premium-page space-y-5 p-4 sm:p-7">
     <PageHeader eyebrow="Cobrança" title="Assinaturas" description="Ative, renove ou revogue acessos por organização." />
     <BillingNav current="Assinaturas" />
-    <BillingFormPanel title="Ativar, renovar ou revogar">
+    <BillingFormPanel title="Gerenciar assinatura" floating>
       <SubscriptionForm organizations={organizations.filter((row) => row.active).map((row) => ({ id: String(row._id), name: row.name }))}
         plans={plans.map((row) => ({ id: String(row._id), name: `${row.name} · ${row.periodDays} dias` }))} />
     </BillingFormPanel>
