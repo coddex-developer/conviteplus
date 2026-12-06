@@ -21,8 +21,9 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   await dbConnect();
   const event = await EventDB.findOne({ _id: id, published: true, archivedAt: null, ticketingMode: true }).select("eventName organizationId billingGrant published rsvpDeadline dateOfEvent timeOfEvent addressOfEvent city state image invitationPublished").lean();
   if (!event || !await isEventPublicationActive(event)) notFound();
-  const config = await EventTicketConfigDB.findOne({ eventId: id, enabled: true }).lean();
-  if (!config) notFound();
+  const config = await EventTicketConfigDB.findOne({ eventId: id }).lean();
+  if (!config || !config.enabled && !config.cancelledAt) notFound();
+  if (config.cancelledAt) return <main className="mx-auto max-w-3xl space-y-3 p-6"><h1 className="text-2xl font-bold">{event.eventName}</h1><p>Evento cancelado.</p><p className="whitespace-pre-wrap">{config.cancellationReason}</p><Link href="/convidado/ingressos">Consultar pedidos e devoluções</Link></main>;
   const now = new Date();
   const open = config.registrationClosesAt > now && (!event.rsvpDeadline || event.rsvpDeadline > now);
   const paidEnabled = process.env.TICKETING_SALES_PAUSED !== "true" && Boolean(event.organizationId && await sellerCredentials(event.organizationId));

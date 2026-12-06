@@ -103,6 +103,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     };
     const financial = ["approved","refunded","charged_back","in_mediation"].includes(payment.status) || payment.refundedCents > 0;
     if (!payment.amountMatches) return review("amount_mismatch");
+    if (current.paymentId && current.paymentId !== paymentId && financial) return review("additional_payment");
     if (current.reservationReleasedAt && financial && payment.status === "approved") return review("released_reservation_payment", { status: "review", paymentId });
     if (current.paymentId && current.paymentId !== paymentId) {
       if (financial) return review("additional_payment");
@@ -122,6 +123,8 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     }
     if (payment.status !== "approved") { await record("none"); return true; }
     if (current.status === "approved") { await record(old?.issue ?? "none"); await update({ netCents: payment.netCents, providerFeeCents: payment.providerFeeCents, releaseStatus: payment.releaseStatus, releaseAt: payment.releaseAt }); return true; }
+    const config = await EventTicketConfigDB.findOne({eventId:current.eventId}).select("enabled cancelledAt").session(session);
+    if (!config?.enabled || config.cancelledAt) return review("unavailable_event", {status:"review",paymentId});
     if (current.financialReview && !["checkout_uncertain","expired_unverified"].includes(current.reviewReason)) return review("state_conflict");
     if (!event || event.archivedAt || !event.published || !event.ticketingMode || !await isEventPublicationActive(event)) return review("unavailable_event", { status: "review", paymentId });
     // Approval after the reservation deadline is not silently accepted or discarded.

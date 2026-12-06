@@ -390,6 +390,12 @@ export async function archiveOrganizerEvent(scope: OrganizerScope, id: string, a
   return withDbTransaction(async (session) => {
     const match = { _id: id, organizationId: scope.organizationId };
     const currentState = archived ? null : { $ne: null };
+    if (archived && await EventDB.exists({...match,ticketingMode:true}).session(session)) {
+      const {default:Config}=await import("@/models/EventTicketConfigDB");
+      const {default:Orders}=await import("@/models/EventTicketOrderDB");
+      const config=await Config.findOne({eventId:id}).session(session);
+      if (config?.enabled || await Orders.exists({eventId:id,organizationId:scope.organizationId,status:{$nin:["refunded","expired"]}}).session(session)) throw new EventPlanLimitError("Cancele o evento e resolva os pedidos antes de arquivar.","EVENT_NOT_READY",409);
+    }
     if (!archived) {
       const archivedEvent = await EventDB.exists({ ...match, archivedAt: currentState }).session(session);
       if (archivedEvent) await requireEventCapacity(scope.organizationId, session);

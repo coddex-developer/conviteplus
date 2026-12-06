@@ -41,6 +41,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (outcome === "not_found") return result("NOT_FOUND", 404);
     if (outcome === "unavailable") return result("UNAVAILABLE", 503);
     if (body.role === "admin" || body.role === "organizer") await recordAudit({ actorId: subject, role: body.role, resourceId: id, organizationId: "organizationId" in scope ? scope.organizationId : null, action: "ticket.order.reconcile" });
-    return result(outcome === "checked" ? "CHECKED" : "NO_PAYMENT");
+    return result(outcome === "checked" || outcome === "released" ? "CHECKED" : "NO_PAYMENT");
   } catch { return result("UNAVAILABLE", 503); }
 }
