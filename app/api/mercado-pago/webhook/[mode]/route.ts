@@ -240,7 +240,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
 
     if (agreement.status === "cancelled") {
-      const cancelledSubscription = await SubscriptionDB.findOneAndUpdate(
+      await SubscriptionDB.updateOne(
         { organizationId: order.organizationId, providerSubscriptionId: preapprovalId },
         {
           $set: {
@@ -250,13 +250,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             cancellationScheduledAt: agreement.last_modified,
             suspendedReason: null,
           },
-        }, {new:true},
-      ).lean();
-      if(mode==="production"&&cancelledSubscription){
+        },
+      );
+      if(mode==="production"){
         try{
+          const cancelledSubscription = await SubscriptionDB.findOne({organizationId:order.organizationId,providerSubscriptionId:preapprovalId,status:"cancellation_scheduled"}).lean();
+          if(cancelledSubscription){
           const {notifyOrganizationOwner}=await import("@/lib/notifications/triggers");
           await notifyOrganizationOwner("subscription_cancelled",order.organizationId,{mode,dedupeKey:`subscription_cancelled:${cancelledSubscription._id}:${cancelledSubscription.expiresAt.toISOString()}`,payload:{planName:cancelledSubscription.planName,scheduled:cancelledSubscription.expiresAt.getTime()>Date.now(),expiresAt:cancelledSubscription.expiresAt.toISOString()}});
           const {flushOutboxSoon}=await import("@/lib/notifications/flush");flushOutboxSoon(3);
+          }
         }catch(error){console.error("Falha ao agendar aviso de cancelamento",error);}
       }
     }

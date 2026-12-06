@@ -13,7 +13,7 @@ async function safely(work: () => Promise<unknown>) {
 
 export async function organizationOwner(organizationId: Types.ObjectId | string, session?: ClientSession) {
   const query = OrganizationMemberDB.findOne({ organizationId, role: "owner", active: true }).select("userId");
-  const row = await (session ? query.session(session) : query).lean();
+  const row = await (session ? query.session(session) : query).lean<{userId:Types.ObjectId}|null>();
   return row?.userId ?? null;
 }
 

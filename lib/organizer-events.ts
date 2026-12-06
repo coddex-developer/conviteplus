@@ -138,17 +138,17 @@ export async function createOrganizerEvent(
       action: "event.create",
     }, session);
     const saved = await EventDB.findOne({ _id: event._id, organizationId: scope.organizationId }).select(ORGANIZER_EVENT_FIELDS).session(session).lean();
-    const first = (await EventDB.countDocuments({organizationId:scope.organizationId}).session(session)) === 1;
-    return {saved,first};
+    return saved;
   });
-  if (result?.saved && result.first) {
+  if (result) {
     try {
+      if ((await EventDB.countDocuments({organizationId:scope.organizationId})) !== 1) return result;
       const { notifyOrganizationOwner } = await import("@/lib/notifications/triggers");
-      await notifyOrganizationOwner("first_invitation_created", scope.organizationId, {eventId: result.saved._id, dedupeKey:`first_invitation:${scope.organizationId}`,payload:{eventId:String(result.saved._id),eventName:result.saved.eventName}});
+      await notifyOrganizationOwner("first_invitation_created", scope.organizationId, {eventId: result._id, dedupeKey:`first_invitation:${scope.organizationId}`,payload:{eventId:String(result._id),eventName:result.eventName}});
       const { flushOutboxSoon } = await import("@/lib/notifications/flush"); flushOutboxSoon(3);
     } catch (error) { console.error("Falha ao agendar aviso de convite",error); }
   }
-  return result?.saved ?? null;
+  return result;
 }
 
 export type OrganizerStudioGift = {

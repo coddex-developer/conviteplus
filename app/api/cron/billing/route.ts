@@ -76,7 +76,9 @@ export async function GET(request: NextRequest) {
         actorRole: "system",
       }]);
       subscriptionsExpired++;
+      try {
       if (await CheckoutChargeDB.exists({organizationId:subscription.organizationId,mode:"production",paidAt:subscription.startedAt,status:"approved"})) await notifyOrganizationOwner("subscription_expired",subscription.organizationId,{dedupeKey:`subscription_expired:${subscription._id}:${subscription.expiresAt.toISOString()}`,payload:{planName:subscription.planName,expiresAt:subscription.expiresAt.toISOString()},mode:"production"});
+      } catch (error) { console.error("Falha ao agendar vencimento",error); }
     }
 
     const monthlyRights = await EventPublicationDB.find({

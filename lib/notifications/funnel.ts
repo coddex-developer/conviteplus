@@ -13,8 +13,8 @@ const minutes = (value: number) => value * 60_000;
 
 async function ownersByOrganization(organizationIds: (Types.ObjectId | string)[]) {
   const rows = await OrganizationMemberDB.find({ organizationId: { $in: organizationIds }, role: "owner", active: true })
-    .select("organizationId userId").lean();
-  return new Map(rows.map((row) => [String(row.organizationId), row.userId]));
+    .select("organizationId userId").lean<Array<{organizationId:Types.ObjectId;userId:Types.ObjectId}>>();
+  return new Map<string,Types.ObjectId>(rows.map((row) => [String(row.organizationId), row.userId]));
 }
 
 function isComplete(event: Record<string, unknown>) {
@@ -36,9 +36,9 @@ export async function scheduleFunnelNotifications(now = new Date()) {
     const users = await UserDB.find({
       role: "organizer", active: true, marketingOptOutAt:null, emailVerifiedAt:{$ne:null},
       createdAt: { $lte: new Date(now.getTime() - minutes(settings.signup_no_invite.delayMinutes)), $gte: new Date(now.getTime() - 14 * 86_400_000) },
-    }).select("_id").limit(BATCH).lean();
+    }).select("_id").sort({_id:-1}).limit(BATCH).lean<Array<{_id:Types.ObjectId}>>();
     for (const user of users) {
-      const memberships = await OrganizationMemberDB.find({ userId: user._id, active: true }).select("organizationId").lean();
+      const memberships = await OrganizationMemberDB.find({ userId: user._id, active: true }).select("organizationId").lean<Array<{organizationId:Types.ObjectId}>>();
       if (!memberships.length || await EventDB.exists({ organizationId: { $in: memberships.map((row) => row.organizationId) } })) continue;
       count("signup_no_invite", await enqueueNotification({
         type: "signup_no_invite", recipientUserId: user._id, mode, delayMinutes: 0,
@@ -52,7 +52,7 @@ export async function scheduleFunnelNotifications(now = new Date()) {
     const drafts = await EventDB.find({
       archivedAt: null, published: false, $or: [{ billingGrant: null }, { billingGrant: { $exists: false } }],
       updatedAt: { $lte: new Date(now.getTime() - minutes(draftDelay)), $gte: new Date(now.getTime() - 14 * 86_400_000) },
-    }).select("organizationId eventName dateOfEvent timeOfEvent addressOfEvent city state updatedAt").limit(BATCH).lean();
+    }).select("organizationId eventName dateOfEvent timeOfEvent addressOfEvent city state updatedAt").sort({updatedAt:-1}).limit(BATCH).lean<Array<{_id:Types.ObjectId;organizationId:Types.ObjectId;eventName:string;dateOfEvent:string;timeOfEvent:string;addressOfEvent:string;city:string;state:string;updatedAt:Date}>>();
     const owners = await ownersByOrganization(drafts.map((event) => event.organizationId));
     for (const event of drafts) {
       const owner = owners.get(String(event.organizationId));

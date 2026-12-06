@@ -149,7 +149,8 @@ async function deliver(entry: NonNullable<Claimed>, now: Date) {
   if (!started.matchedCount) return;
   try {
     const info = await sendNotificationEmail(smtp, { to: user.login, ...content });
-    await settle(entry, { status: "accepted", sentAt: new Date(), sendStartedAt: null, messageId: String(info?.messageId ?? "").slice(0, 200), error: "", reason: "" });
+    // A persistence failure after SMTP acceptance is uncertain, never a retryable SMTP error.
+    try { await settle(entry, { status: "accepted", sentAt: new Date(), sendStartedAt: null, messageId: String(info?.messageId ?? "").slice(0, 200), error: "", reason: "" }); } catch (error) { console.error("SMTP aceitou, mas o resultado não foi persistido:",entry.type); }
   } catch (error) {
     const smtpError = (typeof error === "object" && error ? error : {}) as { responseCode?: number; command?: string };
     const definite = (typeof smtpError.responseCode === "number" && smtpError.responseCode >= 400)
@@ -165,7 +166,7 @@ async function deliver(entry: NonNullable<Claimed>, now: Date) {
 /** Processa um lote com claim atômico e lease recuperável; nenhuma falha de e-mail afeta a operação de origem. */
 export async function processOutbox(options: { limit?: number; now?: Date } = {}) {
   await dbConnect();
-  const limit = options.limit ?? 25;
+  const limit = Math.max(1,Math.min(50,options.limit ?? 15));
   let processed = 0;
   for (; processed < limit; processed++) {
     const now = options.now ?? new Date();

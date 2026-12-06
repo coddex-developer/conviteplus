@@ -54,7 +54,7 @@ const when = (value: unknown) => {
 };
 
 async function organizationIds(userId: Types.ObjectId) {
-  const rows = await OrganizationMemberDB.find({ userId, active: true }).select("organizationId").lean();
+  const rows = await OrganizationMemberDB.find({ userId, active: true }).select("organizationId").lean<Array<{organizationId:Types.ObjectId}>>();
   return rows.map((row) => row.organizationId);
 }
 
@@ -68,7 +68,7 @@ async function activeRecipient(entry: OutboxEntry): Promise<SendDecision> {
 
 async function hasActiveCheckout(organizationId: Types.ObjectId | null | undefined) {
   return Boolean(await CheckoutOrderDB.exists({
-    organizationId,
+    organizationId, mode:"production",
     paymentState: { $in: ["awaiting_payment", "checkout_created", "processing", "reconciliation_required"] },
     createdAt: { $gte: new Date(Date.now() - 2 * 86_400_000) },
   }));
