@@ -12,6 +12,7 @@ const sections = [
   ["/admin/notificacoes/emails", "Histórico de e-mails"],
   ["/admin/configuracoes/mercado-pago", "Mercado Pago"],
   ["/admin/marketing", "Publicidade e remarketing"],
+  ["/admin/configuracoes/identidade-visual", "Identidade visual"],
 ];
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
