@@ -61,3 +61,12 @@ test("lot rules enforce whole seat counts and valid sale windows", () => {
   assert.equal(validateLotDraft({ ...base, endsAt: base.startsAt }, now), null);
   assert.equal(validateLotDraft({ ...base, endsAt: "2026-12-05T00:00:00Z" }, now), null);
 });
+
+test("QR version 3-L matches independent byte-mode mask-zero reference", () => {
+  const { ticketQr } = load("lib/ticketing/qr.ts");
+  const { createHash } = require("node:crypto");
+  const matrix = ticketQr("A".repeat(43));
+  assert.equal(matrix.length, 29);
+  assert.ok(matrix.every(row => row.length === 29));
+  assert.equal(createHash("sha256").update(matrix.flat().map(x => x ? "1" : "0").join("")).digest("hex"), "b9c763bc182ca0de6563a186200b1f7b9e02d1becccf39ef41a812d5d8742c4b");
+});

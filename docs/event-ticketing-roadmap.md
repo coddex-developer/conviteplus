@@ -38,3 +38,6 @@ Este documento é planejamento inicial, não comprovação de implementação ou
 - Criação e remoção por proprietário, vinculadas à organização e ao evento; guarda transacional compartilhada com a capacidade do evento. O total de lotes não pode ultrapassar a configuração nem o benefício de publicação. Redução de capacidade ou prazo incompatível é rejeitada.
 - Venda real depende de estoque/reservas por pedido, expiração, emissão pós-pagamento, OAuth de cada vendedor e conciliação. Checkout Pro marketplace 1:1 usa access token do vendedor e marketplace_fee: https://www.mercadopago.com.br/developers/pt/docs/split-payments/split-1-1/integration-configuration/integrate-marketplace
 - Não foi definida comissão comercial. Não há operação financeira nem repasse ativo. A configuração é experimental, e não substitui testes de integração.
+
+## QR Code e leitura
+- QR local sem serviço externo ou exposição do token. Matriz fixa 3-L, teste de referência independente. Leitura por BarcodeDetector (câmera e imagem) quando suportado; código manual é fallback, inclusive em Safari sem suporte. A leitura só preenche o formulário; confirmação usa check-in existente. Teste físico de iOS/Android pendente.

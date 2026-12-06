@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import TicketScanner from "@/components/organizer/ticket-scanner";
 
 export default function TicketManagement({ eventId }: { eventId: string }) {
   const [capacity, setCapacity] = useState("100");
@@ -36,6 +37,7 @@ export default function TicketManagement({ eventId }: { eventId: string }) {
     </form>
     <button className="rounded-lg border px-4 py-2" disabled={busy} onClick={() => void run("refresh")}>Consultar ocupação</button>
     {stats && <p>Ocupação: {stats.allocated}/{stats.capacity} · Entradas: {stats.used}</p>}
+    <TicketScanner onScan={setToken} />
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); void run("check"); }}>
       <label className="block">Código do ingresso<input className="block w-full rounded-lg border p-2" required autoComplete="off" value={token} onChange={e => setToken(e.target.value)} /></label>
       <button className="rounded-lg border px-4 py-2" disabled={busy}>Validar entrada</button>
