@@ -12,6 +12,7 @@ export default function TicketRegistration({ eventId, lotId, paid = false, price
   const [coupon,setCoupon]=useState("");const [quote,setQuote]=useState<{code:string;unitPriceCents:number}|null>(null);
   async function issue() {
     if (inFlight.current) return;
+    if(!confirmed)window.dispatchEvent(new CustomEvent("conviteplus-ticket-selected",{detail:eventId}));
     if(paid&&!confirmed){
       if(coupons&&coupon.trim()){
         inFlight.current=true;setBusy(true);setMessage("");try{const r=await fetch("/api/guest/events/"+encodeURIComponent(eventId)+"/ticket-coupon",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lotId,code:coupon}),cache:"no-store"});const d=await r.json();if(!r.ok||typeof d.code!=="string"||!Number.isSafeInteger(d.unitPriceCents)||d.unitPriceCents<=0||d.unitPriceCents>priceCents)throw Error();setQuote(d);}catch{setMessage("Cupom inválido ou indisponível.");return;}finally{inFlight.current=false;setBusy(false);}

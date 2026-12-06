@@ -15,6 +15,7 @@ import TicketTeam from "@/components/organizer/ticket-team";
 import TicketCoupons from "@/components/organizer/ticket-coupons";
 import TicketVisibility from "@/components/organizer/ticket-visibility";
 import TicketWaitlistDB from "@/models/TicketWaitlistDB";
+import TicketEventDashboard from "@/components/organizer/ticket-event-dashboard";
 
 type Props = { params: Promise<{ id: string }> };
 async function Content({ params }: Props) {
@@ -36,6 +37,7 @@ async function Content({ params }: Props) {
     <Link href="/organizador/ingressos/recebimentos" className="inline-flex min-h-11 items-center rounded-xl border border-app-line px-3 font-semibold text-app-brand-ink">Configurar recebimentos Mercado Pago</Link>
     <a href={`/api/ticket-marketplace/export?role=organizer&event=${encodeURIComponent(id)}`} className="block font-semibold underline">Exportar pedidos deste evento</a>
     <p className="text-sm text-app-ink-muted">Configure ingressos e lotes. Pagamentos disponíveis apenas no sandbox quando configurado.</p>
+    {config&&<TicketEventDashboard eventId={id} organizationId={String(scope.organizationId)}/>}
     {config?.cancelledAt ? null : !config?.enabled ? <TicketCreationStudio key={id} eventId={id} event={{ eventName: event.eventName, image: event.image, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, description: design?.message ?? "", design, organizerDisplayName: "", publicRules: "" }} published={event.published === true} paidReady={paidReady} feeBps={settings?.feeBps ?? null} activationEnabled={process.env.TICKETING_FREE_ENABLED === "true"} /> : <><TicketManagement eventId={id} eventName={event.eventName} freeEnabled={process.env.TICKETING_FREE_ENABLED === "true"} /><TicketLotManagement eventId={id} /></>}
     {config?.enabled&&!config.cancelledAt&&settings&&process.env.TICKETING_COUPONS_TEST_ENABLED==="true"&&<TicketCoupons eventId={id}/>}
     {config?.enabled&&!config.cancelledAt&&<TicketVisibility eventId={id} publicListing={config.publicListing===true} waitlistEnabled={config.waitlistEnabled===true} waiting={waiting}/>}

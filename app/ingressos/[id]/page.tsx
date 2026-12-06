@@ -15,6 +15,7 @@ import TicketEventSummary from "@/components/guest/ticket-event-summary";
 import { invitationDesignForClient } from "@/lib/invitation-design";
 import TicketWaitlistDB from "@/models/TicketWaitlistDB";
 import TicketWaitlist from "@/components/guest/ticket-waitlist";
+import TicketTraffic from "@/components/guest/ticket-traffic";
 import {ticketIndexV2Ready} from "@/lib/ticketing/index-readiness";
 import { sequenceOpen,type SequenceLot } from "@/lib/ticketing/lot-sequence-rules";
 export const metadata: Metadata = { title: "ConvitePlus | Ingressos", robots: { index: false, follow: false } };
@@ -45,6 +46,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     {lots.map((lot: Lot) => <article key={String(lot._id)} className="space-y-3 rounded-2xl border border-app-line bg-app-surface p-5"><h2 className="text-lg font-semibold">{lot.name}</h2><p>{lot.priceCents > 0 ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(lot.priceCents / 100) + " · Teste" : "Gratuito"} · {Math.max(0, Math.min(lot.capacity - (lot.allocated ?? 0), config.capacity - config.allocated, (event.billingGrant?.peoplePerEvent ?? 0) - config.allocated))} vagas disponíveis</p>{lot.entryClosesAt && <p className="text-sm">Entrada até {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(lot.entryClosesAt)}</p>}{identity ? <TicketRegistration eventId={id} lotId={String(lot._id)} paid={lot.priceCents > 0} priceCents={lot.priceCents} coupons={paidEnabled&&process.env.TICKETING_COUPONS_TEST_ENABLED==="true"} maxQuantity={multi?Math.max(1,Math.min(10,lot.capacity-(lot.allocated??0),config.capacity-config.allocated,(event.billingGrant?.peoplePerEvent??0)-config.allocated)):1} /> : <Link href={`/convidado/entrar?next=${encodeURIComponent("/ingressos/" + id)}`} className="inline-flex rounded-xl border px-4 py-3 font-semibold">Entrar para inscrever-se</Link>}</article>)}
     {open && !lots.length && <p>Nenhum lote está disponível neste horário.</p>}
     {config.waitlistEnabled&&open&&(full||wait)&& (identity?<TicketWaitlist eventId={id} joined={Boolean(wait)}/>:<Link href={"/convidado/entrar?next="+encodeURIComponent("/ingressos/"+id)}>Entrar para consultar a lista de espera</Link>)}
+    {open&&<TicketTraffic eventId={id}/>}
     {identity && <Link href="/convidado/ingressos" className="underline">Meus ingressos</Link>}
   </main>;
 }
