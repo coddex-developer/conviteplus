@@ -1,0 +1,13 @@
+import mongoose from "mongoose";
+const schema = new mongoose.Schema({
+  eventId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  organizationId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  name: { type: String, required: true, trim: true, maxlength: 80 },
+  priceCents: { type: Number, required: true, min: 0, max: 99999999, validate: Number.isSafeInteger },
+  capacity: { type: Number, required: true, min: 1, max: 100000, validate: Number.isSafeInteger },
+  startsAt: { type: Date, required: true },
+  endsAt: { type: Date, required: true },
+  status: { type: String, enum: ["draft"], default: "draft", required: true },
+}, { timestamps: true });
+schema.index({ organizationId: 1, eventId: 1, createdAt: -1 });
+export default mongoose.models.EventTicketLotDB || mongoose.model("EventTicketLotDB", schema);

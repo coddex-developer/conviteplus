@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requireOrganizerPage, getOrganizerPageEvent } from "@/lib/organizer-page";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import TicketManagement from "@/components/organizer/ticket-management";
+import TicketLotManagement from "@/components/organizer/ticket-lot-management";
 import { PageSpinner } from "@/components/ui/page-spinner";
 
 type Props = { params: Promise<{ id: string }> };
@@ -18,6 +19,7 @@ async function Content({ params }: Props) {
     <h1 className="font-heading text-2xl font-bold">Gestão de ingressos</h1>
     <p className="text-sm text-app-ink-muted">Ambiente de preparação. Nenhuma venda ou emissão ao público está liberada.</p>
     <TicketManagement eventId={id} />
+    <TicketLotManagement eventId={id} />
   </main>;
 }
 export default function Page(props: Props) {

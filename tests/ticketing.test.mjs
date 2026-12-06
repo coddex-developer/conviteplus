@@ -43,3 +43,21 @@ test("ticket issuing is unreachable when the experimental environment flag is of
     else process.env.TICKETING_EXPERIMENTAL = old;
   }
 });
+
+test("lot prices use exact BRL cents and reject ambiguous formatting", () => {
+  const { parseBrlCents } = load("lib/ticketing/lot-rules.ts");
+  assert.equal(parseBrlCents("0"), 0);
+  assert.equal(parseBrlCents("19,99"), 1999);
+  assert.equal(parseBrlCents("12.3"), 1230);
+  for (const bad of ["-1", "1.234,56", "1.001", "1e3", "NaN", "1000000"]) assert.equal(parseBrlCents(bad), null);
+});
+test("lot rules enforce whole seat counts and valid sale windows", () => {
+  const { validateLotDraft } = load("lib/ticketing/lot-rules.ts");
+  const now = new Date("2026-12-06T00:00:00Z");
+  const base = { name: "Cortesia", priceCents: 0, capacity: 10, startsAt: "2026-12-07T00:00:00Z", endsAt: "2026-12-07T03:00:00Z" };
+  assert.equal(validateLotDraft(base, now)?.priceCents, 0);
+  assert.equal(validateLotDraft({ ...base, capacity: 1.5 }, now), null);
+  assert.equal(validateLotDraft({ ...base, priceCents: -1 }, now), null);
+  assert.equal(validateLotDraft({ ...base, endsAt: base.startsAt }, now), null);
+  assert.equal(validateLotDraft({ ...base, endsAt: "2026-12-05T00:00:00Z" }, now), null);
+});

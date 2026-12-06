@@ -32,3 +32,9 @@ Este documento é planejamento inicial, não comprovação de implementação ou
 - /convidado/ingressos com acesso restrito à conta verificada, listagem sem hashes e menu condicionado à flag experimental.
 - Recuperação de código manual com rotação e verificação da publicação; cancelamento explícito. Uma inscrição cancelada pode ser reemitida se houver vaga e as condições da inscrição continuarem válidas.
 - QR visual, scanner e inscrição pública seguem pendentes. O código de entrada manual não substitui a validação do fluxo público.
+
+## Entrega incremental — lotes e cortesias
+- Rascunhos de lotes gratuitos ou pagos, com quantidade, centavos inteiros e janela de disponibilidade. Interface de preparação, não checkout.
+- Criação e remoção por proprietário, vinculadas à organização e ao evento; guarda transacional compartilhada com a capacidade do evento. O total de lotes não pode ultrapassar a configuração nem o benefício de publicação. Redução de capacidade ou prazo incompatível é rejeitada.
+- Venda real depende de estoque/reservas por pedido, expiração, emissão pós-pagamento, OAuth de cada vendedor e conciliação. Checkout Pro marketplace 1:1 usa access token do vendedor e marketplace_fee: https://www.mercadopago.com.br/developers/pt/docs/split-payments/split-1-1/integration-configuration/integrate-marketplace
+- Não foi definida comissão comercial. Não há operação financeira nem repasse ativo. A configuração é experimental, e não substitui testes de integração.

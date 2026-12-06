@@ -8,6 +8,7 @@ import EventTicketDB from "@/models/EventTicketDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import RSVPDB from "@/models/RSVPDB";
+import EventTicketLotDB from "@/models/EventTicketLotDB";
 
 async function authorize(request: NextRequest, id: string) {
   if (process.env.TICKETING_EXPERIMENTAL !== "true" || !/^[a-f0-9]{24}$/i.test(id)) return null;
@@ -37,6 +38,8 @@ export async function PUT(request: NextRequest, context: Context) {
     if (!event || !event.billingGrant || capacity > event.billingGrant.peoplePerEvent || (event.rsvpDeadline && closes > event.rsvpDeadline)) return null;
     const existing = await EventTicketConfigDB.findOne({ eventId: auth.eventId }).session(session);
     if (existing && capacity < existing.allocated) return null;
+    const lotTotals = await EventTicketLotDB.aggregate<{ capacity: number; lastEnd: Date }>([{ $match: { eventId: auth.eventId, organizationId: auth.scope.organizationId } }, { $group: { _id: null, capacity: { $sum: "$capacity" }, lastEnd: { $max: "$endsAt" } } }]).session(session);
+    if (lotTotals[0] && (capacity < lotTotals[0].capacity || closes < lotTotals[0].lastEnd)) return null;
     if (event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session)) return null;
     // Activation remains prohibited until all legacy RSVP entry points are isolated.
     return EventTicketConfigDB.findOneAndUpdate({ eventId: auth.eventId }, { $set: { capacity, registrationClosesAt: closes, enabled: false }, $setOnInsert: { allocated: 0 } }, { upsert: true, new: true, session, runValidators: true });
