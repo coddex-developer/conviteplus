@@ -1,3 +1,4 @@
+import { resolveProfilePictures } from "@/lib/shared-profile-picture";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { parseEventUpdate, validOrganizerImage } from "@/lib/event-schema";
@@ -72,8 +73,9 @@ export async function GET(request: NextRequest, { params }: Context) {
       : [];
     const accountIds = rows.flatMap((row) => row.accountId ? [row.accountId] : []);
     const accounts = accountIds.length
-      ? await GuestAccountDB.find({ _id: { $in: accountIds } }).select("name email googlePicture").lean()
+      ? await GuestAccountDB.find({ _id: { $in: accountIds } }).select("name email emailVerified googlePicture profilePicture profilePictureUpdatedAt").lean()
       : [];
+    const pictures = await resolveProfilePictures("guest",accounts);
     const accountMap = new Map(accounts.map((account) => [String(account._id), account]));
     const rsvpStats = counts[0];
     const guestRows = rows.map((guest) => {
@@ -83,7 +85,7 @@ export async function GET(request: NextRequest, { params }: Context) {
         name: account?.name || guest.name,
         phone: guest.phone ?? "",
         email: account?.email ?? null,
-        googlePicture: account?.googlePicture ?? null,
+        googlePicture: account ? pictures.get(String(account._id)) ?? null : null,
         googleName: account?.name ?? null,
         status: guest.status,
         companionCount: guest.companionCount,

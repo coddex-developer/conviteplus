@@ -1,3 +1,4 @@
+import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
@@ -19,8 +20,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
   const { id } = await params;
   if (!/^[a-f0-9]{24}$/i.test(id)) notFound();
-  const guest = await GuestAccountDB.findById(id).select("name email phone emailVerified active createdAt googlePicture").lean();
+  const guest = await GuestAccountDB.findById(id).select("name email phone emailVerified active createdAt googlePicture profilePicture profilePictureUpdatedAt").lean();
   if (!guest) notFound();
+  const picture = await resolveProfilePicture("guest",guest);
   const [responses, requests] = await Promise.all([
     RSVPDB.find({ accountId: guest._id }).select("eventId status companionCount updatedAt").sort({ updatedAt: -1 }).lean(),
     ParticipationRequestDB.find({ accountId: guest._id }).select("eventId status updatedAt").sort({ updatedAt: -1 }).lean(),
@@ -32,7 +34,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     <Link href="/admin/convidados" className="text-sm underline underline-offset-4">Voltar aos convidados</Link>
     <div className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs sm:p-6">
       <div className="flex items-start gap-4">
-        {guest.googlePicture ? <Image src={guest.googlePicture} width={64} height={64} alt="" className="size-16 rounded-full object-cover" /> : <span className="grid size-16 shrink-0 place-items-center rounded-full bg-app-brand-soft font-heading text-xl font-semibold text-app-brand-ink">{(guest.name?.trim()?.[0] ?? "C").toUpperCase()}</span>}
+        {picture ? <Image unoptimized src={picture} width={64} height={64} alt="" className="size-16 rounded-full object-cover" /> : <span className="grid size-16 shrink-0 place-items-center rounded-full bg-app-brand-soft font-heading text-xl font-semibold text-app-brand-ink">{(guest.name?.trim()?.[0] ?? "C").toUpperCase()}</span>}
         <PageHeader eyebrow="Perfil do convidado" title={guest.name || "Convidado sem nome"} description={`Conta criada em ${formatDateTimeInTimeZone(guest.createdAt)}`} />
       </div>
       <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-2">
