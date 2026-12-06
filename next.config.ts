@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
       ["/dashboard", "/admin"],
       ["/dashboard/settings/cloudinary", "/admin/configuracoes/integracoes"],
       ["/dashboard/settings", "/admin/configuracoes"],
-      ["/admin/perfil", "/admin/configuracoes?tab=profile"],
+      ["/admin/perfil", "/admin/configuracoes/perfil"],
       ["/dashboard/notifications/email", "/admin/notificacoes/emails"],
       ["/dashboard/notifications/:type/:id", "/admin/notificacoes/historico/:type/:id"],
       ["/dashboard/notifications", "/admin/notificacoes"],
