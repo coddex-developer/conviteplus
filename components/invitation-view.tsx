@@ -22,6 +22,7 @@ import { clearRsvpDraft, readRsvpDraft } from "@/lib/rsvp-draft";
 import { CompanionCounters } from "@/components/guest/companion-counters";
 import { ClosedInvitation } from "@/components/closed-invitation";
 import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
+import { InvitationOpening } from "@/components/invitation-opening";
 import { InvitationAppearance } from "@/components/invitation-appearance";
 import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
@@ -419,7 +420,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const selectedEffect = invitationDesign.effect;
   const showEffect = selectedEffect !== "none" && (previewMode ? effectRun > 0 : success && status === "confirmed" && celebrationRun > 0);
   const openingKey = `${id}-${invitationDesign.opening}`;
-  const openingVisible = !(previewMode && effectRun > 0) && !dashboardMode && invitationDesign.opening !== "none" && openedKey !== openingKey;
+  const openingVisible = !(previewMode && effectRun > 0) && invitationDesign.opening !== "none" && openedKey !== openingKey;
   const canViewGifts = invitationDesign.giftsEnabled && !closed && (previewMode || Boolean(invitationToken) || dashboardMode);
   const giftColors = invitationDesign.colors;
   const giftTheme = {
@@ -464,15 +465,8 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       )}
 
       {dashboardMode && <div className="mx-auto max-w-7xl px-4 pt-4"><Link className="text-sm font-semibold text-app-brand-ink" href="/convidado/convites">Voltar aos meus convites</Link></div>}
-      {openingVisible && <div className="invite-opening" data-opening={invitationDesign.opening} style={{ background: invitationDesign.colors.background, color: invitationDesign.colors.text }}>
-        <div className="invite-opening-card" style={{ background: invitationDesign.colors.card, color: invitationDesign.colors.text }}>
-          <span aria-hidden="true" className="invite-opening-symbol">{invitationDesign.opening === "envelope" ? "✉" : "✦"}</span>
-          <p>Um convite especial para você</p>
-          <h2>{event.eventName}</h2>
-          <button type="button" onClick={() => setOpenedKey(openingKey)} style={{ background: invitationDesign.colors.button, color: invitationReadableInk(invitationDesign.colors.button) }}> {invitationDesign.opening === "envelope" ? "Abrir envelope" : "Revelar convite"} </button>
-        </div>
-      </div>}
-      <div className="invitation-page @container" hidden={openingVisible}>
+      {openingVisible && invitationDesign.opening !== "none" && <InvitationOpening key={openingKey} mode={invitationDesign.opening} colors={invitationDesign.colors} title={event.eventName} compact={previewMode || dashboardMode} onReveal={() => setOpenedKey(openingKey)} />}
+      <div className={`invitation-page @container ${openedKey === openingKey ? "invite-revealed" : ""}`} hidden={openingVisible}>
         <div className="invitation-page__grid">
           <div className="invitation-page__editorial">
             <InvitationAppearance design={invitationDesign} event={event} previewMode={previewMode} showGiftAction={canViewGifts} />

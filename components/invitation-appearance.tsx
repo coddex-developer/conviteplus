@@ -96,6 +96,16 @@ function Countdown({ date, time, previewMode }: { date: string; time: string; pr
   return <><p className="invite-countdown-label">Falta pouco para celebrarmos</p><div className="invite-countdown" aria-label="Tempo restante para o evento">{units.map(([label, value]) => <span key={label}><strong>{value === null ? "–" : String(value).padStart(2,"0")}</strong><small>{label}</small></span>)}</div></>;
 }
 
+export function InvitationDateDisplay({ mode, date, time, previewMode = false, compact = false }: { mode: InvitationDesign["dateDisplay"]; date: string; time: string; previewMode?: boolean; compact?: boolean }) {
+  const parts = eventDateParts(date);
+  const valid = countdownTarget(date, time) !== null;
+  const showDate = compact || mode === "date" || (mode === "both" && valid) || (!previewMode && !valid);
+  return <div className="invitation-appearance__schedule">
+    {showDate && <><p className="invitation-appearance__eyebrow">{parts.eyebrow}</p><p className="invitation-appearance__date">{parts.date}</p><p className="invitation-appearance__time">Às {time}</p></>}
+    {!compact && mode !== "date" && <Countdown date={date} time={time} previewMode={previewMode} />}
+  </div>;
+}
+
 function InvitationTitle({ title }: { title: string }) {
   const pair = title.split(/\s+&\s+/);
   if (pair.length !== 2 || !pair[0] || !pair[1]) return <>{title}</>;
@@ -136,7 +146,6 @@ export function InvitationAppearance({
   }, [image]);
   const ratio = dimensions?.source === image ? dimensions.ratio : null;
   const orientation = ratio == null ? "unknown" : ratio < 0.92 ? "vertical" : ratio > 1.08 ? "horizontal" : "square";
-  const date = eventDateParts(event.dateOfEvent);
   const calendar = calendarLinks(event);
   const [appleDevice, setAppleDevice] = useState(false);
   useEffect(() => {
@@ -205,14 +214,7 @@ export function InvitationAppearance({
 
         {!compact && <span aria-hidden="true" className="invitation-appearance__rule" />}
 
-        {design.blocks.includes("schedule") && (
-          <div className="invitation-appearance__schedule">
-            {(compact || (design.dateDisplay !== "countdown" && (!previewMode || design.dateDisplay === "date" || countdownTarget(event.dateOfEvent, event.timeOfEvent) !== null)) || (!previewMode && countdownTarget(event.dateOfEvent, event.timeOfEvent) === null)) && <><p className="invitation-appearance__eyebrow">{date.eyebrow}</p>
-            <p className="invitation-appearance__date">{date.date}</p>
-            <p className="invitation-appearance__time">Às {event.timeOfEvent}</p></>}
-            {!compact && design.dateDisplay !== "date" && <Countdown date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} />}
-          </div>
-        )}
+        {design.blocks.includes("schedule") && <InvitationDateDisplay mode={design.dateDisplay} date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} compact={compact} />}
 
         {design.blocks.includes("venue") && (
           <div className="invitation-appearance__venue">
