@@ -203,3 +203,11 @@ test("settlement fields are not invented and invalid amounts stay unknown", () =
  assert.equal(verifyPayment({...p,transaction_details:{net_received_amount:101}},e)?.netCents,null);
  assert.equal(verifyPayment({...p,money_release_status:"unexpected"},e)?.releaseStatus,"unknown");
 });
+
+test("financial CSV neutralizes formula injection and quotes cells",()=>{
+ const {csvCell,csvLine}=load("lib/ticketing/csv.ts");
+ assert.equal(csvCell("=1+1"),"\"'=1+1\"");
+ assert.equal(csvCell("  @SUM(A1)"),"\"'  @SUM(A1)\"");
+ assert.equal(csvCell('a"b'),'"a""b"');
+ assert.equal(csvLine([null,123]),'"";"123"\r\n');
+});
