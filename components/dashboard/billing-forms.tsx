@@ -157,11 +157,15 @@ function PlanForm({ plan, modality, pending, onSave, onCancel }: {
 
 export function PlanAvailability({ id, available }: { id: string; available: boolean }) {
   const { pending, send } = useBillingChange("planos");
-  return <Button type="button" variant="ghost" disabled={pending} onClick={() => {
-    if (!available || window.confirm("Retirar o plano de novas ativações?")) {
-      void send({ action: "availability", id, available: !available }, available ? "Plano retirado" : "Plano disponível");
-    }
-  }}>{pending ? "Salvando…" : available ? "Retirar da oferta" : "Disponibilizar"}</Button>;
+  const [open, setOpen] = useState(false);
+  const title = available ? "Retirar da oferta" : "Disponibilizar";
+  return <Dialog open={open} onOpenChange={next => { if (!pending) setOpen(next); }}>
+    <DialogTrigger render={<Button type="button" variant="ghost" disabled={pending} />}>{title}</DialogTrigger>
+    <DialogContent showCloseButton={!pending}>
+      <DialogHeader><DialogTitle>{title}?</DialogTitle><DialogDescription>{available ? "A oferta deixará de estar disponível para novas compras e ativações. As existentes serão preservadas." : "A oferta ficará disponível para novas compras e ativações."}</DialogDescription></DialogHeader>
+      <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>Cancelar</Button><Button type="button" disabled={pending} onClick={async () => { if (await send({ action: "availability", id, available: !available }, available ? "Plano retirado" : "Plano disponível")) setOpen(false); }}>{pending ? "Salvando…" : "Confirmar"}</Button></div>
+    </DialogContent>
+  </Dialog>;
 }
 
 export function SubscriptionForm({ organizations, plans }: { organizations: Option[]; plans: Option[] }) {
@@ -218,13 +222,13 @@ export function PaymentForm({ organizations }: { organizations: Option[] }) {
   </form>;
 }
 
-export function BillingFormPanel({ title, children, floating = false }: { title: string; children: ReactNode; floating?: boolean }) {
+export function BillingFormPanel({ title, children, floating = false, description = "Preencha os dados para continuar." }: { title: string; children: ReactNode; floating?: boolean; description?: string }) {
   const [open, setOpen] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger render={<Button type="button" variant={floating ? "default" : "outline"} />}>{title}</DialogTrigger>
     {floating && <ContextualAction label={title} onClick={() => setOpen(true)} hidden={open} />}
     <DialogContent className="sm:max-w-2xl">
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>Preencha os dados para continuar.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
       {children}
     </DialogContent>
   </Dialog>;
