@@ -43,6 +43,7 @@ export async function issueFreeTicket(eventId: string, accountId: string, lotId:
     const now = new Date();
     if (event.rsvpDeadline && event.rsvpDeadline <= now) throw new TicketError("REGISTRATION_CLOSED", 410);
     if(await EventTicketDB.exists({eventId:eventKey,accountId:accountKey,orderId:{$ne:null},status:{$ne:"cancelled"}}).session(session))throw new TicketError("TICKET_ALREADY_EXISTS",409);
+    if(await EventTicketOrderDB.exists({eventId:eventKey,accountId:accountKey,checkoutSlot:{$ne:false}}).session(session))throw new TicketError("TICKET_ALREADY_EXISTS",409);
     const existing = await EventTicketDB.findOne({ eventId: eventKey, accountId: accountKey,orderId:null }).session(session);
     if (existing && (existing.status !== "cancelled" || existing.orderId)) throw new TicketError("TICKET_ALREADY_EXISTS", 409);
     const config = await EventTicketConfigDB.findOneAndUpdate({
@@ -109,6 +110,7 @@ export async function recoverTicket(eventId: string, accountId: string, ticketId
     if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
     const event = await EventDB.findOneAndUpdate({_id:eventKey,published:true,archivedAt:null,ticketingMode:true},{$inc:{guestQuotaGuard:1}},{session,new:true});
     if (!event || !(await isEventPublicationActive(event)) || !await EventTicketConfigDB.exists({eventId:eventKey,enabled:true,cancelledAt:null}).session(session)) throw new TicketError("EVENT_UNAVAILABLE", 404);
+    if(!ticketId&&await EventTicketDB.countDocuments({eventId:eventKey,accountId:accountKey,status:"issued"}).session(session)>1)throw new TicketError("SELECT_TICKET",400);
     const token = createTicketToken();
     const tokenExpiresAt = new Date(Date.now() + TICKET_TOKEN_TTL_MS);
     const ticket = await EventTicketDB.findOneAndUpdate(

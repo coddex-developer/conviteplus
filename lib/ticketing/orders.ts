@@ -114,7 +114,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     const financial = ["approved","refunded","charged_back","in_mediation"].includes(payment.status) || payment.refundedCents > 0;
     if (!payment.amountMatches) return review("amount_mismatch");
     if (current.paymentId && current.paymentId !== paymentId && financial) return review("additional_payment");
-    if (current.reservationReleasedAt && financial && payment.status === "approved") return review("released_reservation_payment", { status: "review", paymentId });
+    if (current.reservationReleasedAt && financial && payment.status === "approved") return review("released_reservation_payment", { status: "review", paymentId, checkoutSlot:false });
     if (current.paymentId && current.paymentId !== paymentId) {
       if (financial) return review("additional_payment");
       await record("none"); return true;

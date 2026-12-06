@@ -95,3 +95,5 @@ Este documento é planejamento inicial, não comprovação de implementação ou
 - CSV financeiro autenticado e limitado a 10 mil pedidos por exportação, sem e-mail, credenciais ou QR; valores inteiros em centavos e proteção contra fórmulas. 
 
 - Portaria delegada por evento a colaboradores ativos já existentes, sem conceder novas permissões financeiras; revogação, escopo e auditoria. Scanner jsQR 1.4.0 empacotado localmente (Apache-2.0), sem upload de imagem ou CDN, com fallback manual. Requer teste físico iOS/Android e instalação npm verificada.
+
+- Compra de até 10 ingressos pagos do mesmo lote em uma transação, preço unitário e total exatos, um QR por assento, reembolso integral somente se todos estiverem sem uso. Multi e nova compra após expiração dependem de migração de índices sandbox: pare vendas e todos os processos do módulo, faça backup, use banco explicitamente isolado e execute node scripts/migrate-ticket-indexes.mjs --confirm-sandbox-maintenance; somente então TICKETING_MULTI_TEST_ENABLED=true. Índices são verificados em runtime. Não executar em produção. Não foi executada migração neste trabalho.

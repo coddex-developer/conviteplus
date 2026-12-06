@@ -4,6 +4,7 @@ import { marketplaceSettings } from "@/lib/ticketing/marketplace";
 import { startTestOrder } from "@/lib/ticketing/orders";
 import { TicketError } from "@/lib/ticketing/service";
 import { allowFinancialAction } from "@/lib/ticketing/financial-rate";
+import dbConnect from "@/lib/mongodb";
 const headers = { "Cache-Control": "private, no-store" };
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!marketplaceSettings()) return new NextResponse(null, { status: 404 });
@@ -13,6 +14,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const body = await request.json().catch(() => null);
   if (!body || Object.keys(body).some(k=>!["lotId","expectedPriceCents","quantity"].includes(k)) || typeof body.lotId !== "string" || !Number.isSafeInteger(body.expectedPriceCents)) return NextResponse.json({ code: "INVALID_LOT" }, { status: 400, headers });
   try {
+    await dbConnect();
     if (!await allowFinancialAction("guest-order", identity.accountId, 10)) return NextResponse.json({ code: "RATE_LIMITED" }, { status: 429, headers: { ...headers, "Retry-After": "60" } });
     return NextResponse.json(await startTestOrder((await params).id, body.lotId, identity.accountId, body.expectedPriceCents,body.quantity??1), { headers });
   }
