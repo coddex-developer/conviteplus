@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, CreditCard, Crown, LayoutDashboard, LifeBuoy, LogOut, ShieldCheck, Ticket, UserRound } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, CreditCard, Crown, LayoutDashboard, LifeBuoy, LogOut, ShieldCheck, Ticket, UserRound, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +15,7 @@ const items = [
   { href: "/organizador", title: "Visão geral", icon: LayoutDashboard },
   { href: "/organizador/eventos", title: "Meus eventos", icon: CalendarDays },
   { href: "/organizador/assinatura", title: "Assinatura", icon: CreditCard },
+  { href: "/organizador/assinatura/pagamentos", title: "Ver pagamentos", icon: Wallet },
   { href: "/organizador/ajuda", title: "Ajuda", icon: LifeBuoy },
   { href: "/organizador/conta", title: "Minha conta", icon: UserRound },
 ];
@@ -90,7 +91,7 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
         {compact && <div className="mx-auto mt-3 grid justify-items-center gap-2"><OrganizerRequestBell />{activePlan && <Link href="/organizador/assinatura" aria-label={"Plano ativo: " + activePlan} title={activePlan} className="grid size-9 place-items-center rounded-full bg-app-success-soft text-app-success-ink"><Crown className="size-5" /></Link>}</div>}
         <nav aria-label="Navegação do organizador" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-5 cp-scrollbar">
           {items.map(({ href, title, icon: Icon }) => {
-            const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
+            const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/") && !items.some(item => item.href !== href && item.href.startsWith(href + "/") && (pathname === item.href || pathname.startsWith(item.href + "/"))));
             return <Link key={href} href={href} aria-current={active ? "page" : undefined}
               title={compact ? title : undefined}
               className={`flex min-h-11 items-center rounded-full px-3.5 text-sm font-medium transition ${compact ? "justify-center" : "gap-3"} ${active ? "bg-app-brand text-app-brand-fg shadow-app-xs" : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink"}`}>
@@ -134,7 +135,7 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
             {[
               { href: "/organizador/conta/dados", title: "Dados da conta", icon: UserRound },
               { href: "/organizador/conta/seguranca", title: "Privacidade e segurança", icon: ShieldCheck },
-              { href: "/organizador/assinatura/pagamentos", title: "Pagamentos", icon: CreditCard },
+              { href: "/organizador/assinatura/pagamentos", title: "Ver pagamentos", icon: Wallet },
               { href: "/organizador/ajuda", title: "Ajuda e suporte", icon: LifeBuoy },
             ].map(({ href, title, icon: Icon }) => <Link key={href} href={href} onClick={() => setOpen(false)} className="flex min-h-12 items-center gap-3 py-3 text-sm font-medium hover:text-app-brand-ink"><Icon className="size-5 text-app-ink-muted" />{title}<ChevronRight className="ml-auto size-4 text-app-ink-muted" /></Link>)}
           </div>
@@ -143,7 +144,7 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
       </Dialog>
       <nav data-dashboard-quick-nav aria-label="Navegação rápida do organizador"
         className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-4 rounded-[1.5rem] border border-app-line bg-app-surface/95 p-1.5 shadow-app-lg backdrop-blur-xl lg:hidden print:hidden">
-        {items.filter((item) => item.href !== "/organizador/ajuda").map(({ href, title, icon: Icon }) => {
+        {items.filter((item) => item.href !== "/organizador/ajuda" && item.href !== "/organizador/assinatura/pagamentos").map(({ href, title, icon: Icon }) => {
           const active = pathname === href || (href !== "/organizador" && pathname.startsWith(href + "/"));
           return (
             <Link key={href} href={href} aria-label={title} aria-current={active ? "page" : undefined}
