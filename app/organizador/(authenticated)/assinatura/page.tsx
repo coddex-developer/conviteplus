@@ -1,7 +1,7 @@
 import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight, CalendarDays, CheckCircle2, Crown, Ticket, UsersRound, Wallet } from "lucide-react";
+import { ArrowRight, CalendarDays, CheckCircle2, Crown, Ticket, UsersRound } from "lucide-react";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { CheckoutButton } from "@/components/billing/checkout-button";
 import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
@@ -32,7 +32,6 @@ async function Billing() {
     <section className="mx-auto max-w-6xl space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-app-brand-ink">ConvitePlus</p><h1 className="mt-1 font-heading text-3xl font-semibold sm:text-4xl">Sua assinatura</h1></div>
-        <Link href="/organizador/assinatura/pagamentos" className={buttonVariants({ variant: "outline" })}><Wallet className="size-4" /> Ver pagamentos</Link>
       </div>
       {active && row ? (
         <section className="overflow-hidden rounded-[2rem] border border-app-brand/15 bg-app-surface shadow-app-sm">
@@ -47,13 +46,12 @@ async function Billing() {
           </div>
           <div className="grid gap-5 p-6 sm:grid-cols-3 sm:p-8">
             <div><CalendarDays className="mb-2 size-5 text-app-brand-ink" /><p className="text-xs text-app-ink-muted">Cobertura até</p><p className="mt-1 font-semibold">{formatDateTimeInTimeZone(row.expiresAt)}</p><p className="mt-1 text-xs text-app-ink-muted">{scheduled ? "Renovação automática cancelada" : row.providerSubscriptionId ? "Cobrança recorrente pelo Mercado Pago" : "Renovação manual"}</p></div>
-            <div><Ticket className="mb-2 size-5 text-app-brand-ink" /><p className="text-xs text-app-ink-muted">Eventos ativos</p><p className="mt-1 font-semibold">{billing.monthlyUsage.used} de {limit === null ? "ilimitados" : limit}</p></div>
+            <div><Ticket className="mb-2 size-5 text-app-brand-ink" /><p className="text-xs text-app-ink-muted">Eventos ativos</p><p className="mt-1 font-semibold">{limit === null ? `${billing.monthlyUsage.used} em uso · ilimitados` : `${billing.monthlyUsage.used} de ${limit}`}</p></div>
             <div><UsersRound className="mb-2 size-5 text-app-brand-ink" /><p className="text-xs text-app-ink-muted">Pessoas por evento</p><p className="mt-1 font-semibold">{row.peoplePerEvent}</p></div>
           </div>
           <div className="flex flex-wrap items-center gap-3 border-t border-app-line px-6 py-4 sm:px-8">
             {canRenew && row && renewalMode && <CheckoutButton planId={String(row.planId)} monthly testMode={renewalMode === "test"} renewal />}
             {!scheduled && <SubscriptionManagementDialog planName={row.planName} coverageUntil={row.expiresAt} />}
-            <Link href="/organizador/assinatura/pagamentos" className={buttonVariants({variant:"outline"})}>Histórico de pagamentos</Link>
             {scheduled && <p className="text-sm text-app-ink-muted">Você poderá contratar novamente após o fim da cobertura atual.</p>}
           </div>
         </section>
@@ -65,16 +63,18 @@ async function Billing() {
             <h2 className="mt-3 font-heading text-3xl font-semibold leading-tight text-app-brand-ink sm:text-5xl">Organize mais. Preocupe-se menos.</h2>
             <p className="mt-4 leading-7 text-app-brand-ink">Publique com a frequência que precisa, acompanhe seus convidados e tenha o controle de cada celebração.</p>
             {row && <p className="mt-3 font-semibold">{pastDue ? "Há uma pendência na sua assinatura." : "Sua assinatura anterior não está ativa."}</p>}
-            <Link href={pastDue ? "/organizador/assinatura/pagamentos" : "#ofertas"} className={buttonVariants({className:"mt-5"})}>{pastDue ? "Consultar pagamento pendente" : "Conhecer os planos"} <ArrowRight className="size-4" /></Link>
+            {pastDue && <Link href="/organizador/assinatura/pagamentos" className={buttonVariants({className:"mt-5 w-full sm:w-auto"})}>Consultar pagamento pendente <ArrowRight className="size-4" /></Link>}
           </div>
         </section>
       )}
-      <div className="flex flex-wrap items-center gap-4 rounded-[1.5rem] border border-app-line bg-app-surface p-5">
-        <span className="grid size-12 shrink-0 place-items-center rounded-app-xl bg-app-accent-soft text-app-accent-ink"><Ticket className="size-6" /></span>
-        <div className="min-w-0 flex-1"><p className="text-sm font-medium text-app-ink-muted">Créditos avulsos {active ? "preservados" : "disponíveis"}</p><p className="font-heading text-3xl font-semibold"><CreditOdometer value={billing.availableCredits} /></p><p className="text-xs text-app-ink-muted">Sem prazo de validade. Compre quando precisar.</p></div>
-        <Link href="#creditos" className={buttonVariants({variant:"outline"})}>Comprar créditos <ArrowRight className="size-4" /></Link>
-      </div>
       {!active && !pastDue && <CheckoutCatalog monthlyOnly />}
+      <section aria-label="Saldo de créditos avulsos" className="grid min-w-0 gap-4 rounded-[1.5rem] border border-app-line bg-app-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-6">
+        <div className="flex min-w-0 flex-col gap-3 min-[360px]:flex-row min-[360px]:items-start">
+          <span className="grid size-12 shrink-0 place-items-center rounded-app-xl bg-app-accent-soft text-app-accent-ink"><Ticket className="size-6" /></span>
+          <div className="min-w-0 flex-1 space-y-1"><p className="text-sm font-medium text-app-ink-muted">Créditos avulsos {active ? "preservados" : "disponíveis"}</p><p className="font-heading text-3xl font-semibold tabular-nums"><CreditOdometer value={billing.availableCredits} /></p><p className="text-sm leading-5 text-app-ink-muted">{active ? "Seu plano mensal está em uso. Os créditos ficam guardados, sem prazo de validade." : "Use seus créditos para publicar quando precisar. Eles não expiram."}</p></div>
+        </div>
+        <Link href="#creditos" className={buttonVariants({variant:"outline",className:"min-h-11 w-full justify-center sm:w-auto"})}>Comprar créditos <ArrowRight className="size-4 shrink-0" /></Link>
+      </section>
       <CheckoutCatalog packagesOnly />
       <Link href="/organizador/ajuda" className={buttonVariants({variant:"ghost"})}>Precisa de ajuda para escolher?</Link>
     </section>
