@@ -190,6 +190,10 @@ test("ticket studio enforces capacity, valid sale periods and review acceptance"
   assert.equal(checkTicketDraft(100, "2026-12-05T00:00:00Z", [lot], now), "INVALID_CONFIG");
   const review = { accepted: true, version: 1, organizerDisplayName: "Organizador", publicRules: "Apresente o ingresso na portaria.", configUpdatedAt: now.toISOString() };
   assert.equal(validTicketReview(review)?.organizerDisplayName, "Organizador");
+  assert.equal(validTicketReview(review)?.ticketAppearance, "classic");
+  assert.equal(validTicketReview({...review,ticketAppearance:"festival"})?.ticketAppearance, "festival");
+  assert.equal(validTicketReview({...review,ticketAppearance:"invalid"}), null);
+  assert.equal(validTicketReview({...review,other:"invalid"}), null);
   assert.equal(validTicketReview({ ...review, accepted: false }), null);
   assert.equal(validTicketReview({ ...review, version: 0 }), null);
   assert.equal(validTicketReview({ ...review, publicRules: "" }), null);

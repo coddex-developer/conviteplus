@@ -11,6 +11,7 @@ import TicketOrderHistory, { type OrderHistoryRow } from "@/components/ticket-or
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import { marketplaceSettings } from "@/lib/ticketing/marketplace";
 import TicketWalletActions from "@/components/guest/ticket-wallet-actions";
+import TicketPass from "@/components/guest/ticket-pass";
 import TicketTransfer from "@/components/guest/ticket-transfer";
 import {holderFilter} from "@/lib/ticketing/holder";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
@@ -33,8 +34,8 @@ async function Content() {
   const allowedOrders=paidIds.length?await EventTicketOrderDB.find({_id:{$in:paidIds},mode:"test",status:"approved",financialReview:{$ne:true}}).select("_id").lean():[];
   const allowed=new Set(allowedOrders.map(row=>String(row._id)));
   const blockedOrders=new Set(paidIds.map(String).filter(id=>!allowed.has(id)));
-  const enabledConfigs=await EventTicketConfigDB.find({eventId:{$in:tickets.map(t=>t.eventId)},enabled:true,cancelledAt:null}).select("eventId").lean();
-  const openEvents=new Set(enabledConfigs.map(row=>String(row.eventId)));
+  const configs=await EventTicketConfigDB.find({eventId:{$in:tickets.map(t=>t.eventId)}}).select("eventId enabled cancelledAt ticketAppearance").lean();
+  const configsByEvent=new Map(configs.map(row=>[String(row.eventId),row] as const));
   const transfers=process.env.TICKETING_TRANSFER_ENABLED==="true";
   const waiting=verified?await TicketWaitlistDB.find({accountId:identity.accountId,status:{$in:["waiting","notified"]}}).select("eventId status").sort({_id:-1}).limit(50).lean():[];
   return <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
@@ -43,11 +44,17 @@ async function Content() {
     <p className="text-sm text-app-ink-muted">Consulte seus ingressos e os respectivos estados. Nunca compartilhe seu código de entrada.</p>
     {verified&&transfers&&<TicketTransfer/>}
     {!verified ? <p className="rounded-xl border border-app-line bg-app-surface p-4">Verifique o e-mail da sua conta para acessar seus ingressos.</p> : !tickets.length ? <p className="rounded-xl border border-app-line bg-app-surface p-4">Você ainda não possui ingressos.</p> : <section className="grid gap-3 sm:grid-cols-2">
-      {tickets.map((ticket: TicketRow) => { const event = byId.get(String(ticket.eventId)); return <article key={String(ticket._id)} className="space-y-3 rounded-2xl border border-app-line bg-app-surface p-4 shadow-app-sm">
-        <h2 className="font-heading text-lg font-semibold">{event?.eventName || "Evento indisponível"}</h2>
-        {Boolean(ticket.orderId)&&<p className="text-xs">Ingresso {ticket.seatNumber??1}</p>}<p className="text-sm font-medium">{ticket.orderId && blockedOrders.has(String(ticket.orderId)) && ticket.status === "issued" ? "Acesso suspenso · conciliação" : labels[ticket.status] ?? "Indisponível"}</p>
-        {ticket.status === "issued" && event && openEvents.has(String(ticket.eventId)) && (!ticket.orderId || !blockedOrders.has(String(ticket.orderId))) && <><TicketWalletActions eventId={String(ticket.eventId)} ticketId={String(ticket._id)} paid={Boolean(ticket.orderId)} />{transfers&&<TicketTransfer ticketId={String(ticket._id)}/>}</>}
-      </article>; })}
+      {tickets.map((ticket: TicketRow) => {
+        const event = byId.get(String(ticket.eventId));
+        const config = configsByEvent.get(String(ticket.eventId));
+        const usable = ticket.status === "issued" && Boolean(event && config?.enabled && !config.cancelledAt && (!ticket.orderId || !blockedOrders.has(String(ticket.orderId))));
+        const status = config?.cancelledAt ? "Evento cancelado" : ticket.status === "issued" && !usable ? "Acesso indisponível · consulte o status" : labels[ticket.status] ?? "Indisponível";
+        const subtitle = event?.dateOfEvent ? event.dateOfEvent.split("-").reverse().join("/") + (event.timeOfEvent ? " · " + event.timeOfEvent : "") : undefined;
+        return <TicketPass key={String(ticket._id)} appearance={config?.ticketAppearance} title={event?.eventName || "Evento indisponível"} subtitle={subtitle} status={status}>
+          {Boolean(ticket.orderId) && <p className="mb-3 text-xs font-medium">Ingresso {ticket.seatNumber??1}</p>}
+          {usable ? <><TicketWalletActions eventId={String(ticket.eventId)} ticketId={String(ticket._id)} paid={Boolean(ticket.orderId)} />{transfers&&<TicketTransfer ticketId={String(ticket._id)}/>}</> : <p className="text-sm text-app-ink-muted">Consulte o histórico de pedidos ou o organizador. Nenhum código de entrada disponível.</p>}
+        </TicketPass>;
+      })}
     </section>}
     {waiting.length>0&&<section className="space-y-2 rounded-xl border p-4"><h2 className="font-semibold">Listas de espera</h2>{waiting.map(row=><div key={String(row._id)}><Link href={"/ingressos/"+String(row.eventId)} className="underline">Consultar evento</Link> · {row.status==="notified"?"Vagas identificadas, sem reserva":"Aguardando vagas"}</div>)}</section>}
     <TicketOrderHistory rows={history} role="guest" canReconcile={Boolean(marketplaceSettings())} />

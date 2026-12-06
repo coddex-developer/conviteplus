@@ -106,3 +106,8 @@ Este documento é planejamento inicial, não comprovação de implementação ou
 - Antes de produção: validar build, testes MongoDB com concorrência, migração em banco isolado, scanner físico, homologação OAuth/split/refund/repasse/expiração, SMTP e processamento de filas. Confirmar regras de cancelamento e estornos parciais e adicionais. Nenhuma cobrança real habilitada. Configurar taxas, aplicação Marketplace, credenciais no provedor e não em chat/commit. Não há garantia absoluta de segurança.
 
 - A primeira validação independente instalou dependências, mas detectou TS2322 na carteira (valor `unknown` usado como filho JSX). Corrigido com coerção booleana; confirmar o próximo check. Não considerar build aprovado enquanto o check não concluir.
+
+## Integração pública e identidade de ingresso
+- Link /convite/[id] redireciona eventos de ingresso publicados e habilitados (ou cancelados) para /ingressos/[id], sob as flags existentes. Convites tradicionais continuam no fluxo atual; API pública legada não retorna dados de evento de ingresso.
+- Três modelos de ingresso digital (Clássico, Noite, Festival) persistidos na revisão e compartilhados entre prévia, lotes públicos e carteira. Sem impacto no token, no estoque ou no preço. Eventos antigos usam Clássico. Carteira não apresenta acesso válido para eventos cancelados ou indisponíveis.
+- Fixtures de regressão atualizadas para manter todos os 26 modelos existentes, a validade sem prazo dos créditos avulsos e as dependências atuais de arquivamento e notificações. Validação do novo commit ainda necessária.

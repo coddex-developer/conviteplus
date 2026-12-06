@@ -15,6 +15,7 @@ const schema = new mongoose.Schema({
   registrationClosesAt: { type: Date, required: true },
   organizerDisplayName: { type: String, default: "", maxlength: 100 },
   publicRules: { type: String, default: "", maxlength: 2000 },
+  ticketAppearance: { type: String, enum: ["classic", "night", "festival"], default: "classic" },
   reviewedAt: { type: Date, default: null },
   reviewedBy: { type: mongoose.Schema.Types.ObjectId, default: null },
   reviewVersion: { type: Number, default: 0 },

@@ -1,4 +1,12 @@
 export const TICKET_REVIEW_VERSION = 1;
+export const TICKET_APPEARANCES = ["classic", "night", "festival"] as const;
+export type TicketAppearance = (typeof TICKET_APPEARANCES)[number];
+export function isTicketAppearance(value: unknown): value is TicketAppearance {
+  return typeof value === "string" && TICKET_APPEARANCES.some(style => style === value);
+}
+export function normalizeTicketAppearance(value: unknown): TicketAppearance {
+  return isTicketAppearance(value) ? value : "classic";
+}
 export type ReviewLot = { capacity: number; priceCents: number; startsAt: Date | string; endsAt: Date | string; entryClosesAt?: Date | string | null; status: string };
 export function checkTicketDraft(capacity: number, closes: Date | string, lots: ReviewLot[], now = new Date()) {
   const end = new Date(closes).getTime();
@@ -19,9 +27,9 @@ export function checkTicketDraft(capacity: number, closes: Date | string, lots: 
 export function validTicketReview(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const body = value as Record<string, unknown>;
-  if (Object.keys(body).length !== 5 || body.accepted !== true || body.version !== TICKET_REVIEW_VERSION || typeof body.organizerDisplayName !== "string" || typeof body.publicRules !== "string" || typeof body.configUpdatedAt !== "string") return null;
+  if ((Object.keys(body).some(key => !["accepted","version","organizerDisplayName","publicRules","configUpdatedAt","ticketAppearance"].includes(key)) || (body.ticketAppearance !== undefined && !isTicketAppearance(body.ticketAppearance))) || body.accepted !== true || body.version !== TICKET_REVIEW_VERSION || typeof body.organizerDisplayName !== "string" || typeof body.publicRules !== "string" || typeof body.configUpdatedAt !== "string") return null;
   const organizerDisplayName = body.organizerDisplayName.trim(), publicRules = body.publicRules.trim();
   const configUpdatedAt = new Date(body.configUpdatedAt);
   if (organizerDisplayName.length < 2 || organizerDisplayName.length > 100 || publicRules.length < 10 || publicRules.length > 2000 || !Number.isFinite(configUpdatedAt.getTime())) return null;
-  return { organizerDisplayName, publicRules, configUpdatedAt };
+  return { organizerDisplayName, publicRules, configUpdatedAt, ticketAppearance: normalizeTicketAppearance(body.ticketAppearance) };
 }

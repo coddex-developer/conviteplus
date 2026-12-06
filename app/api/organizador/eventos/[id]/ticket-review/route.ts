@@ -33,7 +33,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const invalid = checkTicketDraft(config.capacity, config.registrationClosesAt, lots);
       if (invalid) return invalid;
       if (lots.some((lot: { priceCents: number; status: string }) => lot.status !== "closed" && lot.priceCents > 0) && !paidReady) return "SELLER_NOT_READY";
-      const saved = await EventTicketConfigDB.updateOne({ _id: config._id, enabled: false }, { $set: { organizerDisplayName: input.organizerDisplayName, publicRules: input.publicRules, reviewedAt: new Date(), reviewedBy: scope.userId, reviewVersion: TICKET_REVIEW_VERSION } }, { session, runValidators: true });
+      const saved = await EventTicketConfigDB.updateOne({ _id: config._id, enabled: false }, { $set: { organizerDisplayName: input.organizerDisplayName, publicRules: input.publicRules, ticketAppearance: input.ticketAppearance, reviewedAt: new Date(), reviewedBy: scope.userId, reviewVersion: TICKET_REVIEW_VERSION } }, { session, runValidators: true });
       if (saved.matchedCount !== 1) return "REVIEW_CHANGED";
       await EventDB.updateOne({ _id: event._id }, { $set: { ticketingMode: true, allowOpenList: false, allowCompanions: false, allowRsvpChanges: false, maxCompanionsPerGuest: null, companionPolicy: "none" } }, { session });
       await recordAudit({ actorId: scope.userId, role: "organizer", organizationId: scope.organizationId, resourceId: event._id, action: "ticket.studio.review" }, session);
