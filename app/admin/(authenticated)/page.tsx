@@ -2,19 +2,23 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowDownRight, ArrowUpRight, CreditCard, Mail, Package, Star, UsersRound, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, CreditCard, Star, UsersRound, Wallet, MousePointerClick, Eye, ShoppingBag, Activity } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { hasValidAdminSession } from "@/lib/admin-auth";
 import { dashboardPeriods, getAdminDashboardMetrics } from "@/lib/admin-dashboard-metrics";
+import { CampaignLinkBuilder } from "@/components/dashboard/campaign-link-builder";
+import { publicSiteOrigin } from "@/lib/public-site-seo";
+import { getCommercialSales } from "@/lib/admin-commercial-sales";
+import { getHomeAnalytics } from "@/lib/home-analytics-report";
 import { formatBrl } from "@/lib/billing-display";
 import { DEFAULT_TIME_ZONE } from "@/lib/timezone";
 
 const number = new Intl.NumberFormat("pt-BR");
 const signed = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1, signDisplay: "exceptZero" });
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
-const calendarDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: DEFAULT_TIME_ZONE });
-const chartColors = ["#7c3aed", "#a855f7", "#6d28d9", "#c084fc", "#4f46e5", "#64748b"];
+
+
 
 function Compared({ value, unit = "%" }: { value: number | null; unit?: "%" | " p.p." }) {
   if (value === null) return <span>Sem base no período anterior</span>;
@@ -105,43 +109,6 @@ function MonthChart({ id, title, detail, series, format, variant = "bars" }: {
   );
 }
 
-function CreditChart({ rows }: { rows: { label: string; count: number }[] }) {
-  const total = rows.reduce((sum, row) => sum + row.count, 0);
-  const segments = rows.map(({ count }, index) => {
-    const included = rows.slice(0, index).reduce((sum, row) => sum + row.count, 0);
-    return `${chartColors[index]} ${included / total * 100}% ${(included + count) / total * 100}%`;
-  });
-
-  return (
-    <section aria-labelledby="credits-chart" className="min-w-0 rounded-xl border border-app-line bg-app-surface p-4 shadow-app-sm">
-      <h2 id="credits-chart" className="font-heading text-lg font-semibold">Uso dos créditos por pacote</h2>
-      <p className="mt-1 text-sm text-app-ink-muted">Créditos debitados em publicações no período.</p>
-      {total === 0 ? (
-        <p className="grid min-h-44 place-items-center text-center text-sm text-app-ink-muted">Nenhum crédito consumido no período.</p>
-      ) : (
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-4">
-          <div aria-hidden="true" className="grid size-32 shrink-0 place-items-center rounded-full"
-            style={{ background: `conic-gradient(${segments.join(", ")})` }}>
-            <div className="grid size-24 place-content-center rounded-full bg-app-surface text-center">
-              <span className="font-heading text-xl font-semibold tabular-nums">{number.format(total)}</span>
-              <span className="text-xs text-app-ink-muted">créditos</span>
-            </div>
-          </div>
-          <ul className="min-w-36 flex-1 space-y-2 text-sm">
-            {rows.map(({ label, count }, index) => (
-              <li key={index} className="flex items-baseline gap-2">
-                <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: chartColors[index] }} />
-                <span className="flex-1 break-words">{label}</span>
-                <span className="shrink-0 text-xs text-app-ink-muted tabular-nums">{number.format(count)} ({percent.format(count / total)})</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
-  );
-}
-
 type DashboardProps = { searchParams: Promise<{ periodo?: string | string[] }> };
 
 export default function DashboardPage({ searchParams }: DashboardProps) {
@@ -156,113 +123,96 @@ async function ExecutiveOverview({ searchParams }: DashboardProps) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
   const { periodo } = await searchParams;
   const days = periodo === "7" ? 7 : periodo === "90" ? 90 : 30;
-  const metrics = await getAdminDashboardMetrics(days);
+  const [metrics, sales, traffic] = await Promise.all([getAdminDashboardMetrics(days), getCommercialSales(), getHomeAnalytics(days)]);
   const { current, previous } = metrics;
-  const currentConversion = current.organizations ? current.converted / current.organizations : null;
-  const previousConversion = previous.organizations ? previous.converted / previous.organizations : null;
-  const conversionChange = currentConversion !== null && previousConversion !== null
-    ? (currentConversion - previousConversion) * 100 : null;
-  const adjustedRevenue = current.finance.gross - current.finance.refunds;
-  const previousAdjusted = previous.finance.gross - previous.finance.refunds;
-  const yesterday = new Date(metrics.end.valueOf() - 1);
-  const previousEnd = new Date(metrics.start.valueOf() - 1);
+  const m = sales.summary;
   const commonIcon = "size-4.5";
-
+  const avgTicket = m.count ? Math.round(m.gross / m.count) : 0;
+  const month = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: DEFAULT_TIME_ZONE }).format(new Date());
+  const saleDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: DEFAULT_TIME_ZONE });
+  const labels: Record<string, string> = { monthly: "Assinaturas", package: "Compras avulsas", unknown: "Outras ofertas" };
+  const statuses: Record<string, string> = { approved: "Aprovado", refunded: "Estornado", charged_back: "Chargeback", in_mediation: "Em disputa", unverified: "Em conciliação" };
   return (
-    <main className="premium-page mx-auto max-w-[100rem] space-y-5 p-4 [--app-brand:#6d28d9] [--app-brand-ink:#5b21b6] [--app-brand-soft:#ede9fe] [--app-ink-muted:#626979] sm:p-7 dark:[--app-brand:#a78bfa] dark:[--app-brand-ink:#ddd6fe] dark:[--app-brand-soft:#382354] dark:[--app-ink-muted:#b5b2c2]">
-      <PageHeader
-        title="Dashboard executivo"
-        description="Visão geral do negócio e da utilização da plataforma."
-        actions={(
-          <nav aria-label="Período dos indicadores" className="flex flex-wrap gap-1 rounded-xl border border-app-line bg-app-surface p-1">
-            {dashboardPeriods.map((period) => (
-              <Link key={period} href={`/admin?periodo=${period}`} prefetch={false}
-                aria-current={days === period ? "page" : undefined}
-                className={`inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold ${days === period ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted hover:bg-app-surface-muted"}`}>
-                {period} dias
-              </Link>
-            ))}
-          </nav>
-        )}
-      />
-      <p className="text-xs leading-5 text-app-ink-muted">
-        {calendarDate.format(metrics.start)} a {calendarDate.format(yesterday)} · Período anterior de {calendarDate.format(metrics.previousStart)} a {calendarDate.format(previousEnd)} · Horário de Brasília
-      </p>
-
-      <section aria-label="Indicadores do negócio" className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
-        <Metric title="Receita bruta" value={formatBrl(current.finance.gross)} icon={<Wallet aria-hidden="true" className={commonIcon} />}>
-          <Compared value={change(current.finance.gross, previous.finance.gross)} />
-          <p>{number.format(current.finance.approvals)} cobranças reconhecidas</p>
-        </Metric>
-        <Metric title="Novos organizadores" value={number.format(current.organizations)} icon={<UsersRound aria-hidden="true" className={commonIcon} />}>
-          <Compared value={change(current.organizations, previous.organizations)} />
-        </Metric>
-        <Metric title="Assinaturas vigentes" value={number.format(metrics.activeSubscriptions)} icon={<Star aria-hidden="true" className={commonIcon} />}>
-          Posição atual · Mercado Pago em produção
-        </Metric>
-        <Metric title="Convites publicados" value={number.format(current.published)} icon={<Mail aria-hidden="true" className={commonIcon} />}>
-          <Compared value={change(current.published, previous.published)} />
-          <p>{number.format(metrics.activeEvents)} vigentes hoje, incluindo publicações legadas</p>
-        </Metric>
+    <main className="premium-page mx-auto max-w-[100rem] space-y-5 p-4 sm:p-7">
+      <PageHeader title="Visão geral do negócio" description="Vendas, clientes, aquisição e crescimento do ConvitePlus." />
+      <section aria-label="Faturamento do mês" className="space-y-3">
+        <h2 className="font-heading text-lg font-semibold capitalize">{month} · até agora</h2>
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
+          <Metric title="Faturamento bruto do mês" value={formatBrl(m.gross)} icon={<Wallet className={commonIcon} />}>Cobranças reconhecidas em produção</Metric>
+          <Metric title="Vendas do mês" value={number.format(m.count)} icon={<ShoppingBag className={commonIcon} />}>Inclui renovações; estornos exibidos separadamente</Metric>
+          <Metric title="Ticket médio" value={formatBrl(avgTicket)} icon={<CreditCard className={commonIcon} />}>Valor bruto médio por cobrança</Metric>
+          <Metric title="Receita após estornos" value={m.unverified ? "Em conciliação" : formatBrl(m.gross - m.refunds)} icon={<Wallet className={commonIcon} />}>{formatBrl(m.refunds)} em estornos · antes de taxas e impostos</Metric>
+        </div>
       </section>
-
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <MonthChart id="revenue-chart" title="Receita bruta mensal" detail="Últimos seis meses, até ontem."
-          series={metrics.revenueByMonth} format={formatBrl} variant="area" />
-        <CreditChart rows={metrics.distribution} />
-        <MonthChart id="organizations-chart" title="Evolução dos cadastros" detail="Novos organizadores por mês, até ontem."
-          series={metrics.organizationsByMonth} format={(value) => number.format(value)} />
-        <section aria-labelledby="quick-summary" className="rounded-xl border border-app-line bg-app-surface p-4 shadow-app-sm">
-          <h2 id="quick-summary" className="font-heading text-lg font-semibold">Resumo rápido</h2>
+        <MonthChart id="revenue-chart" title="Faturamento por mês" detail="Últimos seis meses, incluindo o mês em andamento." series={sales.monthly} format={formatBrl} variant="area" />
+        <section className="rounded-xl border border-app-line bg-app-surface p-4 shadow-app-sm">
+          <h2 className="font-heading text-lg font-semibold">Resumo comercial</h2>
           <dl className="mt-3 divide-y divide-app-line text-sm">
-            {[
-              ["Convites ativos", number.format(metrics.activeEvents)],
-              ["Créditos vendidos", number.format(current.finance.sold)],
-              ["Créditos consumidos", number.format(current.consumption)],
-              ["Conversão de novos organizadores", currentConversion === null ? "Sem cadastros" : percent.format(currentConversion)],
-              ["Receita após estornos", current.finance.unverified ? "Indisponível" : formatBrl(adjustedRevenue)],
-              ["Recebimentos manuais", formatBrl(metrics.manual.cents)],
-            ].map(([label, value]) => <div key={label} className="flex items-center justify-between gap-4 py-2.5"><dt className="text-app-ink-muted">{label}</dt><dd className="text-right font-semibold tabular-nums">{value}</dd></div>)}
+            <div className="flex justify-between gap-3 py-3"><dt>Organizações compradoras no mês</dt><dd className="font-semibold">{number.format(m.buyers)}</dd></div>
+            <div className="flex justify-between gap-3 py-3"><dt>Assinaturas vigentes</dt><dd className="font-semibold">{number.format(metrics.activeSubscriptions)}</dd></div>
+            {sales.byKind.map(row => <div key={row._id} className="flex justify-between gap-3 py-3"><dt>{labels[row._id] ?? "Outras ofertas"} · {number.format(row.count)} vendas</dt><dd className="font-semibold">{formatBrl(row.gross)}</dd></div>)}
           </dl>
-          <Link href="/admin/pagamentos" className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-app-brand-ink hover:underline">Consultar pagamentos</Link>
+          <Link href="/admin/pagamentos" className="mt-3 inline-flex min-h-10 items-center font-semibold text-app-brand-ink hover:underline">Consultar pagamentos</Link>
         </section>
       </div>
-
-      <details className="rounded-xl border border-app-line bg-app-surface p-4 text-sm text-app-ink-muted shadow-app-sm sm:p-5">
-        <summary className="w-fit cursor-pointer font-semibold text-app-ink">Mais indicadores do período</summary>
-        <section aria-label="Mais indicadores" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric title="Receita após estornos" value={current.finance.unverified ? "Indisponível" : formatBrl(adjustedRevenue)} icon={<CreditCard aria-hidden="true" className={commonIcon} />}>
-          {current.finance.unverified ? <p>{number.format(current.finance.unverified)} cobranças sem conciliação verificável</p> :
-            <>
-              {previous.finance.unverified ? <p>Conciliação anterior incompleta</p> : <Compared value={change(adjustedRevenue, previousAdjusted)} />}
-              <p>{formatBrl(current.finance.refunds)} em estornos acumulados</p>
-            </>}
-          {current.finance.pending > 0 && <p>{number.format(current.finance.pending)} cobranças em mediação</p>}
-        </Metric>
-        <Metric title="Créditos vendidos" value={number.format(current.finance.sold)} icon={<Package aria-hidden="true" className={commonIcon} />}>
-          <Compared value={change(current.finance.sold, previous.finance.sold)} />
-          <p>Créditos dos pacotes aprovados na compra</p>
-        </Metric>
-        <Metric title="Créditos consumidos" value={number.format(current.consumption)} icon={<Package aria-hidden="true" className={commonIcon} />}>
-          <Compared value={change(current.consumption, previous.consumption)} />
-          <p>Débitos de publicações avulsas em produção</p>
-        </Metric>
-        <Metric title="Conversão de novos organizadores" value={currentConversion === null ? "Sem cadastros" : percent.format(currentConversion)} icon={<UsersRound aria-hidden="true" className={commonIcon} />}>
-          {currentConversion !== null && <Compared value={conversionChange} unit=" p.p." />}
-          <p>{number.format(current.converted)} de {number.format(current.organizations)} com compra aprovada no período do cadastro</p>
-        </Metric>
+      <section className="rounded-xl border border-app-line bg-app-surface p-4 shadow-app-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-heading text-lg font-semibold">Últimas vendas</h2><Link href="/admin/pagamentos" className="text-sm font-semibold text-app-brand-ink hover:underline">Ver pagamentos</Link></div>
+        {!sales.recent.length ? <p className="mt-5 text-sm text-app-ink-muted">Nenhuma venda reconhecida nos últimos seis meses.</p> :
+          <ul className="mt-3 divide-y divide-app-line">{sales.recent.map(sale => <li key={sale.id} className="grid gap-2 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <div className="min-w-0"><p className="break-words font-semibold">{sale.customer}</p><p className="break-words text-xs text-app-ink-muted">{sale.organization}</p></div>
+            <div><p className="break-words font-medium">{sale.plan}</p><p className="text-xs text-app-ink-muted">{saleDate.format(sale.date)}</p></div>
+            <div className="sm:text-right"><p className="font-semibold tabular-nums">{formatBrl(sale.gross)}</p><p className="text-xs text-app-ink-muted">{statuses[sale.status] ?? sale.status}{sale.refund > 0 ? " · Estorno " + formatBrl(sale.refund) : ""}</p></div>
+          </li>)}</ul>}
+      </section>
+      <section className="space-y-4" aria-label="Marketing e audiência">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="font-heading text-xl font-semibold">Audiência e marketing</h2><p className="text-sm text-app-ink-muted">Página inicial (/) · últimos dias completos · Google Analytics 4</p></div>
+          <nav aria-label="Período da audiência" className="flex flex-wrap gap-1 rounded-xl border border-app-line bg-app-surface p-1">
+            {dashboardPeriods.map(period => <Link key={period} href={`/admin?periodo=${period}`} prefetch={false} aria-current={days === period ? "page" : undefined} className={`inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold ${days === period ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted"}`}>{period} dias</Link>)}
+          </nav>
+        </div>
+        {traffic.state !== "ready" ? <div className="rounded-xl border border-app-line bg-app-surface p-5 text-sm">
+          <h3 className="font-semibold">{traffic.state === "unconfigured" ? "Analytics ainda não configurado" : "Analytics temporariamente indisponível"}</h3>
+          <p className="mt-1 text-app-ink-muted">Conecte a propriedade GA4 e a credencial de leitura para visualizar dados reais. Nenhum dado fictício é exibido.</p>
+        </div> : <>
+          <div className="grid gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
+            <Metric title="Visitantes da home" value={number.format(traffic.visitors)} icon={<UsersRound className={commonIcon} />}>Usuários distintos medidos no período</Metric>
+            <Metric title="Visualizações" value={number.format(traffic.views)} icon={<Eye className={commonIcon} />}>Visualizações de /</Metric>
+            <Metric title="Taxa de engajamento" value={percent.format(traffic.engagement)} icon={<Activity className={commonIcon} />}>{number.format(Math.round(traffic.avgSeconds))} segundos médios de engajamento por sessão iniciada na home</Metric>
+            <Metric title="Cliques em criar convite" value={number.format(traffic.clicks)} icon={<MousePointerClick className={commonIcon} />}>Cliques medidos, não compras</Metric>
+          </div>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <section className="rounded-xl border border-app-line bg-app-surface p-4">
+              <h3 className="font-heading text-lg font-semibold">Acessos diários à home</h3>
+              <p className="text-sm text-app-ink-muted">Usuários únicos por dia; não somar para obter visitantes únicos do período.</p>
+              {traffic.daily.length === 0 ? <p className="mt-4 text-sm text-app-ink-muted">Ainda não há visitas medidas.</p> : <div className="mt-4 space-y-2">{traffic.daily.map(row => <div key={row.date} className="grid grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 text-xs">
+                <span>{row.date.slice(6,8)}/{row.date.slice(4,6)}</span><div className="h-3 rounded bg-app-surface-muted"><div className="h-full rounded bg-app-brand" style={{ width: (row.visitors / Math.max(1, ...traffic.daily.map(d => d.visitors)) * 100) + "%" }} /></div><span className="text-right tabular-nums">{number.format(row.visitors)}</span>
+              </div>)}</div>}
+            </section>
+            <section className="rounded-xl border border-app-line bg-app-surface p-4">
+              <h3 className="font-heading text-lg font-semibold">Origem das visitas</h3><p className="text-sm text-app-ink-muted">Sessões iniciadas na home: {number.format(traffic.sessions)}</p>
+              <dl className="mt-3 divide-y divide-app-line text-sm">{traffic.channels.map(channel => <div key={channel.name} className="flex justify-between gap-3 py-2"><dt>{channel.name}</dt><dd className="tabular-nums">{number.format(channel.sessions)}</dd></div>)}</dl>
+              {!traffic.channels.length && <p className="mt-3 text-sm text-app-ink-muted">Ainda não há origens medidas.</p>}
+            </section>
+          </div>
+        </>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Metric title="Novos organizadores" value={number.format(current.organizations)} icon={<UsersRound className={commonIcon} />}><Compared value={change(current.organizations, previous.organizations)} /></Metric>
+          <Metric title="Conversão de novos organizadores" value={current.organizations ? percent.format(current.converted / current.organizations) : "Sem cadastros"} icon={<Star className={commonIcon} />}>{number.format(current.converted)} compraram no mesmo período do cadastro · não é conversão atribuída a anúncios</Metric>
+        </div>
+        <section className="rounded-xl border border-app-line bg-app-surface p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-heading text-lg font-semibold">Divulgação e SEO</h3><Link href="/admin/marketing" className="text-sm font-semibold text-app-brand-ink underline">Configurar remarketing</Link></div>
+          <p className="mt-1 text-sm text-app-ink-muted">Gerencie campanhas nos serviços externos e acompanhe as visitas aqui. Nenhuma campanha é criada ou paga automaticamente.</p>
+          <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-app-brand-ink">
+            <a href="https://ads.google.com/" target="_blank" rel="noopener noreferrer">Google Ads</a>
+            <a href="https://www.facebook.com/adsmanager/" target="_blank" rel="noopener noreferrer">Meta Ads</a>
+            <a href="https://search.google.com/search-console/" target="_blank" rel="noopener noreferrer">Google Search Console</a>
+            <a href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer">Google Analytics</a>
+          </div>
+          <CampaignLinkBuilder origin={publicSiteOrigin()} />
         </section>
-      </details>
-
-      <details className="rounded-xl border border-app-line bg-app-surface p-4 text-sm text-app-ink-muted shadow-app-sm sm:p-5">
-        <summary className="w-fit cursor-pointer font-semibold text-app-ink">Como os indicadores são calculados</summary>
-        <ul className="mt-3 list-disc space-y-2 pl-5">
-          <li>A receita bruta soma uma aprovação reconhecida por cobrança do Mercado Pago em produção. Recebimentos manuais e pagamentos duplicados em revisão ficam fora da série.</li>
-          <li>A receita após estornos atribui estornos e chargebacks confirmados ao período da aprovação original. A medição é atualizada com a conciliação mais recente e antecede taxas, impostos e perdas de disputas ainda abertas.</li>
-          <li>A conversão conta organizações cadastradas e com ao menos uma compra aprovada dentro do mesmo intervalo. Cada organização consta uma vez, inclusive se tiver comprado mais de um pacote ou assinatura.</li>
-          <li>As ativações contam cada convite uma vez por período no histórico de produção. Os convites vigentes e as assinaturas refletem a posição atual.</li>
-        </ul>
-      </details>
+      </section>
     </main>
   );
 }

@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
   },
   headers() {
     return [
+      { source: "/marketing-teste/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       {
         source: "/convite/:path*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
@@ -30,6 +31,8 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: [
+      { protocol: "https", hostname: "upload.wikimedia.org", pathname: "/wikipedia/commons/c/cc/Google_Ads_icon.svg" },
+      { protocol: "https", hostname: "upload.wikimedia.org", pathname: "/wikipedia/commons/0/05/Meta_Platforms_Inc._logo_*.svg" },
       {
         protocol: "https",
         hostname: "i.imgur.com",

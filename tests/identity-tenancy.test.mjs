@@ -2348,3 +2348,69 @@ test("checkout cancellation releases locks only after provider confirmation", as
   assert.equal(updates[0].update.$unset.monthlySlot, 1);
   assert.equal(updates[0].update.$unset.checkoutSlot, 1);
 });
+
+test("remarketing settings are disabled by default and accept only validated provider IDs", () => {
+  const { marketingSettingsSchema, marketingDefaults } = loadSource("lib/marketing-settings.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/models/MarketingSettingsDB": {},
+  });
+  assert.equal(marketingDefaults.googleEnabled, false);
+  assert.equal(marketingDefaults.metaEnabled, false);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, googleEnabled: true }).success, false);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, metaEnabled: true, metaPixelId: "<script>" }).success, false);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, googleEnabled: true, googleAdsId: "AW-123456789", metaEnabled: true, metaPixelId: "123456789012345" }).success, true);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, arbitraryScript: "alert(1)" }).success, false);
+});
+
+test("remarketing admin API rejects unauthenticated settings changes", async () => {
+  const { PATCH } = loadSource("app/api/admin/marketing/route.ts", {
+    "@/lib/admin-auth": { getAdminSession: async () => null },
+    "@/lib/marketing-settings": {},
+    "@/lib/db-transaction": {},
+    "@/lib/audit": {},
+    "@/models/MarketingSettingsDB": {},
+    "@/lib/mongodb": async () => {},
+  });
+  const response = await PATCH(new NextRequest(origin + "/api/admin/marketing", {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ googleEnabled: true }),
+  }));
+  assert.equal(response.status, 401);
+});
+
+
+test("provider settings preserve independent validation and suppress unverified public tags", async () => {
+  const stored = { googleAdsId: "AW-123456789", googleEnabled: true, googleVerifiedAt: null,
+    metaPixelId: "123456789012345", metaEnabled: true, metaVerifiedAt: new Date("2026-01-01"), googleTrackInviteClick: false, metaTrackInviteClick: true };
+  const lib = loadSource("lib/marketing-settings.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/models/MarketingSettingsDB": { findOne: () => ({ lean: async () => stored }) },
+  });
+  const result = await lib.readMarketingSettings();
+  assert.equal(result.googleEnabled, false);
+  assert.equal(result.metaEnabled, true);
+  assert.equal(result.googleTrackInviteClick, false);
+  assert.equal(result.metaTrackInviteClick, true);
+  const googleFields = Object.values(lib.providerFields("google-ads"));
+  const metaFields = Object.values(lib.providerFields("meta-pixel"));
+  assert.equal(googleFields.some(field => metaFields.includes(field)), false);
+});
+
+test("saving Google Ads does not change Meta settings and changing ID resets only Google verification", async () => {
+  const lib = loadSource("lib/marketing-settings.ts", { "@/lib/mongodb": async () => {}, "@/models/MarketingSettingsDB": {} });
+  let change;
+  const { PATCH } = loadSource("app/api/admin/marketing/route.ts", {
+    "@/lib/admin-auth": { getAdminSession: async () => ({ id: owner.userId }) },
+    "@/lib/marketing-settings": { ...lib, readProviderSettings: async () => ({ id: "AW-123456789", enabled: false, verifiedAt: null }) },
+    "@/lib/db-transaction": { withDbTransaction: async fn => fn(null) },
+    "@/lib/audit": { recordAudit: async () => {} },
+    "@/lib/mongodb": async () => {},
+    "@/models/MarketingSettingsDB": { init: async () => {}, updateOne: async () => {},
+      findOneAndUpdate: async (_filter, update) => { change = update.$set; return { _id: ownEventId }; } },
+  });
+  const response = await PATCH(new NextRequest(origin + "/api/admin/marketing", { method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "save", provider: "google-ads", id: "AW-123456789", expectedId: "AW-987654321", trackInviteClick: true }) }));
+  assert.equal(response.status, 200);
+  assert.equal(change.googleEnabled, false);
+  assert.equal(change.googleVerifiedAt, null);
+  assert.equal(Object.keys(change).some(key => key.startsWith("meta")), false);
+});
