@@ -1716,7 +1716,7 @@ html.dark {
   margin-top: 0.8rem;
 }
 
-.invitation-appearance__actions a {
+.invitation-appearance__actions :is(a, .invitation-gift-action) {
   display: grid;
   min-width: 4.5rem;
   min-height: 2.75rem;
@@ -2458,7 +2458,7 @@ html.dark {
     gap: 0.35rem;
   }
 
-  .invitation-appearance__actions a {
+  .invitation-appearance__actions :is(a, .invitation-gift-action) {
     min-width: 0;
     flex: 1 1 0;
     padding-inline: 0.2rem;
@@ -2619,3 +2619,40 @@ body:has(.app-scope) {
 .studio-finalize-options button { min-height: 4.5rem; transition: border-color .15s, background-color .15s; }
 .studio-finalize-options button:hover:not(:disabled) { border-color: #6947b7; background: #f6f2fc; }
 .studio-finalize-options button:focus-visible { outline: 2px solid #6947b7; outline-offset: 2px; }
+
+
+/* Convite: o efeito da prévia pertence ao cartão, não à janela inteira. */
+.invitation-view--preview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.invitation-view--preview .invitation-effect--scoped {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+@keyframes cp-celebration-reveal-dismiss {
+  0%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.cp-celebration-reveal {
+  animation: cp-celebration-reveal-dismiss 2s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-celebration-reveal { animation: cp-celebration-reveal-dismiss 2s both; }
+}
+.invitation-gift-action {
+  border: 0;
+  background: transparent;
+}
+.invitation-gift-dialog {
+  border-color: var(--app-line);
+  background: var(--app-surface);
+  color: var(--app-ink);
+  box-shadow: 0 16px 60px rgb(0 0 0 / 18%);
+}
+.invitation-gift-dialog [data-slot="button"][data-slot="button"]:focus-visible {
+  outline-color: var(--app-ring);
+}
