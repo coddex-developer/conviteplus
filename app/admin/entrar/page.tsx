@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -104,9 +105,7 @@ export default function LoginPage() {
             </div>
 
             <Link className="relative flex items-center gap-3" href="/">
-              <span className="flex size-11 items-center justify-center rounded-app-lg bg-app-brand-fg/12 font-bold">
-                C+
-              </span>
+              <span className="flex size-11 items-center justify-center rounded-app-lg bg-app-brand-fg/12 font-bold"><BrandLogo width={44} height={44} icon alt="" className="size-full rounded-md p-1" /></span>
               <span className="font-heading text-xl font-semibold tracking-tight">
                 ConvitePlus
               </span>
@@ -147,9 +146,7 @@ export default function LoginPage() {
                 className="mb-10 inline-flex items-center gap-2.5 md:hidden"
                 href="/"
               >
-                <span className="flex size-10 items-center justify-center rounded-app-md bg-app-brand text-sm font-bold text-app-brand-fg">
-                  C+
-                </span>
+                <span className="flex size-10 items-center justify-center rounded-app-md bg-app-brand text-sm font-bold text-app-brand-fg"><BrandLogo width={40} height={40} icon alt="" className="size-full rounded-md p-1" /></span>
                 <span className="font-heading text-lg font-semibold tracking-tight">
                   ConvitePlus
                 </span>

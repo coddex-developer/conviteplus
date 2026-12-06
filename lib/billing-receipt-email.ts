@@ -63,7 +63,7 @@ export async function sendPendingBillingReceipts(paymentId?: string) {
       const href = appUrl + (monthly ? "/organizador/assinatura" : "/organizador/assinatura/pagamentos");
       const body = lines.join("\n\n");
       deliveryStarted = true;
-      await sendNotificationEmail(smtp, { to: buyer.login, subject: heading + " — ConvitePlus", text: body + "\n\n" + href, html: buildEmailHtml(emailBodyToHtml(body), href, { buttonLabel: monthly ? "Conhecer meus benefícios" : "Ver meu pagamento" }) });
+      await sendNotificationEmail(smtp, { to: buyer.login, subject: heading + " — ConvitePlus", text: body + "\n\n" + href, html: buildEmailHtml(emailBodyToHtml(body), href, { logoOrigin: appUrl, buttonLabel: monthly ? "Conhecer meus benefícios" : "Ver meu pagamento" }) });
       await finish("sent");
       sent++;
     } catch (error) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { formatDateTime } from "@/lib/date-format";
@@ -654,7 +655,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         {!previewMode && !dashboardMode && (
           <footer className="invitation-page__footer">
             Momentos especiais merecem convites especiais.
-            <strong>ConvitePlus</strong>
+            <BrandLogo width={120} height={40} className="mx-auto h-10 w-28" />
           </footer>
         )}
       </div>

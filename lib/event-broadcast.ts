@@ -317,6 +317,7 @@ export async function sendEventBroadcast(input: {
       text,
       html: buildEmailHtml(emailBodyToHtml(text), link, {
         buttonLabel: fillVariables(buttonLabel, variables),
+        logoOrigin: organizer.publicAppUrl,
       }),
     });
   }

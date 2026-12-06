@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/brand-logo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, CalendarHeart, Sparkles } from "lucide-react";
@@ -49,9 +50,7 @@ export default function NotFound() {
             className="flex items-center gap-2.5 rounded-full border border-app-line bg-app-surface px-4 py-2 shadow-app-xs transition hover:border-app-brand/30"
             href="/"
           >
-            <span className="flex size-8 items-center justify-center rounded-app-md bg-app-brand text-[11px] font-bold text-app-brand-fg">
-              C+
-            </span>
+            <span className="flex size-8 items-center justify-center rounded-app-md bg-app-brand text-[11px] font-bold text-app-brand-fg"><BrandLogo width={32} height={32} icon alt="" className="size-full rounded-md p-1" /></span>
             <span className="font-heading text-base font-semibold tracking-tight">
               ConvitePlus
             </span>

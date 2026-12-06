@@ -1,6 +1,7 @@
 
 "use client";
 
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -16,7 +17,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { GuestNotificationBell } from "@/components/guest/guest-notification-bell";
-import Image from "next/image";
 
 export function GuestDashboardNavigation() {
   const router = useRouter();
@@ -68,12 +68,11 @@ export function GuestDashboardNavigation() {
           href="/convidado"
           onClick={closeMenu}
         >
-          <Image
+          <BrandLogo
             alt="logo-icon"
             width={720}
             height={720}
             className="w-20 rounded bg-transparent"
-            src="/images/logo.png"
           />
         </Link>
 
