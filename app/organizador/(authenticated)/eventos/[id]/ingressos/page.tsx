@@ -6,6 +6,10 @@ import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import TicketManagement from "@/components/organizer/ticket-management";
 import TicketLotManagement from "@/components/organizer/ticket-lot-management";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import EventTicketConfigDB from "@/models/EventTicketConfigDB";
+import { marketplaceSettings, sellerCredentials } from "@/lib/ticketing/marketplace";
+import { invitationDesignForClient } from "@/lib/invitation-design";
+import TicketCreationStudio from "@/components/organizer/ticket-creation-studio";
 
 type Props = { params: Promise<{ id: string }> };
 async function Content({ params }: Props) {
@@ -14,13 +18,17 @@ async function Content({ params }: Props) {
   const scope = await requireOrganizerPage();
   if (!await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true })) notFound();
   const event = await getOrganizerPageEvent(id);
+  if (event.archivedAt) notFound();
+  const config = await EventTicketConfigDB.findOne({ eventId: id }).select("enabled").lean();
+  const settings = marketplaceSettings();
+  const paidReady = process.env.TICKETING_SALES_PAUSED !== "true" && Boolean(await sellerCredentials(scope.organizationId));
+  const design = invitationDesignForClient(event.invitationDraft ?? event.invitationPublished);
   return <main className="mx-auto max-w-4xl space-y-4 p-4 sm:p-7">
     <Link href={`/organizador/eventos/${encodeURIComponent(id)}`} className="text-sm font-semibold text-app-brand-ink">Voltar ao evento</Link>
     <h1 className="font-heading text-2xl font-bold">Gestão de ingressos</h1>
     <Link href="/organizador/ingressos/recebimentos" className="inline-flex min-h-11 items-center rounded-xl border border-app-line px-3 font-semibold text-app-brand-ink">Configurar recebimentos Mercado Pago</Link>
     <p className="text-sm text-app-ink-muted">Configure ingressos e lotes. Pagamentos disponíveis apenas no sandbox quando configurado.</p>
-    <TicketManagement eventId={id} eventName={event.eventName} freeEnabled={process.env.TICKETING_FREE_ENABLED === "true"} />
-    <TicketLotManagement eventId={id} />
+    {!config?.enabled ? <TicketCreationStudio key={id} eventId={id} event={{ eventName: event.eventName, image: event.image, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, description: design?.message ?? "", organizerDisplayName: "", publicRules: "" }} published={event.published === true} paidReady={paidReady} feeBps={settings?.feeBps ?? null} activationEnabled={process.env.TICKETING_FREE_ENABLED === "true"} /> : <><TicketManagement eventId={id} eventName={event.eventName} freeEnabled={process.env.TICKETING_FREE_ENABLED === "true"} /><TicketLotManagement eventId={id} /></>}
   </main>;
 }
 export default function Page(props: Props) {

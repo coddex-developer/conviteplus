@@ -11,13 +11,15 @@ import { getGuestSessionFromCookies } from "@/lib/guest-auth";
 import { sellerCredentials } from "@/lib/ticketing/marketplace";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import TicketRegistration from "@/components/guest/ticket-registration";
+import TicketEventSummary from "@/components/guest/ticket-event-summary";
+import { invitationDesignForClient } from "@/lib/invitation-design";
 export const metadata: Metadata = { title: "ConvitePlus | Ingressos", robots: { index: false, follow: false } };
 type Lot = { _id: unknown; name: string; priceCents: number; capacity: number; allocated?: number; entryClosesAt?: Date | null };
 async function Content({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (process.env.TICKETING_EXPERIMENTAL !== "true" || process.env.TICKETING_FREE_ENABLED !== "true" || !/^[a-f0-9]{24}$/i.test(id)) notFound();
   await dbConnect();
-  const event = await EventDB.findOne({ _id: id, published: true, archivedAt: null, ticketingMode: true }).select("eventName organizationId billingGrant published rsvpDeadline").lean();
+  const event = await EventDB.findOne({ _id: id, published: true, archivedAt: null, ticketingMode: true }).select("eventName organizationId billingGrant published rsvpDeadline dateOfEvent timeOfEvent addressOfEvent city state image invitationPublished").lean();
   if (!event || !await isEventPublicationActive(event)) notFound();
   const config = await EventTicketConfigDB.findOne({ eventId: id, enabled: true }).lean();
   if (!config) notFound();
@@ -28,7 +30,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const identity = await getGuestSessionFromCookies();
   return <main className="app-scope mx-auto min-h-screen max-w-3xl space-y-5 bg-app-canvas p-4 text-app-ink sm:p-8">
     <Link href="/" className="text-sm font-semibold text-app-brand-ink">ConvitePlus</Link>
-    <h1 className="font-heading text-3xl font-bold break-words">{event.eventName}</h1>
+    {open ? <TicketEventSummary event={{ eventName: event.eventName, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, image: event.image, description: invitationDesignForClient(event.invitationPublished)?.message ?? "", organizerDisplayName: config.organizerDisplayName ?? "", publicRules: config.publicRules ?? "" }} /> : <h1 className="font-heading text-3xl font-bold break-words">{event.eventName}</h1>}
     <p className="text-app-ink-muted">{open ? "Escolha seu ingresso. Cada conta pode emitir um ingresso por evento. Compras pagas disponíveis apenas em ambiente de teste." : "Inscrições encerradas."}</p>
     {lots.map((lot: Lot) => <article key={String(lot._id)} className="space-y-3 rounded-2xl border border-app-line bg-app-surface p-5"><h2 className="text-lg font-semibold">{lot.name}</h2><p>{lot.priceCents > 0 ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(lot.priceCents / 100) + " · Teste" : "Gratuito"} · {Math.max(0, Math.min(lot.capacity - (lot.allocated ?? 0), config.capacity - config.allocated, (event.billingGrant?.peoplePerEvent ?? 0) - config.allocated))} vagas disponíveis</p>{lot.entryClosesAt && <p className="text-sm">Entrada até {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(lot.entryClosesAt)}</p>}{identity ? <TicketRegistration eventId={id} lotId={String(lot._id)} paid={lot.priceCents > 0} priceCents={lot.priceCents} /> : <Link href={`/convidado/entrar?next=${encodeURIComponent("/ingressos/" + id)}`} className="inline-flex rounded-xl border px-4 py-3 font-semibold">Entrar para inscrever-se</Link>}</article>)}
     {open && !lots.length && <p>Nenhum lote está disponível neste horário.</p>}

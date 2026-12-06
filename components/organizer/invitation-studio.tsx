@@ -1253,7 +1253,7 @@ export function InvitationStudio({
               {step > 0 ? <Button onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
               {step === 5 ? <Button type="button" variant="outline" onClick={() => { replayOpening(); setPreview(true); window.scrollTo({ top: 0, behavior: "instant" }); }}><Eye />Prévia</Button> : <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>}
               <Button disabled={saving || uploading || !ready || Boolean(createdEventId)} type={step === reviewStep ? "button" : "submit"} onClick={step === reviewStep ? openFinalization : undefined}>
-                {saving ? "Salvando…" : step === reviewStep ? (ticketMode ? "Continuar para ingressos" : "Finalizar convite") : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
+                {saving ? "Salvando…" : step === reviewStep ? (ticketMode ? "Continuar para ingressos" : "Finalizar convite") : step === 6 && !ticketMode && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
                 {step < reviewStep && <ArrowRight />}
               </Button>
             </div>
@@ -1274,7 +1274,7 @@ export function InvitationStudio({
             </div>
             <div className="flex flex-wrap justify-center gap-2"><Button type="button" size="sm" variant="outline" disabled={draft.design.effect === "none"} onClick={testEffect}><Sparkles aria-hidden="true" />Experimentar efeito</Button>{draft.design.opening !== "none" && <Button type="button" size="sm" variant="outline" onClick={replayOpening}>Repetir abertura</Button>}</div>
             <div className="studio-preview__frame" data-device={previewDevice}>
-              <InvitationView key={openingRun} effectRun={previewAction === "effect" ? effectRun : 0} previewEvent={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />
+              {ticketMode ? <InvitationAppearance event={previewEvent} design={previewEvent.invitationDesign} previewMode /> : <InvitationView key={openingRun} effectRun={previewAction === "effect" ? effectRun : 0} previewEvent={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />}
             </div>
 
             <small>Interações simuladas. Nenhuma autenticação ou RSVP é enviado nesta prévia.</small>

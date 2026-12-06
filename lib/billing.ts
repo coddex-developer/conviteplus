@@ -232,10 +232,15 @@ export async function getBillingEntitlements(
   let currentPeopleCapacity = 0;
   let event = null;
   if (eventId) {
-    event = await EventDB.findById(eventId).select("organizationId guests published archivedAt billingGrant").lean();
+    event = await EventDB.findById(eventId).select("organizationId guests published archivedAt billingGrant ticketingMode").lean();
   }
   if (event && String(event.organizationId) === String(organizationId)) {
     currentPeopleCapacity = await countEventPeople(eventId!);
+    if (event.ticketingMode) {
+      const { default: Config } = await import("@/models/EventTicketConfigDB");
+      const config = await Config.findOne({ eventId }).select("capacity").lean();
+      currentPeopleCapacity = Math.max(currentPeopleCapacity, config?.capacity ?? 0);
+    }
   }
   const people = currentPeopleCapacity;
   const credit = await getAvailablePublicationCredits(organizationId, people);
@@ -414,6 +419,16 @@ export async function activateEventPublication(
     const { default: Config } = await import("@/models/EventTicketConfigDB");
     const config = await Config.findOne({ eventId }).session(session);
     if (!config || (!config.enabled && (!config.reviewedAt || config.reviewVersion !== 1))) throw new EventPlanLimitError("Conclua a revisão dos ingressos antes de publicar.", "EVENT_NOT_READY", 409);
+    if (!config.enabled) {
+      const { default: Lots } = await import("@/models/EventTicketLotDB");
+      const { checkTicketDraft } = await import("@/lib/ticketing/creation-rules");
+      const lots = await Lots.find({ eventId, organizationId }).select("capacity priceCents startsAt endsAt entryClosesAt status").session(session).lean();
+      if (checkTicketDraft(config.capacity, config.registrationClosesAt, lots)) throw new EventPlanLimitError("Revise os lotes e os prazos antes de publicar.", "EVENT_NOT_READY", 409);
+      if (lots.some((lot: { priceCents: number; status: string }) => lot.status !== "closed" && lot.priceCents > 0)) {
+        const { sellerCredentials } = await import("@/lib/ticketing/marketplace");
+        if (process.env.TICKETING_SALES_PAUSED === "true" || !await sellerCredentials(organizationId)) throw new EventPlanLimitError("Recebimentos de teste indisponíveis.", "EVENT_NOT_READY", 409);
+      }
+    }
     people = Math.max(people, config.capacity);
   }
   if (event.billingGrant?.peoplePerEvent && people > event.billingGrant.peoplePerEvent) {
