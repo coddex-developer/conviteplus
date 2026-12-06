@@ -1,6 +1,7 @@
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AdminSearchFilters } from "@/components/dashboard/admin-search-filters";
 import { BillingNav } from "@/components/dashboard/billing-nav";
 import { BillingFormPanel, SubscriptionForm } from "@/components/dashboard/billing-forms";
 import { hasValidAdminSession } from "@/lib/admin-auth";
@@ -11,20 +12,29 @@ import PlanDB from "@/models/PlanDB";
 import SubscriptionDB from "@/models/SubscriptionDB";
 import { PageHeader } from "@/components/ui/page-header";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ antes?: string; busca?: string; plano?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ antes?: string; busca?: string; plano?: string; status?: string }> }) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
-  const { antes, busca, plano } = await searchParams;
+  const { antes, busca, plano, status } = await searchParams;
   const query = typeof busca === "string" ? busca.trim().slice(0, 100) : "";
   const selectedPlan = typeof plano === "string" && /^[a-f0-9]{24}$/i.test(plano) ? plano : "";
+  const statusOptions = [{value:"active",label:"Ativa"},{value:"expired",label:"Vencida"},{value:"revoked",label:"Revogada"},{value:"past_due",label:"Pagamento atrasado"},{value:"cancellation_scheduled",label:"Cancelamento agendado"}];
+  const selectedStatus = statusOptions.some(option => option.value === status) ? status! : "";
+  const now = new Date();
+  const normal = { revokedAt: null, pastDueAt: null, status: { $nin: ["past_due", "cancellation_scheduled"] } };
+  const statusFilter = selectedStatus === "revoked" ? { revokedAt: { $ne: null } } :
+    selectedStatus === "past_due" ? { revokedAt: null, $or: [{ status: "past_due" }, { pastDueAt: { $ne: null } }] } :
+    selectedStatus === "cancellation_scheduled" ? { revokedAt: null, pastDueAt: null, status: "cancellation_scheduled" } :
+    selectedStatus === "active" ? { ...normal, expiresAt: { $gt: now } } :
+    selectedStatus === "expired" ? { ...normal, expiresAt: { $lte: now } } : {};
   const organizations = await OrganizationDB.find({}).select("name active").sort({ name: 1 }).lean();
   const matching = organizations.filter(row => row.name.toLocaleLowerCase("pt-BR").includes(query.toLocaleLowerCase("pt-BR")) || String(row._id).includes(query));
   const before = typeof antes === "string" && /^[a-f0-9]{24}$/i.test(antes) ? antes : undefined;
   const [plans, rows, filterPlans] = await Promise.all([
     PlanDB.find({ available: true, deletedAt: null, purchaseKind: "monthly" }).select("name periodDays").sort({ name: 1 }).lean(),
-    SubscriptionDB.find({ ...(before ? { _id: { $lt: before } } : {}), ...(query ? { organizationId: { $in: matching.map(row => row._id) } } : {}), ...(selectedPlan ? { planId: selectedPlan } : {}) }).sort({ _id: -1 }).limit(26).lean(),
+    SubscriptionDB.find({ ...statusFilter, ...(before ? { _id: { $lt: before } } : {}), ...(query ? { organizationId: { $in: matching.map(row => row._id) } } : {}), ...(selectedPlan ? { planId: selectedPlan } : {}) }).sort({ _id: -1 }).limit(26).lean(),
     PlanDB.find({ purchaseKind: { $ne: "package" } }).select("name").sort({ name: 1 }).lean(),
   ]);
-  const pageLink = (cursor?: string) => `/admin/assinaturas?${new URLSearchParams({ ...(query ? { busca: query } : {}), ...(selectedPlan ? { plano: selectedPlan } : {}), ...(cursor ? { antes: cursor } : {}) })}`;
+  const pageLink = (cursor?: string) => `/admin/assinaturas?${new URLSearchParams({ ...(query ? { busca: query } : {}), ...(selectedPlan ? { plano: selectedPlan } : {}), ...(selectedStatus ? { status: selectedStatus } : {}), ...(cursor ? { antes: cursor } : {}) })}`;
   const organizationNames = new Map(organizations.map((row) => [String(row._id), row.name]));
   return <section className="premium-page space-y-5 p-4 sm:p-7">
     <PageHeader eyebrow="Cobrança" title="Assinaturas" description="Ative, renove ou revogue acessos por organização." />
@@ -34,12 +44,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         plans={plans.map((row) => ({ id: String(row._id), name: `${row.name} · ${row.periodDays} dias` }))} />
     </BillingFormPanel>
     <section className="overflow-hidden rounded-app-lg border border-app-line bg-app-surface">
-      <form action="/admin/assinaturas" className="flex flex-wrap gap-3 border-b border-app-line p-4">
-        <label className="flex flex-1 min-w-48 flex-col gap-1 text-sm">Buscar organização<input name="busca" defaultValue={query} placeholder="Nome ou código da organização" className="rounded-app-lg border border-app-line bg-app-canvas p-2" /></label>
-        <label className="flex flex-1 min-w-40 flex-col gap-1 text-sm">Plano<select name="plano" defaultValue={selectedPlan} className="rounded-app-lg border border-app-line bg-app-canvas p-2"><option value="">Todos</option>{filterPlans.map(plan => <option key={String(plan._id)} value={String(plan._id)}>{plan.name}</option>)}</select></label>
-        <button type="submit" className="self-end rounded-app-lg bg-app-brand-soft px-4 py-2 font-semibold text-app-brand-ink">Filtrar</button>
-        <Link href="/admin/assinaturas" className="self-end p-2 text-sm underline">Limpar</Link>
-      </form>
+      <div className="border-b border-app-line"><AdminSearchFilters key={pageLink(before)} action="/admin/assinaturas" query={query} placeholder="Buscar organização" filters={[
+        {name:"plano",label:"Plano",value:selectedPlan,options:filterPlans.map(plan => ({value:String(plan._id),label:plan.name}))},
+        {name:"status",label:"Status",value:selectedStatus,options:statusOptions},
+      ]} /></div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[680px] text-left text-sm">
           <thead className="bg-app-surface-muted text-app-ink-muted"><tr>{["Organização","Plano","Status","Ativação","Vencimento"].map(label => <th key={label} scope="col" className="p-3 font-semibold">{label}</th>)}</tr></thead>
