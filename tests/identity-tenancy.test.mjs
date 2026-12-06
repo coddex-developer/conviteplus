@@ -1852,6 +1852,7 @@ test("billing entitlements prioritize monthly capacity and expose package credit
   const insufficient = await billing.getBillingEntitlements(orgId);
   assert.equal(insufficient.publicationAllowed, false);
   assert.equal(insufficient.publicationCreditCost, 2);
+  assert.equal(insufficient.availableCredits, 1);
 
   charges = [
     { _id: chargeId, packageCreditGrant: 1, peoplePerEvent: 100, validUntil: new Date(Date.now() + 30 * 86400000) },
@@ -2329,4 +2330,37 @@ test("RSVP response emails distinguish statuses and target verified organization
   assert.ok(sent[0].text.includes("10/12/2026"));
   assert.ok(sent[0].text.includes("Salão"));
   assert.ok(sent.every(mail => mail.html.includes("/images/logo.png")));
+});
+
+test("live billing balance is scoped to the authenticated organizer and version changes with credits", async () => {
+  const { organizerBillingVersion } = loadSource("lib/organizer-billing-version.ts", {});
+  let scope = null;
+  let credits = 2;
+  let calls = 0;
+  const { GET } = loadSource("app/api/organizador/saldo/route.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/lib/organizer-auth": {
+      getOrganizerScope: async () => scope,
+      organizerAuthorizationError: () => NextResponse.json({ message: "unauthorized" }, { status: 401 }),
+    },
+    "@/lib/billing": { getBillingEntitlements: async id => {
+      calls++;
+      assert.equal(String(id), owner.organizationId);
+      return { availableCredits: credits, creditOptions: [], subscriptionStatus: "inactive", subscription: null, monthlyUsage: { used: 0, limit: 0 }, publicationCreditCost: 1 };
+    } },
+    "@/lib/organizer-billing-version": { organizerBillingVersion },
+  });
+  const request = new NextRequest(origin + "/api/organizador/saldo?organizationId=" + otherOrganization);
+  assert.equal((await GET(request)).status, 401);
+  assert.equal(calls, 0);
+  scope = owner;
+  const response = await GET(request);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  const first = await response.json();
+  assert.equal(first.availableCredits, 2);
+  assert.equal((await (await GET(request)).json()).version, first.version);
+  credits = 5;
+  const updated = await (await GET(request)).json();
+  assert.equal(updated.availableCredits, 5);
+  assert.notEqual(updated.version, first.version);
 });
