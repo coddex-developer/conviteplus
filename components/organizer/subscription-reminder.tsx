@@ -7,8 +7,8 @@ import { CalendarDays, Crown } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 
-export function SubscriptionReminder({ organizationId, planName, expiresAt, status, recurring }: {
-  organizationId: string; planName: string | null; expiresAt: string | null; status: string; recurring: boolean;
+export function SubscriptionReminder({ organizationId, planName, expiresAt, status, recurring, hasCredits = false }: {
+  organizationId: string; planName: string | null; expiresAt: string | null; status: string; recurring: boolean; hasCredits?: boolean;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -35,9 +35,9 @@ export function SubscriptionReminder({ organizationId, planName, expiresAt, stat
     <DialogContent className="sm:max-w-md">
       <div className="rounded-[1.25rem] bg-app-brand-soft p-5 text-app-brand-ink"><Crown className="mb-3 size-8" /><p className="text-xs font-semibold uppercase tracking-widest">ConvitePlus · {planName}</p><p className="mt-2 font-heading text-xl font-semibold">{title}</p></div>
       <DialogTitle>{pastDue ? "Regularize sua assinatura" : expired ? "Volte a celebrar com o Premium" : days === 0 ? "Sua cobertura termina hoje" : "Faltam " + days + " dia(s) para o vencimento"}</DialogTitle>
-      <DialogDescription>{pastDue ? "Confira a cobrança pendente e regularize o pagamento." : expired ? "Escolha um plano para recuperar os benefícios da assinatura." : recurring ? "Sua renovação recorrente está prevista. Confira a cobrança para evitar interrupções." : "Confira a validade e as opções de renovação. Seus créditos avulsos permanecem guardados enquanto a assinatura estiver ativa."}</DialogDescription>
+      <DialogDescription>{pastDue ? "Confira a cobrança pendente e regularize o pagamento." : expired ? "Escolha um plano para recuperar os benefícios da assinatura." : recurring ? "Sua renovação recorrente está prevista. Confira a cobrança para evitar interrupções." : "Confira a validade e as opções de renovação."+(hasCredits ? " Seus créditos avulsos permanecem guardados enquanto a assinatura estiver ativa." : "")}</DialogDescription>
       {expiresAt && <p className="flex items-center gap-2 text-sm"><CalendarDays className="size-4" /> Cobertura até {new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeZone:"America/Sao_Paulo"}).format(new Date(expiresAt))}</p>}
-      <Link onClick={() => setOpen(false)} href={pastDue || recurring && !expired ? "/organizador/assinatura/pagamentos" : "/organizador/assinatura"} className={buttonVariants({className:"w-full"})}>{pastDue || recurring && !expired ? "Consultar pagamentos" : expired ? "Renovar meu plano" : "Ver opções de renovação"}</Link>
+      <Link onClick={() => setOpen(false)} href={pastDue || recurring && !expired ? "/organizador/assinatura/pagamentos" : expired ? "/organizador/assinatura/ofertas?tipo=mensal" : "/organizador/assinatura"} className={buttonVariants({className:"w-full"})}>{pastDue || recurring && !expired ? "Consultar pagamentos" : expired ? "Renovar meu plano" : "Ver opções de renovação"}</Link>
       <Button variant="ghost" onClick={() => setOpen(false)}>Agora não</Button>
     </DialogContent>
   </Dialog>;

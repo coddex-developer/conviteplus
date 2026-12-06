@@ -95,10 +95,10 @@ function PlanOptions({ offers, monthly, available, testMode }: {
 
 export async function CheckoutCatalog({ monthlyOnly = false, packagesOnly = false, initialType }: { monthlyOnly?: boolean; packagesOnly?: boolean; initialType?: "monthly" | "package" } = {}) {
   const { mode, monthly, packages } = await getBillingCatalog();
-  const { availability } = await getMercadoPagoCheckout(mode);
   const showMonthly = !packagesOnly && monthly.length > 0;
   const showPackages = !monthlyOnly && packages.length > 0;
   if (!showMonthly && !showPackages) return <BillingComingSoon />;
+  const { availability } = await getMercadoPagoCheckout(mode);
   const defaultType = initialType ?? ((monthly.length === 0 || (!availability.monthly && availability.package)) && packages.length > 0
     ? "package" : "monthly");
 
