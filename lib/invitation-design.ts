@@ -112,12 +112,6 @@ export const OCCASION_CATALOG: {
 ];
 
 export const INVITATION_TEMPLATE_CATALOG: InvitationTemplateDefinition[] = [
-  { id: "aurora-de-cristal", label: "Aurora de cristal", occasion: "quinze-anos", layout: "cristal", palette: "aurora", photo: "/invite-assets/festa.jpg", effect: "magic", ornament: "none", coverShape: "plain" },
-  { id: "retrato-dividido", label: "Retrato dividido", occasion: "casamento", layout: "dividido", palette: "champagne", photo: "/invite-assets/casal.jpg", effect: "rising-petals", ornament: "none", coverShape: "plain" },
-  { id: "poster-neon", label: "Pôster neon", occasion: "aniversario", layout: "neon", palette: "neon", photo: "/invite-assets/festa.jpg", effect: "fireworks", ornament: "none", coverShape: "plain" },
-  { id: "carta-dourada", label: "Carta dourada", occasion: "formatura", layout: "carta", palette: "esmeralda", photo: "/invite-assets/formatura.jpg", effect: "magic", ornament: "none", coverShape: "plain" },
-  { id: "memorias-polaroid", label: "Memórias polaroid", occasion: "festa-infantil", layout: "memorias", palette: "rosa", photo: "/invite-assets/baloes.jpg", effect: "premium-confetti", ornament: "none", coverShape: "plain" },
-  { id: "blocos-contemporaneos", label: "Blocos contemporâneos", occasion: "outros", layout: "blocos", palette: "oceano", photo: "/invite-assets/mesa.jpg", effect: "rising-hearts", ornament: "none", coverShape: "plain" },
   { id: "onda-de-seda", label: "Onda de seda", occasion: "casamento", layout: "curva", palette: "marfim", photo: "/invite-assets/casal.jpg", effect: "hearts", ornament: "leaves", coverShape: "wave" },
   { id: "retrato-em-arco", label: "Retrato em arco", occasion: "casamento", layout: "arco", palette: "salvia", photo: "/invite-assets/casal.jpg", effect: "petals", ornament: "none", coverShape: "arch" },
   { id: "votos-editoriais", label: "Votos editoriais", occasion: "casamento", layout: "margem", palette: "papel", photo: "/invite-assets/buque.jpg", effect: "none", ornament: "none", coverShape: "plain" },
@@ -138,6 +132,12 @@ export const INVITATION_TEMPLATE_CATALOG: InvitationTemplateDefinition[] = [
   { id: "cartaz-de-formatura", label: "Cartaz de formatura", occasion: "formatura", layout: "cartaz", palette: "noite", photo: "/invite-assets/formatura.jpg", effect: "fireworks", ornament: "none", coverShape: "plain" },
   { id: "lugar-a-mesa", label: "Lugar à mesa", occasion: "encontro", layout: "mesa", palette: "salvia", photo: "/invite-assets/mesa.jpg", effect: "petals", ornament: "leaves", coverShape: "plain" },
   { id: "agenda-do-encontro", label: "Agenda do encontro", occasion: "encontro", layout: "agenda", palette: "coral", photo: "/invite-assets/mesa.jpg", effect: "none", ornament: "none", coverShape: "plain" },
+  { id: "aurora-de-cristal", label: "Aurora de cristal", occasion: "quinze-anos", layout: "cristal", palette: "aurora", photo: "/invite-assets/festa.jpg", effect: "magic", ornament: "none", coverShape: "plain" },
+  { id: "retrato-dividido", label: "Retrato dividido", occasion: "casamento", layout: "dividido", palette: "champagne", photo: "/invite-assets/casal.jpg", effect: "rising-petals", ornament: "none", coverShape: "plain" },
+  { id: "poster-neon", label: "Pôster neon", occasion: "aniversario", layout: "neon", palette: "neon", photo: "/invite-assets/festa.jpg", effect: "fireworks", ornament: "none", coverShape: "plain" },
+  { id: "carta-dourada", label: "Carta dourada", occasion: "formatura", layout: "carta", palette: "esmeralda", photo: "/invite-assets/formatura.jpg", effect: "magic", ornament: "none", coverShape: "plain" },
+  { id: "memorias-polaroid", label: "Memórias polaroid", occasion: "festa-infantil", layout: "memorias", palette: "rosa", photo: "/invite-assets/baloes.jpg", effect: "premium-confetti", ornament: "none", coverShape: "plain" },
+  { id: "blocos-contemporaneos", label: "Blocos contemporâneos", occasion: "outros", layout: "blocos", palette: "oceano", photo: "/invite-assets/mesa.jpg", effect: "rising-hearts", ornament: "none", coverShape: "plain" },
 ];
 
 const legacyTemplates: Record<"classic" | "celebration" | "garden", { occasion: InvitationOccasion; palette: string }> = {
@@ -263,5 +263,5 @@ export function invitationContrastRatio(foreground: string, background: string) 
 }
 
 export function invitationReadableInk(background: string) {
-  return invitationContrastRatio("#ffffff", background) >= invitationContrastRatio("#111111", background) ? "#ffffff" : "#111111";
+  return invitationContrastRatio("#ffffff", background) >= invitationContrastRatio("#000000", background) ? "#ffffff" : "#000000";
 }

@@ -1101,7 +1101,7 @@ export function InvitationStudio({
                       <div className="studio-palettes">
                         {Object.entries(INVITATION_PALETTES).map(([name, colors]) => (
                           <button key={name} onClick={() => update({ design: { ...draft.design, colors: { ...colors } } })} type="button">
-                            <span>{Object.values(colors).map((color) => <i key={color} style={{ backgroundColor: color }} />)}</span>
+                            <span>{Object.values(colors).map((color,index) => <i key={index} style={{ backgroundColor: color }} />)}</span>
                             <strong>{name}</strong>
                           </button>
                         ))}

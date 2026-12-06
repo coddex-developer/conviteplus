@@ -2724,3 +2724,13 @@ body:has(.app-scope) {
 .invite-particle-premium { text-shadow:0 0 8px currentColor; }
 @media(max-width:360px){.invitation-appearance[data-invitation-layout="dividido"]{grid-template-columns:1fr}.invitation-appearance[data-invitation-layout="dividido"] .invitation-appearance__art{height:12rem!important}}
 @media(prefers-reduced-motion:reduce){.invite-opening-symbol{animation:none}.invite-particle-rise,.invite-particle-premium{display:none}}
+
+.invitation-page[hidden] { display:none!important; }
+.invitation-rsvp-panel { background:linear-gradient(145deg,var(--rsvp-card),color-mix(in srgb,var(--rsvp-card) 97%,var(--rsvp-accent))); }
+.invitation-rsvp-panel :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select) { background:var(--rsvp-card); color:var(--rsvp-text); border-color:color-mix(in srgb,var(--rsvp-text) 40%,transparent); }
+.invitation-rsvp-panel :is(.invitation-companions,.invitation-auth) { background:color-mix(in srgb,var(--rsvp-card) 96%,var(--rsvp-accent)); color:var(--rsvp-text); }
+.invite-opening { padding-top:6rem; }
+.invitation-view--preview .invite-opening { min-height:22rem; padding-top:2rem; }
+.invite-opening-card button:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+.invite-opening[data-opening="magic"] .invite-opening-symbol { text-shadow:0 0 22px currentColor; }
+.invitation-appearance__schedule { max-width:100%; }

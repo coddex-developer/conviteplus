@@ -419,7 +419,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const selectedEffect = invitationDesign.effect;
   const showEffect = selectedEffect !== "none" && (previewMode ? effectRun > 0 : success && status === "confirmed" && celebrationRun > 0);
   const openingKey = `${id}-${invitationDesign.opening}`;
-  const openingVisible = !dashboardMode && invitationDesign.opening !== "none" && openedKey !== openingKey;
+  const openingVisible = !(previewMode && effectRun > 0) && !dashboardMode && invitationDesign.opening !== "none" && openedKey !== openingKey;
   const canViewGifts = invitationDesign.giftsEnabled && !closed && (previewMode || Boolean(invitationToken) || dashboardMode);
   const giftColors = invitationDesign.colors;
   const giftTheme = {
@@ -440,7 +440,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     <Dialog open={giftsOpen && canViewGifts} onOpenChange={setGiftsOpen}>
     <Container
       className={`app-scope invitation-view ${previewMode ? "invitation-view--preview relative isolate overflow-hidden" : "min-h-screen"}`}
-      style={{ backgroundColor: invitationDesign.colors.background }}
+      style={{ backgroundColor: invitationDesign.colors.background, color: invitationReadableInk(invitationDesign.colors.background) }}
       onClickCapture={previewMode ? (click) => {
         if (click.target instanceof Element && click.target.closest("a")) click.preventDefault();
       } : undefined}
