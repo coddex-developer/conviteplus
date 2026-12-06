@@ -593,7 +593,7 @@ export function InvitationStudio({
       return;
     }
     if (step === 4 && draft.localCoverPending && !isLocalCover(draft.image)) { setError("Selecione novamente a imagem local ou escolha uma imagem da biblioteca."); return; }
-    if ((step === 6 || step === reviewStep) && invalidGifts) { if (step === reviewStep) goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
+    if (!ticketMode && (step === 6 || step === reviewStep) && invalidGifts) { if (step === reviewStep) goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
     if (step < reviewStep) {
       goTo(step + 1);
       return;
@@ -604,7 +604,7 @@ export function InvitationStudio({
   function openFinalization() {
     if (!ready || saving || uploading || createdEventId) return;
     setError("");
-    if (invalidGifts) { goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
+    if (!ticketMode && invalidGifts) { goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
     if (missing.length) {
       setPreview(false);
       setError(`Complete: ${missing.join(", ")}.`);
@@ -1093,11 +1093,11 @@ export function InvitationStudio({
                       <Input id={inputId("subtitle")} maxLength={120} placeholder="Você está convidado" value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
                     </Field>
                     <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
-                    <StudioExperienceSelectors design={draft.design} onChange={design => {
+                    {!ticketMode && <StudioExperienceSelectors design={draft.design} onChange={design => {
                       update({ design });
                       if (design.opening !== draft.design.opening) replayOpening();
-                    }} />
-                    <div className="grid min-w-0 gap-3">
+                    }} />}
+                    {!ticketMode && <div className="grid min-w-0 gap-3">
                       <Field htmlFor={inputId("effect")} label="Efeito de confirmação">
                         <Select id={inputId("effect")} value={draft.design.effect} onChange={(event) => update({ design: { ...draft.design, effect: event.target.value as InvitationEffect } })}>
                           {INVITATION_EFFECTS.map((value) => <option key={value} value={value}>{effectLabels[value]}</option>)}
@@ -1117,15 +1117,16 @@ export function InvitationStudio({
                         testEffect();
                         window.scrollTo({ top: 0, behavior: "instant" });
                       }}><Sparkles aria-hidden="true" />Testar efeito</Button>
-                    </div>
+                    </div>}
                     <p className={`studio-contrast ${contrast >= 4.5 ? "is-good" : "is-low"}`}>
                       {contrast >= 4.5 ? <Check /> : <CircleAlert />} Contraste {contrast.toFixed(1)}:1 · {contrast >= 4.5 ? "adequado" : "aumente o contraste"}
                     </p>
-                    <p className="text-xs text-app-ink-muted">Teste o efeito na prévia, sem enviar nenhuma confirmação real.</p>
+                    {!ticketMode && <p className="text-xs text-app-ink-muted">Teste o efeito na prévia, sem enviar nenhuma confirmação real.</p>}
                   </div>
                 )}
 
-                {customizeTab === "content" && (
+                {customizeTab === "content" && ticketMode && <p className="text-sm">Data, horário, local e informações do evento permanecem visíveis na página de ingressos.</p>}
+                {customizeTab === "content" && !ticketMode && (
                   <div className="studio-tab-panel">
                     <fieldset className="studio-checks">
                       <legend>Blocos visíveis</legend>
@@ -1297,7 +1298,7 @@ export function InvitationStudio({
             </DialogDescription>
           </DialogHeader>
           <div className="studio-finalize-options">
-             {ticketingEnabled && (ticketMode || !initialEvent?.published) && <button disabled={saving} onClick={() => void createEventDraft(false, true)} type="button"><span>Salvar e configurar ingressos</span><small>Prepare lotes e cortesias no mesmo evento, sem consumir créditos antes da publicação.</small></button>}
+             {(ticketMode || ticketingEnabled && !initialEvent?.published) && <button disabled={saving} onClick={() => void createEventDraft(false, true)} type="button"><span>Salvar e configurar ingressos</span><small>Prepare lotes e cortesias no mesmo evento, sem consumir créditos antes da publicação.</small></button>}
             {!ticketMode && !initialEvent?.published && <button disabled={saving} onClick={() => void createEventDraft(false)} type="button">
               <span>Salvar como rascunho</span>
               <small>Guarda o evento para continuar depois, sem consumir créditos.</small>

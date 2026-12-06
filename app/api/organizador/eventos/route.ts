@@ -95,7 +95,8 @@ export async function DELETE(request: NextRequest) {
     if (!parsed.success) return NextResponse.json({ message: "Selecione eventos válidos para excluir." }, { status: 400 });
 
     const ids = [...new Set(parsed.data.ids)];
-    const events = await EventDB.find({ _id: { $in: ids }, organizationId: scope.organizationId }).select("_id image").lean();
+    const events = await EventDB.find({ _id: { $in: ids }, organizationId: scope.organizationId }).select("_id image ticketingMode").lean();
+    if (events.some(event => event.ticketingMode === true)) return NextResponse.json({ message: "Eventos com ingressos devem ser arquivados para preservar o histórico." }, { status: 409 });
     if (!events.length) return NextResponse.json({ message: "Nenhum dos eventos selecionados foi encontrado." }, { status: 404 });
 
     for (const event of events) {
@@ -110,7 +111,8 @@ export async function DELETE(request: NextRequest) {
       await IndividualInvitationDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await InvitationRevisionDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await GiftItemDB.deleteMany({ eventId: { $in: eventIds } }, { session });
-      const deletion = await EventDB.deleteMany({ _id: { $in: eventIds }, organizationId: scope.organizationId }, { session });
+      const deletion = await EventDB.deleteMany({ _id: { $in: eventIds }, organizationId: scope.organizationId, ticketingMode: { $ne: true } }, { session });
+      if (deletion.deletedCount !== eventIds.length) throw new Error("A modalidade de um evento mudou; exclusão cancelada.");
       await Promise.all(events.map((event) => recordAudit({
         actorId: scope.userId,
         role: "organizer",

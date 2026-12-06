@@ -169,3 +169,25 @@ test("provider payment verification binds exact cents, seller, order, currency a
   assert.equal(verifyPayment({ ...payment, transaction_amount_refunded: 2 }, expected)?.refundedCents, 200);
   assert.equal(verifyPayment({ ...payment, date_approved: null }, expected)?.approvedAt, null);
 });
+
+
+test("ticket studio enforces capacity, valid sale periods and review acceptance", () => {
+  const { checkTicketDraft, validTicketReview } = load("lib/ticketing/creation-rules.ts");
+  const now = new Date("2026-12-06T12:00:00Z");
+  const closes = "2026-12-10T23:00:00Z";
+  const lot = { capacity: 50, priceCents: 0, startsAt: "2026-12-06T13:00:00Z", endsAt: "2026-12-10T22:00:00Z", entryClosesAt: "2026-12-11T03:00:00Z", status: "draft" };
+  assert.equal(checkTicketDraft(100, closes, [lot, { ...lot, priceCents: 2500 }], now), null);
+  assert.equal(checkTicketDraft(99, closes, [lot, lot], now), "CAPACITY_EXCEEDED");
+  assert.equal(checkTicketDraft(100, closes, [], now), "NO_LOTS");
+  assert.equal(checkTicketDraft(100, closes, [{ ...lot, endsAt: "2026-12-11T00:00:00Z" }], now), "INVALID_LOT");
+  assert.equal(checkTicketDraft(100, closes, [{ ...lot, entryClosesAt: "2026-12-10T21:00:00Z" }], now), "INVALID_LOT");
+  assert.equal(checkTicketDraft(100, closes, [{ ...lot, priceCents: 1.5 }], now), "INVALID_LOT");
+  assert.equal(checkTicketDraft(100, closes, [{ ...lot, priceCents: 100000000 }], now), "INVALID_LOT");
+  assert.equal(checkTicketDraft(100, "2026-12-05T00:00:00Z", [lot], now), "INVALID_CONFIG");
+  const review = { accepted: true, version: 1, organizerDisplayName: "Organizador", publicRules: "Apresente o ingresso na portaria.", configUpdatedAt: now.toISOString() };
+  assert.equal(validTicketReview(review)?.organizerDisplayName, "Organizador");
+  assert.equal(validTicketReview({ ...review, accepted: false }), null);
+  assert.equal(validTicketReview({ ...review, version: 0 }), null);
+  assert.equal(validTicketReview({ ...review, publicRules: "" }), null);
+  assert.equal(validTicketReview({ ...review, configUpdatedAt: "invalid" }), null);
+});

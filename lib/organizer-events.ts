@@ -331,7 +331,14 @@ export async function updateOrganizerEvent(
     const event = await EventDB.findOne(filter).session(session);
     if (!event) return null;
 
-    if (event.ticketingMode && (fields.allowOpenList === true || fields.allowCompanions === true || fields.allowRsvpChanges === true || (fields.rsvpDeadline !== undefined && fields.rsvpDeadline !== null))) throw new EventPlanLimitError("Eventos com ingressos não usam confirmação tradicional.", "EVENT_NOT_READY", 409);
+    if (event.ticketingMode) {
+      if (fields.allowOpenList === true || fields.allowCompanions === true || fields.allowRsvpChanges === true || (fields.rsvpDeadline !== undefined && fields.rsvpDeadline !== null)) throw new EventPlanLimitError("Eventos com ingressos não usam confirmação tradicional.", "EVENT_NOT_READY", 409);
+      const { default: Config } = await import("@/models/EventTicketConfigDB");
+      const config = await Config.findOne({ eventId: event._id }).session(session);
+      const detailsChanged = (["eventName","dateOfEvent","timeOfEvent","addressOfEvent","city","state","locationUrl"] as const).some(key => fields[key] !== undefined && fields[key] !== event[key]);
+      if (config?.enabled && detailsChanged) throw new EventPlanLimitError("Alterações de evento com inscrições abertas exigem tratamento específico.", "EVENT_NOT_READY", 409);
+      if (config && !config.enabled && detailsChanged) await Config.updateOne({ eventId: event._id }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
+    }
     const previousPublished = event.published === true;
     const previousSchedule = {
       dateOfEvent: event.dateOfEvent,
