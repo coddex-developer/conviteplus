@@ -198,7 +198,7 @@ export function SubscriptionForm({ organizations, plans }: { organizations: Opti
         {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
       </Select>
     </Field>}
-    <Field label="Motivo" htmlFor="subscription-reason" required className="sm:col-span-2"><Input id="subscription-reason" name="reason" required minLength={3} maxLength={300} /></Field>
+    <Field label="Motivo" htmlFor="subscription-reason" required={action === "revoke"} className="sm:col-span-2"><Input id="subscription-reason" name="reason" required={action === "revoke"} minLength={action === "revoke" ? 3 : undefined} maxLength={300} /></Field>
     <div><Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Confirmar alteração"}</Button></div>
   </form>;
 }
