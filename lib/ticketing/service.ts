@@ -1,0 +1,62 @@
+import { Types } from "mongoose";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { isEventPublicationActive } from "@/lib/billing";
+import EventDB from "@/models/EventDB";
+import EventTicketDB from "@/models/EventTicketDB";
+import EventTicketConfigDB from "@/models/EventTicketConfigDB";
+import GuestAccountDB from "@/models/GuestAccountDB";
+import OrganizationMemberDB from "@/models/OrganizationMemberDB";
+import { createTicketToken, hashTicketToken, isTicketToken } from "./token";
+
+export class TicketError extends Error {
+  constructor(public code: string, public status: number) { super(code); }
+}
+
+function objectId(value: string) {
+  if (!/^[a-f0-9]{24}$/i.test(value)) throw new TicketError("INVALID_ID", 400);
+  return new Types.ObjectId(value);
+}
+
+// Internal foundation only. Do not expose until RSVP isolation and entitlement
+// integration are complete. One ticket per verified account in this MVP.
+export async function issueFreeTicket(eventId: string, accountId: string) {
+  const eventKey = objectId(eventId);
+  const accountKey = objectId(accountId);
+  return withDbTransaction(async session => {
+    const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session);
+    if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
+    const event = await EventDB.findOneAndUpdate(
+      { _id: eventKey, published: true, archivedAt: null, allowOpenList: { $ne: false } },
+      { $inc: { guestQuotaGuard: 1 } }, { session, new: true }
+    );
+    if (!event || !event.billingGrant || !(await isEventPublicationActive(event))) throw new TicketError("EVENT_UNAVAILABLE", 404);
+    const now = new Date();
+    if (event.rsvpDeadline && event.rsvpDeadline <= now) throw new TicketError("REGISTRATION_CLOSED", 410);
+    const existing = await EventTicketDB.findOne({ eventId: eventKey, accountId: accountKey }).session(session);
+    if (existing) throw new TicketError("TICKET_ALREADY_EXISTS", 409);
+    const config = await EventTicketConfigDB.findOneAndUpdate({
+      eventId: eventKey, enabled: true, registrationClosesAt: { $gt: now },
+      $expr: { $lt: ["$allocated", { $min: ["$capacity", event.billingGrant.peoplePerEvent] }] },
+    }, { $inc: { allocated: 1 } }, { session, new: true });
+    if (!config) throw new TicketError("REGISTRATION_UNAVAILABLE", 409);
+    const token = createTicketToken();
+    const [ticket] = await EventTicketDB.create([{ eventId: eventKey, accountId: accountKey, tokenHash: hashTicketToken(token) }], { session });
+    return { id: String(ticket._id), token };
+  });
+}
+
+// Only owners may check in until dedicated collaborator permissions are implemented.
+export async function checkInTicket(eventId: string, token: unknown, scope: { organizationId: Types.ObjectId; userId: Types.ObjectId }) {
+  const eventKey = objectId(eventId);
+  if (!isTicketToken(token)) throw new TicketError("INVALID_TICKET", 400);
+  const tokenHash = hashTicketToken(token);
+  return withDbTransaction(async session => {
+    const owner = await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, active: true, role: "owner" }).session(session);
+    if (!owner) throw new TicketError("FORBIDDEN", 403);
+    const event = await EventDB.findOneAndUpdate({ _id: eventKey, organizationId: scope.organizationId, archivedAt: null, published: true }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
+    if (!event || !(await isEventPublicationActive(event))) throw new TicketError("EVENT_UNAVAILABLE", 404);
+    const ticket = await EventTicketDB.findOneAndUpdate({ eventId: eventKey, tokenHash, status: "issued" }, { $set: { status: "used", checkedInAt: new Date(), checkedInBy: scope.userId } }, { session, new: true });
+    if (!ticket) throw new TicketError("TICKET_INVALID_OR_USED", 409);
+    return { id: String(ticket._id), checkedInAt: ticket.checkedInAt };
+  });
+}
