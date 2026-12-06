@@ -73,13 +73,15 @@ export function AdminAccountManager(props: Props) {
         body: JSON.stringify({ active: nextActive, reason }),
       });
       if (response.status === 401) { router.replace("/admin/entrar"); return; }
-      const result = await response.json() as { message?: string; active?: boolean };
+      const result = await response.json() as { message?: string; active?: boolean; notification?: "sent" | "unavailable" | "failed" };
       if (!response.ok) throw new Error(result.message ?? "Não foi possível alterar o acesso.");
       if (typeof result.active !== "boolean") throw new Error("Não foi possível confirmar a situação da conta. Atualize a página.");
       setActive(result.active);
       setAccessOpen(false);
       setAccessReason("");
-      toast.success(result.active ? "Conta reativada" : "Conta suspensa");
+      toast.success(result.active ? "Conta reativada" : "Conta suspensa", {
+        description: result.notification === "sent" ? "Aviso enviado por e-mail." : result.notification ? "O acesso foi alterado, mas o e-mail não pôde ser enviado. Confira o SMTP e o endereço verificado." : undefined,
+      });
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível alterar o acesso.");

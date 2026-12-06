@@ -23,10 +23,10 @@ const accountId = "123456789012345678901234";
 for (const kind of ["organizer", "guest"]) {
   test(kind + " suspension is admin-only, revokes sessions and preserves account data", async () => {
     let actor = null;
-    const audits = [], revocations = [];
+    const audits = [], revocations = [], notices = [];
     let saves = 0;
     const account = { _id: accountId, active: true, name: "Conta de teste", login: "teste@example.com",
-      email: "teste@example.com", save: async () => { saves++; } };
+      email: "teste@example.com", emailVerified: true, emailVerifiedAt: new Date(), save: async () => { saves++; } };
     const session = { withTransaction: async work => work(), endSession: async () => {} };
     const mongoose = { isObjectIdOrHexString: id => id === accountId, startSession: async () => session };
     const model = {
@@ -37,6 +37,7 @@ for (const kind of ["organizer", "guest"]) {
     const { PATCH } = loadSource(route, {
       mongoose,
       "@/lib/admin-auth": { getAdminSession: async () => actor },
+      "@/lib/account-access-email": { sendAccountAccessEmail: async input => { notices.push(input); return "sent"; } },
       "@/lib/audit": { recordAudit: async (entry, tx) => { assert.equal(tx, session); audits.push(entry); } },
       "@/lib/session": { revokeSubjectSessions: async (role, subject, tx) => { assert.equal(tx, session); revocations.push({ role, subject }); } },
       "@/lib/phone": { PhoneSchema: requirePackage("zod").z.string() },
@@ -65,6 +66,8 @@ for (const kind of ["organizer", "guest"]) {
     assert.equal(audits[1].action, kind + ".reactivate");
     assert.equal(revocations.length, 1);
     assert.equal(saves, 2);
+    assert.deepEqual(notices.map(n => n.active), [false, true]);
+    assert.ok(notices.every(n => n.email === "teste@example.com"));
   });
 }
 
