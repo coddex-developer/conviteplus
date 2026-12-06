@@ -121,7 +121,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     };
     const review = async (reason: string, fields: Record<string, unknown> = {}) => {
       await record(reason);
-      await update({ financialReview: true, reviewReason: reason, ...fields });
+      await update({ financialReview: true, reviewReason: reason, emptySearchVerifiedAt:null, releaseEvidenceKey:null, ...fields });
       await queueOrderNotice("payment_review",current,session,reason+":"+paymentId);
       return true;
     };
@@ -133,7 +133,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
       if (financial) return review("additional_payment");
       await record("none"); return true;
     }
-    if (!financial) { await record("none"); await update({ emptySearchVerifiedAt: null }); return true; }
+    if (!financial) { await record("none"); if (!["rejected","cancelled"].includes(payment.status)) await update({ emptySearchVerifiedAt: null, releaseEvidenceKey:null }); return true; }
     if (["refunded","charged_back","in_mediation"].includes(current.status) && payment.status === "approved") {
       await record("state_conflict"); return true;
     }

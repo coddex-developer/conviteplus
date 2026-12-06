@@ -270,3 +270,26 @@ test("legacy public links redirect only to active or cancelled ticket events, ne
     flags.forEach((key, i) => { if (previous[i] === undefined) delete process.env[key]; else process.env[key] = previous[i]; });
   }
 });
+
+test("reservation release requires a complete unique search, terminal observations and a verified expired preference", () => {
+  const { completeSearchIds, terminalReservationEvidence, expiredPreference, RELEASE_WAIT_MS } = load("lib/ticketing/reservation-evidence.ts");
+  const rows = [{id:123,external_reference:"order"},{id:"456",external_reference:"order"}];
+  assert.deepEqual(completeSearchIds({results:rows,paging:{total:2}},"order"),["123","456"]);
+  assert.equal(completeSearchIds({results:rows,paging:{total:3}},"order"),null);
+  assert.equal(completeSearchIds({results:[rows[0],rows[0]],paging:{total:2}},"order"),null);
+  assert.equal(completeSearchIds({results:rows,paging:{total:2}},"another"),null);
+  assert.equal(terminalReservationEvidence([],[],100),"terminal:");
+  const rejected={_id:"123",status:"rejected",issue:"none",grossCents:100,refundedCents:0};
+  const cancelled={...rejected,_id:"456",status:"cancelled"};
+  assert.equal(terminalReservationEvidence(["456","123"],[rejected,cancelled],100),"terminal:123,456");
+  for(const status of ["pending","approved","authorized","in_process","in_mediation","refunded","charged_back"]) assert.equal(terminalReservationEvidence(["123"],[{...rejected,status}],100),null);
+  assert.equal(terminalReservationEvidence(["123"],[{...rejected,issue:"amount_mismatch"}],100),null);
+  assert.equal(terminalReservationEvidence(["123"],[rejected,cancelled],100),null);
+  assert.equal(terminalReservationEvidence(["123"],[{...rejected,refundedCents:1}],100),null);
+  const now=Date.now(), expiry=new Date(now-RELEASE_WAIT_MS-1000);
+  const preference={id:"pref",external_reference:"order",expires:true,expiration_date_to:expiry.toISOString()};
+  assert.equal(expiredPreference(preference,"order","pref",expiry,now),true);
+  assert.equal(expiredPreference({...preference,expires:false},"order","pref",expiry,now),false);
+  assert.equal(expiredPreference(preference,"other","pref",expiry,now),false);
+  assert.equal(expiredPreference(preference,"order","pref",expiry,now-2000),false);
+});

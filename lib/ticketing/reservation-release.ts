@@ -9,23 +9,29 @@ import TicketPaymentObservationDB from "@/models/TicketPaymentObservationDB";
 import { marketplaceSettings } from "./marketplace";
 import {orderSeatIds} from "./order-seats";
 import TicketCouponDB from "@/models/TicketCouponDB";
+import { RELEASE_CONFIRMATION_MS, RELEASE_WAIT_MS, terminalReservationEvidence } from "./reservation-evidence";
 
-export const EMPTY_SEARCH_GAP_MS = 15 * 60_000;
-// Called only after an authenticated, complete empty search and verified expired preference.
+// Called only after an authenticated complete search and verified expired preference.
 // A later payment is quarantined by reconciliation, never admitted against a released seat.
-export async function releaseVerifiedEmptyReservation(id: string) {
+export async function releaseVerifiedTerminalReservation(id: string, paymentIds: string[]) {
   if (!marketplaceSettings() || process.env.TICKETING_RELEASE_TEST_ENABLED !== "true") return false;
   return withDbTransaction(async session => {
     const now = new Date();
-    const order = await EventTicketOrderDB.findOne({ _id:id,mode:"test",status:{$in:["pending","review"]},paymentId:null,reservationReleasedAt:null,preferenceId:{$type:"string"},expiresAt:{$lte:new Date(now.getTime()-86400000)},reviewReason:{$in:[null,"expired_unverified"]} }).session(session);
+    const order = await EventTicketOrderDB.findOne({ _id:id,mode:"test",status:{$in:["pending","review"]},paymentId:null,reservationReleasedAt:null,preferenceId:{$type:"string"},expiresAt:{$lte:new Date(now.getTime()-RELEASE_WAIT_MS)},reviewReason:{$in:[null,"expired_unverified","cancelled_event_payment_review"]} }).session(session);
     if (!order) return false;
     const event = await EventDB.updateOne({_id:order.eventId,organizationId:order.organizationId},{$inc:{guestQuotaGuard:1}},{session});
-    if (event.matchedCount!==1 || await TicketPaymentObservationDB.exists({orderId:order._id}).session(session)) return false;
-    if (!order.emptySearchVerifiedAt) {
-      await EventTicketOrderDB.updateOne({_id:order._id,emptySearchVerifiedAt:null},{$set:{emptySearchVerifiedAt:now}},{session});
+    if (event.matchedCount!==1) return false;
+    const observations = await TicketPaymentObservationDB.find({orderId:order._id}).select("_id status issue grossCents refundedCents").limit(4).session(session).lean();
+    const evidence = terminalReservationEvidence(paymentIds, observations, order.grossCents);
+    if (!evidence) {
+      await EventTicketOrderDB.updateOne({_id:order._id},{$set:{emptySearchVerifiedAt:null,releaseEvidenceKey:null}},{session});
       return false;
     }
-    if (now.getTime()-order.emptySearchVerifiedAt.getTime()<EMPTY_SEARCH_GAP_MS) return false;
+    if (!order.emptySearchVerifiedAt || order.releaseEvidenceKey !== evidence) {
+      await EventTicketOrderDB.updateOne({_id:order._id},{$set:{emptySearchVerifiedAt:now,releaseEvidenceKey:evidence}},{session});
+      return false;
+    }
+    if (now.getTime()-order.emptySearchVerifiedAt.getTime()<RELEASE_CONFIRMATION_MS) return false;
     const ids=orderSeatIds(order),filter={_id:{$in:ids},eventId:order.eventId,accountId:order.accountId,orderId:order._id,lotId:order.lotId,status:"reserved"};
     if(await EventTicketDB.countDocuments(filter).session(session)!==ids.length)return false;
     const ticket=await EventTicketDB.updateMany(filter,{$set:{status:"cancelled",tokenExpiresAt:null}},{session});

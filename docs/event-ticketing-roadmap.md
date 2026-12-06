@@ -111,3 +111,6 @@ Este documento é planejamento inicial, não comprovação de implementação ou
 - Link /convite/[id] redireciona eventos de ingresso publicados e habilitados (ou cancelados) para /ingressos/[id], sob as flags existentes. Convites tradicionais continuam no fluxo atual; API pública legada não retorna dados de evento de ingresso.
 - Três modelos de ingresso digital (Clássico, Noite, Festival) persistidos na revisão e compartilhados entre prévia, lotes públicos e carteira. Sem impacto no token, no estoque ou no preço. Eventos antigos usam Clássico. Carteira não apresenta acesso válido para eventos cancelados ou indisponíveis.
 - Fixtures de regressão atualizadas para manter todos os 26 modelos existentes, a validade sem prazo dos créditos avulsos e as dependências atuais de arquivamento e notificações. Validação do novo commit ainda necessária.
+
+## Liberação de reservas — evidência terminal
+- A liberação sandbox agora aceita uma busca completa sem pagamentos ou somente pagamentos rejeitados/cancelados, com observações autenticadas e valores íntegros. Duas verificações do mesmo conjunto separadas por 15 minutos, preferência expirada há 24 horas, nenhuma confirmação financeira, transação de estoque e cupom. Pagamentos pendentes, inconsistentes ou sem preferência verificável permanecem retidos para conciliação. Não é homologação do Mercado Pago real.

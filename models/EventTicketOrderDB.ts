@@ -20,6 +20,7 @@ const schema = new mongoose.Schema({
   expiresAt: { type: Date, required: true },
   reservationReleasedAt: { type: Date, default: null },
   emptySearchVerifiedAt: { type: Date, default: null },
+  releaseEvidenceKey: { type: String, default: null },
   preferenceId: { type: String, default: null },
   checkoutUrl: { type: String, default: null, select: false },
   paymentId: { type: String },
