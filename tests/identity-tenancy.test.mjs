@@ -2280,9 +2280,12 @@ test("executive dashboard windows use equivalent completed calendar days in São
 
 test("organizer RSVP unread count and read mutation are restricted to owned events", async () => {
   const queries = [];
+  const billingQueries = [];
   const { GET, PATCH } = loadSource("app/api/organizador/notificacoes/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
     "@/lib/mongodb": async () => {},
+    "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "test" },
+    "@/models/BillingLedgerDB": { countDocuments: async filter => { billingQueries.push(filter); return 2; }, updateMany: async filter => { billingQueries.push(filter); return { modifiedCount: 0 }; } },
     "@/models/EventDB": { find: (filter) => { assert.equal(filter.organizationId, owner.organizationId); return { select: () => ({ lean: async () => [{ _id: ownEventId }] }) }; } },
     "@/models/ParticipationRequestDB": { countDocuments: async (filter) => { queries.push(filter); return 0; } },
     "@/models/RSVPChangeNotificationDB": { countDocuments: async (filter) => { queries.push(filter); return 1; }, updateMany: async (filter) => { queries.push(filter); return { modifiedCount: 0 }; } },
@@ -2290,8 +2293,12 @@ test("organizer RSVP unread count and read mutation are restricted to owned even
   const url = origin + "/api/organizador/notificacoes";
   const data = await (await GET(new NextRequest(url))).json();
   assert.equal(data.unread, 1);
+  assert.equal(data.billingUnread, 2);
   assert.equal((await PATCH(new NextRequest(url, { method: "PATCH", body: JSON.stringify({ ids: [otherEventId] }) }))).status, 200);
+  assert.equal((await PATCH(new NextRequest(url, { method: "PATCH", body: JSON.stringify({ ids: [otherEventId], kind: "billing" }) }))).status, 200);
   for (const filter of queries) assert.deepEqual(filter.eventId.$in, [ownEventId]);
+  for (const filter of billingQueries) { assert.equal(filter.organizationId, owner.organizationId); assert.equal(filter.kind, "subscription_renewed"); assert.equal(filter.mode, "test"); }
+  assert.deepEqual(billingQueries[1]._id.$in, [otherEventId]);
 });
 
 test("global admin notification clearing never mutates organizer events", async () => {
