@@ -53,16 +53,22 @@ async function sendOtpEmail(email: string, code: string, purpose: OtpPurpose) {
     rsvp: "Seu código de confirmação — ConvitePlus",
     verification: "Seu código de verificação — ConvitePlus",
     recovery: "Seu código de recuperação — ConvitePlus",
+    suspended_guest_support: "Código de atendimento — ConvitePlus",
+    suspended_organizer_support: "Código de atendimento — ConvitePlus",
   }[purpose];
   const introByPurpose: Partial<Record<OtpPurpose, string>> = {
     organizer_login: "Use o código abaixo para entrar na área do organizador:",
     rsvp: "Use o código abaixo para confirmar sua resposta ao convite:",
+    suspended_guest_support: "Use este código exclusivamente para atendimento da conta suspensa. Ele não libera o acesso à conta:",
+    suspended_organizer_support: "Use este código exclusivamente para atendimento da conta suspensa. Ele não libera o acesso à conta:",
   };
   const intro = introByPurpose[purpose] ?? "Use o código abaixo para continuar:";
   const plainIntro =
     purpose === "rsvp"
       ? "Seu código de confirmação de presença é"
-      : "Seu código de acesso ao ConvitePlus é";
+      : purpose === "suspended_guest_support" || purpose === "suspended_organizer_support"
+        ? "Seu código exclusivo de atendimento é"
+        : "Seu código de acesso ao ConvitePlus é";
   const html = [
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/></head>',
     '<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;">',

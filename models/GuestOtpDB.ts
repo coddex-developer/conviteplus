@@ -6,6 +6,8 @@ export const OTP_PURPOSES = [
   "verification",
   "recovery",
   "rsvp",
+  "suspended_guest_support",
+  "suspended_organizer_support",
 ] as const;
 export type OtpPurpose = (typeof OTP_PURPOSES)[number];
 

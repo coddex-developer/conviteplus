@@ -25,23 +25,26 @@ export async function sendSupportEmail(ticket: TicketForEmail, event: "opened" |
     const toAdmin = event !== "admin_message";
     const name = ticket.requesterName || (ticket.requesterRole === "guest" ? "Um convidado" : "Um organizador");
     const role = toAdmin ? "admin" : ticket.requesterRole;
+    let suspended = false;
     let to = process.env.SUPPORT_ADMIN_EMAIL || settings?.contactEmail || smtp.fromEmail;
     if (!toAdmin) {
       if (ticket.requesterRole === "guest") {
-        const guest = await GuestAccountDB.findOne({ _id: ticket.requesterId, emailVerified: true }).select("email").lean<{ email?: string }>();
+        const guest = await GuestAccountDB.findOne({ _id: ticket.requesterId, emailVerified: true }).select("email active").lean<{ email?: string; active?: boolean }>();
         to = guest?.email ?? "";
+        suspended = guest?.active === false;
       } else {
-        const organizer = await UserDB.findOne({ _id: ticket.requesterId, role: "organizer", active: true }).select("login").lean<{ login?: string }>();
+        const organizer = await UserDB.findOne({ _id: ticket.requesterId, role: "organizer", emailVerifiedAt: { $type: "date" } }).select("login active").lean<{ login?: string; active?: boolean }>();
         to = organizer?.login ?? "";
+        suspended = organizer?.active === false;
       }
     }
     if (!to) return;
 
-    const link = new URL(supportEmailPath(role, String(ticket._id)), base);
+    const link = new URL(suspended && !toAdmin ? "/conta/suspensa?tipo=" + ticket.requesterRole : supportEmailPath(role, String(ticket._id)), base);
     if (!["https:", "http:"].includes(link.protocol)) return;
     const title = event === "opened" ? `${name} abriu um novo chamado` :
       toAdmin ? `${name} enviou uma nova mensagem` : "O suporte enviou uma nova mensagem";
-    const button = role === "guest" ? "Abrir chat no meu painel" : "Abrir conversa";
+    const button = suspended ? "Consultar atendimento" : role === "guest" ? "Abrir chat no meu painel" : "Abrir conversa";
     const action = `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#315bb1" style="border-radius:9px"><a href="${escapeHtml(link.href)}" style="display:inline-block;border:12px solid #315bb1;color:#fff;font-size:16px;text-decoration:none;font-weight:bold">${button}</a></td></tr></table>`;
 
     await sendNotificationEmail(smtp, {
