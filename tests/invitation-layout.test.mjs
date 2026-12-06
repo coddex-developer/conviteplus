@@ -17,3 +17,15 @@ test("invitation layout responds to available container width",()=>{
  assert.match(css,/@container invitation-editorial \(max-width:40rem\)/);
  assert.match(css,/dividido[^\n]+grid-template-columns:minmax\(0,1fr\)/);
 });
+
+test("cover width is explicit independently of aspect ratio and capped height",()=>{
+ const art=css.match(/\.invitation-appearance__art\s*\{([^}]+)\}/)?.[1]??"";
+ assert.match(art,/\bwidth:\s*100%;/);
+ assert.match(art,/\bmin-width:\s*0;/);
+ assert.match(art,/\bmargin-inline:\s*auto;/);
+ const image=css.match(/\.invitation-appearance__image\s*\{([^}]+)\}/)?.[1]??"";
+ assert.match(image,/\bwidth:\s*100%;/);
+ assert.match(image,/\bheight:\s*100%;/);
+ assert.match(image,/background-size:\s*cover;/);
+ assert.match(css,/data-invitation-layout="carta"\] \.invitation-appearance__art\s*\{\s*width:72%; margin:1rem auto 0;/);
+});

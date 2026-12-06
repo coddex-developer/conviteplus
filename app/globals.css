@@ -1569,6 +1569,12 @@ html.dark {
 
 .invitation-appearance__art {
   position: relative;
+  /* A definite width prevents the height cap from reducing the automatic
+     inline size through aspect-ratio on wider screens. */
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline: auto;
   height: clamp(13.5rem, 34vw, 18rem);
   overflow: hidden;
   background: var(--invitation-background);
@@ -1577,6 +1583,8 @@ html.dark {
 .invitation-appearance__image {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;
@@ -2696,7 +2704,7 @@ body:has(.app-scope) {
 .invitation-appearance[data-invitation-layout="cristal"] .invitation-appearance__art { border-radius:1.7rem 1.7rem .6rem .6rem; }
 .invitation-appearance[data-invitation-layout="cristal"] .invitation-appearance__paper { border-radius:.6rem  .6rem 1.7rem 1.7rem; background:transparent; }
 .invitation-appearance[data-invitation-layout="dividido"] { display:grid; grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr); border-radius:.25rem; }
-.invitation-appearance[data-invitation-layout="dividido"] .invitation-appearance__art { height:100%!important; min-height:15rem; max-height:none!important; aspect-ratio:auto!important; }
+.invitation-appearance[data-invitation-layout="dividido"] .invitation-appearance__art { width:100%; height:auto!important; align-self:stretch; min-height:15rem; max-height:none!important; aspect-ratio:auto!important; }
 .invitation-appearance[data-invitation-layout="dividido"] .invitation-appearance__paper { padding:1.25rem .6rem; }
 .invitation-appearance[data-invitation-layout="dividido"] .invitation-appearance__title { font-size:clamp(1.4rem,4vw,3.2rem); }
 .invitation-appearance[data-invitation-layout="neon"] { border:2px solid var(--invitation-accent); border-radius:.4rem; box-shadow:0 0 24px color-mix(in srgb,var(--invitation-accent) 28%,transparent); }
