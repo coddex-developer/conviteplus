@@ -59,7 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       })));
       return NextResponse.json({ saved: true });
     }
-    const target = { eventId: id, _id: change.id, ...(change.action === "receive" ? { kind: { $ne: "pix" } } : {}) };
+    const target = { eventId: id, _id: change.id, ...(change.action === "receive" ? { kind: { $ne: "pix" as const } } : {}) };
     const reservation = change.action === "receive" && change.reservationId
       ? (await GiftItemDB.findOne({ ...target, "reservations._id": change.reservationId }).select("reservations").lean())
         ?.reservations.find((item) => String(item._id) === change.reservationId) : undefined;
