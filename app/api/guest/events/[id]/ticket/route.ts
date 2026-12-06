@@ -11,7 +11,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   const { id } = await context.params;
   const body = await request.json().catch(() => null);
   try {
-    const result = body?.action === "issue" ? await issueFreeTicket(id, identity.accountId)
+    const result = body?.action === "issue" ? await issueFreeTicket(id, identity.accountId, typeof body.lotId === "string" ? body.lotId : "")
       : body?.action === "recover" ? await recoverTicket(id, identity.accountId)
       : body?.action === "cancel" ? await cancelFreeTicket(id, identity.accountId)
       : null;

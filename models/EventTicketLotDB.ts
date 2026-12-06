@@ -7,7 +7,8 @@ const schema = new mongoose.Schema({
   capacity: { type: Number, required: true, min: 1, max: 100000, validate: Number.isSafeInteger },
   startsAt: { type: Date, required: true },
   endsAt: { type: Date, required: true },
-  status: { type: String, enum: ["draft"], default: "draft", required: true },
+  allocated: { type: Number, min: 0, default: 0, validate: Number.isSafeInteger },
+  status: { type: String, enum: ["draft", "active", "closed"], default: "draft", required: true },
 }, { timestamps: true });
 schema.index({ organizationId: 1, eventId: 1, createdAt: -1 });
 export default mongoose.models.EventTicketLotDB || mongoose.model("EventTicketLotDB", schema);

@@ -213,9 +213,11 @@ function TemplateGallery({
 export function InvitationStudio({
   organizationId,
   initialEvent,
+  ticketingEnabled = false,
 }: {
   organizationId: string;
   initialEvent?: InvitationStudioEvent;
+  ticketingEnabled?: boolean;
 }) {
   const router = useRouter();
   const editing = Boolean(initialEvent);
@@ -613,7 +615,7 @@ export function InvitationStudio({
     setFinalizeOpen(true);
   }
 
-  async function createEventDraft(publishAfter: boolean) {
+  async function createEventDraft(publishAfter: boolean, configureTickets = false) {
     if (saving || uploading || createdEventId) return;
     setSaving(true);
     setError("");
@@ -709,7 +711,7 @@ export function InvitationStudio({
         return;
       }
       toast.success(editing ? "Alterações salvas." : "Convite salvo como rascunho.");
-      router.replace(`/organizador/eventos/${result.event._id}`);
+      router.replace(`/organizador/eventos/${result.event._id}${configureTickets ? "/ingressos" : ""}`);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Não foi possível salvar o convite.");
     } finally {
@@ -1289,6 +1291,7 @@ export function InvitationStudio({
             </DialogDescription>
           </DialogHeader>
           <div className="studio-finalize-options">
+             {ticketingEnabled && !initialEvent?.published && <button disabled={saving} onClick={() => void createEventDraft(false, true)} type="button"><span>Salvar e configurar ingressos</span><small>Prepare lotes e cortesias no mesmo evento, sem consumir créditos antes da publicação.</small></button>}
             {!initialEvent?.published && <button disabled={saving} onClick={() => void createEventDraft(false)} type="button">
               <span>Salvar como rascunho</span>
               <small>Guarda o evento para continuar depois, sem consumir créditos.</small>

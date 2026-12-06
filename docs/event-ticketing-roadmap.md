@@ -41,3 +41,7 @@ Este documento é planejamento inicial, não comprovação de implementação ou
 
 ## QR Code e leitura
 - QR local sem serviço externo ou exposição do token. Matriz fixa 3-L, teste de referência independente. Leitura por BarcodeDetector (câmera e imagem) quando suportado; código manual é fallback, inclusive em Safari sem suporte. A leitura só preenche o formulário; confirmação usa check-in existente. Teste físico de iOS/Android pendente.
+
+## Fluxo gratuito controlado
+- Flag TICKETING_FREE_ENABLED desativada por padrão. Ativação explícita por proprietário, após publicação válida, sem RSVP ou pedidos anteriores; modalidade persistida no evento e guarda de RSVP centralizada. Página opt-in /ingressos/[id] com noindex; emissão autenticada, estoque por lote e evento na mesma transação, cancelamento devolve vaga. Uma inscrição por conta/evento. Lotes pagos não ativados.
+- Estúdio salva rascunho e segue à configuração de lotes. Não habilitar flags em produção sem testes de concorrência e regressão de entradas legadas.

@@ -4,6 +4,8 @@ import { isEventPublicationActive } from "@/lib/billing";
 import EventDB from "@/models/EventDB";
 import EventTicketDB from "@/models/EventTicketDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
+import EventTicketLotDB from "@/models/EventTicketLotDB";
+import RSVPDB from "@/models/RSVPDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { createTicketToken, hashTicketToken, isTicketToken } from "./token";
@@ -19,14 +21,16 @@ function objectId(value: string) {
 
 // Internal foundation only. Do not expose until RSVP isolation and entitlement
 // integration are complete. One ticket per verified account in this MVP.
-export async function issueFreeTicket(eventId: string, accountId: string) {
+export async function issueFreeTicket(eventId: string, accountId: string, lotId: string) {
+  if (process.env.TICKETING_FREE_ENABLED !== "true") throw new TicketError("REGISTRATION_UNAVAILABLE", 404);
+  const lotKey = objectId(lotId);
   const eventKey = objectId(eventId);
   const accountKey = objectId(accountId);
   return withDbTransaction(async session => {
     const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session);
     if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
     const event = await EventDB.findOneAndUpdate(
-      { _id: eventKey, published: true, archivedAt: null, allowOpenList: { $ne: false } },
+      { _id: eventKey, published: true, archivedAt: null, ticketingMode: true },
       { $inc: { guestQuotaGuard: 1 } }, { session, new: true }
     );
     if (!event || !event.billingGrant || !(await isEventPublicationActive(event))) throw new TicketError("EVENT_UNAVAILABLE", 404);
@@ -39,13 +43,16 @@ export async function issueFreeTicket(eventId: string, accountId: string) {
       $expr: { $lt: ["$allocated", { $min: ["$capacity", event.billingGrant.peoplePerEvent] }] },
     }, { $inc: { allocated: 1 } }, { session, new: true });
     if (!config) throw new TicketError("REGISTRATION_UNAVAILABLE", 409);
+    if (event.guests?.length || await RSVPDB.exists({ eventId: eventKey }).session(session)) throw new TicketError("RSVP_CONFLICT", 409);
+    const lot = await EventTicketLotDB.findOneAndUpdate({ _id: lotKey, eventId: eventKey, organizationId: event.organizationId, status: "active", priceCents: 0, startsAt: { $lte: now }, endsAt: { $gt: now }, $expr: { $lt: [{ $ifNull: ["$allocated", 0] }, "$capacity"] } }, { $inc: { allocated: 1 } }, { new: true, session });
+    if (!lot) throw new TicketError("LOT_UNAVAILABLE", 409);
     const token = createTicketToken();
     if (existing) {
-      const restored = await EventTicketDB.findOneAndUpdate({ _id: existing._id, status: "cancelled" }, { $set: { status: "issued", tokenHash: hashTicketToken(token), checkedInAt: null, checkedInBy: null } }, { session, new: true });
+      const restored = await EventTicketDB.findOneAndUpdate({ _id: existing._id, status: "cancelled" }, { $set: { status: "issued", lotId: lotKey, tokenHash: hashTicketToken(token), checkedInAt: null, checkedInBy: null } }, { session, new: true });
       if (!restored) throw new TicketError("TICKET_STATE_CONFLICT", 409);
       return { id: String(restored._id), token };
     }
-    const [ticket] = await EventTicketDB.create([{ eventId: eventKey, accountId: accountKey, tokenHash: hashTicketToken(token) }], { session });
+    const [ticket] = await EventTicketDB.create([{ eventId: eventKey, accountId: accountKey, lotId: lotKey, tokenHash: hashTicketToken(token) }], { session });
     return { id: String(ticket._id), token };
   });
 }
@@ -107,6 +114,10 @@ export async function cancelFreeTicket(eventId: string, accountId: string) {
       { $inc: { allocated: -1 } }, { session }
     );
     if (config.modifiedCount !== 1) throw new TicketError("CAPACITY_INCONSISTENT", 409);
+    if (ticket.lotId) {
+      const released = await EventTicketLotDB.updateOne({ _id: ticket.lotId, eventId: eventKey, allocated: { $gt: 0 }, priceCents: 0 }, { $inc: { allocated: -1 } }, { session });
+      if (released.modifiedCount !== 1) throw new TicketError("LOT_CAPACITY_INCONSISTENT", 409);
+    }
     return { id: String(ticket._id), status: "cancelled" as const };
   });
 }

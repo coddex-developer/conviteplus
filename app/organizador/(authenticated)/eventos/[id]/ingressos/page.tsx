@@ -17,8 +17,8 @@ async function Content({ params }: Props) {
   return <main className="mx-auto max-w-4xl space-y-4 p-4 sm:p-7">
     <Link href={`/organizador/eventos/${encodeURIComponent(id)}`} className="text-sm font-semibold text-app-brand-ink">Voltar ao evento</Link>
     <h1 className="font-heading text-2xl font-bold">Gestão de ingressos</h1>
-    <p className="text-sm text-app-ink-muted">Ambiente de preparação. Nenhuma venda ou emissão ao público está liberada.</p>
-    <TicketManagement eventId={id} />
+    <p className="text-sm text-app-ink-muted">Configure ingressos gratuitos e prepare lotes pagos. Pagamentos ainda não estão liberados.</p>
+    <TicketManagement eventId={id} freeEnabled={process.env.TICKETING_FREE_ENABLED === "true"} />
     <TicketLotManagement eventId={id} />
   </main>;
 }

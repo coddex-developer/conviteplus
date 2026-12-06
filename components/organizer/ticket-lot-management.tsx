@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { parseBrlCents } from "@/lib/ticketing/lot-rules";
-type Lot = { _id: string; name: string; priceCents: number; capacity: number; startsAt: string; endsAt: string };
+type Lot = { _id: string; name: string; priceCents: number; capacity: number; startsAt: string; endsAt: string; status: "draft" | "active" | "closed"; allocated?: number };
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 const field = "block w-full rounded-lg border border-app-line bg-app-surface p-2";
@@ -37,25 +37,25 @@ export default function TicketLotManagement({ eventId }: { eventId: string }) {
         setDeleteId("");
       }
       await load();
-      setMessage(action === "create" ? "Lote salvo como rascunho." : action === "delete" ? "Lote removido." : "Consulta concluída.");
+      setMessage(action === "create" ? "Lote salvo." : action === "delete" ? "Lote removido." : "Consulta concluída.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Operação indisponível."); }
     finally { setBusy(false); }
   }
   return <section className="space-y-4 rounded-2xl border border-app-line bg-app-surface p-4">
     <h2 className="font-heading text-lg font-semibold">Lotes e cortesias · preparação</h2>
-    <p className="text-sm text-app-ink-muted">Configure lotes gratuitos ou pagos, inclusive cortesias com horário de encerramento. Salve primeiro a capacidade do evento acima. Nenhum lote é publicado ou cobrado nesta versão.</p>
+    <p className="text-sm text-app-ink-muted">Configure lotes gratuitos ou pagos, inclusive cortesias com horário de encerramento. Salve primeiro a capacidade do evento acima. Lotes gratuitos podem ser ativados após publicação; lotes pagos continuam em preparação.</p>
     <form className="grid gap-3 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); void run("create"); }}>
       <label className="sm:col-span-2">Nome do lote<input required minLength={2} maxLength={80} className={field} value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Cortesia até 00h" /></label>
       <label>Preço em reais (zero = gratuito)<input required inputMode="decimal" className={field} value={price} onChange={e => setPrice(e.target.value)} /></label>
       <label>Quantidade de vagas<input type="number" required min={1} max={100000} className={field} value={capacity} onChange={e => setCapacity(e.target.value)} /></label>
       <label>Início<input required type="datetime-local" className={field} value={start} onChange={e => setStart(e.target.value)} /></label>
       <label>Encerramento<input required type="datetime-local" className={field} value={end} onChange={e => setEnd(e.target.value)} /></label>
-      <button className={button} disabled={busy}>Salvar lote como rascunho</button>
+      <button className={button} disabled={busy}>Salvar lote</button>
       <button type="button" className={button} disabled={busy} onClick={() => void run("load")}>Consultar lotes</button>
     </form>
     {loaded && (lots.length ? <ul className="divide-y divide-app-line">{lots.map(lot => <li key={lot._id} className="space-y-2 py-3">
       <p className="font-semibold">{lot.name} · {lot.priceCents ? money.format(lot.priceCents / 100) : "Gratuito"}</p>
-      <p className="text-sm text-app-ink-muted">{lot.capacity} vagas · {date.format(new Date(lot.startsAt))} a {date.format(new Date(lot.endsAt))} · Rascunho</p>
+      <p className="text-sm text-app-ink-muted">{lot.capacity} vagas · {date.format(new Date(lot.startsAt))} a {date.format(new Date(lot.endsAt))} · {lot.status === "active" ? "Ativo" : lot.status === "closed" ? "Encerrado" : "Rascunho"} · {lot.allocated ?? 0} ocupadas</p>
       {deleteId === lot._id ? <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={button} onClick={() => void run("delete", lot._id)}>Confirmar remoção</button><button type="button" className={button} onClick={() => setDeleteId("")}>Manter lote</button></div> : <button type="button" disabled={busy} className={button + " text-app-danger-ink"} onClick={() => setDeleteId(lot._id)}>Remover lote</button>}
     </li>)}</ul> : <p className="text-sm">Nenhum lote configurado.</p>)}
     <p role="status" className="text-sm text-app-ink-muted">{message}</p>

@@ -38,14 +38,14 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   try {
     await dbConnect();
     const [event, existingResponse, account] = await Promise.all([
-      EventDB.findOne({ _id: id, published: true, archivedAt: null }).select("organizationId billingGrant published allowOpenList rsvpDeadline"),
+      EventDB.findOne({ _id: id, published: true, archivedAt: null }).select("organizationId billingGrant published allowOpenList rsvpDeadline ticketingMode"),
       RSVPDB.exists({ eventId: id, accountId }),
       GuestAccountDB.findById(accountId).select("phone emailVerified").lean(),
     ]);
     if (!event || !(await isEventPublicationActive(event))) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
-    if (event.allowOpenList === false) {
+    if (event.ticketingMode || event.allowOpenList === false) {
       return NextResponse.json(
         { message: "Este evento não está recebendo pedidos de participação" },
         { status: 403 },

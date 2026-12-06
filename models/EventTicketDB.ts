@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const schema = new mongoose.Schema({
   eventId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   accountId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  lotId: { type: mongoose.Schema.Types.ObjectId, default: null },
   tokenHash: { type: String, required: true, select: false },
   status: { type: String, enum: ["issued", "used", "cancelled"], default: "issued", required: true },
   checkedInAt: { type: Date, default: null },

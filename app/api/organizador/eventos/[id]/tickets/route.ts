@@ -8,6 +8,8 @@ import EventTicketDB from "@/models/EventTicketDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import RSVPDB from "@/models/RSVPDB";
+import ParticipationRequestDB from "@/models/ParticipationRequestDB";
+import { isEventPublicationActive } from "@/lib/billing";
 import EventTicketLotDB from "@/models/EventTicketLotDB";
 
 async function authorize(request: NextRequest, id: string) {
@@ -35,15 +37,38 @@ export async function PUT(request: NextRequest, context: Context) {
   if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 100000 || !Number.isFinite(closes.getTime()) || closes.getTime() <= Date.now()) return NextResponse.json({ code: "INVALID_CONFIG" }, { status: 400 });
   const result = await withDbTransaction(async session => {
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
-    if (!event || !event.billingGrant || capacity > event.billingGrant.peoplePerEvent || (event.rsvpDeadline && closes > event.rsvpDeadline)) return null;
+    if (!event || (event.billingGrant && capacity > event.billingGrant.peoplePerEvent) || (event.rsvpDeadline && closes > event.rsvpDeadline)) return null;
     const existing = await EventTicketConfigDB.findOne({ eventId: auth.eventId }).session(session);
     if (existing && capacity < existing.allocated) return null;
     const lotTotals = await EventTicketLotDB.aggregate<{ capacity: number; lastEnd: Date }>([{ $match: { eventId: auth.eventId, organizationId: auth.scope.organizationId } }, { $group: { _id: null, capacity: { $sum: "$capacity" }, lastEnd: { $max: "$endsAt" } } }]).session(session);
     if (lotTotals[0] && (capacity < lotTotals[0].capacity || closes < lotTotals[0].lastEnd)) return null;
     if (event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session)) return null;
     // Activation remains prohibited until all legacy RSVP entry points are isolated.
-    return EventTicketConfigDB.findOneAndUpdate({ eventId: auth.eventId }, { $set: { capacity, registrationClosesAt: closes, enabled: false }, $setOnInsert: { allocated: 0 } }, { upsert: true, new: true, session, runValidators: true });
+    return EventTicketConfigDB.findOneAndUpdate({ eventId: auth.eventId }, { $set: { capacity, registrationClosesAt: closes }, $setOnInsert: { allocated: 0, enabled: false } }, { upsert: true, new: true, session, runValidators: true });
   });
   if (!result) return NextResponse.json({ code: "CONFIG_CONFLICT" }, { status: 409 });
   return NextResponse.json({ config: result }, { headers: { "Cache-Control": "no-store" } });
+}
+
+export async function POST(request: NextRequest, context: Context) {
+  if (process.env.TICKETING_FREE_ENABLED !== "true") return new NextResponse(null, { status: 404 });
+  if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
+  const auth = await authorize(request, (await context.params).id);
+  if (!auth) return new NextResponse(null, { status: 404 });
+  const body = await request.json().catch(() => null);
+  if (body?.action !== "enable") return new NextResponse(null, { status: 400 });
+  const result = await withDbTransaction(async session => {
+    const now = new Date();
+    const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null, published: true }, { $inc: { guestQuotaGuard: 1 } }, { new: true, session });
+    if (!event?.billingGrant || !await isEventPublicationActive(event) || event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session) || await ParticipationRequestDB.exists({ eventId: auth.eventId }).session(session)) return false;
+    const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId, registrationClosesAt: { $gt: now } }).session(session);
+    if (!config || config.capacity > event.billingGrant.peoplePerEvent || (event.rsvpDeadline && config.registrationClosesAt > event.rsvpDeadline)) return false;
+    const filter = { eventId: auth.eventId, organizationId: auth.scope.organizationId, priceCents: 0, status: "draft", endsAt: { $gt: now } };
+    if (!await EventTicketLotDB.exists({ ...filter, status: { $in: ["draft", "active"] } }).session(session)) return false;
+    await EventDB.updateOne({ _id: auth.eventId }, { $set: { ticketingMode: true, allowOpenList: false } }, { session });
+    await EventTicketConfigDB.updateOne({ eventId: auth.eventId }, { $set: { enabled: true } }, { session });
+    await EventTicketLotDB.updateMany(filter, { $set: { status: "active" } }, { session });
+    return true;
+  });
+  return NextResponse.json({ enabled: result }, { status: result ? 200 : 409, headers: { "Cache-Control": "no-store" } });
 }

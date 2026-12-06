@@ -82,6 +82,7 @@ async function EditEvent({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <InvitationStudio
+      ticketingEnabled={process.env.TICKETING_EXPERIMENTAL === "true"}
       initialEvent={initialEvent}
       organizationId={String(scope.organizationId)}
     />
