@@ -171,7 +171,7 @@ function activeInvites(now: Date) {
       published: true, archivedAt: null,
       "billingGrant.mode": { $ne: "test" },
       "billingGrant.status": { $in: [null, "active"] },
-      $or: [{ "billingGrant.validUntil": null }, { "billingGrant.validUntil": { $gt: now } }],
+      $or: [{ "billingGrant.kind": "package" }, { "billingGrant.validUntil": null }, { "billingGrant.validUntil": { $gt: now } }],
     } },
     { $lookup: {
       from: SubscriptionDB.collection.name, localField: "organizationId", foreignField: "organizationId",
@@ -184,7 +184,7 @@ function activeInvites(now: Date) {
       from: CheckoutChargeDB.collection.name, localField: "billingGrant.chargeId", foreignField: "_id",
       let: { organization: "$organizationId" },
       pipeline: [
-        { $match: { mode: "production", status: "approved", validUntil: { $gt: now }, $expr: { $eq: ["$organizationId", "$$organization"] } } },
+        { $match: { mode: "production", status: "approved", $expr: { $eq: ["$organizationId", "$$organization"] } } },
         { $project: { _id: 1 } },
       ], as: "package",
     } },
