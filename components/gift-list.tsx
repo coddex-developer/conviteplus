@@ -19,14 +19,14 @@ export function GiftItemSummary({ item }: { item: GiftItem }) {
   </>;
 }
 
-export function PreviewGiftList({ items }: { items: { name: string; description: string; quantity: number }[] }) {
+export function PreviewGiftList({ items, embedded = false }: { items: { name: string; description: string; quantity: number }[]; embedded?: boolean }) {
   if (!items.length) return (
     <section className="mb-6 rounded-app-xl border border-dashed border-app-line p-4 text-sm text-app-ink-muted">
       A lista de presentes aparecerá aqui quando houver itens.
     </section>
   );
-  return <section className="mb-6 space-y-3 rounded-app-xl border border-app-line bg-app-surface p-4">
-    <h2 className="flex items-center gap-2 font-heading text-xl font-semibold"><Gift aria-hidden="true" /> Lista de presentes</h2>
+  return <section className={embedded ? "space-y-3" : "mb-6 space-y-3 rounded-app-xl border border-app-line bg-app-surface p-4"}>
+    {!embedded && <h2 className="flex items-center gap-2 font-heading text-xl font-semibold"><Gift aria-hidden="true" /> Lista de presentes</h2>}
     <ul className="grid gap-3 sm:grid-cols-2">
       {items.map((item, index) => (
         <li key={`${item.name}-${index}`} className="rounded-app-lg border border-app-line p-3">
@@ -40,7 +40,7 @@ export function PreviewGiftList({ items }: { items: { name: string; description:
   </section>;
 }
 
-export function GuestGiftList({ eventId, token, responded }: { eventId: string; token: string; responded: boolean }) {
+export function GuestGiftList({ eventId, token, responded, embedded = false }: { eventId: string; token: string; responded: boolean; embedded?: boolean }) {
   const [data, setData] = useState<GiftResponse | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -51,7 +51,7 @@ export function GuestGiftList({ eventId, token, responded }: { eventId: string; 
     function refresh() {
       if (document.visibilityState === "hidden") return;
       void fetch(endpoint, { headers: { "X-Invitation-Token": token }, signal: controller.signal })
-        .then(async (response) => { if (response.ok && !controller.signal.aborted) setData(await response.json()); })
+        .then(async (response) => { if (!response.ok) throw new Error("Não foi possível carregar a lista."); const latest = await response.json(); if (!controller.signal.aborted) setData(latest); })
         .catch((error) => {
           if (!controller.signal.aborted) {
             console.error("Não foi possível atualizar a lista de presentes:", error);
@@ -91,9 +91,10 @@ export function GuestGiftList({ eventId, token, responded }: { eventId: string; 
     finally { setPending(false); }
   }
 
-  if (!data?.items.length) return null;
-  return <section className="mb-6 space-y-3 rounded-app-xl border border-app-line bg-app-surface p-4">
-    <h2 className="flex items-center gap-2 font-heading text-xl font-semibold"><Gift aria-hidden="true" /> Lista de presentes</h2>
+  if (!data) return embedded ? <p role="status" className="text-sm text-app-ink-muted">{message || "Carregando presentes…"}</p> : null;
+  if (!data.items.length) return embedded ? <p className="text-sm text-app-ink-muted">Nenhum presente disponível na lista.</p> : null;
+  return <section className={embedded ? "space-y-3" : "mb-6 space-y-3 rounded-app-xl border border-app-line bg-app-surface p-4"}>
+    {!embedded && <h2 className="flex items-center gap-2 font-heading text-xl font-semibold"><Gift aria-hidden="true" /> Lista de presentes</h2>}
     {!data.canReserve && <p className="text-sm text-app-ink-muted">Responda ao convite com seu e-mail para reservar um presente.</p>}
     <ul className="grid gap-3 sm:grid-cols-2">
       {data.items.map((item) => <li className="min-w-0 rounded-app-lg border border-app-line p-3" key={item.id}>
