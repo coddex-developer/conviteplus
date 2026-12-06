@@ -20,3 +20,10 @@
 4. Descoberta pública opt-in; eventos privados nunca indexados por padrão.
 
 Este documento é planejamento inicial, não comprovação de implementação ou testes.
+
+## Entrega incremental — gestão operacional
+- Página administrativa /admin/ingressos e menu: indicadores reais de configurações, capacidade, emissão, check-in e cancelamento, sem exposição de credenciais.
+- Página de preparação do organizador com autenticação, verificação de proprietário e flag de ambiente; configuração rejeita prazos passados ou além do prazo RSVP.
+- Testes unitários de credenciais e bloqueio por flag: node --test tests/ticketing.test.mjs.
+- A emissão continua bloqueada na configuração. A ativação depende de isolar todas as entradas RSVP, validar publicação e concorrência, integrar experiência pública e testar em ambiente isolado.
+- Pagamentos de ingressos, lotes, cortesias, OAuth marketplace, conciliação, reembolsos e repasses ainda não implementados nesta entrega. Não utilizar credenciais de cobrança dos planos como credenciais dos vendedores.

@@ -31,10 +31,10 @@ export async function PUT(request: NextRequest, context: Context) {
   const body = await request.json().catch(() => null);
   const capacity = body?.capacity;
   const closes = new Date(typeof body?.registrationClosesAt === "string" ? body.registrationClosesAt : "");
-  if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 100000 || !Number.isFinite(closes.getTime())) return NextResponse.json({ code: "INVALID_CONFIG" }, { status: 400 });
+  if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 100000 || !Number.isFinite(closes.getTime()) || closes.getTime() <= Date.now()) return NextResponse.json({ code: "INVALID_CONFIG" }, { status: 400 });
   const result = await withDbTransaction(async session => {
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
-    if (!event || !event.billingGrant || capacity > event.billingGrant.peoplePerEvent) return null;
+    if (!event || !event.billingGrant || capacity > event.billingGrant.peoplePerEvent || (event.rsvpDeadline && closes > event.rsvpDeadline)) return null;
     const existing = await EventTicketConfigDB.findOne({ eventId: auth.eventId }).session(session);
     if (existing && capacity < existing.allocated) return null;
     if (event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session)) return null;
