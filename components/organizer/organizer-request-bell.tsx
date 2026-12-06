@@ -10,6 +10,7 @@ import { SupportNotices, useSupportNotices } from "@/components/support/support-
 export function OrganizerRequestBell() {
   const [pending, setPending] = useState<number | null>(null);
   const [unread, setUnread] = useState(0);
+  const [billingUnread, setBillingUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const support = useSupportNotices("organizer");
   useEffect(() => {
@@ -18,9 +19,10 @@ export function OrganizerRequestBell() {
       try {
         const response = await fetch("/api/organizador/notificacoes", { cache: "no-store", signal: controller.signal });
         if (!response.ok) return;
-        const result = await response.json() as { pending: number; unread: number };
+        const result = await response.json() as { pending: number; unread: number; billingUnread?: number };
         setPending(result.pending);
         setUnread(result.unread ?? 0);
+        setBillingUnread(result.billingUnread ?? 0);
       } catch {
         // A próxima atualização tentará novamente.
       }
@@ -28,10 +30,11 @@ export function OrganizerRequestBell() {
     void refresh();
     const timer = window.setInterval(refresh, 15000);
     window.addEventListener("focus", refresh);
+    window.addEventListener("conviteplus:billing-changed", refresh);
     window.addEventListener("conviteplus:rsvp-notices-read", refresh);
-    return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", refresh); window.removeEventListener("conviteplus:rsvp-notices-read", refresh); };
+    return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", refresh); window.removeEventListener("conviteplus:billing-changed", refresh); window.removeEventListener("conviteplus:rsvp-notices-read", refresh); };
   }, []);
-  const total = (pending ?? 0) + unread + support.count;
+  const total = (pending ?? 0) + unread + billingUnread + support.count;
   return <>
     <Button type="button" size="icon" variant="outline" className="relative shrink-0"
       aria-label={`Notificações${total ? `, ${total} pendentes` : ""}`}
@@ -41,11 +44,12 @@ export function OrganizerRequestBell() {
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Notificações</DialogTitle><DialogDescription>Acompanhe confirmações, pedidos e respostas do suporte.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Notificações</DialogTitle><DialogDescription>Acompanhe confirmações, assinatura, pedidos e respostas do suporte.</DialogDescription></DialogHeader>
         <Link href="/organizador/notificacoes" onClick={() => setOpen(false)} className="block rounded-app-xl border border-app-line p-3.5 hover:bg-app-surface-muted">
           <span className="block font-semibold">Respostas e pedidos de participação</span>
           <span className="text-sm text-app-ink-muted">{pending === null ? "Ver pedidos" : `${pending} pedido(s) pendente(s) · ${unread} nova(s) resposta(s)`}</span>
         </Link>
+        <Link href="/organizador/notificacoes#assinatura" onClick={() => setOpen(false)} className="block rounded-app-xl border border-app-line p-3.5 hover:bg-app-surface-muted"><span className="block font-semibold">Assinatura e pagamentos</span><span className="text-sm text-app-ink-muted">{billingUnread ? billingUnread + " novo(s) aviso(s)" : "Ver confirmações da assinatura"}</span></Link>
         {support.notices.length > 0 && <SupportNotices role="organizer" notices={support.notices} onOpen={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
