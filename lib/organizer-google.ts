@@ -11,7 +11,7 @@ export async function authenticateGoogleOrganizer(identity: {
   const googleName = googleProfileName(identity.name);
   const googlePicture = googleProfilePicture(identity.picture);
   await UserDB.init();
-  return withDbTransaction(async (session) => {
+  const result = await withDbTransaction(async (session) => {
     const linked = await UserDB.findOne({ role: "organizer", googleSub: identity.sub }).select("+googleSub").session(session);
     const user = linked ?? await UserDB.findOne({ role: "organizer", login: identity.email }).select("+googleSub").session(session);
     const authoritative = identity.email.endsWith("@gmail.com") ||
@@ -35,7 +35,7 @@ export async function authenticateGoogleOrganizer(identity: {
         await user.save({ session });
       }
       await recordAudit({ role: "organizer", actorId: user._id, organizationId: organization._id, resourceId: user._id, action: "session.login_google" }, session);
-      return { userId: user._id, organizationId: organization._id };
+      return { userId: user._id, organizationId: organization._id, created: false };
     }
 
     const name = googleName || "Organizador";
@@ -47,6 +47,10 @@ export async function authenticateGoogleOrganizer(identity: {
     const organization = await new OrganizationDB({ name }).save({ session });
     await new OrganizationMemberDB({ userId: created._id, organizationId: organization._id, role: "owner" }).save({ session });
     await recordAudit({ role: "organizer", actorId: created._id, organizationId: organization._id, resourceId: created._id, action: "organizer.signup_google" }, session);
-    return { userId: created._id, organizationId: organization._id };
+    return { userId: created._id, organizationId: organization._id, created: true };
   });
+  if (result?.created) {
+    try { const { notifyUser } = await import("@/lib/notifications/triggers"); await notifyUser("organizer_welcome", result.userId, { organizationId: result.organizationId, dedupeKey: `organizer_welcome:${result.userId}` }); } catch (error) { console.error("Falha ao agendar boas-vindas", error); }
+  }
+  return result ? { userId: result.userId, organizationId: result.organizationId } : null;
 }

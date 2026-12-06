@@ -124,6 +124,14 @@ export async function POST(request: NextRequest) {
       organizationId: String(result.organization._id),
     });
     await issueSession(response, "organizer", result.user._id, result.organization._id);
+    if (result.kind === "created") {
+      try {
+        const { notifyUser } = await import("@/lib/notifications/triggers");
+        await notifyUser("organizer_welcome", result.user._id, { organizationId: result.organization._id, dedupeKey: `organizer_welcome:${result.user._id}` });
+        const { flushOutboxSoon } = await import("@/lib/notifications/flush");
+        flushOutboxSoon(3);
+      } catch (error) { console.error("Falha ao agendar boas-vindas", error); }
+    }
     return response;
   } catch (error) {
     console.error("Não foi possível iniciar a sessão de organizador", error);

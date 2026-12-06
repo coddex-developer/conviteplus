@@ -8,6 +8,8 @@ import BillingLedgerDB from "@/models/BillingLedgerDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
+import { runAutomationCycle } from "@/lib/notifications/cycle";
+import { notifyOrganizationOwner } from "@/lib/notifications/triggers";
 import { syncMercadoPagoPayment } from "@/lib/mercado-pago-payment-sync";
 
 function isAuthorized(request: NextRequest) {
@@ -59,10 +61,11 @@ export async function GET(request: NextRequest) {
     }).lean();
     let subscriptionsExpired = 0;
     for (const subscription of expiredSubscriptions) {
-      await SubscriptionDB.updateOne(
-        { _id: subscription._id, expiresAt: { $lte: now } },
+      const expired = await SubscriptionDB.updateOne(
+        { _id: subscription._id, expiresAt: { $lte: now }, revokedAt:null,status:{$nin:["expired","cancelled"]} },
         { $set: { status: "expired", suspendedReason: "coverage_expired" } },
       );
+      if (!expired.modifiedCount) continue;
       await BillingLedgerDB.create([{
         organizationId: subscription.organizationId,
         kind: "publication_suspended",
@@ -73,6 +76,7 @@ export async function GET(request: NextRequest) {
         actorRole: "system",
       }]);
       subscriptionsExpired++;
+      if (mode === "production" && await CheckoutChargeDB.exists({organizationId:subscription.organizationId,mode:"production",paidAt:subscription.startedAt,status:"approved"})) await notifyOrganizationOwner("subscription_expired",subscription.organizationId,{dedupeKey:`subscription_expired:${subscription._id}:${subscription.expiresAt.toISOString()}`,payload:{planName:subscription.planName,expiresAt:subscription.expiresAt.toISOString()},mode});
     }
 
     const monthlyRights = await EventPublicationDB.find({
@@ -111,8 +115,10 @@ export async function GET(request: NextRequest) {
       validUntil: { $lte: now, $ne: null },
     });
 
+    const automations = await runAutomationCycle(15);
     return NextResponse.json({
       ran: true,
+      automations,
       ...reconciliation,
       subscriptionsExpired,
       monthlyRightsExpired,

@@ -214,6 +214,7 @@ export async function GET(request: NextRequest) {
       }
       const response = redirectTo(request, safeOrganizerReturnTo(stateFlow?.nextPath ?? request.cookies.get(NEXT_COOKIE)?.value), true);
       await issueSession(response, "organizer", scope.userId, scope.organizationId);
+      try { const { flushOutboxSoon } = await import("@/lib/notifications/flush"); flushOutboxSoon(3); } catch {}
       return response;
     }
     const existingGoogleAccount = await GuestAccountDB.findOne({

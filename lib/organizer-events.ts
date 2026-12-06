@@ -113,7 +113,7 @@ export async function createOrganizerEvent(
 ) {
   validateCompanionNotice(fields);
   validateSchedule(fields);
-  return withDbTransaction(async (session) => {
+  const result = await withDbTransaction(async (session) => {
     await requireEventCapacity(scope.organizationId, session);
     const event = new EventDB({
       ...fields,
@@ -137,9 +137,18 @@ export async function createOrganizerEvent(
       resourceId: event._id,
       action: "event.create",
     }, session);
-    return EventDB.findOne({ _id: event._id, organizationId: scope.organizationId })
-      .select(ORGANIZER_EVENT_FIELDS).session(session).lean();
+    const saved = await EventDB.findOne({ _id: event._id, organizationId: scope.organizationId }).select(ORGANIZER_EVENT_FIELDS).session(session).lean();
+    const first = (await EventDB.countDocuments({organizationId:scope.organizationId}).session(session)) === 1;
+    return {saved,first};
   });
+  if (result?.saved && result.first) {
+    try {
+      const { notifyOrganizationOwner } = await import("@/lib/notifications/triggers");
+      await notifyOrganizationOwner("first_invitation_created", scope.organizationId, {eventId: result.saved._id, dedupeKey:`first_invitation:${scope.organizationId}`,payload:{eventId:String(result.saved._id),eventName:result.saved.eventName}});
+      const { flushOutboxSoon } = await import("@/lib/notifications/flush"); flushOutboxSoon(3);
+    } catch (error) { console.error("Falha ao agendar aviso de convite",error); }
+  }
+  return result?.saved ?? null;
 }
 
 export type OrganizerStudioGift = {
@@ -310,11 +319,12 @@ export async function updateOrganizerEvent(
   fields: Partial<z.infer<typeof EventSchema>>,
   preferredKind?: "monthly" | "package",
 ) {
-  return withDbTransaction(async (session) => {
+  const result = await withDbTransaction(async (session) => {
     const filter = { _id: id, organizationId: scope.organizationId, archivedAt: null };
     const event = await EventDB.findOne(filter).session(session);
     if (!event) return null;
 
+    const previousPublished = event.published === true;
     const previousSchedule = {
       dateOfEvent: event.dateOfEvent,
       timeOfEvent: event.timeOfEvent,
@@ -347,8 +357,17 @@ export async function updateOrganizerEvent(
       resourceId: event._id,
       action: "event.update",
     }, session);
-    return updated;
+    return {updated,previousPublished,changed: fields.published !== undefined && previousPublished !== (updated.published === true)};
   });
+  if (result?.changed) {
+    try {
+      const {notifyOrganizationOwner}=await import("@/lib/notifications/triggers");
+      const type=result.updated.published ? "invitation_published":"invitation_unpublished";
+      await notifyOrganizationOwner(type,scope.organizationId,{eventId:result.updated._id,dedupeKey:`${type}:${result.updated._id}:${result.updated.updatedAt?.getTime() ?? Date.now()}`,payload:{eventId:String(result.updated._id),eventName:result.updated.eventName}});
+      const {flushOutboxSoon}=await import("@/lib/notifications/flush");flushOutboxSoon(3);
+    } catch(error){console.error("Falha ao agendar aviso de publicação",error);}
+  }
+  return result?.updated ?? null;
 }
 
 export async function archiveOrganizerEvent(scope: OrganizerScope, id: string, archived = true) {

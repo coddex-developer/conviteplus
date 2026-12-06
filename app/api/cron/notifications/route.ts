@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { processOutbox } from "@/lib/notifications/outbox";
 import { runEmailNotificationCycle } from "@/lib/email-scheduler";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -27,8 +28,11 @@ export async function GET(request: NextRequest) {
       const { sendPendingBillingReceipts } = await import("@/lib/billing-receipt-email");
       billingReceipts = await sendPendingBillingReceipts();
     } catch (error) { console.error("Falha no ciclo de comprovantes:", error); }
+    let automations = {processed:0};
+    try { automations = await processOutbox({limit:15}); } catch (error) { console.error("Falha ao processar automações",error); }
     return NextResponse.json({
       ran: result.ran,
+      automations,
       billingReceipts,
       ...(result.reason ? { reason: result.reason } : {}),
       sent: result.sent,

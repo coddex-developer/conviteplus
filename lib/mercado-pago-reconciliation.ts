@@ -46,7 +46,7 @@ export function paidInterval(approvedAt: Date, kind: "monthly" | "package", peri
 
 export async function reconcileCheckoutPayment(checkoutId: string, payment: z.infer<typeof checkoutPayment>) {
   await CheckoutChargeDB.init();
-  const receiptQueued = await withDbTransaction(async (session) => {
+  const outcome = await withDbTransaction(async (session) => {
     const order = await CheckoutOrderDB.findById(checkoutId).session(session);
     if (!order) return;
     if (!(await lockOrganizationBilling(order.organizationId, session))) return;
@@ -266,6 +266,7 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
       }
     }
 
+    let autoPublicationFailed = false;
     if (awarded && !previouslyApproved && order.autoPublishRequested && order.eventId) {
       await CheckoutChargeDB.updateOne(
         { mode: order.mode, providerPaymentId: payment.id },
@@ -285,6 +286,7 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
           { session },
         );
       } catch (error) {
+        autoPublicationFailed = true;
         await BillingLedgerDB.create([{
           organizationId: order.organizationId,
           kind: "publication_suspended",
@@ -298,9 +300,19 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
         }], { session });
       }
     }
-    return Boolean(awarded && !previouslyApproved && !existing?.receiptStatus && order.mode === "production" && !partiallyRefunded);
+    const notices: {type:string;dedupeKey:string;payload:Record<string,unknown>}[] = [];
+    const money={planName:order.planName,amountCents:order.amountCents,orderId:String(order._id)};
+    if (autoPublicationFailed && order.eventId) notices.push({type:"auto_publication_failed",dedupeKey:`auto_publication_failed:${payment.id}`,payload:{...money,eventId:String(order.eventId)}});
+    if (payment.status==="rejected" && existing?.status!=="rejected") notices.push({type:"payment_rejected",dedupeKey:`payment_rejected:${payment.id}`,payload:money});
+    else if (payment.status==="refunded" && existing?.status!=="refunded") notices.push({type:"payment_refunded",dedupeKey:`payment_refunded:${payment.id}`,payload:money});
+    else if (["charged_back","in_mediation"].includes(payment.status) && existing?.status!==payment.status) notices.push({type:"payment_disputed",dedupeKey:`payment_disputed:${payment.id}:${payment.status}`,payload:money});
+    else if (partiallyRefunded && refundedAmount!==(existing?.refundedAmountCents??0)) notices.push({type:"payment_partially_refunded",dedupeKey:`payment_partially_refunded:${payment.id}:${refundedAmount}`,payload:{...money,refundedAmountCents:refundedAmount}});
+    return {receiptQueued:Boolean(awarded && !previouslyApproved && !existing?.receiptStatus && order.mode === "production" && !partiallyRefunded), notices, mode:order.mode,buyerId:order.buyerId,organizationId:order.organizationId,orderId:order._id,eventId:order.eventId};
   });
-  if (receiptQueued) {
+  if (outcome?.mode === "production" && outcome.notices.length) {
+    try { const {notifyUser}=await import("@/lib/notifications/triggers"); for(const notice of outcome.notices) await notifyUser(notice.type,outcome.buyerId,{organizationId:outcome.organizationId,orderId:outcome.orderId,eventId:outcome.eventId,mode:outcome.mode,providerPaymentId:payment.id,dedupeKey:notice.dedupeKey,payload:notice.payload}); const {flushOutboxSoon}=await import("@/lib/notifications/flush");flushOutboxSoon(3); } catch(error){console.error("Falha ao agendar aviso financeiro",error);}
+  }
+  if (outcome?.receiptQueued) {
     try {
       const { sendPendingBillingReceipts } = await import("@/lib/billing-receipt-email");
       await sendPendingBillingReceipts(payment.id);
