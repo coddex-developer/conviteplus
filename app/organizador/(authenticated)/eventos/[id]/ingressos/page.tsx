@@ -13,6 +13,8 @@ import TicketCreationStudio from "@/components/organizer/ticket-creation-studio"
 import TicketCancellation from "@/components/organizer/ticket-cancellation";
 import TicketTeam from "@/components/organizer/ticket-team";
 import TicketCoupons from "@/components/organizer/ticket-coupons";
+import TicketVisibility from "@/components/organizer/ticket-visibility";
+import TicketWaitlistDB from "@/models/TicketWaitlistDB";
 
 type Props = { params: Promise<{ id: string }> };
 async function Content({ params }: Props) {
@@ -22,7 +24,8 @@ async function Content({ params }: Props) {
   if (!await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true })) notFound();
   const event = await getOrganizerPageEvent(id);
   if (event.archivedAt) notFound();
-  const config = await EventTicketConfigDB.findOne({ eventId: id }).select("enabled cancelledAt").lean();
+  const config = await EventTicketConfigDB.findOne({ eventId: id }).select("enabled cancelledAt publicListing waitlistEnabled").lean();
+  const waiting=await TicketWaitlistDB.countDocuments({eventId:id,status:"waiting"});
   const settings = marketplaceSettings();
   const paidReady = process.env.TICKETING_SALES_PAUSED !== "true" && Boolean(await sellerCredentials(scope.organizationId));
   const design = invitationDesignForClient(event.invitationDraft ?? event.invitationPublished);
@@ -35,6 +38,7 @@ async function Content({ params }: Props) {
     <p className="text-sm text-app-ink-muted">Configure ingressos e lotes. Pagamentos disponíveis apenas no sandbox quando configurado.</p>
     {config?.cancelledAt ? null : !config?.enabled ? <TicketCreationStudio key={id} eventId={id} event={{ eventName: event.eventName, image: event.image, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, description: design?.message ?? "", design, organizerDisplayName: "", publicRules: "" }} published={event.published === true} paidReady={paidReady} feeBps={settings?.feeBps ?? null} activationEnabled={process.env.TICKETING_FREE_ENABLED === "true"} /> : <><TicketManagement eventId={id} eventName={event.eventName} freeEnabled={process.env.TICKETING_FREE_ENABLED === "true"} /><TicketLotManagement eventId={id} /></>}
     {config?.enabled&&!config.cancelledAt&&settings&&process.env.TICKETING_COUPONS_TEST_ENABLED==="true"&&<TicketCoupons eventId={id}/>}
+    {config?.enabled&&!config.cancelledAt&&<TicketVisibility eventId={id} publicListing={config.publicListing===true} waitlistEnabled={config.waitlistEnabled===true} waiting={waiting}/>}
     {config?.enabled && !config.cancelledAt && <TicketTeam eventId={id} />}
     {config && <TicketCancellation eventId={id} cancelled={Boolean(config.cancelledAt)} canRefund={Boolean(settings)&&process.env.TICKETING_REFUNDS_TEST_ENABLED==="true"} />}
   </main>;

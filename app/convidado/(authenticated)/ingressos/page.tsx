@@ -14,6 +14,7 @@ import TicketWalletActions from "@/components/guest/ticket-wallet-actions";
 import TicketTransfer from "@/components/guest/ticket-transfer";
 import {holderFilter} from "@/lib/ticketing/holder";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
+import TicketWaitlistDB from "@/models/TicketWaitlistDB";
 
 type TicketRow = { _id: unknown; eventId: unknown; orderId?: unknown;seatNumber?:number; status: "reserved" | "issued" | "used" | "cancelled" };
 type EventRow = { _id: unknown; eventName?: string; dateOfEvent?: string; timeOfEvent?: string };
@@ -35,6 +36,7 @@ async function Content() {
   const enabledConfigs=await EventTicketConfigDB.find({eventId:{$in:tickets.map(t=>t.eventId)},enabled:true,cancelledAt:null}).select("eventId").lean();
   const openEvents=new Set(enabledConfigs.map(row=>String(row.eventId)));
   const transfers=process.env.TICKETING_TRANSFER_ENABLED==="true";
+  const waiting=verified?await TicketWaitlistDB.find({accountId:identity.accountId,status:{$in:["waiting","notified"]}}).select("eventId status").sort({_id:-1}).limit(50).lean():[];
   return <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
     <Link href="/convidado" className="text-sm font-semibold text-app-brand-ink">Voltar ao início</Link>
     <h1 className="font-heading text-2xl font-bold">Meus ingressos</h1>
@@ -47,6 +49,7 @@ async function Content() {
         {ticket.status === "issued" && event && openEvents.has(String(ticket.eventId)) && (!ticket.orderId || !blockedOrders.has(String(ticket.orderId))) && <><TicketWalletActions eventId={String(ticket.eventId)} ticketId={String(ticket._id)} paid={Boolean(ticket.orderId)} />{transfers&&<TicketTransfer ticketId={String(ticket._id)}/>}</>}
       </article>; })}
     </section>}
+    {waiting.length>0&&<section className="space-y-2 rounded-xl border p-4"><h2 className="font-semibold">Listas de espera</h2>{waiting.map(row=><div key={String(row._id)}><Link href={"/ingressos/"+String(row.eventId)} className="underline">Consultar evento</Link> · {row.status==="notified"?"Vagas identificadas, sem reserva":"Aguardando vagas"}</div>)}</section>}
     <TicketOrderHistory rows={history} role="guest" canReconcile={Boolean(marketplaceSettings())} />
   </main>;
 }

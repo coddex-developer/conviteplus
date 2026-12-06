@@ -5,6 +5,8 @@ const schema = new mongoose.Schema({
   capacity: { type: Number, required: true, min: 1, max: 100000, validate: Number.isSafeInteger },
   allocated: { type: Number, required: true, default: 0, min: 0, validate: Number.isSafeInteger },
   enabled: { type: Boolean, default: false },
+  publicListing:{type:Boolean,default:false},
+  waitlistEnabled:{type:Boolean,default:false},
   cancelledAt: { type: Date, default: null },
   cancelledBy: { type: mongoose.Schema.Types.ObjectId, default: null },
   cancellationReason: { type: String, default: "", maxlength: 500 },

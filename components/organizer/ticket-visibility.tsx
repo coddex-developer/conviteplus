@@ -1,0 +1,8 @@
+"use client";
+import {useState} from "react";
+import {useRouter} from "next/navigation";
+export default function TicketVisibility({eventId,publicListing,waitlistEnabled,waiting}:{eventId:string;publicListing:boolean;waitlistEnabled:boolean;waiting:number}){
+ const router=useRouter();const [listed,setListed]=useState(publicListing),[wait,setWait]=useState(waitlistEnabled),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ async function save(){setBusy(true);setMessage("");try{const r=await fetch("/api/organizador/eventos/"+encodeURIComponent(eventId)+"/ticket-visibility",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({publicListing:listed,waitlistEnabled:wait})});if(!r.ok)throw Error();setMessage("Preferências salvas.");router.refresh();}catch{setMessage("Não foi possível salvar.");}finally{setBusy(false);}}
+ return <section className="space-y-3 rounded-xl border border-app-line p-4"><h2 className="font-semibold">Divulgação e lista de espera</h2><label className="flex gap-2"><input type="checkbox" checked={listed} onChange={e=>setListed(e.target.checked)}/>Exibir este evento no catálogo público de ingressos</label><p className="text-xs">Por padrão, apenas quem possui o link pode abrir a página. Convites tradicionais nunca entram no catálogo.</p><label className="flex gap-2"><input type="checkbox" checked={wait} onChange={e=>setWait(e.target.checked)}/>Permitir cadastro na lista de espera quando esgotado</label><p className="text-sm">{waiting} pessoas aguardando · o cadastro não reserva vaga.</p><button type="button" disabled={busy} onClick={()=>void save()} className="min-h-11 rounded-lg border px-3 font-semibold">Salvar preferências</button><p role="status">{message}</p></section>;
+}
