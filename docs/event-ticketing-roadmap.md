@@ -27,3 +27,8 @@ Este documento é planejamento inicial, não comprovação de implementação ou
 - Testes unitários de credenciais e bloqueio por flag: node --test tests/ticketing.test.mjs.
 - A emissão continua bloqueada na configuração. A ativação depende de isolar todas as entradas RSVP, validar publicação e concorrência, integrar experiência pública e testar em ambiente isolado.
 - Pagamentos de ingressos, lotes, cortesias, OAuth marketplace, conciliação, reembolsos e repasses ainda não implementados nesta entrega. Não utilizar credenciais de cobrança dos planos como credenciais dos vendedores.
+
+## Entrega incremental — carteira autenticada
+- /convidado/ingressos com acesso restrito à conta verificada, listagem sem hashes e menu condicionado à flag experimental.
+- Recuperação de código manual com rotação e verificação da publicação; cancelamento explícito. Uma inscrição cancelada pode ser reemitida se houver vaga e as condições da inscrição continuarem válidas.
+- QR visual, scanner e inscrição pública seguem pendentes. O código de entrada manual não substitui a validação do fluxo público.

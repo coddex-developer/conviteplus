@@ -33,13 +33,18 @@ export async function issueFreeTicket(eventId: string, accountId: string) {
     const now = new Date();
     if (event.rsvpDeadline && event.rsvpDeadline <= now) throw new TicketError("REGISTRATION_CLOSED", 410);
     const existing = await EventTicketDB.findOne({ eventId: eventKey, accountId: accountKey }).session(session);
-    if (existing) throw new TicketError("TICKET_ALREADY_EXISTS", 409);
+    if (existing && existing.status !== "cancelled") throw new TicketError("TICKET_ALREADY_EXISTS", 409);
     const config = await EventTicketConfigDB.findOneAndUpdate({
       eventId: eventKey, enabled: true, registrationClosesAt: { $gt: now },
       $expr: { $lt: ["$allocated", { $min: ["$capacity", event.billingGrant.peoplePerEvent] }] },
     }, { $inc: { allocated: 1 } }, { session, new: true });
     if (!config) throw new TicketError("REGISTRATION_UNAVAILABLE", 409);
     const token = createTicketToken();
+    if (existing) {
+      const restored = await EventTicketDB.findOneAndUpdate({ _id: existing._id, status: "cancelled" }, { $set: { status: "issued", tokenHash: hashTicketToken(token), checkedInAt: null, checkedInBy: null } }, { session, new: true });
+      if (!restored) throw new TicketError("TICKET_STATE_CONFLICT", 409);
+      return { id: String(restored._id), token };
+    }
     const [ticket] = await EventTicketDB.create([{ eventId: eventKey, accountId: accountKey, tokenHash: hashTicketToken(token) }], { session });
     return { id: String(ticket._id), token };
   });
@@ -68,6 +73,8 @@ export async function recoverTicket(eventId: string, accountId: string) {
   return withDbTransaction(async session => {
     const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session);
     if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
+    const event = await EventDB.findOne({ _id: eventKey, published: true, archivedAt: null }).session(session);
+    if (!event || !(await isEventPublicationActive(event))) throw new TicketError("EVENT_UNAVAILABLE", 404);
     const token = createTicketToken();
     const ticket = await EventTicketDB.findOneAndUpdate(
       { eventId: eventKey, accountId: accountKey, status: "issued" },

@@ -15,10 +15,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       : body?.action === "recover" ? await recoverTicket(id, identity.accountId)
       : body?.action === "cancel" ? await cancelFreeTicket(id, identity.accountId)
       : null;
-    if (!result) return NextResponse.json({ code: "INVALID_ACTION" }, { status: 400 });
+    if (!result) return NextResponse.json({ code: "INVALID_ACTION" }, { status: 400, headers: { "Cache-Control": "no-store" } });
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    if (error instanceof TicketError) return NextResponse.json({ code: error.code }, { status: error.status });
+    if (error instanceof TicketError) return NextResponse.json({ code: error.code }, { status: error.status, headers: { "Cache-Control": "no-store" } });
     return NextResponse.json({ code: "TICKET_ERROR" }, { status: 500 });
   }
 }

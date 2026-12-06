@@ -11,7 +11,7 @@ export function GuestDashboardShell({ account, children }: {
   return (
     <GuestSettingsProvider account={account}>
       <div className="app-scope flex min-h-screen flex-col bg-app-canvas text-app-ink">
-        <GuestDashboardNavigation />
+        <GuestDashboardNavigation ticketingEnabled={process.env.TICKETING_EXPERIMENTAL === "true"} />
         <div data-dashboard-content className="flex-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
         <GuestDashboardFooter />
       </div>
