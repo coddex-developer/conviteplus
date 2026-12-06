@@ -143,12 +143,6 @@ export type BillingEntitlements = {
   eventId: string | null;
 };
 
-function publicationPeriodEnd(base: Date | null | undefined, periodDays: number) {
-  const end = new Date(base ?? new Date());
-  end.setUTCDate(end.getUTCDate() + (Number.isInteger(periodDays) && periodDays > 0 ? periodDays : 30));
-  return end;
-}
-
 export async function getAvailablePublicationCredits(
   organizationId: Types.ObjectId,
   requiredPeople = 0,
@@ -258,7 +252,7 @@ export async function getBillingEntitlements(
           mode,
           status: "approved",
         }).lean();
-        existingRight = Boolean(charge && (!publication.validUntil || publication.validUntil > now));
+        existingRight = Boolean(charge);
       } else {
         existingRight = (subscriptionStatus === "active" || subscriptionStatus === "cancellation_scheduled") &&
           Boolean(subscription && subscription.expiresAt > now);
@@ -428,9 +422,8 @@ export async function activateEventPublication(
         status: "approved",
       }).session(session).lean();
       if (charge && people <= previous.peoplePerEvent) {
-        const validUntil = previous.validUntil
-          ?? publicationPeriodEnd(charge.paidAt, charge.publicationPeriodDays ?? 30);
-        if (!validUntil || validUntil > now) {
+        const validUntil = null;
+        {
           return {
             kind: "package",
             chargeId: previous.chargeId,
@@ -584,10 +577,7 @@ export async function activateEventPublication(
       );
     }
     const activatedAt = now;
-    const validUntil = publicationPeriodEnd(
-      activatedAt,
-      primary.publicationPeriodDays ?? 30,
-    );
+    const validUntil = null;
     const grant: PublicationGrant = {
       kind: "package",
       chargeId: primary._id,
@@ -708,7 +698,7 @@ export async function isEventPublicationActive(
   const now = new Date();
   const mode = await mercadoPagoActiveMode();
   if (event.billingGrant.status && event.billingGrant.status !== "active") return false;
-  if (event.billingGrant.validUntil && event.billingGrant.validUntil <= now) return false;
+  // Prepaid publication rights do not expire by date; approval and revocation still apply.
   if (event.billingGrant.mode && event.billingGrant.mode !== mode) return false;
   if (event.billingGrant.kind === "monthly") {
     const subscription = await SubscriptionDB.findOne({ organizationId: event.organizationId }).lean();
