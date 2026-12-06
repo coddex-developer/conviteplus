@@ -11,6 +11,7 @@ import { marketplaceSettings, sellerCredentials } from "@/lib/ticketing/marketpl
 import { invitationDesignForClient } from "@/lib/invitation-design";
 import TicketCreationStudio from "@/components/organizer/ticket-creation-studio";
 import TicketCancellation from "@/components/organizer/ticket-cancellation";
+import TicketTeam from "@/components/organizer/ticket-team";
 
 type Props = { params: Promise<{ id: string }> };
 async function Content({ params }: Props) {
@@ -32,6 +33,7 @@ async function Content({ params }: Props) {
     <a href={`/api/ticket-marketplace/export?role=organizer&event=${encodeURIComponent(id)}`} className="block font-semibold underline">Exportar pedidos deste evento</a>
     <p className="text-sm text-app-ink-muted">Configure ingressos e lotes. Pagamentos disponíveis apenas no sandbox quando configurado.</p>
     {config?.cancelledAt ? null : !config?.enabled ? <TicketCreationStudio key={id} eventId={id} event={{ eventName: event.eventName, image: event.image, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, description: design?.message ?? "", design, organizerDisplayName: "", publicRules: "" }} published={event.published === true} paidReady={paidReady} feeBps={settings?.feeBps ?? null} activationEnabled={process.env.TICKETING_FREE_ENABLED === "true"} /> : <><TicketManagement eventId={id} eventName={event.eventName} freeEnabled={process.env.TICKETING_FREE_ENABLED === "true"} /><TicketLotManagement eventId={id} /></>}
+    {config?.enabled && !config.cancelledAt && <TicketTeam eventId={id} />}
     {config && <TicketCancellation eventId={id} cancelled={Boolean(config.cancelledAt)} canRefund={Boolean(settings)&&process.env.TICKETING_REFUNDS_TEST_ENABLED==="true"} />}
   </main>;
 }

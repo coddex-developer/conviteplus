@@ -8,6 +8,7 @@ import EventTicketLotDB from "@/models/EventTicketLotDB";
 import RSVPDB from "@/models/RSVPDB";
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import { recordAudit } from "@/lib/audit";
+import { mayCheckIn } from "./gate-permission";
 import { marketplaceSettings } from "./marketplace";
 import { TICKET_TOKEN_TTL_MS } from "./token-format";
 import GuestAccountDB from "@/models/GuestAccountDB";
@@ -68,8 +69,7 @@ export async function checkInTicket(eventId: string, token: unknown, scope: { or
   if (!isTicketToken(token)) throw new TicketError("INVALID_TICKET", 400);
   const tokenHash = hashTicketToken(token);
   return withDbTransaction(async session => {
-    const owner = await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, active: true, role: "owner" }).session(session);
-    if (!owner) throw new TicketError("FORBIDDEN", 403);
+    if (!await mayCheckIn(eventKey,scope,session)) throw new TicketError("FORBIDDEN",403);
     // Serialize check-in with cancellation, payment reconciliation and other admissions.
     const event = await EventDB.findOneAndUpdate({ _id: eventKey, organizationId: scope.organizationId, archivedAt: null, published: true, ticketingMode: true }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
     if (!event || !await isEventPublicationActive(event)) throw new TicketError("EVENT_UNAVAILABLE", 404);

@@ -115,6 +115,7 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
       },
     },
     "./marketplace": { marketplaceSettings: () => ({}) },
+    "./gate-permission": {mayCheckIn:async()=>owner},
     "./token-format": format,
     "./token": tokenModule,
   });
