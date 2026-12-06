@@ -60,3 +60,46 @@ export async function checkInTicket(eventId: string, token: unknown, scope: { or
     return { id: String(ticket._id), checkedInAt: ticket.checkedInAt };
   });
 }
+
+/** Rotate rather than store recoverable bearer credentials. Old QR becomes invalid. */
+export async function recoverTicket(eventId: string, accountId: string) {
+  const eventKey = objectId(eventId);
+  const accountKey = objectId(accountId);
+  return withDbTransaction(async session => {
+    const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session);
+    if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
+    const token = createTicketToken();
+    const ticket = await EventTicketDB.findOneAndUpdate(
+      { eventId: eventKey, accountId: accountKey, status: "issued" },
+      { $set: { tokenHash: hashTicketToken(token) } },
+      { session, new: true }
+    );
+    if (!ticket) throw new TicketError("TICKET_UNAVAILABLE", 404);
+    return { id: String(ticket._id), token };
+  });
+}
+
+export async function cancelFreeTicket(eventId: string, accountId: string) {
+  const eventKey = objectId(eventId);
+  const accountKey = objectId(accountId);
+  return withDbTransaction(async session => {
+    const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session);
+    if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
+    const event = await EventDB.findOneAndUpdate(
+      { _id: eventKey, archivedAt: null },
+      { $inc: { guestQuotaGuard: 1 } }, { session, new: true }
+    );
+    if (!event) throw new TicketError("EVENT_UNAVAILABLE", 404);
+    const ticket = await EventTicketDB.findOneAndUpdate(
+      { eventId: eventKey, accountId: accountKey, status: "issued" },
+      { $set: { status: "cancelled" } }, { session, new: true }
+    );
+    if (!ticket) throw new TicketError("TICKET_NOT_CANCELLABLE", 409);
+    const config = await EventTicketConfigDB.updateOne(
+      { eventId: eventKey, allocated: { $gt: 0 } },
+      { $inc: { allocated: -1 } }, { session }
+    );
+    if (config.modifiedCount !== 1) throw new TicketError("CAPACITY_INCONSISTENT", 409);
+    return { id: String(ticket._id), status: "cancelled" as const };
+  });
+}
