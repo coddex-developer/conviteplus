@@ -102,7 +102,7 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
     "@/models/EventDB": { findOneAndUpdate: async filter => same(filter.organizationId, organizationId) && filter.ticketingMode === true ? { _id: filter._id } : null },
     "@/models/EventTicketConfigDB": { exists: () => chain(enabled) },
     "@/models/EventTicketLotDB": { findOne: filter => chain(same(filter._id, lotId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) ? { priceCents: paid ? 5000 : 0, entryClosesAt } : null) },
-    "@/models/EventTicketOrderDB": { exists: filter => chain(orderApproved && filter.status === "approved" && filter.mode === "test" && same(filter._id, orderId) && same(filter.ticketId, ticketId) && same(filter.accountId, accountId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) && same(filter.lotId, lotId) && filter.grossCents === 5000) },
+    "@/models/EventTicketOrderDB": { exists: filter => chain(orderApproved && filter.status === "approved" && filter.mode === "test" && same(filter._id, orderId) && filter.$or?.some(row=>same(row.ticketId??row.ticketIds,ticketId)) && same(filter.accountId, accountId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) && same(filter.lotId, lotId) && filter.$or?.some(row=>row.grossCents===5000)) },
     "@/models/OrganizationMemberDB": { exists: () => chain(owner) },
     "@/models/GuestAccountDB": { exists: () => chain(true) },
     "@/models/RSVPDB": {},
@@ -223,3 +223,5 @@ test("local QR decoder reads ConvitePlus credentials without a remote service",(
 test("sequential lots only open after all predecessors are exhausted or ended",()=>{
  const {sequenceOpen}=load("lib/ticketing/lot-sequence-rules.ts");const now=new Date("2026-12-06T12:00:00Z");const previous={_id:"a",status:"active",endsAt:"2026-12-07T12:00:00Z",capacity:10,allocated:9};const next={...previous,_id:"b",predecessorLotId:"a"};const rows=new Map([["a",previous],["b",next]]);assert.equal(sequenceOpen(next,rows,now),false);previous.allocated=10;assert.equal(sequenceOpen(next,rows,now),true);previous.predecessorLotId="b";assert.equal(sequenceOpen(next,rows,now),false);assert.equal(sequenceOpen({...next,predecessorLotId:"missing"},rows,now),false);
 });
+
+test("multiple tickets enforce integer quantity, exact total and unique order seats",()=>{const {ticketQuantity,ticketTotal,orderSeatIds}=load("lib/ticketing/order-seats.ts");assert.equal(ticketQuantity(10),10);for(const bad of [0,11,1.5,"2",null])assert.equal(ticketQuantity(bad),null);assert.equal(ticketTotal(1999,3),5997);assert.equal(ticketTotal(99999999,2),null);assert.deepEqual(orderSeatIds({ticketId:"a",ticketIds:["a","b"],quantity:2}),["a","b"]);assert.throws(()=>orderSeatIds({ticketId:"a",ticketIds:["a","a"],quantity:2}));assert.deepEqual(orderSeatIds({ticketId:"a"}),["a"]);});

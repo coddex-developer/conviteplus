@@ -6,6 +6,7 @@ import EventTicketLotDB from "@/models/EventTicketLotDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import TicketPaymentObservationDB from "@/models/TicketPaymentObservationDB";
 import { marketplaceSettings } from "./marketplace";
+import {orderSeatIds} from "./order-seats";
 
 export const EMPTY_SEARCH_GAP_MS = 15 * 60_000;
 // Called only after an authenticated, complete empty search and verified expired preference.
@@ -23,12 +24,14 @@ export async function releaseVerifiedEmptyReservation(id: string) {
       return false;
     }
     if (now.getTime()-order.emptySearchVerifiedAt.getTime()<EMPTY_SEARCH_GAP_MS) return false;
-    const ticket = await EventTicketDB.updateOne({_id:order.ticketId,eventId:order.eventId,accountId:order.accountId,orderId:order._id,lotId:order.lotId,status:"reserved"},{$set:{status:"cancelled",tokenExpiresAt:null}},{session});
-    if (ticket.modifiedCount!==1) return false;
-    const config = await EventTicketConfigDB.updateOne({eventId:order.eventId,allocated:{$gt:0}},{$inc:{allocated:-1}},{session});
-    const lot = await EventTicketLotDB.updateOne({_id:order.lotId,eventId:order.eventId,organizationId:order.organizationId,allocated:{$gt:0}},{$inc:{allocated:-1}},{session});
+    const ids=orderSeatIds(order),filter={_id:{$in:ids},eventId:order.eventId,accountId:order.accountId,orderId:order._id,lotId:order.lotId,status:"reserved"};
+    if(await EventTicketDB.countDocuments(filter).session(session)!==ids.length)return false;
+    const ticket=await EventTicketDB.updateMany(filter,{$set:{status:"cancelled",tokenExpiresAt:null}},{session});
+    if(ticket.modifiedCount!==ids.length)throw new Error("Reservation seats changed");
+    const config = await EventTicketConfigDB.updateOne({eventId:order.eventId,allocated:{$gte:ids.length}},{$inc:{allocated:-ids.length}},{session});
+    const lot = await EventTicketLotDB.updateOne({_id:order.lotId,eventId:order.eventId,organizationId:order.organizationId,allocated:{$gte:ids.length}},{$inc:{allocated:-ids.length}},{session});
     if (config.modifiedCount!==1 || lot.modifiedCount!==1) throw new Error("Reservation accounting conflict");
-    const saved = await EventTicketOrderDB.updateOne({_id:order._id,reservationReleasedAt:null,paymentId:null},{$set:{status:"expired",reservationReleasedAt:now,financialReview:false,reviewReason:null,nextReconcileAt:new Date(now.getTime()+3600000)}},{session});
+    const saved = await EventTicketOrderDB.updateOne({_id:order._id,reservationReleasedAt:null,paymentId:null},{$set:{status:"expired",checkoutSlot:false,reservationReleasedAt:now,financialReview:false,reviewReason:null,nextReconcileAt:new Date(now.getTime()+3600000)}},{session});
     if (saved.modifiedCount!==1) throw new Error("Reservation state conflict");
     return true;
   });

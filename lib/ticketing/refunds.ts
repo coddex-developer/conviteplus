@@ -10,6 +10,7 @@ import { verifyPayment } from "./payment-verification";
 import { reconcileTestPayment } from "./orders";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
+import {orderSeatIds} from "./order-seats";
 const unused = { status: "issued" };
 export async function requestRefund(id: string, accountId: string, reason: string) {
   if (!marketplaceSettings()) return false;
@@ -18,7 +19,7 @@ export async function requestRefund(id: string, accountId: string, reason: strin
     if (!order) return false;
     if (!await GuestAccountDB.exists({ _id: accountId, active: { $ne: false }, emailVerified: true }).session(session)) return false;
     await EventDB.updateOne({ _id: order.eventId, organizationId: order.organizationId }, { $inc: { guestQuotaGuard: 1 } }, { session });
-    if (!await EventTicketDB.exists({ _id: order.ticketId, orderId: order._id, accountId, ...unused }).session(session)) return false;
+    if (await EventTicketDB.countDocuments({_id:{$in:orderSeatIds(order)},orderId:order._id,accountId,...unused}).session(session)!==orderSeatIds(order).length) return false;
     const saved = await EventTicketOrderDB.updateOne({ _id: order._id, refundState: { $in: [null,"none"] }, status: "approved" }, { $set: { refundState: "requested", refundRequestedAt: new Date(), refundReason: reason } }, { session });
     return saved.modifiedCount === 1;
   });
@@ -37,7 +38,7 @@ export async function approveRefund(id: string, scope: Scope) {
   const locked = await withDbTransaction(async session => {
     if (!await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, active: true, role: "owner" }).session(session)) return false;
     await EventDB.updateOne({ _id: initial.eventId, organizationId: scope.organizationId }, { $inc: { guestQuotaGuard: 1 } }, { session });
-    if (!await EventTicketDB.exists({ _id: initial.ticketId, eventId: initial.eventId, orderId: initial._id, accountId: initial.accountId, ...unused }).session(session)) return false;
+    if (await EventTicketDB.countDocuments({_id:{$in:orderSeatIds(initial)},eventId:initial.eventId,orderId:initial._id,accountId:initial.accountId,...unused}).session(session)!==orderSeatIds(initial).length) return false;
     const row = await EventTicketOrderDB.updateOne({ _id: initial._id, organizationId: scope.organizationId, status: "approved", paymentId: initial.paymentId, refundState: "requested", financialReview: { $ne: true }, refundedCents: 0 }, { $set: { refundState: "submitting", refundKey: key, financialReview: true, reviewReason: "refund_pending", nextReconcileAt: new Date() } }, { session });
     if (row.modifiedCount !== 1) return false;
     await recordAudit({ actorId: scope.userId, organizationId: scope.organizationId, role: "organizer", resourceId: initial._id, action: "ticket.refund.submit" }, session);

@@ -15,10 +15,13 @@ import RSVPDB from "@/models/RSVPDB";
 import TicketPaymentObservationDB from "@/models/TicketPaymentObservationDB";
 import { verifyPayment } from "./payment-verification";
 import { lotSequenceAllows } from "./lot-sequence";
+import {ticketQuantity,ticketTotal,orderSeatIds} from "./order-seats";
+import {ticketIndexV2Ready} from "./index-readiness";
 
 function id(value: string) { if (!/^[a-f0-9]{24}$/i.test(value)) throw new TicketError("INVALID_ID", 400); return new Types.ObjectId(value); }
 
-export async function startTestOrder(eventId: string, lotId: string, accountId: string, expectedPriceCents: number) {
+export async function startTestOrder(eventId: string, lotId: string, accountId: string, expectedPriceCents: number, quantity=1) {
+  if(!ticketQuantity(quantity)||ticketTotal(expectedPriceCents,quantity)===null)throw new TicketError("INVALID_QUANTITY",400);
   if (!Number.isSafeInteger(expectedPriceCents) || expectedPriceCents <= 0 || expectedPriceCents > 99999999) throw new TicketError("INVALID_PRICE", 400);
   const settings = marketplaceSettings();
   if (process.env.TICKETING_SALES_PAUSED === "true" || !settings || process.env.TICKETING_FREE_ENABLED !== "true") throw new TicketError("MARKETPLACE_DISABLED", 404);
@@ -29,9 +32,12 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
   if (!eventScope?.organizationId || !await isEventPublicationActive(eventScope) || (eventScope.rsvpDeadline && eventScope.rsvpDeadline <= new Date())) throw new TicketError("EVENT_UNAVAILABLE", 404);
   const seller = await sellerCredentials(eventScope.organizationId);
   if (!seller) throw new TicketError("SELLER_NOT_CONNECTED", 409);
-  const prior = await EventTicketOrderDB.findOne({ eventId: eventKey, accountId: accountKey, mode: "test" }).select("+checkoutUrl");
+  const v2=await ticketIndexV2Ready();
+  if(quantity>1&&!v2)throw new TicketError("MULTI_UNAVAILABLE",409);
+  const activeOrder={eventId:eventKey,accountId:accountKey,mode:"test",...(v2?{checkoutSlot:{$ne:false}}:{})};
+  const prior = await EventTicketOrderDB.findOne(activeOrder).select("+checkoutUrl");
   if (prior) {
-    if (String(prior.lotId) !== lotId || prior.grossCents !== expectedPriceCents) throw new TicketError("ORDER_EXISTS", 409);
+    if (String(prior.lotId) !== lotId || prior.grossCents !== ticketTotal(expectedPriceCents,quantity) || (prior.quantity??1)!==quantity) throw new TicketError("ORDER_EXISTS", 409);
     if (!prior.financialReview && await EventTicketConfigDB.exists({ eventId: eventKey, enabled: true, registrationClosesAt: { $gt: new Date() } }) && prior.status === "pending" && prior.expiresAt > new Date() && prior.checkoutUrl && prior.collectorId === seller.collectorId) return { orderId: String(prior._id), checkoutUrl: prior.checkoutUrl };
     throw new TicketError("ORDER_EXISTS", 409);
   }
@@ -41,20 +47,22 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
     const event = await EventDB.findOneAndUpdate({ _id: eventKey, organizationId: eventScope.organizationId, ticketingMode: true, published: true, archivedAt: null }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
     if (!event?.billingGrant || !await isEventPublicationActive(event) || (event.rsvpDeadline && event.rsvpDeadline <= now) || event.guests?.length || await RSVPDB.exists({ eventId: eventKey }).session(session)) throw new TicketError("EVENT_UNAVAILABLE", 409);
     if (!await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session)) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
-    if (await EventTicketDB.exists({ eventId: eventKey, accountId: accountKey }).session(session) || await EventTicketOrderDB.exists({ eventId: eventKey, accountId: accountKey }).session(session)) throw new TicketError("ORDER_EXISTS", 409);
-    const config = await EventTicketConfigDB.findOneAndUpdate({ eventId: eventKey, enabled: true, registrationClosesAt: { $gt: now }, $expr: { $lt: ["$allocated", { $min: ["$capacity", event.billingGrant.peoplePerEvent] }] } }, { $inc: { allocated: 1 } }, { new: true, session });
+    if (await EventTicketDB.exists({ eventId: eventKey, accountId: accountKey,...(v2?{status:{$ne:"cancelled"}}:{}) }).session(session) || await EventTicketOrderDB.exists(activeOrder).session(session)) throw new TicketError("ORDER_EXISTS", 409);
+    const config = await EventTicketConfigDB.findOneAndUpdate({ eventId: eventKey, enabled: true, registrationClosesAt: { $gt: now }, $expr: { $lte: [{ $add:["$allocated",quantity] }, { $min: ["$capacity", event.billingGrant.peoplePerEvent] }] } }, { $inc: { allocated: quantity } }, { new: true, session });
     if (!config) throw new TicketError("EVENT_FULL", 409);
     if(!await lotSequenceAllows(lotKey,eventKey,event.organizationId,now,session))throw new TicketError("LOT_UNAVAILABLE",409);
-    const lot = await EventTicketLotDB.findOneAndUpdate({ _id: lotKey, eventId: eventKey, organizationId: event.organizationId, status: "active", priceCents: { $gt: 0 }, startsAt: { $lte: now }, endsAt: { $gt: now }, $expr: { $lt: [{ $ifNull: ["$allocated", 0] }, "$capacity"] } }, { $inc: { allocated: 1 } }, { new: true, session });
+    const lot = await EventTicketLotDB.findOneAndUpdate({ _id: lotKey, eventId: eventKey, organizationId: event.organizationId, status: "active", priceCents: { $gt: 0 }, startsAt: { $lte: now }, endsAt: { $gt: now }, $expr: { $lte: [{ $add:[{$ifNull:["$allocated",0]},quantity] }, "$capacity"] } }, { $inc: { allocated: quantity } }, { new: true, session });
     if (!lot) throw new TicketError("LOT_UNAVAILABLE", 409);
     if (lot.priceCents !== expectedPriceCents) throw new TicketError("PRICE_CHANGED", 409);
     const expiresAt = new Date(Math.min(now.getTime() + 30 * 60_000, lot.endsAt.getTime(), config.registrationClosesAt.getTime(), event.rsvpDeadline?.getTime() ?? Infinity));
     if (expiresAt.getTime() - now.getTime() < 120_000) throw new TicketError("REGISTRATION_CLOSED", 409);
     const orderId = new Types.ObjectId();
-    const [ticket] = await EventTicketDB.create([{ eventId: eventKey, accountId: accountKey, lotId: lotKey, orderId, status: "reserved", tokenHash: hashTicketToken(createTicketToken()) }], { session });
-    const grossCents = lot.priceCents, feeCents = splitFeeCents(grossCents, settings.feeBps);
-    await EventTicketOrderDB.create([{ _id: orderId, eventId: eventKey, organizationId: event.organizationId, accountId: accountKey, lotId: lotKey, ticketId: ticket._id, collectorId: seller.collectorId, grossCents, feeCents, expiresAt }], { session });
-    return { id: String(orderId), name: String(lot.name), grossCents, feeCents, expiresAt };
+    const ticketIds=Array.from({length:quantity},()=>new Types.ObjectId());
+    await EventTicketDB.insertMany(ticketIds.map((_id,i)=>({_id,eventId:eventKey,accountId:accountKey,lotId:lotKey,orderId,seatNumber:i+1,status:"reserved",tokenHash:hashTicketToken(createTicketToken())})),{session,ordered:true});
+    const grossCents=ticketTotal(lot.priceCents,quantity);if(grossCents===null)throw new TicketError("INVALID_PRICE",400);
+    const feeCents=splitFeeCents(grossCents,settings.feeBps);
+    await EventTicketOrderDB.create([{_id:orderId,eventId:eventKey,organizationId:event.organizationId,accountId:accountKey,lotId:lotKey,ticketId:ticketIds[0],ticketIds,quantity,unitPriceCents:lot.priceCents,checkoutSlot:true,collectorId:seller.collectorId,grossCents,feeCents,expiresAt}],{session});
+    return {id:String(orderId),name:String(lot.name),grossCents,feeCents,expiresAt,quantity,unitPriceCents:lot.priceCents};
   });
   // No network call inside a database transaction. Ambiguous failures retain the seat for reconciliation.
   try {
@@ -96,7 +104,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
       await EventTicketOrderDB.updateOne({ _id: current._id }, { $set: { ...fields, lastVerifiedAt: new Date(), nextReconcileAt: new Date(Date.now() + 3600000) } }, { session, runValidators: true });
     };
     const invalidate = async () => {
-      await EventTicketDB.updateOne({ _id: current.ticketId, eventId: current.eventId, accountId: current.accountId, lotId: current.lotId, orderId: current._id, status: { $in: ["reserved","issued"] } }, { $set: { status: "cancelled", tokenExpiresAt: null } }, { session });
+      await EventTicketDB.updateMany({ _id:{$in:orderSeatIds(current)}, eventId: current.eventId, accountId: current.accountId, lotId: current.lotId, orderId: current._id, status: { $in: ["reserved","issued"] } }, { $set: { status: "cancelled", tokenExpiresAt: null } }, { session });
     };
     const review = async (reason: string, fields: Record<string, unknown> = {}) => {
       await record(reason);
@@ -120,7 +128,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
       const status = payment.status === "refunded" || payment.refundedCents === current.grossCents ? "refunded" : payment.status === "charged_back" ? "charged_back" : payment.status === "in_mediation" ? "in_mediation" : "review";
       const issue = status === "review" ? "partial_refund" : "none";
       await record(issue);
-      await update({ status, paymentId, refundedCents: payment.refundedCents, releaseStatus: "unknown", netCents: null, providerFeeCents: null, ...(status === "refunded" && payment.refundedCents === current.grossCents ? { refundState: "confirmed", refundConfirmedAt: new Date(), ...(current.reviewReason === "refund_pending" ? { financialReview: false, reviewReason: null } : {}) } : {}), ...(issue === "none" ? {} : { financialReview: true, reviewReason: issue }) });
+      await update({ status, paymentId, refundedCents: payment.refundedCents, releaseStatus: "unknown", netCents: null, providerFeeCents: null, ...(status === "refunded" && payment.refundedCents === current.grossCents ? { refundState: "confirmed", refundConfirmedAt: new Date(), checkoutSlot:false, ...(current.reviewReason === "refund_pending" ? { financialReview: false, reviewReason: null } : {}) } : {}), ...(issue === "none" ? {} : { financialReview: true, reviewReason: issue }) });
       return true;
     }
     if (payment.status !== "approved") { await record("none"); return true; }
@@ -132,8 +140,11 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     // Approval after the reservation deadline is not silently accepted or discarded.
     const approvedAt = payment.approvedAt;
     if (!approvedAt || approvedAt > current.expiresAt) return review("late_approval", { status: "review", paymentId });
-    const ticket = await EventTicketDB.updateOne({ _id: current.ticketId, eventId: current.eventId, accountId: current.accountId, lotId: current.lotId, orderId: current._id, status: "reserved" }, { $set: { status: "issued" } }, { session });
-    if (ticket.modifiedCount !== 1) return review("missing_reservation", { status: "review", paymentId });
+    const ids=orderSeatIds(current);
+    const ticketFilter={_id:{$in:ids},eventId:current.eventId,accountId:current.accountId,lotId:current.lotId,orderId:current._id,status:"reserved"};
+    if(await EventTicketDB.countDocuments(ticketFilter).session(session)!==ids.length)return review("missing_reservation",{status:"review",paymentId});
+    const ticket=await EventTicketDB.updateMany(ticketFilter,{$set:{status:"issued"}},{session});
+    if(ticket.modifiedCount!==ids.length)throw new Error("Order seats changed");
     await record("none");
     await update({ status: "approved", paymentId, approvedAt, financialReview: false, reviewReason: null, netCents: payment.netCents, providerFeeCents: payment.providerFeeCents, releaseStatus: payment.releaseStatus, releaseAt: payment.releaseAt });
     return true;

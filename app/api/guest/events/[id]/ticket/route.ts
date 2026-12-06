@@ -12,8 +12,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   const body = await request.json().catch(() => null);
   try {
     const result = body?.action === "issue" ? await issueFreeTicket(id, identity.accountId, typeof body.lotId === "string" ? body.lotId : "")
-      : body?.action === "recover" ? await recoverTicket(id, identity.accountId)
-      : body?.action === "cancel" ? await cancelFreeTicket(id, identity.accountId)
+      : body?.action === "recover" ? await recoverTicket(id, identity.accountId, typeof body.ticketId==="string"?body.ticketId:undefined)
+      : body?.action === "cancel" ? await cancelFreeTicket(id, identity.accountId,typeof body.ticketId==="string"?body.ticketId:undefined)
       : null;
     if (!result) return NextResponse.json({ code: "INVALID_ACTION" }, { status: 400, headers: { "Cache-Control": "no-store" } });
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });

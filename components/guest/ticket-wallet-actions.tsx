@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import TicketQr from "@/components/guest/ticket-qr";
 
-export default function TicketWalletActions({ eventId, paid = false }: { eventId: string; paid?: boolean }) {
+export default function TicketWalletActions({ eventId,ticketId, paid = false }: { eventId: string;ticketId:string; paid?: boolean }) {
   const router = useRouter();
   const [token, setToken] = useState("");
   const [expiresAt, setExpiresAt] = useState(0);
@@ -18,7 +18,7 @@ export default function TicketWalletActions({ eventId, paid = false }: { eventId
   async function run(action: "recover" | "cancel") {
     setBusy(true); setMessage(""); setToken("");
     try {
-      const response = await fetch("/api/guest/events/" + encodeURIComponent(eventId) + "/ticket", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }), cache: "no-store" });
+      const response = await fetch("/api/guest/events/" + encodeURIComponent(eventId) + "/ticket", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action,ticketId }), cache: "no-store" });
       if (!response.ok) throw new Error("Não foi possível concluir. Verifique a disponibilidade do ingresso.");
       const data = await response.json();
       if (action === "recover" && typeof data.token === "string") {

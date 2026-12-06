@@ -5,6 +5,10 @@ const schema = new mongoose.Schema({
   accountId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   lotId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   ticketId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  ticketIds: {type:[mongoose.Schema.Types.ObjectId],default:undefined,immutable:true},
+  quantity: {type:Number,default:1,min:1,max:10,validate:Number.isSafeInteger,immutable:true},
+  unitPriceCents: {type:Number,min:1,validate:Number.isSafeInteger,immutable:true},
+  checkoutSlot: {type:Boolean,default:true},
   collectorId: { type: String, required: true, immutable: true },
   mode: { type: String, enum: ["test"], default: "test", required: true },
   grossCents: { type: Number, required: true, immutable: true, min: 1, validate: Number.isSafeInteger },
@@ -33,7 +37,8 @@ const schema = new mongoose.Schema({
   releaseAt: { type: Date, default: null },
   refundedCents: { type: Number, min: 0, default: 0, validate: Number.isSafeInteger },
 }, { timestamps: true });
-schema.index({ eventId: 1, accountId: 1 }, { unique: true });
+schema.index({eventId:1,accountId:1},{name:"one_active_ticket_order",unique:true,partialFilterExpression:{checkoutSlot:true}});
+schema.index({eventId:1,accountId:1,status:1});
 schema.index({ paymentId: 1 }, { unique: true, sparse: true });
 schema.index({ organizationId: 1, createdAt: -1 });
 schema.index({ mode: 1, nextReconcileAt: 1 });
