@@ -59,7 +59,7 @@ export function PendingCheckoutDialog({ order, onClose, onCanceled }: {
 
   return (
     <Dialog open={!!order} onOpenChange={next => { if (!next) close(); }}>
-      {order && <DialogContent showCloseButton={!canceling} className="max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none">
+      {order && <DialogContent showCloseButton={!canceling} className="studio-pending-checkout-dialog">
         <span className="grid size-12 place-items-center rounded-full bg-app-warning-soft text-app-warning-ink"><Clock3 className="size-6" /></span>
         <DialogTitle>{expired ? "Seu checkout anterior expirou" : "Você tem uma compra em andamento"}</DialogTitle>
         <DialogDescription>

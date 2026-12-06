@@ -99,7 +99,7 @@ export function StudioImageCrop({ file, onClose, onApply }: {
   }
 
   return <Dialog open onOpenChange={open => { if (!open && !saving) onClose(); }}>
-    <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] max-w-lg overflow-y-auto">
+    <DialogContent className="studio-crop-dialog max-w-lg overflow-y-auto">
       <DialogHeader>
         <DialogTitle>Recortar imagem</DialogTitle>
         <DialogDescription>Escolha o formato e mova a foto dentro da moldura. Só a área demarcada será salva.</DialogDescription>

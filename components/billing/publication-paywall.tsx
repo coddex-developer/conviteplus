@@ -195,7 +195,7 @@ export function PublicationPaywall({
     <Dialog open={open} onOpenChange={next => { if (!pending) onOpenChange(next); }}>
       <DialogContent
         showCloseButton
-        className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-4xl gap-0 overflow-hidden rounded-[1.75rem] p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:h-[92dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none"
+        className="studio-publication-dialog max-w-4xl gap-0 overflow-y-auto rounded-[1.75rem] p-0"
       >
         <header className="border-b border-app-line bg-app-brand-soft px-5 py-5 pr-14 sm:px-7">
           <div className="flex items-center gap-3">
