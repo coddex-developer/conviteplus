@@ -49,6 +49,8 @@ test("signed invitations preserve the model selected at creation and keep edited
   const normalizedModel = invitationDesign.invitationDesignForClient(model);
   const normalizedPrivateDraft = invitationDesign.invitationDesignForClient(privateDraft);
   const { GET } = loadSource("app/api/rsvp/[eventId]/invitation/route.ts", {
+    "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
+    "@/lib/organizer-public-contact": { getOrganizerPublicContact: async () => null },
     "@/lib/mongodb": async () => {},
     "@/lib/billing": { isEventPublicationActive: async () => true },
     "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }) },
@@ -321,8 +323,9 @@ test("gift endpoints reject a valid invitation when the organizer disabled gifts
   let listed = false;
   const designModule = loadSource("lib/invitation-design.ts", {});
   const { GET } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+    "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
     "@/lib/mongodb": async () => {},
-    "@/lib/gift-list": { giftIdSchema: loadPackage("zod").z.string(), hasAvailableGift: {}, readGiftList: async () => { listed = true; return []; } },
+    "@/lib/gift-list": { giftIdSchema: loadPackage("zod").string(), hasAvailableGift: {}, readGiftList: async () => { listed = true; return []; } },
     "@/lib/guest-auth": { getGuestSessionIdentity: async () => null },
     "@/lib/individual-invitations": {
       resolveInvitation: async () => ({ kind: "legacy" }),
@@ -355,6 +358,7 @@ test("gift reservation notifies the event owner only after a successful identifi
   const accountId = new ObjectId(owner.userId);
   const designModule = loadSource("lib/invitation-design.ts", {});
   const { POST } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+    "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
     "@/lib/mongodb": async () => {},
     "@/lib/gift-list": { giftIdSchema: loadPackage("zod").z.string(), hasAvailableGift: {}, readGiftList: async () => [] },
     "@/lib/guest-auth": { getGuestSessionIdentity: async () => ({ accountId: String(accountId) }) },
@@ -1290,6 +1294,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   let sandbox = false;
   let provider;
   let activeSubscription = null;
+  let existingCheckout = null;
   const { POST } = loadSource("app/api/organizador/checkout/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
     "@/lib/mercado-pago": {
@@ -1316,7 +1321,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
     },
     "@/models/CheckoutOrderDB": {
       init: async () => {},
-      findOne: () => ({ lean: async () => null }),
+      findOne: (filter) => ({ lean: async () => filter.nonce ? null : existingCheckout }),
       create: async (data) => ({ _id: ownEventId, ...data }),
       updateOne: async () => {},
     },
@@ -1345,6 +1350,23 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   activeSubscription = { expiresAt: new Date(Date.now() + 86400000) };
   assert.equal((await request()).status, 409);
   activeSubscription = null;
+  existingCheckout = {
+    _id: otherEventId, planName: "Plano anterior", kind: "monthly", amountCents: 2990,
+    paymentState: "awaiting_payment", checkoutState: "ready", monthlySlot: true,
+    checkoutUrl: "https://www.mercadopago.com.br/checkout", createdAt: new Date(Date.now() - 1000),
+    checkoutExpiresAt: new Date(Date.now() + 60000),
+  };
+  const conflict = await request();
+  assert.equal(conflict.status, 409);
+  const pending = await conflict.json();
+  assert.equal(pending.code, "CHECKOUT_ALREADY_OPEN");
+  assert.equal(pending.pendingCheckout.id, otherEventId);
+  assert.equal(pending.pendingCheckout.resumeUrl, existingCheckout.checkoutUrl);
+  existingCheckout.checkoutExpiresAt = new Date(Date.now() - 1000);
+  const expired = await (await request()).json();
+  assert.equal(expired.pendingCheckout.expired, true);
+  assert.equal(expired.pendingCheckout.resumeUrl, null);
+  existingCheckout = null;
 
   sandbox = true;
   assert.equal((await request()).status, 503);
@@ -1354,6 +1376,8 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   assert.equal((await sandboxPackage.json()).url, "https://sandbox.mercadopago.com.br/checkout");
   assert.equal(provider.path, "/checkout/preferences");
   assert.equal(provider.payload.auto_return, "approved");
+  assert.equal(provider.payload.expires, true);
+  assert.ok(Date.parse(provider.payload.expiration_date_to) > Date.parse(provider.payload.expiration_date_from));
   assert.deepEqual(provider.payload.back_urls, { success: returnUrl, pending: returnUrl, failure: returnUrl });
   assert.equal(provider.payload.notification_url, origin + "/api/mercado-pago/webhook/test?source_news=webhooks");
 
@@ -2120,15 +2144,17 @@ test("organizer profile stores a validated phone and rejects invalid numbers", a
   const user = { name: "Ana", phone: undefined, async save() { return this; } };
   const { PATCH } = loadSource("app/api/organizador/conta/route.ts", {
     "@/lib/profile-photo": { uploadProfilePhoto: async () => { throw new Error("unexpected upload"); }, deleteProfilePhoto: async () => {} },
-    "@/models/OrganizationDB": { updateMany: async () => {} },
     "@/lib/audit": { recordAudit: async () => {} },
     "@/lib/db-transaction": { withDbTransaction: (work) => work({}) },
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
     "@/lib/phone": loadSource("lib/phone.ts", {}),
     "@/models/UserDB": { findOne: () => ({ select: () => ({ session: async () => user }) }) },
+    "@/models/OrganizationDB": { updateMany: async () => ({ matchedCount: 1 }) },
   });
   const send = (body) => PATCH(new NextRequest(origin + "/api/organizador/conta", { method: "PATCH", body: JSON.stringify(body) }));
   assert.equal((await send({ name: "Ana", phone: "123" })).status, 400);
+  assert.equal((await send({ name: "Ana", phone: "(11) 3456-7890" })).status, 400);
+  assert.equal((await send({ name: "Ana", phone: "(00) 9 1234-5678" })).status, 400);
   assert.equal((await send({ name: "Ana", phone: "(11) 91234-5678" })).status, 200);
   assert.equal(user.phone, "11912345678");
   assert.equal((await send({ name: "Ana", phone: "" })).status, 200);
@@ -2339,6 +2365,186 @@ test("RSVP response emails distinguish statuses and target verified organization
   assert.ok(sent[0].text.includes("10/12/2026"));
   assert.ok(sent[0].text.includes("Salão"));
   assert.ok(sent.every(mail => mail.html.includes("/images/logo.png")));
+});
+
+test("checkout cancellation releases locks only after provider confirmation", async () => {
+  const order = {
+    _id: new ObjectId(ownEventId), organizationId: owner.organizationId, mode: "test", kind: "monthly",
+    collectorId: "345", currency: "BRL", amountCents: 2990, checkoutState: "ready", paymentState: "awaiting_payment",
+    createdAt: new Date(Date.now() - 3600000), providerResourceId: "agreement-123",
+  };
+  let agreementStatus = "pending";
+  let failProvider = false;
+  let chargeExists = false;
+  let updates = [];
+  const { POST } = loadSource("app/api/organizador/checkout/[orderId]/cancelar/route.ts", {
+    "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
+    "@/lib/mercado-pago-checkout": { getMercadoPagoCheckout: async () => ({ connection: { token: "fixture", collectorId: "345" } }) },
+    "@/lib/mercado-pago-reconciliation": { recurringAgreement: { parse: raw => raw } },
+    "@/lib/mercado-pago": { mercadoPagoRequest: async (path, token, init) => {
+      if (failProvider) return new Response(null, { status: 503 });
+      if (path.startsWith("/authorized_payments/search?")) return Response.json({ results: [], paging: { total: 0 } });
+      assert.equal(path, "/preapproval/agreement-123");
+      if (init?.method === "PUT") agreementStatus = "cancelled";
+      return Response.json({ id: "agreement-123", external_reference: ownEventId, collector_id: "345",
+        status: agreementStatus, auto_recurring: { frequency: 1, frequency_type: "months", currency_id: "BRL", transaction_amount: 29.90 } });
+    }},
+    "@/models/CheckoutOrderDB": {
+      findOne: filter => ({ lean: async () => {
+        assert.equal(filter.organizationId, owner.organizationId);
+        return filter._id === ownEventId ? order : null;
+      }}),
+      updateOne: async (filter, update) => { updates.push({ filter, update }); return { matchedCount: 1 }; },
+    },
+    "@/models/CheckoutChargeDB": { exists: async () => chargeExists },
+  });
+  const cancel = (id = ownEventId) => POST(new NextRequest(origin, { method: "POST" }), { params: Promise.resolve({ orderId: id }) });
+  assert.equal((await cancel(otherEventId)).status, 404);
+  failProvider = true;
+  assert.equal((await cancel()).status, 409);
+  assert.equal(updates.length, 0);
+  failProvider = false;
+  chargeExists = true;
+  assert.equal((await cancel()).status, 409);
+  assert.equal(updates.length, 0);
+  chargeExists = false;
+  agreementStatus = "authorized";
+  assert.equal((await cancel()).status, 409);
+  assert.equal(updates.length, 0);
+  agreementStatus = "pending";
+  assert.equal((await cancel()).status, 200);
+  assert.equal(agreementStatus, "cancelled");
+  assert.equal(updates[0].update.$set.paymentState, "canceled");
+  assert.equal(updates[0].update.$unset.monthlySlot, 1);
+  assert.equal(updates[0].update.$unset.checkoutSlot, 1);
+});
+
+test("remarketing settings are disabled by default and accept only validated provider IDs", () => {
+  const { marketingSettingsSchema, marketingDefaults } = loadSource("lib/marketing-settings.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/models/MarketingSettingsDB": {},
+  });
+  assert.equal(marketingDefaults.googleEnabled, false);
+  assert.equal(marketingDefaults.metaEnabled, false);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, googleEnabled: true }).success, false);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, metaEnabled: true, metaPixelId: "<script>" }).success, false);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, googleEnabled: true, googleAdsId: "AW-123456789", metaEnabled: true, metaPixelId: "123456789012345" }).success, true);
+  assert.equal(marketingSettingsSchema.safeParse({ ...marketingDefaults, arbitraryScript: "alert(1)" }).success, false);
+});
+
+test("remarketing admin API rejects unauthenticated settings changes", async () => {
+  const { PATCH } = loadSource("app/api/admin/marketing/route.ts", {
+    "@/lib/admin-auth": { getAdminSession: async () => null },
+    "@/lib/marketing-settings": {},
+    "@/lib/db-transaction": {},
+    "@/lib/audit": {},
+    "@/models/MarketingSettingsDB": {},
+    "@/lib/mongodb": async () => {},
+  });
+  const response = await PATCH(new NextRequest(origin + "/api/admin/marketing", {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ googleEnabled: true }),
+  }));
+  assert.equal(response.status, 401);
+});
+
+
+test("provider settings preserve independent validation and suppress unverified public tags", async () => {
+  const stored = { googleAdsId: "AW-123456789", googleEnabled: true, googleVerifiedAt: null,
+    metaPixelId: "123456789012345", metaEnabled: true, metaVerifiedAt: new Date("2026-01-01"), googleTrackInviteClick: false, metaTrackInviteClick: true };
+  const lib = loadSource("lib/marketing-settings.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/models/MarketingSettingsDB": { findOne: () => ({ lean: async () => stored }) },
+  });
+  const result = await lib.readMarketingSettings();
+  assert.equal(result.googleEnabled, false);
+  assert.equal(result.metaEnabled, true);
+  assert.equal(result.googleTrackInviteClick, false);
+  assert.equal(result.metaTrackInviteClick, true);
+  const googleFields = Object.values(lib.providerFields("google-ads"));
+  const metaFields = Object.values(lib.providerFields("meta-pixel"));
+  assert.equal(googleFields.some(field => metaFields.includes(field)), false);
+});
+
+test("saving Google Ads does not change Meta settings and changing ID resets only Google verification", async () => {
+  const lib = loadSource("lib/marketing-settings.ts", { "@/lib/mongodb": async () => {}, "@/models/MarketingSettingsDB": {} });
+  let change;
+  const { PATCH } = loadSource("app/api/admin/marketing/route.ts", {
+    "@/lib/admin-auth": { getAdminSession: async () => ({ id: owner.userId }) },
+    "@/lib/marketing-settings": { ...lib, readProviderSettings: async () => ({ id: "AW-123456789", enabled: false, verifiedAt: null }) },
+    "@/lib/db-transaction": { withDbTransaction: async fn => fn(null) },
+    "@/lib/audit": { recordAudit: async () => {} },
+    "@/lib/mongodb": async () => {},
+    "@/models/MarketingSettingsDB": { init: async () => {}, updateOne: async () => {},
+      findOneAndUpdate: async (_filter, update) => { change = update.$set; return { _id: ownEventId }; } },
+  });
+  const response = await PATCH(new NextRequest(origin + "/api/admin/marketing", { method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "save", provider: "google-ads", id: "AW-123456789", expectedId: "AW-987654321", trackInviteClick: true }) }));
+  assert.equal(response.status, 200);
+  assert.equal(change.googleEnabled, false);
+  assert.equal(change.googleVerifiedAt, null);
+  assert.equal(Object.keys(change).some(key => key.startsWith("meta")), false);
+});
+
+
+test("organizer WhatsApp uses valid Brazilian mobile numbers and an encoded personalized message", () => {
+  const { OrganizerMobileSchema, formatBrazilianMobile, organizerWhatsAppUrl, organizerWhatsAppMessage } = loadSource("lib/phone.ts", {});
+  assert.equal(formatBrazilianMobile("11912345678"), "(11) 9 1234-5678");
+  assert.equal(OrganizerMobileSchema.parse("(11) 9 1234-5678"), "11912345678");
+  assert.equal(organizerWhatsAppUrl("+55 (11) 9 1234-5678"), "https://wa.me/5511912345678");
+  const message = organizerWhatsAppMessage("Casamento de Ana & João", "José");
+  const url = new URL(organizerWhatsAppUrl("11912345678", message));
+  assert.equal(url.searchParams.get("text"), message);
+  assert.ok(message.includes("José") && message.includes("Casamento de Ana & João"));
+  assert.ok(!organizerWhatsAppMessage("Aniversário", "Convidado").includes("Meu nome é"));
+  assert.ok(!organizerWhatsAppMessage("Aniversário").includes("undefined"));
+  for (const invalid of ["123", "912345678", "(00) 9 1234-5678", "(11) 3456-7890", "(11) 8 1234-5678", "abc11912345678", "119123456789"]) {
+    assert.equal(OrganizerMobileSchema.safeParse(invalid).success, false);
+    assert.equal(organizerWhatsAppUrl(invalid), null);
+  }
+  assert.equal(organizerWhatsAppUrl(null), null);
+});
+
+
+test("expired invitation exposes only event name and closure flag, not private details", async () => {
+  const visibility = loadSource("lib/invitation-visibility.ts", {});
+  const deadline = new Date("2026-01-01T00:00:00Z");
+  assert.equal(visibility.confirmationDeadlinePassed(deadline, deadline.getTime() - 1), false);
+  assert.equal(visibility.confirmationDeadlinePassed(deadline, deadline.getTime()), true);
+  assert.equal(visibility.confirmationDeadlinePassed(null), false);
+  const stored = { _id: ownEventId, eventName: "Celebração", rsvpDeadline: new Date(0), addressOfEvent: "Privado", dateOfEvent: "2026-01-01", timeOfEvent: "19:00", image: "secret", locationUrl: "secret", invitationPublished: { message: "Privado" } };
+  const { GET } = loadSource("app/api/rsvp/[eventId]/invitation/route.ts", {
+    "@/lib/invitation-visibility": visibility,
+    "@/lib/mongodb": async () => {},
+    "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }) },
+    "@/lib/billing": { isEventPublicationActive: async () => true },
+    "@/lib/invitation-design": { invitationDesignForClient: () => assert.fail("must not read design") },
+    "@/lib/organizer-public-contact": { getOrganizerPublicContact: async () => assert.fail("must not read contact") },
+    "@/models/EventDB": { findOne: () => ({ select: () => ({ lean: async () => stored }) }) },
+  });
+  const result = await GET(new NextRequest(origin), { params: Promise.resolve({ eventId: ownEventId }) });
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("Cache-Control"), "private, no-store");
+  assert.deepEqual(await result.json(), { _id: ownEventId, eventName: "Celebração", deadlinePassed: true });
+});
+
+test("expired guest gift list cannot be read or mutated", async () => {
+  const { GET, POST } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+    "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
+    "@/lib/rsvp-change-notification": { recordRSVPChanges: async () => assert.fail("must not notify for closed invitation") },
+    "@/lib/gift-reservation-email": { sendGiftReservationEmail: async () => assert.fail("must not email for closed invitation") },
+    "@/lib/mongodb": async () => {},
+    "@/lib/gift-list": { giftIdSchema: loadPackage("zod").string(), readGiftList: async () => assert.fail("must not read gifts"), hasAvailableGift: {} },
+    "@/lib/guest-auth": { getGuestSessionIdentity: async () => null },
+    "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }), invitationMayUseEmail: () => true },
+    "@/lib/billing": { isEventPublicationActive: async () => true },
+    "@/lib/invitation-design": { invitationDesignForClient: () => ({ giftsEnabled: true }) },
+    "@/models/EventDB": { findOne: () => ({ select: () => ({ lean: async () => ({ rsvpDeadline: new Date(0) }) }) }) },
+    "@/models/GiftItemDB": { findOneAndUpdate: async () => assert.fail("must not update gifts") },
+    "@/models/GuestAccountDB": {}, "@/models/RSVPDB": {},
+  });
+  const context = { params: Promise.resolve({ eventId: ownEventId }) };
+  assert.equal((await GET(new NextRequest(origin), context)).status, 404);
+  assert.equal((await POST(new NextRequest(origin, { method: "POST", body: JSON.stringify({ id: ownEventId, action: "reserve" }) }), context)).status, 404);
 });
 
 test("live billing balance is scoped to the authenticated organizer and version changes with credits", async () => {

@@ -26,7 +26,8 @@ type GuestNotification = {
   event: {
     _id: string;
     eventName: string;
-    dateOfEvent: string;
+    dateOfEvent?: string;
+    deadlinePassed?: boolean;
     published: boolean;
   };
 };
@@ -203,7 +204,7 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
               <div className="min-w-0">
                 <p className="font-semibold">{notification.event.eventName}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {formatEventDate(notification.event.dateOfEvent)}
+                  {notification.event.deadlinePassed ? "Prazo encerrado" : notification.event.dateOfEvent ? formatEventDate(notification.event.dateOfEvent) : ""}
                 </p>
               </div>
               <span

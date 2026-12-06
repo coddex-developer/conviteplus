@@ -1,3 +1,4 @@
+import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import dbConnect from "@/lib/mongodb";
@@ -27,9 +28,8 @@ async function giftAccess(request: NextRequest, eventId: string) {
   const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true })
     .select("organizationId billingGrant published invitationPublished rsvpDeadline")
     .lean();
-  if (!event || !(await isEventPublicationActive(event)) ||
-    invitationDesignForClient(event.invitationPublished)?.giftsEnabled !== true ||
-    (event.rsvpDeadline && event.rsvpDeadline.getTime() <= Date.now())) return null;
+  if (!event || confirmationDeadlinePassed(event.rsvpDeadline) || !(await isEventPublicationActive(event)) ||
+    invitationDesignForClient(event.invitationPublished)?.giftsEnabled !== true) return null;
   if (!identity) return {};
   const account = await GuestAccountDB.findOne({ _id: identity.accountId, emailVerified: true }).select("email name").lean();
   if (!account?.email || !invitationMayUseEmail(invitation, account.email)) return dashboardAccess ? null : {};

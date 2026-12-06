@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, Check, CreditCard, Sparkles, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PendingCheckoutDialog, type PendingCheckout } from "@/components/billing/pending-checkout-dialog";
 import {
   Dialog,
   DialogClose,
@@ -76,6 +77,7 @@ export function PublicationPaywall({
   const [data, setData] = useState<PaywallResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
+  const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [autoPublish, setAutoPublish] = useState(true);
   const [error, setError] = useState("");
@@ -161,7 +163,12 @@ export function PublicationPaywall({
           autoPublishRequested: autoPublish && !data?.event?.localCoverPending,
         }),
       });
-      const result = await response.json() as { url?: string; orderId?: string; message?: string; code?: string };
+      const result = await response.json() as { url?: string; orderId?: string; message?: string; code?: string; pendingCheckout?: PendingCheckout };
+      if (result.code === "CHECKOUT_ALREADY_OPEN" && result.pendingCheckout) {
+        setPendingCheckout(result.pendingCheckout);
+        setPending(false);
+        return;
+      }
       if (!response.ok || !result.url) throw new Error(result.message ?? "Não foi possível abrir o checkout.");
       window.location.assign(result.url);
     } catch (cause) {
@@ -333,6 +340,7 @@ export function PublicationPaywall({
             </div>
           ) : null}
         </div>
+        <PendingCheckoutDialog order={pendingCheckout} onClose={() => setPendingCheckout(null)} onCanceled={() => { setPendingCheckout(null); setError(""); }} />
       </DialogContent>
     </Dialog>
   );

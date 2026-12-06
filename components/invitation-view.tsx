@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import {
   Check,
   Clock3,
-  ExternalLink,
   Info,
   ShieldCheck,
   X,
@@ -15,9 +14,13 @@ import {
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { PublicNavbar } from "@/components/public-navbar";
 import { getCompanionNotice } from "@/lib/companion-policy";
-import { formatBrazilianPhone } from "@/lib/phone";
+import { organizerWhatsAppUrl } from "@/lib/phone";
+import { OrganizerWhatsAppSupport } from "@/components/guest/organizer-whatsapp-support";
 import type { CompanionPolicy } from "@/lib/event-management-types";
 import { clearRsvpDraft, readRsvpDraft } from "@/lib/rsvp-draft";
+import { CompanionCounters } from "@/components/guest/companion-counters";
+import { ClosedInvitation } from "@/components/closed-invitation";
+import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import { InvitationAppearance } from "@/components/invitation-appearance";
 import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
@@ -44,6 +47,7 @@ export type InvitationViewEvent = {
   allowOpenList: boolean;
   allowRsvpChanges: boolean;
   rsvpDeadline?: string | null;
+  deadlinePassed?: boolean;
   previewGifts?: { name: string; description: string; quantity: number }[];
 };
 type RSVPStatus = "confirmed" | "maybe" | "declined";
@@ -153,8 +157,9 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         }
         setNotFound(false);
         if (dashboardMode) {
-          const details = data as unknown as { event: InvitationViewEvent; response: { name: string; status: RSVPStatus | "pending"; companionCount: number; childCompanionCount?: number; answers?: Record<string, string> } };
+          const details = data as unknown as { event: InvitationViewEvent; response: { name: string; status: RSVPStatus | "pending"; companionCount: number; childCompanionCount?: number; answers?: Record<string, string> } | null };
           setLoadedInvite({ event: details.event, token: invitationToken });
+          if (details.event.deadlinePassed || !details.response) return;
           setName(details.response.name || "Convidado");
           setStatus(details.response.status === "pending" ? null : details.response.status);
           const count = details.event.allowCompanions && details.response.status === "confirmed" ? Math.min(details.response.companionCount ?? 0, details.event.maxCompanionsPerGuest ?? Number.MAX_SAFE_INTEGER) : 0;
@@ -206,7 +211,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   }, [previewMode, dashboardMode]);
 
   useEffect(() => {
-    if (previewMode || checkingGuestSession || loggedIn || !event || !googleOAuthEnabled || !googleClientId) return;
+    if (previewMode || checkingGuestSession || loggedIn || !event || event.deadlinePassed || confirmationDeadlinePassed(event.rsvpDeadline) || !googleOAuthEnabled || !googleClientId) return;
     const googleWindow = window as typeof window & {
       google?: {
         accounts: {
@@ -277,9 +282,15 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
 
   useEffect(() => {
     if (previewMode) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, [previewMode]);
+    const tick = () => setNow(Date.now());
+    const timer = window.setInterval(tick, 30_000);
+    const deadline = event?.rsvpDeadline ? new Date(event.rsvpDeadline).getTime() : NaN;
+    const until = deadline - Date.now();
+    const exact = Number.isFinite(until) && until > 0 && until <= 2_147_483_647 ? window.setTimeout(tick, until) : undefined;
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", tick);
+    return () => { window.clearInterval(timer); if (exact !== undefined) window.clearTimeout(exact); window.removeEventListener("focus", tick); document.removeEventListener("visibilitychange", tick); };
+  }, [previewMode, event?.rsvpDeadline]);
 
   // Restaura o rascunho (nome, e-mail e resposta) ao voltar da tela de código.
   useEffect(() => {
@@ -296,17 +307,14 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     return () => window.clearTimeout(timer);
   }, [id, previewMode, dashboardMode]);
 
-  const closed =
-    now > 0 &&
-    !!event?.rsvpDeadline &&
-    new Date(event.rsvpDeadline).getTime() <= now;
+  const closed = !previewMode && Boolean(event?.deadlinePassed || (now > 0 && confirmationDeadlinePassed(event?.rsvpDeadline, now)));
   const companionNotice = event
     ? getCompanionNotice(event.companionPolicy, event.companionNotice)
     : null;
 
   async function submitResponse(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
-    if (previewMode || !event || submittingRef.current) return;
+    if (previewMode || !event || closed || submittingRef.current) return;
     if (!status) {
       toast.error("Escolha uma resposta antes de continuar");
       return;
@@ -391,6 +399,15 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       </main>
     );
   }
+
+  if (closed) return (
+    <main className="app-scope min-h-dvh bg-app-canvas text-app-ink">
+      {!dashboardMode && <PublicNavbar className="invitation-public-navbar" loginReturnTo={loginReturnTo} />}
+      <div className={`mx-auto max-w-xl px-4 pb-12 ${dashboardMode ? "pt-10" : "pt-28"}`}>
+        <ClosedInvitation eventName={event.eventName} />
+      </div>
+    </main>
+  );
 
   const Container = previewMode ? "div" : "main";
   const invitationDesign = event.invitationDesign ?? DEFAULT_INVITATION_DESIGN;
@@ -482,27 +499,6 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                 <p>Peça ao organizador para compartilhar novamente o convite atualizado.</p>
                 <Link className="invitation-rsvp-panel__link" href="/">Voltar para a página inicial</Link>
               </div>
-            ) : closed ? (
-              <div className="invitation-rsvp-panel__state">
-                <Clock3 aria-hidden="true" />
-                <p className="invitation-rsvp-panel__eyebrow">Prazo encerrado</p>
-                <h2 id="invitation-rsvp-title">As confirmações deste evento foram encerradas.</h2>
-                <p>
-                  O prazo terminou em{" "}
-                  <time dateTime={event.rsvpDeadline ?? undefined}>
-                    {formatDateTime(event.rsvpDeadline!)}
-                  </time>
-                  .
-                </p>
-                {event.locationUrl && (
-                  <a className="invitation-rsvp-panel__link" href={event.locationUrl} rel="noopener noreferrer" target="_blank">
-                    Ver localização <ExternalLink aria-hidden="true" className="size-4" />
-                  </a>
-                )}
-                <Link className="invitation-rsvp-panel__primary" href={dashboardMode ? "/convidado/convites" : "/convidado/entrar"}>
-                  {dashboardMode ? "Meus convites" : "Acessar minha área"}
-                </Link>
-              </div>
             ) : (
               <>
                 <div className="invitation-rsvp-panel__heading">
@@ -579,98 +575,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                       ) : (
                         <>
                           {companionNotice && <MarkdownContent content={companionNotice} />}
-                          <fieldset>
-                            <legend>Vai levar alguém?</legend>
-                            <div className="invitation-companion-choices">
-                              <label>
-                                <input
-                                  checked={willBringCompanion}
-                                  name="companion"
-                                  onChange={() => {
-                                    setWillBringCompanion(true);
-                                    setCompanionCount((count) => Math.max(1, count));
-                                  }}
-                                  type="radio"
-                                />
-                                Sim
-                              </label>
-                              <label>
-                                <input
-                                  checked={!willBringCompanion}
-                                  name="companion"
-                                  onChange={() => {
-                                    setWillBringCompanion(false);
-                                    setCompanionCount(0);
-                                 setChildCompanionCount(0);
-                                  }}
-                                  type="radio"
-                                />
-                                Não
-                              </label>
-                            </div>
-                          </fieldset>
-
-                          {willBringCompanion && (
-                            <div className="invitation-companion-counter">
-                              <div>
-                                <strong>Quantidade</strong>
-                                <span>Não inclua você na contagem.</span>
-                              </div>
-                              <div aria-label="Quantidade de acompanhantes" className="invitation-counter">
-                                <button
-                                  aria-label="Diminuir acompanhantes"
-                                  disabled={companionCount <= 1}
-                                  onClick={() => {
-                                    const nextCount = Math.max(1, companionCount - 1);
-                                    setCompanionCount(nextCount);
-                                    setChildCompanionCount(count => Math.min(count, nextCount));
-                                  }}
-                                  type="button"
-                                >
-                                  −
-                                </button>
-                                <output aria-live="polite">{companionCount}</output>
-                                <button
-                                  aria-label="Adicionar acompanhante"
-                                  disabled={companionCount >= (event.maxCompanionsPerGuest ?? Number.MAX_SAFE_INTEGER)}
-                                  onClick={() => setCompanionCount((count) => count + 1)}
-                                  type="button"
-                                >
-                                  +
-                                </button>
-                              </div>
-                              <small>
-                                Total: {companionCount + 1} {companionCount + 1 === 1 ? "pessoa" : "pessoas"}, incluindo você.
-                              </small>
-                              <fieldset className="mt-3">
-                                <legend>Vai levar crianças?</legend>
-                                <div className="invitation-companion-choices">
-                                  <label>
-                                    <input type="radio" name="child-companion" checked={childCompanionCount > 0} onChange={() => setChildCompanionCount(count => Math.min(companionCount, Math.max(1, count)))} />
-                                    Sim
-                                  </label>
-                                  <label>
-                                    <input type="radio" name="child-companion" checked={childCompanionCount === 0} onChange={() => setChildCompanionCount(0)} />
-                                    Não
-                                  </label>
-                                </div>
-                              </fieldset>
-                              {childCompanionCount > 0 && (
-                                <div className="invitation-companion-counter">
-                                  <div><strong>Quantidade de crianças</strong><span>Entre os acompanhantes informados.</span></div>
-                                  <div aria-label="Quantidade de crianças" className="invitation-counter">
-                                    <button aria-label="Diminuir crianças" disabled={childCompanionCount <= 1} onClick={() => setChildCompanionCount(count => Math.max(1, count - 1))} type="button">−</button>
-                                    <output aria-live="polite">{childCompanionCount}</output>
-                                    <button aria-label="Adicionar criança" disabled={childCompanionCount >= companionCount} onClick={() => setChildCompanionCount(count => Math.min(companionCount, count + 1))} type="button">+</button>
-                                  </div>
-                                </div>
-                              )}
-                              <small>{companionCount - childCompanionCount} adulto(s) e {childCompanionCount} criança(s) acompanhantes.</small>
-                            </div>
-                          )}
-                          {event.maxCompanionsPerGuest !== null && (
-                            <small>Limite de {event.maxCompanionsPerGuest} acompanhante(s) por convidado.</small>
-                          )}
+                          <CompanionCounters total={companionCount} children={childCompanionCount} limit={event.maxCompanionsPerGuest} disabled={saving} onChange={(total, kids) => { setCompanionCount(total); setChildCompanionCount(kids); setWillBringCompanion(total > 0); }} />
                         </>
                       )}
                     </section>
@@ -746,13 +651,6 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           </DialogContent>
         )}
 
-        {!previewMode && event.publicContactPhone && (
-          <section className="mx-auto mt-6 max-w-xl rounded-app-xl border border-app-line bg-app-surface p-5 text-app-ink">
-            <h2 className="font-heading text-lg font-semibold">Contato do organizador</h2>
-            <p className="mt-1 text-sm text-app-ink-muted">Fale com o responsável pelo evento em caso de dúvidas.</p>
-            <div className="mt-3 flex flex-wrap items-center gap-3"><a className="font-semibold text-app-brand-ink underline" href={`tel:+55${event.publicContactPhone}`}>{formatBrazilianPhone(event.publicContactPhone)}</a><button type="button" className="rounded-full border border-app-line px-3 py-2 text-sm font-medium" onClick={async () => { try { await navigator.clipboard.writeText(`+55${event.publicContactPhone}`); toast.success("Telefone copiado"); } catch { toast.error("Não foi possível copiar o telefone."); } }}>Copiar telefone</button></div>
-          </section>
-        )}
         {!previewMode && !dashboardMode && (
           <footer className="invitation-page__footer">
             Momentos especiais merecem convites especiais.
@@ -761,6 +659,12 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         )}
       </div>
 
+      {!previewMode && organizerWhatsAppUrl(event.publicContactPhone) && (
+        <>
+          <div aria-hidden="true" className="h-24 print:hidden" />
+          <OrganizerWhatsAppSupport phone={event.publicContactPhone} dashboardMode={dashboardMode} eventName={event.eventName} guestName={loggedIn && !checkingGuestSession ? name : undefined} />
+        </>
+      )}
       {showEffect && (
         <ConfirmationEffect
           color={invitationDesign.colors.button}

@@ -7,7 +7,7 @@ import { checkoutPayment, reconcileCheckoutPayment, recurringAgreement, recurrin
 import CheckoutOrderDB, { type CheckoutOrder } from "@/models/CheckoutOrderDB";
 import MercadoPagoSettingsDB from "@/models/MercadoPagoSettingsDB";
 
-const searchResults = z.object({ results: z.array(z.unknown()) });
+const searchResults = z.object({ results: z.array(z.unknown()), paging: z.object({ total: z.number() }).optional() });
 
 export async function syncMercadoPagoPayment(order: CheckoutOrder & { _id: Types.ObjectId }, paymentHint?: string) {
   if (order.paymentState === "approved" || order.paymentState === "partially_refunded" ||
@@ -73,6 +73,14 @@ export async function syncMercadoPagoPayment(order: CheckoutOrder & { _id: Types
       terms.frequency !== 1 || terms.frequency_type !== "months" || terms.currency_id !== order.currency ||
       Math.round(terms.transaction_amount * 100) !== order.amountCents) return false;
 
+    if (["cancelled", "canceled"].includes(detail.status) && invoices.data.results.length === 0 && (invoices.data.paging?.total ?? 0) === 0) {
+      const ended = await CheckoutOrderDB.updateOne({ _id: order._id, organizationId: order.organizationId,
+        paymentState: { $in: ["checkout_created", "awaiting_payment", "reconciliation_required", "expired", "rejected"] },
+        $or: [{ providerSubscriptionUpdatedAt: null }, { providerSubscriptionUpdatedAt: { $lte: detail.last_modified } }],
+      }, { $set: { paymentState: "canceled", providerSubscriptionState: "cancelled", providerSubscriptionUpdatedAt: detail.last_modified },
+        $unset: { checkoutSlot: 1, monthlySlot: 1, checkoutUrl: 1 } });
+      return Boolean(ended.matchedCount);
+    }
     const ids = invoices.data.results.flatMap((raw) => {
       const invoice = recurringInvoice.safeParse(raw);
       return invoice.success && invoice.data.preapproval_id === agreementId && invoice.data.payment

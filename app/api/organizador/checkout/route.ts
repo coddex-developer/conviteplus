@@ -23,6 +23,26 @@ const bodySchema = z.object({
 }).strict();
 const methodResult = z.object({ id: z.string().min(1).max(150), init_point: z.string().optional(), sandbox_init_point: z.string().optional() });
 
+function pendingCheckoutFilter(organizationId: mongoose.Types.ObjectId, mode: "test" | "production") {
+  return { organizationId, mode, $or: [
+    { monthlySlot: true },
+    { checkoutSlot: true },
+    { paymentState: { $in: ["checkout_created", "awaiting_payment", "processing", "reconciliation_required", "expired"] as const },
+      providerSubscriptionState: { $ne: "cancelled" } },
+  ] };
+}
+
+function checkoutConflict(order: { _id: unknown; planName: string; kind: string; amountCents: number; paymentState: string; checkoutState: string; checkoutUrl?: string | null; checkoutExpiresAt?: Date | null; createdAt: Date; eventId?: unknown; providerSubscriptionState?: string | null }) {
+  const expired = Boolean(order.checkoutExpiresAt && order.checkoutExpiresAt.getTime() <= Date.now());
+  const resumeUrl = !expired && order.checkoutState === "ready" && ["checkout_created", "awaiting_payment", "rejected"].includes(order.paymentState) &&
+    (!order.providerSubscriptionState || order.providerSubscriptionState === "pending") ? mercadoPagoCheckoutUrl(order.checkoutUrl ?? "") : null;
+  return NextResponse.json({ code: "CHECKOUT_ALREADY_OPEN", message: "Você possui uma compra não concluída.", pendingCheckout: {
+    id: String(order._id), planName: order.planName, kind: order.kind, amountCents: order.amountCents,
+    paymentState: order.paymentState, createdAt: order.createdAt, expiresAt: order.checkoutExpiresAt ?? null,
+    expired, resumeUrl, eventId: order.eventId ? String(order.eventId) : null,
+  } }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
+}
+
 export async function GET(request: NextRequest) {
   try {
     const scope = await getOrganizerScope(request);
@@ -89,6 +109,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   let openedOrder: string | undefined;
+  let conflictScope: Awaited<ReturnType<typeof getOrganizerScope>> = null;
+  let conflictMode: "test" | "production" | undefined;
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -98,6 +120,8 @@ export async function POST(request: NextRequest) {
     const { connection, availability } = await getMercadoPagoCheckout(mode);
     if (!connection) return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: checkoutUnavailableMessage }, { status: 503 });
 
+    conflictScope = scope;
+    conflictMode = mode;
     const { planId, nonce, eventId, purchaseContext, intendedAction, autoPublishRequested } = parsed.data;
     const plan = await PlanDB.findOne({ _id: planId, available: true }).lean();
     if (!plan || (plan.purchaseKind !== "monthly" && plan.purchaseKind !== "package") || !plan.peoplePerEvent || plan.priceCents <= 0) {
@@ -173,29 +197,23 @@ export async function POST(request: NextRequest) {
     const filter = { organizationId: scope.organizationId, nonce };
     const existing = await CheckoutOrderDB.findOne(filter).lean();
     if (existing) {
-      if (String(existing.planId) !== planId || (eventId && String(existing.eventId ?? "") !== eventId)) {
-        return NextResponse.json({ code: "CHECKOUT_ALREADY_OPEN", message: "Já existe um pedido em andamento diferente deste." }, { status: 409 });
+      const expired = existing.checkoutExpiresAt && existing.checkoutExpiresAt.getTime() <= Date.now();
+      const url = mercadoPagoCheckoutUrl(existing.checkoutUrl ?? "");
+      if (existing.mode === mode && String(existing.planId) === planId &&
+        String(existing.eventId ?? "") === (eventId ?? "") && !expired &&
+        existing.checkoutState === "ready" && existing.paymentState === "awaiting_payment" &&
+        (!existing.providerSubscriptionState || existing.providerSubscriptionState === "pending") && url) {
+        return NextResponse.json({ url, orderId: String(existing._id), paymentState: existing.paymentState,
+          eventId: existing.eventId ? String(existing.eventId) : null });
       }
-      if (existing.checkoutExpiresAt && existing.checkoutExpiresAt.getTime() <= Date.now() &&
-        existing.paymentState !== "approved") {
-        await CheckoutOrderDB.updateOne({ _id: existing._id }, { $set: { paymentState: "expired", checkoutState: "uncertain" } });
-        return NextResponse.json({ code: "PAYMENT_PENDING", message: "Este checkout expirou. Inicie uma nova contratação.", orderId: String(existing._id) }, { status: 409 });
+      if (existing.mode === mode && existing.providerSubscriptionState !== "cancelled" && (existing.monthlySlot || existing.checkoutSlot ||
+        ["checkout_created", "awaiting_payment", "processing", "reconciliation_required", "expired"].includes(existing.paymentState))) {
+        return checkoutConflict(existing);
       }
-      if (existing.checkoutUrl && existing.checkoutState === "ready") {
-        return NextResponse.json({
-          url: existing.checkoutUrl,
-          orderId: String(existing._id),
-          paymentState: existing.paymentState,
-          eventId: existing.eventId ? String(existing.eventId) : null,
-        });
-      }
-      return NextResponse.json({
-        code: "PAYMENT_PENDING",
-        message: "Este checkout está em processamento ou precisa de revisão.",
-        orderId: String(existing._id),
-        paymentState: existing.paymentState,
-      }, { status: 409 });
+      return NextResponse.json({ code: "CHECKOUT_NONCE_USED", message: "Esta tentativa já foi encerrada. Tente novamente." }, { status: 409 });
     }
+    const open = await CheckoutOrderDB.findOne(pendingCheckoutFilter(scope.organizationId, mode)).lean();
+    if (open) return checkoutConflict(open);
     const returnCredential = createCheckoutReturnToken();
     const order = await CheckoutOrderDB.create({
       organizationId: scope.organizationId, buyerId: scope.userId, planId, nonce, mode, kind: plan.purchaseKind,
@@ -207,6 +225,7 @@ export async function POST(request: NextRequest) {
       intendedAction: intendedAction ?? (eventId ? "publish" : "contract"),
       autoPublishRequested: autoPublishRequested === true && !localCoverPending,
       checkoutExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      checkoutSlot: true,
       checkoutReturnTokenHash: returnCredential.hash,
       checkoutReturnTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
       paymentState: "awaiting_payment",
@@ -221,6 +240,9 @@ export async function POST(request: NextRequest) {
       auto_recurring: { frequency: 1, frequency_type: "months", transaction_amount: plan.priceCents / 100, currency_id: "BRL" },
     } : {
       external_reference: openedOrder,
+      expires: true,
+      expiration_date_from: new Date().toISOString(),
+      expiration_date_to: order.checkoutExpiresAt!.toISOString(),
       items: [{ id: planId, title: plan.name, quantity: 1, unit_price: plan.priceCents / 100, currency_id: "BRL" }],
       back_urls: { success: backUrl, pending: backUrl, failure: backUrl },
       auto_return: "approved",
@@ -239,7 +261,11 @@ export async function POST(request: NextRequest) {
     if (openedOrder) await CheckoutOrderDB.updateOne({ _id: openedOrder, checkoutState: "opening" },
       { $set: { checkoutState: "uncertain", paymentState: "reconciliation_required" } }).catch(() => {});
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
-      return NextResponse.json({ message: "Já existe um checkout aberto ou uma assinatura em andamento para a organização." }, { status: 409 });
+      if (conflictScope && conflictMode) {
+        const open = await CheckoutOrderDB.findOne(pendingCheckoutFilter(conflictScope.organizationId, conflictMode)).lean().catch(() => null);
+        if (open) return checkoutConflict(open);
+      }
+      return NextResponse.json({ code: "CHECKOUT_CONFLICT", message: "Outra tentativa está sendo atualizada. Tente novamente em instantes." }, { status: 409 });
     }
     return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Não foi possível abrir o checkout do Mercado Pago." }, { status: 502 });
   }

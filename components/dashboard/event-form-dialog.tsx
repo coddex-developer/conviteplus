@@ -705,26 +705,25 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                 />
               )}
               <label className="block space-y-2 text-sm font-medium">
-                Limite de acompanhantes por convidado
+                Limite total de pessoas (incluindo o convidado)
                 <input
                   className={inputClass}
-                  min={0}
-                  max={100}
+                  min={1}
+                  max={101}
                   onChange={(inputEvent) =>
                     update(
                       "maxCompanionsPerGuest",
                       inputEvent.target.value === ""
                         ? null
-                        : Number(inputEvent.target.value),
+                        : Math.max(0, Number(inputEvent.target.value) - 1),
                     )
                   }
                   placeholder="Sem limite"
                   type="number"
-                  value={form.maxCompanionsPerGuest ?? ""}
+                  value={form.maxCompanionsPerGuest == null ? "" : form.maxCompanionsPerGuest + 1}
                 />
                 <span className="block text-xs font-normal text-muted-foreground">
-                  Deixe vazio para não definir limite. O máximo permitido é 100
-                  acompanhantes por convidado.
+                  Deixe vazio para não definir limite. Adultos e crianças compartilham as vagas; o convidado principal já conta como uma pessoa.
                 </span>
               </label>
             </>

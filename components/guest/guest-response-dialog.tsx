@@ -6,9 +6,6 @@ import {
   Check,
   Clock3,
   MapPin,
-  Minus,
-  Plus,
-  UsersRound,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { CompanionCounters } from "@/components/guest/companion-counters";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { EventCore, GuestStatus } from "@/lib/event-management-types";
@@ -259,92 +257,7 @@ export function GuestResponseDialog({
             </div>
           </section>
 
-          {status === "confirmed" &&
-            item.event.allowCompanions &&
-            item.event.maxCompanionsPerGuest !== 0 && (
-            <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 bg-muted/30 p-4">
-              <div className="flex items-start gap-3">
-                <UsersRound className="mt-0.5 size-5 shrink-0 text-primary" />
-                <div>
-                  <p className="text-sm font-semibold">
-                    Acompanhantes
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Não inclua você na contagem.
-                  </p>
-                </div>
-              </div>
-              <div
-                aria-label="Quantidade de acompanhantes"
-                className="flex items-center gap-3"
-              >
-                <button
-                  aria-label="Diminuir acompanhantes"
-                  className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition hover:border-primary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-                  disabled={!canEdit || saving || companionCount === 0}
-                  onClick={() =>
-                    setCompanionCount((count) => Math.max(0, count - 1))
-                  }
-                  type="button"
-                >
-                  <Minus className="size-4" />
-                </button>
-                <output
-                  aria-live="polite"
-                  className="min-w-6 text-center text-base font-semibold"
-                >
-                  {companionCount}
-                </output>
-                <button
-                  aria-label="Adicionar acompanhante"
-                  className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition hover:border-primary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-                  disabled={
-                    !canEdit ||
-                    saving ||
-                    companionCount >=
-                      (item.event.maxCompanionsPerGuest ??
-                        Number.MAX_SAFE_INTEGER)
-                  }
-                  onClick={() => setCompanionCount((count) => count + 1)}
-                  type="button"
-                >
-                  <Plus className="size-4" />
-                </button>
-              </div>
-            </div>
-          )}
-          {status === "confirmed" && item.event.allowCompanions && companionCount > 0 && (
-            <label className="grid gap-1 text-sm">
-              Crianças entre os acompanhantes
-              <input type="number" min={0} max={companionCount} step={1} disabled={!canEdit || saving} value={Math.min(childCompanionCount, companionCount)} className="rounded-lg border border-border bg-card p-2" onChange={(event) => { setChildCompanionCount(Math.max(0, Math.min(companionCount, Math.trunc(Number(event.target.value) || 0)))); }} />
-              <small>{companionCount - Math.min(childCompanionCount, companionCount)} adulto(s) e {Math.min(childCompanionCount, companionCount)} criança(s) acompanhantes.</small>
-            </label>
-          )}
-          {status === "confirmed" &&
-            item.event.allowCompanions &&
-            item.event.maxCompanionsPerGuest === 0 && (
-              <p
-                className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-950"
-                role="alert"
-              >
-                Este evento não permite acompanhantes.
-              </p>
-            )}
-          {status === "confirmed" &&
-            item.event.allowCompanions &&
-            item.event.maxCompanionsPerGuest != null &&
-            item.event.maxCompanionsPerGuest > 0 &&
-            companionCount >= item.event.maxCompanionsPerGuest && (
-              <p
-                className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-950"
-                role="alert"
-              >
-                Você chegou ao limite de{" "}
-                {item.event.maxCompanionsPerGuest} acompanhante(s) permitido(s)
-                neste evento.
-              </p>
-            )}
-
+          {status === "confirmed" && item.event.allowCompanions && (item.event.maxCompanionsPerGuest === 0 ? <p>Convite individual, sem acompanhantes.</p> : <CompanionCounters total={companionCount} children={childCompanionCount} limit={item.event.maxCompanionsPerGuest} disabled={!canEdit || saving} onChange={(total, kids) => { setCompanionCount(total); setChildCompanionCount(kids); }} />)}
           {!canEdit && (
             <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-900">
               {closed

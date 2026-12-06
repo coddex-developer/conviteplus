@@ -4,13 +4,13 @@ import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import { uploadProfilePhoto, deleteProfilePhoto } from "@/lib/profile-photo";
-import { PhoneSchema } from "@/lib/phone";
+import { OrganizerMobileSchema } from "@/lib/phone";
 import UserDB from "@/models/UserDB";
 import OrganizationDB from "@/models/OrganizationDB";
 
 const Profile = z.object({
   name: z.string().trim().min(2).max(100),
-  phone: z.union([z.literal(""), PhoneSchema]).optional(),
+  phone: z.union([z.literal(""), OrganizerMobileSchema]).optional(),
   photo: z.string().max(900000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/).optional(),
 }).strict();
 
@@ -19,7 +19,7 @@ export async function PATCH(request: NextRequest) {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
     const data = Profile.safeParse(await request.json().catch(() => null));
-    if (!data.success) return NextResponse.json({ message: "Confira o nome e o telefone com DDD." }, { status: 400 });
+    if (!data.success) return NextResponse.json({ message: "Confira o nome e informe um celular válido com DDD: (99) 9 9999-9999." }, { status: 400 });
     const newPhoto = data.data.photo ? await uploadProfilePhoto(String(scope.userId), data.data.photo) : undefined;
     const modified = await withDbTransaction(async (session) => {
       const user = await UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name phone profilePicture").session(session);

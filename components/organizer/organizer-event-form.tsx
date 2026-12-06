@@ -74,7 +74,7 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
       allowCompanions: companions,
       companionPolicy: policy,
       companionNotice: String(data.get("companionNotice") ?? ""),
-      maxCompanionsPerGuest: companions && maximum ? Number(maximum) : null,
+      maxCompanionsPerGuest: companions && maximum ? Math.max(0, Number(maximum) - 1) : null,
       allowOpenList: data.get("allowOpenList") === "on",
       allowRsvpChanges: data.get("allowRsvpChanges") === "on",
     };
@@ -234,9 +234,9 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
                 <option value="custom">Aviso personalizado</option><option value="none">Sem aviso</option>
               </Select>
             </Field>
-            <Field htmlFor="organizer-event-companions" label="Limite de acompanhantes">
-              <Input id="organizer-event-companions" name="maxCompanionsPerGuest" type="number" min={0} max={100}
-                defaultValue={initial?.maxCompanionsPerGuest ?? ""} className="h-11" />
+            <Field htmlFor="organizer-event-companions" label="Limite total de pessoas (incluindo o convidado)" hint="Adultos e crianças compartilham o limite. Deixe vazio para não limitar.">
+              <Input id="organizer-event-companions" name="maxCompanionsPerGuest" type="number" min={1} max={101}
+                defaultValue={initial?.maxCompanionsPerGuest == null ? "" : initial.maxCompanionsPerGuest + 1} className="h-11" />
             </Field>
             {policy === "custom" && (
               <Field htmlFor="organizer-event-notice" label="Aviso para convidados" className="sm:col-span-2">

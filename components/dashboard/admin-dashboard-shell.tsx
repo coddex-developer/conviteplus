@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell, BookOpen, Building2, CalendarDays, ClipboardList, CreditCard, Database,
-  LayoutDashboard, LifeBuoy, LogOut, Mail, Menu, Package, Plug, Settings2, SlidersHorizontal,
+  LayoutDashboard, LifeBuoy, LogOut, Mail, Menu, Megaphone, Package, Plug, Settings2, SlidersHorizontal,
   Star, UserRound, Webhook, X, type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
@@ -28,6 +28,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     { href: "/admin/assinaturas", label: "Assinaturas", icon: Star },
     { href: "/admin/pagamentos", label: "Pagamentos", icon: CreditCard },
   ] },
+  { label: "Marketing", items: [{ href: "/admin/marketing", label: "Publicidade e remarketing", icon: Megaphone }] },
   { label: "Usuários e conteúdo", items: [
     organizations,
     { href: "/admin/convidados", label: "Convidados", icon: UserRound },

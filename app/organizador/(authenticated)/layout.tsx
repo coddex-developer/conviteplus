@@ -10,7 +10,7 @@ import { googleProfilePicture } from "@/lib/google-profile";
 import { SubscriptionReminder } from "@/components/organizer/subscription-reminder";
 import { PageSpinner } from "@/components/ui/page-spinner";
 
-export const metadata = { title: "ConvitePlus | Organizador" };
+export const metadata = { title: "ConvitePlus | Organizador", robots: { index: false, follow: false } };
 
 async function OrganizerShell({ children }: { children: ReactNode }) {
   const scope = await requireOrganizerPage();

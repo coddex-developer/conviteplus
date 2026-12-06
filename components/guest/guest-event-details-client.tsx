@@ -12,8 +12,6 @@ import {
   ClockExclamationPoint,
   ExternalLink,
   MapPin,
-  Minus,
-  Plus,
   X,
   UsersRound,
 } from "lucide-react";
@@ -22,6 +20,8 @@ import { Button } from "@/components/ui/button";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { formatDateTime, formatEventDate } from "@/lib/date-format";
 import { dateStringInTimeZone } from "@/lib/timezone";
+import { CompanionCounters } from "@/components/guest/companion-counters";
+import { ClosedInvitation } from "@/components/closed-invitation";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { getGoogleMapsEmbedUrl } from "@/lib/google-maps";
 import { getCompanionNotice } from "@/lib/companion-policy";
@@ -107,6 +107,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
     }
     if (requestId !== detailsRequestId.current) return;
     setDetails(result);
+    if (!result.response || (result.event as EventCore & { deadlinePassed?: boolean }).deadlinePassed) return;
     const companionLimit = result.event.maxCompanionsPerGuest;
     const savedCompanionCount =
       !result.event.allowCompanions || companionLimit === 0
@@ -238,6 +239,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
   }
 
   const { event, response } = details;
+  if (!response || (event as EventCore & { deadlinePassed?: boolean }).deadlinePassed || isResponseClosed(event)) return <main className="mx-auto max-w-xl px-4 py-10"><ClosedInvitation eventName={event.eventName} /></main>;
   const responseStyle = responseStyles[response.status];
   const ResponseIcon = responseStyle.icon;
   const responseClosed = isResponseClosed(event);
@@ -546,92 +548,8 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                         </p>
                       ) : (
                         <>
-                          <div className="grid grid-cols-2 gap-2">
-                            {[
-                              { value: true, label: "Vou levar" },
-                              { value: false, label: "Não vou levar" },
-                            ].map((choice) => (
-                              <label
-                                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 text-sm font-semibold transition ${
-                                  willBringCompanion === choice.value
-                                    ? "border-primary bg-primary/10 text-primary"
-                                    : "border-border bg-card hover:border-primary/40"
-                                }`}
-                                key={choice.label}
-                              >
-                                <input
-                                  checked={willBringCompanion === choice.value}
-                                  className="sr-only"
-                                  name="guest-companion"
-                                  onChange={() => {
-                                    draftDirty.current = true;
-                                    setWillBringCompanion(choice.value);
-                                    setCompanionCount(choice.value ? 1 : 0);
-                                  }}
-                                  type="radio"
-                                />
-                                {choice.label}
-                              </label>
-                            ))}
-                          </div>
-                          {willBringCompanion && (
-                            <div className="flex items-center justify-between rounded-xl border border-border bg-card p-3">
-                              <div>
-                                <p className="text-sm font-semibold">
-                                  Quantas pessoas vão com você?
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  Não inclua você na contagem.
-                                </p>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  aria-label="Remover acompanhante"
-                                  disabled={companionCount <= 1 || saving}
-                                  onClick={() => {
-                                    draftDirty.current = true;
-                                    setCompanionCount((count) =>
-                                      Math.max(1, count - 1),
-                                    );
-                                  }}
-                                  size="icon"
-                                  type="button"
-                                  variant="outline"
-                                >
-                                  <Minus className="size-4" />
-                                </Button>
-                                <span className="w-6 text-center text-sm font-semibold">
-                                  {companionCount}
-                                </span>
-                                <Button
-                                  aria-label="Adicionar acompanhante"
-                                  disabled={
-                                    saving ||
-                                    (event.maxCompanionsPerGuest != null &&
-                                      companionCount >=
-                                        event.maxCompanionsPerGuest)
-                                  }
-                                  onClick={() => {
-                                    draftDirty.current = true;
-                                    setCompanionCount((count) => count + 1);
-                                  }}
-                                  size="icon"
-                                  type="button"
-                                  variant="outline"
-                                >
-                                  <Plus className="size-4" />
-                                </Button>
-                              </div>
-                            </div>
-                          )}
+                          <CompanionCounters total={companionCount} children={childCompanionCount} limit={event.maxCompanionsPerGuest} disabled={saving} onChange={(total, kids) => { draftDirty.current = true; setCompanionCount(total); setChildCompanionCount(kids); setWillBringCompanion(total > 0); }} />
                         </>
-                      )}
-                      {willBringCompanion && companionCount > 0 && (
-                        <label className="grid gap-1 text-sm">
-                          Crianças entre os acompanhantes
-                          <input type="number" min={0} max={companionCount} step={1} disabled={saving} value={Math.min(childCompanionCount, companionCount)} className="rounded-lg border border-border bg-card p-2" onChange={(event) => { draftDirty.current = true; setChildCompanionCount(Math.max(0, Math.min(companionCount, Math.trunc(Number(event.target.value) || 0)))); }} />
-                          <small>{companionCount - Math.min(childCompanionCount, companionCount)} adulto(s) e {Math.min(childCompanionCount, companionCount)} criança(s) acompanhantes.</small>
-                        </label>
                       )}
                     </fieldset>
                   )}

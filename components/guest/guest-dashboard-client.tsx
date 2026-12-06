@@ -14,6 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import { formatEventDate } from "@/lib/date-format";
 import { EventCore, GuestStatus } from "@/lib/event-management-types";
 import type { GuestAccount } from "@/components/guest/guest-account-settings-dialog";
@@ -28,7 +29,7 @@ type GuestResponse = {
   status: GuestStatus;
   companionCount: number;
     childCompanionCount?: number;
-  event: EventCore & { image: string };
+  event: EventCore & { image: string; deadlinePassed?: boolean };
 };
 
 export type ParticipationRequest = {
@@ -63,6 +64,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
   const router = useRouter();
   const searchParams = useSearchParams();
   const { account, setAccount, openSettings } = useGuestSettings();
+  const [now, setNow] = useState(0);
   const [data, setData] = useState<GuestDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -87,6 +89,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
       );
     }
     setData(result);
+    setNow(Date.now());
   }, [router]);
 
   useEffect(() => {
@@ -142,22 +145,29 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
     }
   }
 
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const interval = window.setInterval(tick, 1000);
+    window.addEventListener("focus", tick);
+    return () => { window.clearInterval(interval); window.removeEventListener("focus", tick); };
+  }, []);
+
   const filteredResponses = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase("pt-BR");
     if (!query || !data) return data?.responses ?? [];
     return data.responses.filter((item) =>
-      [
+      (item.event.deadlinePassed || confirmationDeadlinePassed(item.event.rsvpDeadline, now) ? [item.event.eventName] : [
         item.event.eventName,
         item.event.addressOfEvent,
         item.event.city,
         item.event.state,
         formatEventDate(item.event.dateOfEvent),
-      ]
+      ])
         .join(" ")
         .toLocaleLowerCase("pt-BR")
         .includes(query),
     );
-  }, [data, searchQuery]);
+  }, [data, searchQuery, now]);
 
   if (loading) {
     return <PageSpinner label="Carregando painel do convidado" />;
@@ -386,7 +396,9 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
-              {filteredResponses.map((item) => (
+              {filteredResponses.map((item) => (item.event.deadlinePassed || confirmationDeadlinePassed(item.event.rsvpDeadline, now) ? (
+                <Link key={item._id} href={`/convidado/convites/${item.eventId}`} className="rounded-2xl border border-app-line bg-app-surface p-4 shadow-app-xs"><h3 className="font-heading font-semibold break-words">{item.event.eventName}</h3><p className="mt-2 text-sm text-app-ink-muted">As confirmações deste evento foram encerradas.</p></Link>
+              ) : (
                 <Link
                   aria-label={`Ver detalhes do evento ${item.event.eventName}`}
                   className="group w-full overflow-hidden rounded-2xl border border-border/70 bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -431,7 +443,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
                     </div>
                   </div>
                 </Link>
-              ))}
+              )))}
             </div>
           )}
         </section>
