@@ -1,3 +1,4 @@
+import {queueTicketNotice,queueOrderNotice} from "./notices";
 import {createHash,randomBytes} from "node:crypto";
 import {withDbTransaction} from "@/lib/db-transaction";
 import {isEventPublicationActive} from "@/lib/billing";
@@ -51,6 +52,8 @@ export async function acceptTransfer(accountId:string,token:string){
   const now=new Date();
   const accepted=await TicketTransferDB.updateOne({_id:transfer._id,state:"pending",tokenHash:hash(token)},{$set:{state:"accepted",acceptedAt:now}},{session});
   if(accepted.modifiedCount!==1)throw Error("Transfer conflict");
+  await queueTicketNotice("transfer_accepted",ticket.eventId,"guest",transfer.fromAccountId,String(ticket._id)+":"+now.toISOString(),session);
+  await queueTicketNotice("transfer_accepted",ticket.eventId,"guest",accountId,String(ticket._id)+":"+now.toISOString(),session);
   await TicketTransferAuditDB.create([{ticketId:ticket._id,eventId:ticket.eventId,fromAccountId:transfer.fromAccountId,toAccountId:accountId,acceptedAt:now}],{session});
   return true;
  });

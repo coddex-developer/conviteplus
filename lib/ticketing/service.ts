@@ -1,3 +1,4 @@
+import {queueTicketNotice,queueOrderNotice} from "./notices";
 import { Types } from "mongoose";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { isEventPublicationActive } from "@/lib/billing";
@@ -61,9 +62,11 @@ export async function issueFreeTicket(eventId: string, accountId: string, lotId:
     if (existing) {
       const restored = await EventTicketDB.findOneAndUpdate({ _id: existing._id, status: "cancelled" }, { $set: { status: "issued", lotId: lotKey, tokenHash: hashTicketToken(token), tokenExpiresAt, holderAccountId:null, checkedInAt: null, checkedInBy: null } }, { session, new: true });
       if (!restored) throw new TicketError("TICKET_STATE_CONFLICT", 409);
+      await queueTicketNotice("free_issued",eventKey,"guest",accountKey,String(restored._id)+":"+tokenExpiresAt.toISOString(),session);
       return { id: String(restored._id), token, tokenExpiresAt };
     }
     const [ticket] = await EventTicketDB.create([{ eventId: eventKey, accountId: accountKey, lotId: lotKey, tokenHash: hashTicketToken(token), tokenExpiresAt }], { session });
+    await queueTicketNotice("free_issued",eventKey,"guest",accountKey,String(ticket._id),session);
     return { id: String(ticket._id), token, tokenExpiresAt };
   });
 }
@@ -150,6 +153,7 @@ export async function cancelFreeTicket(eventId: string, accountId: string, ticke
       const released = await EventTicketLotDB.updateOne({ _id: ticket.lotId, eventId: eventKey, allocated: { $gt: 0 }, priceCents: 0 }, { $inc: { allocated: -1 } }, { session });
       if (released.modifiedCount !== 1) throw new TicketError("LOT_CAPACITY_INCONSISTENT", 409);
     }
+    await queueTicketNotice("free_cancelled",eventKey,"guest",accountKey,String(ticket._id)+":"+new Date().toISOString(),session);
     return { id: String(ticket._id), status: "cancelled" as const };
   });
 }

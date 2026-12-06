@@ -1,3 +1,4 @@
+import {queueTicketNotice,queueOrderNotice} from "./notices";
 import { randomUUID } from "node:crypto";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { recordAudit } from "@/lib/audit";
@@ -21,6 +22,7 @@ export async function requestRefund(id: string, accountId: string, reason: strin
     await EventDB.updateOne({ _id: order.eventId, organizationId: order.organizationId }, { $inc: { guestQuotaGuard: 1 } }, { session });
     if (await EventTicketDB.countDocuments({_id:{$in:orderSeatIds(order)},orderId:order._id,accountId,$or:[{holderAccountId:null},{holderAccountId:accountId}],...unused}).session(session)!==orderSeatIds(order).length) return false;
     const saved = await EventTicketOrderDB.updateOne({ _id: order._id, refundState: { $in: [null,"none"] }, status: "approved" }, { $set: { refundState: "requested", refundRequestedAt: new Date(), refundReason: reason } }, { session });
+    if(saved.modifiedCount===1)await queueOrderNotice("refund_requested",order,session);
     return saved.modifiedCount === 1;
   });
 }
@@ -41,6 +43,7 @@ export async function approveRefund(id: string, scope: Scope) {
     if (await EventTicketDB.countDocuments({_id:{$in:orderSeatIds(initial)},eventId:initial.eventId,orderId:initial._id,accountId:initial.accountId,...unused}).session(session)!==orderSeatIds(initial).length) return false;
     const row = await EventTicketOrderDB.updateOne({ _id: initial._id, organizationId: scope.organizationId, status: "approved", paymentId: initial.paymentId, refundState: "requested", financialReview: { $ne: true }, refundedCents: 0 }, { $set: { refundState: "submitting", refundKey: key, financialReview: true, reviewReason: "refund_pending", nextReconcileAt: new Date() } }, { session });
     if (row.modifiedCount !== 1) return false;
+    await queueOrderNotice("refund_submitted",initial,session);
     await recordAudit({ actorId: scope.userId, organizationId: scope.organizationId, role: "organizer", resourceId: initial._id, action: "ticket.refund.submit" }, session);
     return true;
   });

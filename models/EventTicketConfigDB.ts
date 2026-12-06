@@ -9,6 +9,8 @@ const schema = new mongoose.Schema({
   waitlistEnabled:{type:Boolean,default:false},
   cancelledAt: { type: Date, default: null },
   cancelledBy: { type: mongoose.Schema.Types.ObjectId, default: null },
+  cancelNoticeCursor:{type:mongoose.Schema.Types.ObjectId,default:null},
+  cancelNoticeFinishedAt:{type:Date,default:null},
   cancellationReason: { type: String, default: "", maxlength: 500 },
   registrationClosesAt: { type: Date, required: true },
   organizerDisplayName: { type: String, default: "", maxlength: 100 },

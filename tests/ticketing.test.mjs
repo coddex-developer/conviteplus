@@ -118,6 +118,7 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
     "./gate-permission": {mayCheckIn:async()=>owner},
     "./lot-sequence": {lotSequenceAllows:async()=>true},
     "./holder":load("lib/ticketing/holder.ts"),
+    "./notices":{queueTicketNotice:async()=>{},queueOrderNotice:async()=>{}},
     "./token-format": format,
     "./token": tokenModule,
   });

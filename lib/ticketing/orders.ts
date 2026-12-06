@@ -1,3 +1,4 @@
+import {queueTicketNotice,queueOrderNotice} from "./notices";
 import { Types } from "mongoose";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { isEventPublicationActive } from "@/lib/billing";
@@ -73,6 +74,7 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
     const grossCents=ticketTotal(unitPrice,quantity);if(grossCents===null)throw new TicketError("INVALID_PRICE",400);
     const feeCents=splitFeeCents(grossCents,settings.feeBps);
     await EventTicketOrderDB.create([{_id:orderId,eventId:eventKey,organizationId:event.organizationId,accountId:accountKey,lotId:lotKey,ticketId:ticketIds[0],ticketIds,quantity,unitPriceCents:unitPrice,listPriceCents:lot.priceCents,couponId,couponCode:code,checkoutSlot:true,collectorId:seller.collectorId,grossCents,feeCents,expiresAt}],{session});
+    await queueOrderNotice("order_created",{_id:orderId,eventId:eventKey,accountId:accountKey,organizationId:event.organizationId},session);
     return {id:String(orderId),name:String(lot.name),grossCents,feeCents,expiresAt,quantity,unitPriceCents:unitPrice};
   });
   // No network call inside a database transaction. Ambiguous failures retain the seat for reconciliation.
@@ -120,6 +122,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     const review = async (reason: string, fields: Record<string, unknown> = {}) => {
       await record(reason);
       await update({ financialReview: true, reviewReason: reason, ...fields });
+      await queueOrderNotice("payment_review",current,session,reason+":"+paymentId);
       return true;
     };
     const financial = ["approved","refunded","charged_back","in_mediation"].includes(payment.status) || payment.refundedCents > 0;
@@ -140,6 +143,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
       const issue = status === "review" ? "partial_refund" : "none";
       await record(issue);
       await update({ status, paymentId, refundedCents: payment.refundedCents, releaseStatus: "unknown", netCents: null, providerFeeCents: null, ...(status === "refunded" && payment.refundedCents === current.grossCents ? { refundState: "confirmed", refundConfirmedAt: new Date(), checkoutSlot:false, ...(current.reviewReason === "refund_pending" ? { financialReview: false, reviewReason: null } : {}) } : {}), ...(issue === "none" ? {} : { financialReview: true, reviewReason: issue }) });
+      await queueOrderNotice(status==="refunded"?"payment_refunded":status==="review"?"payment_review":"payment_disputed",current,session,status+":"+paymentId);
       return true;
     }
     if (payment.status !== "approved") { await record("none"); return true; }
@@ -157,6 +161,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     const ticket=await EventTicketDB.updateMany(ticketFilter,{$set:{status:"issued"}},{session});
     if(ticket.modifiedCount!==ids.length)throw new Error("Order seats changed");
     await record("none");
+    await queueOrderNotice("payment_approved",current,session,paymentId);
     await update({ status: "approved", paymentId, approvedAt, financialReview: false, reviewReason: null, netCents: payment.netCents, providerFeeCents: payment.providerFeeCents, releaseStatus: payment.releaseStatus, releaseAt: payment.releaseAt });
     return true;
   });

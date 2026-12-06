@@ -1,3 +1,4 @@
+import {queueTicketNotice,queueOrderNotice} from "./notices";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { recordAudit } from "@/lib/audit";
 import EventDB from "@/models/EventDB";
@@ -22,6 +23,7 @@ export async function cancelTicketEvent(id: string, scope: Scope, reason: string
     await EventTicketDB.updateMany({eventId:event._id,orderId:null,status:"issued"},{$set:{status:"cancelled",tokenExpiresAt:null}},{session});
     await EventTicketOrderDB.updateMany({eventId:event._id,organizationId:scope.organizationId,mode:"test",status:"approved",financialReview:{$ne:true},refundState:{$in:[null,"none","requested"]}},{$set:{refundState:"requested",refundRequestedAt:now,refundReason:"Evento cancelado",nextReconcileAt:now}},{session});
     await EventTicketOrderDB.updateMany({eventId:event._id,organizationId:scope.organizationId,mode:"test",status:{$in:["creating","pending","review"]}},{$set:{financialReview:true,reviewReason:"cancelled_event_payment_review",nextReconcileAt:now}},{session});
+    await queueTicketNotice("event_cancelled",event._id,"organization",scope.organizationId,String(event._id),session);
     await recordAudit({actorId:scope.userId,role:"organizer",organizationId:scope.organizationId,resourceId:event._id,action:"ticket.event.cancel",reason},session);
     return true;
   });

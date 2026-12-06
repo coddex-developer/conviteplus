@@ -1,3 +1,4 @@
+import {queueTicketNotice,queueOrderNotice} from "./notices";
 import { withDbTransaction } from "@/lib/db-transaction";
 import EventDB from "@/models/EventDB";
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
@@ -35,6 +36,7 @@ export async function releaseVerifiedEmptyReservation(id: string) {
     if(order.couponId){const coupon=await TicketCouponDB.updateOne({_id:order.couponId,eventId:order.eventId,organizationId:order.organizationId,uses:{$gt:0}},{$inc:{uses:-1}},{session});if(coupon.modifiedCount!==1)throw new Error("Coupon accounting conflict");}
     const saved = await EventTicketOrderDB.updateOne({_id:order._id,reservationReleasedAt:null,paymentId:null},{$set:{status:"expired",checkoutSlot:false,reservationReleasedAt:now,financialReview:false,reviewReason:null,nextReconcileAt:new Date(now.getTime()+3600000)}},{session});
     if (saved.modifiedCount!==1) throw new Error("Reservation state conflict");
+    await queueOrderNotice("reservation_expired",order,session);
     return true;
   });
 }
