@@ -11,6 +11,7 @@ const schema = new mongoose.Schema(
     googleSub: { type: String, select: false },
     googleName: { type: String, trim: true, maxlength: 100 },
     googlePicture: { type: String, maxlength: 2048 },
+    profilePicture: { type: String, maxlength: 2048 },
   },
   { timestamps: true },
 );

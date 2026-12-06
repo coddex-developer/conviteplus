@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { PendingCheckoutDialog, type PendingCheckout } from "@/components/billing/pending-checkout-dialog";
 
-export function CheckoutButton({ planId, monthly }: { planId: string; monthly: boolean; testMode: boolean }) {
+export function CheckoutButton({ planId, monthly, renewal = false }: { planId: string; monthly: boolean; testMode: boolean; renewal?: boolean }) {
   const [nonce, setNonce] = useState<string>();
   const [pending, setPending] = useState(false);
   const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(null);
@@ -19,7 +19,7 @@ export function CheckoutButton({ planId, monthly }: { planId: string; monthly: b
     try {
       const response = await fetch("/api/organizador/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId, nonce: key }),
+        body: JSON.stringify({ planId, nonce: key, ...(renewal ? { purchaseContext: "renewal", intendedAction: "renew" } : {}) }),
       });
       const result = await response.json() as { url?: string; message?: string; code?: string; pendingCheckout?: PendingCheckout };
       if (result.code === "CHECKOUT_ALREADY_OPEN" && result.pendingCheckout) {
@@ -35,7 +35,7 @@ export function CheckoutButton({ planId, monthly }: { planId: string; monthly: b
       setPending(false);
     }
   }
-  const label = monthly ? "Assinar plano" : "Comprar pacote";
+  const label = renewal ? "Renovar meu plano" : monthly ? "Assinar plano" : "Comprar pacote";
   return <>
   <form onSubmit={open} className="space-y-3">
     {message && <p role="alert" className="text-sm text-app-danger-ink">{message}</p>}

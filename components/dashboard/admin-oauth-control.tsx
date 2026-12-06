@@ -7,6 +7,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/field";
 
 type Revision = { id: string; clientId: string; tested: boolean; revoked: boolean; selected: boolean; origin: string };
@@ -14,6 +15,8 @@ type Revision = { id: string; clientId: string; tested: boolean; revoked: boolea
 export function AdminOAuthControl({ revisions, enabled, origin }: { revisions: Revision[]; enabled: boolean; origin: string }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [revokeId, setRevokeId] = useState<string | null>(null);
   const [refreshing, startTransition] = useTransition();
   const busy = saving || refreshing;
   async function send(method: "POST" | "PATCH", value: object) {
@@ -33,7 +36,7 @@ export function AdminOAuthControl({ revisions, enabled, origin }: { revisions: R
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    if (await send("POST", { clientId: data.get("clientId"), secret: data.get("secret") })) form.reset();
+    if (await send("POST", { clientId: data.get("clientId"), secret: data.get("secret") })) { form.reset(); setCreateOpen(false); }
   }
 
   return (
@@ -64,13 +67,18 @@ export function AdminOAuthControl({ revisions, enabled, origin }: { revisions: R
           {enabled ? "Desativar Google" : "Ativar Google"}
         </Button>
       </section>
-      <form onSubmit={submit} className="space-y-4 rounded-app-xl border border-app-line bg-app-surface p-5">
-        <h2 className="font-heading text-xl font-semibold">Nova revisão</h2>
+      <Button type="button" onClick={() => setCreateOpen(true)} disabled={busy}>Nova revisão</Button>
+      <Dialog open={createOpen} onOpenChange={next => { if (!busy) setCreateOpen(next); }}>
+        <DialogContent showCloseButton={!busy}>
+          <DialogHeader><DialogTitle>Nova revisão</DialogTitle><DialogDescription>Cadastre as credenciais do Google para testar antes da ativação.</DialogDescription></DialogHeader>
+          <form onSubmit={submit} className="space-y-4">
         <Field label="Client ID" htmlFor="clientId" required><Input id="clientId" name="clientId" required maxLength={300} /></Field>
         <Field label="Client Secret" htmlFor="secret" required><Input id="secret" name="secret" type="password" autoComplete="new-password" required maxLength={500} /></Field>
         <p className="break-all text-sm text-app-ink-muted">URI autorizada no Google Cloud<br />{origin}/api/guest/auth/google/callback</p>
-        <Button type="submit" disabled={busy}>Guardar rascunho</Button>
-      </form>
+        <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setCreateOpen(false)}>Cancelar</Button><Button type="submit" disabled={busy}>Guardar rascunho</Button></div>
+          </form>
+        </DialogContent>
+      </Dialog>
       {revisions.map((revision) => (
         <article className="space-y-3 rounded-app-xl border border-app-line bg-app-surface p-5" key={revision.id}>
           <h2 className="break-all text-sm font-semibold">{revision.clientId}</h2>
@@ -82,12 +90,11 @@ export function AdminOAuthControl({ revisions, enabled, origin }: { revisions: R
           {!revision.revoked && <div className="flex flex-wrap gap-2">
             <Link href={`/api/guest/auth/google?mode=test&revision=${revision.id}`} prefetch={false} className={buttonVariants({ variant: "outline" })}>Testar com Google</Link>
             {revision.tested && !revision.selected && <Button type="button" disabled={busy} onClick={() => void send("PATCH", { action: "activate", id: revision.id })}>Ativar revisão</Button>}
-            <Button type="button" variant="ghost" disabled={busy} onClick={() => {
-              if (window.confirm("Revogar esta credencial e interromper os retornos que ainda a usam?")) void send("PATCH", { action: "revoke", id: revision.id });
-            }}>Revogar</Button>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => setRevokeId(revision.id)}>Revogar</Button>
           </div>}
         </article>
       ))}
+      <Dialog open={revokeId !== null} onOpenChange={next => { if (!next && !busy) setRevokeId(null); }}><DialogContent showCloseButton={!busy}><DialogHeader><DialogTitle>Revogar credencial?</DialogTitle><DialogDescription>Isso pode interromper retornos de autenticação que ainda usam esta credencial.</DialogDescription></DialogHeader><div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setRevokeId(null)}>Cancelar</Button><Button type="button" variant="destructive" disabled={busy} onClick={async () => { if (revokeId && await send("PATCH", { action: "revoke", id: revokeId })) setRevokeId(null); }}>Confirmar revogação</Button></div></DialogContent></Dialog>
     </div>
   );
 }

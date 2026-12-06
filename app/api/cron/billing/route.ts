@@ -103,23 +103,8 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const packageRights = await EventPublicationDB.find({
-      kind: "package",
-      status: "active",
-      validUntil: { $lte: now },
-    }).lean();
-    let packageRightsExpired = 0;
-    for (const right of packageRights) {
-      await EventPublicationDB.updateOne(
-        { _id: right._id },
-        { $set: { status: "expired", suspendedAt: now, suspendedReason: "publication_expired" } },
-      );
-      await EventDB.updateOne(
-        { _id: right.eventId, organizationId: right.organizationId },
-        { $set: { published: false, "billingGrant.status": "expired", "billingGrant.validUntil": now } },
-      );
-      packageRightsExpired++;
-    }
+    // Prepaid publication rights are not suspended by time. Refund and dispute handling remains in reconciliation.
+    const packageRightsExpired = 0;
 
     const expiredCharges = await CheckoutChargeDB.countDocuments({
       status: "approved",

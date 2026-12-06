@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { CalendarPlus, Gift, MapPin } from "lucide-react";
 import { formatEventDate } from "@/lib/date-format";
+import { DEFAULT_TIME_ZONE, parseEventDateTime } from "@/lib/timezone";
+import { DialogTrigger } from "@/components/ui/dialog";
 import {
   getInvitationTemplate,
   type InvitationDesign,
@@ -59,28 +61,16 @@ function eventDateParts(value: string) {
   };
 }
 
-function calendarHref(event: InvitationAppearanceEvent) {
-  const date = event.dateOfEvent.replaceAll("-", "");
-  const time = event.timeOfEvent.replace(":", "");
-  if (!/^\d{8}$/.test(date) || !/^\d{4}$/.test(time)) return null;
-
-  const escape = (value: string) =>
-    value.replaceAll("\\", "\\\\").replaceAll("\n", "\\n").replaceAll(",", "\\,").replaceAll(";", "\\;");
-  const calendar = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//ConvitePlus//Convite//PT-BR",
-    "BEGIN:VEVENT",
-    `UID:${date}-${time}@conviteplus`,
-    `DTSTAMP:${date}T000000Z`,
-    `DTSTART:${date}T${time}00`,
-    `SUMMARY:${escape(event.eventName)}`,
-    `LOCATION:${escape(`${event.addressOfEvent}, ${event.city}, ${event.state}`)}`,
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ].join("\r\n");
-
-  return `data:text/calendar;charset=utf-8,${encodeURIComponent(calendar)}`;
+function calendarLinks(event: InvitationAppearanceEvent) {
+  if (!/^\d{2}:\d{2}$/.test(event.timeOfEvent)) return null;
+  const start = parseEventDateTime(event.dateOfEvent, event.timeOfEvent);
+  if (!start) return null;
+  const stamp = start.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const end = new Date(start.getTime() + 60 * 60 * 1000).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const location = [event.addressOfEvent, event.city, event.state].filter(Boolean).join(", ");
+  const google = new URLSearchParams({ action: "TEMPLATE", text: event.eventName, dates: stamp + "/" + end, location, ctz: DEFAULT_TIME_ZONE });
+  const apple = new URLSearchParams({ title: event.eventName, date: event.dateOfEvent, time: event.timeOfEvent, location });
+  return { google: "https://calendar.google.com/calendar/render?" + google, apple: "/api/calendar/event?" + apple };
 }
 
 function InvitationTitle({ title }: { title: string }) {
@@ -100,11 +90,13 @@ export function InvitationAppearance({
   event,
   compact = false,
   showMapLink = true,
+  showGiftAction = false,
 }: {
   design: InvitationDesign;
   event: InvitationAppearanceEvent;
   compact?: boolean;
   showMapLink?: boolean;
+  showGiftAction?: boolean;
 }) {
   const template = getInvitationTemplate(design.template);
   const family = familyForLayout(template.layout);
@@ -120,7 +112,12 @@ export function InvitationAppearance({
   const ratio = dimensions?.source === image ? dimensions.ratio : null;
   const orientation = ratio == null ? "unknown" : ratio < 0.92 ? "vertical" : ratio > 1.08 ? "horizontal" : "square";
   const date = eventDateParts(event.dateOfEvent);
-  const calendar = calendarHref(event);
+  const calendar = calendarLinks(event);
+  const [appleDevice, setAppleDevice] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAppleDevice(/iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent)), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   const ornament = design.ornament === "flowers"
     ? "/invite-assets/flores.webp"
     : design.ornament === "leaves"
@@ -208,14 +205,14 @@ export function InvitationAppearance({
                 <span>Localização</span>
               </a>
             )}
-            {design.giftsEnabled && (
-              <a href="#invitation-gifts">
+            {design.giftsEnabled && showGiftAction && (
+              <DialogTrigger type="button" className="invitation-gift-action">
                 <Gift aria-hidden="true" />
                 <span>Presentes</span>
-              </a>
+              </DialogTrigger>
             )}
             {calendar && (
-              <a download="convite.ics" href={calendar}>
+              <a href={appleDevice ? calendar.apple : calendar.google} target={appleDevice ? undefined : "_blank"} rel={appleDevice ? undefined : "noopener noreferrer"}>
                 <CalendarPlus aria-hidden="true" />
                 <span>Salvar no calendário</span>
               </a>

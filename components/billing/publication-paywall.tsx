@@ -85,28 +85,40 @@ export function PublicationPaywall({
 
   useEffect(() => {
     if (!open) return;
-    let active = true;
-    fetch(`/api/organizador/checkout?eventId=${encodeURIComponent(eventId)}`, { cache: "no-store" })
-      .then(async (response) => {
+    const controller = new AbortController();
+    let requestId = 0;
+    let initial = true;
+    async function load() {
+      const current = ++requestId;
+      try {
+        const response = await fetch(`/api/organizador/checkout?eventId=${encodeURIComponent(eventId)}`, { cache: "no-store", signal: controller.signal });
         const result = await response.json() as PaywallResponse & { message?: string; code?: string };
         if (!response.ok) throw new Error(result.message ?? "Não foi possível consultar as ofertas.");
-        if (!active) return;
+        if (controller.signal.aborted || current !== requestId) return;
         setData(result);
         setError("");
         const recommended = result.offers.find((offer) =>
           result.checkoutAvailability[offer.purchaseKind] &&
           result.entitlements.requiredPeopleCapacity <= offer.peoplePerEvent,
         );
-        setSelectedPlan(recommended?.id ?? null);
-      })
-      .catch((cause) => {
-        if (!active) return;
+        const firstLoad = initial;
+        setSelectedPlan(previous => !firstLoad && result.offers.some(offer => offer.id === previous) ? previous : recommended?.id ?? null);
+        initial = false;
+      } catch (cause) {
+        if (controller.signal.aborted || current !== requestId || !initial) return;
         setError(cause instanceof Error ? cause.message : "Não foi possível consultar as ofertas.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => { active = false; };
+      } finally {
+        if (!controller.signal.aborted && current === requestId) setLoading(false);
+      }
+    }
+    void load();
+    window.addEventListener("conviteplus:billing-changed", load);
+    window.addEventListener("focus", load);
+    return () => {
+      controller.abort();
+      window.removeEventListener("conviteplus:billing-changed", load);
+      window.removeEventListener("focus", load);
+    };
   }, [eventId, open]);
 
   async function publishWithBenefit(kind: "monthly" | "package") {
@@ -124,6 +136,7 @@ export function PublicationPaywall({
       if (image) await removeLocalCover(pendingCoverKey(eventId)).catch(() => {});
       toast.success("Convite publicado");
       onOpenChange(false);
+      window.dispatchEvent(new Event("conviteplus:billing-check"));
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível publicar o convite.");
@@ -297,7 +310,7 @@ export function PublicationPaywall({
                         <ul className="mt-3 space-y-1 text-sm text-app-ink-muted">
                           <li>{offer.purchaseKind === "package" ? `${offer.maxActiveEvents} crédito(s) de publicação` : offer.maxActiveEvents === null ? "Eventos ativos ilimitados" : `${offer.maxActiveEvents} evento(s) ativo(s)`}</li>
                           <li>Até {offer.peoplePerEvent} pessoas por evento</li>
-                          {offer.purchaseKind === "package" && <li>Créditos sem validade · publicação por {offer.publicationPeriodDays} dias</li>}
+                          {offer.purchaseKind === "package" && <li>Créditos e publicação sem prazo financeiro de validade</li>}
                         </ul>
                         {!available && <p className="mt-3 text-xs font-semibold text-app-ink-muted">Contratação indisponível.</p>}
                         {available && !compatible && <p className="mt-3 text-xs font-semibold text-app-danger-ink">Não comporta a quantidade atual de pessoas.</p>}

@@ -14,16 +14,18 @@ export function ConfirmationEffect({
   effect,
   color,
   runKey,
+  scoped = false,
 }: {
   effect: InvitationEffect;
   color: string;
   runKey: string | number;
+  scoped?: boolean;
 }) {
   const symbol = symbols[effect];
   if (!symbol) return null;
-  return <div key={`${effect}-${runKey}`} className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
+  return <div key={`${effect}-${runKey}`} className={`pointer-events-none inset-0 z-50 overflow-hidden ${scoped ? "absolute invitation-effect--scoped" : "fixed"}`}>
     {effect === "reveal" && (
-      <p role="status" className="absolute left-1/2 top-8 -translate-x-1/2 rounded-full bg-white/95 px-5 py-3 text-base font-bold shadow-xl">
+      <p role="status" className="cp-celebration-reveal absolute left-1/2 top-8 -translate-x-1/2 rounded-full bg-white/95 px-5 py-3 text-base font-bold shadow-xl">
         Menino ou menina?
       </p>
     )}

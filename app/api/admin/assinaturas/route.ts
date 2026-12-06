@@ -14,7 +14,7 @@ const id = z.string().regex(/^[a-f0-9]{24}$/i);
 const nonce = z.uuid();
 const reason = z.string().trim().min(3).max(300);
 const schema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("grant"), organizationId: id, planId: id, reason, nonce }).strict(),
+  z.object({ action: z.literal("grant"), organizationId: id, planId: id, reason: z.string().trim().max(300).optional(), nonce }).strict(),
   z.object({ action: z.literal("revoke"), organizationId: id, reason, nonce }).strict(),
 ]);
 
@@ -31,6 +31,8 @@ export async function POST(request: NextRequest) {
       if (!(await lockOrganizationBilling(data.organizationId, session))) return false;
       if (await AuditLogDB.exists({ operationKey }).session(session)) return true;
       const current = await SubscriptionDB.findOne({ organizationId: data.organizationId }).session(session);
+      // Provider-managed subscriptions must be changed through their provider workflow.
+      if (current?.providerSubscriptionId) return "provider" as const;
       if (data.action === "revoke") {
         if (!current || current.revokedAt) return false;
         current.revokedAt = now;
@@ -41,7 +43,7 @@ export async function POST(request: NextRequest) {
         await recordAudit({ operationKey, actorId: actor.id, role: "admin", organizationId: data.organizationId, resourceId: current._id, action: "subscription.revoke", reason: data.reason }, session);
         return true;
       }
-      const plan = await PlanDB.findOne({ _id: data.planId, available: true, purchaseKind: { $nin: ["monthly", "package"] } }).session(session).lean();
+      const plan = await PlanDB.findOne({ _id: data.planId, available: true, purchaseKind: "monthly", deletedAt: null }).session(session).lean();
       if (!plan) return false;
       const extend = current && !current.revokedAt && current.expiresAt > now && current.planId.equals(plan._id);
       const expiresAt = new Date((extend ? current.expiresAt.getTime() : now.getTime()) + plan.periodDays * 86400000);
@@ -62,9 +64,10 @@ export async function POST(request: NextRequest) {
         pendingPeoplePerEvent: null,
         pendingChangeEffectiveAt: null,
       } }, { upsert: true, new: true, session, runValidators: true });
-      await recordAudit({ operationKey, actorId: actor.id, role: "admin", organizationId: data.organizationId, resourceId: row._id, action: extend ? "subscription.renew" : "subscription.grant", reason: data.reason }, session);
+      await recordAudit({ operationKey, actorId: actor.id, role: "admin", organizationId: data.organizationId, resourceId: row._id, action: extend ? "subscription.renew" : "subscription.grant", reason: data.reason || "Concessão administrativa sem cobrança" }, session);
       return true;
     });
+    if (saved === "provider") return NextResponse.json({ message: "Esta assinatura é gerenciada pelo Mercado Pago. Utilize o fluxo de gerenciamento do provedor para não manter cobranças indevidas." }, { status: 409 });
     return saved ? NextResponse.json({ saved }) : NextResponse.json({ message: "Organização, assinatura ativa ou plano disponível não encontrado." }, { status: 404 });
   } catch {
     return NextResponse.json({ message: "Não foi possível atualizar a assinatura." }, { status: 500 });

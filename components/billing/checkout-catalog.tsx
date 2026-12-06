@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Check } from "lucide-react";
+import Image from "next/image";
+import { Check, Crown, Ticket } from "lucide-react";
 import type { Types } from "mongoose";
 import { CheckoutButton } from "@/components/billing/checkout-button";
 import { PlanTypeTabs } from "@/components/billing/plan-type-tabs";
@@ -11,6 +12,9 @@ import { mercadoPagoActiveMode, mercadoPagoCheckoutUrl } from "@/lib/mercado-pag
 import { checkoutUnavailableMessage, getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
+
+const monthlyPhotos = ["/invite-assets/casal.jpg", "/invite-assets/buque.jpg", "/invite-assets/festa.jpg"];
+const packagePhotos = ["/invite-assets/bolo.jpg", "/invite-assets/baloes.jpg", "/invite-assets/mesa.jpg"];
 
 const paymentLabels: Record<string, string> = {
   approved: "Pagamento aprovado", pending: "Aguardando confirmação", in_process: "Em análise",
@@ -36,7 +40,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
     <div className="space-y-3">
       {!available && <p className="rounded-app-xl border border-app-line bg-app-surface px-4 py-3 text-sm text-app-ink-muted">{checkoutUnavailableMessage}</p>}
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-        {offers.map((plan) => {
+        {offers.map((plan, index) => {
           const features = [
             monthly
               ? (plan.maxActiveEvents === null ? "Eventos ativos ilimitados" : `Até ${plan.maxActiveEvents} ${plan.maxActiveEvents === 1 ? "evento ativo" : "eventos ativos"} ao mesmo tempo`)
@@ -44,12 +48,23 @@ function PlanOptions({ offers, monthly, available, testMode }: {
             `Até ${plan.peoplePerEvent} pessoas por evento`,
             ...(!monthly ? [
               "Créditos sem prazo de validade",
-              `Cada convite fica publicado por ${plan.publicationPeriodDays ?? 30} dias`,
+              "Publicação sem prazo financeiro de validade",
             ] : []),
           ];
 
           return (
-            <article key={String(plan._id)} className={`premium-surface flex min-w-0 flex-col overflow-hidden transition ${available ? "" : "border-app-line bg-app-surface-muted/50 opacity-55 grayscale"}`}>
+            <article key={String(plan._id)} className={`group premium-surface flex min-w-0 flex-col overflow-hidden transition hover:shadow-app-md ${available ? "" : "border-app-line bg-app-surface-muted/50 opacity-55 grayscale"}`}>
+              <div aria-hidden="true" className={`relative flex h-32 items-center justify-between overflow-hidden px-5 sm:px-6 ${monthly ? "bg-app-brand-soft text-app-brand-ink" : "bg-app-accent-soft text-app-accent-ink"}`}>
+                <div className="relative z-10 space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em]">{monthly ? "ConvitePlus · Mensal" : "ConvitePlus · Avulso"}</p>
+                  <p className="max-w-40 font-heading text-lg font-semibold leading-tight">{monthly ? "Celebre mais, organize melhor" : "Sua próxima celebração"}</p>
+                </div>
+                <div className="relative z-10 ml-2 mr-1 h-24 w-24 shrink-0 rotate-3 rounded-[1.25rem] border-2 border-app-surface bg-app-surface shadow-app-sm sm:w-28">
+                  <div className="relative h-full w-full overflow-hidden rounded-[1.1rem]"><Image src={(monthly ? monthlyPhotos : packagePhotos)[index % 3]} alt="" fill sizes="112px" className="object-cover" /></div>
+                  <span className="absolute -bottom-1 -left-2 grid size-9 place-items-center rounded-full bg-app-surface shadow-app-xs">{monthly ? <Crown className="size-5" strokeWidth={1.5} /> : <Ticket className="size-5" strokeWidth={1.5} />}</span>
+                </div>
+                <span className="absolute -bottom-12 right-8 size-44 rounded-full border-[18px] border-current/5" />
+              </div>
               <div className="flex-1 space-y-4 p-5 sm:p-6">
                 <div className="space-y-1">
                   <h3 className="font-heading text-xl font-semibold break-words text-app-ink">{plan.name}</h3>
@@ -81,16 +96,16 @@ function PlanOptions({ offers, monthly, available, testMode }: {
   );
 }
 
-export async function CheckoutCatalog({ monthlyOnly = false }: { monthlyOnly?: boolean } = {}) {
+export async function CheckoutCatalog({ monthlyOnly = false, packagesOnly = false }: { monthlyOnly?: boolean; packagesOnly?: boolean } = {}) {
   const { mode, monthly, packages } = await getBillingCatalog();
   const { availability } = await getMercadoPagoCheckout(mode);
   const defaultType = (monthly.length === 0 || (!availability.monthly && availability.package)) && packages.length > 0
     ? "package" : "monthly";
 
   return (
-    <section id="ofertas" aria-labelledby="offers-title" className="space-y-4 scroll-mt-24">
-      <h2 id="offers-title" className="font-heading text-xl font-semibold text-app-ink">{monthlyOnly ? "Assinaturas disponíveis" : "Escolha como publicar"}</h2>
-      {monthlyOnly ? <PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} /> : <PlanTypeTabs
+    <section id={packagesOnly ? "creditos" : "ofertas"} aria-labelledby={packagesOnly ? "credit-offers-title" : "offers-title"} className="space-y-4 scroll-mt-24">
+      <h2 id={packagesOnly ? "credit-offers-title" : "offers-title"} className="font-heading text-xl font-semibold text-app-ink">{packagesOnly ? "Créditos avulsos" : monthlyOnly ? "Assinaturas disponíveis" : "Escolha seu jeito de publicar"}</h2>
+      {packagesOnly ? <PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} /> : monthlyOnly ? <PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} /> : <PlanTypeTabs
         defaultType={defaultType}
         monthly={<PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} />}
         packages={<PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} />}

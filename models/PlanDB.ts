@@ -11,6 +11,7 @@ const schema = new mongoose.Schema({
   maxActiveEvents: { type: Number, default: null, min: 1 },
   purchaseKind: { type: String, enum: ["manual", "monthly", "package"], default: "manual" },
   peoplePerEvent: { type: Number, min: 1, max: 100000 },
+  deletedAt: { type: Date, default: null },
   available: { type: Boolean, default: true, required: true },
 }, { timestamps: true });
 

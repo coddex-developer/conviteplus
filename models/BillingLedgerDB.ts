@@ -30,11 +30,13 @@ const schema = new mongoose.Schema({
   currency: { type: String, enum: ["BRL"], default: "BRL" },
   state: { type: String, default: null },
   metadata: { type: mongoose.Schema.Types.Mixed, default: {} },
+  organizerReadAt: { type: Date, default: null },
   actorId: { type: mongoose.Schema.Types.ObjectId, default: null },
   actorRole: { type: String, enum: ["system", "admin", "organizer"], default: "system" },
 }, { timestamps: true });
 
 schema.index({ organizationId: 1, createdAt: -1 });
+schema.index({ organizationId: 1, kind: 1, organizerReadAt: 1, createdAt: -1 });
 schema.index({ providerPaymentId: 1, kind: 1 });
 schema.index({ mode: 1, kind: 1, createdAt: 1, _id: 1 });
 

@@ -3,7 +3,7 @@
 
 import { useRouter } from "next/navigation";
 import { Pencil, Plus } from "lucide-react";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -60,10 +60,11 @@ type EditablePlan = {
   publicationPeriodDays?: number;
 };
 
-export function PlanEditor({ plan }: { plan?: EditablePlan }) {
+export function PlanEditor({ plan, modality }: { plan?: EditablePlan; modality?: "monthly" | "package" }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLDivElement>(null);
   const { pending, send } = useBillingChange("planos");
-  const title = plan ? "Editar plano" : "Novo plano";
+  const title = plan ? "Editar plano" : modality === "package" ? "Novo pacote avulso" : "Novo plano mensal";
 
   async function save(fields: Payload) {
     const target: Payload = plan ? { action: "update", id: plan.id } : { action: "create" };
@@ -72,11 +73,12 @@ export function PlanEditor({ plan }: { plan?: EditablePlan }) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!pending) setOpen(next); }}>
-      <DialogTrigger render={<Button variant={plan ? "outline" : "default"} size={plan ? "default" : "lg"} />}>
+      <div ref={triggerRef} className="inline-flex"><DialogTrigger render={<Button variant={plan ? "outline" : "default"} size={plan ? "default" : "lg"} />}>
         {plan ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />}
         {plan ? "Editar" : title}
         {plan && <span className="sr-only"> {plan.name}</span>}
-      </DialogTrigger>
+      </DialogTrigger></div>
+      {!plan && <ContextualAction anchor={triggerRef} label={title} onClick={() => setOpen(true)} hidden={open} />}
       <DialogContent showCloseButton={false} className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -84,20 +86,21 @@ export function PlanEditor({ plan }: { plan?: EditablePlan }) {
             {plan ? "As novas condições valem para futuras compras e ativações." : "Defina o preço, a modalidade e os limites da oferta."}
           </DialogDescription>
         </DialogHeader>
-        {open && <PlanForm plan={plan} pending={pending} onSave={save} onCancel={() => setOpen(false)} />}
+        {open && <PlanForm plan={plan} modality={modality} pending={pending} onSave={save} onCancel={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function PlanForm({ plan, pending, onSave, onCancel }: {
+function PlanForm({ plan, modality, pending, onSave, onCancel }: {
   plan?: EditablePlan;
+  modality?: "monthly" | "package";
   pending: boolean;
   onSave: (fields: Payload) => Promise<void>;
   onCancel: () => void;
 }) {
   const id = useId();
-  const [kind, setKind] = useState<EditablePlan["purchaseKind"]>(plan?.purchaseKind ?? "manual");
+  const kind = plan?.purchaseKind ?? modality ?? "monthly";
   const [unlimited, setUnlimited] = useState(plan?.purchaseKind === "monthly" && plan.maxActiveEvents === null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -112,7 +115,6 @@ function PlanForm({ plan, pending, onSave, onCancel }: {
       periodDays: kind === "manual" ? Number(data.get("days")) : 30,
       maxActiveEvents: kind === "monthly" && unlimited ? null : Number(data.get("limit")),
       purchaseKind: kind,
-      ...(kind === "package" ? { publicationPeriodDays: Number(data.get("publicationDays")) } : {}),
       ...(people ? { peoplePerEvent: Number(people) } : {}),
     });
   }
@@ -125,19 +127,7 @@ function PlanForm({ plan, pending, onSave, onCancel }: {
       <Field label="Descrição" htmlFor={`${id}-description`} className="sm:col-span-2">
         <Textarea id={`${id}-description`} name="description" defaultValue={plan?.description} maxLength={400} />
       </Field>
-      <Field
-        label="Modalidade"
-        htmlFor={`${id}-kind`}
-        hint={kind === "monthly" ? "Cobrança recorrente e limite de eventos ativos." :
-          kind === "package" ? "Compra única de créditos de publicação." : "Ativação pela administração."}
-        required
-      >
-        <Select id={`${id}-kind`} value={kind} onChange={(event) => setKind(event.target.value as EditablePlan["purchaseKind"])}>
-          <option value="manual">Ativação manual</option>
-          <option value="monthly">Assinatura mensal</option>
-          <option value="package">Pacote avulso</option>
-        </Select>
-      </Field>
+      <p className="sm:col-span-2 text-sm font-semibold">{kind === "monthly" ? "Assinatura mensal" : kind === "package" ? "Pacote avulso" : "Ativação administrativa legada"}</p>
       <Field label="Preço (R$)" htmlFor={`${id}-price`} required>
         <Input id={`${id}-price`} name="price" type="number" step="0.01" min={kind === "manual" ? 0 : 0.01} max={100000} defaultValue={plan ? plan.priceCents / 100 : undefined} required />
       </Field>
@@ -156,10 +146,7 @@ function PlanForm({ plan, pending, onSave, onCancel }: {
         <Input id={`${id}-days`} name="days" type="number" min={1} max={3660} defaultValue={plan?.purchaseKind === "manual" ? plan.periodDays : 30} required />
       </Field>}
       {kind === "package" && <>
-        <p className="sm:col-span-2 rounded-app-lg bg-app-brand-soft px-3 py-2 text-sm text-app-brand-ink">Os créditos deste pacote não expiram. Eles permanecem disponíveis até serem consumidos.</p>
-        <Field label="Validade da publicação (dias)" htmlFor={`${id}-publication-days`} required>
-          <Input id={`${id}-publication-days`} name="publicationDays" type="number" min={1} max={3660} defaultValue={plan?.publicationPeriodDays ?? 30} required />
-        </Field>
+        <p className="sm:col-span-2 rounded-app-lg bg-app-brand-soft px-3 py-2 text-sm text-app-brand-ink">Os créditos deste pacote não expiram. Eles permanecem disponíveis até serem consumidos. A publicação não tem prazo financeiro de validade.</p>
       </>}
     </fieldset>
     <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-app-line pt-4">
@@ -171,21 +158,27 @@ function PlanForm({ plan, pending, onSave, onCancel }: {
 
 export function PlanAvailability({ id, available }: { id: string; available: boolean }) {
   const { pending, send } = useBillingChange("planos");
-  return <Button type="button" variant="ghost" disabled={pending} onClick={() => {
-    if (!available || window.confirm("Retirar o plano de novas ativações?")) {
-      void send({ action: "availability", id, available: !available }, available ? "Plano retirado" : "Plano disponível");
-    }
-  }}>{pending ? "Salvando…" : available ? "Retirar da oferta" : "Disponibilizar"}</Button>;
+  const [open, setOpen] = useState(false);
+  const title = available ? "Retirar da oferta" : "Disponibilizar";
+  return <Dialog open={open} onOpenChange={next => { if (!pending) setOpen(next); }}>
+    <DialogTrigger render={<Button type="button" variant="ghost" disabled={pending} />}>{title}</DialogTrigger>
+    <DialogContent showCloseButton={!pending}>
+      <DialogHeader><DialogTitle>{title}?</DialogTitle><DialogDescription>{available ? "A oferta deixará de estar disponível para novas compras e ativações. As existentes serão preservadas." : "A oferta ficará disponível para novas compras e ativações."}</DialogDescription></DialogHeader>
+      <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>Cancelar</Button><Button type="button" disabled={pending} onClick={async () => { if (await send({ action: "availability", id, available: !available }, available ? "Plano retirado" : "Plano disponível")) setOpen(false); }}>{pending ? "Salvando…" : "Confirmar"}</Button></div>
+    </DialogContent>
+  </Dialog>;
 }
 
 export function SubscriptionForm({ organizations, plans }: { organizations: Option[]; plans: Option[] }) {
   const { pending, send } = useBillingChange("assinaturas");
+  const [confirming, setConfirming] = useState(false);
   const [action, setAction] = useState("grant");
   const [submission, setSubmission] = useState<{ key: string; nonce: string } | null>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (!window.confirm(action === "grant" ? "Confirmar a ativação ou renovação?" : "Revogar a assinatura selecionada?")) return;
+    if (pending) return;
+    if (!confirming) { setConfirming(true); return; }
     const data = new FormData(form);
     const fields = { action, organizationId: String(data.get("organizationId")), reason: String(data.get("reason")),
       ...(action === "grant" ? { planId: String(data.get("planId")) } : {}) };
@@ -195,9 +188,11 @@ export function SubscriptionForm({ organizations, plans }: { organizations: Opti
     if (await send({ ...fields, nonce }, action === "grant" ? "Assinatura atualizada" : "Assinatura revogada")) {
       setSubmission(null);
       form.reset();
+      setConfirming(false);
     }
   }
-  return <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+  return <form onSubmit={submit} className="space-y-4">
+    <fieldset className={confirming ? "hidden" : "grid gap-3 sm:grid-cols-2"}>
     <OrganizationField options={organizations} />
     <Field label="Ação" htmlFor="subscription-action"><Select id="subscription-action" value={action} onChange={(event) => setAction(event.target.value)}>
       <option value="grant">Ativar ou renovar</option><option value="revoke">Revogar</option>
@@ -208,33 +203,80 @@ export function SubscriptionForm({ organizations, plans }: { organizations: Opti
         {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
       </Select>
     </Field>}
-    <Field label="Motivo" htmlFor="subscription-reason" required className="sm:col-span-2"><Input id="subscription-reason" name="reason" required minLength={3} maxLength={300} /></Field>
-    <div><Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Confirmar alteração"}</Button></div>
+    <Field label="Motivo" htmlFor="subscription-reason" required={action === "revoke"} className="sm:col-span-2"><Input id="subscription-reason" name="reason" required={action === "revoke"} minLength={action === "revoke" ? 3 : undefined} maxLength={300} /></Field>
+    </fieldset>
+    {confirming && <p role="status" className="rounded-app-lg border border-app-line p-3 text-sm">{action === "revoke" ? "Confirme a revogação dos benefícios da assinatura selecionada." : "Confirme a ativação ou renovação administrativa sem gerar nova cobrança."}</p>}
+    <div className="flex flex-wrap justify-end gap-2">{confirming && <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirming(false)}>Voltar</Button>}<Button type="submit" variant={confirming && action === "revoke" ? "destructive" : "default"} disabled={pending}>{pending ? "Salvando…" : confirming ? "Confirmar alteração" : "Revisar alteração"}</Button></div>
   </form>;
 }
 
 export function PaymentForm({ organizations }: { organizations: Option[] }) {
   const { pending, send } = useBillingChange("pagamentos");
+  const [confirming, setConfirming] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (!window.confirm("Confirmar que o pagamento já foi recebido?")) return;
+    if (pending) return;
+    if (!confirming) { setConfirming(true); return; }
     const data = new FormData(form);
     if (await send({ organizationId: String(data.get("organizationId")), reference: String(data.get("reference")),
-      amountCents: moneyToCents(data.get("amount")), receivedAt: String(data.get("receivedAt")) }, "Pagamento registrado")) form.reset();
+      amountCents: moneyToCents(data.get("amount")), receivedAt: String(data.get("receivedAt")) }, "Pagamento registrado")) { form.reset(); setConfirming(false); }
   }
-  return <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+  return <form onSubmit={submit} className="space-y-4">
+    <fieldset className={confirming ? "hidden" : "grid gap-3 sm:grid-cols-2"}>
     <OrganizationField options={organizations} />
     <Field label="Referência da transação" htmlFor="payment-reference" required><Input id="payment-reference" name="reference" required minLength={3} maxLength={120} /></Field>
     <Field label="Valor recebido (R$)" htmlFor="payment-amount" required><Input id="payment-amount" name="amount" type="number" step="0.01" min="0.01" max={100000} required /></Field>
     <Field label="Data de recebimento" htmlFor="payment-date" required><Input id="payment-date" name="receivedAt" type="date" required /></Field>
-    <div><Button type="submit" disabled={pending}>{pending ? "Registrando…" : "Registrar pagamento"}</Button></div>
+    </fieldset>
+    {confirming && <p role="status" className="rounded-app-lg border border-app-line p-3 text-sm">Confirme que o valor foi efetivamente recebido. Esta ação registra o recebimento, não aprova um pedido do Mercado Pago.</p>}
+    <div className="flex flex-wrap justify-end gap-2">{confirming && <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirming(false)}>Voltar</Button>}<Button type="submit" disabled={pending}>{pending ? "Registrando…" : confirming ? "Confirmar recebimento" : "Revisar pagamento"}</Button></div>
   </form>;
 }
 
-export function BillingFormPanel({ title, children }: { title: string; children: ReactNode }) {
-  return <details className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
-    <summary className="cursor-pointer font-heading text-base font-semibold">{title}</summary>
-    <div className="mt-4">{children}</div>
-  </details>;
+export function BillingFormPanel({ title, children, floating = false, description = "Preencha os dados para continuar." }: { title: string; children: ReactNode; floating?: boolean; description?: string }) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  return <Dialog open={open} onOpenChange={setOpen}>
+    <div ref={triggerRef} className="inline-flex max-w-full"><DialogTrigger render={<Button type="button" variant={floating ? "default" : "outline"} />}>{title}</DialogTrigger></div>
+    {floating && <ContextualAction anchor={triggerRef} label={title} onClick={() => setOpen(true)} hidden={open} />}
+    <DialogContent className="sm:max-w-2xl">
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
+      {children}
+    </DialogContent>
+  </Dialog>;
+}
+
+export function ContextualAction({ anchor, label, onClick, hidden }: { anchor: RefObject<HTMLDivElement | null>; label: string; onClick: () => void; hidden: boolean }) {
+  const [above, setAbove] = useState(false);
+  useEffect(() => {
+    const element = anchor.current;
+    if (!element || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setAbove(!entry.isIntersecting && entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0));
+    }, { rootMargin: "-80px 0px 0px 0px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [anchor]);
+  const visible = above && !hidden;
+  return <>
+    <div className={`fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 max-w-[calc(100%-2rem)] transition-[transform,opacity,visibility] duration-300 motion-reduce:transition-none lg:bottom-6 ${visible ? "translate-y-0 opacity-100 visible" : "translate-y-8 opacity-0 invisible pointer-events-none"}`}>
+      <Button type="button" size="lg" onClick={onClick} tabIndex={visible ? 0 : -1} className="max-w-full shadow-app-lg"><Plus aria-hidden="true" /><span className="truncate">{label}</span></Button>
+    </div>
+  </>;
+}
+
+export function PlanDelete({ id, name }: { id: string; name: string }) {
+  const [open, setOpen] = useState(false);
+  const { pending, send } = useBillingChange("planos");
+  return <Dialog open={open} onOpenChange={(next) => { if (!pending) setOpen(next); }}>
+    <DialogTrigger render={<Button type="button" variant="outline" />}>Excluir<span className="sr-only"> {name}</span></DialogTrigger>
+    <DialogContent showCloseButton={false}>
+      <DialogHeader><DialogTitle>Excluir oferta?</DialogTitle><DialogDescription>{name} será removido do catálogo. Compras, créditos, assinaturas e registros anteriores serão preservados.</DialogDescription></DialogHeader>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>Cancelar</Button>
+        <Button type="button" disabled={pending} onClick={async () => { if (await send({ action: "delete", id }, "Oferta excluída")) setOpen(false); }}>{pending ? "Excluindo…" : "Confirmar exclusão"}</Button>
+      </div>
+    </DialogContent>
+  </Dialog>;
 }

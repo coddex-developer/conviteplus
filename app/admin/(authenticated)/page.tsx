@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowDownRight, ArrowUpRight, CreditCard, Star, UsersRound, Wallet, MousePointerClick, Eye, ShoppingBag, Activity } from "lucide-react";
+import { BillingFormPanel } from "@/components/dashboard/billing-forms";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { hasValidAdminSession } from "@/lib/admin-auth";
@@ -95,14 +96,13 @@ function MonthChart({ id, title, detail, series, format, variant = "bars" }: {
               {series.map(({ label }) => <span key={label}>{label}</span>)}
             </div>
           </div>
-          <details className="mt-3 text-sm">
-            <summary className="w-fit cursor-pointer font-medium text-app-brand-ink">Ver valores por mês</summary>
+          <div className="mt-3"><BillingFormPanel title="Ver valores por mês" description="Consulte as informações do painel.">
             <dl className="mt-2 grid gap-1 border-t border-app-line pt-2 text-app-ink-muted">
               {series.map(({ label, value }) => (
                 <div key={label} className="flex justify-between gap-2"><dt>{label}</dt><dd className="tabular-nums">{format(value)}</dd></div>
               ))}
             </dl>
-          </details>
+          </BillingFormPanel></div>
         </>
       )}
     </section>

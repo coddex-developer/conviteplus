@@ -22,8 +22,14 @@ export async function GET(request: NextRequest) {
 
   try {
     const result = await runEmailNotificationCycle();
+    let billingReceipts = { sent: 0, failed: 0 };
+    try {
+      const { sendPendingBillingReceipts } = await import("@/lib/billing-receipt-email");
+      billingReceipts = await sendPendingBillingReceipts();
+    } catch (error) { console.error("Falha no ciclo de comprovantes:", error); }
     return NextResponse.json({
       ran: result.ran,
+      billingReceipts,
       ...(result.reason ? { reason: result.reason } : {}),
       sent: result.sent,
       failed: result.failed,

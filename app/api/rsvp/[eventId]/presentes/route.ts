@@ -11,6 +11,8 @@ import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
 import { isEventPublicationActive } from "@/lib/billing";
 import { invitationDesignForClient } from "@/lib/invitation-design";
+import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
+import { sendGiftReservationEmail } from "@/lib/gift-reservation-email";
 
 const headers = { "Cache-Control": "private, no-store" };
 const bodySchema = z.object({ id: giftIdSchema, action: z.enum(["reserve", "release"]) }).strict();
@@ -31,10 +33,11 @@ async function giftAccess(request: NextRequest, eventId: string) {
   if (!identity) return {};
   const account = await GuestAccountDB.findOne({ _id: identity.accountId, emailVerified: true }).select("email name").lean();
   if (!account?.email || !invitationMayUseEmail(invitation, account.email)) return dashboardAccess ? null : {};
-  const response = await RSVPDB.exists({
+  const response = await RSVPDB.findOne({
     eventId, accountId: account._id, ...(invitation.kind === "individual" ? { _id: invitation.guestId } : {}),
-  });
-  return response ? { accountId: String(account._id), name: account.name || "Convidado" } : dashboardAccess ? null : {};
+    status: { $in: ["confirmed", "maybe", "declined"] },
+  }).select("name").lean();
+  return response ? { accountId: String(account._id), name: response.name || account.name || "Convidado", organizationId: event.organizationId } : dashboardAccess ? null : {};
 }
 
 export async function GET(request: NextRequest, { params }: Context) {
@@ -62,6 +65,15 @@ export async function POST(request: NextRequest, { params }: Context) {
         { $push: { reservations: { accountId: access.accountId, guestName: access.name } } })
       : await GiftItemDB.findOneAndUpdate({ ...target, "reservations.accountId": access.accountId }, { $pull: { reservations: { accountId: access.accountId } } });
     if (!gift) return NextResponse.json({ message: "O presente já mudou de disponibilidade. Consulte a lista atualizada." }, { status: 409, headers });
+    if (access.organizationId) {
+      try {
+        await recordRSVPChanges({
+          eventId, guestName: access.name, phone: "",
+          changes: [{ field: parsed.data.action === "reserve" ? "giftReserved" : "giftReleased", from: "—", to: gift.name }],
+        });
+      } catch (error) { console.error("Falha ao registrar aviso de presente:", error); }
+      await sendGiftReservationEmail({ eventId, guestName: access.name, giftName: gift.name, action: parsed.data.action });
+    }
     return NextResponse.json({ items: await readGiftList(eventId, access.accountId), canReserve: true }, { headers });
   } catch {
     return NextResponse.json({ message: "Não foi possível atualizar a reserva." }, { status: 500, headers });

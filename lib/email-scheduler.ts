@@ -81,7 +81,7 @@ function decideForMaybe(
   maybeDays: number,
   finalDays: number,
 ): SendDecision {
-  if (now > deadline.getTime()) return { kind: "none" };
+  if (now >= deadline.getTime()) return { kind: "none" };
   const finalWindow = deadline.getTime() - finalDays * 24 * 60 * 60 * 1000;
   const mainWindow = deadline.getTime() - maybeDays * 24 * 60 * 60 * 1000;
   if (now >= finalWindow) {
@@ -255,7 +255,7 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
   const todayStr = dateStringInTimeZone();
   const events = await EventDB.find({ dateOfEvent: { $gte: todayStr }, archivedAt: null })
     .select(
-      "_id organizationId billingGrant published eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline emailNotificationsEnabled emailTemplatesCustom emailTemplates emailConfirmedReminderDays emailMaybeReminderDays emailMaybeFinalReminderDays",
+      "_id organizationId billingGrant published eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline emailNotificationsEnabled emailTemplatesCustom emailTemplates emailConfirmedReminderDays emailMaybeReminderDays emailMaybeFinalReminderDays allowRsvpChanges",
     )
     .lean();
 
@@ -307,7 +307,8 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
       if (rsvp.status === "confirmed") {
         if (!eventDateTime) continue;
         decision = decideForConfirmed(eventDateTime, now, confirmedDays);
-      } else if (rsvp.status === "maybe") {
+      } else if (rsvp.status === "maybe" || rsvp.status === "pending") {
+        if (rsvp.status === "maybe" && event.allowRsvpChanges === false) continue;
         if (!event.rsvpDeadline) {
           if (!result.warnings.includes(String(event._id))) {
             result.warnings.push(String(event._id));
@@ -356,23 +357,30 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
 
       const templateKey: EmailTemplateKey =
         decision.type === "confirmed_reminder" ? "confirmed" : "maybe";
-      const template = resolveEventTemplate(
-        event,
-        templateKey,
-        DEFAULT_EMAIL_TEMPLATES[templateKey],
-      );
+      const isDeadlineReminder = decision.type === "maybe_reminder" || decision.type === "maybe_final_reminder";
+      const isFinal = decision.type === "maybe_final_reminder";
+      const template = rsvp.status === "pending" && isDeadlineReminder
+        ? {
+            subject: isFinal ? "Último dia para confirmar sua presença!" : "Você ainda não respondeu ao convite",
+            body: "Olá, {{nome_convidado}}!\n\nVocê ainda não respondeu ao convite para **{{nome_evento}}**, no dia {{data_evento}}.\n\nO prazo de confirmação termina em {{prazo_confirmacao}}.\n\nAcesse sua área de convidado para registrar sua resposta.",
+          }
+        : resolveEventTemplate(
+            event,
+            templateKey,
+            isFinal ? { ...DEFAULT_EMAIL_TEMPLATES.maybe, subject: "Último prazo: confirme sua presença antes do encerramento!" } : DEFAULT_EMAIL_TEMPLATES[templateKey],
+          );
 
       let rendered;
       try {
         rendered = renderEmailTemplate(
           template,
-          buildVariables({
+          { ...buildVariables({
             guestName: rsvp.name,
             event,
             publicAppUrl,
             organizerName,
             organizerContact,
-          }),
+          }), link_convite: publicAppUrl + "/convidado" },
         );
       } catch (error) {
         await recordSkip({

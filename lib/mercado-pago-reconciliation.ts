@@ -46,7 +46,7 @@ export function paidInterval(approvedAt: Date, kind: "monthly" | "package", peri
 
 export async function reconcileCheckoutPayment(checkoutId: string, payment: z.infer<typeof checkoutPayment>) {
   await CheckoutChargeDB.init();
-  return withDbTransaction(async (session) => {
+  const receiptQueued = await withDbTransaction(async (session) => {
     const order = await CheckoutOrderDB.findById(checkoutId).session(session);
     if (!order) return;
     if (!(await lockOrganizationBilling(order.organizationId, session))) return;
@@ -104,6 +104,7 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
       packageCreditGrant: awarded && order.kind === "package" ? (order.eventLimit ?? 0) : 0,
       monthlyEventLimit: awarded && order.kind === "monthly" ? order.eventLimit : 0,
       peoplePerEvent: awarded ? order.peoplePerEvent : 0,
+      ...(awarded && !previouslyApproved && !existing?.receiptStatus && order.mode === "production" && !partiallyRefunded ? { receiptStatus: "pending", receiptAttempts: 0 } : {}),
     } }, { upsert: true, session, runValidators: true });
 
     if (revoked) {
@@ -297,5 +298,12 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
         }], { session });
       }
     }
+    return Boolean(awarded && !previouslyApproved && !existing?.receiptStatus && order.mode === "production" && !partiallyRefunded);
   });
+  if (receiptQueued) {
+    try {
+      const { sendPendingBillingReceipts } = await import("@/lib/billing-receipt-email");
+      await sendPendingBillingReceipts(payment.id);
+    } catch (error) { console.error("Falha ao disparar comprovante de pagamento:", error); }
+  }
 }

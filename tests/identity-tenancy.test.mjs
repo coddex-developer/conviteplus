@@ -337,6 +337,8 @@ test("gift endpoints reject a valid invitation when the organizer disabled gifts
       _id: ownEventId,
       invitationPublished: { ...designModule.DEFAULT_INVITATION_DESIGN, giftsEnabled: false },
     }) }) }) },
+    "@/lib/rsvp-change-notification": { recordRSVPChanges: async () => {} },
+    "@/lib/gift-reservation-email": { sendGiftReservationEmail: async () => {} },
     "@/models/GiftItemDB": {},
     "@/models/GuestAccountDB": {},
     "@/models/RSVPDB": {},
@@ -346,6 +348,51 @@ test("gift endpoints reject a valid invitation when the organizer disabled gifts
   });
   assert.equal(response.status, 404);
   assert.equal(listed, false);
+});
+
+test("gift reservation notifies the event owner only after a successful identified change", async () => {
+  const notices = [];
+  const emails = [];
+  let available = true;
+  let deadline = new Date(Date.now() + 3600000);
+  const accountId = new ObjectId(owner.userId);
+  const designModule = loadSource("lib/invitation-design.ts", {});
+  const { POST } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+    "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
+    "@/lib/mongodb": async () => {},
+    "@/lib/gift-list": { giftIdSchema: loadPackage("zod").z.string(), hasAvailableGift: {}, readGiftList: async () => [] },
+    "@/lib/guest-auth": { getGuestSessionIdentity: async () => ({ accountId: String(accountId) }) },
+    "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }), invitationMayUseEmail: () => true },
+    "@/lib/billing": { isEventPublicationActive: async () => true },
+    "@/lib/invitation-design": designModule,
+    "@/lib/rsvp-change-notification": { recordRSVPChanges: async input => notices.push(input) },
+    "@/lib/gift-reservation-email": { sendGiftReservationEmail: async input => emails.push(input) },
+    "@/models/EventDB": { findOne: () => ({ select: () => ({ lean: async () => ({
+      organizationId: new ObjectId(owner.organizationId), rsvpDeadline: deadline,
+      invitationPublished: { ...designModule.DEFAULT_INVITATION_DESIGN, giftsEnabled: true },
+    }) }) }) },
+    "@/models/GuestAccountDB": { findOne: () => ({ select: () => ({ lean: async () => ({ _id: accountId, email: "guest@example.com", name: "Conta" }) }) }) },
+    "@/models/RSVPDB": { findOne: () => ({ select: () => ({ lean: async () => ({ name: "Convidado identificado" }) }) }) },
+    "@/models/GiftItemDB": { findOneAndUpdate: async (filter, update) => {
+      assert.equal(filter.eventId, ownEventId);
+      assert.equal(update.$push.reservations.accountId, String(accountId));
+      return available ? { name: "Jogo de jantar" } : null;
+    } },
+  });
+  const reserve = () => POST(new NextRequest(origin, {
+    method: "POST", headers: { "X-Invitation-Token": "legacy", "Content-Type": "application/json" },
+    body: JSON.stringify({ id: ownEventId, action: "reserve" }),
+  }), { params: Promise.resolve({ eventId: ownEventId }) });
+  assert.equal((await reserve()).status, 200);
+  assert.equal(notices[0].changes[0].field, "giftReserved");
+  assert.equal(notices[0].guestName, "Convidado identificado");
+  assert.equal(emails[0].giftName, "Jogo de jantar");
+  available = false;
+  assert.equal((await reserve()).status, 409);
+  deadline = new Date(Date.now() - 1000);
+  assert.equal((await reserve()).status, 404);
+  assert.equal(notices.length, 1);
+  assert.equal(emails.length, 1);
 });
 
 test("Google One Tap refuses a credential from a foreign origin before verification", async () => {
@@ -1504,16 +1551,16 @@ test("admin plan edits validate the offer and preserve its current availability"
   const id = new ObjectId(ownEventId);
   const session = {};
   const audits = [];
-  const plan = { _id: id, name: "Pacote", available: false, peoplePerEvent: 80 };
+  const plan = { _id: id, name: "Pacote", available: false, purchaseKind: "package", peoplePerEvent: 80, deletedAt: null };
   let admin = true;
   const { POST } = loadSource("app/api/admin/planos/route.ts", {
     "@/lib/admin-auth": { getAdminSession: async () => admin ? { id: owner.userId } : null },
     "@/lib/audit": { recordAudit: async (entry, tx) => { assert.equal(tx, session); audits.push(entry); } },
     "@/lib/db-transaction": { withDbTransaction: async (work) => work(session) },
     "@/models/PlanDB": {
-      findByIdAndUpdate: async (key, update, options) => {
+      findOneAndUpdate: async (filter, update, options) => {
         assert.equal(options.session, session);
-        if (key !== String(id)) return null;
+        if (filter._id !== String(id) || plan.deletedAt || (filter.purchaseKind && filter.purchaseKind !== plan.purchaseKind)) return null;
         Object.assign(plan, update.$set);
         for (const field of Object.keys(update.$unset ?? {})) delete plan[field];
         return plan;
@@ -1531,8 +1578,7 @@ test("admin plan edits validate the offer and preserve its current availability"
 
   assert.equal((await request({ priceCents: 0 })).status, 400);
   assert.equal((await request({ purchaseKind: "package", maxActiveEvents: null })).status, 400);
-  assert.equal((await request({ purchaseKind: "monthly", maxActiveEvents: null })).status, 200);
-  assert.equal(plan.maxActiveEvents, null);
+  assert.equal((await request({ purchaseKind: "monthly", maxActiveEvents: null })).status, 404);
   assert.equal((await request({ id: otherEventId })).status, 404);
   assert.equal((await request({})).status, 200);
   assert.equal(plan.name, "Pacote renovado");
@@ -1541,10 +1587,13 @@ test("admin plan edits validate the offer and preserve its current availability"
   assert.equal(plan.publicationPeriodDays, 45);
   assert.equal(plan.available, false);
 
-  assert.equal((await request({ purchaseKind: "manual", peoplePerEvent: undefined, periodDays: 90 })).status, 200);
-  assert.equal(plan.periodDays, 90);
-  assert.equal(plan.peoplePerEvent, undefined);
-  assert.deepEqual(audits.map((entry) => entry.action), ["plan.update", "plan.update", "plan.update"]);
+  assert.equal((await request({ purchaseKind: "manual", peoplePerEvent: undefined, periodDays: 90 })).status, 404);
+  const action = (body) => POST(new NextRequest(origin + "/api/admin/planos", { method: "POST", body: JSON.stringify({ id: String(id), ...body }) }));
+  assert.equal((await action({ action: "delete" })).status, 200);
+  assert.ok(plan.deletedAt instanceof Date);
+  assert.equal(plan.available, false);
+  assert.equal((await action({ action: "availability", available: true })).status, 404);
+  assert.deepEqual(audits.map((entry) => entry.action), ["plan.update", "plan.delete"]);
   admin = false;
   assert.equal((await request({})).status, 401);
 });
@@ -1827,6 +1876,7 @@ test("billing entitlements prioritize monthly capacity and expose package credit
   const insufficient = await billing.getBillingEntitlements(orgId);
   assert.equal(insufficient.publicationAllowed, false);
   assert.equal(insufficient.publicationCreditCost, 2);
+  assert.equal(insufficient.availableCredits, 1);
 
   charges = [
     { _id: chargeId, packageCreditGrant: 1, peoplePerEvent: 100, validUntil: new Date(Date.now() + 30 * 86400000) },
@@ -1962,14 +2012,15 @@ test("package publication debits the configured credit cost across compatible ba
   assert.ok(ledgers.some((entry) => entry.kind === "credit_consumed" && entry.metadata.creditsConsumed === 2));
 });
 
-test("event publication rights expire independently for package and monthly benefits", async () => {
+test("prepaid publication rights ignore dates but require approved charges; monthly rights expire", async () => {
   const orgId = new ObjectId(owner.organizationId);
+  let chargeApproved = true;
   const billing = loadSource("lib/billing.ts", {
     "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
     "@/lib/admin-settings": { getPublicationCreditCost: async () => 1 },
     "@/models/BillingLedgerDB": { create: async () => [] },
     "@/models/CheckoutChargeDB": {
-      findOne: () => ({ lean: async () => null }),
+      findOne: () => ({ lean: async () => chargeApproved ? { _id: new ObjectId() } : null }),
     },
     "@/models/EventPublicationDB": {},
     "@/models/SubscriptionDB": {
@@ -1997,7 +2048,9 @@ test("event publication rights expire independently for package and monthly bene
       validUntil: new Date(Date.now() - 1000),
     },
   });
-  assert.equal(expiredPackage, false);
+  assert.equal(expiredPackage, true);
+  chargeApproved = false;
+  assert.equal(await billing.isEventPublicationActive({ organizationId: orgId, billingGrant: { kind: "package", chargeId: new ObjectId(), peoplePerEvent: 100, mode: "test", status: "active" } }), false);
 
   const expiredMonthly = await billing.isEventPublicationActive({
     organizationId: orgId,
@@ -2090,6 +2143,7 @@ test("admin payment reprocess requires an admin, queries the provider and is aud
 test("organizer profile stores a validated phone and rejects invalid numbers", async () => {
   const user = { name: "Ana", phone: undefined, async save() { return this; } };
   const { PATCH } = loadSource("app/api/organizador/conta/route.ts", {
+    "@/lib/profile-photo": { uploadProfilePhoto: async () => { throw new Error("unexpected upload"); }, deleteProfilePhoto: async () => {} },
     "@/lib/audit": { recordAudit: async () => {} },
     "@/lib/db-transaction": { withDbTransaction: (work) => work({}) },
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
@@ -2254,9 +2308,12 @@ test("executive dashboard windows use equivalent completed calendar days in São
 
 test("organizer RSVP unread count and read mutation are restricted to owned events", async () => {
   const queries = [];
+  const billingQueries = [];
   const { GET, PATCH } = loadSource("app/api/organizador/notificacoes/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
     "@/lib/mongodb": async () => {},
+    "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "test" },
+    "@/models/BillingLedgerDB": { countDocuments: async filter => { billingQueries.push(filter); return 2; }, updateMany: async filter => { billingQueries.push(filter); return { modifiedCount: 0 }; } },
     "@/models/EventDB": { find: (filter) => { assert.equal(filter.organizationId, owner.organizationId); return { select: () => ({ lean: async () => [{ _id: ownEventId }] }) }; } },
     "@/models/ParticipationRequestDB": { countDocuments: async (filter) => { queries.push(filter); return 0; } },
     "@/models/RSVPChangeNotificationDB": { countDocuments: async (filter) => { queries.push(filter); return 1; }, updateMany: async (filter) => { queries.push(filter); return { modifiedCount: 0 }; } },
@@ -2264,8 +2321,12 @@ test("organizer RSVP unread count and read mutation are restricted to owned even
   const url = origin + "/api/organizador/notificacoes";
   const data = await (await GET(new NextRequest(url))).json();
   assert.equal(data.unread, 1);
+  assert.equal(data.billingUnread, 2);
   assert.equal((await PATCH(new NextRequest(url, { method: "PATCH", body: JSON.stringify({ ids: [otherEventId] }) }))).status, 200);
+  assert.equal((await PATCH(new NextRequest(url, { method: "PATCH", body: JSON.stringify({ ids: [otherEventId], kind: "billing" }) }))).status, 200);
   for (const filter of queries) assert.deepEqual(filter.eventId.$in, [ownEventId]);
+  for (const filter of billingQueries) { assert.equal(filter.organizationId, owner.organizationId); assert.equal(filter.kind, "subscription_renewed"); assert.equal(filter.mode, "test"); }
+  assert.deepEqual(billingQueries[1]._id.$in, [otherEventId]);
 });
 
 test("global admin notification clearing never mutates organizer events", async () => {
@@ -2288,7 +2349,8 @@ test("RSVP response emails distinguish statuses and target verified organization
     "@/lib/admin-settings": { getSmtpSettings: async () => ({ enabled: true }), getAdminSettingsRecord: async () => ({}) },
     "@/lib/smtp": { isSmtpConfigured: () => true, sendNotificationEmail: async (_smtp, mail) => { sent.push(mail); } },
     "@/lib/email-variables": { resolvePublicAppUrl: () => origin },
-    "@/models/EventDB": { findById: () => ({ select: () => ({ lean: async () => ({ organizationId: owner.organizationId, eventName: "Casamento" }) }) }) },
+    "@/lib/timezone": { formatDateTimeInTimeZone: () => "07/12/2026 18:00" },
+    "@/models/EventDB": { findById: () => ({ select: () => ({ lean: async () => ({ organizationId: owner.organizationId, eventName: "Casamento", dateOfEvent: "2026-12-10", timeOfEvent: "19:00", addressOfEvent: "Salão", city: "Brasília", state: "DF" }) }) }) },
     "@/models/GuestAccountDB": { findById: () => ({ select: () => ({ lean: async () => ({ email: "guest@example.test", emailVerified: true }) }) }) },
     "@/models/OrganizationMemberDB": { find: (filter) => { assert.equal(filter.organizationId, owner.organizationId); assert.equal(filter.role, "owner"); return { select: () => ({ lean: async () => [{ userId: owner.userId }] }) }; } },
     "@/models/UserDB": { find: (filter) => { assert.equal(filter.role, "organizer"); assert.deepEqual(filter._id.$in, [owner.userId]); return { select: () => ({ lean: async () => [{ login: "owner@example.test" }] }) }; } },
@@ -2300,6 +2362,8 @@ test("RSVP response emails distinguish statuses and target verified organization
   assert.equal(new Set(sent.filter(mail => mail.to === "guest@example.test").map(mail => mail.subject)).size, 3);
   assert.equal(sent.filter(mail => mail.to === "owner@example.test").length, 3);
   assert.ok(sent[0].text.includes("2 adulto(s) e 1 criança(s)"));
+  assert.ok(sent[0].text.includes("10/12/2026"));
+  assert.ok(sent[0].text.includes("Salão"));
   assert.ok(sent.every(mail => mail.html.includes("/images/logo.png")));
 });
 
@@ -2466,6 +2530,8 @@ test("expired invitation exposes only event name and closure flag, not private d
 test("expired guest gift list cannot be read or mutated", async () => {
   const { GET, POST } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
     "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
+    "@/lib/rsvp-change-notification": { recordRSVPChanges: async () => assert.fail("must not notify for closed invitation") },
+    "@/lib/gift-reservation-email": { sendGiftReservationEmail: async () => assert.fail("must not email for closed invitation") },
     "@/lib/mongodb": async () => {},
     "@/lib/gift-list": { giftIdSchema: loadPackage("zod").string(), readGiftList: async () => assert.fail("must not read gifts"), hasAvailableGift: {} },
     "@/lib/guest-auth": { getGuestSessionIdentity: async () => null },
@@ -2479,4 +2545,46 @@ test("expired guest gift list cannot be read or mutated", async () => {
   const context = { params: Promise.resolve({ eventId: ownEventId }) };
   assert.equal((await GET(new NextRequest(origin), context)).status, 404);
   assert.equal((await POST(new NextRequest(origin, { method: "POST", body: JSON.stringify({ id: ownEventId, action: "reserve" }) }), context)).status, 404);
+});
+
+test("live billing balance is scoped to the authenticated organizer and version changes with credits", async () => {
+  const { organizerBillingVersion } = loadSource("lib/organizer-billing-version.ts", {});
+  let scope = null;
+  let credits = 2;
+  let calls = 0;
+  const { GET } = loadSource("app/api/organizador/saldo/route.ts", {
+    "@/lib/mongodb": async () => {},
+    "@/lib/organizer-auth": {
+      getOrganizerScope: async () => scope,
+      organizerAuthorizationError: () => NextResponse.json({ message: "unauthorized" }, { status: 401 }),
+    },
+    "@/lib/billing": { getBillingEntitlements: async id => {
+      calls++;
+      assert.equal(String(id), owner.organizationId);
+      return { availableCredits: credits, creditOptions: [], subscriptionStatus: "inactive", subscription: null, monthlyUsage: { used: 0, limit: 0 }, publicationCreditCost: 1 };
+    } },
+    "@/lib/organizer-billing-version": { organizerBillingVersion },
+  });
+  const request = new NextRequest(origin + "/api/organizador/saldo?organizationId=" + otherOrganization);
+  assert.equal((await GET(request)).status, 401);
+  assert.equal(calls, 0);
+  scope = owner;
+  const response = await GET(request);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  const first = await response.json();
+  assert.equal(first.availableCredits, 2);
+  assert.equal((await (await GET(request)).json()).version, first.version);
+  credits = 5;
+  const updated = await (await GET(request)).json();
+  assert.equal(updated.availableCredits, 5);
+  assert.notEqual(updated.version, first.version);
+});
+
+
+test("profile photo ownership is restricted to its own Cloudinary folder", () => {
+  const { managedProfilePhoto } = loadSource("lib/profile-photo.ts", {"@/lib/admin-settings":{}});
+  const photo = "https://res.cloudinary.com/demo/image/upload/v123/conviteplus/profiles/" + owner.userId + "/12345678-abcd-4321-abcd-123456789012.jpg";
+  assert.ok(managedProfilePhoto(photo, owner.userId));
+  assert.equal(managedProfilePhoto(photo, otherOrganization), null);
+  assert.equal(managedProfilePhoto("https://lh3.googleusercontent.com/photo", owner.userId), null);
 });

@@ -77,6 +77,7 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
   useEffect(() => {
     if (approved && !refreshed.current) {
       refreshed.current = true;
+      window.dispatchEvent(new Event("conviteplus:billing-check"));
       router.refresh();
     }
   }, [approved, router]);
@@ -118,7 +119,7 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
             <CheckCircle2 className="size-8" />
           </span>
           <p className="mt-4 text-xs font-semibold tracking-[0.16em] text-app-success-ink uppercase">Pagamento confirmado</p>
-          <h1 className="mt-2 font-heading text-3xl font-semibold">Tudo pronto para celebrar!</h1>
+          <h1 className="mt-2 font-heading text-3xl font-semibold">{data.order.kind === "monthly" ? "Excelente escolha!" : "Tudo pronto para celebrar!"}</h1>
         </div>
         <div className="space-y-5 p-6">
           <div className="rounded-[1.25rem] bg-app-surface-muted p-4">
@@ -134,7 +135,7 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
           )}
           {data.publication?.status === "active" || data.event?.published ? (
             <p className="flex items-center gap-2 text-sm font-medium text-app-success-ink"><Sparkles className="size-4" /> O direito de publicação está disponível.</p>
-          ) : data.order.kind === "monthly" && <p className="text-sm font-semibold text-app-success-ink">A assinatura está disponível na sua área de cobrança.</p>}
+          ) : data.order.kind === "monthly" && <p className="text-sm font-semibold text-app-success-ink">Seu pagamento foi confirmado. Aproveite os benefícios do seu plano e confira a validade na sua assinatura.</p>}
           {data.event?.localCoverPending && !data.event.published && <p className="text-sm text-app-ink-muted">Pagamento confirmado. Abra o convite neste mesmo navegador e clique em Publicar para enviar a foto e concluir a publicação.</p>}
           <div className="flex flex-col gap-2 sm:flex-row">
             {data.order.eventId && <Link href={`/organizador/eventos/${data.order.eventId}`} className={buttonVariants({ className: "min-h-11" })}>{data.event?.localCoverPending && !data.event.published ? "Concluir publicação" : "Abrir convite"}</Link>}
