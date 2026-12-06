@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { GiftTypeIcon } from "@/components/gift-type-icon";
 import { uploadCover } from "@/lib/studio-local-cover";
+import { validPixCopyPaste } from "@/lib/gift-pix";
 
 export type GiftDraft = { id?: string; name: string; description: string; quantity: number; url: string; image: string; kind?: "physical" | "pix"; pixKey?: string; pixQr?: string; pixCopyPaste?: string; suggestedAmount?: number; reserved?: number; received?: number };
 
@@ -33,12 +34,12 @@ export function GiftEditor({ item, onClose, onSave }: { item?: GiftDraft; onClos
     const cents=amount.trim()?Math.round(Number(amount.replace(",","."))*100):0;
     if(name.trim().length<2){setError("Informe um nome com pelo menos 2 caracteres.");return;}
     if(kind==="physical"&&(!Number.isInteger(quantity)||quantity<minimum||quantity>100||!validUrl(url)||!validUrl(image))){setError("Confira a quantidade e os links HTTPS.");return;}
-    if(kind==="pix"&&(!pixKey.trim()&&!pixQr&&!pixCopyPaste.trim()&&!file||!Number.isFinite(cents)||cents<0||cents>100000000||!validUrl(pixQr)||pixCopyPaste.trim()&&!/^000201[0-9A-Za-z+\-./ @_:]+$/.test(pixCopyPaste.trim()))){setError("Informe uma chave, QR Code ou código Pix válido e confira o valor.");return;}
+    if(kind==="pix"&&(!pixKey.trim()&&!pixQr&&!pixCopyPaste.trim()&&!file||!Number.isFinite(cents)||cents<0||cents>100000000||!validUrl(pixQr)||pixCopyPaste.trim()&&!validPixCopyPaste(pixCopyPaste.trim()))){setError("Informe uma chave, QR Code ou código Pix válido e confira o valor.");return;}
     setBusy(true);
     try {
       const uploaded=file?await uploadCover(file,setProgress):null;
       const gift:GiftDraft={...item,name:name.trim(),description:description.trim(),kind,quantity:kind==="pix"?1:quantity,url:kind==="physical"?url.trim():"",image:kind==="physical"?(uploaded??image.trim()):"",pixKey:kind==="pix"?pixKey.trim():"",pixQr:kind==="pix"?(uploaded??pixQr.trim()):"",pixCopyPaste:kind==="pix"?pixCopyPaste.trim():"",suggestedAmount:kind==="pix"?cents:0};
-      if(await onSave(gift)!==false)onClose();
+      if(await onSave(gift)!==false)onClose();else setError("Não foi possível salvar. Confira os dados e tente novamente.");
     }catch(e){setError(e instanceof Error?e.message:"Não foi possível salvar.");}finally{setBusy(false);}
   }
   return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose()}}>

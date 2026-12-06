@@ -1,5 +1,6 @@
 import { z } from "zod";
 import GiftItemDB from "@/models/GiftItemDB";
+import { validPixCopyPaste } from "@/lib/gift-pix";
 
 export const giftIdSchema = z.string().regex(/^[a-f0-9]{24}$/i);
 const httpsUrl = z.union([z.literal(""), z.url({ protocol: /^https$/ }).max(1024)]);
@@ -17,7 +18,7 @@ export const giftFields = z.object({
 }).strict();
 export function validGiftKind(gift: z.infer<typeof giftFields>) {
   if (gift.kind === "physical") return !gift.pixKey && !gift.pixQr && !gift.pixCopyPaste && !gift.suggestedAmount;
-  return gift.quantity === 1 && !gift.url && !gift.image && Boolean(gift.pixKey || gift.pixQr || gift.pixCopyPaste) && (!gift.pixCopyPaste || /^000201[0-9A-Za-z+\-./ @_:]+$/.test(gift.pixCopyPaste));
+  return gift.quantity === 1 && !gift.url && !gift.image && Boolean(gift.pixKey || gift.pixQr || gift.pixCopyPaste) && (!gift.pixCopyPaste || validPixCopyPaste(gift.pixCopyPaste));
 }
 export const giftInput = giftFields.refine(validGiftKind, { message: "Confira o tipo do presente e os dados do Pix." });
 export const studioGiftInput = giftFields.extend({ id: giftIdSchema.optional() }).refine(validGiftKind, { message: "Confira o tipo do presente e os dados do Pix." });
