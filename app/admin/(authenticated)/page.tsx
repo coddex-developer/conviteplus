@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowDownRight, ArrowUpRight, CreditCard, Mail, Package, Star, UsersRound, Wallet } from "lucide-react";
+import { BillingFormPanel } from "@/components/dashboard/billing-forms";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { hasValidAdminSession } from "@/lib/admin-auth";
@@ -91,14 +92,13 @@ function MonthChart({ id, title, detail, series, format, variant = "bars" }: {
               {series.map(({ label }) => <span key={label}>{label}</span>)}
             </div>
           </div>
-          <details className="mt-3 text-sm">
-            <summary className="w-fit cursor-pointer font-medium text-app-brand-ink">Ver valores por mês</summary>
+          <div className="mt-3"><BillingFormPanel title="Ver valores por mês" description="Consulte as informações do painel.">
             <dl className="mt-2 grid gap-1 border-t border-app-line pt-2 text-app-ink-muted">
               {series.map(({ label, value }) => (
                 <div key={label} className="flex justify-between gap-2"><dt>{label}</dt><dd className="tabular-nums">{format(value)}</dd></div>
               ))}
             </dl>
-          </details>
+          </BillingFormPanel></div>
         </>
       )}
     </section>
@@ -228,8 +228,7 @@ async function ExecutiveOverview({ searchParams }: DashboardProps) {
         </section>
       </div>
 
-      <details className="rounded-xl border border-app-line bg-app-surface p-4 text-sm text-app-ink-muted shadow-app-sm sm:p-5">
-        <summary className="w-fit cursor-pointer font-semibold text-app-ink">Mais indicadores do período</summary>
+      <div className="mt-3"><BillingFormPanel title="Mais indicadores do período" description="Consulte as informações do painel.">
         <section aria-label="Mais indicadores" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric title="Receita após estornos" value={current.finance.unverified ? "Indisponível" : formatBrl(adjustedRevenue)} icon={<CreditCard aria-hidden="true" className={commonIcon} />}>
           {current.finance.unverified ? <p>{number.format(current.finance.unverified)} cobranças sem conciliação verificável</p> :
@@ -252,17 +251,16 @@ async function ExecutiveOverview({ searchParams }: DashboardProps) {
           <p>{number.format(current.converted)} de {number.format(current.organizations)} com compra aprovada no período do cadastro</p>
         </Metric>
         </section>
-      </details>
+      </BillingFormPanel></div>
 
-      <details className="rounded-xl border border-app-line bg-app-surface p-4 text-sm text-app-ink-muted shadow-app-sm sm:p-5">
-        <summary className="w-fit cursor-pointer font-semibold text-app-ink">Como os indicadores são calculados</summary>
+      <div className="mt-3"><BillingFormPanel title="Como os indicadores são calculados" description="Consulte as informações do painel.">
         <ul className="mt-3 list-disc space-y-2 pl-5">
           <li>A receita bruta soma uma aprovação reconhecida por cobrança do Mercado Pago em produção. Recebimentos manuais e pagamentos duplicados em revisão ficam fora da série.</li>
           <li>A receita após estornos atribui estornos e chargebacks confirmados ao período da aprovação original. A medição é atualizada com a conciliação mais recente e antecede taxas, impostos e perdas de disputas ainda abertas.</li>
           <li>A conversão conta organizações cadastradas e com ao menos uma compra aprovada dentro do mesmo intervalo. Cada organização consta uma vez, inclusive se tiver comprado mais de um pacote ou assinatura.</li>
           <li>As ativações contam cada convite uma vez por período no histórico de produção. Os convites vigentes e as assinaturas refletem a posição atual.</li>
         </ul>
-      </details>
+      </BillingFormPanel></div>
     </main>
   );
 }
