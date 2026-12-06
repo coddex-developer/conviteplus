@@ -5,6 +5,7 @@ export async function getBillingCatalog() {
   const mode = await mercadoPagoActiveMode();
   const offers = await PlanDB.find({
     available: true,
+    deletedAt: null,
     purchaseKind: { $in: ["monthly", "package"] },
     peoplePerEvent: { $gt: 0 },
     priceCents: { $gt: 0 },
