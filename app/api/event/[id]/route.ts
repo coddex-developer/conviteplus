@@ -25,7 +25,7 @@ export async function GET(
 
     try {
         await dbConnect();
-        const event = await EventDB.findOne({ _id: id, published: { $ne: false }, archivedAt: null })
+        const event = await EventDB.findOne({ _id: id, published: { $ne: false }, archivedAt: null, ticketingMode: { $ne: true } })
             .select("organizationId billingGrant image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline")
             .lean();
         if (!event || !(await isEventPublicationActive(event))) {

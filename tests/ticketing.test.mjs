@@ -231,3 +231,38 @@ test("multiple tickets enforce integer quantity, exact total and unique order se
 test("coupon normalizes code and calculates discounts in integer cents",()=>{const {couponCode,discountedUnitPrice}=load("lib/ticketing/coupon-rules.ts");assert.equal(couponCode(" verão "),null);assert.equal(couponCode(" vip10 "),"VIP10");assert.equal(discountedUnitPrice(1999,1000),1800);assert.equal(discountedUnitPrice(1,9000),1);assert.equal(discountedUnitPrice(1000,10000),null);});
 
 test("transferred holder no longer matches the original account",()=>{const {holderFilter,currentHolder}=load("lib/ticketing/holder.ts");assert.equal(currentHolder({accountId:"buyer"}),"buyer");assert.equal(currentHolder({accountId:"buyer",holderAccountId:"recipient"}),"recipient");assert.deepEqual(holderFilter("buyer"),{$or:[{holderAccountId:"buyer"},{holderAccountId:null,accountId:"buyer"}]});});
+
+
+test("legacy public links redirect only to active or cancelled ticket events, never to drafts or traditional invites", async () => {
+  const flags = ["TICKETING_EXPERIMENTAL", "TICKETING_FREE_ENABLED"];
+  const previous = flags.map(key => process.env[key]);
+  const id = "507f1f77bcf86cd799439013";
+  let event = { published: true }, config = { enabled: true }, active = true, connections = 0;
+  const query = value => ({ select: () => ({ lean: async () => value }) });
+  const { publicTicketDestination } = load("lib/ticketing/public-destination.ts", {
+    "@/lib/mongodb": async () => { connections++; },
+    "@/models/EventDB": { findOne: filter => { assert.deepEqual(filter, { _id: id, published: true, archivedAt: null, ticketingMode: true }); return query(event); } },
+    "@/models/EventTicketConfigDB": { findOne: filter => { assert.deepEqual(filter, { eventId: id }); return query(config); } },
+    "@/lib/billing": { isEventPublicationActive: async () => active },
+  });
+  try {
+    flags.forEach(key => { process.env[key] = "false"; });
+    assert.equal(await publicTicketDestination(id), null);
+    assert.equal(connections, 0);
+    flags.forEach(key => { process.env[key] = "true"; });
+    assert.equal(await publicTicketDestination("invalid"), null);
+    assert.equal(connections, 0);
+    assert.equal(await publicTicketDestination(id), "/ingressos/" + id);
+    config = { enabled: false, cancelledAt: new Date() };
+    assert.equal(await publicTicketDestination(id), "/ingressos/" + id);
+    config = { enabled: false };
+    assert.equal(await publicTicketDestination(id), null);
+    config = { enabled: true };
+    active = false;
+    assert.equal(await publicTicketDestination(id), null);
+    active = true; event = null;
+    assert.equal(await publicTicketDestination(id), null);
+  } finally {
+    flags.forEach((key, i) => { if (previous[i] === undefined) delete process.env[key]; else process.env[key] = previous[i]; });
+  }
+});
