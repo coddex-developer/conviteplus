@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { CalendarDays, Layers3, Package, SlidersHorizontal } from "lucide-react";
 import { redirect } from "next/navigation";
-import { PlanAvailability, PlanEditor } from "@/components/dashboard/billing-forms";
+import { PlanAvailability, PlanDelete, PlanEditor } from "@/components/dashboard/billing-forms";
 import { PublicationCreditCostForm } from "@/components/dashboard/publication-credit-cost-form";
 import { BillingNav } from "@/components/dashboard/billing-nav";
 import { Badge } from "@/components/ui/badge";
@@ -26,10 +27,12 @@ function PlanDetail({ label, value }: { label: string; value: string | number })
   );
 }
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
+  const { tipo } = await searchParams;
+  const modality = tipo === "avulso" ? "package" : "monthly";
   const [plans, publicationCreditCost] = await Promise.all([
-    PlanDB.find().sort({ available: -1, _id: -1 }).lean(),
+    PlanDB.find({ deletedAt: null, purchaseKind: modality }).sort({ available: -1, _id: -1 }).lean(),
     getPublicationCreditCost(),
   ]);
   const available = plans.filter((plan) => plan.available).length;
@@ -39,10 +42,14 @@ export default async function Page() {
       <PageHeader
         eyebrow="Cobrança"
         title="Planos e créditos"
-        description="Gerencie as assinaturas mensais, os pacotes de publicação e os planos de ativação manual."
-        actions={<PlanEditor />}
+        description="Gerencie assinaturas mensais e pacotes de créditos avulsos."
+        actions={<PlanEditor key={modality} modality={modality} />}
       />
       <BillingNav current="Planos e créditos" />
+      <nav aria-label="Modalidades do catálogo" className="flex flex-wrap gap-2">
+        <Link href="/admin/planos" aria-current={modality === "monthly" ? "page" : undefined} className={`rounded-app-lg border border-app-line px-4 py-2 text-sm font-semibold ${modality === "monthly" ? "bg-app-brand-soft text-app-brand-ink" : "bg-app-surface"}`}>Assinaturas mensais</Link>
+        <Link href="/admin/planos?tipo=avulso" aria-current={modality === "package" ? "page" : undefined} className={`rounded-app-lg border border-app-line px-4 py-2 text-sm font-semibold ${modality === "package" ? "bg-app-brand-soft text-app-brand-ink" : "bg-app-surface"}`}>Créditos avulsos</Link>
+      </nav>
       <PublicationCreditCostForm initialCost={publicationCreditCost} />
 
       {plans.length === 0 ? (
@@ -106,6 +113,7 @@ export default async function Page() {
                       peoplePerEvent: peoplePerEvent ?? undefined, creditValidityDays, publicationPeriodDays,
                     }} />
                     <PlanAvailability id={id} available={plan.available} />
+                    <PlanDelete id={id} name={name} />
                   </footer>
                 </article>
               );
