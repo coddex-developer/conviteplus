@@ -12,6 +12,7 @@ const schema = new mongoose.Schema(
     googleName: { type: String, trim: true, maxlength: 100 },
     googlePicture: { type: String, maxlength: 2048 },
     profilePicture: { type: String, maxlength: 2048 },
+    profilePictureUpdatedAt: { type: Date },
   },
   { timestamps: true },
 );

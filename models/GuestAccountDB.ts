@@ -41,6 +41,8 @@ const GuestAccountSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    profilePicture: { type: String, maxlength: 2048 },
+    profilePictureUpdatedAt: { type: Date },
     googlePicture: {
       type: String,
       trim: true,
@@ -63,7 +65,7 @@ for (const field of ["phone", "email", "googleSub"]) {
 }
 
 const cachedModel = mongoose.models.GuestAccountDB;
-if (cachedModel && !cachedModel.schema.path("active")) {
+if (cachedModel && (!cachedModel.schema.path("active") || !cachedModel.schema.path("profilePicture"))) {
   mongoose.deleteModel("GuestAccountDB");
 }
 

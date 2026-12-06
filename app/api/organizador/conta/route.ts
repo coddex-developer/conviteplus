@@ -32,7 +32,7 @@ export async function PATCH(request: NextRequest) {
         }
         user.name = data.data.name;
         user.phone = phone || undefined;
-        if (newPhoto) user.profilePicture = newPhoto;
+        if (newPhoto) { user.profilePicture = newPhoto; user.profilePictureUpdatedAt = new Date(); }
         await user.save({ session });
         await recordAudit({
           actorId: scope.userId, role: "organizer", organizationId: scope.organizationId,
