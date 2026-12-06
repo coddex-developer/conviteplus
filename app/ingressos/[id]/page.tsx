@@ -8,10 +8,11 @@ import EventDB from "@/models/EventDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import EventTicketLotDB from "@/models/EventTicketLotDB";
 import { getGuestSessionFromCookies } from "@/lib/guest-auth";
+import { sellerCredentials } from "@/lib/ticketing/marketplace";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import TicketRegistration from "@/components/guest/ticket-registration";
 export const metadata: Metadata = { title: "ConvitePlus | Ingressos", robots: { index: false, follow: false } };
-type Lot = { _id: unknown; name: string; capacity: number; allocated?: number };
+type Lot = { _id: unknown; name: string; priceCents: number; capacity: number; allocated?: number };
 async function Content({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (process.env.TICKETING_EXPERIMENTAL !== "true" || process.env.TICKETING_FREE_ENABLED !== "true" || !/^[a-f0-9]{24}$/i.test(id)) notFound();
@@ -22,14 +23,15 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   if (!config) notFound();
   const now = new Date();
   const open = config.registrationClosesAt > now && (!event.rsvpDeadline || event.rsvpDeadline > now);
-  const lots = open ? await EventTicketLotDB.find({ eventId: id, organizationId: event.organizationId, status: "active", priceCents: 0, startsAt: { $lte: now }, endsAt: { $gt: now } }).select("name capacity allocated").sort({ startsAt: 1 }).limit(100).lean<Lot[]>() : [];
+  const paidEnabled = Boolean(event.organizationId && await sellerCredentials(event.organizationId));
+  const lots = open ? await EventTicketLotDB.find({ eventId: id, organizationId: event.organizationId, status: "active", ...(paidEnabled ? {} : { priceCents: 0 }), startsAt: { $lte: now }, endsAt: { $gt: now } }).select("name priceCents capacity allocated").sort({ startsAt: 1 }).limit(100).lean<Lot[]>() : [];
   const identity = await getGuestSessionFromCookies();
   return <main className="app-scope mx-auto min-h-screen max-w-3xl space-y-5 bg-app-canvas p-4 text-app-ink sm:p-8">
     <Link href="/" className="text-sm font-semibold text-app-brand-ink">ConvitePlus</Link>
     <h1 className="font-heading text-3xl font-bold break-words">{event.eventName}</h1>
-    <p className="text-app-ink-muted">{open ? "Escolha seu ingresso gratuito. Cada conta pode emitir um ingresso por evento." : "Inscrições encerradas."}</p>
-    {lots.map((lot: Lot) => <article key={String(lot._id)} className="space-y-3 rounded-2xl border border-app-line bg-app-surface p-5"><h2 className="text-lg font-semibold">{lot.name}</h2><p>Gratuito · {Math.max(0, Math.min(lot.capacity - (lot.allocated ?? 0), config.capacity - config.allocated, (event.billingGrant?.peoplePerEvent ?? 0) - config.allocated))} vagas disponíveis</p>{identity ? <TicketRegistration eventId={id} lotId={String(lot._id)} /> : <Link href={`/convidado/entrar?next=${encodeURIComponent("/ingressos/" + id)}`} className="inline-flex rounded-xl border px-4 py-3 font-semibold">Entrar para inscrever-se</Link>}</article>)}
-    {open && !lots.length && <p>Nenhum lote gratuito está disponível neste horário.</p>}
+    <p className="text-app-ink-muted">{open ? "Escolha seu ingresso. Cada conta pode emitir um ingresso por evento. Compras pagas disponíveis apenas em ambiente de teste." : "Inscrições encerradas."}</p>
+    {lots.map((lot: Lot) => <article key={String(lot._id)} className="space-y-3 rounded-2xl border border-app-line bg-app-surface p-5"><h2 className="text-lg font-semibold">{lot.name}</h2><p>{lot.priceCents > 0 ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(lot.priceCents / 100) + " · Teste" : "Gratuito"} · {Math.max(0, Math.min(lot.capacity - (lot.allocated ?? 0), config.capacity - config.allocated, (event.billingGrant?.peoplePerEvent ?? 0) - config.allocated))} vagas disponíveis</p>{identity ? <TicketRegistration eventId={id} lotId={String(lot._id)} paid={lot.priceCents > 0} /> : <Link href={`/convidado/entrar?next=${encodeURIComponent("/ingressos/" + id)}`} className="inline-flex rounded-xl border px-4 py-3 font-semibold">Entrar para inscrever-se</Link>}</article>)}
+    {open && !lots.length && <p>Nenhum lote está disponível neste horário.</p>}
     {identity && <Link href="/convidado/ingressos" className="underline">Meus ingressos</Link>}
   </main>;
 }

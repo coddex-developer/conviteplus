@@ -9,16 +9,16 @@ import EventDB from "@/models/EventDB";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import TicketWalletActions from "@/components/guest/ticket-wallet-actions";
 
-type TicketRow = { _id: unknown; eventId: unknown; status: "issued" | "used" | "cancelled" };
+type TicketRow = { _id: unknown; eventId: unknown; orderId?: unknown; status: "reserved" | "issued" | "used" | "cancelled" };
 type EventRow = { _id: unknown; eventName?: string; dateOfEvent?: string; timeOfEvent?: string };
-const labels = { issued: "Válido", used: "Utilizado", cancelled: "Cancelado" };
+const labels = { reserved: "Aguardando pagamento ou conciliação", issued: "Válido", used: "Utilizado", cancelled: "Cancelado" };
 async function Content() {
   if (process.env.TICKETING_EXPERIMENTAL !== "true") notFound();
   const identity = await getGuestSessionFromCookies();
   if (!identity) redirect("/convidado/entrar");
   await dbConnect();
   const verified = await GuestAccountDB.exists({ _id: identity.accountId, active: { $ne: false }, emailVerified: true });
-  const tickets = verified ? await EventTicketDB.find({ accountId: identity.accountId }).select("_id eventId status").sort({ _id: -1 }).limit(100).lean<TicketRow[]>() : [];
+  const tickets = verified ? await EventTicketDB.find({ accountId: identity.accountId }).select("_id eventId status orderId").sort({ _id: -1 }).limit(100).lean<TicketRow[]>() : [];
   const events = tickets.length ? await EventDB.find({ _id: { $in: tickets.map((ticket: TicketRow) => ticket.eventId) }, published: true, archivedAt: null }).select("_id eventName dateOfEvent timeOfEvent").lean<EventRow[]>() : [];
   const byId = new Map(events.map((event: EventRow) => [String(event._id), event] as const));
   return <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
@@ -29,7 +29,7 @@ async function Content() {
       {tickets.map((ticket: TicketRow) => { const event = byId.get(String(ticket.eventId)); return <article key={String(ticket._id)} className="space-y-3 rounded-2xl border border-app-line bg-app-surface p-4 shadow-app-sm">
         <h2 className="font-heading text-lg font-semibold">{event?.eventName || "Evento indisponível"}</h2>
         <p className="text-sm font-medium">{labels[ticket.status] ?? "Indisponível"}</p>
-        {ticket.status === "issued" && event && <TicketWalletActions eventId={String(ticket.eventId)} />}
+        {ticket.status === "issued" && event && <TicketWalletActions eventId={String(ticket.eventId)} paid={Boolean(ticket.orderId)} />}
       </article>; })}
     </section>}
   </main>;

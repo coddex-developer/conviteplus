@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import TicketQr from "@/components/guest/ticket-qr";
 
-export default function TicketWalletActions({ eventId }: { eventId: string }) {
+export default function TicketWalletActions({ eventId, paid = false }: { eventId: string; paid?: boolean }) {
   const router = useRouter();
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,7 @@ export default function TicketWalletActions({ eventId }: { eventId: string }) {
   return <div className="space-y-3">
     <div className="flex flex-wrap gap-2">
       <button type="button" disabled={busy} onClick={() => token ? setToken("") : void run("recover")} className={button}>{token ? "Ocultar código" : "Gerar código de entrada"}</button>
-      <button type="button" disabled={busy} onClick={() => setCancelConfirm(true)} className={button + " text-app-danger-ink"}>Cancelar ingresso</button>
+      {!paid && <button type="button" disabled={busy} onClick={() => setCancelConfirm(true)} className={button + " text-app-danger-ink"}>Cancelar ingresso</button>}{paid && <p className="text-xs text-app-ink-muted">Ingressos pagos exigem conciliação de estorno pelo organizador.</p>}
     </div>
     {token && <div className="rounded-xl border border-app-line bg-app-surface-muted p-3"><p className="text-xs">Apresente este código ao responsável pela entrada.</p><TicketQr token={token} /><code className="block break-all select-all text-sm">{token}</code></div>}
     {cancelConfirm && <div role="group" aria-label="Confirmar cancelamento" className="space-y-2 rounded-xl border border-app-line p-3"><p className="text-sm">Cancelar invalida o ingresso e libera sua vaga. Deseja continuar?</p><div className="flex gap-2"><button type="button" disabled={busy} className={button} onClick={() => setCancelConfirm(false)}>Manter ingresso</button><button type="button" disabled={busy} className={button + " text-app-danger-ink"} onClick={() => void run("cancel")}>Confirmar cancelamento</button></div></div>}

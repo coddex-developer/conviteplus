@@ -10,6 +10,7 @@ import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import RSVPDB from "@/models/RSVPDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import { isEventPublicationActive } from "@/lib/billing";
+import { sellerCredentials } from "@/lib/ticketing/marketplace";
 import EventTicketLotDB from "@/models/EventTicketLotDB";
 
 async function authorize(request: NextRequest, id: string) {
@@ -57,13 +58,14 @@ export async function POST(request: NextRequest, context: Context) {
   if (!auth) return new NextResponse(null, { status: 404 });
   const body = await request.json().catch(() => null);
   if (body?.action !== "enable") return new NextResponse(null, { status: 400 });
+  const paidEnabled = Boolean(await sellerCredentials(auth.scope.organizationId));
   const result = await withDbTransaction(async session => {
     const now = new Date();
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null, published: true }, { $inc: { guestQuotaGuard: 1 } }, { new: true, session });
     if (!event?.billingGrant || !await isEventPublicationActive(event) || event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session) || await ParticipationRequestDB.exists({ eventId: auth.eventId }).session(session)) return false;
     const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId, registrationClosesAt: { $gt: now } }).session(session);
     if (!config || config.capacity > event.billingGrant.peoplePerEvent || (event.rsvpDeadline && config.registrationClosesAt > event.rsvpDeadline)) return false;
-    const filter = { eventId: auth.eventId, organizationId: auth.scope.organizationId, priceCents: 0, status: "draft", endsAt: { $gt: now } };
+    const filter = { eventId: auth.eventId, organizationId: auth.scope.organizationId, ...(paidEnabled ? {} : { priceCents: 0 }), status: "draft", endsAt: { $gt: now } };
     if (!await EventTicketLotDB.exists({ ...filter, status: { $in: ["draft", "active"] } }).session(session)) return false;
     await EventDB.updateOne({ _id: auth.eventId }, { $set: { ticketingMode: true, allowOpenList: false } }, { session });
     await EventTicketConfigDB.updateOne({ eventId: auth.eventId }, { $set: { enabled: true } }, { session });

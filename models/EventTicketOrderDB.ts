@@ -1,0 +1,22 @@
+import mongoose from "mongoose";
+const schema = new mongoose.Schema({
+  eventId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  organizationId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  accountId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  lotId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  ticketId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  collectorId: { type: String, required: true, immutable: true },
+  mode: { type: String, enum: ["test"], default: "test", required: true },
+  grossCents: { type: Number, required: true, immutable: true, min: 1, validate: Number.isSafeInteger },
+  feeCents: { type: Number, required: true, immutable: true, min: 0, validate: Number.isSafeInteger },
+  status: { type: String, enum: ["creating", "pending", "review", "approved", "refunded", "charged_back", "in_mediation"], default: "creating", required: true },
+  expiresAt: { type: Date, required: true },
+  preferenceId: { type: String, default: null },
+  checkoutUrl: { type: String, default: null, select: false },
+  paymentId: { type: String },
+  approvedAt: { type: Date, default: null },
+}, { timestamps: true });
+schema.index({ eventId: 1, accountId: 1 }, { unique: true });
+schema.index({ paymentId: 1 }, { unique: true, sparse: true });
+schema.index({ organizationId: 1, createdAt: -1 });
+export default mongoose.models.EventTicketOrderDB || mongoose.model("EventTicketOrderDB", schema);

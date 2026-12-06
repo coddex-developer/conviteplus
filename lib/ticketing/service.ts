@@ -37,7 +37,7 @@ export async function issueFreeTicket(eventId: string, accountId: string, lotId:
     const now = new Date();
     if (event.rsvpDeadline && event.rsvpDeadline <= now) throw new TicketError("REGISTRATION_CLOSED", 410);
     const existing = await EventTicketDB.findOne({ eventId: eventKey, accountId: accountKey }).session(session);
-    if (existing && existing.status !== "cancelled") throw new TicketError("TICKET_ALREADY_EXISTS", 409);
+    if (existing && (existing.status !== "cancelled" || existing.orderId)) throw new TicketError("TICKET_ALREADY_EXISTS", 409);
     const config = await EventTicketConfigDB.findOneAndUpdate({
       eventId: eventKey, enabled: true, registrationClosesAt: { $gt: now },
       $expr: { $lt: ["$allocated", { $min: ["$capacity", event.billingGrant.peoplePerEvent] }] },
@@ -105,7 +105,7 @@ export async function cancelFreeTicket(eventId: string, accountId: string) {
     );
     if (!event) throw new TicketError("EVENT_UNAVAILABLE", 404);
     const ticket = await EventTicketDB.findOneAndUpdate(
-      { eventId: eventKey, accountId: accountKey, status: "issued" },
+      { eventId: eventKey, accountId: accountKey, status: "issued", orderId: null },
       { $set: { status: "cancelled" } }, { session, new: true }
     );
     if (!ticket) throw new TicketError("TICKET_NOT_CANCELLABLE", 409);

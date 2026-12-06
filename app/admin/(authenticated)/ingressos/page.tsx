@@ -5,6 +5,7 @@ import dbConnect from "@/lib/mongodb";
 import { hasValidAdminSession } from "@/lib/admin-auth";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import EventTicketDB from "@/models/EventTicketDB";
+import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSpinner } from "@/components/ui/page-spinner";
 
@@ -21,6 +22,7 @@ async function Content() {
     EventTicketDB.aggregate<Status>([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
     EventTicketConfigDB.find().select("eventId capacity allocated enabled registrationClosesAt").sort({ updatedAt: -1 }).limit(50).lean<Row[]>(),
   ]);
+  const paymentRows = await EventTicketOrderDB.aggregate<{ _id: string; count: number; gross: number; fees: number }>([{ $match: { mode: "test" } }, { $group: { _id: "$status", count: { $sum: 1 }, gross: { $sum: "$grossCents" }, fees: { $sum: "$feeCents" } } }]);
   const total = totals[0] ?? { events: 0, enabled: 0, capacity: 0, allocated: 0 };
   const count = (key: string) => status.find((item: Status) => item._id === key)?.count ?? 0;
   const cards = [["Eventos configurados", total.events], ["Configurações habilitadas", total.enabled], ["Capacidade cadastrada", total.capacity], ["Vagas alocadas", total.allocated], ["Ingressos válidos", count("issued")], ["Check-ins", count("used")], ["Cancelados", count("cancelled")]] as const;
@@ -30,6 +32,7 @@ async function Content() {
       <h2 className="font-semibold">Estado do módulo: {process.env.TICKETING_EXPERIMENTAL === "true" ? "Experimental" : "Desativado"}</h2>
       <p className="text-sm text-app-ink-muted">Venda de ingressos, repasses e liberação pública ainda não estão disponíveis. Nenhum valor financeiro é estimado.</p>
     </section>
+    <section className="rounded-xl border border-app-line bg-app-surface p-4"><h2 className="font-semibold">Pedidos marketplace · somente teste</h2><p className="text-sm text-app-ink-muted">Valores simulados; não somar ao faturamento real. Comissão contratada não equivale a repasse liquidado.</p>{paymentRows.map((row: { _id: string; count: number; gross: number; fees: number }) => <p key={row._id} className="text-sm">{row._id}: {row.count} pedidos · R$ {(row.gross / 100).toFixed(2)} · comissão prevista R$ {(row.fees / 100).toFixed(2)}</p>)}</section>
     <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Indicadores de ingressos">
       {cards.map(([label, value]) => <article key={label} className="rounded-xl border border-app-line bg-app-surface p-4"><h2 className="text-sm text-app-ink-muted">{label}</h2><p className="text-2xl font-bold tabular-nums">{number.format(value)}</p></article>)}
     </section>

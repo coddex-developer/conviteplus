@@ -8,6 +8,7 @@ import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import EventDB from "@/models/EventDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import EventTicketLotDB from "@/models/EventTicketLotDB";
+import { sellerCredentials } from "@/lib/ticketing/marketplace";
 
 type Context = { params: Promise<{ id: string }> };
 const headers = { "Cache-Control": "no-store" };
@@ -32,6 +33,7 @@ export async function POST(request: NextRequest, context: Context) {
   if (!auth) return result({ code: "NOT_FOUND" }, 404);
   const draft = validateLotDraft(await request.json().catch(() => null));
   if (!draft) return result({ code: "INVALID_LOT" }, 400);
+  const paidEnabled = draft.priceCents > 0 && Boolean(await sellerCredentials(auth.organizationId));
   const created = await withDbTransaction(async session => {
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.organizationId, archivedAt: null }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
     if (!event) return null;
@@ -39,7 +41,7 @@ export async function POST(request: NextRequest, context: Context) {
     if (!config || draft.endsAt > config.registrationClosesAt) return null;
     const totals = await EventTicketLotDB.aggregate<{ count: number; capacity: number }>([{ $match: auth }, { $group: { _id: null, count: { $sum: 1 }, capacity: { $sum: "$capacity" } } }]).session(session);
     if ((totals[0]?.count ?? 0) >= 100 || (totals[0]?.capacity ?? 0) + draft.capacity > Math.min(config.capacity, event.billingGrant?.peoplePerEvent ?? config.capacity)) return null;
-    const [lot] = await EventTicketLotDB.create([{ ...auth, ...draft, status: config.enabled && event.ticketingMode && draft.priceCents === 0 && process.env.TICKETING_FREE_ENABLED === "true" ? "active" : "draft" }], { session });
+    const [lot] = await EventTicketLotDB.create([{ ...auth, ...draft, status: config.enabled && event.ticketingMode && (draft.priceCents === 0 || paidEnabled) && process.env.TICKETING_FREE_ENABLED === "true" ? "active" : "draft" }], { session });
     return String(lot._id);
   });
   return created ? result({ id: created }, 201) : result({ code: "LOT_CONFLICT" }, 409);
