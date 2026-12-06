@@ -36,7 +36,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         const accessChanged = active !== undefined && organizer.active !== active;
         const noticeEmail = organizer.emailVerifiedAt ? organizer.login : null;
         if (name !== undefined) organizer.name = name;
-        if (email !== undefined) organizer.login = email;
+        if (email !== undefined && email !== organizer.login) { organizer.login = email; organizer.emailVerifiedAt = null; }
         if (active !== undefined && accessChanged) {
           organizer.active = active;
           if (!active) await revokeSubjectSessions("organizer", organizer._id, session);

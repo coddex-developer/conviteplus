@@ -40,9 +40,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         const noticeEmail = account.emailVerified ? account.email : null;
         if (data.data.name !== undefined) account.name = data.data.name;
         if (data.data.email !== undefined) {
+          const emailChanged = (account.email ?? null) !== data.data.email;
           account.email = data.data.email ?? undefined;
           account.pendingEmail = undefined;
-          account.emailVerified = Boolean(data.data.email);
+          if (emailChanged) account.emailVerified = false;
           if (data.data.email && !account.migratedAt) account.migratedAt = new Date();
         }
         if (data.data.phone !== undefined) account.phone = data.data.phone ?? undefined;

@@ -1,3 +1,4 @@
+import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import {
   getGuestSessionIdentity,
   guestAuthorizationError,
@@ -59,7 +60,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     await dbConnect();
-    const currentAccount = await GuestAccountDB.findById(identity.accountId).select("name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub");
+    const currentAccount = await GuestAccountDB.findById(identity.accountId).select("name phone email emailVerified emailNotificationsEnabled googlePicture profilePicture profilePictureUpdatedAt +googleSub");
     if (!currentAccount) {
       return NextResponse.json(
         { message: "Conta de convidado não encontrada" },
@@ -89,7 +90,7 @@ export async function PATCH(request: NextRequest) {
         emailVerified: currentAccount.emailVerified === true,
         emailNotificationsEnabled:
           currentAccount.emailNotificationsEnabled !== false,
-        googlePicture: currentAccount.googlePicture ?? null,
+        googlePicture: await resolveProfilePicture("guest",currentAccount),
         googleLinked: Boolean(currentAccount.googleSub),
       };
       const response = NextResponse.json({ account });
@@ -225,7 +226,7 @@ export async function PATCH(request: NextRequest) {
           { _id: account._id },
           { $set: { name: result.data.name, phone: nextPhone } },
           { new: true, runValidators: true, session },
-        ).select("name phone email emailVerified emailNotificationsEnabled googlePicture +googleSub");
+        ).select("name phone email emailVerified emailNotificationsEnabled googlePicture profilePicture profilePictureUpdatedAt +googleSub");
         if (!updated) throw new AccountNotFoundError();
 
         updatedAccount = {
@@ -234,7 +235,7 @@ export async function PATCH(request: NextRequest) {
           email: updated.email ?? null,
           emailVerified: updated.emailVerified === true,
           emailNotificationsEnabled: updated.emailNotificationsEnabled !== false,
-          googlePicture: updated.googlePicture ?? null,
+          googlePicture: await resolveProfilePicture("guest",updated),
           googleLinked: Boolean(updated.googleSub),
           accountId: String(updated._id),
         };
