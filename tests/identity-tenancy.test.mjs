@@ -446,6 +446,7 @@ test("email organizer login provisions a new account and organization", async ()
     async save() { return this; }
   }
   const { POST } = loadSource("app/api/organizador/auth/route.ts", {
+    "@/lib/shared-profile-picture": {},
     "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
     "@/lib/guest-otp": { verifyOtp: async () => ({ ok: true }) },
     "@/lib/mongodb": async () => {},
@@ -519,6 +520,8 @@ test("Google organizer login refreshes the support profile without changing the 
   assert.equal(user.googlePicture, picture);
 
   const { getSupportOrganizerProfiles } = loadSource("lib/support-organizer-profile.ts", {
+    "@/models/GuestAccountDB": {},
+    "@/lib/shared-profile-picture": { resolveProfilePictures: async (_role, users) => new Map(users.map(u=>[String(u._id),u.googlePicture])) },
     "@/lib/google-profile": googleProfile,
     "@/models/UserDB": {
       find: (filter) => {

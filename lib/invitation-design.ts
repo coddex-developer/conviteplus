@@ -33,18 +33,35 @@ export const INVITATION_TEMPLATE_IDS = [
   "cartaz-de-formatura",
   "lugar-a-mesa",
   "agenda-do-encontro",
+  "aurora-de-cristal",
+  "retrato-dividido",
+  "poster-neon",
+  "carta-dourada",
+  "memorias-polaroid",
+  "blocos-contemporaneos",
   "classic",
   "celebration",
   "garden",
 ] as const;
 export const INVITATION_TEMPLATES = INVITATION_TEMPLATE_IDS;
-export const INVITATION_EFFECTS = ["none", "confetti", "hearts", "petals", "stars", "fireworks", "reveal"] as const;
+export const INVITATION_EFFECTS = ["none", "confetti", "hearts", "petals", "stars", "fireworks", "reveal", "magic", "premium-confetti", "rising-hearts", "rising-petals"] as const;
 export const INVITATION_ORNAMENTS = ["none", "leaves", "flowers"] as const;
 
 export type InvitationOccasion = (typeof INVITATION_OCCASIONS)[number];
 export type InvitationTemplateId = (typeof INVITATION_TEMPLATE_IDS)[number];
 export type InvitationEffect = (typeof INVITATION_EFFECTS)[number];
 export type InvitationOrnament = (typeof INVITATION_ORNAMENTS)[number];
+export const INVITATION_FONTS = ["model", "playfair", "cormorant", "dancing", "lora", "montserrat", "outfit", "geist"] as const;
+export const INVITATION_FONT_OPTIONS: Record<(typeof INVITATION_FONTS)[number], { label: string; family: string }> = {
+  model: { label: "Original do modelo", family: "inherit" },
+  playfair: { label: "Playfair Display · elegante", family: "var(--font-invite-playfair), Georgia, serif" },
+  cormorant: { label: "Cormorant Garamond · clássico", family: "var(--font-invite-cormorant), Georgia, serif" },
+  dancing: { label: "Dancing Script · manuscrita", family: "var(--font-invite-dancing), cursive" },
+  lora: { label: "Lora · editorial", family: "var(--font-invite-lora), Georgia, serif" },
+  montserrat: { label: "Montserrat · moderno", family: "var(--font-heading), sans-serif" },
+  outfit: { label: "Outfit · minimalista", family: "var(--font-sans), sans-serif" },
+  geist: { label: "Geist · contemporâneo", family: "var(--font-geist-sans), sans-serif" },
+};
 export type InvitationColors = { background: string; card: string; text: string; button: string };
 
 export const INVITATION_PALETTES: Record<string, InvitationColors> = {
@@ -56,6 +73,12 @@ export const INVITATION_PALETTES: Record<string, InvitationColors> = {
   azul: { background: "#d0e0e7", card: "#edf5f5", text: "#2c414d", button: "#51718c" },
   mel: { background: "#e0d2b7", card: "#fff5dc", text: "#443b30", button: "#836331" },
   lilas: { background: "#e1d5e6", card: "#f8edf7", text: "#4f3851", button: "#815c82" },
+  champagne: { background: "#eee2cd", card: "#fffaf1", text: "#493b31", button: "#8d6732" },
+  aurora: { background: "#1b1634", card: "#292142", text: "#f6eaff", button: "#d6b5ff" },
+  esmeralda: { background: "#102d29", card: "#183e37", text: "#f2f8e8", button: "#b8dfb5" },
+  neon: { background: "#101323", card: "#1c2139", text: "#f2f5ff", button: "#79e6ef" },
+  rosa: { background: "#f6dbe3", card: "#fff6f8", text: "#64344a", button: "#a33d66" },
+  oceano: { background: "#142a43", card: "#203b56", text: "#edf7ff", button: "#a0d8f4" },
 };
 
 export type InvitationTemplateDefinition = {
@@ -64,7 +87,7 @@ export type InvitationTemplateDefinition = {
   occasion: InvitationOccasion;
   layout: "curva" | "arco" | "margem" | "moldura" | "festa" | "bilhete" | "varal" | "lua" |
     "disco" | "polaroid" | "nuvem" | "janela" | "livro" | "dueto" | "envelope" | "palpite" |
-    "diploma" | "cartaz" | "mesa" | "agenda";
+    "diploma" | "cartaz" | "mesa" | "agenda" | "cristal" | "dividido" | "neon" | "carta" | "memorias" | "blocos";
   palette: keyof typeof INVITATION_PALETTES;
   photo: string;
   effect: InvitationEffect;
@@ -109,6 +132,12 @@ export const INVITATION_TEMPLATE_CATALOG: InvitationTemplateDefinition[] = [
   { id: "cartaz-de-formatura", label: "Cartaz de formatura", occasion: "formatura", layout: "cartaz", palette: "noite", photo: "/invite-assets/formatura.jpg", effect: "fireworks", ornament: "none", coverShape: "plain" },
   { id: "lugar-a-mesa", label: "Lugar à mesa", occasion: "encontro", layout: "mesa", palette: "salvia", photo: "/invite-assets/mesa.jpg", effect: "petals", ornament: "leaves", coverShape: "plain" },
   { id: "agenda-do-encontro", label: "Agenda do encontro", occasion: "encontro", layout: "agenda", palette: "coral", photo: "/invite-assets/mesa.jpg", effect: "none", ornament: "none", coverShape: "plain" },
+  { id: "aurora-de-cristal", label: "Aurora de cristal", occasion: "quinze-anos", layout: "cristal", palette: "aurora", photo: "/invite-assets/festa.jpg", effect: "magic", ornament: "none", coverShape: "plain" },
+  { id: "retrato-dividido", label: "Retrato dividido", occasion: "casamento", layout: "dividido", palette: "champagne", photo: "/invite-assets/casal.jpg", effect: "rising-petals", ornament: "none", coverShape: "plain" },
+  { id: "poster-neon", label: "Pôster neon", occasion: "aniversario", layout: "neon", palette: "neon", photo: "/invite-assets/festa.jpg", effect: "fireworks", ornament: "none", coverShape: "plain" },
+  { id: "carta-dourada", label: "Carta dourada", occasion: "formatura", layout: "carta", palette: "esmeralda", photo: "/invite-assets/formatura.jpg", effect: "magic", ornament: "none", coverShape: "plain" },
+  { id: "memorias-polaroid", label: "Memórias polaroid", occasion: "festa-infantil", layout: "memorias", palette: "rosa", photo: "/invite-assets/baloes.jpg", effect: "premium-confetti", ornament: "none", coverShape: "plain" },
+  { id: "blocos-contemporaneos", label: "Blocos contemporâneos", occasion: "outros", layout: "blocos", palette: "oceano", photo: "/invite-assets/mesa.jpg", effect: "rising-hearts", ornament: "none", coverShape: "plain" },
 ];
 
 const legacyTemplates: Record<"classic" | "celebration" | "garden", { occasion: InvitationOccasion; palette: string }> = {
@@ -149,6 +178,11 @@ export const invitationDesignSchema = z.object({
   curvedCover: z.boolean().default(true),
   ornament: z.enum(INVITATION_ORNAMENTS).default("leaves"),
   effect: z.enum(INVITATION_EFFECTS).default("hearts"),
+  titleFont: z.enum(INVITATION_FONTS).default("model"),
+  bodyFont: z.enum(INVITATION_FONTS).default("model"),
+  dateDisplay: z.enum(["date", "countdown", "both"]).default("date"),
+  opening: z.enum(["none", "envelope", "magic"]).default("none"),
+  fireworksColor: z.enum(["multi", "gold", "palette"]).default("multi"),
   giftsEnabled: z.boolean().default(false),
   questions: z.array(questionSchema).max(5).default([]),
 }).strict();
@@ -226,4 +260,8 @@ export function invitationContrastRatio(foreground: string, background: string) 
   const a = luminance(foreground);
   const b = luminance(background);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+export function invitationReadableInk(background: string) {
+  return invitationContrastRatio("#ffffff", background) >= invitationContrastRatio("#000000", background) ? "#ffffff" : "#000000";
 }

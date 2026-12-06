@@ -164,7 +164,7 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
         {!rejected && !expired && !paymentId && data.order.checkoutUrl && (
           <a href={data.order.checkoutUrl} className={buttonVariants({ variant: "ghost" })}>Retomar checkout</a>
         )}
-        <Link href="/organizador/assinatura" className={buttonVariants({ variant: "ghost" })}>Ver minhas compras</Link>
+        <Link href="/organizador/assinatura/pagamentos" className={buttonVariants({ variant: "ghost" })}>Ver minhas compras</Link>
       </div>
       {data.order.eventId && <Link href={`/organizador/eventos/${data.order.eventId}`} className={buttonVariants({ variant: "ghost", className: "mt-3" })}>Voltar ao convite</Link>}
     </section>

@@ -1,3 +1,4 @@
+import { resolveProfilePictures } from "@/lib/shared-profile-picture";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { adminAuthorizationError, getAdminSession } from "@/lib/admin-auth";
@@ -142,9 +143,10 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     const accountPhones = [...new Set(rsvpPage.map((guest) => guest.phone))];
     const guestAccounts = accountPhones.length
       ? await GuestAccountDB.find({ phone: { $in: accountPhones } })
-          .select("phone name email googlePicture")
+          .select("phone name email emailVerified googlePicture profilePicture profilePictureUpdatedAt")
           .lean()
       : [];
+    const pictures = await resolveProfilePictures("guest",guestAccounts);
     const accountByPhone = new Map(
       guestAccounts.map((account) => [account.phone, account]),
     );
@@ -155,7 +157,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
         name: account?.name || guest.name,
         phone: guest.phone,
         email: account?.email ?? null,
-        googlePicture: account?.googlePicture ?? null,
+        googlePicture: account ? pictures.get(String(account._id)) ?? null : null,
         googleName: account?.name ?? null,
         status: guest.status as GuestStatus,
         companionCount: guest.companionCount,

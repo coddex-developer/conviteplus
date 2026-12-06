@@ -25,7 +25,7 @@ import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import { InvitationAppearance } from "@/components/invitation-appearance";
 import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
-import { DEFAULT_INVITATION_DESIGN, type InvitationDesign } from "@/lib/invitation-design";
+import { DEFAULT_INVITATION_DESIGN, invitationReadableInk, INVITATION_FONT_OPTIONS, type InvitationDesign } from "@/lib/invitation-design";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -84,6 +84,8 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [willBringCompanion, setWillBringCompanion] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [openedKey, setOpenedKey] = useState("");
+  const [celebrationRun, setCelebrationRun] = useState(0);
   const [giftsOpen, setGiftsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const submittingRef = useRef(false);
@@ -355,6 +357,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         );
       }
       setSuccess(true);
+      if (status === "confirmed") setCelebrationRun(value => value + 1);
       window.dispatchEvent(new Event("guest-notifications-changed"));
       clearRsvpDraft(event._id);
       toast.success("Resposta registrada", {
@@ -414,7 +417,9 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const Container = previewMode ? "div" : "main";
   const invitationDesign = event.invitationDesign ?? DEFAULT_INVITATION_DESIGN;
   const selectedEffect = invitationDesign.effect;
-  const showEffect = selectedEffect !== "none" && (previewMode ? effectRun > 0 : success && status === "confirmed");
+  const showEffect = selectedEffect !== "none" && (previewMode ? effectRun > 0 : success && status === "confirmed" && celebrationRun > 0);
+  const openingKey = `${id}-${invitationDesign.opening}`;
+  const openingVisible = !(previewMode && effectRun > 0) && !dashboardMode && invitationDesign.opening !== "none" && openedKey !== openingKey;
   const canViewGifts = invitationDesign.giftsEnabled && !closed && (previewMode || Boolean(invitationToken) || dashboardMode);
   const giftColors = invitationDesign.colors;
   const giftTheme = {
@@ -435,6 +440,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     <Dialog open={giftsOpen && canViewGifts} onOpenChange={setGiftsOpen}>
     <Container
       className={`app-scope invitation-view ${previewMode ? "invitation-view--preview relative isolate overflow-hidden" : "min-h-screen"}`}
+      style={{ backgroundColor: invitationDesign.colors.background, color: invitationReadableInk(invitationDesign.colors.background) }}
       onClickCapture={previewMode ? (click) => {
         if (click.target instanceof Element && click.target.closest("a")) click.preventDefault();
       } : undefined}
@@ -458,7 +464,15 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       )}
 
       {dashboardMode && <div className="mx-auto max-w-7xl px-4 pt-4"><Link className="text-sm font-semibold text-app-brand-ink" href="/convidado/convites">Voltar aos meus convites</Link></div>}
-      <div className="invitation-page @container">
+      {openingVisible && <div className="invite-opening" data-opening={invitationDesign.opening} style={{ background: invitationDesign.colors.background, color: invitationDesign.colors.text }}>
+        <div className="invite-opening-card" style={{ background: invitationDesign.colors.card, color: invitationDesign.colors.text }}>
+          <span aria-hidden="true" className="invite-opening-symbol">{invitationDesign.opening === "envelope" ? "✉" : "✦"}</span>
+          <p>Um convite especial para você</p>
+          <h2>{event.eventName}</h2>
+          <button type="button" onClick={() => setOpenedKey(openingKey)} style={{ background: invitationDesign.colors.button, color: invitationReadableInk(invitationDesign.colors.button) }}> {invitationDesign.opening === "envelope" ? "Abrir envelope" : "Revelar convite"} </button>
+        </div>
+      </div>}
+      <div className="invitation-page @container" hidden={openingVisible}>
         <div className="invitation-page__grid">
           <div className="invitation-page__editorial">
             <InvitationAppearance design={invitationDesign} event={event} showGiftAction={canViewGifts} />
@@ -471,6 +485,8 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
               "--rsvp-card": invitationDesign.colors.card,
               "--rsvp-text": invitationDesign.colors.text,
               "--rsvp-accent": invitationDesign.colors.button,
+              "--rsvp-on-accent": invitationReadableInk(invitationDesign.colors.button),
+              ...(invitationDesign.bodyFont !== "model" ? { fontFamily: INVITATION_FONT_OPTIONS[invitationDesign.bodyFont]?.family } : {}),
             } as React.CSSProperties}
           >
             {success ? (
@@ -667,11 +683,12 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           <OrganizerWhatsAppSupport phone={event.publicContactPhone} dashboardMode={dashboardMode} eventName={event.eventName} guestName={loggedIn && !checkingGuestSession ? name : undefined} />
         </>
       )}
-      {showEffect && (
+      {showEffect && !openingVisible && (
         <ConfirmationEffect
           color={invitationDesign.colors.button}
           effect={selectedEffect}
-          runKey={`${effectRun}-${success}`}
+          fireworksColor={invitationDesign.fireworksColor}
+          runKey={`${effectRun}-${celebrationRun}`}
           scoped={previewMode}
         />
       )}

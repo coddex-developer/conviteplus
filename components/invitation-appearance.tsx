@@ -7,6 +7,7 @@ import { DEFAULT_TIME_ZONE, parseEventDateTime } from "@/lib/timezone";
 import { DialogTrigger } from "@/components/ui/dialog";
 import {
   getInvitationTemplate,
+  INVITATION_FONT_OPTIONS,
   type InvitationDesign,
 } from "@/lib/invitation-design";
 
@@ -73,6 +74,22 @@ function calendarLinks(event: InvitationAppearanceEvent) {
   return { google: "https://calendar.google.com/calendar/render?" + google, apple: "/api/calendar/event?" + apple };
 }
 
+function Countdown({ date, time }: { date: string; time: string }) {
+  const target = parseEventDateTime(date, time)?.getTime();
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const first = window.setTimeout(tick, 0);
+    const timer = window.setInterval(tick, 1000);
+    return () => { window.clearTimeout(first); window.clearInterval(timer); };
+  }, []);
+  if (target == null || !Number.isFinite(target)) return null;
+  const seconds = now === null ? null : Math.max(0, Math.ceil((target - now) / 1000));
+  if (seconds === 0) return <p className="invite-countdown-label">Chegou o dia do evento!</p>;
+  const units = [ ["Dias", seconds === null ? null : Math.floor(seconds / 86400)], ["Horas", seconds === null ? null : Math.floor(seconds / 3600) % 24], ["Min", seconds === null ? null : Math.floor(seconds / 60) % 60], ["Seg", seconds === null ? null : seconds % 60] ] as const;
+  return <div className="invite-countdown" aria-label="Tempo restante para o evento">{units.map(([label, value]) => <span key={label}><strong>{value === null ? "–" : String(value).padStart(2,"0")}</strong><small>{label}</small></span>)}</div>;
+}
+
 function InvitationTitle({ title }: { title: string }) {
   const pair = title.split(/\s+&\s+/);
   if (pair.length !== 2 || !pair[0] || !pair[1]) return <>{title}</>;
@@ -135,6 +152,8 @@ export function InvitationAppearance({
         "--invitation-card": design.colors.card,
         "--invitation-text": design.colors.text,
         "--invitation-accent": design.colors.button,
+        ...(design.titleFont !== "model" ? { "--invite-title-font": INVITATION_FONT_OPTIONS[design.titleFont]?.family } : {}),
+        ...(design.bodyFont !== "model" ? { "--invite-body-font": INVITATION_FONT_OPTIONS[design.bodyFont]?.family } : {}),
       } as React.CSSProperties}
     >
       <div className="invitation-appearance__art">
@@ -180,9 +199,10 @@ export function InvitationAppearance({
 
         {design.blocks.includes("schedule") && (
           <div className="invitation-appearance__schedule">
-            <p className="invitation-appearance__eyebrow">{date.eyebrow}</p>
+            {(compact || design.dateDisplay !== "countdown" || !parseEventDateTime(event.dateOfEvent, event.timeOfEvent)) && <><p className="invitation-appearance__eyebrow">{date.eyebrow}</p>
             <p className="invitation-appearance__date">{date.date}</p>
-            <p className="invitation-appearance__time">Às {event.timeOfEvent}</p>
+            <p className="invitation-appearance__time">Às {event.timeOfEvent}</p></>}
+            {!compact && design.dateDisplay !== "date" && <><p className="invite-countdown-label">Falta pouco para celebrarmos</p><Countdown date={event.dateOfEvent} time={event.timeOfEvent} /></>}
           </div>
         )}
 

@@ -1,3 +1,4 @@
+import { BillingComingSoon } from "@/components/billing/billing-coming-soon";
 import Link from "next/link";
 import Image from "next/image";
 import { Check, Crown, Ticket } from "lucide-react";
@@ -30,11 +31,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
   available: boolean;
   testMode: boolean;
 }) {
-  if (!offers.length) {
-    return <p className="premium-panel p-5 text-sm text-app-ink-muted">
-      {monthly ? "Ainda não há assinaturas mensais disponíveis." : "Ainda não há pacotes avulsos disponíveis."}
-    </p>;
-  }
+  if (!offers.length) return null;
 
   return (
     <div className="space-y-3">
@@ -96,16 +93,19 @@ function PlanOptions({ offers, monthly, available, testMode }: {
   );
 }
 
-export async function CheckoutCatalog({ monthlyOnly = false, packagesOnly = false }: { monthlyOnly?: boolean; packagesOnly?: boolean } = {}) {
+export async function CheckoutCatalog({ monthlyOnly = false, packagesOnly = false, initialType }: { monthlyOnly?: boolean; packagesOnly?: boolean; initialType?: "monthly" | "package" } = {}) {
   const { mode, monthly, packages } = await getBillingCatalog();
+  const showMonthly = !packagesOnly && monthly.length > 0;
+  const showPackages = !monthlyOnly && packages.length > 0;
+  if (!showMonthly && !showPackages) return <BillingComingSoon />;
   const { availability } = await getMercadoPagoCheckout(mode);
-  const defaultType = (monthly.length === 0 || (!availability.monthly && availability.package)) && packages.length > 0
-    ? "package" : "monthly";
+  const defaultType = initialType ?? ((monthly.length === 0 || (!availability.monthly && availability.package)) && packages.length > 0
+    ? "package" : "monthly");
 
   return (
-    <section id={packagesOnly ? "creditos" : "ofertas"} aria-labelledby={packagesOnly ? "credit-offers-title" : "offers-title"} className="space-y-4 scroll-mt-24">
-      <h2 id={packagesOnly ? "credit-offers-title" : "offers-title"} className="font-heading text-xl font-semibold text-app-ink">{packagesOnly ? "Créditos avulsos" : monthlyOnly ? "Assinaturas disponíveis" : "Escolha seu jeito de publicar"}</h2>
-      {packagesOnly ? <PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} /> : monthlyOnly ? <PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} /> : <PlanTypeTabs
+    <section id={showPackages && !showMonthly ? "creditos" : "ofertas"} aria-labelledby="offers-title" className="space-y-4 scroll-mt-24">
+      <h2 id="offers-title" className="font-heading text-xl font-semibold text-app-ink">{!showMonthly ? "Créditos avulsos" : !showPackages ? "Assinaturas disponíveis" : "Escolha seu jeito de publicar"}</h2>
+      {!showMonthly ? <PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} /> : !showPackages ? <PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} /> : <PlanTypeTabs
         defaultType={defaultType}
         monthly={<PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} />}
         packages={<PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} />}
@@ -151,7 +151,7 @@ export async function CheckoutOrders({ organizationId, orderId }: { organization
         </ul>
       ) : <p className="text-sm text-app-ink-muted">Pedido não encontrado.</p>}
       {orderId && (
-        <Link href="/organizador/assinatura#ofertas" className="text-sm font-medium text-app-brand-ink underline underline-offset-4">
+        <Link href="/organizador/assinatura/ofertas" className="text-sm font-medium text-app-brand-ink underline underline-offset-4">
           Voltar para as ofertas
         </Link>
       )}

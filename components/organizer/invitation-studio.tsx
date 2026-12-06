@@ -10,7 +10,6 @@ import {
   Eye,
   ImagePlus,
   Pencil,
-  RotateCcw,
   Sparkles,
   Trash2,
   Upload,
@@ -21,6 +20,7 @@ import { InvitationView } from "@/components/invitation-view";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
+import { StudioVisualSelectors } from "@/components/organizer/studio-visual-selectors";
 import { StudioExtras } from "@/components/organizer/studio-extras";
 import { StudioImageCrop } from "@/components/organizer/studio-image-crop";
 import { isLocalCover, pendingCoverKey, readLocalCover, saveLocalCover, removeLocalCover, uploadStoredCover } from "@/lib/studio-local-cover";
@@ -35,7 +35,6 @@ import {
   DEFAULT_INVITATION_DESIGN,
   INVITATION_EFFECTS,
   INVITATION_ORNAMENTS,
-  INVITATION_PALETTES,
   INVITATION_TEMPLATE_CATALOG,
   OCCASION_CATALOG,
   designForTemplate,
@@ -60,8 +59,12 @@ const effectLabels: Record<InvitationEffect, string> = {
   hearts: "Corações",
   petals: "Pétalas",
   stars: "Estrelas",
-  fireworks: "Fogos animados",
+  fireworks: "Fogos de artifício — lançamento e explosão",
   reveal: "Suspense de chá revelação",
+  magic: "Brilho mágico",
+  "premium-confetti": "Confete premium",
+  "rising-hearts": "Corações ascendentes",
+  "rising-petals": "Pétalas ascendentes",
 };
 const ornamentLabels = { none: "Nenhum", leaves: "Folhas", flowers: "Flores" } as const;
 const occasionIcons: Partial<Record<InvitationOccasion, string>> = {
@@ -1087,22 +1090,14 @@ export function InvitationStudio({
                     <Field htmlFor={inputId("subtitle")} label="Subtítulo (opcional)">
                       <Input id={inputId("subtitle")} maxLength={120} placeholder="Você está convidado" value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
                     </Field>
-                    <div>
-                      <div className="flex items-center justify-between gap-3">
-                        <h2 className="text-sm font-semibold">Paletas prontas</h2>
-                        <Button onClick={() => update({ design: { ...draft.design, colors: { ...designForTemplate(draft.design, draft.design.template).colors } } })} size="sm" type="button" variant="ghost"><RotateCcw />Restaurar</Button>
-                      </div>
-                      <div className="studio-palettes">
-                        {Object.entries(INVITATION_PALETTES).map(([name, colors]) => (
-                          <button key={name} onClick={() => update({ design: { ...draft.design, colors: { ...colors } } })} type="button">
-                            <span>{Object.values(colors).map((color) => <i key={color} style={{ backgroundColor: color }} />)}</span>
-                            <strong>{name}</strong>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                    <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
                     <div className="grid gap-4 sm:grid-cols-2">
-
+                      <Field htmlFor={inputId("dateDisplay")} label="Apresentação da data">
+                        <Select id={inputId("dateDisplay")} value={draft.design.dateDisplay} onChange={event => update({ design: { ...draft.design, dateDisplay: event.target.value as InvitationDesign["dateDisplay"] } })}><option value="date">Data tradicional</option><option value="countdown">Contagem regressiva</option><option value="both">Data e contagem regressiva</option></Select>
+                      </Field>
+                      <Field htmlFor={inputId("opening")} label="Abertura interativa">
+                        <Select id={inputId("opening")} value={draft.design.opening} onChange={event => update({ design: { ...draft.design, opening: event.target.value as InvitationDesign["opening"] } })}><option value="none">Sem abertura</option><option value="envelope">Envelope para abrir</option><option value="magic">Revelação mágica</option></Select>
+                      </Field>
                       <Field htmlFor={inputId("effect")} label="Efeito de confirmação">
                         <Select id={inputId("effect")} value={draft.design.effect} onChange={(event) => update({ design: { ...draft.design, effect: event.target.value as InvitationEffect } })}>
                           {INVITATION_EFFECTS.map((value) => <option key={value} value={value}>{effectLabels[value]}</option>)}
@@ -1114,6 +1109,7 @@ export function InvitationStudio({
                         }}><Sparkles aria-hidden="true" />Testar efeito</Button>
                       </Field>
                     </div>
+                    {draft.design.effect === "fireworks" && <Field label="Cores dos fogos" htmlFor={inputId("fireworksColor")}><Select id={inputId("fireworksColor")} value={draft.design.fireworksColor} onChange={event => update({ design: { ...draft.design, fireworksColor: event.target.value as InvitationDesign["fireworksColor"] } })}><option value="multi">Multicoloridos</option><option value="gold">Dourados</option><option value="palette">Cor da paleta</option></Select></Field>}
                     <p className={`studio-contrast ${contrast >= 4.5 ? "is-good" : "is-low"}`}>
                       {contrast >= 4.5 ? <Check /> : <CircleAlert />} Contraste {contrast.toFixed(1)}:1 · {contrast >= 4.5 ? "adequado" : "aumente o contraste"}
                     </p>

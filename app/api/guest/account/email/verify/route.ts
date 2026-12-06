@@ -1,3 +1,4 @@
+import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import {
   getGuestSessionIdentity,
   guestAuthorizationError,
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "O e-mail pendente mudou. Solicite um novo código." }, { status: 409 });
     }
 
-    return NextResponse.json({ account: guestAccountForClient(updated) });
+    return NextResponse.json({ account: { ...guestAccountForClient(updated), googlePicture: await resolveProfilePicture("guest",updated) } });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
       return NextResponse.json({ message: "Este e-mail já está associado a outra conta." }, { status: 409 });

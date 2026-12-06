@@ -9,7 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import type { SupportScope } from "@/lib/support-auth";
-import { getSupportOrganizerProfiles } from "@/lib/support-organizer-profile";
+import { getSupportOrganizerProfiles, getSupportGuestProfiles } from "@/lib/support-organizer-profile";
 import { supportId, supportLabels, supportPath, type SupportRole } from "@/lib/support-display";
 import { formatDateTimeInTimeZone } from "@/lib/timezone";
 import SupportTicketDB from "@/models/SupportTicketDB";
@@ -36,6 +36,7 @@ export async function SupportCenter({ role, scope, before, selected, status }: {
   const profiles = await getSupportOrganizerProfiles(isAdmin
     ? tickets.filter((ticket) => ticket.requesterRole === "organizer").map((ticket) => ticket.requesterId)
     : []);
+  const guestProfiles = await getSupportGuestProfiles(isAdmin ? tickets.filter(ticket=>ticket.requesterRole==="guest").map(ticket=>ticket.requesterId) : []);
   const activeId = typeof selected === "string" && supportId.test(selected) ? selected.toLowerCase() : undefined;
 
   function getHref(ticket?: string, previous?: string, filtered = status) {
@@ -86,7 +87,7 @@ export async function SupportCenter({ role, scope, before, selected, status }: {
               {tickets.map((ticket) => {
                 const id = String(ticket._id);
                 const unread = isAdmin ? ticket.adminUnread : ticket.requesterUnread;
-                const profile = ticket.requesterRole === "organizer" ? profiles.get(String(ticket.requesterId)) : undefined;
+                const profile = ticket.requesterRole === "organizer" ? profiles.get(String(ticket.requesterId)) : guestProfiles.get(String(ticket.requesterId));
                 const name = profile?.name || ticket.requesterName || (ticket.requesterRole === "guest" ? "Convidado" : "Organizador");
                 return <li key={id}>
                   <Link aria-current={activeId === id ? "page" : undefined} href={getHref(id, beforeId)}

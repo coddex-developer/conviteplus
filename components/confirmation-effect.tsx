@@ -1,3 +1,4 @@
+import { FireworksEffect } from "@/components/fireworks-effect";
 import type { InvitationEffect } from "@/lib/invitation-design";
 
 const symbols: Record<InvitationEffect, string> = {
@@ -8,6 +9,10 @@ const symbols: Record<InvitationEffect, string> = {
   stars: "✦",
   fireworks: "✺",
   reveal: "?",
+  magic: "✧",
+  "premium-confetti": "◆",
+  "rising-hearts": "♥",
+  "rising-petals": "❀",
 };
 
 export function ConfirmationEffect({
@@ -15,12 +20,15 @@ export function ConfirmationEffect({
   color,
   runKey,
   scoped = false,
+  fireworksColor = "multi",
 }: {
   effect: InvitationEffect;
   color: string;
   runKey: string | number;
   scoped?: boolean;
+  fireworksColor?: "multi" | "gold" | "palette";
 }) {
+  if (effect === "fireworks") return <div key={`fireworks-${runKey}`} aria-hidden="true" className={`pointer-events-none inset-0 z-50 overflow-hidden ${scoped ? "absolute invitation-effect--scoped" : "fixed"}`}><FireworksEffect color={color} scoped={scoped} mode={fireworksColor} /></div>;
   const symbol = symbols[effect];
   if (!symbol) return null;
   return <div key={`${effect}-${runKey}`} className={`pointer-events-none inset-0 z-50 overflow-hidden ${scoped ? "absolute invitation-effect--scoped" : "fixed"}`}>
@@ -33,10 +41,10 @@ export function ConfirmationEffect({
       <span
         key={index}
         aria-hidden="true"
-        className="cp-celebration-particle absolute top-[-2rem] text-2xl font-bold motion-reduce:hidden"
+        className={`cp-celebration-particle absolute text-2xl font-bold motion-reduce:hidden ${effect === "magic" || effect.startsWith("rising-") ? "invite-particle-rise" : "top-[-2rem]"} ${effect === "premium-confetti" ? "invite-particle-premium" : ""}`}
         style={{
           left: `${8 + (index * 37) % 84}%`,
-          color,
+          color: effect === "magic" ? ["#ffe4a0",color,"#bda1ff"][index % 3] : effect === "premium-confetti" ? ["#edc77e",color,"#f49aa8","#8ad8d1"][index % 4] : color,
           animationDelay: `${(index % 6) * 0.07}s`,
           transform: `translateX(${(index % 5 - 2) * 18}px)`,
         }}

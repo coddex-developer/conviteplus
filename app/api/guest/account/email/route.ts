@@ -1,3 +1,4 @@
+import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import {
   getGuestSessionIdentity,
   guestAuthorizationError,
@@ -27,7 +28,7 @@ const EmailPatchSchema = z
 
 function findAccount(accountId: string) {
   return GuestAccountDB.findById(accountId).select(
-    "name phone email pendingEmail emailVerified emailNotificationsEnabled googlePicture +googleSub",
+    "name phone email pendingEmail emailVerified emailNotificationsEnabled googlePicture profilePicture profilePictureUpdatedAt +googleSub",
   );
 }
 
@@ -105,12 +106,12 @@ export async function PATCH(request: NextRequest) {
       const outcome = await requestOtp(emailToVerify, "verification");
       if (!outcome.ok) {
         return NextResponse.json({
-          account: guestAccountForClient(account),
+          account: { ...guestAccountForClient(account), googlePicture: await resolveProfilePicture("guest",account) },
           verificationMessage: outcome.message,
         });
       }
     }
-    return NextResponse.json({ account: guestAccountForClient(account) });
+    return NextResponse.json({ account: { ...guestAccountForClient(account), googlePicture: await resolveProfilePicture("guest",account) } });
   } catch (error) {
     if (
       typeof error === "object" &&
@@ -154,7 +155,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: outcome.message }, { status: outcome.status });
     }
 
-    return NextResponse.json({ account: guestAccountForClient(account) });
+    return NextResponse.json({ account: { ...guestAccountForClient(account), googlePicture: await resolveProfilePicture("guest",account) } });
   } catch (error) {
     console.error("Erro ao reenviar verificação de e-mail:", error);
     return NextResponse.json(

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useGuestSettings } from "@/components/guest/contexts/GuestSettingsContext";
+import { GuestProfilePhoto } from "@/components/guest/guest-profile-photo";
 import { PageHeader } from "@/components/ui/page-header";
 
 export function GuestAccountPage({ security = false }: { security?: boolean }) {
@@ -32,6 +33,7 @@ export function GuestAccountPage({ security = false }: { security?: boolean }) {
     <main className="mx-auto max-w-3xl space-y-5 px-4 py-8">
       <PageHeader eyebrow={security ? "Proteção" : "Perfil"} title={security ? "Segurança da conta" : "Minha conta"} description={security ? "Gerencie e-mail e vínculo com o Google." : "Atualize seus dados e preferências de contato."} />
       <section className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
+        {!security && <GuestProfilePhoto />}
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           {!security && <div><dt className="text-app-ink-muted">Nome</dt><dd>{account.name || "A preencher"}</dd></div>}
           {!security && <div><dt className="text-app-ink-muted">Telefone</dt><dd>{account.phone || "Opcional"}</dd></div>}

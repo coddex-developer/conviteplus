@@ -1,3 +1,4 @@
+import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import type { GuestAccount } from "@/components/guest/guest-account-settings-dialog";
 import { accountNeedsMigration, getGuestSessionFromCookies } from "@/lib/guest-auth";
 import dbConnect from "@/lib/mongodb";
@@ -27,9 +28,10 @@ export function guestAccountForClient(account: {
 
 export async function getGuestAccount(accountId: string) {
   await dbConnect();
-  return GuestAccountDB.findOne({ _id: accountId, active: { $ne: false } }).select(
-    "name phone email pendingEmail emailVerified emailNotificationsEnabled googlePicture +googleSub",
+  const account = await GuestAccountDB.findOne({ _id: accountId, active: { $ne: false } }).select(
+    "name phone email pendingEmail emailVerified emailNotificationsEnabled googlePicture profilePicture profilePictureUpdatedAt +googleSub",
   ).lean();
+  return account ? { ...account, googlePicture: await resolveProfilePicture("guest",account) } : null;
 }
 
 export async function hasActiveGuestAccount() {

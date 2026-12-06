@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
       email: account.emailVerified ? account.email ?? null : null,
       googlePicture: account.googlePicture ?? null,
       googleLinked: Boolean(account.googleSub),
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Erro ao buscar conta do convidado:", error);
     return NextResponse.json(
