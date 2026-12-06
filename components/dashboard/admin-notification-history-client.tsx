@@ -17,7 +17,7 @@ type HistoryNotification = {
   phone: string;
   status: "pending" | "approved" | "rejected" | null;
   changes: {
-    field: "name" | "phone" | "status" | "companionCount" | "childCompanionCount";
+    field: "name" | "phone" | "status" | "companionCount" | "childCompanionCount" | "giftReserved" | "giftReleased";
     from: string | number;
     to: string | number;
   }[];
@@ -33,6 +33,8 @@ const fieldLabels: Record<HistoryNotification["changes"][number]["field"], strin
   status: "Resposta",
   companionCount: "Acompanhantes",
   childCompanionCount: "Crianças",
+  giftReserved: "Presente reservado",
+  giftReleased: "Reserva liberada",
 };
 
 const responseLabels: Record<string, string> = {
