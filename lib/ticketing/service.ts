@@ -88,7 +88,7 @@ export async function checkInTicket(eventId: string, token: unknown, scope: { or
     if (!lot) throw new TicketError("INVALID_TICKET", 409);
     if (lot.entryClosesAt && lot.entryClosesAt <= now) throw new TicketError("ENTRY_DEADLINE_PASSED", 410);
     if (lot.priceCents > 0 || ticket.orderId) {
-      if (!ticket.orderId || !marketplaceSettings() || !await EventTicketOrderDB.exists({ _id: ticket.orderId, ticketId: ticket._id, eventId: eventKey, organizationId: scope.organizationId, accountId: ticket.accountId, lotId: ticket.lotId, grossCents: lot.priceCents, mode: "test", status: "approved", paymentId: { $type: "string" } }).session(session)) throw new TicketError("TICKET_NOT_APPROVED", 409);
+      if (!ticket.orderId || !marketplaceSettings() || !await EventTicketOrderDB.exists({ _id: ticket.orderId, ticketId: ticket._id, eventId: eventKey, organizationId: scope.organizationId, accountId: ticket.accountId, lotId: ticket.lotId, grossCents: lot.priceCents, mode: "test", status: "approved", financialReview: { $ne: true }, paymentId: { $type: "string" } }).session(session)) throw new TicketError("TICKET_NOT_APPROVED", 409);
     }
     const used = await EventTicketDB.findOneAndUpdate({ _id: ticket._id, eventId: eventKey, tokenHash, status: "issued", tokenExpiresAt: { $gt: now } }, { $set: { status: "used", checkedInAt: now, checkedInBy: scope.userId } }, { session, new: true });
     if (!used) throw new TicketError("TICKET_INVALID_OR_USED", 409);
@@ -114,6 +114,7 @@ export async function recoverTicket(eventId: string, accountId: string) {
       { session, new: true }
     );
     if (!ticket) throw new TicketError("TICKET_UNAVAILABLE", 404);
+    if (ticket.orderId && (!marketplaceSettings() || !await EventTicketOrderDB.exists({ _id: ticket.orderId, ticketId: ticket._id, eventId: eventKey, accountId: accountKey, status: "approved", mode: "test", financialReview: { $ne: true } }).session(session))) throw new TicketError("TICKET_NOT_APPROVED", 409);
     return { id: String(ticket._id), token, tokenExpiresAt };
   });
 }

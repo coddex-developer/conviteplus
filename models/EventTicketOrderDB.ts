@@ -15,6 +15,11 @@ const schema = new mongoose.Schema({
   checkoutUrl: { type: String, default: null, select: false },
   paymentId: { type: String },
   approvedAt: { type: Date, default: null },
+  reconciliationVersion: { type: Number, default: 0 },
+  financialReview: { type: Boolean, default: false },
+  reviewReason: { type: String, default: null },
+  lastVerifiedAt: { type: Date, default: null },
+  refundedCents: { type: Number, min: 0, default: 0, validate: Number.isSafeInteger },
 }, { timestamps: true });
 schema.index({ eventId: 1, accountId: 1 }, { unique: true });
 schema.index({ paymentId: 1 }, { unique: true, sparse: true });

@@ -1,17 +1,21 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 
-export default function TicketRegistration({ eventId, lotId, paid = false }: { eventId: string; lotId: string; paid?: boolean }) {
+export default function TicketRegistration({ eventId, lotId, paid = false, priceCents = 0 }: { eventId: string; lotId: string; paid?: boolean; priceCents?: number }) {
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [message, setMessage] = useState("");
   const [issued, setIssued] = useState(false);
   async function issue() {
-    setBusy(true); setMessage("");
+    if (inFlight.current) return;
+    if (paid && !confirmed) { setConfirmed(true); return; }
+    inFlight.current = true; setBusy(true); setMessage("");
     try {
-      const response = await fetch("/api/guest/events/" + encodeURIComponent(eventId) + (paid ? "/ticket-order" : "/ticket"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "issue", lotId }), cache: "no-store" });
+      const response = await fetch("/api/guest/events/" + encodeURIComponent(eventId) + (paid ? "/ticket-order" : "/ticket"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(paid ? { lotId, expectedPriceCents: priceCents } : { action: "issue", lotId }), cache: "no-store" });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) { setMessage(data.code === "TICKET_ALREADY_EXISTS" ? "Você já possui um ingresso. Consulte sua carteira." : "Não foi possível emitir. Verifique sua conta, vagas e prazo."); return; }
+      if (!response.ok) { setMessage(data.code === "PRICE_CHANGED" ? "O preço mudou. Atualize a página antes de comprar." : ["TICKET_ALREADY_EXISTS", "ORDER_EXISTS", "ORDER_REVIEW"].includes(data.code) ? "Já existe um ingresso ou pedido. Consulte sua carteira; não realize outro pagamento." : "Não foi possível concluir. Confira sua carteira antes de tentar novamente."); return; }
       if (paid) {
         const url = new URL(data.checkoutUrl);
         if (url.protocol !== "https:" || !["sandbox.mercadopago.com.br", "sandbox.mercadopago.com", "sandbox.mercadopago.com.ar"].includes(url.hostname) || url.username || url.password) throw new Error("Invalid checkout");
@@ -19,7 +23,7 @@ export default function TicketRegistration({ eventId, lotId, paid = false }: { e
       }
       setIssued(true); setMessage("Inscrição confirmada. Gere seu QR Code na carteira quando chegar à entrada.");
     } catch { setMessage("Serviço temporariamente indisponível."); }
-    finally { setBusy(false); }
+    finally { inFlight.current = false; setBusy(false); setConfirmed(false); }
   }
-  return <div className="space-y-2">{!issued && <button type="button" disabled={busy} onClick={() => void issue()} className="min-h-11 rounded-xl border px-4 font-semibold disabled:opacity-50">{busy ? "Confirmando..." : paid ? "Comprar ingresso (teste)" : "Emitir ingresso gratuito"}</button>}<p role="status" className="text-sm">{message}</p><Link className="text-sm underline" href="/convidado/ingressos">Abrir carteira de ingressos</Link></div>;
+  return <div className="space-y-2">{paid && confirmed && <p role="status" className="text-sm">Confirme o total de {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(priceCents / 100)} para um ingresso de teste. O pagamento será feito exclusivamente no Mercado Pago. <button type="button" disabled={busy} className="underline" onClick={() => setConfirmed(false)}>Cancelar</button></p>}{!issued && <button type="button" disabled={busy} onClick={() => void issue()} className="min-h-11 rounded-xl border px-4 font-semibold disabled:opacity-50">{busy ? "Confirmando..." : paid ? (confirmed ? "Confirmar e ir ao Mercado Pago" : "Comprar ingresso (teste)") : "Emitir ingresso gratuito"}</button>}<p role="status" className="text-sm">{message}</p><Link className="text-sm underline" href="/convidado/ingressos">Abrir carteira de ingressos</Link></div>;
 }

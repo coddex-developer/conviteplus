@@ -12,12 +12,15 @@ import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import EventTicketLotDB from "@/models/EventTicketLotDB";
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import RSVPDB from "@/models/RSVPDB";
+import TicketPaymentObservationDB from "@/models/TicketPaymentObservationDB";
+import { verifyPayment } from "./payment-verification";
 
 function id(value: string) { if (!/^[a-f0-9]{24}$/i.test(value)) throw new TicketError("INVALID_ID", 400); return new Types.ObjectId(value); }
 
-export async function startTestOrder(eventId: string, lotId: string, accountId: string) {
+export async function startTestOrder(eventId: string, lotId: string, accountId: string, expectedPriceCents: number) {
+  if (!Number.isSafeInteger(expectedPriceCents) || expectedPriceCents <= 0 || expectedPriceCents > 99999999) throw new TicketError("INVALID_PRICE", 400);
   const settings = marketplaceSettings();
-  if (!settings || process.env.TICKETING_FREE_ENABLED !== "true") throw new TicketError("MARKETPLACE_DISABLED", 404);
+  if (process.env.TICKETING_SALES_PAUSED === "true" || !settings || process.env.TICKETING_FREE_ENABLED !== "true") throw new TicketError("MARKETPLACE_DISABLED", 404);
   const eventKey = id(eventId), lotKey = id(lotId), accountKey = id(accountId);
   const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true });
   if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
@@ -27,7 +30,8 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
   if (!seller) throw new TicketError("SELLER_NOT_CONNECTED", 409);
   const prior = await EventTicketOrderDB.findOne({ eventId: eventKey, accountId: accountKey, mode: "test" }).select("+checkoutUrl");
   if (prior) {
-    if (prior.status === "pending" && prior.expiresAt > new Date() && prior.checkoutUrl) return { orderId: String(prior._id), checkoutUrl: prior.checkoutUrl };
+    if (String(prior.lotId) !== lotId || prior.grossCents !== expectedPriceCents) throw new TicketError("ORDER_EXISTS", 409);
+    if (!prior.financialReview && prior.status === "pending" && prior.expiresAt > new Date() && prior.checkoutUrl && prior.collectorId === seller.collectorId) return { orderId: String(prior._id), checkoutUrl: prior.checkoutUrl };
     throw new TicketError("ORDER_EXISTS", 409);
   }
   await Promise.all([EventTicketOrderDB.init(), EventTicketDB.init()]);
@@ -41,6 +45,7 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
     if (!config) throw new TicketError("EVENT_FULL", 409);
     const lot = await EventTicketLotDB.findOneAndUpdate({ _id: lotKey, eventId: eventKey, organizationId: event.organizationId, status: "active", priceCents: { $gt: 0 }, startsAt: { $lte: now }, endsAt: { $gt: now }, $expr: { $lt: [{ $ifNull: ["$allocated", 0] }, "$capacity"] } }, { $inc: { allocated: 1 } }, { new: true, session });
     if (!lot) throw new TicketError("LOT_UNAVAILABLE", 409);
+    if (lot.priceCents !== expectedPriceCents) throw new TicketError("PRICE_CHANGED", 409);
     const expiresAt = new Date(Math.min(now.getTime() + 30 * 60_000, lot.endsAt.getTime(), config.registrationClosesAt.getTime(), event.rsvpDeadline?.getTime() ?? Infinity));
     if (expiresAt.getTime() - now.getTime() < 120_000) throw new TicketError("REGISTRATION_CLOSED", 409);
     const orderId = new Types.ObjectId();
@@ -56,7 +61,7 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
     if (saved.modifiedCount !== 1) throw new Error("Order state changed");
     return { orderId: reserved.id, checkoutUrl: preference.checkoutUrl };
   } catch {
-    await EventTicketOrderDB.updateOne({ _id: reserved.id, status: "creating" }, { $set: { status: "review" } });
+    await EventTicketOrderDB.updateOne({ _id: reserved.id, status: "creating" }, { $set: { status: "review", financialReview: true, reviewReason: "checkout_uncertain" } });
     throw new TicketError("ORDER_REVIEW", 409);
   }
 }
@@ -69,42 +74,61 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
   if (!seller || seller.collectorId !== order.collectorId) return false;
   const response = await mercadoPagoRequest("/v1/payments/" + paymentId, seller.accessToken);
   if (!response.ok) return false;
-  const payment = await response.json();
-  if (String(payment.id) !== paymentId || payment.external_reference !== orderId || String(payment.collector_id) !== order.collectorId || payment.live_mode !== false || payment.currency_id !== "BRL" || typeof payment.transaction_amount !== "number" || Math.abs(payment.transaction_amount * 100 - order.grossCents) > 0.00001) return false;
-  const status = payment.status;
-  if (status === "approved" && typeof payment.transaction_amount_refunded === "number" && payment.transaction_amount_refunded > 0) {
-    return withDbTransaction(async session => {
-      const current = await EventTicketOrderDB.findOne({ _id: order._id, paymentId: { $in: [null, paymentId] }, status: { $in: ["creating", "pending", "review", "approved"] } }).session(session);
-      if (!current) return false;
-      await EventDB.updateOne({ _id: current.eventId }, { $inc: { guestQuotaGuard: 1 } }, { session });
-      await EventTicketDB.updateOne({ _id: current.ticketId, orderId: current._id, status: { $in: ["reserved", "issued"] } }, { $set: { status: "cancelled" } }, { session });
-      await EventTicketOrderDB.updateOne({ _id: current._id }, { $set: { status: "review", paymentId } }, { session });
-      return true;
-    });
-  }
-  if (!["approved", "refunded", "charged_back", "in_mediation"].includes(status)) return true; // keep hold: a preference can receive a later attempt
+  const payment = verifyPayment(await response.json(), { orderId: String(order._id), collectorId: order.collectorId, grossCents: order.grossCents, paymentId });
+  if (!payment) return false;
+  await TicketPaymentObservationDB.init();
   return withDbTransaction(async session => {
-    const current = await EventTicketOrderDB.findOne({ _id: order._id, mode: "test" }).session(session);
-    if (!current || (current.paymentId && current.paymentId !== paymentId)) return false;
-    // Never re-issue a disputed or refunded ticket based on a delayed approval notification.
-    if (status === "approved") {
-      if (current.status === "approved") return true;
-      if (["refunded", "charged_back", "in_mediation"].includes(current.status)) return false;
-      const event = await EventDB.findOneAndUpdate({ _id: current.eventId, organizationId: current.organizationId, ticketingMode: true }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
-      if (!event || event.archivedAt || !event.published || !await isEventPublicationActive(event)) {
-        await EventTicketOrderDB.updateOne({ _id: current._id }, { $set: { status: "review", paymentId } }, { session });
-        return true;
-      }
-      const ticket = await EventTicketDB.updateOne({ _id: current.ticketId, orderId: current._id, status: "reserved" }, { $set: { status: "issued" } }, { session });
-      if (ticket.modifiedCount !== 1) throw new Error("Reservation missing");
-      await EventTicketOrderDB.updateOne({ _id: current._id }, { $set: { status: "approved", paymentId, approvedAt: new Date() } }, { session });
+    // Same event lock as ticket issue, check-in and cancellation.
+    const event = await EventDB.findOneAndUpdate({ _id: order.eventId, organizationId: order.organizationId }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
+    const current = await EventTicketOrderDB.findOneAndUpdate({ _id: order._id, mode: "test", organizationId: order.organizationId, collectorId: seller.collectorId }, { $inc: { reconciliationVersion: 1 } }, { session, new: true });
+    if (!current) return false;
+    const old = await TicketPaymentObservationDB.findById(paymentId).session(session);
+    if (old && String(old.orderId) !== String(current._id)) return false;
+    if (old && old.providerUpdatedAt > payment.providerUpdatedAt) return true;
+    const observation = { status: payment.status, grossCents: payment.grossCents, refundedCents: payment.refundedCents, providerUpdatedAt: payment.providerUpdatedAt };
+    const record = async (issue: string) => {
+      await TicketPaymentObservationDB.updateOne({ _id: paymentId, orderId: current._id }, { $set: { ...observation, issue }, $setOnInsert: { organizationId: current.organizationId, mode: "test" } }, { session, upsert: true, runValidators: true });
+    };
+    const update = async (fields: Record<string, unknown>) => {
+      await EventTicketOrderDB.updateOne({ _id: current._id }, { $set: { ...fields, lastVerifiedAt: new Date() } }, { session, runValidators: true });
+    };
+    const invalidate = async () => {
+      await EventTicketDB.updateOne({ _id: current.ticketId, eventId: current.eventId, accountId: current.accountId, lotId: current.lotId, orderId: current._id, status: { $in: ["reserved","issued"] } }, { $set: { status: "cancelled", tokenExpiresAt: null } }, { session });
+    };
+    const review = async (reason: string, fields: Record<string, unknown> = {}) => {
+      await record(reason);
+      await update({ financialReview: true, reviewReason: reason, ...fields });
+      return true;
+    };
+    const financial = ["approved","refunded","charged_back","in_mediation"].includes(payment.status) || payment.refundedCents > 0;
+    if (!payment.amountMatches) return review("amount_mismatch");
+    if (current.paymentId && current.paymentId !== paymentId) {
+      if (financial) return review("additional_payment");
+      await record("none"); return true;
+    }
+    if (!financial) { await record("none"); await update({}); return true; }
+    if (["refunded","charged_back","in_mediation"].includes(current.status) && payment.status === "approved") {
+      await record("state_conflict"); return true;
+    }
+    if (payment.status === "refunded" || payment.status === "charged_back" || payment.status === "in_mediation" || payment.refundedCents > 0) {
+      await invalidate();
+      const status = payment.status === "refunded" || payment.refundedCents === current.grossCents ? "refunded" : payment.status === "charged_back" ? "charged_back" : payment.status === "in_mediation" ? "in_mediation" : "review";
+      const issue = status === "review" ? "partial_refund" : "none";
+      await record(issue);
+      await update({ status, paymentId, refundedCents: payment.refundedCents, ...(issue === "none" ? {} : { financialReview: true, reviewReason: issue }) });
       return true;
     }
-    if (["refunded", "charged_back"].includes(current.status)) return true;
-    await EventDB.updateOne({ _id: current.eventId }, { $inc: { guestQuotaGuard: 1 } }, { session });
-    // Unused credentials become invalid immediately. Retain the reserved capacity for manual audit.
-    await EventTicketDB.updateOne({ _id: current.ticketId, orderId: current._id, status: { $in: ["reserved", "issued"] } }, { $set: { status: "cancelled" } }, { session });
-    await EventTicketOrderDB.updateOne({ _id: current._id }, { $set: { status, paymentId } }, { session });
+    if (payment.status !== "approved") { await record("none"); return true; }
+    if (current.status === "approved") { await record(old?.issue ?? "none"); await update({}); return true; }
+    if (current.financialReview && current.reviewReason !== "checkout_uncertain") return review("state_conflict");
+    if (!event || event.archivedAt || !event.published || !event.ticketingMode || !await isEventPublicationActive(event)) return review("unavailable_event", { status: "review", paymentId });
+    // Approval after the reservation deadline is not silently accepted or discarded.
+    const approvedAt = payment.providerUpdatedAt;
+    if (approvedAt > current.expiresAt) return review("late_approval", { status: "review", paymentId });
+    const ticket = await EventTicketDB.updateOne({ _id: current.ticketId, eventId: current.eventId, accountId: current.accountId, lotId: current.lotId, orderId: current._id, status: "reserved" }, { $set: { status: "issued" } }, { session });
+    if (ticket.modifiedCount !== 1) return review("missing_reservation", { status: "review", paymentId });
+    await record("none");
+    await update({ status: "approved", paymentId, approvedAt, financialReview: false, reviewReason: null });
     return true;
   });
 }
