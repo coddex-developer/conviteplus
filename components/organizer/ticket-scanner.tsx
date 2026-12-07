@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { isTicketTokenFormat } from "@/lib/ticketing/token-format";
 import { createScanLatch } from "@/lib/ticketing/gate-client";
 
-export default function TicketScanner({ onScan, paused=false }: { onScan: (token: string) => Promise<void>; paused?:boolean }) {
+export default function TicketScanner({ onScan, paused=false, continuous=false }: { onScan: (token: string) => void|Promise<void>; paused?:boolean; continuous?:boolean }) {
   const callback=useRef(onScan),pausedRef=useRef(paused);
   useEffect(()=>{callback.current=onScan;},[onScan]);
   useEffect(()=>{pausedRef.current=paused;},[paused]);
@@ -45,7 +45,7 @@ export default function TicketScanner({ onScan, paused=false }: { onScan: (token
             const image=ctx.getImageData(0,0,canvas.width,canvas.height);
             const hit=decode(image.data,image.width,image.height,{inversionAttempts:"attemptBoth"});
             const token=hit&&isTicketTokenFormat(hit.data)?hit.data:null;
-            if(token&&latch.accept(token)){setMessage("Consultando servidor…");await callback.current(token);if(current!==generation.current)return;setMessage("Aponte a câmera para o próximo ingresso.");}
+            if(token&&latch.accept(token)){if(!continuous){stop();await callback.current(token);setMessage("Código reconhecido. A entrada depende da validação online.");return;}setMessage("Consultando servidor…");await callback.current(token);if(current!==generation.current)return;setMessage("Aponte a câmera para o próximo ingresso.");}
             else if(!token){latch.accept(null);if(hit)setMessage("QR Code externo ou inválido. Nenhum acesso autorizado.");}
           }
         }catch{/* a camera frame can fail during startup */}
