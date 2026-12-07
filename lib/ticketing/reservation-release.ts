@@ -8,7 +8,7 @@ import EventTicketLotDB from "@/models/EventTicketLotDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import TicketPaymentObservationDB from "@/models/TicketPaymentObservationDB";
 import { marketplaceSettings } from "./marketplace";
-import {orderSeatIds} from "./order-seats";
+import {orderSeatIds,orderSeatGroups,orderSeatSelector} from "./order-seats";
 import TicketCouponDB from "@/models/TicketCouponDB";
 import { RELEASE_CONFIRMATION_MS, RELEASE_WAIT_MS, terminalReservationEvidence } from "./reservation-evidence";
 
@@ -34,13 +34,13 @@ export async function releaseVerifiedTerminalReservation(id: string, paymentIds:
       return false;
     }
     if (now.getTime()-order.emptySearchVerifiedAt.getTime()<RELEASE_CONFIRMATION_MS) return false;
-    const ids=orderSeatIds(order),filter={_id:{$in:ids},eventId:order.eventId,accountId:order.accountId,orderId:order._id,lotId:order.lotId,status:"reserved"};
+    const ids=orderSeatIds(order),filter={...orderSeatSelector(order),eventId:order.eventId,accountId:order.accountId,orderId:order._id,status:"reserved"};
     if(await EventTicketDB.countDocuments(filter).session(session)!==ids.length)return false;
     const ticket=await EventTicketDB.updateMany(filter,{$set:{status:"cancelled",tokenExpiresAt:null}},{session});
     if(ticket.modifiedCount!==ids.length)throw new Error("Reservation seats changed");
     const config = await EventTicketConfigDB.updateOne({eventId:order.eventId,allocated:{$gte:ids.length}},{$inc:{allocated:-ids.length}},{session});
-    const lot = await EventTicketLotDB.updateOne({_id:order.lotId,eventId:order.eventId,organizationId:order.organizationId,allocated:{$gte:ids.length}},{$inc:{allocated:-ids.length}},{session});
-    if (config.modifiedCount!==1 || lot.modifiedCount!==1) throw new Error("Reservation accounting conflict");
+    if(config.modifiedCount!==1)throw Error("Reservation accounting conflict");
+    for(const group of orderSeatGroups(order)){const lot=await EventTicketLotDB.updateOne({_id:group.lotId,eventId:order.eventId,organizationId:order.organizationId,allocated:{$gte:group.quantity}},{$inc:{allocated:-group.quantity}},{session});if(lot.modifiedCount!==1)throw Error("Reservation lot capacity conflict");}
     if(order.couponId){const coupon=await TicketCouponDB.updateOne({_id:order.couponId,eventId:order.eventId,organizationId:order.organizationId,uses:{$gt:0}},{$inc:{uses:-1}},{session});if(coupon.modifiedCount!==1)throw new Error("Coupon accounting conflict");}
     const saved = await EventTicketOrderDB.updateOne({_id:order._id,reservationReleasedAt:null,paymentId:null},{$set:{status:"expired",checkoutSlot:false,reservationReleasedAt:now,financialReview:false,reviewReason:null,nextReconcileAt:new Date(now.getTime()+3600000)}},{session});
     if (saved.modifiedCount!==1) throw new Error("Reservation state conflict");

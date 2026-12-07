@@ -92,14 +92,16 @@ export function splitFeeCents(priceCents: number, bps: number) {
   if (!Number.isSafeInteger(priceCents) || priceCents <= 0 || priceCents > 99999999 || !Number.isSafeInteger(bps) || bps < 0 || bps > 10000) throw new Error("Invalid fee");
   return Math.floor(priceCents * bps / 10000);
 }
-export async function createTestPreference(order: { id: string; name: string; grossCents: number; feeCents: number; expiresAt: Date; quantity?:number;unitPriceCents?:number }, accessToken: string) {
+export async function createTestPreference(order: { id: string; name: string; grossCents: number; feeCents: number; expiresAt: Date; quantity?:number;unitPriceCents?:number;items?:{id:string;name:string;quantity:number;unitPriceCents:number}[] }, accessToken: string) {
   const settings = (await marketplaceSettings());
   if (!settings || order.expiresAt <= new Date()) throw new Error("Marketplace unavailable");
   const callback = settings.origin + "/api/ticket-marketplace/webhook/" + encodeURIComponent(order.id);
   const returnUrl = settings.origin + "/convidado/ingressos";
   const preference = new Preference(new MercadoPagoConfig({accessToken,options:{timeout:12000,maxRetries:0}}));
+  const items=order.items??[{id:order.id,name:order.name,quantity:order.quantity??1,unitPriceCents:order.unitPriceCents??order.grossCents}];
+  if(items.reduce((sum,item)=>sum+item.quantity*item.unitPriceCents,0)!==order.grossCents)throw Error("Preference total mismatch");
   const data=await preference.create({body:{
-    items: [{ id: order.id, title: order.name.slice(0, 120), quantity:order.quantity??1,currency_id:"BRL",unit_price:(order.unitPriceCents??order.grossCents)/100 }],
+    items:items.map(item=>({id:item.id,title:item.name.slice(0,120),quantity:item.quantity,currency_id:"BRL",unit_price:item.unitPriceCents/100})),
     marketplace_fee: order.feeCents / 100, external_reference: order.id, notification_url: callback,
     expires: true, expiration_date_from: new Date().toISOString(), expiration_date_to: order.expiresAt.toISOString(), date_of_expiration: order.expiresAt.toISOString(),
     back_urls: { success: returnUrl, pending: returnUrl, failure: returnUrl }, auto_return: "approved",

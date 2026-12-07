@@ -18,6 +18,7 @@ const stubs = new Map([
   ["lib/ticketing/marketplace.ts",{
     marketplaceSettings:()=>({feeBps:0,mode:"test"}),
     sellerCredentials:async()=>({collectorId:"42",accessToken:"mock"}),
+    createTestPreference:async order=>({preferenceId:"pref-"+String(order._id),checkoutUrl:"https://sandbox.mercadopago.com.br/checkout/v1/redirect?pref_id="+String(order._id)}),
     isSellerOwner:async scope=>Boolean(await model("OrganizationMemberDB").exists({...scope,active:true,role:"owner"})),
   }],
   ["lib/mercado-pago.ts",{mercadoPagoRequest:async path=>{
@@ -60,15 +61,19 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
   process.env.TICKETING_EXPERIMENTAL="true";
   process.env.TICKETING_EMAIL_TEST_ENABLED="false";
   process.env.TICKETING_RELEASE_TEST_ENABLED="true";
+  process.env.TICKETING_MULTI_TEST_ENABLED="true";
+  process.env.TICKETING_SALES_PAUSED="false";
+  process.env.TICKETING_COUPONS_TEST_ENABLED="true";
   await mongoose.connect(uri,{dbName,serverSelectionTimeoutMS:10000});
   try{
-    const names=["EventDB","GuestAccountDB","OrganizationMemberDB","RSVPDB","EventTicketConfigDB","EventTicketLotDB","EventTicketDB","EventTicketOrderDB","TicketGatePermissionDB","TicketMailDB","AuditLogDB","TicketPaymentObservationDB","TicketCouponDB"];
+    const names=["OrganizationDB","EventDB","GuestAccountDB","OrganizationMemberDB","RSVPDB","EventTicketConfigDB","EventTicketLotDB","EventTicketDB","EventTicketOrderDB","TicketGatePermissionDB","TicketMailDB","AuditLogDB","TicketPaymentObservationDB","TicketCouponDB"];
     for(const name of names){const m=model(name);await m.init();await m.createCollection();}
     const Event=model("EventDB"),Account=model("GuestAccountDB"),Member=model("OrganizationMemberDB"),Config=model("EventTicketConfigDB"),Lot=model("EventTicketLotDB"),Ticket=model("EventTicketDB"),Order=model("EventTicketOrderDB"),Observation=model("TicketPaymentObservationDB"),Coupon=model("TicketCouponDB");
     const service=load("lib/ticketing/service.ts"),tokens=load("lib/ticketing/token.ts");
     const {releaseVerifiedTerminalReservation}=load("lib/ticketing/reservation-release.ts");
-    const {reconcileTestPayment}=load("lib/ticketing/orders.ts");
+    const {reconcileTestPayment,startTicketOrder}=load("lib/ticketing/orders.ts");
     const organizationId=id(),userId=id(),foreign={organizationId:id(),userId:id()};
+    await model("OrganizationDB").create({_id:organizationId,name:"CI"});
     await Member.create([{organizationId,userId,role:"owner"},{...foreign,role:"owner"}]);
     const accounts=await Account.create(Array.from({length:6},(_,i)=>({email:"ci"+i+"@example.invalid",emailVerified:true})));
     const fixture=async(capacity,priceCents=0)=>{
@@ -136,6 +141,40 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     assert.equal((await Config.findOne({eventId:refund.eventId})).allocated,0);
     assert.equal((await Lot.findById(refund.lotId)).allocated,0);
     assert.equal((await Coupon.findById(refund.couponId)).uses,0);
+
+
+    // A paid cart spanning lots reserves and refunds each seat in the correct lot.
+    const cart=await fixture(4,5000);
+    const courtesy=await Lot.create({eventId:cart.eventId,organizationId,name:"Courtesy",priceCents:0,capacity:2,startsAt:new Date(Date.now()-3600000),endsAt:new Date(Date.now()+3600000),status:"active"});
+    const cartLines=[{lotId:String(cart.lotId),quantity:1,expectedPriceCents:5000},{lotId:String(courtesy._id),quantity:1,expectedPriceCents:0}];
+    const buyer=String(accounts[2]._id);
+    await assert.rejects(startTicketOrder(String(cart.eventId),buyer,[{...cartLines[0],expectedPriceCents:4999},cartLines[1]]));
+    assert.equal((await Config.findOne({eventId:cart.eventId})).allocated,0);
+    assert.equal(await Order.countDocuments({eventId:cart.eventId}),0);
+    const checkout=await startTicketOrder(String(cart.eventId),buyer,cartLines);
+    const cartOrder=await Order.findOne({eventId:cart.eventId,accountId:buyer});
+    assert.equal(cartOrder.grossCents,5000);
+    assert.equal(cartOrder.lineItems.length,2);
+    assert.equal((await Config.findOne({eventId:cart.eventId})).allocated,2);
+    assert.equal((await Lot.findById(cart.lotId)).allocated,1);
+    assert.equal((await Lot.findById(courtesy._id)).allocated,1);
+    const resumed=await startTicketOrder(String(cart.eventId),buyer,[...cartLines].reverse());
+    assert.equal(resumed.checkoutUrl,checkout.checkoutUrl);
+    const payment={id:900,collector_id:42,external_reference:String(cartOrder._id),live_mode:false,currency_id:"BRL",transaction_amount:50,transaction_amount_refunded:0,status:"approved",date_last_updated:new Date().toISOString(),date_approved:new Date().toISOString()};
+    fakeProvider.set("/v1/payments/900",payment);
+    assert.equal(await reconcileTestPayment(String(cartOrder._id),"900"),true);
+    assert.equal(await Ticket.countDocuments({orderId:cartOrder._id,status:"issued"}),2);
+    assert.equal((await Order.findById(cartOrder._id)).checkoutSlot,false);
+    await assert.rejects(startTicketOrder(String(cart.eventId),buyer,cartLines));
+    await startTicketOrder(String(cart.eventId),buyer,[cartLines[0]]);
+    assert.equal(await Order.countDocuments({eventId:cart.eventId}),2);
+    assert.equal((await Config.findOne({eventId:cart.eventId})).allocated,3);
+    fakeProvider.set("/v1/payments/900",{...payment,status:"refunded",transaction_amount_refunded:50,date_last_updated:new Date(Date.now()+2000).toISOString()});
+    await Promise.all([1,2].map(()=>reconcileTestPayment(String(cartOrder._id),"900")));
+    assert.equal((await Config.findOne({eventId:cart.eventId})).allocated,1);
+    assert.equal((await Lot.findById(cart.lotId)).allocated,1);
+    assert.equal((await Lot.findById(courtesy._id)).allocated,0);
+    assert.equal((await Order.findById(cartOrder._id)).refundState,"confirmed");
 
     process.env.TICKETING_REFUNDS_TEST_ENABLED="true";
     process.env.TICKETING_AUTO_REFUNDS_TEST_ENABLED="true";

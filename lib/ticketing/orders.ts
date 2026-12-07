@@ -16,7 +16,8 @@ import RSVPDB from "@/models/RSVPDB";
 import TicketPaymentObservationDB from "@/models/TicketPaymentObservationDB";
 import { verifyPayment } from "./payment-verification";
 import { lotSequenceAllows } from "./lot-sequence";
-import {ticketQuantity,ticketTotal,orderSeatIds} from "./order-seats";
+import {orderSeatIds,orderSeatSelector} from "./order-seats";
+import {parseCartLines} from "./cart-rules";
 import {ticketIndexV2Ready} from "./index-readiness";
 import TicketCouponDB from "@/models/TicketCouponDB";
 import {couponCode,discountedUnitPrice} from "./coupon-rules";
@@ -25,73 +26,70 @@ import { releaseFullyRefundedSeats } from "./refunded-seats";
 
 function id(value: string) { if (!/^[a-f0-9]{24}$/i.test(value)) throw new TicketError("INVALID_ID", 400); return new Types.ObjectId(value); }
 
-export async function startTestOrder(eventId: string, lotId: string, accountId: string, expectedPriceCents: number, quantity=1, rawCoupon?:unknown) {
-  const code=rawCoupon?couponCode(rawCoupon):null;
-  if(!ticketQuantity(quantity)||ticketTotal(expectedPriceCents,quantity)===null)throw new TicketError("INVALID_QUANTITY",400);
-  if (!Number.isSafeInteger(expectedPriceCents) || expectedPriceCents <= 0 || expectedPriceCents > 99999999) throw new TicketError("INVALID_PRICE", 400);
-  const settings = (await marketplaceSettings());
-  if ((await ticketValue("TICKETING_SALES_PAUSED")) === "true" || !settings) throw new TicketError("MARKETPLACE_DISABLED", 404);
-  if(rawCoupon&&(!code||(await ticketValue(settings.mode==="test"?"TICKETING_COUPONS_TEST_ENABLED":"TICKETING_COUPONS_ENABLED"))!=="true"))throw new TicketError("INVALID_COUPON",400);
-  const eventKey = id(eventId), lotKey = id(lotId), accountKey = id(accountId);
-  const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true });
-  if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
-  const eventScope = await EventDB.findOne({ _id: eventKey, ticketingMode: true, published: true, archivedAt: null }).select("organizationId billingGrant rsvpDeadline published");
-  if (!eventScope?.organizationId || (eventScope.rsvpDeadline && eventScope.rsvpDeadline <= new Date())) throw new TicketError("EVENT_UNAVAILABLE", 404);
-  const seller = await sellerCredentials(eventScope.organizationId);
-  if (!seller) throw new TicketError("SELLER_NOT_CONNECTED", 409);
-  const v2=await ticketIndexV2Ready();
-  if(quantity>1&&!v2)throw new TicketError("MULTI_UNAVAILABLE",409);
+export async function startTestOrder(eventId:string,lotId:string,accountId:string,expectedPriceCents:number,quantity=1,rawCoupon?:unknown){
+ return startTicketOrder(eventId,accountId,[{lotId,quantity,expectedPriceCents}],rawCoupon);
+}
+export async function startTicketOrder(eventId:string,accountId:string,rawLines:unknown,rawCoupon?:unknown){
+ const lines=parseCartLines(rawLines);if(!lines||!lines.some(line=>line.expectedPriceCents>0))throw new TicketError("INVALID_CART",400);
+ const quantity=lines.reduce((sum,line)=>sum+line.quantity,0),gross=lines.reduce((sum,line)=>sum+line.quantity*line.expectedPriceCents,0);
+ const code=rawCoupon?couponCode(rawCoupon):null,settings=await marketplaceSettings();
+ if(!settings||(await ticketValue("TICKETING_SALES_PAUSED"))==="true")throw new TicketError("MARKETPLACE_DISABLED",404);
+ if(rawCoupon&&(!code||(await ticketValue(settings.mode==="test"?"TICKETING_COUPONS_TEST_ENABLED":"TICKETING_COUPONS_ENABLED"))!=="true"))throw new TicketError("INVALID_COUPON",400);
+ const eventKey=id(eventId),accountKey=id(accountId);
+ if(!await GuestAccountDB.exists({_id:accountKey,active:{$ne:false},emailVerified:true}))throw new TicketError("ACCOUNT_NOT_VERIFIED",403);
+ const eventScope=await EventDB.findOne({_id:eventKey,ticketingMode:true,published:true,archivedAt:null}).select("organizationId rsvpDeadline");
+ if(!eventScope?.organizationId||(eventScope.rsvpDeadline&&eventScope.rsvpDeadline<=new Date()))throw new TicketError("EVENT_UNAVAILABLE",404);
+ const seller=await sellerCredentials(eventScope.organizationId,settings.mode);if(!seller)throw new TicketError("SELLER_NOT_CONNECTED",409);
+ const v2=await ticketIndexV2Ready();if(quantity>1&&!v2)throw new TicketError("MULTI_UNAVAILABLE",409);
+ await Promise.all([EventTicketOrderDB.init(),EventTicketDB.init()]);
+ const reserved=await withDbTransaction(async session=>{
+  const now=new Date();
+  const event=await EventDB.findOneAndUpdate({_id:eventKey,organizationId:eventScope.organizationId,ticketingMode:true,published:true,archivedAt:null},{$inc:{guestQuotaGuard:1}},{session,new:true});
+  if(!event||(event.rsvpDeadline&&event.rsvpDeadline<=now)||event.guests?.length||await RSVPDB.exists({eventId:eventKey}).session(session))throw new TicketError("EVENT_UNAVAILABLE",409);
+  if(!await GuestAccountDB.exists({_id:accountKey,active:{$ne:false},emailVerified:true}).session(session))throw new TicketError("ACCOUNT_NOT_VERIFIED",403);
+  const config=await EventTicketConfigDB.findOne({eventId:eventKey,enabled:true,cancelledAt:null,registrationClosesAt:{$gt:now}}).session(session);
+  if(!config)throw new TicketError("EVENT_UNAVAILABLE",409);
+  if(v2)await EventTicketOrderDB.updateMany({eventId:eventKey,accountId:accountKey,mode:settings.mode,status:"approved",financialReview:{$ne:true},checkoutSlot:true},{$set:{checkoutSlot:false}},{session});
   const activeOrder={eventId:eventKey,accountId:accountKey,mode:settings.mode,...(v2?{checkoutSlot:{$ne:false}}:{})};
-  const prior = await EventTicketOrderDB.findOne(activeOrder).select("+checkoutUrl +couponCode");
-  if (prior) {
-    if ((prior.couponCode??null)!==code || String(prior.lotId) !== lotId || prior.grossCents !== ticketTotal(expectedPriceCents,quantity) || (prior.quantity??1)!==quantity) throw new TicketError("ORDER_EXISTS", 409);
-    if (!prior.financialReview && await EventTicketConfigDB.exists({ eventId: eventKey, enabled: true, registrationClosesAt: { $gt: new Date() } }) && prior.status === "pending" && prior.expiresAt > new Date() && prior.checkoutUrl && prior.collectorId === seller.collectorId) return { orderId: String(prior._id), checkoutUrl: prior.checkoutUrl };
-    throw new TicketError("ORDER_EXISTS", 409);
+  const prior=await EventTicketOrderDB.findOne(activeOrder).select("+checkoutUrl +couponCode").session(session);
+  if(prior){
+   const priorLines=prior.lineItems?.length?prior.lineItems.map((line:{lotId:unknown;quantity:number;unitPriceCents:number})=>({lotId:String(line.lotId),quantity:line.quantity,expectedPriceCents:line.unitPriceCents})): [{lotId:String(prior.lotId),quantity:prior.quantity??1,expectedPriceCents:prior.unitPriceCents??prior.grossCents}];
+   if(!prior.financialReview&&prior.status==="pending"&&prior.expiresAt>now&&prior.checkoutUrl&&prior.collectorId===seller.collectorId&&(prior.couponCode??null)===code&&prior.grossCents===gross&&JSON.stringify(parseCartLines(priorLines))===JSON.stringify(lines))return {existing:true as const,id:String(prior._id),checkoutUrl:String(prior.checkoutUrl)};
+   throw new TicketError("ORDER_EXISTS",409);
   }
-  await Promise.all([EventTicketOrderDB.init(), EventTicketDB.init()]);
-  const reserved = await withDbTransaction(async session => {
-    const now = new Date();
-    const event = await EventDB.findOneAndUpdate({ _id: eventKey, organizationId: eventScope.organizationId, ticketingMode: true, published: true, archivedAt: null }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
-    if (!event || (event.rsvpDeadline && event.rsvpDeadline <= now) || event.guests?.length || await RSVPDB.exists({ eventId: eventKey }).session(session)) throw new TicketError("EVENT_UNAVAILABLE", 409);
-    if (!await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session)) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
-    if (await EventTicketDB.exists({ eventId: eventKey, accountId: accountKey,...(v2?{status:{$ne:"cancelled"}}:{}) }).session(session) || await EventTicketOrderDB.exists(activeOrder).session(session)) throw new TicketError("ORDER_EXISTS", 409);
-    const config = await EventTicketConfigDB.findOneAndUpdate({ eventId: eventKey, enabled: true, registrationClosesAt: { $gt: now }, $expr: { $lte: [{ $add:["$allocated",quantity] }, "$capacity"] } }, { $inc: { allocated: quantity } }, { new: true, session });
-    if (!config) throw new TicketError("EVENT_FULL", 409);
-    if(!await lotSequenceAllows(lotKey,eventKey,event.organizationId,now,session))throw new TicketError("LOT_UNAVAILABLE",409);
-    const lot = await EventTicketLotDB.findOneAndUpdate({ _id: lotKey, eventId: eventKey, organizationId: event.organizationId, status: "active", priceCents: { $gt: 0 }, startsAt: { $lte: now }, endsAt: { $gt: now }, $expr: { $lte: [{ $add:[{$ifNull:["$allocated",0]},quantity] }, "$capacity"] } }, { $inc: { allocated: quantity } }, { new: true, session });
-    if (!lot) throw new TicketError("LOT_UNAVAILABLE", 409);
-    let unitPrice=lot.priceCents,couponId=null;
-    if(code){
-      const coupon=await TicketCouponDB.findOneAndUpdate({eventId:eventKey,organizationId:event.organizationId,code,active:true,expiresAt:{$gt:now},$expr:{$lt:["$uses","$maxUses"]}},{$inc:{uses:1}},{session,new:true});
-      const discounted=coupon?discountedUnitPrice(lot.priceCents,coupon.bps):null;
-      if(!coupon||discounted===null)throw new TicketError("INVALID_COUPON",409);
-      unitPrice=discounted;couponId=coupon._id;
-    }
-    if (unitPrice !== expectedPriceCents) throw new TicketError("PRICE_CHANGED", 409);
-    const expiresAt = new Date(Math.min(now.getTime() + 30 * 60_000, lot.endsAt.getTime(), config.registrationClosesAt.getTime(), event.rsvpDeadline?.getTime() ?? Infinity));
-    if (expiresAt.getTime() - now.getTime() < 120_000) throw new TicketError("REGISTRATION_CLOSED", 409);
-    const orderId = new Types.ObjectId();
-    const ticketIds=Array.from({length:quantity},()=>new Types.ObjectId());
-    await EventTicketDB.insertMany(ticketIds.map((_id,i)=>({_id,eventId:eventKey,accountId:accountKey,lotId:lotKey,orderId,seatNumber:i+1,status:"reserved",tokenHash:hashTicketToken(createTicketToken())})),{session,ordered:true});
-    const grossCents=ticketTotal(unitPrice,quantity);if(grossCents===null)throw new TicketError("INVALID_PRICE",400);
-    const {ticketCommissionRule}=await import("./commission-policy");
-    const {calculateTicketCommission}=await import("./commission-rules");
-    const rule=await ticketCommissionRule(event.organizationId,settings.feeBps,session);
-    const feeCents=calculateTicketCommission([{unitPriceCents:unitPrice,quantity}],rule).feeCents;
-    await EventTicketOrderDB.create([{_id:orderId,eventId:eventKey,organizationId:event.organizationId,accountId:accountKey,lotId:lotKey,ticketId:ticketIds[0],ticketIds,quantity,unitPriceCents:unitPrice,listPriceCents:lot.priceCents,couponId,couponCode:code,checkoutSlot:true,mode:settings.mode,collectorId:seller.collectorId,grossCents,feeCents,feeBpsSnapshot:rule.bps,minimumFeeCentsSnapshot:rule.minimumPerPaidTicketCents,expiresAt}],{session});
-    await queueOrderNotice("order_created",{_id:orderId,eventId:eventKey,accountId:accountKey,organizationId:event.organizationId},session);
-    return {id:String(orderId),name:String(lot.name),grossCents,feeCents,expiresAt,quantity,unitPriceCents:unitPrice};
-  });
-  // No network call inside a database transaction. Ambiguous failures retain the seat for reconciliation.
-  try {
-    const preference = await createTestPreference(reserved, seller.accessToken);
-    const saved = await EventTicketOrderDB.updateOne({ _id: reserved.id, status: "creating" }, { $set: { ...preference, status: "pending" } });
-    if (saved.modifiedCount !== 1) throw new Error("Order state changed");
-    return { orderId: reserved.id, checkoutUrl: preference.checkoutUrl };
-  } catch {
-    await EventTicketOrderDB.updateOne({ _id: reserved.id, status: "creating" }, { $set: { status: "review", financialReview: true, reviewReason: "checkout_uncertain" } });
-    throw new TicketError("ORDER_REVIEW", 409);
+  const held=await EventTicketDB.countDocuments({eventId:eventKey,accountId:accountKey,status:{$ne:"cancelled"}}).session(session);
+  if((!v2&&held>0)||held+quantity>10)throw new TicketError("BUYER_LIMIT",409);
+  const freeLots=await EventTicketLotDB.find({eventId:eventKey,organizationId:event.organizationId,priceCents:0}).select("_id").session(session).lean<{_id:Types.ObjectId}[]>();
+  const freeIds=new Set(freeLots.map(lot=>String(lot._id))),freeQty=lines.reduce((sum,line)=>sum+(freeIds.has(line.lotId)?line.quantity:0),0);
+  if(freeQty>1||(freeQty>0&&((await ticketValue("TICKETING_FREE_ENABLED"))!=="true"||await EventTicketDB.exists({eventId:eventKey,accountId:accountKey,lotId:{$in:freeLots.map(lot=>lot._id)},status:{$ne:"cancelled"}}).session(session))))throw new TicketError("FREE_LIMIT",409);
+  for(const line of lines){if(!await lotSequenceAllows(id(line.lotId),eventKey,event.organizationId,now,session))throw new TicketError("LOT_UNAVAILABLE",409);}
+  let couponId=null,couponBps:number|null=null;
+  if(code){const coupon=await TicketCouponDB.findOneAndUpdate({eventId:eventKey,organizationId:event.organizationId,code,active:true,expiresAt:{$gt:now},$expr:{$lt:["$uses","$maxUses"]}},{$inc:{uses:1}},{session,new:true});if(!coupon)throw new TicketError("INVALID_COUPON",409);couponId=coupon._id;couponBps=coupon.bps;}
+  const capacity=await EventTicketConfigDB.updateOne({_id:config._id,enabled:true,cancelledAt:null,$expr:{$lte:[{$add:["$allocated",quantity]},"$capacity"]}},{$inc:{allocated:quantity}},{session});if(capacity.modifiedCount!==1)throw new TicketError("EVENT_FULL",409);
+  const orderId=new Types.ObjectId(),ticketIds:Types.ObjectId[]=[],stored:{lotId:Types.ObjectId;ticketIds:Types.ObjectId[];quantity:number;unitPriceCents:number;listPriceCents:number;name:string}[]=[];
+  let expires= Math.min(now.getTime()+30*60000,config.registrationClosesAt.getTime(),event.rsvpDeadline?.getTime()??Infinity);
+  for(const line of lines){
+   const lotKey=id(line.lotId);
+   const lot=await EventTicketLotDB.findOneAndUpdate({_id:lotKey,eventId:eventKey,organizationId:event.organizationId,status:"active",startsAt:{$lte:now},endsAt:{$gt:now},$expr:{$lte:[{$add:[{$ifNull:["$allocated",0]},line.quantity]},"$capacity"]}},{$inc:{allocated:line.quantity}},{new:true,session});
+   if(!lot)throw new TicketError("LOT_UNAVAILABLE",409);
+   const unit=lot.priceCents>0&&couponBps!==null?discountedUnitPrice(lot.priceCents,couponBps):lot.priceCents;
+   if(unit===null||unit!==line.expectedPriceCents)throw new TicketError("PRICE_CHANGED",409);
+   const seats=Array.from({length:line.quantity},()=>new Types.ObjectId()),offset=ticketIds.length;ticketIds.push(...seats);
+   await EventTicketDB.insertMany(seats.map((_id,i)=>({_id,eventId:eventKey,accountId:accountKey,lotId:lotKey,orderId,seatNumber:offset+i+1,status:"reserved",tokenHash:hashTicketToken(createTicketToken())})),{session,ordered:true});
+   stored.push({lotId:lotKey,ticketIds:seats,quantity:line.quantity,unitPriceCents:unit,listPriceCents:lot.priceCents,name:String(lot.name)});
+   expires=Math.min(expires,lot.endsAt.getTime());
   }
+  const expiresAt=new Date(expires);if(expires-now.getTime()<120000)throw new TicketError("REGISTRATION_CLOSED",409);
+  const {ticketCommissionRule}=await import("./commission-policy"),{calculateTicketCommission}=await import("./commission-rules");
+  const rule=await ticketCommissionRule(event.organizationId,settings.feeBps,session),calculated=calculateTicketCommission(stored,rule);
+  if(calculated.grossCents!==gross)throw new TicketError("PRICE_CHANGED",409);
+  await EventTicketOrderDB.create([{_id:orderId,eventId:eventKey,organizationId:event.organizationId,accountId:accountKey,lotId:stored[0].lotId,ticketId:ticketIds[0],ticketIds,quantity,lineItems:stored,couponId,couponCode:code,checkoutSlot:true,mode:settings.mode,collectorId:seller.collectorId,grossCents:gross,feeCents:calculated.feeCents,feeBpsSnapshot:rule.bps,minimumFeeCentsSnapshot:rule.minimumPerPaidTicketCents,expiresAt}],{session});
+  await queueOrderNotice("order_created",{_id:orderId,eventId:eventKey,accountId:accountKey,organizationId:event.organizationId},session);
+  return {existing:false as const,id:String(orderId),name:String(stored[0].name),grossCents:gross,feeCents:calculated.feeCents,expiresAt,quantity,items:stored.filter(line=>line.unitPriceCents>0).map(line=>({id:String(line.lotId),name:line.name,quantity:line.quantity,unitPriceCents:line.unitPriceCents}))};
+ });
+ if(reserved.existing)return {orderId:reserved.id,checkoutUrl:reserved.checkoutUrl};
+ try{const preference=await createTestPreference(reserved,seller.accessToken);const saved=await EventTicketOrderDB.updateOne({_id:reserved.id,mode:settings.mode,status:"creating"},{$set:{...preference,status:"pending"}});if(saved.modifiedCount!==1)throw Error("Order state changed");return {orderId:reserved.id,checkoutUrl:preference.checkoutUrl};}
+ catch{await EventTicketOrderDB.updateOne({_id:reserved.id,mode:settings.mode,status:"creating"},{$set:{status:"review",financialReview:true,reviewReason:"checkout_uncertain"}});throw new TicketError("ORDER_REVIEW",409);}
 }
 
 export async function reconcileTestPayment(orderId: string, paymentId: string) {
@@ -123,7 +121,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
       await EventTicketOrderDB.updateOne({ _id: current._id }, { $set: { ...fields, lastVerifiedAt: new Date(), nextReconcileAt: new Date(Date.now() + 3600000) } }, { session, runValidators: true });
     };
     const invalidate = async () => {
-      await EventTicketDB.updateMany({ _id:{$in:orderSeatIds(current)}, eventId: current.eventId, accountId: current.accountId, lotId: current.lotId, orderId: current._id, status: { $in: ["reserved","issued"] } }, { $set: { status: "cancelled", tokenExpiresAt: null } }, { session });
+      await EventTicketDB.updateMany({ ...orderSeatSelector(current), eventId: current.eventId, accountId: current.accountId, orderId: current._id, status: { $in: ["reserved","issued"] } }, { $set: { status: "cancelled", tokenExpiresAt: null } }, { session });
     };
     const review = async (reason: string, fields: Record<string, unknown> = {}) => {
       await record(reason);
@@ -166,13 +164,13 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     const approvedAt = payment.approvedAt;
     if (!approvedAt || approvedAt > current.expiresAt) return review("late_approval", { status: "review", paymentId });
     const ids=orderSeatIds(current);
-    const ticketFilter={_id:{$in:ids},eventId:current.eventId,accountId:current.accountId,lotId:current.lotId,orderId:current._id,status:"reserved"};
+    const ticketFilter={...orderSeatSelector(current),eventId:current.eventId,accountId:current.accountId,orderId:current._id,status:"reserved"};
     if(await EventTicketDB.countDocuments(ticketFilter).session(session)!==ids.length)return review("missing_reservation",{status:"review",paymentId});
     const ticket=await EventTicketDB.updateMany(ticketFilter,{$set:{status:"issued"}},{session});
     if(ticket.modifiedCount!==ids.length)throw new Error("Order seats changed");
     await record("none");
     await queueOrderNotice("payment_approved",current,session,paymentId);
-    await update({ status: "approved", paymentId, approvedAt, financialReview: false, reviewReason: null, netCents: payment.netCents, providerFeeCents: payment.providerFeeCents, releaseStatus: payment.releaseStatus, releaseAt: payment.releaseAt });
+    await update({ status: "approved", checkoutSlot:false, paymentId, approvedAt, financialReview: false, reviewReason: null, netCents: payment.netCents, providerFeeCents: payment.providerFeeCents, releaseStatus: payment.releaseStatus, releaseAt: payment.releaseAt });
     return true;
   });
 }

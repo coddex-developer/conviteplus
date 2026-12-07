@@ -103,7 +103,7 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
     "@/models/EventDB": { findOneAndUpdate: async filter => same(filter.organizationId, organizationId) && filter.ticketingMode === true ? { _id: filter._id } : null },
     "@/models/EventTicketConfigDB": { exists: () => chain(enabled) },
     "@/models/EventTicketLotDB": { findOne: filter => chain(same(filter._id, lotId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) ? { priceCents: paid ? 5000 : 0, entryClosesAt } : null) },
-    "@/models/EventTicketOrderDB": { exists: filter => chain(orderApproved && filter.status === "approved" && filter.mode === "test" && same(filter._id, orderId) && filter.$or?.some(row=>same(row.ticketId??row.ticketIds,ticketId)) && same(filter.accountId, accountId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) && same(filter.lotId, lotId) && filter.$or?.some(row=>row.grossCents===5000)) },
+    "@/models/EventTicketOrderDB": { exists: filter => chain(orderApproved && filter.status === "approved" && filter.mode === "test" && same(filter._id, orderId) && filter.$or?.some(row=>same(row.ticketId??row.ticketIds,ticketId)) && same(filter.accountId, accountId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) && filter.$or?.some(row=>same(row.lotId,lotId)&&row.grossCents===5000)) },
     "@/models/OrganizationMemberDB": { exists: () => chain(owner) },
     "@/models/GuestAccountDB": { exists: () => chain(true) },
     "@/models/RSVPDB": {},
@@ -304,3 +304,6 @@ test("only full verified refunds are confirmed; disputes and partial refunds rem
   assert.equal(refundedPaymentState("charged_back",100,100).fullRefund,false);
   assert.equal(refundedPaymentState("in_mediation",100,100).status,"in_mediation");
 });
+
+test("cart lines reject duplicate categories, invalid prices and more than ten seats",()=>{const rules=load("lib/ticketing/cart-rules.ts",{"./order-seats":load("lib/ticketing/order-seats.ts")});const a={lotId:"507f1f77bcf86cd799439011",quantity:2,expectedPriceCents:3000};const b={lotId:"507f1f77bcf86cd799439012",quantity:1,expectedPriceCents:0};assert.equal(rules.parseCartLines([a,b]).length,2);assert.equal(rules.parseCartLines([a,a]),null);assert.equal(rules.parseCartLines([{...a,quantity:10},b]),null);assert.equal(rules.parseCartLines([{...a,expectedPriceCents:-1}]),null);});
+test("multi-lot order partitions all reserved seats and checks totals",()=>{const {orderSeatGroups}=load("lib/ticketing/order-seats.ts");const order={lotId:"a",ticketId:"1",ticketIds:["1","2","3"],quantity:3,grossCents:6000,lineItems:[{lotId:"a",ticketIds:["1","2"],quantity:2,unitPriceCents:3000,listPriceCents:3000},{lotId:"b",ticketIds:["3"],quantity:1,unitPriceCents:0,listPriceCents:0}]};assert.equal(orderSeatGroups(order).length,2);assert.throws(()=>orderSeatGroups({...order,grossCents:5999}));assert.throws(()=>orderSeatGroups({...order,lineItems:[order.lineItems[0],{...order.lineItems[1],ticketIds:["2"]}]}));});

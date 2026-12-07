@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+const lineSchema=new mongoose.Schema({lotId:{type:mongoose.Schema.Types.ObjectId,required:true},ticketIds:{type:[mongoose.Schema.Types.ObjectId],required:true},quantity:{type:Number,required:true,min:1,max:10,validate:Number.isSafeInteger},unitPriceCents:{type:Number,required:true,min:0,max:99999999,validate:Number.isSafeInteger},listPriceCents:{type:Number,required:true,min:0,max:99999999,validate:Number.isSafeInteger},name:{type:String,required:true,maxlength:80}},{_id:false});
 const schema = new mongoose.Schema({
   eventId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   organizationId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
@@ -7,6 +8,7 @@ const schema = new mongoose.Schema({
   ticketId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   ticketIds: {type:[mongoose.Schema.Types.ObjectId],default:undefined,immutable:true},
   quantity: {type:Number,default:1,min:1,max:10,validate:Number.isSafeInteger,immutable:true},
+  lineItems:{type:[lineSchema],default:undefined,immutable:true},
   unitPriceCents: {type:Number,min:1,validate:Number.isSafeInteger,immutable:true},
   listPriceCents:{type:Number,min:1,validate:Number.isSafeInteger,immutable:true},
   couponId:{type:mongoose.Schema.Types.ObjectId,default:null,immutable:true},
