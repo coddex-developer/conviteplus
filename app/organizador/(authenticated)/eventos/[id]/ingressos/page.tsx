@@ -41,6 +41,7 @@ async function Content({ params }: Props) {
     <Link href={`/organizador/eventos/${encodeURIComponent(id)}/editar`} className="block text-sm font-semibold text-app-brand-ink">Editar informações do evento</Link>
     <h1 className="font-heading text-2xl font-bold">{config?.enabled || config?.cancelledAt ? "Gestão de ingressos" : "Criar evento com ingressos"}</h1>
     {(config?.enabled || config?.cancelledAt) && <><Link href="/organizador/ingressos/recebimentos" className="inline-flex min-h-11 items-center rounded-xl border border-app-line px-3 font-semibold text-app-brand-ink">Configurar recebimentos Mercado Pago</Link>
+    <Link href={"/organizador/eventos/"+id+"/ingressos/participantes"} className="block font-semibold underline">Gerenciar participantes e pedidos</Link>
     <a href={`/api/ticket-marketplace/export?role=organizer&event=${encodeURIComponent(id)}`} className="block font-semibold underline">Exportar pedidos deste evento</a>
     <p className="text-sm text-app-ink-muted">Configure ingressos e lotes. {settings?.mode==="production"?"Recebimentos reais pelo Mercado Pago.":"Vendas pagas disponíveis conforme a configuração do Marketplace."}</p>
     {config&&<TicketEventDashboard eventId={id} organizationId={String(scope.organizationId)}/>}</>}

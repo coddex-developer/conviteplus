@@ -54,7 +54,7 @@ export async function startTicketOrder(eventId:string,accountId:string,rawLines:
   const prior=await EventTicketOrderDB.findOne(activeOrder).select("+checkoutUrl +couponCode").session(session);
   if(prior){
    const priorLines=prior.lineItems?.length?prior.lineItems.map((line:{lotId:unknown;quantity:number;unitPriceCents:number})=>({lotId:String(line.lotId),quantity:line.quantity,expectedPriceCents:line.unitPriceCents})): [{lotId:String(prior.lotId),quantity:prior.quantity??1,expectedPriceCents:prior.unitPriceCents??prior.grossCents}];
-   if(!prior.financialReview&&prior.status==="pending"&&prior.expiresAt>now&&prior.checkoutUrl&&prior.collectorId===seller.collectorId&&(prior.couponCode??null)===code&&prior.grossCents===gross&&JSON.stringify(parseCartLines(priorLines))===JSON.stringify(lines))return {existing:true as const,id:String(prior._id),checkoutUrl:String(prior.checkoutUrl)};
+   if(!prior.financialReview&&prior.status==="pending"&&prior.expiresAt>now&&prior.checkoutUrl&&prior.collectorId===seller.collectorId&&(prior.couponCode??null)===code&&prior.grossCents===gross&&JSON.stringify(parseCartLines(priorLines))===JSON.stringify(lines))return {existing:true as const,id:String(prior._id),checkoutUrl:String(prior.checkoutUrl),expiresAt:prior.expiresAt};
    throw new TicketError("ORDER_EXISTS",409);
   }
   const held=await EventTicketDB.countDocuments({eventId:eventKey,accountId:accountKey,status:{$ne:"cancelled"}}).session(session);
@@ -89,8 +89,8 @@ export async function startTicketOrder(eventId:string,accountId:string,rawLines:
   await queueOrderNotice("order_created",{_id:orderId,eventId:eventKey,accountId:accountKey,organizationId:event.organizationId},session);
   return {existing:false as const,id:String(orderId),name:String(stored[0].name),grossCents:gross,feeCents:calculated.feeCents,expiresAt,quantity,items:stored.filter(line=>line.unitPriceCents>0).map(line=>({id:String(line.lotId),name:line.name,quantity:line.quantity,unitPriceCents:line.unitPriceCents}))};
  });
- if(reserved.existing)return {orderId:reserved.id,checkoutUrl:reserved.checkoutUrl};
- try{const preference=await createTestPreference(reserved,seller.accessToken);const saved=await EventTicketOrderDB.updateOne({_id:reserved.id,mode:settings.mode,status:"creating"},{$set:{...preference,status:"pending"}});if(saved.modifiedCount!==1)throw Error("Order state changed");return {orderId:reserved.id,checkoutUrl:preference.checkoutUrl};}
+ if(reserved.existing)return {orderId:reserved.id,checkoutUrl:reserved.checkoutUrl,expiresAt:reserved.expiresAt.toISOString()};
+ try{const preference=await createTestPreference(reserved,seller.accessToken);const saved=await EventTicketOrderDB.updateOne({_id:reserved.id,mode:settings.mode,status:"creating"},{$set:{...preference,status:"pending"}});if(saved.modifiedCount!==1)throw Error("Order state changed");return {orderId:reserved.id,checkoutUrl:preference.checkoutUrl,expiresAt:reserved.expiresAt.toISOString()};}
  catch{await EventTicketOrderDB.updateOne({_id:reserved.id,mode:settings.mode,status:"creating"},{$set:{status:"review",financialReview:true,reviewReason:"checkout_uncertain"}});throw new TicketError("ORDER_REVIEW",409);}
 }
 
