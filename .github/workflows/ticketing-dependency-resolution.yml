@@ -1,0 +1,36 @@
+name: Resolve ticketing dependencies
+on:
+  push:
+    branches: [internal-ticketing-integration]
+    paths: [.github/workflows/ticketing-dependency-resolution.yml]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve exact approved versions without executing package scripts
+        run: |
+          cp package-lock.json /tmp/ticketing-lock-before.json
+          npm install --package-lock-only --ignore-scripts --save-exact qrcode@1.5.4 mercadopago@3.6.1
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact @types/qrcode@1.5.6
+      - name: Report lock delta
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const before=JSON.parse(fs.readFileSync('/tmp/ticketing-lock-before.json','utf8'));
+          const after=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          const changed=Object.fromEntries(Object.entries(after.packages).filter(([key,value])=>JSON.stringify(before.packages[key])!==JSON.stringify(value)));
+          const removed=Object.keys(before.packages).filter(key=>!(key in after.packages));
+          const delta={changed,removed,root:JSON.parse(fs.readFileSync('package.json','utf8'))};
+          console.log('TICKETING_LOCK_DELTA='+Buffer.from(JSON.stringify(delta)).toString('base64'));
+          NODE
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
