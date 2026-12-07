@@ -1,7 +1,8 @@
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
-import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
+import { organizerAuthorizationError } from "@/lib/organizer-auth";
+import {getTicketGateScope} from "@/lib/ticketing/gate-scope";
 import { checkInTicket, TicketError } from "@/lib/ticketing/service";
 import { allowTicketScan } from "@/lib/ticketing/scan-rate";
 import {recordAudit} from "@/lib/audit";
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   if (!/^[a-f0-9]{24}$/i.test(id)) return denied("INVALID_EVENT", 400);
   try {
     await dbConnect();
-    const scope = await getOrganizerScope(request);
+    const scope = await getTicketGateScope(request,id);
     if (!scope) return organizerAuthorizationError();
     if (!await mayCheckIn(id,scope)) return denied("FORBIDDEN", 403);
     if (!await allowTicketScan(String(scope.organizationId), String(scope.userId))) return denied("RATE_LIMITED", 429, { "Retry-After": "60" });

@@ -4,6 +4,7 @@ const schema=new mongoose.Schema({
  organizationId:{type:mongoose.Schema.Types.ObjectId,required:true,immutable:true},
  userId:{type:mongoose.Schema.Types.ObjectId,required:true,immutable:true},
  grantedBy:{type:mongoose.Schema.Types.ObjectId,required:true},
+ standalone:{type:Boolean,default:false},
  active:{type:Boolean,default:true,required:true},
 },{timestamps:true});
 schema.index({eventId:1,organizationId:1,userId:1},{unique:true});

@@ -66,7 +66,7 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
   process.env.TICKETING_COUPONS_TEST_ENABLED="true";
   await mongoose.connect(uri,{dbName,serverSelectionTimeoutMS:10000});
   try{
-    const names=["OrganizationDB","EventDB","GuestAccountDB","OrganizationMemberDB","RSVPDB","EventTicketConfigDB","EventTicketLotDB","EventTicketDB","EventTicketOrderDB","TicketGatePermissionDB","TicketMailDB","AuditLogDB","TicketPaymentObservationDB","TicketCouponDB"];
+    const names=["UserDB","OrganizationDB","EventDB","GuestAccountDB","OrganizationMemberDB","RSVPDB","EventTicketConfigDB","EventTicketLotDB","EventTicketDB","EventTicketOrderDB","TicketGatePermissionDB","TicketMailDB","AuditLogDB","TicketPaymentObservationDB","TicketCouponDB"];
     for(const name of names){const m=model(name);await m.init();await m.createCollection();}
     const Event=model("EventDB"),Account=model("GuestAccountDB"),Member=model("OrganizationMemberDB"),Config=model("EventTicketConfigDB"),Lot=model("EventTicketLotDB"),Ticket=model("EventTicketDB"),Order=model("EventTicketOrderDB"),Observation=model("TicketPaymentObservationDB"),Coupon=model("TicketCouponDB");
     const service=load("lib/ticketing/service.ts"),tokens=load("lib/ticketing/token.ts");
@@ -95,6 +95,17 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     const scans=await Promise.allSettled([1,2].map(()=>service.checkInTicket(String(free.eventId),token,{organizationId,userId})));
     assert.equal(scans.filter(x=>x.status==="fulfilled").length,1);
     assert.equal(await Ticket.countDocuments({eventId:free.eventId,status:"used"}),1);
+    const gate=await fixture(1);
+    const staff=await model("UserDB").create({role:"organizer",login:"gate-ci@example.invalid",name:"Portaria CI",emailVerifiedAt:new Date()});
+    const gateGrant=model("TicketGatePermissionDB");
+    const gateScope={organizationId,userId:staff._id};
+    const gateTicket=await service.issueFreeTicket(String(gate.eventId),String(accounts[3]._id),String(gate.lotId));
+    await assert.rejects(service.checkInTicket(String(gate.eventId),gateTicket.token,gateScope),e=>e.code==="FORBIDDEN");
+    await gateGrant.create({eventId:gate.eventId,organizationId,userId:staff._id,grantedBy:userId,active:true,standalone:true});
+    await gateGrant.updateOne({eventId:gate.eventId,userId:staff._id},{$set:{active:false}});
+    await assert.rejects(service.checkInTicket(String(gate.eventId),gateTicket.token,gateScope),e=>e.code==="FORBIDDEN");
+    await gateGrant.updateOne({eventId:gate.eventId,userId:staff._id},{$set:{active:true}});
+    assert.ok(await service.checkInTicket(String(gate.eventId),gateTicket.token,gateScope));
     const second=await fixture(2);
     const sameAccount=await Promise.allSettled([1,2].map(()=>service.issueFreeTicket(String(second.eventId),String(accounts[0]._id),String(second.lotId))));
     assert.equal(sameAccount.filter(x=>x.status==="fulfilled").length,1);

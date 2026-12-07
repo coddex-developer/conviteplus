@@ -11,6 +11,6 @@ Sentry.init({
   if(event.message!=="ConvitePlus request failure")return null;
   const category=event.tags?.category;
   const safe=typeof category==="string"&&["worker","api","admin","organizer","guest","ticket-public","public"].includes(category)?category:"public";
-  return {event_id:event.event_id,timestamp:event.timestamp,platform:"javascript",level:"error",message:"ConvitePlus request failure",tags:{category:safe}};
+  return {type:event.type,event_id:event.event_id,timestamp:event.timestamp,platform:"javascript",level:"error",message:"ConvitePlus request failure",tags:{category:safe}};
  }
 });

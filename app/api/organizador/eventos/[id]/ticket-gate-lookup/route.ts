@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {z} from "zod";
 import dbConnect from "@/lib/mongodb";
 import {ticketValue} from "@/lib/ticketing/settings";
-import {getOrganizerScope} from "@/lib/organizer-auth";
+import {getTicketGateScope} from "@/lib/ticketing/gate-scope";
 import {mayCheckIn} from "@/lib/ticketing/gate-permission";
 import {allowFinancialAction} from "@/lib/ticketing/financial-rate";
 import {readSmallJson} from "@/lib/ticketing/request-body";
@@ -15,7 +15,7 @@ const result=(body:object,status=200)=>NextResponse.json(body,{status,headers:{"
 export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
  try{const {id}=await params;if(await ticketValue("TICKETING_EXPERIMENTAL")!=="true"||!/^[a-f0-9]{24}$/i.test(id))return result({},404);
  if(request.headers.get("origin")!==request.nextUrl.origin)return result({},403);
- await dbConnect();const scope=await getOrganizerScope(request);if(!scope||!await mayCheckIn(id,scope))return result({},403);
+ await dbConnect();const scope=await getTicketGateScope(request,id);if(!scope||!await mayCheckIn(id,scope))return result({},403);
  if(!await allowFinancialAction("gate-lookup",String(scope.userId),10))return result({},429);
  if(!await EventDB.exists({_id:id,organizationId:scope.organizationId,ticketingMode:true,archivedAt:null}))return result({},404);
  const parsed=z.object({email:z.string().trim().max(254).email()}).strict().safeParse(await readSmallJson(request,512));if(!parsed.success)return result({},400);
