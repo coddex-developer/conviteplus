@@ -53,6 +53,23 @@ jobs:
           TICKETING_EXPERIMENTAL: 'false'
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'false'
+      - name: Install test browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Browser and accessibility regression tests
+        run: |
+          node scripts/seed-ticket-browser-fixtures.mjs
+          npx playwright test
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
+          JWT_SECRET: ci-only-not-a-real-secret-0123456789
+          SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
+          NEXT_TELEMETRY_DISABLED: '1'
+          VERCEL_ENV: preview
+          TICKETING_EXPERIMENTAL: 'true'
+          TICKETING_FREE_ENABLED: 'true'
+          TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
+          TICKETING_ISOLATED_TEST_DATABASE: 'true'
+          TICKETING_SALES_PAUSED: 'true'
       - name: Remove test database container
         if: always()
         run: docker rm -f ticketing-mongo || true
