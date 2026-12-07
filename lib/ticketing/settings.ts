@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { connection } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import { decryptAdminSecret, encryptAdminSecret } from "@/lib/admin-settings";
 import TicketingSettingsDB from "@/models/TicketingSettingsDB";
@@ -13,6 +14,8 @@ function valueOf(record: Record<string,string> | Map<string,string> | undefined,
   return record instanceof Map ? record.get(key) : record?.[key];
 }
 const loadSettings = cache(async () => {
+  // Administrative settings are live request data, never build-time data.
+  await connection();
   await dbConnect();
   return await TicketingSettingsDB.findOne({key:ticketEnvironment()}).select("+secrets").lean<SettingsRecord | null>();
 });
