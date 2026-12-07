@@ -13,6 +13,8 @@ import TicketOrderHistory, { type OrderHistoryRow } from "@/components/ticket-or
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import { marketplaceSettings } from "@/lib/ticketing/marketplace";
 import TicketWalletActions from "@/components/guest/ticket-wallet-actions";
+import GoogleWalletCard from "@/components/guest/google-wallet-card";
+import {googleWalletSettings} from "@/lib/ticketing/google-wallet";
 import TicketPass from "@/components/guest/ticket-pass";
 import TicketTransfer from "@/components/guest/ticket-transfer";
 import {holderFilter} from "@/lib/ticketing/holder";
@@ -38,6 +40,7 @@ async function Content() {
   const blockedOrders=new Set(paidIds.map(String).filter(id=>!allowed.has(id)));
   const configs=await EventTicketConfigDB.find({eventId:{$in:tickets.map(t=>t.eventId)}}).select("eventId enabled cancelledAt ticketAppearance").lean();
   const configsByEvent=new Map(configs.map(row=>[String(row.eventId),row] as const));
+  const googleWalletReady=Boolean(googleWalletSettings());
   const transfers=(await ticketValue("TICKETING_TRANSFER_ENABLED"))==="true";
   const waiting=verified?await TicketWaitlistDB.find({accountId:identity.accountId,status:{$in:["waiting","notified"]}}).select("eventId status").sort({_id:-1}).limit(50).lean():[];
   return <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
@@ -54,7 +57,7 @@ async function Content() {
         const subtitle = event?.dateOfEvent ? event.dateOfEvent.split("-").reverse().join("/") + (event.timeOfEvent ? " · " + event.timeOfEvent : "") : undefined;
         return <TicketPass key={String(ticket._id)} appearance={config?.ticketAppearance} title={event?.eventName || "Evento indisponível"} subtitle={subtitle} status={status}>
           {Boolean(ticket.orderId) && <p className="mb-3 text-xs font-medium">Ingresso {ticket.seatNumber??1}</p>}
-          {usable ? <><TicketWalletActions eventId={String(ticket.eventId)} ticketId={String(ticket._id)} paid={Boolean(ticket.orderId)} />{transfers&&<TicketTransfer ticketId={String(ticket._id)}/>}</> : <p className="text-sm text-app-ink-muted">Consulte o histórico de pedidos ou o organizador. Nenhum código de entrada disponível.</p>}
+          {usable ? <><TicketWalletActions eventId={String(ticket.eventId)} ticketId={String(ticket._id)} paid={Boolean(ticket.orderId)} />{googleWalletReady&&<GoogleWalletCard ticketId={String(ticket._id)}/>}{transfers&&<TicketTransfer ticketId={String(ticket._id)}/>}</> : <p className="text-sm text-app-ink-muted">Consulte o histórico de pedidos ou o organizador. Nenhum código de entrada disponível.</p>}
         </TicketPass>;
       })}
     </section>}
