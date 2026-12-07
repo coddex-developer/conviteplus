@@ -8,7 +8,7 @@ permissions:
 jobs:
   resolve:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,13 +16,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Resolve exact approved versions without executing package scripts
+      - name: Resolve dependencies without running package scripts
         run: |
           cp package-lock.json /tmp/ticketing-lock-before.json
-          npm install --package-lock-only --ignore-scripts --save-exact qrcode@1.5.4 mercadopago@3.6.1
-          npm install --package-lock-only --ignore-scripts --save-dev --save-exact @types/qrcode@1.5.6
-      - name: Resolve compatible security updates without force or package scripts
-        run: npm audit fix --package-lock-only --ignore-scripts --audit-level=high || true
+          npm install --package-lock-only --ignore-scripts --save-exact @upstash/qstash@2.13.0 @sentry/nextjs@latest
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact @playwright/test@1.65.2 @axe-core/playwright@4.14.1
+          npm audit fix --package-lock-only --ignore-scripts --audit-level=high || true
       - name: Report lock delta
         run: |
           node --input-type=module <<'NODE'
@@ -32,7 +31,8 @@ jobs:
           const changed=Object.fromEntries(Object.entries(after.packages).filter(([key,value])=>JSON.stringify(before.packages[key])!==JSON.stringify(value)));
           const removed=Object.keys(before.packages).filter(key=>!(key in after.packages));
           const delta={changed,removed,root:JSON.parse(fs.readFileSync('package.json','utf8'))};
-          console.log('TICKETING_LOCK_DELTA='+Buffer.from(JSON.stringify(delta)).toString('base64'));
+          const encoded=Buffer.from(JSON.stringify(delta)).toString('base64');
+          for(let i=0;i<encoded.length;i+=20000)console.log('TICKETING_LOCK_PART_'+String(i/20000).padStart(4,'0')+'='+encoded.slice(i,i+20000));
           NODE
-      - name: Audit production dependencies
+      - name: Audit resolved dependencies
         run: npm audit --audit-level=high
