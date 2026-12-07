@@ -1,3 +1,4 @@
+import {ticketMarketplaceMode} from "@/lib/ticketing/marketplace-mode";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -28,24 +29,25 @@ const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "
 async function Content() {
   if (!await hasValidAdminSession()) redirect("/admin/entrar");
   await dbConnect();
+  const isTest=ticketMarketplaceMode()!=="production";
   const [totals, status, recent] = await Promise.all([
     EventTicketConfigDB.aggregate<Totals>([{ $group: { _id: null, events: { $sum: 1 }, enabled: { $sum: { $cond: ["$enabled", 1, 0] } }, capacity: { $sum: "$capacity" }, allocated: { $sum: "$allocated" } } }]),
     EventTicketDB.aggregate<Status>([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
     EventTicketConfigDB.find().select("eventId capacity allocated enabled registrationClosesAt").sort({ updatedAt: -1 }).limit(50).lean<Row[]>(),
   ]);
-  const paymentRows = await EventTicketOrderDB.aggregate<{ _id: string; count: number; gross: number; fees: number }>([{ $match: { mode: "test" } }, { $group: { _id: "$status", count: { $sum: 1 }, gross: { $sum: "$grossCents" }, fees: { $sum: "$feeCents" } } }]);
-  const issues = await TicketPaymentObservationDB.find({ mode: "test", issue: { $ne: "none" } }).select("_id orderId issue grossCents refundedCents status").sort({ updatedAt: -1 }).limit(50).lean<{ _id: string; orderId: unknown; issue: string; grossCents: number; refundedCents: number; status: string }[]>();
+  const paymentRows = await EventTicketOrderDB.aggregate<{ _id: string; count: number; gross: number; fees: number }>([{ $match: { mode:ticketMarketplaceMode() } }, { $group: { _id: "$status", count: { $sum: 1 }, gross: { $sum: "$grossCents" }, fees: { $sum: "$feeCents" } } }]);
+  const issues = await TicketPaymentObservationDB.find({ mode:ticketMarketplaceMode(), issue: { $ne: "none" } }).select("_id orderId issue grossCents refundedCents status").sort({ updatedAt: -1 }).limit(50).lean<{ _id: string; orderId: unknown; issue: string; grossCents: number; refundedCents: number; status: string }[]>();
   const [workers,expiredReservations,manualReview,refundQueue,mailQueue,mailUncertain] = await Promise.all([
     TicketWorkerHealthDB.find().select("_id lastRunAt lastSuccessAt lastOutcome").lean<{_id:string;lastRunAt:Date;lastSuccessAt?:Date;lastOutcome:string}[]>(),
-    EventTicketOrderDB.countDocuments({mode:"test",status:{$in:["creating","pending","review"]},reservationReleasedAt:null,expiresAt:{$lte:new Date()}}),
-    EventTicketOrderDB.countDocuments({mode:"test",financialReview:true}),
-    EventTicketOrderDB.countDocuments({mode:"test",refundState:"requested"}),
+    EventTicketOrderDB.countDocuments({mode:ticketMarketplaceMode(),status:{$in:["creating","pending","review"]},reservationReleasedAt:null,expiresAt:{$lte:new Date()}}),
+    EventTicketOrderDB.countDocuments({mode:ticketMarketplaceMode(),financialReview:true}),
+    EventTicketOrderDB.countDocuments({mode:ticketMarketplaceMode(),refundState:"requested"}),
     TicketMailDB.countDocuments({status:{$in:["queued","processing"]}}),
     TicketMailDB.countDocuments({status:"uncertain"}),
   ]);
   const workerRows=[{id:"marketplace",label:"Conciliação e reservas",enabled:Boolean((await marketplaceSettings()))},{id:"notices",label:"Notificações de teste",enabled:(await ticketMailEnabled())},{id:"refunds",label:"Reembolso coletivo de teste",enabled:(await autoRefundsEnabled())}];
   const financial = await ticketFinancialSummary();
-  const history = await EventTicketOrderDB.find({ mode: "test" }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId refundState refundReason netCents providerFeeCents releaseStatus releaseAt").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>();
+  const history = await EventTicketOrderDB.find({ mode:ticketMarketplaceMode() }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId refundState refundReason netCents providerFeeCents releaseStatus releaseAt").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>();
   const total = totals[0] ?? { events: 0, enabled: 0, capacity: 0, allocated: 0 };
   const count = (key: string) => status.find((item: Status) => item._id === key)?.count ?? 0;
   const cards = [["Eventos configurados", total.events], ["Configurações habilitadas", total.enabled], ["Capacidade cadastrada", total.capacity], ["Vagas alocadas", total.allocated], ["Ingressos válidos", count("issued")], ["Check-ins", count("used")], ["Cancelados", count("cancelled")]] as const;
@@ -53,15 +55,15 @@ async function Content() {
     <PageHeader title="ConvitePlus Ingressos" description="Acompanhamento operacional de inscrições e entradas. Não inclui vendas de planos ou créditos." />
     <section className="rounded-xl border border-app-line bg-app-surface p-4">
       <h2 className="font-semibold">Estado do módulo: {(await ticketValue("TICKETING_EXPERIMENTAL")) === "true" ? "Experimental" : "Desativado"}</h2>
-      <p className="text-sm text-app-ink-muted">Inscrições gratuitas dependem de ativação. Vendas e split disponíveis somente para testes, sem repasse real.</p>
+      <p className="text-sm text-app-ink-muted">{isTest?"Ambiente de teste, sem repasse real.":"Ambiente de produção; abertura de vendas depende das configurações de segurança."}</p>
     </section>
     <section className="space-y-3 rounded-xl border border-app-line bg-app-surface p-4">
-      <h2 className="font-semibold">Saúde operacional · homologação</h2>
-      <p className="text-sm text-app-ink-muted">Últimas execuções registradas pelos workers autenticados. Não indicam homologação financeira real.</p>
+      <h2 className="font-semibold">Saúde operacional · {isTest?"homologação":"produção"}</h2>
+      <p className="text-sm text-app-ink-muted">Últimas execuções registradas pelos workers autenticados. Não comprovam liquidação financeira.</p>
       <div className="grid gap-3 md:grid-cols-3">{workerRows.map(row=>{const data=workers.find(w=>w._id===row.id);return <article key={row.id} className="rounded-xl border border-app-line p-3"><h3 className="font-medium">{row.label}</h3><p className="text-sm">{workerHealthStatus(row.enabled,data?.lastRunAt,data?.lastSuccessAt,data?.lastOutcome)}</p>{data?.lastRunAt&&<p className="text-xs text-app-ink-muted">Última execução: {date.format(data.lastRunAt)}</p>}</article>;})}</div>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">{([["Reservas vencidas retidas",expiredReservations],["Pedidos em revisão",manualReview],["Reembolsos solicitados",refundQueue],["E-mails na fila",mailQueue],["E-mails com entrega incerta",mailUncertain]] as const).map(([label,value])=><div key={label} className="rounded-xl border border-app-line p-3"><p className="text-xs text-app-ink-muted">{label}</p><p className="text-xl font-bold tabular-nums">{number.format(value)}</p></div>)}</div>
     </section>
-    <section className="rounded-xl border border-app-line bg-app-surface p-4"><h2 className="font-semibold">Pedidos marketplace · somente teste</h2><p className="text-sm text-app-ink-muted">Valores simulados; não somar ao faturamento real. Comissão contratada não equivale a repasse liquidado.</p>{paymentRows.map((row: { _id: string; count: number; gross: number; fees: number }) => <p key={row._id} className="text-sm">{row._id}: {row.count} pedidos · R$ {(row.gross / 100).toFixed(2)} · comissão prevista R$ {(row.fees / 100).toFixed(2)}</p>)}</section>
+    <section className="rounded-xl border border-app-line bg-app-surface p-4"><h2 className="font-semibold">Pedidos marketplace · {isTest?"teste":"produção"}</h2><p className="text-sm text-app-ink-muted">{isTest?"Valores simulados; não somar ao faturamento real. ":""}Comissão contratada não equivale a repasse liquidado.</p>{paymentRows.map((row: { _id: string; count: number; gross: number; fees: number }) => <p key={row._id} className="text-sm">{row._id}: {row.count} pedidos · R$ {(row.gross / 100).toFixed(2)} · comissão prevista R$ {(row.fees / 100).toFixed(2)}</p>)}</section>
     <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Indicadores de ingressos">
       {cards.map(([label, value]) => <article key={label} className="rounded-xl border border-app-line bg-app-surface p-4"><h2 className="text-sm text-app-ink-muted">{label}</h2><p className="text-2xl font-bold tabular-nums">{number.format(value)}</p></article>)}
     </section>

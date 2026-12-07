@@ -1,3 +1,5 @@
+import {ticketMarketplaceMode} from "@/lib/ticketing/marketplace-mode";
+import {marketplaceSettings} from "@/lib/ticketing/marketplace";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
@@ -31,7 +33,9 @@ export async function PATCH(request:NextRequest) {
       data.TICKETING_EMAIL_TEST_RECIPIENTS=emails.join(",");
     }
     if(Object.entries(data).some(([key,value])=>value==="true" && key.endsWith("_TEST_ENABLED")) && !ticketIsolation())return error("Ativação exige banco de homologação isolado.",409);
-    if(data.TICKETING_SALES_PAUSED==="false" && (!ticketIsolation() || (data.TICKETING_MARKETPLACE_TEST_ENABLED??await ticketValue("TICKETING_MARKETPLACE_TEST_ENABLED"))!=="true"))return error("Vendas pagas somente em homologação isolada com Marketplace habilitado.",409);
+    const mode=ticketMarketplaceMode();
+    if(data.TICKETING_MARKETPLACE_PRODUCTION_ENABLED==="true"&&(mode!=="production"||process.env.TICKETING_LIVE_READY!=="true"))return error("Marketplace real exige ambiente de produção e liberação técnica.",409);
+    if(data.TICKETING_SALES_PAUSED==="false"&&!await marketplaceSettings())return error("Configure e habilite o Marketplace antes de abrir as vendas.",409);
     await saveTicketSettings(data as Partial<Record<TicketSettingKey,string>>,actor.id);
     return NextResponse.json({saved:true});
   }catch{return error("Não foi possível salvar as configurações.",500);}

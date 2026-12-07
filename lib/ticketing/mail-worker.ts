@@ -1,3 +1,4 @@
+import {ticketMarketplaceMode} from "./marketplace-mode";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {randomUUID} from "node:crypto";
 import {getSmtpSettings} from "@/lib/admin-settings";
@@ -46,7 +47,7 @@ export async function sweepWaitlist(){
   if(!config||config.allocated>=config.capacity||!await GuestAccountDB.exists({_id:row.accountId,active:{$ne:false},emailVerified:true}).session(session))return false;
   const lots=await EventTicketLotDB.find({eventId:row.eventId,organizationId:event.organizationId}).select("_id predecessorLotId status startsAt endsAt allocated capacity priceCents").session(session).lean<(SequenceLot&{startsAt:Date;priceCents:number})[]>();
   const byId=new Map<string,SequenceLot>(lots.map(lot=>[String(lot._id),lot]));
-  const paid=Boolean((await marketplaceSettings())&&(await ticketValue("TICKETING_SALES_PAUSED"))!=="true"&&await TicketSellerDB.exists({organizationId:event.organizationId,mode:"test",expiresAt:{$gt:now},refreshNeedsReconnect:{$ne:true}}).session(session));
+  const paid=Boolean((await marketplaceSettings())&&(await ticketValue("TICKETING_SALES_PAUSED"))!=="true"&&await TicketSellerDB.exists({organizationId:event.organizationId,mode:ticketMarketplaceMode(),expiresAt:{$gt:now},refreshNeedsReconnect:{$ne:true}}).session(session));
   if(!lots.some(lot=>lot.status==="active"&&lot.startsAt<=now&&new Date(lot.endsAt)>now&&(lot.allocated??0)<lot.capacity&&(lot.priceCents===0||paid)&&sequenceOpen(lot,byId,now)))return false;
   await queueTicketNotice("waitlist_available",row.eventId,"guest",row.accountId,String(row._id)+":"+row.version,session);
   await TicketWaitlistDB.updateOne({_id:row._id,status:"waiting"},{$set:{status:"notified",notifiedAt:now}},{session});
@@ -56,22 +57,22 @@ export async function sweepWaitlist(){
 export async function deliverTicketMail(){
  if(!(await ticketMailEnabled()))return "disabled";
  const allow=new Set(((await ticketValue("TICKETING_EMAIL_TEST_RECIPIENTS"))??"").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean));
- if(!allow.size||allow.size>5)return "not_configured";
+ const mode=ticketMarketplaceMode();if(!mode||(mode==="test"&&(!allow.size||allow.size>5)))return "not_configured";
  const [smtp,origin]=await Promise.all([getSmtpSettings(),resolveBrandOrigin()]);
  if(!smtp.enabled||!isSmtpConfigured(smtp)||!origin)return "not_configured";
  const now=new Date(),claimToken=randomUUID();
- const row=await TicketMailDB.findOneAndUpdate({$or:[{status:"queued",nextAttemptAt:{$lte:now}},{status:"processing",leaseUntil:{$lte:now}}]},{$set:{status:"processing",claimToken,leaseUntil:new Date(now.getTime()+300000)}},{new:true,sort:{nextAttemptAt:1,_id:1}});
+ const row=await TicketMailDB.findOneAndUpdate({key:{$regex:mode==="test"?"^test:":"^production:"},$or:[{status:"queued",nextAttemptAt:{$lte:now}},{status:"processing",leaseUntil:{$lte:now}}]},{$set:{status:"processing",claimToken,leaseUntil:new Date(now.getTime()+300000)}},{new:true,sort:{nextAttemptAt:1,_id:1}});
  if(!row)return "empty";
  const settle=(status:string)=>TicketMailDB.updateOne({_id:row._id,claimToken,status:"processing"},{$set:{status,leaseUntil:null,claimToken:null,...(status==="accepted"?{sentAt:new Date()}: {})}});
  if(row.sendStartedAt){await settle("uncertain");return "uncertain";}
  let email:string|undefined;
  if(row.recipientKind==="guest"){const guest=await GuestAccountDB.findOne({_id:row.recipientId,active:{$ne:false},emailVerified:true}).select("email");email=guest?.email;}
  else{const member=await OrganizationMemberDB.findOne({organizationId:row.recipientId,role:"owner",active:true}).select("userId");const user=member?await UserDB.findOne({_id:member.userId,role:"organizer",active:true,emailVerifiedAt:{$type:"date"}}).select("login"):null;email=user?.login;}
- if(!email||!allow.has(email.toLowerCase())||!noticeLabels[row.kind]){await settle("suppressed");return "suppressed";}
+ if(!email||(mode==="test"&&!allow.has(email.toLowerCase()))||!noticeLabels[row.kind]){await settle("suppressed");return "suppressed";}
  const event=await EventDB.findById(row.eventId).select("eventName");
  const title=noticeLabels[row.kind];
  const details=row.kind==="waitlist_available"?"Uma vaga foi identificada. A lista de espera não reserva ingresso; consulte disponibilidade atual.": "Consulte o estado atualizado no ConvitePlus. Nenhuma mensagem por e-mail é autorização de entrada ou comprovante de liquidação.";
- const content=renderNotificationEmail({subject:"[TESTE] "+title+" · ConvitePlus",heading:title,paragraphs:["Ambiente de teste · "+(event?.eventName??"Evento"),details],ctaLabel:"Consultar no ConvitePlus",ctaPath:row.recipientKind==="guest"?"/convidado/ingressos":"/organizador/ingressos/recebimentos",note:"Mensagem transacional de teste. Nenhum dinheiro real foi movimentado."},origin);
+ const content=renderNotificationEmail({subject:(mode==="test"?"[TESTE] ":"")+title+" · ConvitePlus",heading:title,paragraphs:[(mode==="test"?"Ambiente de teste · ":"")+(event?.eventName??"Evento"),details],ctaLabel:"Consultar no ConvitePlus",ctaPath:row.recipientKind==="guest"?"/convidado/ingressos":"/organizador/ingressos/recebimentos",note:mode==="test"?"Mensagem transacional de teste. Nenhum dinheiro real foi movimentado.":"Mensagem transacional do ConvitePlus. Consulte a situação atual na sua conta."},origin);
  const started=await TicketMailDB.updateOne({_id:row._id,claimToken,status:"processing",sendStartedAt:null},{$set:{sendStartedAt:new Date()}});
  if(started.modifiedCount!==1)return "conflict";
  try{await sendNotificationEmail(smtp,{to:email,...content});await settle("accepted");return "accepted";}catch{await settle("uncertain");return "uncertain";}

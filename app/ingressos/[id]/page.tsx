@@ -8,7 +8,7 @@ import EventDB from "@/models/EventDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import EventTicketLotDB from "@/models/EventTicketLotDB";
 import { getGuestSessionFromCookies } from "@/lib/guest-auth";
-import { sellerCredentials } from "@/lib/ticketing/marketplace";
+import { sellerCredentials,marketplaceSettings } from "@/lib/ticketing/marketplace";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import TicketPurchasePanel from "@/components/guest/ticket-purchase-panel";
 import TicketEventSummary from "@/components/guest/ticket-event-summary";
@@ -34,24 +34,26 @@ async function Content({ params,searchParams }: Props) {
   if (config.cancelledAt) return <main className="mx-auto max-w-3xl space-y-3 p-6"><h1 className="text-2xl font-bold">{event.eventName}</h1><p>Evento cancelado.</p><p className="whitespace-pre-wrap">{config.cancellationReason}</p><Link href="/convidado/ingressos">Consultar pedidos e devoluções</Link></main>;
   const now = new Date();
   const open = config.registrationClosesAt > now && (!event.rsvpDeadline || event.rsvpDeadline > now);
-  const paidEnabled = (await ticketValue("TICKETING_SALES_PAUSED")) !== "true" && Boolean(event.organizationId && await sellerCredentials(event.organizationId));
-  const couponEnabled = (await ticketValue("TICKETING_COUPONS_TEST_ENABLED")) === "true";
+  const settings=await marketplaceSettings();
+  const paidEnabled = Boolean(settings)&&(await ticketValue("TICKETING_SALES_PAUSED")) !== "true" && Boolean(event.organizationId && await sellerCredentials(event.organizationId));
+  const couponEnabled = Boolean(settings&&(await ticketValue(settings.mode==="test"?"TICKETING_COUPONS_TEST_ENABLED":"TICKETING_COUPONS_ENABLED")) === "true");
   const all = open ? await EventTicketLotDB.find({eventId:id,organizationId:event.organizationId}).select("name priceCents capacity allocated entryClosesAt predecessorLotId status startsAt endsAt").sort({startsAt:1}).limit(100).lean<Lot[]>() : [];
   const byId=new Map<string,SequenceLot>(all.map(lot=>[String(lot._id),lot]));
-  const lots=all.filter(lot=>lot.status==="active"&&lot.startsAt<=now&&new Date(lot.endsAt)>now&&(lot.allocated??0)<lot.capacity&&(paidEnabled||lot.priceCents===0)&&sequenceOpen(lot,byId,now));
+  const currentLots=all.filter(lot=>lot.status==="active"&&lot.startsAt<=now&&new Date(lot.endsAt)>now&&sequenceOpen(lot,byId,now));
+  const lots=currentLots.filter(lot=>paidEnabled||lot.priceCents===0);
   const identity = await getGuestSessionFromCookies();
   const multi=paidEnabled&&await ticketIndexV2Ready();
   const wait=identity?await TicketWaitlistDB.findOne({eventId:id,accountId:identity.accountId,status:{$in:["waiting","notified"]}}).select("status").lean():null;
-  const full=Boolean(open&&(config.allocated>=config.capacity||!lots.length));
+  const full=Boolean(open&&currentLots.length>0&&(config.allocated>=config.capacity||currentLots.every(lot=>(lot.allocated??0)>=lot.capacity)));
   const remaining=Math.max(0,config.capacity-config.allocated);
-  const choices=lots.map(lot=>({id:String(lot._id),name:lot.name,priceCents:lot.priceCents,available:Math.max(0,Math.min(remaining,lot.capacity-(lot.allocated??0))),maxQuantity:lot.priceCents>0&&multi?Math.min(10,remaining,lot.capacity-(lot.allocated??0)):1,entryClosesAt:lot.entryClosesAt?new Date(lot.entryClosesAt).toISOString():null})).filter(lot=>lot.available>0);
+  const choices=lots.map(lot=>({id:String(lot._id),name:lot.name,priceCents:lot.priceCents,available:Math.max(0,Math.min(remaining,lot.capacity-(lot.allocated??0))),maxQuantity:Math.max(0,Math.min(lot.priceCents>0&&multi?10:1,remaining,lot.capacity-(lot.allocated??0))),entryClosesAt:lot.entryClosesAt?new Date(lot.entryClosesAt).toISOString():null}));
   return <div className="app-scope min-h-screen bg-app-canvas pb-20 text-app-ink lg:pb-0">
     <header className="sticky top-0 z-20 border-b border-app-line bg-app-surface"><div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-8"><Link href="/" className="flex items-center gap-2 font-heading text-xl font-bold"><img src="/images/logo.png" alt="" className="size-9 object-contain"/>ConvitePlus</Link><Link className="rounded-xl border border-app-line px-4 py-2 text-sm font-semibold" href={identity?"/convidado/ingressos":"/convidado/entrar?next="+encodeURIComponent("/ingressos/"+id)}>{identity?"Meus ingressos":"Entrar"}</Link></div></header>
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-8">
       <Link href="/ingressos" className="text-sm font-semibold text-app-brand-ink">← Todos os eventos</Link>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-8">
         <div>{open?<TicketEventSummary event={{eventName:event.eventName,dateOfEvent:event.dateOfEvent,timeOfEvent:event.timeOfEvent,addressOfEvent:event.addressOfEvent,city:event.city,state:event.state,image:event.image,description:event.ticketDescription??invitationDesignForClient(event.invitationPublished)?.message??"",category:event.ticketCategory??"",ageRating:event.ticketAgeRating??"",endsAt:event.ticketEndsAt??null,locationUrl:event.locationUrl??"",organizerDisplayName:config.organizerDisplayName??"",publicRules:config.publicRules??""}}/>:<h1 className="font-heading text-3xl font-bold break-words">{event.eventName}</h1>}</div>
-        <aside className="space-y-4 lg:sticky lg:top-24"><TicketPurchasePanel eventId={id} lots={choices} authenticated={Boolean(identity)} coupons={paidEnabled&&couponEnabled} open={open} initialLot={typeof selection.lot==="string"?selection.lot:undefined} initialQuantity={initialQuantity}/>
+        <aside className="space-y-4 lg:sticky lg:top-24"><TicketPurchasePanel eventId={id} lots={choices} authenticated={Boolean(identity)} coupons={paidEnabled&&couponEnabled} mode={settings?.mode??"test"} open={open} initialLot={typeof selection.lot==="string"?selection.lot:undefined} initialQuantity={initialQuantity}/>
         {config.waitlistEnabled&&open&&(full||wait)&&(identity?<TicketWaitlist eventId={id} joined={Boolean(wait)}/>:<Link href={"/convidado/entrar?next="+encodeURIComponent("/ingressos/"+id)}>Entrar para consultar a lista de espera</Link>)}</aside>
       </div>{open&&<TicketTraffic eventId={id}/>}
     </main><footer className="border-t border-app-line px-4 py-6 text-center text-sm text-app-ink-muted">ConvitePlus · Plataforma de convites e ingressos</footer>

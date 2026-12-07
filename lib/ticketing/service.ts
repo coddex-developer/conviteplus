@@ -12,7 +12,7 @@ import { recordAudit } from "@/lib/audit";
 import { mayCheckIn } from "./gate-permission";
 import { lotSequenceAllows } from "./lot-sequence";
 import {holderFilter,currentHolder} from "./holder";
-import { marketplaceSettings } from "./marketplace";
+import {ticketMarketplaceMode} from "./marketplace-mode";
 import { TICKET_TOKEN_TTL_MS } from "./token-format";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
@@ -96,7 +96,7 @@ export async function checkInTicket(eventId: string, token: unknown, scope: { or
     if (!lot) throw new TicketError("INVALID_TICKET", 409);
     if (lot.entryClosesAt && lot.entryClosesAt <= now) throw new TicketError("ENTRY_DEADLINE_PASSED", 410);
     if (lot.priceCents > 0 || ticket.orderId) {
-      if (!ticket.orderId || !(await marketplaceSettings()) || !await EventTicketOrderDB.exists({ _id: ticket.orderId, eventId:eventKey,organizationId:scope.organizationId,accountId:ticket.accountId,lotId:ticket.lotId,$or:[{ticketIds:ticket._id,listPriceCents:lot.priceCents},{ticketIds:ticket._id,listPriceCents:null,unitPriceCents:lot.priceCents},{ticketId:ticket._id,unitPriceCents:null,grossCents:lot.priceCents}], mode: "test", status: "approved", financialReview: { $ne: true }, paymentId: { $type: "string" } }).session(session)) throw new TicketError("TICKET_NOT_APPROVED", 409);
+      if (!ticket.orderId || !ticketMarketplaceMode() || !await EventTicketOrderDB.exists({ _id: ticket.orderId, eventId:eventKey,organizationId:scope.organizationId,accountId:ticket.accountId,lotId:ticket.lotId,$or:[{ticketIds:ticket._id,listPriceCents:lot.priceCents},{ticketIds:ticket._id,listPriceCents:null,unitPriceCents:lot.priceCents},{ticketId:ticket._id,unitPriceCents:null,grossCents:lot.priceCents}], mode: ticketMarketplaceMode(), status: "approved", financialReview: { $ne: true }, refundState:{$in:[null,"none","requested"]}, paymentId: { $type: "string" } }).session(session)) throw new TicketError("TICKET_NOT_APPROVED", 409);
     }
     const used = await EventTicketDB.findOneAndUpdate({ _id: ticket._id, eventId: eventKey, tokenHash, status: "issued", tokenExpiresAt: { $gt: now } }, { $set: { status: "used", checkedInAt: now, checkedInBy: scope.userId } }, { session, new: true });
     if (!used) throw new TicketError("TICKET_INVALID_OR_USED", 409);
@@ -123,7 +123,7 @@ export async function recoverTicket(eventId: string, accountId: string, ticketId
       { session, new: true }
     );
     if (!ticket) throw new TicketError("TICKET_UNAVAILABLE", 404);
-    if (ticket.orderId && (!(await marketplaceSettings()) || !await EventTicketOrderDB.exists({ _id: ticket.orderId, eventId:eventKey,accountId:ticket.accountId,$or:[{ticketId:ticket._id},{ticketIds:ticket._id}],status: "approved", mode: "test", financialReview: { $ne: true } }).session(session))) throw new TicketError("TICKET_NOT_APPROVED", 409);
+    if (ticket.orderId && (!ticketMarketplaceMode() || !await EventTicketOrderDB.exists({ _id: ticket.orderId, eventId:eventKey,accountId:ticket.accountId,$or:[{ticketId:ticket._id},{ticketIds:ticket._id}],status: "approved", mode: ticketMarketplaceMode(), financialReview: { $ne: true },paymentId:{$type:"string"},refundState:{$in:[null,"none","requested"]} }).session(session))) throw new TicketError("TICKET_NOT_APPROVED", 409);
     return { id: String(ticket._id), token, tokenExpiresAt };
   });
 }

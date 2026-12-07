@@ -27,11 +27,11 @@ function id(value: string) { if (!/^[a-f0-9]{24}$/i.test(value)) throw new Ticke
 
 export async function startTestOrder(eventId: string, lotId: string, accountId: string, expectedPriceCents: number, quantity=1, rawCoupon?:unknown) {
   const code=rawCoupon?couponCode(rawCoupon):null;
-  if(rawCoupon&&(!code||(await ticketValue("TICKETING_COUPONS_TEST_ENABLED"))!=="true"))throw new TicketError("INVALID_COUPON",400);
   if(!ticketQuantity(quantity)||ticketTotal(expectedPriceCents,quantity)===null)throw new TicketError("INVALID_QUANTITY",400);
   if (!Number.isSafeInteger(expectedPriceCents) || expectedPriceCents <= 0 || expectedPriceCents > 99999999) throw new TicketError("INVALID_PRICE", 400);
   const settings = (await marketplaceSettings());
   if ((await ticketValue("TICKETING_SALES_PAUSED")) === "true" || !settings || (await ticketValue("TICKETING_FREE_ENABLED")) !== "true") throw new TicketError("MARKETPLACE_DISABLED", 404);
+  if(rawCoupon&&(!code||(await ticketValue(settings.mode==="test"?"TICKETING_COUPONS_TEST_ENABLED":"TICKETING_COUPONS_ENABLED"))!=="true"))throw new TicketError("INVALID_COUPON",400);
   const eventKey = id(eventId), lotKey = id(lotId), accountKey = id(accountId);
   const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true });
   if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);

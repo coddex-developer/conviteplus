@@ -1,3 +1,4 @@
+import {ticketMarketplaceMode} from "./marketplace-mode";
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import type { Types } from "mongoose";
 type Totals = { approvedGross: number; commission: number; providerFees: number; net: number; pending: number; released: number; unknown: number; missingFees: number; refunds: number; disputes: number; review: number };
@@ -7,7 +8,7 @@ export async function ticketFinancialSummary(organizationId?: Types.ObjectId) {
   const knownFees = { $and: [approved, { $isNumber: "$providerFeeCents" }] };
   const sumIf = (condition: object, value: string | number) => ({ $sum: { $cond: [condition,value,0] } });
   const [row] = await EventTicketOrderDB.aggregate<Totals>([
-    { $match: { mode: "test", ...(organizationId ? { organizationId } : {}) } },
+    { $match: { mode: ticketMarketplaceMode(), ...(organizationId ? { organizationId } : {}) } },
     { $group: { _id: null,
       approvedGross: sumIf(approved,"$grossCents"),
       commission: sumIf(approved,"$feeCents"),

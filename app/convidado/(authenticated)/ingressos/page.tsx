@@ -1,3 +1,4 @@
+import {ticketMarketplaceMode} from "@/lib/ticketing/marketplace-mode";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
@@ -30,9 +31,9 @@ async function Content() {
   const tickets = verified ? await EventTicketDB.find(holderFilter(identity.accountId)).select("_id eventId status orderId seatNumber").sort({ _id: -1 }).limit(100).lean<TicketRow[]>() : [];
   const events = tickets.length ? await EventDB.find({ _id: { $in: tickets.map((ticket: TicketRow) => ticket.eventId) }, ticketingMode:true, archivedAt: null }).select("_id eventName dateOfEvent timeOfEvent").lean<EventRow[]>() : [];
   const byId = new Map(events.map((event: EventRow) => [String(event._id), event] as const));
-  const history = verified ? await EventTicketOrderDB.find({ accountId: identity.accountId, mode: "test" }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId refundState refundReason netCents providerFeeCents releaseStatus releaseAt").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>() : [];
+  const history = verified ? await EventTicketOrderDB.find({ accountId: identity.accountId, mode:ticketMarketplaceMode() }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId refundState refundReason netCents providerFeeCents releaseStatus releaseAt").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>() : [];
   const paidIds=tickets.filter(t=>t.orderId).map(t=>t.orderId);
-  const allowedOrders=paidIds.length?await EventTicketOrderDB.find({_id:{$in:paidIds},mode:"test",status:"approved",financialReview:{$ne:true}}).select("_id").lean():[];
+  const allowedOrders=paidIds.length?await EventTicketOrderDB.find({_id:{$in:paidIds},mode:ticketMarketplaceMode(),status:"approved",financialReview:{$ne:true}}).select("_id").lean():[];
   const allowed=new Set(allowedOrders.map(row=>String(row._id)));
   const blockedOrders=new Set(paidIds.map(String).filter(id=>!allowed.has(id)));
   const configs=await EventTicketConfigDB.find({eventId:{$in:tickets.map(t=>t.eventId)}}).select("eventId enabled cancelledAt ticketAppearance").lean();

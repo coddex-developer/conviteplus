@@ -9,7 +9,7 @@ import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import TicketTransferDB from "@/models/TicketTransferDB";
 import TicketTransferAuditDB from "@/models/TicketTransferAuditDB";
-import {marketplaceSettings} from "./marketplace";
+import {ticketMarketplaceMode} from "./marketplace-mode";
 import {createTicketToken,hashTicketToken} from "./token";
 import {holderFilter,currentHolder} from "./holder";
 const hash=(token:string)=>createHash("sha256").update(token).digest("hex");
@@ -21,7 +21,7 @@ async function eventLock(id:unknown,session:Parameters<Parameters<typeof withDbT
 }
 async function mayTransferPaid(ticket:{_id:unknown;eventId:unknown;orderId?:unknown;accountId:unknown},session:Parameters<Parameters<typeof withDbTransaction>[0]>[0]){
  if(!ticket.orderId)return true;
- return Boolean((await marketplaceSettings())&&await EventTicketOrderDB.exists({_id:ticket.orderId,eventId:ticket.eventId,accountId:ticket.accountId,mode:"test",status:"approved",financialReview:{$ne:true},refundState:{$in:[null,"none"]},$or:[{ticketId:ticket._id},{ticketIds:ticket._id}]}).session(session));
+ return Boolean(ticketMarketplaceMode()&&await EventTicketOrderDB.exists({_id:ticket.orderId,eventId:ticket.eventId,accountId:ticket.accountId,mode:ticketMarketplaceMode(),status:"approved",financialReview:{$ne:true},refundState:{$in:[null,"none"]},$or:[{ticketId:ticket._id},{ticketIds:ticket._id}]}).session(session));
 }
 export async function beginTransfer(ticketId:string,accountId:string,email:string){
  if(!await enabled()||!pattern.test(ticketId))return null;

@@ -12,6 +12,8 @@ export const ticketFlags = [
   ["TICKETING_EMAIL_TEST_ENABLED", "E-mails de teste", "Envia somente a destinatários autorizados."],
   ["TICKETING_MARKETPLACE_PRODUCTION_ENABLED","Marketplace de produção","Depende da validação e configuração de produção."],
   ["TICKETING_MULTI_ENABLED","Múltiplos ingressos reais","Requer índices conferidos."],
+  ["TICKETING_COUPONS_ENABLED","Cupons reais","Permite descontos nos pedidos reais."],
+  ["TICKETING_EMAIL_ENABLED","E-mails transacionais reais","Envia apenas aos destinatários verificados."],
   ["TICKETING_RELEASE_ENABLED","Liberação de reservas reais","Exige confirmação terminal do provedor."],
   ["TICKETING_REFUNDS_ENABLED","Reembolsos reais","Exige confirmação do provedor."],
   ["TICKETING_AUTO_REFUNDS_ENABLED","Reembolso coletivo real","Depende de worker e reembolsos habilitados."],

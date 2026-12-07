@@ -115,7 +115,7 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
         mutations++; ticket = { ...ticket, ...update.$set }; return ticket;
       },
     },
-    "./marketplace": { marketplaceSettings: () => ({}) },
+    "./marketplace-mode": { ticketMarketplaceMode: () => "test" },
     "./gate-permission": {mayCheckIn:async()=>owner},
     "./lot-sequence": {lotSequenceAllows:async()=>true},
     "./holder":load("lib/ticketing/holder.ts"),

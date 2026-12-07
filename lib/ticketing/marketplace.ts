@@ -1,7 +1,7 @@
 import { ticketValue } from "@/lib/ticketing/settings";
 import { createHash, randomBytes } from "node:crypto";
 import { encryptAdminSecret, decryptAdminSecret } from "@/lib/admin-settings";
-import { mercadoPagoRequest } from "@/lib/mercado-pago";
+import { MercadoPagoConfig, Preference } from "mercadopago";
 import {ticketMarketplaceMode,matchesTicketLiveMode,ticketCheckoutUrl,type TicketMarketplaceMode} from "./marketplace-mode";
 import TicketSellerDB from "@/models/TicketSellerDB";
 import TicketSellerOAuthDB from "@/models/TicketSellerOAuthDB";
@@ -13,8 +13,8 @@ export async function marketplaceSettings() {
   const mode=ticketMarketplaceMode();
   if(!mode||(await ticketValue("TICKETING_EXPERIMENTAL"))!=="true")return null;
   if(mode==="test"&&(await ticketValue("TICKETING_MARKETPLACE_TEST_ENABLED"))!=="true")return null;
-  // Live processing remains locked until the entire order, refund and worker pipeline is enabled.
-  if(mode==="production")return null;
+  // Real checkout is opt-in and requires an explicitly reviewed deployment and a worker secret.
+  if(mode==="production"&&(process.env.TICKETING_LIVE_READY!=="true"||(await ticketValue("TICKETING_MARKETPLACE_PRODUCTION_ENABLED"))!=="true"||Buffer.byteLength(process.env.TICKETING_CRON_SECRET??"")<32))return null;
   // Seller credentials must not depend on the authentication JWT signing secret.
   if (!process.env.SETTINGS_ENCRYPTION_KEY || Buffer.byteLength(process.env.SETTINGS_ENCRYPTION_KEY) < 32) return null;
   const clientId = (await ticketValue("TICKETING_MP_CLIENT_ID"))?.trim();
@@ -97,14 +97,13 @@ export async function createTestPreference(order: { id: string; name: string; gr
   if (!settings || order.expiresAt <= new Date()) throw new Error("Marketplace unavailable");
   const callback = settings.origin + "/api/ticket-marketplace/webhook/" + encodeURIComponent(order.id);
   const returnUrl = settings.origin + "/convidado/ingressos";
-  const response = await mercadoPagoRequest("/checkout/preferences", accessToken, { method: "POST", body: JSON.stringify({
+  const preference = new Preference(new MercadoPagoConfig({accessToken,options:{timeout:12000,maxRetries:0}}));
+  const data=await preference.create({body:{
     items: [{ id: order.id, title: order.name.slice(0, 120), quantity:order.quantity??1,currency_id:"BRL",unit_price:(order.unitPriceCents??order.grossCents)/100 }],
     marketplace_fee: order.feeCents / 100, external_reference: order.id, notification_url: callback,
     expires: true, expiration_date_from: new Date().toISOString(), expiration_date_to: order.expiresAt.toISOString(), date_of_expiration: order.expiresAt.toISOString(),
     back_urls: { success: returnUrl, pending: returnUrl, failure: returnUrl }, auto_return: "approved",
-  }) }, order.id);
-  if (!response.ok) throw new Error("Preference rejected");
-  const data = await response.json();
+  },requestOptions:{idempotencyKey:order.id}});
   const url=ticketCheckoutUrl(settings.mode==="test"?data.sandbox_init_point:data.init_point,settings.mode);
   if(!url||typeof data.id!=="string"||!data.id)throw new Error("Invalid checkout preference");
   return { preferenceId: data.id, checkoutUrl: url };
