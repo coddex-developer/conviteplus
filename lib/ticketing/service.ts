@@ -89,6 +89,7 @@ export async function checkInTicket(eventId: string, token: unknown, scope: { or
     if (ticket.status === "cancelled") throw new TicketError("TICKET_CANCELLED", 409);
     if (ticket.status !== "issued") throw new TicketError("TICKET_NOT_APPROVED", 409);
     const now = new Date();
+    if(event.ticketEndsAt&&Date.parse(event.ticketEndsAt)<=now.getTime())throw new TicketError("ENTRY_DEADLINE_PASSED",410);
     if (!ticket.tokenExpiresAt || ticket.tokenExpiresAt <= now) throw new TicketError("TICKET_CODE_EXPIRED", 410);
     if (!await GuestAccountDB.exists({ _id: currentHolder(ticket), active: { $ne: false }, emailVerified: true }).session(session)) throw new TicketError("TICKET_NOT_APPROVED", 409);
     if (!ticket.lotId) throw new TicketError("INVALID_TICKET", 409);
@@ -114,6 +115,7 @@ export async function recoverTicket(eventId: string, accountId: string, ticketId
     if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
     const event = await EventDB.findOneAndUpdate({_id:eventKey,archivedAt:null,ticketingMode:true},{$inc:{guestQuotaGuard:1}},{session,new:true});
     if (!event || !await EventTicketConfigDB.exists({eventId:eventKey,enabled:true,cancelledAt:null}).session(session)) throw new TicketError("EVENT_UNAVAILABLE", 404);
+    if(event.ticketEndsAt&&Date.parse(event.ticketEndsAt)<=Date.now())throw new TicketError("ENTRY_DEADLINE_PASSED",410);
     if(!ticketId&&await EventTicketDB.countDocuments({eventId:eventKey,...holderFilter(accountKey),status:"issued"}).session(session)>1)throw new TicketError("SELECT_TICKET",400);
     const token = createTicketToken();
     const tokenExpiresAt = new Date(Date.now() + TICKET_TOKEN_TTL_MS);

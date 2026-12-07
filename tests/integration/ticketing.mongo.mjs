@@ -106,6 +106,11 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     await assert.rejects(service.checkInTicket(String(gate.eventId),gateTicket.token,gateScope),e=>e.code==="FORBIDDEN");
     await gateGrant.updateOne({eventId:gate.eventId,userId:staff._id},{$set:{active:true}});
     assert.ok(await service.checkInTicket(String(gate.eventId),gateTicket.token,gateScope));
+    const ended=await fixture(1);
+    const endedTicket=await service.issueFreeTicket(String(ended.eventId),String(accounts[4]._id),String(ended.lotId));
+    await Event.updateOne({_id:ended.eventId},{$set:{ticketEndsAt:new Date(Date.now()-60000).toISOString()}});
+    await assert.rejects(service.checkInTicket(String(ended.eventId),endedTicket.token,{organizationId,userId}),e=>e.code==="ENTRY_DEADLINE_PASSED");
+    await assert.rejects(service.recoverTicket(String(ended.eventId),String(accounts[4]._id)),e=>e.code==="ENTRY_DEADLINE_PASSED");
     const second=await fixture(2);
     const sameAccount=await Promise.allSettled([1,2].map(()=>service.issueFreeTicket(String(second.eventId),String(accounts[0]._id),String(second.lotId))));
     assert.equal(sameAccount.filter(x=>x.status==="fulfilled").length,1);

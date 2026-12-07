@@ -11,7 +11,6 @@ import RSVPDB from "@/models/RSVPDB";
 import type { z } from "zod";
 import { validateEventSchedule, type EventSchedule } from "@/lib/event-schedule";
 import { parseEventDateTime } from "@/lib/timezone";
-import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import InvitationRevisionDB from "@/models/InvitationRevisionDB";
 
 type OrganizerScope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
@@ -334,6 +333,7 @@ export async function updateOrganizerEvent(
     if (event.ticketingMode) {
       if(fields.published!==undefined)throw new EventPlanLimitError("Use o gerenciamento de ingressos para publicar.","EVENT_NOT_READY",409);
       if (fields.allowOpenList === true || fields.allowCompanions === true || fields.allowRsvpChanges === true || (fields.rsvpDeadline !== undefined && fields.rsvpDeadline !== null)) throw new EventPlanLimitError("Eventos com ingressos não usam confirmação tradicional.", "EVENT_NOT_READY", 409);
+      const {default:OrganizationMemberDB}=await import("@/models/OrganizationMemberDB");
       if(!await OrganizationMemberDB.exists({organizationId:scope.organizationId,userId:scope.userId,role:"owner",active:true}).session(session))throw new EventPlanLimitError("Somente o proprietário pode alterar eventos com ingressos.","EVENT_NOT_READY",403);
       await EventDB.updateOne(filter,{$inc:{guestQuotaGuard:1}},{session});
       const { default: Config } = await import("@/models/EventTicketConfigDB");
