@@ -19,7 +19,14 @@ jobs:
       - name: Resolve dependencies without running package scripts
         run: |
           cp package-lock.json /tmp/ticketing-lock-before.json
-          npm install --package-lock-only --ignore-scripts --save-exact jose@6.3.0
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const p=JSON.parse(fs.readFileSync('package.json','utf8'));
+          p.overrides={...p.overrides,"passkit-generator":{"joi":"17.13.9"}};
+          fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
+          NODE
+          npm install --package-lock-only --ignore-scripts --save-exact passkit-generator@3.7.0
+
       - name: Report lock delta
         run: |
           node --input-type=module <<'NODE'
