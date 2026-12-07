@@ -219,6 +219,7 @@ test("Studio edits preserve gift reservations and update invitation revisions", 
   const timezone = loadSource("lib/timezone.ts", {});
   const service = loadSource("lib/organizer-events.ts", {
     "@/lib/event-schedule": loadSource("lib/event-schedule.ts", { "@/lib/timezone": timezone }),
+    "@/lib/timezone": timezone,
     "@/models/EventDB": EventDB,
     "@/models/GiftItemDB": GiftItemDB,
     "@/models/InvitationRevisionDB": InvitationRevision,
@@ -693,6 +694,7 @@ test("event operations enforce the organizer scope and archive once", async () =
     "@/models/InvitationRevisionDB": {},
     "@/models/RSVPDB": { aggregate: async () => [] },
     "@/lib/event-schedule": { validateEventSchedule: () => null },
+    "@/lib/timezone": loadSource("lib/timezone.ts", {}),
     "@/lib/billing": { requireEventCapacity: async () => {}, publicationGrant: async () => undefined },
     "@/lib/event-slug": loadSource("lib/event-slug.ts", {}),
     "@/lib/audit": { recordAudit: async (entry, session) => { assert.equal(session, transaction); entries.push(entry); } },

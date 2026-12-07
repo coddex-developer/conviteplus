@@ -1,5 +1,5 @@
 export const ticketFlags = [
-  ["TICKETING_EXPERIMENTAL", "Modalidade de ingressos", "Exibe a escolha de modalidade para proprietários."],
+  ["TICKETING_EXPERIMENTAL", "Modalidade de ingressos", "Permite que proprietários criem eventos com ingressos."],
   ["TICKETING_FREE_ENABLED", "Inscrições gratuitas", "Permite ativação de lotes e inscrições."],
   ["TICKETING_SALES_PAUSED", "Pausar novas vendas pagas", "Mantém conciliação e webhooks disponíveis."],
   ["TICKETING_MARKETPLACE_TEST_ENABLED", "Marketplace de teste", "Somente em homologação isolada."],
