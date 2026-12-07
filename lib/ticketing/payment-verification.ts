@@ -1,15 +1,16 @@
+import {matchesTicketLiveMode,type TicketMarketplaceMode} from "./marketplace-mode";
 /** Accept only exact monetary amounts from the authenticated provider. Never round a client quote. */
 export function exactCents(value: unknown): number | null {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 999999.99) return null;
   const cents = Math.round(value * 100);
   return Number.isSafeInteger(cents) && Math.abs(value * 100 - cents) < 0.000001 ? cents : null;
 }
-export type PaymentExpectation = { orderId: string; collectorId: string; grossCents: number; paymentId: string };
+export type PaymentExpectation = { orderId: string; collectorId: string; grossCents: number; paymentId: string; mode?:TicketMarketplaceMode };
 export function verifyPayment(value: unknown, expected: PaymentExpectation) {
   if (!value || typeof value !== "object") return null;
   const p = value as Record<string, unknown>;
   const identifier = (v: unknown) => typeof v === "string" && /^\d{1,30}$/.test(v) ? v : typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? String(v) : null;
-  if (identifier(p.id) !== expected.paymentId || p.external_reference !== expected.orderId || identifier(p.collector_id) !== expected.collectorId || p.live_mode !== false || p.currency_id !== "BRL") return null;
+  if (identifier(p.id) !== expected.paymentId || p.external_reference !== expected.orderId || identifier(p.collector_id) !== expected.collectorId || !matchesTicketLiveMode(expected.mode??"test",p.live_mode) || p.currency_id !== "BRL") return null;
   const grossCents = exactCents(p.transaction_amount);
   const refundedCents = exactCents(p.transaction_amount_refunded);
   const updated = typeof p.date_last_updated === "string" ? Date.parse(p.date_last_updated) : NaN;

@@ -15,14 +15,15 @@ import { RELEASE_CONFIRMATION_MS, RELEASE_WAIT_MS, terminalReservationEvidence }
 // Called only after an authenticated complete search and verified expired preference.
 // A later payment is quarantined by reconciliation, never admitted against a released seat.
 export async function releaseVerifiedTerminalReservation(id: string, paymentIds: string[]) {
-  if (!(await marketplaceSettings()) || (await ticketValue("TICKETING_RELEASE_TEST_ENABLED")) !== "true") return false;
+  const settings=await marketplaceSettings();
+  if(!settings||(await ticketValue(settings.mode==="test"?"TICKETING_RELEASE_TEST_ENABLED":"TICKETING_RELEASE_ENABLED"))!=="true")return false;
   return withDbTransaction(async session => {
     const now = new Date();
-    const order = await EventTicketOrderDB.findOne({ _id:id,mode:"test",status:{$in:["pending","review"]},paymentId:null,reservationReleasedAt:null,preferenceId:{$type:"string"},expiresAt:{$lte:new Date(now.getTime()-RELEASE_WAIT_MS)},reviewReason:{$in:[null,"expired_unverified","cancelled_event_payment_review"]} }).session(session);
+    const order = await EventTicketOrderDB.findOne({ _id:id,mode:settings.mode,status:{$in:["pending","review"]},paymentId:null,reservationReleasedAt:null,preferenceId:{$type:"string"},expiresAt:{$lte:new Date(now.getTime()-RELEASE_WAIT_MS)},reviewReason:{$in:[null,"expired_unverified","cancelled_event_payment_review"]} }).session(session);
     if (!order) return false;
     const event = await EventDB.updateOne({_id:order.eventId,organizationId:order.organizationId},{$inc:{guestQuotaGuard:1}},{session});
     if (event.matchedCount!==1) return false;
-    const observations = await TicketPaymentObservationDB.find({orderId:order._id}).select("_id status issue grossCents refundedCents").limit(4).session(session).lean();
+    const observations = await TicketPaymentObservationDB.find({orderId:order._id,mode:settings.mode}).select("_id status issue grossCents refundedCents").limit(4).session(session).lean();
     const evidence = terminalReservationEvidence(paymentIds, observations, order.grossCents);
     if (!evidence) {
       await EventTicketOrderDB.updateOne({_id:order._id},{$set:{emptySearchVerifiedAt:null,releaseEvidenceKey:null}},{session});

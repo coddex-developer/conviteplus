@@ -41,7 +41,7 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
   if (!seller) throw new TicketError("SELLER_NOT_CONNECTED", 409);
   const v2=await ticketIndexV2Ready();
   if(quantity>1&&!v2)throw new TicketError("MULTI_UNAVAILABLE",409);
-  const activeOrder={eventId:eventKey,accountId:accountKey,mode:"test",...(v2?{checkoutSlot:{$ne:false}}:{})};
+  const activeOrder={eventId:eventKey,accountId:accountKey,mode:settings.mode,...(v2?{checkoutSlot:{$ne:false}}:{})};
   const prior = await EventTicketOrderDB.findOne(activeOrder).select("+checkoutUrl +couponCode");
   if (prior) {
     if ((prior.couponCode??null)!==code || String(prior.lotId) !== lotId || prior.grossCents !== ticketTotal(expectedPriceCents,quantity) || (prior.quantity??1)!==quantity) throw new TicketError("ORDER_EXISTS", 409);
@@ -75,7 +75,7 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
     await EventTicketDB.insertMany(ticketIds.map((_id,i)=>({_id,eventId:eventKey,accountId:accountKey,lotId:lotKey,orderId,seatNumber:i+1,status:"reserved",tokenHash:hashTicketToken(createTicketToken())})),{session,ordered:true});
     const grossCents=ticketTotal(unitPrice,quantity);if(grossCents===null)throw new TicketError("INVALID_PRICE",400);
     const feeCents=splitFeeCents(grossCents,settings.feeBps);
-    await EventTicketOrderDB.create([{_id:orderId,eventId:eventKey,organizationId:event.organizationId,accountId:accountKey,lotId:lotKey,ticketId:ticketIds[0],ticketIds,quantity,unitPriceCents:unitPrice,listPriceCents:lot.priceCents,couponId,couponCode:code,checkoutSlot:true,collectorId:seller.collectorId,grossCents,feeCents,expiresAt}],{session});
+    await EventTicketOrderDB.create([{_id:orderId,eventId:eventKey,organizationId:event.organizationId,accountId:accountKey,lotId:lotKey,ticketId:ticketIds[0],ticketIds,quantity,unitPriceCents:unitPrice,listPriceCents:lot.priceCents,couponId,couponCode:code,checkoutSlot:true,mode:settings.mode,collectorId:seller.collectorId,grossCents,feeCents,expiresAt}],{session});
     await queueOrderNotice("order_created",{_id:orderId,eventId:eventKey,accountId:accountKey,organizationId:event.organizationId},session);
     return {id:String(orderId),name:String(lot.name),grossCents,feeCents,expiresAt,quantity,unitPriceCents:unitPrice};
   });
@@ -92,28 +92,29 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
 }
 
 export async function reconcileTestPayment(orderId: string, paymentId: string) {
-  if (!(await marketplaceSettings()) || !/^\d{1,30}$/.test(paymentId)) return false;
-  const order = await EventTicketOrderDB.findOne({ _id: id(orderId), mode: "test" });
+  const settings=await marketplaceSettings();
+  if(!settings||!/^\d{1,30}$/.test(paymentId))return false;
+  const order = await EventTicketOrderDB.findOne({ _id: id(orderId), mode: settings.mode });
   if (!order) return false;
   const seller = await sellerCredentials(order.organizationId);
   if (!seller || seller.collectorId !== order.collectorId) return false;
   const response = await mercadoPagoRequest("/v1/payments/" + paymentId, seller.accessToken);
   if (!response.ok) return false;
-  const payment = verifyPayment(await response.json(), { orderId: String(order._id), collectorId: order.collectorId, grossCents: order.grossCents, paymentId });
+  const payment = verifyPayment(await response.json(), { orderId: String(order._id), collectorId: order.collectorId, grossCents: order.grossCents, paymentId,mode:settings.mode });
   if (!payment) return false;
   await TicketPaymentObservationDB.init();
   return withDbTransaction(async session => {
     // Same event lock as ticket issue, check-in and cancellation.
     const event = await EventDB.findOneAndUpdate({ _id: order.eventId, organizationId: order.organizationId }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
-    const current = await EventTicketOrderDB.findOneAndUpdate({ _id: order._id, mode: "test", organizationId: order.organizationId, collectorId: seller.collectorId }, { $inc: { reconciliationVersion: 1 } }, { session, new: true });
+    const current = await EventTicketOrderDB.findOneAndUpdate({ _id: order._id, mode: settings.mode, organizationId: order.organizationId, collectorId: seller.collectorId }, { $inc: { reconciliationVersion: 1 } }, { session, new: true });
     if (!current) return false;
     const old = await TicketPaymentObservationDB.findById(paymentId).session(session);
-    if (old && String(old.orderId) !== String(current._id)) return false;
+    if (old && (String(old.orderId) !== String(current._id)||old.mode!==settings.mode)) return false;
     if (old && old.providerUpdatedAt > payment.providerUpdatedAt) return true;
     if (old && old.providerUpdatedAt.getTime() === payment.providerUpdatedAt.getTime() && old.status === payment.status && old.grossCents === payment.grossCents && old.refundedCents === payment.refundedCents && old.issue !== "none") return true;
     const observation = { netCents: payment.netCents, providerFeeCents: payment.providerFeeCents, releaseStatus: payment.releaseStatus, releaseAt: payment.releaseAt, status: payment.status, grossCents: payment.grossCents, refundedCents: payment.refundedCents, providerUpdatedAt: payment.providerUpdatedAt };
     const record = async (issue: string) => {
-      await TicketPaymentObservationDB.updateOne({ _id: paymentId, orderId: current._id }, { $set: { ...observation, issue }, $setOnInsert: { organizationId: current.organizationId, mode: "test" } }, { session, upsert: true, runValidators: true });
+      await TicketPaymentObservationDB.updateOne({ _id: paymentId, orderId: current._id }, { $set: { ...observation, issue }, $setOnInsert: { organizationId: current.organizationId, mode: settings.mode } }, { session, upsert: true, runValidators: true });
     };
     const update = async (fields: Record<string, unknown>) => {
       await EventTicketOrderDB.updateOne({ _id: current._id }, { $set: { ...fields, lastVerifiedAt: new Date(), nextReconcileAt: new Date(Date.now() + 3600000) } }, { session, runValidators: true });

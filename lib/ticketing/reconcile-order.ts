@@ -10,9 +10,10 @@ import { completeSearchIds, expiredPreference, RELEASE_WAIT_MS } from "./reserva
 export type OrderReadScope = { accountId: string } | { organizationId: Types.ObjectId } | { admin: true };
 /** Only lookup payment IDs returned by the provider for the already-authorized order. */
 export async function reconcileAuthorizedOrder(orderId: string, scope: OrderReadScope) {
-  if (!(await marketplaceSettings()) || !/^[a-f0-9]{24}$/i.test(orderId)) return "unavailable";
+  const settings=await marketplaceSettings();
+  if(!settings||!/^[a-f0-9]{24}$/i.test(orderId))return "unavailable";
   const filter = "admin" in scope ? {} : scope;
-  const order = await EventTicketOrderDB.findOne({ ...filter, _id: orderId, mode: "test" }).select("organizationId collectorId paymentId preferenceId expiresAt status");
+  const order = await EventTicketOrderDB.findOne({ ...filter, _id: orderId, mode: settings.mode }).select("organizationId collectorId paymentId preferenceId expiresAt status");
   if (!order) return "not_found";
   if (!await allowFinancialAction("reconcile-order", String(order._id), 2)) return "rate_limited";
   const seller = await sellerCredentials(order.organizationId);

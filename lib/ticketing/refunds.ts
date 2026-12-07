@@ -15,9 +15,9 @@ import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import {orderSeatIds} from "./order-seats";
 const unused = { status: "issued" };
 export async function requestRefund(id: string, accountId: string, reason: string) {
-  if (!(await marketplaceSettings())) return false;
+  const settings=await marketplaceSettings();if(!settings)return false;
   return withDbTransaction(async session => {
-    const order = await EventTicketOrderDB.findOne({ _id: id, accountId, mode: "test", status: "approved", financialReview: { $ne: true }, refundState: { $in: [null,"none"] } }).session(session);
+    const order = await EventTicketOrderDB.findOne({ _id: id, accountId, mode: settings.mode, status: "approved", financialReview: { $ne: true }, refundState: { $in: [null,"none"] } }).session(session);
     if (!order) return false;
     if (!await GuestAccountDB.exists({ _id: accountId, active: { $ne: false }, emailVerified: true }).session(session)) return false;
     await EventDB.updateOne({ _id: order.eventId, organizationId: order.organizationId }, { $inc: { guestQuotaGuard: 1 } }, { session });
@@ -28,14 +28,14 @@ export async function requestRefund(id: string, accountId: string, reason: strin
   });
 }
 export async function approveRefund(id: string, scope: Scope) {
-  if (!(await marketplaceSettings()) || (await ticketValue("TICKETING_REFUNDS_TEST_ENABLED"))!=="true" || !await isSellerOwner(scope)) return "unavailable";
-  const initial = await EventTicketOrderDB.findOne({ _id: id, organizationId: scope.organizationId, mode: "test", status: "approved", refundState: "requested", financialReview: { $ne: true } });
+  const settings=await marketplaceSettings();if(!settings||(await ticketValue(settings.mode==="test"?"TICKETING_REFUNDS_TEST_ENABLED":"TICKETING_REFUNDS_ENABLED"))!=="true"||!await isSellerOwner(scope))return "unavailable";
+  const initial = await EventTicketOrderDB.findOne({ _id: id, organizationId: scope.organizationId, mode: settings.mode, status: "approved", refundState: "requested", financialReview: { $ne: true } });
   if (!initial || typeof initial.paymentId !== "string" || !/^\d{1,30}$/.test(initial.paymentId)) return "conflict";
   const seller = await sellerCredentials(scope.organizationId);
   if (!seller || seller.collectorId !== initial.collectorId) return "unavailable";
   const response = await mercadoPagoRequest("/v1/payments/" + initial.paymentId, seller.accessToken);
   if (!response.ok) return "unavailable";
-  const payment = verifyPayment(await response.json(), { orderId: String(initial._id), collectorId: initial.collectorId, paymentId: initial.paymentId, grossCents: initial.grossCents });
+  const payment = verifyPayment(await response.json(), { orderId: String(initial._id), collectorId: initial.collectorId, paymentId: initial.paymentId, grossCents: initial.grossCents,mode:settings.mode });
   if (!payment || !payment.amountMatches || payment.status !== "approved" || payment.refundedCents !== 0) return "conflict";
   const key = randomUUID();
   const locked = await withDbTransaction(async session => {

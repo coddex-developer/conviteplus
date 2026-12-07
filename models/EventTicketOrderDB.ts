@@ -13,7 +13,7 @@ const schema = new mongoose.Schema({
   couponCode:{type:String,default:null,immutable:true,select:false},
   checkoutSlot: {type:Boolean,default:true},
   collectorId: { type: String, required: true, immutable: true },
-  mode: { type: String, enum: ["test"], default: "test", required: true },
+  mode: { type: String, enum: ["test","production"], immutable:true, default: "test", required: true },
   grossCents: { type: Number, required: true, immutable: true, min: 1, validate: Number.isSafeInteger },
   feeCents: { type: Number, required: true, immutable: true, min: 0, validate: Number.isSafeInteger },
   status: { type: String, enum: ["creating", "pending", "review", "approved", "refunded", "charged_back", "in_mediation", "expired"], default: "creating", required: true },

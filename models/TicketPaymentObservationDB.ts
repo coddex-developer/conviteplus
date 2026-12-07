@@ -4,7 +4,7 @@ const schema = new mongoose.Schema({
   _id: { type: String, required: true },
   orderId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   organizationId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
-  mode: { type: String, enum: ["test"], required: true, immutable: true },
+  mode: { type: String, enum: ["test","production"], required: true, immutable: true },
   status: { type: String, required: true },
   grossCents: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
   netCents: { type: Number, default: null, min: 0, validate: (v: number | null) => v === null || Number.isSafeInteger(v) },

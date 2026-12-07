@@ -163,7 +163,7 @@ test("versioned QR format rejects whitespace and links", () => {
 });
 
 test("provider payment verification binds exact cents, seller, order, currency and test mode", () => {
-  const { verifyPayment, exactCents } = load("lib/ticketing/payment-verification.ts");
+  const { verifyPayment, exactCents } = load("lib/ticketing/payment-verification.ts",{"./marketplace-mode":load("lib/ticketing/marketplace-mode.ts")});
   const expected = { orderId: "abc", collectorId: "42", grossCents: 1999, paymentId: "123" };
   const payment = { id: 123, collector_id: 42, external_reference: "abc", live_mode: false, currency_id: "BRL", transaction_amount: 19.99, transaction_amount_refunded: 0, status: "approved", date_last_updated: "2026-12-06T10:00:00Z", date_approved: "2026-12-06T09:59:00Z" };
   assert.equal(exactCents(19.99), 1999);
@@ -202,7 +202,7 @@ test("ticket studio enforces capacity, valid sale periods and review acceptance"
 });
 
 test("settlement fields are not invented and invalid amounts stay unknown", () => {
- const {verifyPayment}=load("lib/ticketing/payment-verification.ts");
+ const {verifyPayment}=load("lib/ticketing/payment-verification.ts",{"./marketplace-mode":load("lib/ticketing/marketplace-mode.ts")});
  const e={orderId:"abc",collectorId:"42",grossCents:10000,paymentId:"123"};
  const p={id:123,collector_id:42,external_reference:"abc",live_mode:false,currency_id:"BRL",transaction_amount:100,transaction_amount_refunded:0,status:"approved",date_last_updated:"2026-12-06T10:00:00Z"};
  assert.equal(verifyPayment(p,e)?.netCents,null);

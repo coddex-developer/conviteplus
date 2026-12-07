@@ -10,6 +10,11 @@ export const ticketFlags = [
   ["TICKETING_REFUNDS_TEST_ENABLED", "Reembolsos de teste", "Autoriza solicitação e revisão de estornos."],
   ["TICKETING_AUTO_REFUNDS_TEST_ENABLED", "Reembolso coletivo", "Depende de reembolso de teste e worker."],
   ["TICKETING_EMAIL_TEST_ENABLED", "E-mails de teste", "Envia somente a destinatários autorizados."],
+  ["TICKETING_MARKETPLACE_PRODUCTION_ENABLED","Marketplace de produção","Depende da validação e configuração de produção."],
+  ["TICKETING_MULTI_ENABLED","Múltiplos ingressos reais","Requer índices conferidos."],
+  ["TICKETING_RELEASE_ENABLED","Liberação de reservas reais","Exige confirmação terminal do provedor."],
+  ["TICKETING_REFUNDS_ENABLED","Reembolsos reais","Exige confirmação do provedor."],
+  ["TICKETING_AUTO_REFUNDS_ENABLED","Reembolso coletivo real","Depende de worker e reembolsos habilitados."],
 ] as const;
 export type TicketFlag = typeof ticketFlags[number][0];
 export const ticketPublicFields = ["TICKETING_MP_CLIENT_ID","TICKETING_MP_ORIGIN","TICKETING_MP_FEE_BPS","TICKETING_EMAIL_TEST_RECIPIENTS"] as const;

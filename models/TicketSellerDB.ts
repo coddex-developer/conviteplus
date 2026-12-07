@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 const schema = new mongoose.Schema({
   organizationId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   collectorId: { type: String, required: true, immutable: true },
-  mode: { type: String, enum: ["test"], required: true, default: "test" },
+  mode: { type: String, enum: ["test","production"], immutable:true, required: true, default: "test" },
   tokenEncrypted: { type: String, required: true, select: false },
   refreshEncrypted: { type: String, required: true, select: false },
   expiresAt: { type: Date, required: true },

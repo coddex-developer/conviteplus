@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 const schema = new mongoose.Schema({
   stateHash: { type: String, required: true, unique: true },
+  mode:{type:String,enum:["test","production"],required:true,immutable:true,default:"test"},
   organizationId: { type: mongoose.Schema.Types.ObjectId, required: true },
   userId: { type: mongoose.Schema.Types.ObjectId, required: true },
   verifierEncrypted: { type: String, required: true, select: false },

@@ -16,7 +16,7 @@ const stubs = new Map([
   ["lib/mongodb.ts",{default:async()=>mongoose,__esModule:true}],
   ["lib/billing.ts",{isEventPublicationActive:async()=>true}],
   ["lib/ticketing/marketplace.ts",{
-    marketplaceSettings:()=>({feeBps:0}),
+    marketplaceSettings:()=>({feeBps:0,mode:"test"}),
     sellerCredentials:async()=>({collectorId:"42",accessToken:"mock"}),
     isSellerOwner:async scope=>Boolean(await model("OrganizationMemberDB").exists({...scope,active:true,role:"owner"})),
   }],
@@ -55,6 +55,7 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
   assert.equal(target.searchParams.get("replicaSet"),"rs0");
   for(const key of target.searchParams.keys())assert.ok(["replicaSet","directConnection"].includes(key));
   const dbName="ticketing_ci_"+id();
+  process.env.TICKETING_ISOLATED_TEST_DATABASE="true";
   process.env.TICKETING_FREE_ENABLED="true";
   process.env.TICKETING_EXPERIMENTAL="true";
   process.env.TICKETING_EMAIL_TEST_ENABLED="false";
