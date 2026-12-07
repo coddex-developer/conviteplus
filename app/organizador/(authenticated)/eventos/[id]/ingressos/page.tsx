@@ -1,0 +1,52 @@
+import { ticketValue } from "@/lib/ticketing/settings";
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { requireOrganizerPage, getOrganizerPageEvent } from "@/lib/organizer-page";
+import OrganizationMemberDB from "@/models/OrganizationMemberDB";
+import TicketManagement from "@/components/organizer/ticket-management";
+import TicketLotManagement from "@/components/organizer/ticket-lot-management";
+import { PageSpinner } from "@/components/ui/page-spinner";
+import EventTicketConfigDB from "@/models/EventTicketConfigDB";
+import { marketplaceSettings, sellerCredentials } from "@/lib/ticketing/marketplace";
+import { invitationDesignForClient } from "@/lib/invitation-design";
+import TicketCreationStudio from "@/components/organizer/ticket-creation-studio";
+import TicketCancellation from "@/components/organizer/ticket-cancellation";
+import { autoRefundsEnabled } from "@/lib/ticketing/event-cancellation";
+import TicketTeam from "@/components/organizer/ticket-team";
+import TicketCoupons from "@/components/organizer/ticket-coupons";
+import TicketVisibility from "@/components/organizer/ticket-visibility";
+import TicketWaitlistDB from "@/models/TicketWaitlistDB";
+import TicketEventDashboard from "@/components/organizer/ticket-event-dashboard";
+
+type Props = { params: Promise<{ id: string }> };
+async function Content({ params }: Props) {
+  const { id } = await params;
+  if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") notFound();
+  const scope = await requireOrganizerPage();
+  if (!await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true })) notFound();
+  const event = await getOrganizerPageEvent(id);
+  if (event.archivedAt) notFound();
+  const config = await EventTicketConfigDB.findOne({ eventId: id }).select("enabled cancelledAt publicListing waitlistEnabled autoRefundsAuthorizedAt").lean();
+  const waiting=await TicketWaitlistDB.countDocuments({eventId:id,status:"waiting"});
+  const settings = (await marketplaceSettings());
+  const paidReady = (await ticketValue("TICKETING_SALES_PAUSED")) !== "true" && Boolean(await sellerCredentials(scope.organizationId));
+  const design = invitationDesignForClient(event.invitationDraft ?? event.invitationPublished);
+  return <main className="mx-auto max-w-4xl space-y-4 p-4 sm:p-7">
+    <Link href="/organizador/eventos" className="text-sm font-semibold text-app-brand-ink">Voltar aos meus eventos</Link>
+    <Link href={`/organizador/eventos/${encodeURIComponent(id)}/editar`} className="block text-sm font-semibold text-app-brand-ink">Editar dados e identidade visual</Link>
+    <h1 className="font-heading text-2xl font-bold">Gestão de ingressos</h1>
+    <Link href="/organizador/ingressos/recebimentos" className="inline-flex min-h-11 items-center rounded-xl border border-app-line px-3 font-semibold text-app-brand-ink">Configurar recebimentos Mercado Pago</Link>
+    <a href={`/api/ticket-marketplace/export?role=organizer&event=${encodeURIComponent(id)}`} className="block font-semibold underline">Exportar pedidos deste evento</a>
+    <p className="text-sm text-app-ink-muted">Configure ingressos e lotes. Pagamentos disponíveis apenas no sandbox quando configurado.</p>
+    {config&&<TicketEventDashboard eventId={id} organizationId={String(scope.organizationId)}/>}
+    {config?.cancelledAt ? null : !config?.enabled ? <TicketCreationStudio key={id} eventId={id} event={{ eventName: event.eventName, image: event.image, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, description: design?.message ?? "", design, organizerDisplayName: "", publicRules: "" }} published={event.published === true} paidReady={paidReady} feeBps={settings?.feeBps ?? null} activationEnabled={(await ticketValue("TICKETING_FREE_ENABLED")) === "true"} /> : <><TicketManagement eventId={id} eventName={event.eventName} freeEnabled={(await ticketValue("TICKETING_FREE_ENABLED")) === "true"} /><TicketLotManagement eventId={id} /></>}
+    {config?.enabled&&!config.cancelledAt&&settings&&(await ticketValue("TICKETING_COUPONS_TEST_ENABLED"))==="true"&&<TicketCoupons eventId={id}/>}
+    {config?.enabled&&!config.cancelledAt&&<TicketVisibility eventId={id} publicListing={config.publicListing===true} waitlistEnabled={config.waitlistEnabled===true} waiting={waiting}/>}
+    {config?.enabled && !config.cancelledAt && <TicketTeam eventId={id} />}
+    {config && <TicketCancellation eventId={id} cancelled={Boolean(config.cancelledAt)} canRefund={Boolean(settings)&&(await ticketValue("TICKETING_REFUNDS_TEST_ENABLED"))==="true"} canAutoRefund={(await autoRefundsEnabled())} autoRefundAuthorized={Boolean(config.autoRefundsAuthorizedAt)} />}
+  </main>;
+}
+export default function Page(props: Props) {
+  return <Suspense fallback={<PageSpinner label="Carregando ingressos" />}><Content {...props} /></Suspense>;
+}

@@ -68,15 +68,16 @@ test("signed invitations preserve the model selected at creation and keep edited
   assert.notDeepEqual(normalizedPrivateDraft, normalizedModel);
 });
 
-test("invitation catalog keeps all twenty models and normalizes legacy designs", () => {
+test("invitation catalog keeps the original models and normalizes legacy designs", () => {
   const {
     INVITATION_TEMPLATE_CATALOG,
     DEFAULT_INVITATION_DESIGN,
     invitationDesignForClient,
     invitationDesignSchema,
   } = loadSource("lib/invitation-design.ts", {});
-  assert.equal(INVITATION_TEMPLATE_CATALOG.length, 20);
-  assert.equal(new Set(INVITATION_TEMPLATE_CATALOG.map(({ id }) => id)).size, 20);
+  const ids = INVITATION_TEMPLATE_CATALOG.map(({ id }) => id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const id of ["onda-de-seda","retrato-em-arco","votos-editoriais","jardim-emoldurado","corte-de-festa","ingresso-da-noite","varal-de-festa","luar-de-brincar","pista-de-estrelas","album-dos-quinze","colo-de-nuvem","janela-do-quarto","primeiro-capitulo","dois-palpites","envelope-surpresa","dois-lados-da-historia","diploma-de-honra","cartaz-de-formatura","lugar-a-mesa","agenda-do-encontro","aurora-de-cristal","retrato-dividido","poster-neon","carta-dourada","memorias-polaroid","blocos-contemporaneos"]) assert.ok(ids.includes(id), id);
   const legacy = invitationDesignForClient({
     template: "classic",
     accent: "garden",
@@ -668,6 +669,7 @@ test("event operations enforce the organizer scope and archive once", async () =
   }
   const EventDB = {
     find: (filter) => query(select(filter)),
+    exists: (filter) => ({ session: async () => select(filter).some(record => filter.ticketingMode === undefined || record.ticketingMode === filter.ticketingMode) }),
     findOne(filter) {
       const record = select(filter)[0] ?? null;
       return {
@@ -2006,7 +2008,8 @@ test("package publication debits the configured credit cost across compatible ba
   savedPublications.length = 0;
   const grant = await billing.activateEventPublication(orgId, eventId, session, "package");
   assert.equal(grant.kind, "package");
-  assert.equal(grant.validUntil.getTime() - grant.activatedAt.getTime(), 30 * 86400000);
+  assert.equal(grant.validUntil, null); // Prepaid publication rights do not expire by time.
+  assert.ok(grant.activatedAt instanceof Date);
   assert.equal(grant.chargeId, charges[0]._id);
   assert.deepEqual([...consumed.values()], [1, 1]);
   assert.equal(savedPublications.length, 1);
@@ -2096,14 +2099,16 @@ test("billing cron reconciles pending orders and records the active mode in the 
     "@/lib/mongodb": async () => {},
     "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "test" },
     "@/lib/mercado-pago-payment-sync": { syncMercadoPagoPayment: async (order) => { synced.push(String(order._id)); return true; } },
+    "@/lib/notifications/cycle": { runAutomationCycle: async () => ({ ran: true, scheduled: {}, processed: 0 }) },
+    "@/lib/notifications/triggers": { notifyOrganizationOwner: async () => {} },
     "@/models/SubscriptionDB": {
       find: () => chain([{ _id: "s1", organizationId: owner.organizationId, expiresAt: new Date(0) }]),
-      updateOne: async () => ({}),
+      updateOne: async () => ({ modifiedCount: 1 }),
     },
     "@/models/EventPublicationDB": { find: () => chain([]) },
     "@/models/EventDB": {},
     "@/models/BillingLedgerDB": { create: async (rows) => { ledger.push(...rows); } },
-    "@/models/CheckoutChargeDB": { countDocuments: async () => 0 },
+    "@/models/CheckoutChargeDB": { countDocuments: async () => 0, exists: async () => null },
     "@/models/CheckoutOrderDB": {
       find: (filter) => {
         orderFilter = filter;
@@ -2556,6 +2561,7 @@ test("live billing balance is scoped to the authenticated organizer and version 
   let credits = 2;
   let calls = 0;
   const { GET } = loadSource("app/api/organizador/saldo/route.ts", {
+    "next/server": { NextResponse, connection: async () => {} },
     "@/lib/mongodb": async () => {},
     "@/lib/organizer-auth": {
       getOrganizerScope: async () => scope,

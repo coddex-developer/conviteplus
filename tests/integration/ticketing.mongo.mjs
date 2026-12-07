@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import mongoose from "mongoose";
+import ts from "typescript";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const require = createRequire(import.meta.url);
+const cache = new Map();
+const fakeProvider = new Map();
+const stubs = new Map([
+  ["lib/ticketing/settings.ts", { ticketValue: async key => process.env[key] ?? (key === "TICKETING_SALES_PAUSED" ? "true" : undefined) }],
+  ["lib/mongodb.ts",{default:async()=>mongoose,__esModule:true}],
+  ["lib/billing.ts",{isEventPublicationActive:async()=>true}],
+  ["lib/ticketing/marketplace.ts",{
+    marketplaceSettings:()=>({feeBps:0}),
+    sellerCredentials:async()=>({collectorId:"42",accessToken:"mock"}),
+    isSellerOwner:async scope=>Boolean(await model("OrganizationMemberDB").exists({...scope,active:true,role:"owner"})),
+  }],
+  ["lib/mercado-pago.ts",{mercadoPagoRequest:async path=>{
+    const payment=fakeProvider.get(path);
+    return {ok:Boolean(payment),json:async()=>payment};
+  }}],
+]);
+function load(relative){
+  if(stubs.has(relative))return stubs.get(relative);
+  if(cache.has(relative))return cache.get(relative).exports;
+  const filename=resolve(root,relative);
+  const source=readFileSync(filename,"utf8");
+  const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
+  const mod={exports:{}};cache.set(relative,mod);
+  const lookup=name=>{
+    if(name.startsWith("@/"))return load(name.slice(2)+".ts");
+    if(name.startsWith("."))return load(resolve(dirname(filename),name+".ts").slice(root.length));
+    return require(name);
+  };
+  Function("require","module","exports",output)(lookup,mod,mod.exports);
+  return mod.exports;
+}
+const model=name=>load("models/"+name+".ts").default;
+const id=()=>new mongoose.Types.ObjectId();
+const uri=process.env.TICKETING_CI_MONGO_URI;
+test("Mongo replica set: concurrent issuance, atomic check-in, terminal release and confirmed refunds",{timeout:120000},async()=>{
+  // This suite deliberately refuses remote databases, credentials and existing database names.
+  assert.ok(uri,"Set TICKETING_CI_MONGO_URI to a disposable localhost replica set");
+  const target=new URL(uri);
+  assert.equal(target.protocol,"mongodb:");
+  assert.equal(target.hostname,"127.0.0.1");
+  assert.equal(target.port,"27017");
+  assert.equal(target.username,"");assert.equal(target.password,"");
+  assert.equal(target.pathname,"/");
+  assert.equal(target.searchParams.get("replicaSet"),"rs0");
+  for(const key of target.searchParams.keys())assert.ok(["replicaSet","directConnection"].includes(key));
+  const dbName="ticketing_ci_"+id();
+  process.env.TICKETING_FREE_ENABLED="true";
+  process.env.TICKETING_EXPERIMENTAL="true";
+  process.env.TICKETING_EMAIL_TEST_ENABLED="false";
+  process.env.TICKETING_RELEASE_TEST_ENABLED="true";
+  await mongoose.connect(uri,{dbName,serverSelectionTimeoutMS:10000});
+  try{
+    const names=["EventDB","GuestAccountDB","OrganizationMemberDB","RSVPDB","EventTicketConfigDB","EventTicketLotDB","EventTicketDB","EventTicketOrderDB","TicketGatePermissionDB","TicketMailDB","AuditLogDB","TicketPaymentObservationDB","TicketCouponDB"];
+    for(const name of names){const m=model(name);await m.init();await m.createCollection();}
+    const Event=model("EventDB"),Account=model("GuestAccountDB"),Member=model("OrganizationMemberDB"),Config=model("EventTicketConfigDB"),Lot=model("EventTicketLotDB"),Ticket=model("EventTicketDB"),Order=model("EventTicketOrderDB"),Observation=model("TicketPaymentObservationDB"),Coupon=model("TicketCouponDB");
+    const service=load("lib/ticketing/service.ts"),tokens=load("lib/ticketing/token.ts");
+    const {releaseVerifiedTerminalReservation}=load("lib/ticketing/reservation-release.ts");
+    const {reconcileTestPayment}=load("lib/ticketing/orders.ts");
+    const organizationId=id(),userId=id(),foreign={organizationId:id(),userId:id()};
+    await Member.create([{organizationId,userId,role:"owner"},{...foreign,role:"owner"}]);
+    const accounts=await Account.create(Array.from({length:6},(_,i)=>({email:"ci"+i+"@example.invalid",emailVerified:true})));
+    const fixture=async(capacity,priceCents=0)=>{
+      const event=await Event.create({organizationId,eventName:"CI",image:"/test",dateOfEvent:"2030-01-01",timeOfEvent:"18:00",addressOfEvent:"CI",city:"CI",state:"DF",ticketingMode:true,published:true,billingGrant:{kind:"package",chargeId:id(),peoplePerEvent:capacity}});
+      await Config.create({eventId:event._id,capacity,registrationClosesAt:new Date(Date.now()+86400000),enabled:true});
+      const lot=await Lot.create({eventId:event._id,organizationId,name:"CI",priceCents,capacity,startsAt:new Date(Date.now()-3600000),endsAt:new Date(Date.now()+3600000),status:"active"});
+      return {eventId:event._id,lotId:lot._id};
+    };
+    const free=await fixture(1);
+    const race=await Promise.allSettled(accounts.map(a=>service.issueFreeTicket(String(free.eventId),String(a._id),String(free.lotId))));
+    const wins=race.filter(x=>x.status==="fulfilled");
+    assert.equal(wins.length,1);assert.equal((await Config.findOne({eventId:free.eventId})).allocated,1);
+    assert.equal((await Lot.findById(free.lotId)).allocated,1);
+    assert.equal(await Ticket.countDocuments({eventId:free.eventId,status:"issued"}),1);
+    const token=wins[0].value.token;
+    await assert.rejects(service.checkInTicket(String(free.eventId),token,foreign));
+    const scans=await Promise.allSettled([1,2].map(()=>service.checkInTicket(String(free.eventId),token,{organizationId,userId})));
+    assert.equal(scans.filter(x=>x.status==="fulfilled").length,1);
+    assert.equal(await Ticket.countDocuments({eventId:free.eventId,status:"used"}),1);
+    const second=await fixture(2);
+    const sameAccount=await Promise.allSettled([1,2].map(()=>service.issueFreeTicket(String(second.eventId),String(accounts[0]._id),String(second.lotId))));
+    assert.equal(sameAccount.filter(x=>x.status==="fulfilled").length,1);
+    await service.cancelFreeTicket(String(second.eventId),String(accounts[0]._id));
+    assert.equal((await Config.findOne({eventId:second.eventId})).allocated,0);
+    assert.equal((await Lot.findById(second.lotId)).allocated,0);
+
+    const paidFixture=async(status="reserved")=>{
+      const scope=await fixture(2,5000), orderId=id(), ticketIds=[id(),id()], accountId=accounts[1]._id;
+      const coupon=await Coupon.create({...scope,organizationId,code:"TEST20",bps:2000,maxUses:5,uses:1,expiresAt:new Date(Date.now()+3600000)});
+      const order=await Order.create({_id:orderId,...scope,organizationId,accountId,ticketId:ticketIds[0],ticketIds,quantity:2,unitPriceCents:4000,listPriceCents:5000,couponId:coupon._id,collectorId:"42",grossCents:8000,feeCents:0,status:status==="issued"?"approved":"pending",preferenceId:"ci-pref",expiresAt:new Date(Date.now()-172800000)});
+      await Ticket.create(ticketIds.map((_id,i)=>({_id,...scope,accountId,orderId,seatNumber:i+1,status,tokenHash:tokens.hashTicketToken(tokens.createTicketToken())})));
+      await Config.updateOne({eventId:scope.eventId},{$set:{allocated:2}});
+      await Lot.updateOne({_id:scope.lotId},{$set:{allocated:2}});
+      return {...scope,orderId,couponId:coupon._id,order};
+    };
+    const abandoned=await paidFixture();
+    await Observation.create({_id:"123",orderId:abandoned.orderId,organizationId,mode:"test",status:"rejected",grossCents:8000,refundedCents:0,providerUpdatedAt:new Date(),issue:"none"});
+    assert.equal(await releaseVerifiedTerminalReservation(String(abandoned.orderId),["123"]),false);
+    await Order.updateOne({_id:abandoned.orderId},{$set:{emptySearchVerifiedAt:new Date(Date.now()-960000)}});
+    const releases=await Promise.all([1,2].map(()=>releaseVerifiedTerminalReservation(String(abandoned.orderId),["123"])));
+    assert.equal(releases.filter(Boolean).length,1);
+    assert.equal((await Config.findOne({eventId:abandoned.eventId})).allocated,0);
+    assert.equal((await Lot.findById(abandoned.lotId)).allocated,0);
+    assert.equal((await Coupon.findById(abandoned.couponId)).uses,0);
+    assert.equal((await Order.findById(abandoned.orderId)).status,"expired");
+    const late={id:123,collector_id:42,external_reference:String(abandoned.orderId),live_mode:false,currency_id:"BRL",transaction_amount:80,transaction_amount_refunded:0,status:"approved",date_last_updated:new Date(Date.now()+1000).toISOString(),date_approved:new Date().toISOString()};
+    fakeProvider.set("/v1/payments/123",late);
+    assert.equal(await reconcileTestPayment(String(abandoned.orderId),"123"),true);
+    assert.equal((await Order.findById(abandoned.orderId)).reviewReason,"released_reservation_payment");
+    assert.equal(await Ticket.countDocuments({orderId:abandoned.orderId,status:"issued"}),0);
+
+    const refund=await paidFixture("issued");
+    await Order.updateOne({_id:refund.orderId},{$set:{paymentId:"456",refundState:"submitting",financialReview:true,reviewReason:"refund_pending"}});
+    fakeProvider.set("/v1/payments/456",{...late,id:456,external_reference:String(refund.orderId),status:"refunded",transaction_amount_refunded:40});
+    assert.equal(await reconcileTestPayment(String(refund.orderId),"456"),true);
+    assert.equal((await Order.findById(refund.orderId)).reviewReason,"partial_refund");
+    assert.equal((await Config.findOne({eventId:refund.eventId})).allocated,2);
+    fakeProvider.set("/v1/payments/456",{...fakeProvider.get("/v1/payments/456"),transaction_amount_refunded:80,date_last_updated:new Date(Date.now()+2000).toISOString()});
+    await Promise.all([1,2].map(()=>reconcileTestPayment(String(refund.orderId),"456")));
+    const settled=await Order.findById(refund.orderId);
+    assert.equal(settled.refundState,"confirmed");
+    assert.equal(settled.checkoutSlot,false);
+    assert.equal((await Config.findOne({eventId:refund.eventId})).allocated,0);
+    assert.equal((await Lot.findById(refund.lotId)).allocated,0);
+    assert.equal((await Coupon.findById(refund.couponId)).uses,0);
+
+    process.env.TICKETING_REFUNDS_TEST_ENABLED="true";
+    process.env.TICKETING_AUTO_REFUNDS_TEST_ENABLED="true";
+    const {cancelTicketEvent,processCancelledEventRefund}=load("lib/ticketing/event-cancellation.ts");
+    const used=await paidFixture("issued");
+    await Ticket.updateOne({orderId:used.orderId},{$set:{status:"used",checkedInAt:new Date()}});
+    assert.equal(await cancelTicketEvent(String(used.eventId),{organizationId,userId},"Cancelamento de teste " + "a".repeat(350),true),true);
+    assert.equal(await processCancelledEventRefund(String(used.eventId),{organizationId,userId}),"review");
+    assert.equal((await Order.findById(used.orderId)).reviewReason,"refund_used_ticket");
+    assert.equal((await Config.findOne({eventId:used.eventId})).allocated,2);
+    assert.equal(await processCancelledEventRefund(String(used.eventId),{organizationId,userId}),"empty");
+  }finally{
+    if(mongoose.connection.name===dbName)await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  }
+});

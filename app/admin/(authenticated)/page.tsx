@@ -135,6 +135,7 @@ async function ExecutiveOverview({ searchParams }: DashboardProps) {
   return (
     <main className="premium-page mx-auto max-w-[100rem] space-y-5 p-4 sm:p-7">
       <PageHeader title="Visão geral do negócio" description="Vendas, clientes, aquisição e crescimento do ConvitePlus." />
+      <section className="rounded-xl border border-app-line bg-app-surface p-4 shadow-app-sm"><h2 className="font-heading text-lg font-semibold">ConvitePlus Ingressos</h2><p className="text-sm text-app-ink-muted">Acompanhe inscrições, capacidade e check-ins separadamente das vendas de planos e créditos.</p><Link href="/admin/ingressos" className="mt-2 inline-flex min-h-10 items-center font-semibold text-app-brand-ink">Abrir gestão de ingressos</Link></section>
       <section aria-label="Faturamento do mês" className="space-y-3">
         <h2 className="font-heading text-lg font-semibold capitalize">{month} · até agora</h2>
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">

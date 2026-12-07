@@ -1,0 +1,17 @@
+export const ticketFlags = [
+  ["TICKETING_EXPERIMENTAL", "Modalidade de ingressos", "Exibe a escolha de modalidade para proprietários."],
+  ["TICKETING_FREE_ENABLED", "Inscrições gratuitas", "Permite ativação de lotes e inscrições."],
+  ["TICKETING_SALES_PAUSED", "Pausar novas vendas pagas", "Mantém conciliação e webhooks disponíveis."],
+  ["TICKETING_MARKETPLACE_TEST_ENABLED", "Marketplace de teste", "Somente em homologação isolada."],
+  ["TICKETING_MULTI_TEST_ENABLED", "Múltiplos ingressos", "Requer migração dos índices no banco de teste."],
+  ["TICKETING_COUPONS_TEST_ENABLED", "Cupons de teste", "Permite descontos no checkout de teste."],
+  ["TICKETING_TRANSFER_ENABLED", "Transferência", "Permite transferir titularidade."],
+  ["TICKETING_RELEASE_TEST_ENABLED", "Liberação de reservas", "Somente reservas verificadas em homologação."],
+  ["TICKETING_REFUNDS_TEST_ENABLED", "Reembolsos de teste", "Autoriza solicitação e revisão de estornos."],
+  ["TICKETING_AUTO_REFUNDS_TEST_ENABLED", "Reembolso coletivo", "Depende de reembolso de teste e worker."],
+  ["TICKETING_EMAIL_TEST_ENABLED", "E-mails de teste", "Envia somente a destinatários autorizados."],
+] as const;
+export type TicketFlag = typeof ticketFlags[number][0];
+export const ticketPublicFields = ["TICKETING_MP_CLIENT_ID","TICKETING_MP_ORIGIN","TICKETING_MP_FEE_BPS","TICKETING_EMAIL_TEST_RECIPIENTS"] as const;
+export const ticketSecretFields = ["TICKETING_MP_CLIENT_SECRET","TICKETING_MP_WEBHOOK_SECRET"] as const;
+export type TicketSettingKey = TicketFlag | typeof ticketPublicFields[number] | typeof ticketSecretFields[number];

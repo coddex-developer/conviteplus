@@ -15,7 +15,7 @@ import InvitationRevisionDB from "@/models/InvitationRevisionDB";
 type OrganizerScope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
 
 export const ORGANIZER_EVENT_FIELDS =
-  "organizationId billingGrant guests slug image localCoverPending eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt invitationVersion";
+  "organizationId billingGrant guests slug image localCoverPending eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt invitationVersion ticketingMode";
 
 export class MissingCompanionNoticeError extends Error {}
 export class InvalidEventScheduleError extends Error {
@@ -107,7 +107,7 @@ export async function getOrganizerEvent(scope: OrganizerScope, id: string) {
 
 export async function createOrganizerEvent(
   scope: OrganizerScope,
-  fields: Omit<z.infer<typeof EventSchema>, "published"> & { localCoverPending?: boolean },
+  fields: Omit<z.infer<typeof EventSchema>, "published"> & { localCoverPending?: boolean; ticketingMode?: true },
   design?: InvitationDesign,
   gifts: OrganizerStudioGift[] = [],
 ) {
@@ -189,6 +189,13 @@ export async function updateOrganizerStudioEvent(
       timeOfEvent: event.timeOfEvent,
       rsvpDeadline: event.rsvpDeadline,
     };
+    if (event.ticketingMode) {
+      if (fields.allowOpenList === true || fields.allowCompanions === true || fields.allowRsvpChanges === true || (fields.rsvpDeadline !== undefined && fields.rsvpDeadline !== null)) throw new EventPlanLimitError("Eventos com ingressos não usam confirmação tradicional.", "EVENT_NOT_READY", 409);
+      const { default: Config } = await import("@/models/EventTicketConfigDB");
+      const config = await Config.findOne({ eventId: event._id }).session(session);
+      if (config?.enabled && (fields.dateOfEvent !== undefined && fields.dateOfEvent !== event.dateOfEvent || fields.timeOfEvent !== undefined && fields.timeOfEvent !== event.timeOfEvent || fields.addressOfEvent !== undefined && fields.addressOfEvent !== event.addressOfEvent || fields.city !== undefined && fields.city !== event.city || fields.state !== undefined && fields.state !== event.state)) throw new EventPlanLimitError("Data e local de evento com inscrições abertas exigem tratamento específico.", "EVENT_NOT_READY", 409);
+      if (config && !config.enabled) await Config.updateOne({ eventId: event._id }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
+    }
     event.set(fields);
     validateCompanionNotice(event);
     validateSchedule({
@@ -324,6 +331,14 @@ export async function updateOrganizerEvent(
     const event = await EventDB.findOne(filter).session(session);
     if (!event) return null;
 
+    if (event.ticketingMode) {
+      if (fields.allowOpenList === true || fields.allowCompanions === true || fields.allowRsvpChanges === true || (fields.rsvpDeadline !== undefined && fields.rsvpDeadline !== null)) throw new EventPlanLimitError("Eventos com ingressos não usam confirmação tradicional.", "EVENT_NOT_READY", 409);
+      const { default: Config } = await import("@/models/EventTicketConfigDB");
+      const config = await Config.findOne({ eventId: event._id }).session(session);
+      const detailsChanged = (["eventName","dateOfEvent","timeOfEvent","addressOfEvent","city","state","locationUrl"] as const).some(key => fields[key] !== undefined && fields[key] !== event[key]);
+      if (config?.enabled && detailsChanged) throw new EventPlanLimitError("Alterações de evento com inscrições abertas exigem tratamento específico.", "EVENT_NOT_READY", 409);
+      if (config && !config.enabled && detailsChanged) await Config.updateOne({ eventId: event._id }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
+    }
     const previousPublished = event.published === true;
     const previousSchedule = {
       dateOfEvent: event.dateOfEvent,
@@ -375,6 +390,12 @@ export async function archiveOrganizerEvent(scope: OrganizerScope, id: string, a
   return withDbTransaction(async (session) => {
     const match = { _id: id, organizationId: scope.organizationId };
     const currentState = archived ? null : { $ne: null };
+    if (archived && await EventDB.exists({...match,ticketingMode:true}).session(session)) {
+      const {default:Config}=await import("@/models/EventTicketConfigDB");
+      const {default:Orders}=await import("@/models/EventTicketOrderDB");
+      const config=await Config.findOne({eventId:id}).session(session);
+      if (config?.enabled || await Orders.exists({eventId:id,organizationId:scope.organizationId,status:{$nin:["refunded","expired"]}}).session(session)) throw new EventPlanLimitError("Cancele o evento e resolva os pedidos antes de arquivar.","EVENT_NOT_READY",409);
+    }
     if (!archived) {
       const archivedEvent = await EventDB.exists({ ...match, archivedAt: currentState }).session(session);
       if (archivedEvent) await requireEventCapacity(scope.organizationId, session);

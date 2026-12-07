@@ -213,13 +213,18 @@ function TemplateGallery({
 export function InvitationStudio({
   organizationId,
   initialEvent,
+  ticketingEnabled = false,
+  ticketMode = false,
 }: {
   organizationId: string;
   initialEvent?: InvitationStudioEvent;
+  ticketingEnabled?: boolean;
+  ticketMode?: boolean;
 }) {
   const router = useRouter();
   const editing = Boolean(initialEvent);
-  const storageKey = `conviteplus:invitation-draft:${organizationId}:${initialEvent?.id ?? "new"}`;
+  const steps = ticketMode ? ["Categoria", "Modelo", "Evento", "Regras de acesso", "Imagens", "Visual", "Inscrições", "Revisar"] : ["Ocasião", "Modelo", "Evento", "Participação", "Imagens", "Visual", "Presentes", "Revisar"];
+  const storageKey = `conviteplus:invitation-draft:${organizationId}:${initialEvent?.id ?? (ticketMode ? "new-ticket" : "new")}`;
   const imageStorageKey = initialEvent ? pendingCoverKey(initialEvent.id) : storageKey;
   const fileRef = useRef<HTMLInputElement>(null);
   const stepperRef = useRef<HTMLOListElement>(null);
@@ -588,7 +593,7 @@ export function InvitationStudio({
       return;
     }
     if (step === 4 && draft.localCoverPending && !isLocalCover(draft.image)) { setError("Selecione novamente a imagem local ou escolha uma imagem da biblioteca."); return; }
-    if ((step === 6 || step === reviewStep) && invalidGifts) { if (step === reviewStep) goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
+    if (!ticketMode && (step === 6 || step === reviewStep) && invalidGifts) { if (step === reviewStep) goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
     if (step < reviewStep) {
       goTo(step + 1);
       return;
@@ -599,7 +604,7 @@ export function InvitationStudio({
   function openFinalization() {
     if (!ready || saving || uploading || createdEventId) return;
     setError("");
-    if (invalidGifts) { goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
+    if (!ticketMode && invalidGifts) { goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
     if (missing.length) {
       setPreview(false);
       setError(`Complete: ${missing.join(", ")}.`);
@@ -613,7 +618,7 @@ export function InvitationStudio({
     setFinalizeOpen(true);
   }
 
-  async function createEventDraft(publishAfter: boolean) {
+  async function createEventDraft(publishAfter: boolean, configureTickets = false) {
     if (saving || uploading || createdEventId) return;
     setSaving(true);
     setError("");
@@ -650,15 +655,16 @@ export function InvitationStudio({
           image,
           localCoverPending: Boolean(draft.localCoverPending && !publishExistingDesign),
           locationUrl: draft.locationUrl,
-          allowCompanions: draft.allowCompanions,
-          maxCompanionsPerGuest: draft.allowCompanions ? draft.maxCompanionsPerGuest : null,
-          allowRsvpChanges: draft.allowRsvpChanges,
-          allowOpenList: draft.allowOpenList,
-          companionPolicy: draft.allowCompanions ? draft.companionPolicy : "none",
-          companionNotice: draft.allowCompanions ? draft.companionNotice : "",
-          rsvpDeadline: parsedDeadline?.toISOString() ?? null,
-          design: { ...draft.design, attentionMessage: draft.attentionMessage },
-          gifts: draft.gifts.filter(gift => draft.design.giftsEnabled || gift.id).map((gift) => ({
+          ...(!initialEvent && (ticketMode || configureTickets) ? { ticketingMode: true } : {}),
+          allowCompanions: !ticketMode && draft.allowCompanions,
+          maxCompanionsPerGuest: !ticketMode && draft.allowCompanions ? draft.maxCompanionsPerGuest : null,
+          allowRsvpChanges: !ticketMode && draft.allowRsvpChanges,
+          allowOpenList: !ticketMode && draft.allowOpenList,
+          companionPolicy: !ticketMode && draft.allowCompanions ? draft.companionPolicy : "none",
+          companionNotice: !ticketMode && draft.allowCompanions ? draft.companionNotice : "",
+          rsvpDeadline: ticketMode ? null : parsedDeadline?.toISOString() ?? null,
+          design: { ...draft.design, ...(ticketMode ? { giftsEnabled: false } : {}), attentionMessage: draft.attentionMessage },
+          gifts: (ticketMode ? [] : draft.gifts).filter(gift => draft.design.giftsEnabled || gift.id).map((gift) => ({
             ...(gift.id ? { id: gift.id } : {}),
             ...giftPayload(gift),
           })),
@@ -709,7 +715,7 @@ export function InvitationStudio({
         return;
       }
       toast.success(editing ? "Alterações salvas." : "Convite salvo como rascunho.");
-      router.replace(`/organizador/eventos/${result.event._id}`);
+      router.replace(`/organizador/eventos/${result.event._id}${configureTickets || ticketMode ? "/ingressos" : ""}`);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Não foi possível salvar o convite.");
     } finally {
@@ -916,7 +922,8 @@ export function InvitationStudio({
                </>
              )}
 
-            {step === 3 && (
+            {step === 3 && ticketMode && <div className="studio-heading"><p>Etapa 4 de 8 · Regras de acesso</p><h1>Inscrição por ingresso individual</h1><span>O acesso exige conta verificada, ingresso válido e QR Code temporário. Acompanhantes precisam de inscrição própria. Não há respostas Vou, Talvez ou Não vou nesta modalidade. Configure o prazo de venda e as cortesias na próxima fase.</span></div>}
+            {step === 3 && !ticketMode && (
               <>
                 <div className="studio-heading"><p>Etapa 4 de 8 · Participação</p><h1>Confirmação de presença</h1><span>Defina como os convidados podem responder: Eu vou, Talvez ou Não vou.</span></div>
                 <section className="studio-details-panel">
@@ -1086,11 +1093,11 @@ export function InvitationStudio({
                       <Input id={inputId("subtitle")} maxLength={120} placeholder="Você está convidado" value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
                     </Field>
                     <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
-                    <StudioExperienceSelectors design={draft.design} onChange={design => {
+                    {!ticketMode && <StudioExperienceSelectors design={draft.design} onChange={design => {
                       update({ design });
                       if (design.opening !== draft.design.opening) replayOpening();
-                    }} />
-                    <div className="grid min-w-0 gap-3">
+                    }} />}
+                    {!ticketMode && <div className="grid min-w-0 gap-3">
                       <Field htmlFor={inputId("effect")} label="Efeito de confirmação">
                         <Select id={inputId("effect")} value={draft.design.effect} onChange={(event) => update({ design: { ...draft.design, effect: event.target.value as InvitationEffect } })}>
                           {INVITATION_EFFECTS.map((value) => <option key={value} value={value}>{effectLabels[value]}</option>)}
@@ -1110,15 +1117,16 @@ export function InvitationStudio({
                         testEffect();
                         window.scrollTo({ top: 0, behavior: "instant" });
                       }}><Sparkles aria-hidden="true" />Testar efeito</Button>
-                    </div>
+                    </div>}
                     <p className={`studio-contrast ${contrast >= 4.5 ? "is-good" : "is-low"}`}>
                       {contrast >= 4.5 ? <Check /> : <CircleAlert />} Contraste {contrast.toFixed(1)}:1 · {contrast >= 4.5 ? "adequado" : "aumente o contraste"}
                     </p>
-                    <p className="text-xs text-app-ink-muted">Teste o efeito na prévia, sem enviar nenhuma confirmação real.</p>
+                    {!ticketMode && <p className="text-xs text-app-ink-muted">Teste o efeito na prévia, sem enviar nenhuma confirmação real.</p>}
                   </div>
                 )}
 
-                {customizeTab === "content" && (
+                {customizeTab === "content" && ticketMode && <p className="text-sm">Data, horário, local e informações do evento permanecem visíveis na página de ingressos.</p>}
+                {customizeTab === "content" && !ticketMode && (
                   <div className="studio-tab-panel">
                     <fieldset className="studio-checks">
                       <legend>Blocos visíveis</legend>
@@ -1151,7 +1159,8 @@ export function InvitationStudio({
               </>
             )}
 
-            {step === 6 && (
+            {step === 6 && ticketMode && <div className="studio-heading"><p>Etapa 7 de 8 · Inscrições</p><h1>Prepare sua página de ingressos</h1><span>O ConvitePlus usa um link não listado, sem busca pública. Os lotes, a capacidade e os recebimentos serão configurados antes de publicar. Não há lista de presentes nesta modalidade.</span></div>}
+            {step === 6 && !ticketMode && (
               <>
                 <div className="studio-heading"><p>Etapa 7 de 8 · Presentes</p><h1>Lista de presentes</h1><span>Opcional. Os convidados poderão escolher presentes para o evento.</span></div>
                 <section className="studio-details-panel">
@@ -1214,10 +1223,10 @@ export function InvitationStudio({
                     ["Ocasião", occasion.label, 0],
                     ["Evento", `${draft.eventName || "Pendente"} · ${draft.dateOfEvent || "Data pendente"}`, 2],
                     ["Modelo", template.label, 1],
-                    ["Prazo de confirmação", draft.rsvpDeadline ? `${draft.rsvpDeadline.slice(0, 10).split("-").reverse().join("/")} às ${draft.rsvpDeadline.slice(11, 16)}` : "Sem prazo definido", 3],
-                     ["Participação", draft.allowCompanions ? "Acompanhantes permitidos" : "Sem acompanhantes", 3],
+                    ["Prazo de confirmação", ticketMode ? "Definido na próxima fase" : draft.rsvpDeadline ? `${draft.rsvpDeadline.slice(0, 10).split("-").reverse().join("/")} às ${draft.rsvpDeadline.slice(11, 16)}` : "Sem prazo definido", 3],
+                     ["Participação", ticketMode ? "Ingresso individual" : draft.allowCompanions ? "Acompanhantes permitidos" : "Sem acompanhantes", 3],
                      ["Imagens", draft.localCoverPending ? "Foto local" : "Imagem do convite", 4],
-                     ["Presentes", draft.design.giftsEnabled ? `${draft.gifts.length} presente(s)` : "Sem lista de presentes", 6],
+                     ["Presentes", ticketMode ? "Não se aplica" : draft.design.giftsEnabled ? `${draft.gifts.length} presente(s)` : "Sem lista de presentes", 6],
                   ] as const).map(([label, value, target]) => (
                     <div key={label}>
                       <span><strong>{label}</strong><small>{value}</small></span>
@@ -1245,7 +1254,7 @@ export function InvitationStudio({
               {step > 0 ? <Button onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
               {step === 5 ? <Button type="button" variant="outline" onClick={() => { replayOpening(); setPreview(true); window.scrollTo({ top: 0, behavior: "instant" }); }}><Eye />Prévia</Button> : <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>}
               <Button disabled={saving || uploading || !ready || Boolean(createdEventId)} type={step === reviewStep ? "button" : "submit"} onClick={step === reviewStep ? openFinalization : undefined}>
-                {saving ? "Salvando…" : step === reviewStep ? "Finalizar convite" : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
+                {saving ? "Salvando…" : step === reviewStep ? (ticketMode ? "Continuar para ingressos" : "Finalizar convite") : step === 6 && !ticketMode && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
                 {step < reviewStep && <ArrowRight />}
               </Button>
             </div>
@@ -1256,7 +1265,7 @@ export function InvitationStudio({
           <aside className={`${preview ? "block" : "hidden lg:block"} studio-preview`}>
             <div className="studio-preview__header">
               <div>
-                <p>Mesmo renderizador da página publicada</p>
+                <p>{ticketMode ? "Prévia da identidade visual; página de ingressos na próxima fase" : "Mesmo renderizador da página publicada"}</p>
                 <h2>Prévia do convidado</h2>
               </div>
               <div className="studio-tabs studio-tabs--device studio-desktop-device-switch">
@@ -1266,7 +1275,7 @@ export function InvitationStudio({
             </div>
             <div className="flex flex-wrap justify-center gap-2"><Button type="button" size="sm" variant="outline" disabled={draft.design.effect === "none"} onClick={testEffect}><Sparkles aria-hidden="true" />Experimentar efeito</Button>{draft.design.opening !== "none" && <Button type="button" size="sm" variant="outline" onClick={replayOpening}>Repetir abertura</Button>}</div>
             <div className="studio-preview__frame" data-device={previewDevice}>
-              <InvitationView key={openingRun} effectRun={previewAction === "effect" ? effectRun : 0} previewEvent={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />
+              {ticketMode ? <InvitationAppearance event={previewEvent} design={previewEvent.invitationDesign} previewMode /> : <InvitationView key={openingRun} effectRun={previewAction === "effect" ? effectRun : 0} previewEvent={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />}
             </div>
 
             <small>Interações simuladas. Nenhuma autenticação ou RSVP é enviado nesta prévia.</small>
@@ -1289,18 +1298,19 @@ export function InvitationStudio({
             </DialogDescription>
           </DialogHeader>
           <div className="studio-finalize-options">
-            {!initialEvent?.published && <button disabled={saving} onClick={() => void createEventDraft(false)} type="button">
+             {(ticketMode || ticketingEnabled && !initialEvent?.published) && <button disabled={saving} onClick={() => void createEventDraft(false, true)} type="button"><span>Salvar e configurar ingressos</span><small>Prepare lotes e cortesias no mesmo evento, sem consumir créditos antes da publicação.</small></button>}
+            {!ticketMode && !initialEvent?.published && <button disabled={saving} onClick={() => void createEventDraft(false)} type="button">
               <span>Salvar como rascunho</span>
               <small>Guarda o evento para continuar depois, sem consumir créditos.</small>
             </button>}
-            <button disabled={saving} onClick={() => void createEventDraft(true)} type="button">
+            {!ticketMode && <button disabled={saving} onClick={() => void createEventDraft(true)} type="button">
               <span>{initialEvent?.published ? "Salvar e atualizar convite" : "Publicar convite"}</span>
               <small>
                 {initialEvent?.published
                   ? "Aplica dados, design e presentes de uma vez ao convite no ar, mantendo respostas e link."
                   : "Use seu plano ou créditos. Se não tiver saldo disponível, escolha uma opção de publicação."}
               </small>
-            </button>
+            </button>}
           </div>
           {uploading && <p role="status" className="text-sm">Enviando imagem · {uploadProgress}%</p>}
           {error && <p className="text-sm text-app-danger-ink" role="alert">{error}</p>}

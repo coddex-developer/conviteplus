@@ -27,6 +27,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     plans,
     { href: "/admin/assinaturas", label: "Assinaturas", icon: Star },
     { href: "/admin/pagamentos", label: "Pagamentos", icon: CreditCard },
+    { href: "/admin/ingressos", label: "Ingressos", icon: ClipboardList },
   ] },
   { label: "Marketing", items: [{ href: "/admin/marketing", label: "Publicidade e remarketing", icon: Megaphone }] },
   { label: "Usuários e conteúdo", items: [

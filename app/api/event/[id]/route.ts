@@ -25,7 +25,7 @@ export async function GET(
 
     try {
         await dbConnect();
-        const event = await EventDB.findOne({ _id: id, published: { $ne: false }, archivedAt: null })
+        const event = await EventDB.findOne({ _id: id, published: { $ne: false }, archivedAt: null, ticketingMode: { $ne: true } })
             .select("organizationId billingGrant image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline")
             .lean();
         if (!event || !(await isEventPublicationActive(event))) {
@@ -159,6 +159,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
         if (!event) {
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
+        if (event.ticketingMode) return NextResponse.json({ message: "Eventos com ingressos exigem preservação do histórico financeiro. Não é permitido excluir definitivamente." }, { status: 409 });
         try {
             await deleteManagedCloudinaryImage(event.image);
         } catch (error) {
@@ -175,7 +176,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
         }
 
         const deletion = await withDbTransaction(async (session) => {
-            const deleted = await EventDB.findOneAndDelete({ _id: id }, { session });
+            const deleted = await EventDB.findOneAndDelete({ _id: id, ticketingMode: { $ne: true } }, { session });
             if (!deleted) return null;
 
             await RSVPDB.deleteMany({ eventId: id }, { session });

@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { BillingError, EventPlanLimitError } from "@/lib/billing";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
@@ -17,6 +18,7 @@ import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import IndividualInvitationDB from "@/models/IndividualInvitationDB";
 import InvitationRevisionDB from "@/models/InvitationRevisionDB";
 import GiftItemDB from "@/models/GiftItemDB";
+import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { giftInput } from "@/lib/gift-list";
 
 const BulkDelete = z.object({ ids: z.array(z.string().regex(/^[a-f0-9]{24}$/i)).min(1).max(100) }).strict();
@@ -24,6 +26,7 @@ const BulkDelete = z.object({ ids: z.array(z.string().regex(/^[a-f0-9]{24}$/i)).
 const CreateEvent = EventSchema.omit({ published: true }).extend({
   image: EventSchema.shape.image.refine(validOrganizerImage, { message: "Informe um link HTTPS de imagem." }),
   design: invitationDesignSchema.optional(),
+  ticketingMode: z.literal(true).optional(),
   localCoverPending: z.boolean().optional(),
   gifts: z.array(giftInput).max(100).optional().default([]),
 }).strict();
@@ -63,11 +66,12 @@ export async function POST(request: NextRequest) {
     if (!body.success) {
       return NextResponse.json({ message: "Confira os dados do evento.", issues: body.error.issues }, { status: 400 });
     }
-    const { design, gifts, ...fields } = body.data;
+    const { design, gifts, ticketingMode, ...fields } = body.data;
+    if (ticketingMode && ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true" || request.headers.get("origin") !== request.nextUrl.origin || !await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, active: true, role: "owner" }))) return NextResponse.json({ message: "Modalidade indisponível." }, { status: 403 });
     if (design && !(await featureEnabled("inviteEditor"))) {
       return NextResponse.json({ message: "A personalização de convites está indisponível." }, { status: 403 });
     }
-    const event = await createOrganizerEvent(scope, fields, design, gifts);
+    const event = await createOrganizerEvent(scope, ticketingMode ? { ...fields, ticketingMode: true, allowOpenList: false, allowCompanions: false, allowRsvpChanges: false, maxCompanionsPerGuest: null, companionPolicy: "none", companionNotice: "", rsvpDeadline: null } : fields, ticketingMode && design ? { ...design, giftsEnabled: false } : design, ticketingMode ? [] : gifts);
     return NextResponse.json({ event }, { status: 201 });
   } catch (error) {
     if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
@@ -92,7 +96,8 @@ export async function DELETE(request: NextRequest) {
     if (!parsed.success) return NextResponse.json({ message: "Selecione eventos válidos para excluir." }, { status: 400 });
 
     const ids = [...new Set(parsed.data.ids)];
-    const events = await EventDB.find({ _id: { $in: ids }, organizationId: scope.organizationId }).select("_id image").lean();
+    const events = await EventDB.find({ _id: { $in: ids }, organizationId: scope.organizationId }).select("_id image ticketingMode").lean();
+    if (events.some(event => event.ticketingMode === true)) return NextResponse.json({ message: "Eventos com ingressos devem ser arquivados para preservar o histórico." }, { status: 409 });
     if (!events.length) return NextResponse.json({ message: "Nenhum dos eventos selecionados foi encontrado." }, { status: 404 });
 
     for (const event of events) {
@@ -107,7 +112,8 @@ export async function DELETE(request: NextRequest) {
       await IndividualInvitationDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await InvitationRevisionDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await GiftItemDB.deleteMany({ eventId: { $in: eventIds } }, { session });
-      const deletion = await EventDB.deleteMany({ _id: { $in: eventIds }, organizationId: scope.organizationId }, { session });
+      const deletion = await EventDB.deleteMany({ _id: { $in: eventIds }, organizationId: scope.organizationId, ticketingMode: { $ne: true } }, { session });
+      if (deletion.deletedCount !== eventIds.length) throw new Error("A modalidade de um evento mudou; exclusão cancelada.");
       await Promise.all(events.map((event) => recordAudit({
         actorId: scope.userId,
         role: "organizer",

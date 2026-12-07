@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { InvitationStudio, type InvitationStudioEvent } from "@/components/organizer/invitation-studio";
@@ -82,6 +83,8 @@ async function EditEvent({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <InvitationStudio
+      ticketingEnabled={(await ticketValue("TICKETING_EXPERIMENTAL")) === "true"}
+      ticketMode={event.ticketingMode === true}
       initialEvent={initialEvent}
       organizationId={String(scope.organizationId)}
     />

@@ -1,0 +1,19 @@
+"use client";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+export default function TicketRefundActions({ orderId, role }: { orderId: string; role: "guest" | "organizer" }) {
+  const router = useRouter(), lock = useRef(false);
+  const [open,setOpen] = useState(false), [busy,setBusy] = useState(false), [reason,setReason] = useState(""), [message,setMessage] = useState("");
+  async function send() {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/ticket-marketplace/orders/" + encodeURIComponent(orderId) + "/refund", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(role === "guest" ? { action: "request", reason } : { action: "approve", confirmed: true }), cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      setMessage(response.ok ? data.code === "REQUESTED" ? "Solicitação registrada. Ainda não houve devolução." : data.code === "CONFIRMED" ? "Devolução confirmada pelo provedor." : "Devolução em conciliação. Não repita a operação." : "Não foi possível concluir. Consulte o pedido antes de repetir.");
+      if (response.ok) { setOpen(false); router.refresh(); }
+    } catch { setMessage("Resultado incerto. Consulte o pedido antes de repetir."); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  return <div className="space-y-2"><button type="button" disabled={busy} className="min-h-11 rounded-lg border px-3 text-sm" onClick={()=>setOpen(!open)}>{role === "guest" ? "Solicitar reembolso de teste" : "Autorizar reembolso integral de teste"}</button>{open && <div className="space-y-2 rounded-xl border p-3">{role === "guest" ? <label>Motivo<textarea value={reason} onChange={e=>setReason(e.target.value)} maxLength={500} rows={3} className="block w-full rounded-lg border p-2" /></label> : <p>Confirme a devolução integral deste pagamento simulado. A portaria será bloqueada enquanto o provedor confirma. Não é permitido alterar o valor.</p>}<button type="button" disabled={busy || role === "guest" && reason.trim().length < 3} onClick={()=>void send()} className="min-h-11 rounded-lg border px-3 font-semibold">{busy ? "Processando..." : "Confirmar"}</button><button type="button" disabled={busy} onClick={()=>setOpen(false)} className="ml-2 underline">Voltar</button></div>}<p role="status" className="text-xs">{message}</p></div>;
+}
