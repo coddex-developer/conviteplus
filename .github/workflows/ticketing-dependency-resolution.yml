@@ -19,9 +19,7 @@ jobs:
       - name: Resolve dependencies without running package scripts
         run: |
           cp package-lock.json /tmp/ticketing-lock-before.json
-          npm install --package-lock-only --ignore-scripts --save-exact @upstash/qstash@2.13.0 @sentry/nextjs@latest
-          npm install --package-lock-only --ignore-scripts --save-dev --save-exact @playwright/test@1.65.2 @axe-core/playwright@4.14.1
-          npm audit fix --package-lock-only --ignore-scripts --audit-level=high || true
+          npm install --package-lock-only --ignore-scripts --save-exact passkit-generator@3.7.0 jose@6.3.0 sharp@0.35.5
       - name: Report lock delta
         run: |
           node --input-type=module <<'NODE'
