@@ -18,7 +18,17 @@ import TicketWaitlist from "@/components/guest/ticket-waitlist";
 import TicketTraffic from "@/components/guest/ticket-traffic";
 import {ticketIndexV2Ready} from "@/lib/ticketing/index-readiness";
 import { sequenceOpen,type SequenceLot } from "@/lib/ticketing/lot-sequence-rules";
-export const metadata: Metadata = { title: "ConvitePlus | Ingressos", robots: { index: false, follow: false } };
+import TicketEventShare from "@/components/guest/ticket-event-share";
+export async function generateMetadata({params}:Props):Promise<Metadata>{
+ const fallback:Metadata={title:"ConvitePlus | Ingressos",robots:{index:false,follow:false}};
+ const {id}=await params;if((process.env.VERCEL_ENV||process.env.NODE_ENV)!=="production"||await ticketValue("TICKETING_EXPERIMENTAL")!=="true"||!/^[a-f0-9]{24}$/i.test(id))return fallback;
+ await dbConnect();
+ const config=await EventTicketConfigDB.exists({eventId:id,publicListing:true,enabled:true,cancelledAt:null,salesClosedAt:null,registrationClosesAt:{$gt:new Date()}});
+ if(!config)return fallback;
+ const event=await EventDB.findOne({_id:id,ticketingMode:true,published:true,archivedAt:null,$or:[{rsvpDeadline:null},{rsvpDeadline:{$gt:new Date()}}]}).select("eventName ticketDescription city state").lean();if(!event)return fallback;
+ const title=event.eventName+" | ConvitePlus",description=(event.ticketDescription||"Ingressos para evento em "+event.city+" · "+event.state).slice(0,160);
+ return {title,description,robots:{index:true,follow:true},openGraph:{title,description,type:"website"},twitter:{card:"summary",title,description}};
+}
 type Lot = SequenceLot & {name:string;priceCents:number;maxPerBuyer?:number;startsAt:Date;entryClosesAt?:Date|null};
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{lot?:string;quantity?:string;cart?:string}> };
 async function Content({ params,searchParams }: Props) {
@@ -53,7 +63,7 @@ async function Content({ params,searchParams }: Props) {
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-8">
       <Link href="/ingressos" className="text-sm font-semibold text-app-brand-ink">← Todos os eventos</Link>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-8">
-        <div>{open?<TicketEventSummary event={{eventName:event.eventName,dateOfEvent:event.dateOfEvent,timeOfEvent:event.timeOfEvent,addressOfEvent:event.addressOfEvent,city:event.city,state:event.state,image:event.image,description:event.ticketDescription??invitationDesignForClient(event.invitationPublished)?.message??"",category:event.ticketCategory??"",ageRating:event.ticketAgeRating??"",endsAt:event.ticketEndsAt??null,locationUrl:event.locationUrl??"",organizerDisplayName:config.organizerDisplayName??"",publicRules:config.publicRules??""}}/>:<h1 className="font-heading text-3xl font-bold break-words">{event.eventName}</h1>}</div>
+        <div className="space-y-3">{open&&<TicketEventShare eventId={id} eventName={event.eventName}/>}{open?<TicketEventSummary event={{eventName:event.eventName,dateOfEvent:event.dateOfEvent,timeOfEvent:event.timeOfEvent,addressOfEvent:event.addressOfEvent,city:event.city,state:event.state,image:event.image,description:event.ticketDescription??invitationDesignForClient(event.invitationPublished)?.message??"",category:event.ticketCategory??"",ageRating:event.ticketAgeRating??"",endsAt:event.ticketEndsAt??null,locationUrl:event.locationUrl??"",organizerDisplayName:config.organizerDisplayName??"",publicRules:config.publicRules??""}}/>:<h1 className="font-heading text-3xl font-bold break-words">{event.eventName}</h1>}</div>
         <aside className="space-y-4 lg:sticky lg:top-24"><TicketPurchasePanel eventId={id} lots={choices} authenticated={Boolean(identity)} coupons={paidEnabled&&couponEnabled} mode={settings?.mode??"test"} open={open} initialLot={typeof selection.lot==="string"?selection.lot:undefined} initialQuantity={initialQuantity} multi={multi} remaining={Math.min(remaining,config.maxPerBuyer??10)} buyerLimit={config.maxPerBuyer??10} initialCart={typeof selection.cart==="string"?selection.cart:undefined}/>
         {config.waitlistEnabled&&open&&(full||wait)&&(identity?<TicketWaitlist eventId={id} joined={Boolean(wait)}/>:<Link href={"/convidado/entrar?next="+encodeURIComponent("/ingressos/"+id)}>Entrar para consultar a lista de espera</Link>)}</aside>
       </div>{open&&<TicketTraffic eventId={id}/>}

@@ -40,7 +40,7 @@ export async function POST(request: NextRequest, context: Context) {
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.organizationId, archivedAt: null, ticketingMode: true }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
     if (!event||!await OrganizationMemberDB.exists({organizationId:auth.organizationId,userId:auth.actorId,role:"owner",active:true}).session(session)) return null;
     const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId }).session(session);
-    if (!config || config.cancelledAt || draft.endsAt > config.registrationClosesAt || (event.ticketEndsAt&&(draft.endsAt>new Date(event.ticketEndsAt)||Boolean(draft.entryClosesAt&&draft.entryClosesAt>new Date(event.ticketEndsAt))))) return null;
+    if (!config || config.cancelledAt || config.salesClosedAt || draft.endsAt > config.registrationClosesAt || (event.ticketEndsAt&&(draft.endsAt>new Date(event.ticketEndsAt)||Boolean(draft.entryClosesAt&&draft.entryClosesAt>new Date(event.ticketEndsAt))))) return null;
     if(draft.predecessorLotId&&!await EventTicketLotDB.exists({eventId:auth.eventId,organizationId:auth.organizationId,_id:draft.predecessorLotId}).session(session))return null;
     const totals = await EventTicketLotDB.aggregate<{ count: number; capacity: number }>([{ $match: {eventId:auth.eventId,organizationId:auth.organizationId} }, { $group: { _id: null, count: { $sum: 1 }, capacity: { $sum: "$capacity" } } }]).session(session);
     if ((totals[0]?.count ?? 0) >= 100 || (totals[0]?.capacity ?? 0) + draft.capacity > config.capacity) return null;

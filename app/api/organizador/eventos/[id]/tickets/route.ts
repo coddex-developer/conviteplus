@@ -46,7 +46,7 @@ export async function PUT(request: NextRequest, context: Context) {
     const existing = await EventTicketConfigDB.findOne({ eventId: auth.eventId }).session(session);
     const rawLimit=Number((await ticketValue("TICKETING_MAX_CAPACITY"))||10000);
     const limit=Number.isSafeInteger(rawLimit)&&rawLimit>=1&&rawLimit<=100000?rawLimit:0;
-    if (existing?.cancelledAt || capacity>Math.max(limit,existing?.capacity??0)) return null;
+    if (existing?.cancelledAt || existing?.salesClosedAt || capacity>Math.max(limit,existing?.capacity??0)) return null;
     if (existing && capacity < existing.allocated) return null;
     const lotTotals = await EventTicketLotDB.aggregate<{ capacity: number; lastEnd: Date }>([{ $match: { eventId: auth.eventId, organizationId: auth.scope.organizationId } }, { $group: { _id: null, capacity: { $sum: "$capacity" }, lastEnd: { $max: "$endsAt" } } }]).session(session);
     if (lotTotals[0] && (capacity < lotTotals[0].capacity || closes < lotTotals[0].lastEnd)) return null;
@@ -64,6 +64,17 @@ export async function POST(request: NextRequest, context: Context) {
   const auth = await authorize(request, (await context.params).id);
   if (!auth) return new NextResponse(null, { status: 404 });
   const body = await request.json().catch(() => null);
+  if(body?.action==="close_sales"){
+    const closed=await withDbTransaction(async session=>{
+      const event=await EventDB.updateOne({_id:auth.eventId,organizationId:auth.scope.organizationId,ticketingMode:true,archivedAt:null,published:true},{$inc:{guestQuotaGuard:1}},{session});
+      if(event.matchedCount!==1||!await OrganizationMemberDB.exists({organizationId:auth.scope.organizationId,userId:auth.scope.userId,role:"owner",active:true}).session(session))return false;
+      const config=await EventTicketConfigDB.findOne({eventId:auth.eventId,enabled:true,cancelledAt:null}).session(session);
+      if(!config)return false;if(config.salesClosedAt)return true;
+      const now=new Date();await EventTicketConfigDB.updateOne({_id:config._id},{$set:{salesClosedAt:now,registrationClosesAt:new Date(Math.min(now.getTime(),config.registrationClosesAt.getTime()))}},{session});
+      await EventTicketLotDB.updateMany({eventId:auth.eventId,organizationId:auth.scope.organizationId,status:{$in:["active","draft"]}},{$set:{status:"closed"}},{session});
+      await recordAudit({actorId:auth.scope.userId,organizationId:auth.scope.organizationId,role:"organizer",resourceId:auth.eventId,action:"ticket.event.close_sales"},session);return true;
+    });return NextResponse.json({closed},{status:closed?200:409,headers:{"Cache-Control":"no-store"}});
+  }
   if (body?.action !== "enable") return new NextResponse(null, { status: 400 });
   const paidEnabled = (await ticketValue("TICKETING_SALES_PAUSED")) !== "true" && Boolean(await sellerCredentials(auth.scope.organizationId));
   const result = await withDbTransaction(async session => {
@@ -71,7 +82,7 @@ export async function POST(request: NextRequest, context: Context) {
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null, ticketingMode: true }, { $inc: { guestQuotaGuard: 1 } }, { new: true, session });
     if (!event || event.localCoverPending || !event.eventName || !event.dateOfEvent || !event.timeOfEvent || !event.addressOfEvent || !event.city || !event.state || !await OrganizationMemberDB.exists({organizationId:auth.scope.organizationId,userId:auth.scope.userId,role:"owner",active:true}).session(session) || event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session) || await ParticipationRequestDB.exists({ eventId: auth.eventId }).session(session)) return false;
     const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId, registrationClosesAt: { $gt: now } }).session(session);
-    if (!config || config.cancelledAt || (!config.enabled && (!config.reviewedAt || config.reviewVersion !== 1)) || (event.ticketEndsAt && config.registrationClosesAt.getTime()>new Date(event.ticketEndsAt).getTime()) || (event.rsvpDeadline && config.registrationClosesAt > event.rsvpDeadline)) return false;
+    if (!config || config.cancelledAt || config.salesClosedAt || (!config.enabled && (!config.reviewedAt || config.reviewVersion !== 1)) || (event.ticketEndsAt && config.registrationClosesAt.getTime()>new Date(event.ticketEndsAt).getTime()) || (event.rsvpDeadline && config.registrationClosesAt > event.rsvpDeadline)) return false;
     const liveLots = await EventTicketLotDB.find({ eventId: auth.eventId, organizationId: auth.scope.organizationId, status: { $in: ["draft","active"] }, endsAt: { $gt: now } }).select("capacity priceCents endsAt").session(session).lean();
     if (!liveLots.length || liveLots.reduce((sum: number, lot: { capacity: number }) => sum + lot.capacity, 0) > config.capacity || liveLots.some((lot: { priceCents: number; endsAt: Date }) => (lot.priceCents>0?!paidEnabled:!freeEnabled) || lot.endsAt > config.registrationClosesAt)) return false;
     const filter = { eventId: auth.eventId, organizationId: auth.scope.organizationId, status: "draft", endsAt: { $gt: now } };

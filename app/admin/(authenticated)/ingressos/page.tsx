@@ -19,6 +19,7 @@ import TicketWorkerHealthDB from "@/models/TicketWorkerHealthDB";
 import TicketMailDB from "@/models/TicketMailDB";
 import {workerHealthStatus} from "@/lib/ticketing/worker-health";
 import {ticketMailEnabled} from "@/lib/ticketing/notices";
+import AuditLogDB from "@/models/AuditLogDB";
 import {autoRefundsEnabled} from "@/lib/ticketing/event-cancellation";
 
 type Totals = { _id: null; events: number; enabled: number; capacity: number; allocated: number };
@@ -46,6 +47,7 @@ async function Content() {
     TicketMailDB.countDocuments({status:"uncertain"}),
   ]);
   const workerRows=[{id:"marketplace",label:"Conciliação e reservas",enabled:Boolean((await marketplaceSettings()))},{id:"notices",label:"Notificações de teste",enabled:(await ticketMailEnabled())},{id:"refunds",label:"Reembolso coletivo de teste",enabled:(await autoRefundsEnabled())}];
+  const suspicious=await AuditLogDB.aggregate<{_id:unknown;count:number}>([{$match:{action:"ticket.gate.denied",createdAt:{$gte:new Date(Date.now()-3600000)}}},{$group:{_id:"$resourceId",count:{$sum:1}}},{$match:{count:{$gte:5}}},{$sort:{count:-1}},{$limit:20}]);
   const financial = await ticketFinancialSummary();
   const history = await EventTicketOrderDB.find({ mode:ticketMarketplaceMode() }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId refundState refundReason netCents providerFeeCents releaseStatus releaseAt").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>();
   const total = totals[0] ?? { events: 0, enabled: 0, capacity: 0, allocated: 0 };
@@ -72,6 +74,7 @@ async function Content() {
       <p className="text-sm text-app-ink-muted">Até 50 registros. Não são exibidos tokens de ingresso nem dados pessoais.</p>
       {!recent.length ? <p className="py-5 text-sm">Nenhuma configuração registrada.</p> : <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-app-line"><th className="p-2">Evento</th><th className="p-2">Ocupação</th><th className="p-2">Encerramento</th><th className="p-2">Estado</th></tr></thead><tbody>{recent.map((row: Row) => <tr key={String(row._id)} className="border-b border-app-line"><td className="p-2"><Link className="text-app-brand-ink underline" href={`/admin/eventos/${String(row.eventId)}`}>{String(row.eventId)}</Link></td><td className="p-2 tabular-nums">{number.format(row.allocated)} / {number.format(row.capacity)}</td><td className="p-2 whitespace-nowrap">{date.format(row.registrationClosesAt)}</td><td className="p-2">{row.enabled ? "Habilitado" : "Desativado"}</td></tr>)}</tbody></table></div>}
     </section>
+    <section className="space-y-2 rounded-xl border border-app-line bg-app-surface p-4"><h2 className="font-semibold">Alertas de portaria</h2><p className="text-sm">Cinco ou mais recusas registradas na última hora. São sinais para revisão, não prova de fraude. Registros limitados por operador, sem QR Codes ou dados de pagamento.</p>{suspicious.length?suspicious.map(row=><p key={String(row._id)} className="text-sm"><Link href={"/admin/eventos/"+String(row._id)} className="underline">Evento {String(row._id)}</Link> · {row.count} recusas</p>):<p className="text-sm">Nenhum alerta recente.</p>}</section>
     <section className="space-y-2 rounded-xl border border-app-line bg-app-surface p-4"><h2 className="font-semibold">Divergências financeiras registradas</h2><p className="text-sm text-app-ink-muted">Atenção: um pagamento adicional pode exigir devolução pelo Mercado Pago. Não indica repasse liquidado.</p>{!issues.length && <p className="text-sm">Nenhuma divergência registrada.</p>}{issues.map((issue: { _id: string; orderId: unknown; issue: string; grossCents: number; refundedCents: number; status: string }) => <div key={issue._id} className="break-words border-t border-app-line pt-2 text-sm"><strong>{issue.issue}</strong> · pedido {String(issue.orderId)} · pagamento {issue._id} · {issue.status} · R$ {(issue.grossCents / 100).toFixed(2)}</div>)}</section>
     <a href="/api/ticket-marketplace/export?role=admin" className="inline-flex min-h-11 items-center rounded-xl border px-4 font-semibold">Exportar financeiro CSV</a>
     <TicketFinancialSummary totals={financial} />

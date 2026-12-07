@@ -8,6 +8,7 @@ const schema = new mongoose.Schema({
   enabled: { type: Boolean, default: false },
   publicListing:{type:Boolean,default:false},
   waitlistEnabled:{type:Boolean,default:false},
+  salesClosedAt:{type:Date,default:null},
   cancelledAt: { type: Date, default: null },
   cancelledBy: { type: mongoose.Schema.Types.ObjectId, default: null },
   cancelNoticeCursor:{type:mongoose.Schema.Types.ObjectId,default:null},
