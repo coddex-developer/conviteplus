@@ -43,7 +43,7 @@ export async function POST(request: NextRequest, context: Context) {
     if(draft.predecessorLotId&&!await EventTicketLotDB.exists({...auth,_id:draft.predecessorLotId}).session(session))return null;
     const totals = await EventTicketLotDB.aggregate<{ count: number; capacity: number }>([{ $match: auth }, { $group: { _id: null, count: { $sum: 1 }, capacity: { $sum: "$capacity" } } }]).session(session);
     if ((totals[0]?.count ?? 0) >= 100 || (totals[0]?.capacity ?? 0) + draft.capacity > config.capacity) return null;
-    const [lot] = await EventTicketLotDB.create([{ ...auth, ...draft, status: config.enabled && event.ticketingMode && (draft.priceCents === 0 || paidEnabled) && (await ticketValue("TICKETING_FREE_ENABLED")) === "true" ? "active" : "draft" }], { session });
+    const [lot] = await EventTicketLotDB.create([{ ...auth, ...draft, status: config.enabled && event.ticketingMode && (draft.priceCents===0?(await ticketValue("TICKETING_FREE_ENABLED"))==="true":paidEnabled) ? "active" : "draft" }], { session });
     if (!config.enabled) await EventTicketConfigDB.updateOne({ eventId: auth.eventId }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     return String(lot._id);
   });

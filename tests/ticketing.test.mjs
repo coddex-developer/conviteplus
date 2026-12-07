@@ -255,6 +255,7 @@ test("legacy public links redirect only to active or cancelled ticket events, ne
     assert.equal(await publicTicketDestination(id), null);
     assert.equal(connections, 0);
     flags.forEach(key => { process.env[key] = "true"; });
+    process.env.TICKETING_FREE_ENABLED="false"; // disabling free tickets does not disable paid public pages
     assert.equal(await publicTicketDestination("invalid"), null);
     assert.equal(connections, 0);
     assert.equal(await publicTicketDestination(id), "/ingressos/" + id);

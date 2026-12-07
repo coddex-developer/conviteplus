@@ -57,7 +57,7 @@ export async function PUT(request: NextRequest, context: Context) {
 }
 
 export async function POST(request: NextRequest, context: Context) {
-  if ((await ticketValue("TICKETING_FREE_ENABLED")) !== "true") return new NextResponse(null, { status: 404 });
+  const freeEnabled=(await ticketValue("TICKETING_FREE_ENABLED"))==="true";
   if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
   const auth = await authorize(request, (await context.params).id);
   if (!auth) return new NextResponse(null, { status: 404 });
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest, context: Context) {
     const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId, registrationClosesAt: { $gt: now } }).session(session);
     if (!config || config.cancelledAt || (!config.enabled && (!config.reviewedAt || config.reviewVersion !== 1)) || (event.ticketEndsAt && config.registrationClosesAt.getTime()>new Date(event.ticketEndsAt).getTime()) || (event.rsvpDeadline && config.registrationClosesAt > event.rsvpDeadline)) return false;
     const liveLots = await EventTicketLotDB.find({ eventId: auth.eventId, organizationId: auth.scope.organizationId, status: { $in: ["draft","active"] }, endsAt: { $gt: now } }).select("capacity priceCents endsAt").session(session).lean();
-    if (!liveLots.length || liveLots.reduce((sum: number, lot: { capacity: number }) => sum + lot.capacity, 0) > config.capacity || liveLots.some((lot: { priceCents: number; endsAt: Date }) => (!paidEnabled && lot.priceCents > 0) || lot.endsAt > config.registrationClosesAt)) return false;
+    if (!liveLots.length || liveLots.reduce((sum: number, lot: { capacity: number }) => sum + lot.capacity, 0) > config.capacity || liveLots.some((lot: { priceCents: number; endsAt: Date }) => (lot.priceCents>0?!paidEnabled:!freeEnabled) || lot.endsAt > config.registrationClosesAt)) return false;
     const filter = { eventId: auth.eventId, organizationId: auth.scope.organizationId, status: "draft", endsAt: { $gt: now } };
     if (!await EventTicketLotDB.exists({ ...filter, status: { $in: ["draft", "active"] } }).session(session)) return false;
     await EventDB.updateOne({ _id: auth.eventId,organizationId:auth.scope.organizationId,ticketingMode:true }, { $set: { published:true, allowOpenList: false } }, { session });

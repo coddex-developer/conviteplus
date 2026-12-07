@@ -48,7 +48,8 @@ export async function sweepWaitlist(){
   const lots=await EventTicketLotDB.find({eventId:row.eventId,organizationId:event.organizationId}).select("_id predecessorLotId status startsAt endsAt allocated capacity priceCents").session(session).lean<(SequenceLot&{startsAt:Date;priceCents:number})[]>();
   const byId=new Map<string,SequenceLot>(lots.map(lot=>[String(lot._id),lot]));
   const paid=Boolean((await marketplaceSettings())&&(await ticketValue("TICKETING_SALES_PAUSED"))!=="true"&&await TicketSellerDB.exists({organizationId:event.organizationId,mode:ticketMarketplaceMode(),expiresAt:{$gt:now},refreshNeedsReconnect:{$ne:true}}).session(session));
-  if(!lots.some(lot=>lot.status==="active"&&lot.startsAt<=now&&new Date(lot.endsAt)>now&&(lot.allocated??0)<lot.capacity&&(lot.priceCents===0||paid)&&sequenceOpen(lot,byId,now)))return false;
+  const freeEnabled=(await ticketValue("TICKETING_FREE_ENABLED"))==="true";
+  if(!lots.some(lot=>lot.status==="active"&&lot.startsAt<=now&&new Date(lot.endsAt)>now&&(lot.allocated??0)<lot.capacity&&(lot.priceCents===0?freeEnabled:paid)&&sequenceOpen(lot,byId,now)))return false;
   await queueTicketNotice("waitlist_available",row.eventId,"guest",row.accountId,String(row._id)+":"+row.version,session);
   await TicketWaitlistDB.updateOne({_id:row._id,status:"waiting"},{$set:{status:"notified",notifiedAt:now}},{session});
   return true;

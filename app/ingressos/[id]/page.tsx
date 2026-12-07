@@ -25,7 +25,7 @@ async function Content({ params,searchParams }: Props) {
   const { id } = await params;
   const selection=await searchParams;
   const initialQuantity=typeof selection.quantity==="string"&&/^\d{1,2}$/.test(selection.quantity)?Number(selection.quantity):1;
-  if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true" || (await ticketValue("TICKETING_FREE_ENABLED")) !== "true" || !/^[a-f0-9]{24}$/i.test(id)) notFound();
+  if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true" || !/^[a-f0-9]{24}$/i.test(id)) notFound();
   await dbConnect();
   const event = await EventDB.findOne({ _id: id, published: true, archivedAt: null, ticketingMode: true }).select("eventName organizationId billingGrant published rsvpDeadline dateOfEvent timeOfEvent addressOfEvent city state image invitationPublished ticketDescription ticketCategory ticketAgeRating ticketEndsAt locationUrl").lean();
   if (!event) notFound();
@@ -40,7 +40,8 @@ async function Content({ params,searchParams }: Props) {
   const all = open ? await EventTicketLotDB.find({eventId:id,organizationId:event.organizationId}).select("name priceCents capacity allocated entryClosesAt predecessorLotId status startsAt endsAt").sort({startsAt:1}).limit(100).lean<Lot[]>() : [];
   const byId=new Map<string,SequenceLot>(all.map(lot=>[String(lot._id),lot]));
   const currentLots=all.filter(lot=>lot.status==="active"&&lot.startsAt<=now&&new Date(lot.endsAt)>now&&sequenceOpen(lot,byId,now));
-  const lots=currentLots.filter(lot=>paidEnabled||lot.priceCents===0);
+  const freeEnabled=(await ticketValue("TICKETING_FREE_ENABLED"))==="true";
+  const lots=currentLots.filter(lot=>lot.priceCents===0?freeEnabled:paidEnabled);
   const identity = await getGuestSessionFromCookies();
   const multi=paidEnabled&&await ticketIndexV2Ready();
   const wait=identity?await TicketWaitlistDB.findOne({eventId:id,accountId:identity.accountId,status:{$in:["waiting","notified"]}}).select("status").lean():null;
