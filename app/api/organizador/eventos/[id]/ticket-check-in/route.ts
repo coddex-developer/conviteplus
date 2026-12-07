@@ -20,8 +20,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     if (!scope) return organizerAuthorizationError();
     if (!await mayCheckIn(id,scope)) return denied("FORBIDDEN", 403);
     if (!await allowTicketScan(String(scope.organizationId), String(scope.userId))) return denied("RATE_LIMITED", 429, { "Retry-After": "60" });
-    const body = await request.json().catch(() => null);
-    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 1 || typeof body.token !== "string" || body.token.length !== 43) return denied("INVALID_TICKET", 400);
+    const {readSmallJson}=await import("@/lib/ticketing/request-body");
+    const {isTicketTokenFormat}=await import("@/lib/ticketing/token-format");
+    const body=await readSmallJson(request,256);
+    if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).length!==1||!("token" in body)||!isTicketTokenFormat(body.token))return denied("INVALID_TICKET",400);
     const result = await checkInTicket(id, body.token, scope);
     return NextResponse.json({ ...result, code: "CHECK_IN_APPROVED" }, { headers });
   } catch (error) {
