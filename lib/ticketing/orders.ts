@@ -139,7 +139,15 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
       if (financial) return review("additional_payment");
       await record("none"); return true;
     }
-    if (!financial) { await record("none"); if (!["rejected","cancelled"].includes(payment.status)) await update({ emptySearchVerifiedAt: null, releaseEvidenceKey:null }); return true; }
+    if (!financial) {
+      await record("none");
+      const refused=["rejected","cancelled"].includes(payment.status);
+      if (!refused) await update({ emptySearchVerifiedAt:null,releaseEvidenceKey:null });
+      if (!current.reservationReleasedAt && ["creating","pending","review"].includes(current.status) && ["pending","in_process","authorized","rejected","cancelled"].includes(payment.status)) {
+        await queueOrderNotice(refused?"payment_refused":"payment_pending",current,session,paymentId);
+      }
+      return true;
+    }
     if (["refunded","charged_back","in_mediation"].includes(current.status) && payment.status === "approved") {
       await record("state_conflict"); return true;
     }
