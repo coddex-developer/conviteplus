@@ -13,6 +13,7 @@ import {isIP} from "node:net";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import {allowFinancialAction} from "@/lib/ticketing/financial-rate";
 import dbConnect from "@/lib/mongodb";
+import {sameOrigin} from "@/lib/ticketing/same-origin";
 
 const LoginSchema = z.object({
   username: z.string().trim().min(1).max(150),
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if(request.headers.get("origin")!==request.nextUrl.origin)return NextResponse.json({message:"Origem não autorizada"},{status:403});
+  if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
   const body=await readSmallJson(request,4096);
 
   const result = LoginSchema.safeParse(body);
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if(request.headers.get("origin")!==request.nextUrl.origin)return NextResponse.json({message:"Origem não autorizada"},{status:403});
+  if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
   const response = NextResponse.json({ authenticated: false },{headers:{"Cache-Control":"private, no-store"}});
   if (request.nextUrl.searchParams.get("scope") === "all") {
     const actor = await getAdminSession(request);
