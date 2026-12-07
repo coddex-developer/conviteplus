@@ -2,10 +2,9 @@ import * as Sentry from "@sentry/nextjs";
 Sentry.init({
  dsn:process.env.SENTRY_DSN,
  enabled:process.env.CONVITEPLUS_TELEMETRY_ENABLED==="true",
- sendDefaultPii:false,
+ dataCollection:{userInfo:false,cookies:false,httpHeaders:false,httpBodies:[],urlQueryParams:false,genAI:{inputs:false,outputs:false},databaseQueryData:false,graphQL:{document:false,variables:false}},
  defaultIntegrations:false,
  tracesSampleRate:0,
- enableLogs:false,
  beforeSend(event){
   // Allowlist only fixed, non-personal error categories. Drop every other event.
   if(event.message!=="ConvitePlus request failure")return null;
