@@ -59,7 +59,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const response = NextResponse.json({ authenticated: false });
+  if(request.headers.get("origin")!==request.nextUrl.origin)return NextResponse.json({message:"Origem não autorizada"},{status:403});
+  const response = NextResponse.json({ authenticated: false },{headers:{"Cache-Control":"private, no-store"}});
   if (request.nextUrl.searchParams.get("scope") === "all") {
     const actor = await getAdminSession(request);
     if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });

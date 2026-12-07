@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import RevokeSessions from "@/components/auth/revoke-sessions";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -53,6 +54,7 @@ export function GuestAccountPage({ security = false }: { security?: boolean }) {
         <p className="mt-2 text-sm text-app-ink-muted">A exclusão definitiva é uma ação permanente e exige uma confirmação separada.</p>
         <Button className="mt-4" type="button" variant="outline" onClick={() => { setConfirmation(""); setDeleteOpen(true); }}>Solicitar exclusão da conta</Button>
       </section>}
+      {security&&<RevokeSessions role="guest"/>}
       <Dialog open={deleteOpen} onOpenChange={value => { if (!deleting) { setDeleteOpen(value); setConfirmation(""); } }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Excluir permanentemente sua conta?</DialogTitle><DialogDescription>Sua conta de convidado, respostas e pedidos de participação serão removidos. Suas sessões de convidado serão encerradas. A conta de organizador, se houver, não será afetada.</DialogDescription></DialogHeader>

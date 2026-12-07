@@ -5,7 +5,7 @@ import { recordAudit } from "@/lib/audit";
 import { verifyOtp } from "@/lib/guest-otp";
 import dbConnect from "@/lib/mongodb";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
-import { endSession, issueSession } from "@/lib/session";
+import { endSession, issueSession,clearSessionCookie,revokeSubjectSessions } from "@/lib/session";
 import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import UserDB from "@/models/UserDB";
@@ -140,7 +140,13 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const response = NextResponse.json({ authenticated: false });
-  await endSession(request, response, "organizer");
+  if(request.headers.get("origin")!==request.nextUrl.origin)return NextResponse.json({message:"Origem não autorizada"},{status:403});
+  const response = NextResponse.json({ authenticated: false },{headers:{"Cache-Control":"private, no-store"}});
+  if(request.nextUrl.searchParams.get("scope")==="all"){
+    const identity=await getOrganizerScope(request);
+    if(!identity)return organizerAuthorizationError();
+    await revokeSubjectSessions("organizer",identity.userId);
+    clearSessionCookie(response,"organizer");
+  }else await endSession(request,response,"organizer");
   return response;
 }
