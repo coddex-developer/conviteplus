@@ -21,6 +21,8 @@ jobs:
           cp package-lock.json /tmp/ticketing-lock-before.json
           npm install --package-lock-only --ignore-scripts --save-exact qrcode@1.5.4 mercadopago@3.6.1
           npm install --package-lock-only --ignore-scripts --save-dev --save-exact @types/qrcode@1.5.6
+      - name: Resolve compatible security updates without force or package scripts
+        run: npm audit fix --package-lock-only --ignore-scripts --audit-level=high || true
       - name: Report lock delta
         run: |
           node --input-type=module <<'NODE'
@@ -33,4 +35,4 @@ jobs:
           console.log('TICKETING_LOCK_DELTA='+Buffer.from(JSON.stringify(delta)).toString('base64'));
           NODE
       - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --audit-level=high
