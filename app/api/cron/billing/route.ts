@@ -102,7 +102,7 @@ export async function GET(request: NextRequest) {
           { $set: { status: "expired", suspendedAt: now, suspendedReason: "subscription_expired" } },
         );
         await EventDB.updateOne(
-          { _id: right.eventId, organizationId: right.organizationId },
+          { _id: right.eventId, organizationId: right.organizationId, ticketingMode: { $ne: true } },
           { $set: { published: false, "billingGrant.status": "expired", "billingGrant.validUntil": now } },
         );
         monthlyRightsExpired++;

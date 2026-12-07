@@ -25,8 +25,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!scope || !await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true })) return result("FORBIDDEN", 403);
     const paidReady = (await ticketValue("TICKETING_SALES_PAUSED")) !== "true" && Boolean(await sellerCredentials(scope.organizationId));
     const outcome = await withDbTransaction(async session => {
-      const event = await EventDB.findOneAndUpdate({ _id: id, organizationId: scope.organizationId, archivedAt: null }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
-      if (!event) return "NOT_FOUND";
+      const event = await EventDB.findOneAndUpdate({ _id: id, organizationId: scope.organizationId, archivedAt: null, ticketingMode:true }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
+      if (!event || !await OrganizationMemberDB.exists({organizationId:scope.organizationId,userId:scope.userId,role:"owner",active:true}).session(session)) return "NOT_FOUND";
       if (event.guests?.length || await RSVPDB.exists({ eventId: event._id }).session(session) || await ParticipationRequestDB.exists({ eventId: event._id }).session(session)) return "RSVP_CONFLICT";
       const config = await EventTicketConfigDB.findOne({ eventId: event._id, enabled: false, cancelledAt: null }).session(session);
       if (!config || config.allocated !== 0 || config.updatedAt.getTime() !== input.configUpdatedAt.getTime()) return "REVIEW_CHANGED";

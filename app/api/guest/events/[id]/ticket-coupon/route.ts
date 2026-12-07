@@ -5,7 +5,6 @@ import {getGuestSessionIdentity} from "@/lib/guest-auth";
 import {marketplaceSettings} from "@/lib/ticketing/marketplace";
 import {allowFinancialAction} from "@/lib/ticketing/financial-rate";
 import {couponCode,discountedUnitPrice} from "@/lib/ticketing/coupon-rules";
-import {isEventPublicationActive} from "@/lib/billing";
 import EventDB from "@/models/EventDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import EventTicketLotDB from "@/models/EventTicketLotDB";
@@ -22,7 +21,7 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
  if(!actor||!await GuestAccountDB.exists({_id:actor.accountId,active:{$ne:false},emailVerified:true}))return result({code:"FORBIDDEN"},403);
  if(!await allowFinancialAction("coupon-quote",actor.accountId,5))return result({code:"RATE_LIMITED"},429);
  const now=new Date();const event=await EventDB.findOne({_id:id,ticketingMode:true,published:true,archivedAt:null}).select("organizationId published billingGrant rsvpDeadline");
- if(!event||!await isEventPublicationActive(event)||event.rsvpDeadline&&event.rsvpDeadline<=now||!await EventTicketConfigDB.exists({eventId:id,enabled:true,cancelledAt:null,registrationClosesAt:{$gt:now}}))return result({code:"INVALID_COUPON"},409);
+ if(!event||event.rsvpDeadline&&event.rsvpDeadline<=now||!await EventTicketConfigDB.exists({eventId:id,enabled:true,cancelledAt:null,registrationClosesAt:{$gt:now}}))return result({code:"INVALID_COUPON"},409);
  const lot=await EventTicketLotDB.findOne({_id:body.lotId,eventId:id,organizationId:event.organizationId,status:"active",priceCents:{$gt:0},startsAt:{$lte:now},endsAt:{$gt:now}}).select("priceCents");
  const coupon=await TicketCouponDB.findOne({eventId:id,organizationId:event.organizationId,code,active:true,expiresAt:{$gt:now},$expr:{$lt:["$uses","$maxUses"]}}).select("bps");
  const price=lot&&coupon?discountedUnitPrice(lot.priceCents,coupon.bps):null;

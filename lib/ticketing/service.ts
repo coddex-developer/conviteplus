@@ -2,7 +2,6 @@ import { ticketValue } from "@/lib/ticketing/settings";
 import {queueTicketNotice} from "./notices";
 import { Types } from "mongoose";
 import { withDbTransaction } from "@/lib/db-transaction";
-import { isEventPublicationActive } from "@/lib/billing";
 import EventDB from "@/models/EventDB";
 import EventTicketDB from "@/models/EventTicketDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
@@ -42,7 +41,7 @@ export async function issueFreeTicket(eventId: string, accountId: string, lotId:
       { _id: eventKey, published: true, archivedAt: null, ticketingMode: true },
       { $inc: { guestQuotaGuard: 1 } }, { session, new: true }
     );
-    if (!event || !event.billingGrant || !(await isEventPublicationActive(event))) throw new TicketError("EVENT_UNAVAILABLE", 404);
+    if (!event) throw new TicketError("EVENT_UNAVAILABLE", 404);
     const now = new Date();
     if (event.rsvpDeadline && event.rsvpDeadline <= now) throw new TicketError("REGISTRATION_CLOSED", 410);
     if(await EventTicketDB.exists({eventId:eventKey,accountId:accountKey,orderId:{$ne:null},status:{$ne:"cancelled"}}).session(session))throw new TicketError("TICKET_ALREADY_EXISTS",409);
@@ -51,7 +50,7 @@ export async function issueFreeTicket(eventId: string, accountId: string, lotId:
     if (existing && (existing.status !== "cancelled" || existing.orderId)) throw new TicketError("TICKET_ALREADY_EXISTS", 409);
     const config = await EventTicketConfigDB.findOneAndUpdate({
       eventId: eventKey, enabled: true, registrationClosesAt: { $gt: now },
-      $expr: { $lt: ["$allocated", { $min: ["$capacity", event.billingGrant.peoplePerEvent] }] },
+      $expr: { $lt: ["$allocated", "$capacity"] },
     }, { $inc: { allocated: 1 } }, { session, new: true });
     if (!config) throw new TicketError("REGISTRATION_UNAVAILABLE", 409);
     if (event.guests?.length || await RSVPDB.exists({ eventId: eventKey }).session(session)) throw new TicketError("RSVP_CONFLICT", 409);
@@ -80,9 +79,9 @@ export async function checkInTicket(eventId: string, token: unknown, scope: { or
   return withDbTransaction(async session => {
     if (!await mayCheckIn(eventKey,scope,session)) throw new TicketError("FORBIDDEN",403);
     // Serialize check-in with cancellation, payment reconciliation and other admissions.
-    const event = await EventDB.findOneAndUpdate({ _id: eventKey, organizationId: scope.organizationId, archivedAt: null, published: true, ticketingMode: true }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
-    if (!event || !await isEventPublicationActive(event)) throw new TicketError("EVENT_UNAVAILABLE", 404);
-    if (!await EventTicketConfigDB.exists({ eventId: eventKey, enabled: true }).session(session)) throw new TicketError("EVENT_UNAVAILABLE", 404);
+    const event = await EventDB.findOneAndUpdate({ _id: eventKey, organizationId: scope.organizationId, archivedAt: null, ticketingMode: true }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
+    if (!event) throw new TicketError("EVENT_UNAVAILABLE", 404);
+    if (!await EventTicketConfigDB.exists({ eventId: eventKey, enabled: true, cancelledAt:null }).session(session)) throw new TicketError("EVENT_UNAVAILABLE", 404);
     const ticket = await EventTicketDB.findOne({ eventId: eventKey, tokenHash }).session(session);
     // Never query globally by hash or reveal whether a code belongs to another event.
     if (!ticket) throw new TicketError("INVALID_TICKET", 404);
@@ -113,8 +112,8 @@ export async function recoverTicket(eventId: string, accountId: string, ticketId
   return withDbTransaction(async session => {
     const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session);
     if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
-    const event = await EventDB.findOneAndUpdate({_id:eventKey,published:true,archivedAt:null,ticketingMode:true},{$inc:{guestQuotaGuard:1}},{session,new:true});
-    if (!event || !(await isEventPublicationActive(event)) || !await EventTicketConfigDB.exists({eventId:eventKey,enabled:true,cancelledAt:null}).session(session)) throw new TicketError("EVENT_UNAVAILABLE", 404);
+    const event = await EventDB.findOneAndUpdate({_id:eventKey,archivedAt:null,ticketingMode:true},{$inc:{guestQuotaGuard:1}},{session,new:true});
+    if (!event || !await EventTicketConfigDB.exists({eventId:eventKey,enabled:true,cancelledAt:null}).session(session)) throw new TicketError("EVENT_UNAVAILABLE", 404);
     if(!ticketId&&await EventTicketDB.countDocuments({eventId:eventKey,...holderFilter(accountKey),status:"issued"}).session(session)>1)throw new TicketError("SELECT_TICKET",400);
     const token = createTicketToken();
     const tokenExpiresAt = new Date(Date.now() + TICKET_TOKEN_TTL_MS);

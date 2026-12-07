@@ -118,7 +118,7 @@ export async function createOrganizerEvent(
     throw new InvalidEventScheduleError("dateOfEvent", "O término deve ser posterior ao início.");
   }
   const result = await withDbTransaction(async (session) => {
-    await requireEventCapacity(scope.organizationId, session);
+    if(fields.ticketingMode){const {requireTicketEventCapacity}=await import("@/lib/ticketing/event-quota");await requireTicketEventCapacity(scope.organizationId,session);}else await requireEventCapacity(scope.organizationId, session);
     const event = new EventDB({
       ...fields,
       organizationId: scope.organizationId,
@@ -330,10 +330,11 @@ export async function updateOrganizerEvent(
     if (!event) return null;
 
     if (event.ticketingMode) {
+      if(fields.published!==undefined)throw new EventPlanLimitError("Use o gerenciamento de ingressos para publicar.","EVENT_NOT_READY",409);
       if (fields.allowOpenList === true || fields.allowCompanions === true || fields.allowRsvpChanges === true || (fields.rsvpDeadline !== undefined && fields.rsvpDeadline !== null)) throw new EventPlanLimitError("Eventos com ingressos não usam confirmação tradicional.", "EVENT_NOT_READY", 409);
       const { default: Config } = await import("@/models/EventTicketConfigDB");
       const config = await Config.findOne({ eventId: event._id }).session(session);
-      const detailsChanged = (["eventName","dateOfEvent","timeOfEvent","addressOfEvent","city","state","locationUrl","ticketDescription","ticketCategory","ticketAgeRating","ticketEndsAt"] as const).some(key => fields[key] !== undefined && fields[key] !== event[key]);
+      const detailsChanged = (["eventName","dateOfEvent","timeOfEvent","addressOfEvent","city","state","locationUrl","image","ticketDescription","ticketCategory","ticketAgeRating","ticketEndsAt"] as const).some(key => fields[key] !== undefined && fields[key] !== event[key]);
       if (config?.enabled && detailsChanged) throw new EventPlanLimitError("Alterações de evento com inscrições abertas exigem tratamento específico.", "EVENT_NOT_READY", 409);
       if (config && !config.enabled && detailsChanged) await Config.updateOne({ eventId: event._id }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     }
@@ -400,7 +401,7 @@ export async function archiveOrganizerEvent(scope: OrganizerScope, id: string, a
     }
     if (!archived) {
       const archivedEvent = await EventDB.exists({ ...match, archivedAt: currentState }).session(session);
-      if (archivedEvent) await requireEventCapacity(scope.organizationId, session);
+      if(archivedEvent){if(await EventDB.exists({...match,archivedAt:currentState,ticketingMode:true}).session(session)){const {requireTicketEventCapacity}=await import("@/lib/ticketing/event-quota");await requireTicketEventCapacity(scope.organizationId,session);}else await requireEventCapacity(scope.organizationId,session);}
     }
     const event = await EventDB.findOneAndUpdate(
       { ...match, archivedAt: currentState },

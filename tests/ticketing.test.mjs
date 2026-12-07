@@ -264,7 +264,7 @@ test("legacy public links redirect only to active or cancelled ticket events, ne
     assert.equal(await publicTicketDestination(id), null);
     config = { enabled: true };
     active = false;
-    assert.equal(await publicTicketDestination(id), null);
+    assert.equal(await publicTicketDestination(id), "/ingressos/" + id); // independent of invitation subscriptions
     active = true; event = null;
     assert.equal(await publicTicketDestination(id), null);
   } finally {

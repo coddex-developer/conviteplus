@@ -2,7 +2,6 @@ import { ticketValue } from "@/lib/ticketing/settings";
 import {queueOrderNotice} from "./notices";
 import { Types } from "mongoose";
 import { withDbTransaction } from "@/lib/db-transaction";
-import { isEventPublicationActive } from "@/lib/billing";
 import { mercadoPagoRequest } from "@/lib/mercado-pago";
 import { createTicketToken, hashTicketToken } from "./token";
 import { TicketError } from "./service";
@@ -37,7 +36,7 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
   const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true });
   if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
   const eventScope = await EventDB.findOne({ _id: eventKey, ticketingMode: true, published: true, archivedAt: null }).select("organizationId billingGrant rsvpDeadline published");
-  if (!eventScope?.organizationId || !await isEventPublicationActive(eventScope) || (eventScope.rsvpDeadline && eventScope.rsvpDeadline <= new Date())) throw new TicketError("EVENT_UNAVAILABLE", 404);
+  if (!eventScope?.organizationId || (eventScope.rsvpDeadline && eventScope.rsvpDeadline <= new Date())) throw new TicketError("EVENT_UNAVAILABLE", 404);
   const seller = await sellerCredentials(eventScope.organizationId);
   if (!seller) throw new TicketError("SELLER_NOT_CONNECTED", 409);
   const v2=await ticketIndexV2Ready();
@@ -53,10 +52,10 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
   const reserved = await withDbTransaction(async session => {
     const now = new Date();
     const event = await EventDB.findOneAndUpdate({ _id: eventKey, organizationId: eventScope.organizationId, ticketingMode: true, published: true, archivedAt: null }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
-    if (!event?.billingGrant || !await isEventPublicationActive(event) || (event.rsvpDeadline && event.rsvpDeadline <= now) || event.guests?.length || await RSVPDB.exists({ eventId: eventKey }).session(session)) throw new TicketError("EVENT_UNAVAILABLE", 409);
+    if (!event || (event.rsvpDeadline && event.rsvpDeadline <= now) || event.guests?.length || await RSVPDB.exists({ eventId: eventKey }).session(session)) throw new TicketError("EVENT_UNAVAILABLE", 409);
     if (!await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session)) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
     if (await EventTicketDB.exists({ eventId: eventKey, accountId: accountKey,...(v2?{status:{$ne:"cancelled"}}:{}) }).session(session) || await EventTicketOrderDB.exists(activeOrder).session(session)) throw new TicketError("ORDER_EXISTS", 409);
-    const config = await EventTicketConfigDB.findOneAndUpdate({ eventId: eventKey, enabled: true, registrationClosesAt: { $gt: now }, $expr: { $lte: [{ $add:["$allocated",quantity] }, { $min: ["$capacity", event.billingGrant.peoplePerEvent] }] } }, { $inc: { allocated: quantity } }, { new: true, session });
+    const config = await EventTicketConfigDB.findOneAndUpdate({ eventId: eventKey, enabled: true, registrationClosesAt: { $gt: now }, $expr: { $lte: [{ $add:["$allocated",quantity] }, "$capacity"] } }, { $inc: { allocated: quantity } }, { new: true, session });
     if (!config) throw new TicketError("EVENT_FULL", 409);
     if(!await lotSequenceAllows(lotKey,eventKey,event.organizationId,now,session))throw new TicketError("LOT_UNAVAILABLE",409);
     const lot = await EventTicketLotDB.findOneAndUpdate({ _id: lotKey, eventId: eventKey, organizationId: event.organizationId, status: "active", priceCents: { $gt: 0 }, startsAt: { $lte: now }, endsAt: { $gt: now }, $expr: { $lte: [{ $add:[{$ifNull:["$allocated",0]},quantity] }, "$capacity"] } }, { $inc: { allocated: quantity } }, { new: true, session });
@@ -158,7 +157,7 @@ export async function reconcileTestPayment(orderId: string, paymentId: string) {
     const config = await EventTicketConfigDB.findOne({eventId:current.eventId}).select("enabled cancelledAt").session(session);
     if (!config?.enabled || config.cancelledAt) return review("unavailable_event", {status:"review",paymentId});
     if (current.financialReview && !["checkout_uncertain","expired_unverified"].includes(current.reviewReason)) return review("state_conflict");
-    if (!event || event.archivedAt || !event.published || !event.ticketingMode || !await isEventPublicationActive(event)) return review("unavailable_event", { status: "review", paymentId });
+    if (!event || event.archivedAt || !event.ticketingMode) return review("unavailable_event", { status: "review", paymentId });
     // Approval after the reservation deadline is not silently accepted or discarded.
     const approvedAt = payment.approvedAt;
     if (!approvedAt || approvedAt > current.expiresAt) return review("late_approval", { status: "review", paymentId });

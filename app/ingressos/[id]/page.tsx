@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import dbConnect from "@/lib/mongodb";
-import { isEventPublicationActive } from "@/lib/billing";
 import EventDB from "@/models/EventDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import EventTicketLotDB from "@/models/EventTicketLotDB";
@@ -29,7 +28,7 @@ async function Content({ params,searchParams }: Props) {
   if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true" || (await ticketValue("TICKETING_FREE_ENABLED")) !== "true" || !/^[a-f0-9]{24}$/i.test(id)) notFound();
   await dbConnect();
   const event = await EventDB.findOne({ _id: id, published: true, archivedAt: null, ticketingMode: true }).select("eventName organizationId billingGrant published rsvpDeadline dateOfEvent timeOfEvent addressOfEvent city state image invitationPublished ticketDescription ticketCategory ticketAgeRating ticketEndsAt locationUrl").lean();
-  if (!event || !await isEventPublicationActive(event)) notFound();
+  if (!event) notFound();
   const config = await EventTicketConfigDB.findOne({ eventId: id }).lean();
   if (!config || !config.enabled && !config.cancelledAt) notFound();
   if (config.cancelledAt) return <main className="mx-auto max-w-3xl space-y-3 p-6"><h1 className="text-2xl font-bold">{event.eventName}</h1><p>Evento cancelado.</p><p className="whitespace-pre-wrap">{config.cancellationReason}</p><Link href="/convidado/ingressos">Consultar pedidos e devoluções</Link></main>;
@@ -43,8 +42,8 @@ async function Content({ params,searchParams }: Props) {
   const identity = await getGuestSessionFromCookies();
   const multi=paidEnabled&&await ticketIndexV2Ready();
   const wait=identity?await TicketWaitlistDB.findOne({eventId:id,accountId:identity.accountId,status:{$in:["waiting","notified"]}}).select("status").lean():null;
-  const full=Boolean(open&&(config.allocated>=Math.min(config.capacity,event.billingGrant?.peoplePerEvent??0)||!lots.length));
-  const remaining=Math.max(0,Math.min(config.capacity,event.billingGrant?.peoplePerEvent??0)-config.allocated);
+  const full=Boolean(open&&(config.allocated>=config.capacity||!lots.length));
+  const remaining=Math.max(0,config.capacity-config.allocated);
   const choices=lots.map(lot=>({id:String(lot._id),name:lot.name,priceCents:lot.priceCents,available:Math.max(0,Math.min(remaining,lot.capacity-(lot.allocated??0))),maxQuantity:lot.priceCents>0&&multi?Math.min(10,remaining,lot.capacity-(lot.allocated??0)):1,entryClosesAt:lot.entryClosesAt?new Date(lot.entryClosesAt).toISOString():null})).filter(lot=>lot.available>0);
   return <div className="app-scope min-h-screen bg-app-canvas pb-20 text-app-ink lg:pb-0">
     <header className="sticky top-0 z-20 border-b border-app-line bg-app-surface"><div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-8"><Link href="/" className="flex items-center gap-2 font-heading text-xl font-bold"><img src="/images/logo.png" alt="" className="size-9 object-contain"/>ConvitePlus</Link><Link className="rounded-xl border border-app-line px-4 py-2 text-sm font-semibold" href={identity?"/convidado/ingressos":"/convidado/entrar?next="+encodeURIComponent("/ingressos/"+id)}>{identity?"Meus ingressos":"Entrar"}</Link></div></header>

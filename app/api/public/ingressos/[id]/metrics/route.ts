@@ -1,7 +1,6 @@
 import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
-import {isEventPublicationActive} from "@/lib/billing";
 import {allowFinancialAction} from "@/lib/ticketing/financial-rate";
 import EventDB from "@/models/EventDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
@@ -13,7 +12,7 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
  if(!/^[a-f0-9]{24}$/i.test(id)||!b||Object.keys(b).length!==2||b.consent!==true||!["view","select"].includes(b.kind))return new NextResponse(null,{status:400});
  try{
  await dbConnect();const event=await EventDB.findOne({_id:id,published:true,ticketingMode:true,archivedAt:null}).select("published billingGrant");
- if(!event||!await isEventPublicationActive(event)||!await EventTicketConfigDB.exists({eventId:id,enabled:true,cancelledAt:null,registrationClosesAt:{$gt:new Date()}}))return new NextResponse(null,{status:404});
+ if(!event||!await EventTicketConfigDB.exists({eventId:id,enabled:true,cancelledAt:null,registrationClosesAt:{$gt:new Date()}}))return new NextResponse(null,{status:404});
  // Event-wide cap, no IP, cookies, fingerprints or identifying dimensions.
  if(!await allowFinancialAction("ticket-metrics",id,500))return new NextResponse(null,{status:429});
  const day=new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"America/Sao_Paulo"}).format(new Date());

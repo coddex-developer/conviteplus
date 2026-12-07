@@ -71,7 +71,7 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     await Member.create([{organizationId,userId,role:"owner"},{...foreign,role:"owner"}]);
     const accounts=await Account.create(Array.from({length:6},(_,i)=>({email:"ci"+i+"@example.invalid",emailVerified:true})));
     const fixture=async(capacity,priceCents=0)=>{
-      const event=await Event.create({organizationId,eventName:"CI",image:"/test",dateOfEvent:"2030-01-01",timeOfEvent:"18:00",addressOfEvent:"CI",city:"CI",state:"DF",ticketingMode:true,published:true,billingGrant:{kind:"package",chargeId:id(),peoplePerEvent:capacity}});
+      const event=await Event.create({organizationId,eventName:"CI",image:"/test",dateOfEvent:"2030-01-01",timeOfEvent:"18:00",addressOfEvent:"CI",city:"CI",state:"DF",ticketingMode:true,published:true});
       await Config.create({eventId:event._id,capacity,registrationClosesAt:new Date(Date.now()+86400000),enabled:true});
       const lot=await Lot.create({eventId:event._id,organizationId,name:"CI",priceCents,capacity,startsAt:new Date(Date.now()-3600000),endsAt:new Date(Date.now()+3600000),status:"active"});
       return {eventId:event._id,lotId:lot._id};
@@ -83,6 +83,8 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     assert.equal((await Lot.findById(free.lotId)).allocated,1);
     assert.equal(await Ticket.countDocuments({eventId:free.eventId,status:"issued"}),1);
     const token=wins[0].value.token;
+    // An old subscription suspension must not invalidate a ticket already issued.
+    await Event.updateOne({_id:free.eventId},{$set:{published:false,billingGrant:{kind:"monthly",chargeId:id(),peoplePerEvent:1,status:"expired"}}});
     await assert.rejects(service.checkInTicket(String(free.eventId),token,foreign));
     const scans=await Promise.allSettled([1,2].map(()=>service.checkInTicket(String(free.eventId),token,{organizationId,userId})));
     assert.equal(scans.filter(x=>x.status==="fulfilled").length,1);

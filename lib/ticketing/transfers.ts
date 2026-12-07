@@ -2,7 +2,6 @@ import { ticketValue } from "@/lib/ticketing/settings";
 import {queueTicketNotice} from "./notices";
 import {createHash,randomBytes} from "node:crypto";
 import {withDbTransaction} from "@/lib/db-transaction";
-import {isEventPublicationActive} from "@/lib/billing";
 import EventDB from "@/models/EventDB";
 import EventTicketDB from "@/models/EventTicketDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
@@ -17,8 +16,8 @@ const hash=(token:string)=>createHash("sha256").update(token).digest("hex");
 const pattern=/^[a-f0-9]{24}$/i;
 const enabled=async()=>(await ticketValue("TICKETING_EXPERIMENTAL"))==="true"&&(await ticketValue("TICKETING_TRANSFER_ENABLED"))==="true";
 async function eventLock(id:unknown,session:Parameters<Parameters<typeof withDbTransaction>[0]>[0]){
- const event=await EventDB.findOneAndUpdate({_id:id,published:true,archivedAt:null,ticketingMode:true},{$inc:{guestQuotaGuard:1}},{session,new:true});
- return Boolean(event&&await isEventPublicationActive(event)&&await EventTicketConfigDB.exists({eventId:id,enabled:true,cancelledAt:null}).session(session));
+ const event=await EventDB.findOneAndUpdate({_id:id,archivedAt:null,ticketingMode:true},{$inc:{guestQuotaGuard:1}},{session,new:true});
+ return Boolean(event&&await EventTicketConfigDB.exists({eventId:id,enabled:true,cancelledAt:null}).session(session));
 }
 async function mayTransferPaid(ticket:{_id:unknown;eventId:unknown;orderId?:unknown;accountId:unknown},session:Parameters<Parameters<typeof withDbTransaction>[0]>[0]){
  if(!ticket.orderId)return true;

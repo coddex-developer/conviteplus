@@ -3,7 +3,6 @@ import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
 import {getGuestSessionIdentity} from "@/lib/guest-auth";
 import {withDbTransaction} from "@/lib/db-transaction";
-import {isEventPublicationActive} from "@/lib/billing";
 import {allowFinancialAction} from "@/lib/ticketing/financial-rate";
 import {holderFilter} from "@/lib/ticketing/holder";
 import {sequenceOpen,type SequenceLot} from "@/lib/ticketing/lot-sequence-rules";
@@ -28,13 +27,13 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
  if(b.action==="leave"){await TicketWaitlistDB.updateOne({eventId:id,accountId:actor.accountId},{$set:{status:"withdrawn"}},{session});return true;}
  const now=new Date();
  const event=await EventDB.findOneAndUpdate({_id:id,ticketingMode:true,published:true,archivedAt:null},{$inc:{guestQuotaGuard:1}},{session,new:true});
- if(!event?.billingGrant||!await isEventPublicationActive(event))return false;
+ if(!event)return false;
  const config=await EventTicketConfigDB.findOne({eventId:id,enabled:true,cancelledAt:null,waitlistEnabled:true,registrationClosesAt:{$gt:now}}).session(session);
  if(!config||await EventTicketDB.exists({eventId:id,...holderFilter(actor.accountId),status:{$in:["issued","used","reserved"]}}).session(session))return false;
  const rows=await EventTicketLotDB.find({eventId:id,organizationId:event.organizationId}).select("_id predecessorLotId status startsAt endsAt allocated capacity").session(session).lean<(SequenceLot&{startsAt:Date})[]>();
  const byId=new Map<string,SequenceLot>(rows.map(row=>[String(row._id),row]));
  const current=rows.filter(row=>row.status==="active"&&row.startsAt<=now&&new Date(row.endsAt)>now&&sequenceOpen(row,byId,now));
- if(!current.length||config.allocated<Math.min(config.capacity,event.billingGrant.peoplePerEvent)&&current.some(row=>(row.allocated??0)<row.capacity))return false;
+ if(!current.length||config.allocated<config.capacity&&current.some(row=>(row.allocated??0)<row.capacity))return false;
  const prior=await TicketWaitlistDB.findOne({eventId:id,accountId:actor.accountId}).session(session);
  if(prior?.status==="waiting")return true;
  await TicketWaitlistDB.updateOne({eventId:id,accountId:actor.accountId},{$set:{status:"waiting",joinedAt:now,notifiedAt:null},$inc:{version:1}},{session,upsert:true,setDefaultsOnInsert:false});

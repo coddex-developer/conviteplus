@@ -28,7 +28,7 @@ async function Content() {
   await dbConnect();
   const verified = await GuestAccountDB.exists({ _id: identity.accountId, active: { $ne: false }, emailVerified: true });
   const tickets = verified ? await EventTicketDB.find(holderFilter(identity.accountId)).select("_id eventId status orderId seatNumber").sort({ _id: -1 }).limit(100).lean<TicketRow[]>() : [];
-  const events = tickets.length ? await EventDB.find({ _id: { $in: tickets.map((ticket: TicketRow) => ticket.eventId) }, published: true, archivedAt: null }).select("_id eventName dateOfEvent timeOfEvent").lean<EventRow[]>() : [];
+  const events = tickets.length ? await EventDB.find({ _id: { $in: tickets.map((ticket: TicketRow) => ticket.eventId) }, ticketingMode:true, archivedAt: null }).select("_id eventName dateOfEvent timeOfEvent").lean<EventRow[]>() : [];
   const byId = new Map(events.map((event: EventRow) => [String(event._id), event] as const));
   const history = verified ? await EventTicketOrderDB.find({ accountId: identity.accountId, mode: "test" }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId refundState refundReason netCents providerFeeCents releaseStatus releaseAt").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>() : [];
   const paidIds=tickets.filter(t=>t.orderId).map(t=>t.orderId);

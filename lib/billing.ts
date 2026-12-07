@@ -66,6 +66,7 @@ export async function requireEventCapacity(organizationId: Types.ObjectId, sessi
   const draftCount = await EventDB.countDocuments({
     organizationId,
     archivedAt: null,
+    ticketingMode: { $ne: true },
     published: false,
   }).session(session);
   if (draftCount >= draftLimit) {
@@ -249,6 +250,7 @@ export async function getBillingEntitlements(
     organizationId,
     archivedAt: null,
     published: true,
+    ticketingMode: { $ne: true },
     "billingGrant.kind": "monthly",
   });
   const monthlyLimit = subscriptionStatus === "active" || subscriptionStatus === "cancellation_scheduled"
@@ -408,30 +410,14 @@ export async function activateEventPublication(
   const now = new Date();
   const event = await EventDB.findOne({ _id: eventId, organizationId, archivedAt: null }).session(session);
   if (!event) throw new EventPlanLimitError("Evento não encontrado.", "EVENT_NOT_READY", 404);
+  if (event.ticketingMode) throw new EventPlanLimitError("Publique pelo gerenciamento de ingressos.", "EVENT_NOT_READY", 409);
   if (event.localCoverPending) throw new EventPlanLimitError("Finalize a imagem local no estúdio antes de publicar.", "EVENT_NOT_READY", 409);
   if (!event.eventName || !event.dateOfEvent || !event.timeOfEvent || !event.addressOfEvent || !event.city || !event.state) {
     throw new EventPlanLimitError("Complete as informações do evento antes de publicar.", "EVENT_NOT_READY", 400);
   }
 
   await EventDB.updateOne({ _id: eventId }, { $inc: { guestQuotaGuard: 1 } }, { session });
-  let people = await countEventPeople(eventId, session);
-  if (event.ticketingMode) {
-    const { default: Config } = await import("@/models/EventTicketConfigDB");
-    const config = await Config.findOne({ eventId }).session(session);
-    if (!config || config.cancelledAt || (!config.enabled && (!config.reviewedAt || config.reviewVersion !== 1))) throw new EventPlanLimitError("Conclua a revisão dos ingressos antes de publicar.", "EVENT_NOT_READY", 409);
-    if (!config.enabled) {
-      const { default: Lots } = await import("@/models/EventTicketLotDB");
-      const { checkTicketDraft } = await import("@/lib/ticketing/creation-rules");
-      const lots = await Lots.find({ eventId, organizationId }).select("capacity priceCents startsAt endsAt entryClosesAt status").session(session).lean();
-      if (checkTicketDraft(config.capacity, config.registrationClosesAt, lots)) throw new EventPlanLimitError("Revise os lotes e os prazos antes de publicar.", "EVENT_NOT_READY", 409);
-      if (lots.some((lot: { priceCents: number; status: string }) => lot.status !== "closed" && lot.priceCents > 0)) {
-        const { sellerCredentials } = await import("@/lib/ticketing/marketplace");
-        const { ticketValue } = await import("@/lib/ticketing/settings");
-        if ((await ticketValue("TICKETING_SALES_PAUSED")) === "true" || !await sellerCredentials(organizationId)) throw new EventPlanLimitError("Recebimentos de teste indisponíveis.", "EVENT_NOT_READY", 409);
-      }
-    }
-    people = Math.max(people, config.capacity);
-  }
+  const people = await countEventPeople(eventId, session);
   if (event.billingGrant?.peoplePerEvent && people > event.billingGrant.peoplePerEvent) {
     throw new EventPlanLimitError(
       "A quantidade atual de pessoas excede a capacidade deste direito de publicação.",
@@ -509,7 +495,8 @@ export async function activateEventPublication(
       organizationId,
       archivedAt: null,
       published: true,
-      "billingGrant.kind": "monthly",
+      ticketingMode: { $ne: true },
+    "billingGrant.kind": "monthly",
       _id: { $ne: eventId },
     }).session(session);
     if (subscription.maxActiveEvents === null || publishedMonthly < (subscription.maxActiveEvents ?? 0)) {
