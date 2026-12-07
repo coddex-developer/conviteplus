@@ -1,3 +1,5 @@
+import {z} from "zod";
+import {readSmallJson} from "@/lib/ticketing/request-body";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
@@ -13,16 +15,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (request.headers.get("origin") !== request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return result("FORBIDDEN", 403);
   const { id } = await params;
   if (!/^[a-f0-9]{24}$/i.test(id)) return result("NOT_FOUND", 404);
-  const body = await request.json().catch(() => null);
+  const parsed=z.discriminatedUnion("action",[z.object({action:z.literal("request"),reason:z.string().trim().min(3).max(500)}).strict(),z.object({action:z.literal("approve"),confirmed:z.literal(true)}).strict()]).safeParse(await readSmallJson(request,4096));
+  if(!parsed.success)return result("INVALID_REQUEST",400);const body=parsed.data;
   try {
     await dbConnect();
-    if (body?.action === "request" && Object.keys(body).length === 2 && typeof body.reason === "string" && body.reason.trim().length >= 3 && body.reason.length <= 500) {
+    if(body.action==="request") {
       const actor = await getGuestSessionIdentity(request);
       if (!actor) return result("FORBIDDEN", 403);
       if (!await allowFinancialAction("refund-request", actor.accountId, 3)) return result("RATE_LIMITED", 429);
       return await requestRefund(id, actor.accountId, body.reason.trim()) ? result("REQUESTED") : result("CONFLICT", 409);
     }
-    if (body?.action === "approve" && body.confirmed === true && Object.keys(body).length === 2) {
+    if(body.action==="approve") {
       const actor = await getOrganizerScope(request);
       if (!actor || !await isSellerOwner(actor)) return result("FORBIDDEN", 403);
       if (!await allowFinancialAction("refund-approve", String(actor.userId), 3)) return result("RATE_LIMITED", 429);

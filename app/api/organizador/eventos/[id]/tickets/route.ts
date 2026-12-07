@@ -1,3 +1,5 @@
+import {z} from "zod";
+import {readSmallJson} from "@/lib/ticketing/request-body";
 import { recordAudit } from "@/lib/audit";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
@@ -33,12 +35,10 @@ export async function PUT(request: NextRequest, context: Context) {
   if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
   const auth = await authorize(request, (await context.params).id);
   if (!auth) return new NextResponse(null, { status: 404 });
-  const body = await request.json().catch(() => null);
-  const capacity = body?.capacity;
-  const maxPerBuyer=body?.maxPerBuyer;
-  if(maxPerBuyer!==undefined&&(!Number.isSafeInteger(maxPerBuyer)||maxPerBuyer<1||maxPerBuyer>10))return NextResponse.json({code:"INVALID_CONFIG"},{status:400});
-  const closes = new Date(typeof body?.registrationClosesAt === "string" ? body.registrationClosesAt : "");
-  if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 100000 || !Number.isFinite(closes.getTime()) || closes.getTime() <= Date.now()) return NextResponse.json({ code: "INVALID_CONFIG" }, { status: 400 });
+  const parsed=z.object({capacity:z.number().int().min(1).max(100000),maxPerBuyer:z.number().int().min(1).max(10).optional(),registrationClosesAt:z.string().max(40)}).strict().safeParse(await readSmallJson(request,512));
+  if(!parsed.success)return NextResponse.json({code:"INVALID_CONFIG"},{status:400});
+  const {capacity,maxPerBuyer}=parsed.data,closes=new Date(parsed.data.registrationClosesAt);
+  if(!Number.isFinite(closes.getTime())||closes.getTime()<=Date.now())return NextResponse.json({code:"INVALID_CONFIG"},{status:400});
   const result = await withDbTransaction(async session => {
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null, ticketingMode: true }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
     if (!event || (event.ticketEndsAt && closes.getTime()>new Date(event.ticketEndsAt).getTime()) || (event.rsvpDeadline && closes > event.rsvpDeadline)) return null;
@@ -63,8 +63,10 @@ export async function POST(request: NextRequest, context: Context) {
   if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
   const auth = await authorize(request, (await context.params).id);
   if (!auth) return new NextResponse(null, { status: 404 });
-  const body = await request.json().catch(() => null);
-  if(body?.action==="close_sales"){
+  const parsed=z.object({action:z.enum(["close_sales","enable"])}).strict().safeParse(await readSmallJson(request,256));
+  if(!parsed.success)return new NextResponse(null,{status:400});
+  const body=parsed.data;
+  if(body.action==="close_sales"){
     const closed=await withDbTransaction(async session=>{
       const event=await EventDB.updateOne({_id:auth.eventId,organizationId:auth.scope.organizationId,ticketingMode:true,archivedAt:null,published:true},{$inc:{guestQuotaGuard:1}},{session});
       if(event.matchedCount!==1||!await OrganizationMemberDB.exists({organizationId:auth.scope.organizationId,userId:auth.scope.userId,role:"owner",active:true}).session(session))return false;

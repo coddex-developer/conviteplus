@@ -1,3 +1,5 @@
+import {z} from "zod";
+import {readSmallJson} from "@/lib/ticketing/request-body";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
@@ -29,8 +31,8 @@ export async function POST(request:NextRequest,context:Context){
  try{
  const auth=await authorize(request,context);if(!auth)return result({code:"FORBIDDEN"},403);
  if(!await allowFinancialAction("coupon-admin",String(auth.scope.userId),8))return result({code:"RATE_LIMITED"},429);
- const body=await request.json().catch(()=>null),code=couponCode(body?.code),bps=body?.bps,maxUses=body?.maxUses;
- if(!code||!["create","disable"].includes(body?.action)||body.action==="create"&&(!Number.isSafeInteger(bps)||bps<100||bps>9000||!Number.isSafeInteger(maxUses)||maxUses<1||maxUses>100000))return result({code:"INVALID"},400);
+ const parsed=z.discriminatedUnion("action",[z.object({action:z.literal("create"),code:z.string().max(32),bps:z.number().int().min(100).max(9000),maxUses:z.number().int().min(1).max(100000)}).strict(),z.object({action:z.literal("disable"),code:z.string().max(32)}).strict()]).safeParse(await readSmallJson(request,1024));
+ if(!parsed.success)return result({code:"INVALID"},400);const body=parsed.data,code=couponCode(body.code);if(!code)return result({code:"INVALID"},400);
  await TicketCouponDB.init();
  const saved=await withDbTransaction(async session=>{
  if(!await OrganizationMemberDB.exists({organizationId:auth.scope.organizationId,userId:auth.scope.userId,active:true,role:"owner"}).session(session))return false;
@@ -39,7 +41,7 @@ export async function POST(request:NextRequest,context:Context){
  const filter={eventId:auth.id,organizationId:auth.scope.organizationId,code};
  if(body.action==="create"){
   if(await TicketCouponDB.countDocuments({eventId:auth.id}).session(session)>=100||await TicketCouponDB.exists(filter).session(session))return false;
-  await TicketCouponDB.create([{...filter,bps,maxUses,expiresAt:config.registrationClosesAt}],{session});
+  await TicketCouponDB.create([{...filter,bps:body.bps,maxUses:body.maxUses,expiresAt:config.registrationClosesAt}],{session});
  }else await TicketCouponDB.updateOne(filter,{$set:{active:false}},{session});
  await recordAudit({actorId:auth.scope.userId,organizationId:auth.scope.organizationId,role:"organizer",resourceId:auth.id,action:"ticket.coupon."+body.action},session);
  return true;

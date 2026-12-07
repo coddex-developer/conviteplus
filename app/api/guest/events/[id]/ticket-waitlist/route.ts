@@ -1,3 +1,5 @@
+import {z} from "zod";
+import {readSmallJson} from "@/lib/ticketing/request-body";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
@@ -16,8 +18,8 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
  const result=(code:string,status=200)=>NextResponse.json({code},{status,headers:{"Cache-Control":"private,no-store"}});
  if((await ticketValue("TICKETING_EXPERIMENTAL"))!=="true")return result("NOT_FOUND",404);
  if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result("FORBIDDEN",403);
- const {id}=await params;const b=await request.json().catch(()=>null);
- if(!/^[a-f0-9]{24}$/i.test(id)||!b||Object.keys(b).length!==1||!["join","leave"].includes(b.action))return result("INVALID",400);
+ const {id}=await params;const parsed=z.object({action:z.enum(["join","leave"])}).strict().safeParse(await readSmallJson(request,256));
+ if(!/^[a-f0-9]{24}$/i.test(id)||!parsed.success)return result("INVALID",400);const b=parsed.data;
  try{
  await dbConnect();const actor=await getGuestSessionIdentity(request);if(!actor)return result("FORBIDDEN",403);
  if(!await allowFinancialAction("waitlist",actor.accountId,5))return result("RATE_LIMITED",429);

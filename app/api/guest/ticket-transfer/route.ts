@@ -1,3 +1,5 @@
+import {z} from "zod";
+import {readSmallJson} from "@/lib/ticketing/request-body";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
@@ -11,12 +13,14 @@ export async function POST(request:NextRequest){
  try{
  await dbConnect();const actor=await getGuestSessionIdentity(request);if(!actor)return result({code:"FORBIDDEN"},403);
  if(!await allowFinancialAction("ticket-transfer",actor.accountId,5))return result({code:"RATE_LIMITED"},429);
- const b=await request.json().catch(()=>null);
- if(b?.action==="begin"&&typeof b.ticketId==="string"&&typeof b.email==="string"&&b.email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)){
+ const ticketId=z.string().regex(/^[a-f0-9]{24}$/i);
+ const parsed=z.discriminatedUnion("action",[z.object({action:z.literal("begin"),ticketId,email:z.email().trim().max(254)}).strict(),z.object({action:z.literal("accept"),token:z.string().min(1).max(128)}).strict(),z.object({action:z.literal("revoke"),ticketId}).strict()]).safeParse(await readSmallJson(request,2048));
+ if(!parsed.success)return result({code:"INVALID"},400);const b=parsed.data;
+ if(b.action==="begin"){
  const token=await beginTransfer(b.ticketId,actor.accountId,b.email);return token?result({code:"CREATED",token}):result({code:"CONFLICT"},409);
  }
- if(b?.action==="accept"&&typeof b.token==="string")return await acceptTransfer(actor.accountId,b.token)?result({code:"ACCEPTED"}):result({code:"CONFLICT"},409);
- if(b?.action==="revoke"&&typeof b.ticketId==="string")return await revokeTransfer(b.ticketId,actor.accountId)?result({code:"REVOKED"}):result({code:"CONFLICT"},409);
+ if(b.action==="accept")return await acceptTransfer(actor.accountId,b.token)?result({code:"ACCEPTED"}):result({code:"CONFLICT"},409);
+ if(b.action==="revoke")return await revokeTransfer(b.ticketId,actor.accountId)?result({code:"REVOKED"}):result({code:"CONFLICT"},409);
  return result({code:"INVALID"},400);
  }catch{return result({code:"UNAVAILABLE"},503);}
 }

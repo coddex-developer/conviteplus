@@ -1,3 +1,5 @@
+import {z} from "zod";
+import {readSmallJson} from "@/lib/ticketing/request-body";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
@@ -12,15 +14,16 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
  if(request.headers.get("origin")!==request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return result("FORBIDDEN",403);
  const {id}=await params;
  if(!/^[a-f0-9]{24}$/i.test(id)) return result("NOT_FOUND",404);
- const body=await request.json().catch(()=>null);
+ const parsed=z.discriminatedUnion("action",[z.object({action:z.literal("cancel"),confirmation:z.literal("CANCELAR EVENTO"),reason:z.string().trim().min(10).max(500),autoRefund:z.boolean().optional()}).strict(),z.object({action:z.literal("process"),confirmed:z.literal(true)}).strict()]).safeParse(await readSmallJson(request,4096));
+ if(!parsed.success)return result("INVALID_REQUEST",400);const body=parsed.data;
  try {
   await dbConnect();
   const scope=await getOrganizerScope(request);
   if(!scope || !await isSellerOwner(scope)) return result("FORBIDDEN",403);
   if(!await allowFinancialAction("event-cancellation",String(scope.userId),4)) return result("RATE_LIMITED",429);
-  if(body?.action==="cancel" && body.confirmation==="CANCELAR EVENTO" && typeof body.reason==="string" && body.reason.trim().length>=10 && body.reason.length<=500 && (Object.keys(body).length===3 && body.autoRefund===undefined || Object.keys(body).length===4 && typeof body.autoRefund==="boolean"))
+  if(body.action==="cancel")
    return await cancelTicketEvent(id,scope,body.reason.trim(),body.autoRefund===true) ? result("CANCELLED") : result("CONFLICT",409);
-  if(body?.action==="process" && body.confirmed===true && Object.keys(body).length===2) {
+  if(body.action==="process") {
    const outcome=await processCancelledEventRefund(id,scope);
    return result(outcome.toUpperCase(),["confirmed","review","empty","deferred"].includes(outcome)?200:outcome==="unavailable"?503:409);
   }

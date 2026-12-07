@@ -1,3 +1,5 @@
+import {z} from "zod";
+import {readSmallJson} from "@/lib/ticketing/request-body";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import { getAdminSession } from "@/lib/admin-auth";
@@ -16,8 +18,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (request.headers.get("origin") !== request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return result("FORBIDDEN", 403);
   const { id } = await params;
   if (!/^[a-f0-9]{24}$/i.test(id)) return result("NOT_FOUND", 404);
-  const body = await request.json().catch(() => null);
-  if (!body || Object.keys(body).length !== 1 || !["guest","organizer","admin"].includes(body.role)) return result("INVALID_REQUEST", 400);
+  const parsed=z.object({role:z.enum(["guest","organizer","admin"])}).strict().safeParse(await readSmallJson(request,256));
+  if(!parsed.success)return result("INVALID_REQUEST",400);const body=parsed.data;
   try {
     await dbConnect();
     let scope: OrderReadScope;

@@ -1,3 +1,4 @@
+import {readSmallJson} from "@/lib/ticketing/request-body";
 import {ticketMarketplaceMode} from "@/lib/ticketing/marketplace-mode";
 import {marketplaceSettings} from "@/lib/ticketing/marketplace";
 import { NextRequest, NextResponse } from "next/server";
@@ -12,7 +13,7 @@ export async function PATCH(request:NextRequest) {
     const actor=await getAdminSession(request);
     if(!actor) return error("Acesso não autorizado.",401);
     if(request.headers.get("origin")!==request.nextUrl.origin) return error("Origem inválida.",403);
-    const body=z.record(z.string(),z.string().max(2000)).safeParse(await request.json().catch(()=>null));
+    const body=z.record(z.string(),z.string().max(2000)).safeParse(await readSmallJson(request,32768));
     if(!body.success || !Object.keys(body.data).length) return error("Configuração inválida.",400);
     const data=body.data;
     for(const [key,value] of Object.entries(data)){

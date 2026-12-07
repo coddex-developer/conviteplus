@@ -1,3 +1,4 @@
+import {z} from "zod";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import { Types } from "mongoose";
@@ -54,8 +55,9 @@ export async function DELETE(request: NextRequest, context: Context) {
   if (request.headers.get("origin") !== request.nextUrl.origin) return result({ code: "FORBIDDEN" }, 403);
   const auth = await authorize(request, context);
   if (!auth) return result({ code: "NOT_FOUND" }, 404);
-  const body = await request.json().catch(() => null);
-  if (typeof body?.id !== "string" || !/^[a-f0-9]{24}$/i.test(body.id)) return result({ code: "INVALID_ID" }, 400);
+  const parsed=z.object({id:z.string().regex(/^[a-f0-9]{24}$/i)}).strict().safeParse(await readSmallJson(request,256));
+  if(!parsed.success)return result({code:"INVALID_ID"},400);
+  const body=parsed.data;
   const removed = await withDbTransaction(async session => {
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.organizationId, archivedAt: null, ticketingMode: true }, { $inc: { guestQuotaGuard: 1 } }, { session });
     if (!event||!await OrganizationMemberDB.exists({organizationId:auth.organizationId,userId:auth.actorId,role:"owner",active:true}).session(session)) return false;
