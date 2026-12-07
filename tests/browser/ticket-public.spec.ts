@@ -28,3 +28,11 @@ test("anonymous and cross-origin admission are refused",async({request})=>{
  const anonymous=await request.post(path,{headers:{Origin:"http://127.0.0.1:3100"},data:{token:"CP1_"+"a".repeat(39)}});
  expect([401,403,404]).toContain(anonymous.status());
 });
+
+test("admin rejects cross-origin and oversized login bodies",async({request})=>{
+ const path="/api/auth";
+ const cross=await request.post(path,{headers:{Origin:"https://example.invalid"},data:{username:"ci",password:"ci"}});
+ expect(cross.status()).toBe(403);
+ const oversized=await request.post(path,{headers:{Origin:"http://127.0.0.1:3100"},data:{username:"ci",password:"a".repeat(5000)}});
+ expect(oversized.status()).toBe(400);
+});

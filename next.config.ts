@@ -33,6 +33,9 @@ const nextConfig: NextConfig = {
   },
   headers() {
     return [
+      {source:"/portaria/:path*",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Content-Security-Policy",value:"frame-ancestors 'none'"},{key:"Permissions-Policy",value:"camera=(self), microphone=(), geolocation=()"}]},
+      {source:"/organizador/eventos/:id/portaria",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Content-Security-Policy",value:"frame-ancestors 'none'"},{key:"Permissions-Policy",value:"camera=(self), microphone=(), geolocation=()"}]},
+      {source:"/convidado/ingressos/:path*",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Content-Security-Policy",value:"frame-ancestors 'none'"}]},
       { source: "/marketing-teste/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       {
         source: "/convite/:path*",
