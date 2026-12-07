@@ -11,6 +11,7 @@ import RSVPDB from "@/models/RSVPDB";
 import type { z } from "zod";
 import { validateEventSchedule, type EventSchedule } from "@/lib/event-schedule";
 import { parseEventDateTime } from "@/lib/timezone";
+import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import InvitationRevisionDB from "@/models/InvitationRevisionDB";
 
 type OrganizerScope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
@@ -323,6 +324,7 @@ export async function updateOrganizerEvent(
   id: string,
   fields: Partial<z.infer<typeof EventSchema>>,
   preferredKind?: "monthly" | "package",
+  confirmTicketChange=false,
 ) {
   const result = await withDbTransaction(async (session) => {
     const filter = { _id: id, organizationId: scope.organizationId, archivedAt: null };
@@ -332,10 +334,35 @@ export async function updateOrganizerEvent(
     if (event.ticketingMode) {
       if(fields.published!==undefined)throw new EventPlanLimitError("Use o gerenciamento de ingressos para publicar.","EVENT_NOT_READY",409);
       if (fields.allowOpenList === true || fields.allowCompanions === true || fields.allowRsvpChanges === true || (fields.rsvpDeadline !== undefined && fields.rsvpDeadline !== null)) throw new EventPlanLimitError("Eventos com ingressos não usam confirmação tradicional.", "EVENT_NOT_READY", 409);
+      if(!await OrganizationMemberDB.exists({organizationId:scope.organizationId,userId:scope.userId,role:"owner",active:true}).session(session))throw new EventPlanLimitError("Somente o proprietário pode alterar eventos com ingressos.","EVENT_NOT_READY",403);
+      await EventDB.updateOne(filter,{$inc:{guestQuotaGuard:1}},{session});
       const { default: Config } = await import("@/models/EventTicketConfigDB");
       const config = await Config.findOne({ eventId: event._id }).session(session);
       const detailsChanged = (["eventName","dateOfEvent","timeOfEvent","addressOfEvent","city","state","locationUrl","image","ticketDescription","ticketCategory","ticketAgeRating","ticketEndsAt"] as const).some(key => fields[key] !== undefined && fields[key] !== event[key]);
-      if (config?.enabled && detailsChanged) throw new EventPlanLimitError("Alterações de evento com inscrições abertas exigem tratamento específico.", "EVENT_NOT_READY", 409);
+      if(config?.cancelledAt&&detailsChanged)throw new EventPlanLimitError("Evento cancelado não pode ter seus dados alterados.","EVENT_NOT_READY",409);
+      if (config?.enabled && detailsChanged) {
+        const now=new Date(),before=parseEventDateTime(event.dateOfEvent,event.timeOfEvent),after=parseEventDateTime(fields.dateOfEvent??event.dateOfEvent,fields.timeOfEvent??event.timeOfEvent);
+        const reject=(message:string)=>{throw new EventPlanLimitError(message,"EVENT_NOT_READY",409);};
+        if(!confirmTicketChange||!before||!after||before<=now||after<=now)reject("Confirme a alteração antes do início do evento.");
+        const {default:Tickets}=await import("@/models/EventTicketDB");
+        const {default:Orders}=await import("@/models/EventTicketOrderDB");
+        const {default:Lots}=await import("@/models/EventTicketLotDB");
+        if(await Tickets.exists({eventId:event._id,status:"used"}).session(session))reject("Não altere dados após a entrada de participantes.");
+        if(await Orders.exists({eventId:event._id,status:{$in:["creating","pending","review"]}}).session(session))reject("Resolva os pagamentos pendentes antes de alterar o evento.");
+        if(config.allocated>0&&fields.ticketAgeRating!==undefined&&fields.ticketAgeRating!==(event.ticketAgeRating??""))reject("A classificação etária não pode mudar após inscrições.");
+        const endValue=fields.ticketEndsAt===undefined?event.ticketEndsAt:fields.ticketEndsAt;
+        if(endValue){
+          const end=new Date(endValue);
+          if(!after||end<=after||config.registrationClosesAt>end||await Lots.exists({eventId:event._id,$or:[{endsAt:{$gt:end}},{entryClosesAt:{$gt:end}}]}).session(session))reject("O novo horário precisa ser compatível com os prazos dos ingressos.");
+        }else if(fields.ticketEndsAt===null&&event.ticketEndsAt&&config.allocated>0)reject("Não remova o horário de encerramento após inscrições.");
+        if(config.allocated>0){
+          const {ticketMailEnabled,queueTicketNotice}=await import("@/lib/ticketing/notices");
+          if(!await ticketMailEnabled())reject("Habilite os avisos transacionais antes de alterar um evento com participantes.");
+          const revised=await Config.findOneAndUpdate({_id:config._id},{$inc:{detailsRevision:1},$set:{changeNoticePending:true,changeNoticeCursor:null,nextReminderSweepAt:null}},{new:true,session});
+          if(!revised)reject("Configuração indisponível.");
+          await queueTicketNotice("event_changed",event._id,"organization",scope.organizationId,String(event._id)+":"+String(revised?.detailsRevision),session);
+        }
+      }
       if (config && !config.enabled && detailsChanged) await Config.updateOne({ eventId: event._id }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     }
     if (!event.ticketingMode && [fields.ticketDescription,fields.ticketCategory,fields.ticketAgeRating,fields.ticketEndsAt].some(value=>value!==undefined)) throw new EventPlanLimitError("Campos exclusivos de eventos com ingressos.", "EVENT_NOT_READY", 409);

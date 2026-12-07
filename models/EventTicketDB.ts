@@ -10,6 +10,7 @@ const schema = new mongoose.Schema({
   orderId: { type: mongoose.Schema.Types.ObjectId, default: null },
   seatNumber: { type:Number,default:1,min:1,max:10,validate:Number.isSafeInteger,immutable:true },
   status: { type: String, enum: ["reserved", "issued", "used", "cancelled"], default: "issued", required: true },
+  reminderKey:{type:String,default:null},
   checkedInAt: { type: Date, default: null },
   checkedInBy: { type: mongoose.Schema.Types.ObjectId, default: null },
 }, { timestamps: true });

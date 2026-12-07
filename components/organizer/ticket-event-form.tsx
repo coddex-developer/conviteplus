@@ -6,7 +6,7 @@ import { StudioImageCrop } from "@/components/organizer/studio-image-crop";
 import { uploadCover } from "@/lib/studio-local-cover";
 import { parseEventDateTime } from "@/lib/timezone";
 import { localDateTimeValue } from "@/lib/event-schedule";
-type Initial = { id: string; eventName: string; dateOfEvent: string; timeOfEvent: string; addressOfEvent: string; city: string; state: string; image: string; locationUrl: string; ticketDescription: string; ticketCategory: string; ticketAgeRating: string; ticketEndsAt: string | null };
+type Initial = { id: string; published?:boolean; eventName: string; dateOfEvent: string; timeOfEvent: string; addressOfEvent: string; city: string; state: string; image: string; locationUrl: string; ticketDescription: string; ticketCategory: string; ticketAgeRating: string; ticketEndsAt: string | null };
 const field = "mt-1 block w-full rounded-xl border border-app-line bg-app-surface p-3";
 const states = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 const draftFields=["eventName","ticketCategory","ticketAgeRating","dateOfEvent","timeOfEvent","endsAt","addressOfEvent","city","state","locationUrl","ticketDescription"] as const;
@@ -25,7 +25,8 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
   const [busy,setBusy] = useState(false), [error,setError] = useState(""), [progress,setProgress] = useState<number|null>(null);
   useEffect(()=>{if(!file)return;const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url);},[file]);
   async function save(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); if(lock.current)return; lock.current=true;setBusy(true);setError("");
+    e.preventDefault(); if(lock.current)return;
+    if(initial?.published&&!window.confirm("Alterar um evento já publicado? Os ingressos mantêm suas condições. Participantes serão avisados quando necessário."))return; lock.current=true;setBusy(true);setError("");
     const form = new FormData(e.currentTarget);
     const get=(key:string)=>String(form.get(key)??"").trim();
     try {
@@ -35,7 +36,7 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
       let image=uploaded??initial?.image??"/images/logo.png";
       if(file&&!uploaded){setProgress(0);image=await uploadCover(file,setProgress);setUploaded(image);}
       const fields={eventName:get("eventName"),dateOfEvent:get("dateOfEvent"),timeOfEvent:get("timeOfEvent"),addressOfEvent:get("addressOfEvent"),city:get("city"),state:get("state"),locationUrl:get("locationUrl"),image,ticketDescription:get("ticketDescription"),ticketCategory:get("ticketCategory"),ticketAgeRating:get("ticketAgeRating"),ticketEndsAt:end?.toISOString()??null};
-      const payload=initial?fields:{...fields,ticketingMode:true,allowOpenList:false,allowCompanions:false,allowRsvpChanges:false,companionPolicy:"none",rsvpDeadline:null};
+      const payload=initial?{...fields,...(initial.published?{confirmTicketChange:true}:{})}:{...fields,ticketingMode:true,allowOpenList:false,allowCompanions:false,allowRsvpChanges:false,companionPolicy:"none",rsvpDeadline:null};
       const response=await fetch(initial?"/api/organizador/eventos/"+encodeURIComponent(initial.id):"/api/organizador/eventos",{method:initial?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       const data=await response.json();
       if(!response.ok||!data.event?._id)throw new Error(data.issues?.[0]?.message??data.message??"Não foi possível salvar o evento.");

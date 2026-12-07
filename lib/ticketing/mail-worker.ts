@@ -1,5 +1,6 @@
 import {ticketMarketplaceMode} from "./marketplace-mode";
 import { ticketValue } from "@/lib/ticketing/settings";
+import {parseEventDateTime,dateStringInTimeZone,DEFAULT_TIME_ZONE} from "@/lib/timezone";
 import {randomUUID} from "node:crypto";
 import {getSmtpSettings} from "@/lib/admin-settings";
 import {resolveBrandOrigin} from "@/lib/email-brand";
@@ -70,11 +71,80 @@ export async function deliverTicketMail(){
  if(row.recipientKind==="guest"){const guest=await GuestAccountDB.findOne({_id:row.recipientId,active:{$ne:false},emailVerified:true}).select("email");email=guest?.email;}
  else{const member=await OrganizationMemberDB.findOne({organizationId:row.recipientId,role:"owner",active:true}).select("userId");const user=member?await UserDB.findOne({_id:member.userId,role:"organizer",active:true,emailVerifiedAt:{$type:"date"}}).select("login"):null;email=user?.login;}
  if(!email||(mode==="test"&&!allow.has(email.toLowerCase()))||!noticeLabels[row.kind]){await settle("suppressed");return "suppressed";}
- const event=await EventDB.findById(row.eventId).select("eventName");
+ const event=await EventDB.findById(row.eventId).select("eventName dateOfEvent timeOfEvent organizationId");
+ if(row.kind==="event_reminder"){const start=event&&parseEventDateTime(event.dateOfEvent,event.timeOfEvent);if(!start||start<=new Date()||start.getTime()>Date.now()+86400000||!await EventTicketConfigDB.exists({eventId:row.eventId,enabled:true,cancelledAt:null})||!await EventTicketDB.exists({eventId:row.eventId,status:"issued", $or:[{holderAccountId:row.recipientId},{holderAccountId:null,accountId:row.recipientId}]})){await settle("suppressed");return "suppressed";}}
  const title=noticeLabels[row.kind];
- const details=row.kind==="payment_refused"?"Uma tentativa não foi aprovada. Confira o pedido antes de tentar novamente; isso não significa que outro pagamento tenha sido cancelado.":row.kind==="payment_pending"?"O provedor ainda não confirmou o pagamento. Evite pagar novamente e acompanhe o pedido.":row.kind==="waitlist_available"?"Uma vaga foi identificada. A lista de espera não reserva ingresso; consulte disponibilidade atual.": "Consulte o estado atualizado no ConvitePlus. Nenhuma mensagem por e-mail é autorização de entrada ou comprovante de liquidação.";
- const content=renderNotificationEmail({subject:(mode==="test"?"[TESTE] ":"")+title+" · ConvitePlus",heading:title,paragraphs:[(mode==="test"?"Ambiente de teste · ":"")+(event?.eventName??"Evento"),details],ctaLabel:"Consultar no ConvitePlus",ctaPath:row.recipientKind==="guest"?"/convidado/ingressos":"/organizador/ingressos/recebimentos",note:mode==="test"?"Mensagem transacional de teste. Nenhum dinheiro real foi movimentado.":"Mensagem transacional do ConvitePlus. Consulte a situação atual na sua conta."},origin);
+ const details=row.kind==="event_changed"?"Os dados do evento foram atualizados. Confira a data, horário, endereço e demais informações atuais na plataforma.":row.kind==="event_reminder"?"Seu evento começa em até 24 horas. Confira os dados e gere o código de entrada somente na carteira autenticada.":row.kind==="post_event_report"?"Consulte o painel do evento para conferir entradas, inscrições, vendas e a situação financeira atual. Valores ainda em conciliação não representam repasses liquidados.":row.kind==="payment_refused"?"Uma tentativa não foi aprovada. Confira o pedido antes de tentar novamente; isso não significa que outro pagamento tenha sido cancelado.":row.kind==="payment_pending"?"O provedor ainda não confirmou o pagamento. Evite pagar novamente e acompanhe o pedido.":row.kind==="waitlist_available"?"Uma vaga foi identificada. A lista de espera não reserva ingresso; consulte disponibilidade atual.": "Consulte o estado atualizado no ConvitePlus. Nenhuma mensagem por e-mail é autorização de entrada ou comprovante de liquidação.";
+ const content=renderNotificationEmail({subject:(mode==="test"?"[TESTE] ":"")+title+" · ConvitePlus",heading:title,paragraphs:[(mode==="test"?"Ambiente de teste · ":"")+(event?.eventName??"Evento"),details],ctaLabel:"Consultar no ConvitePlus",ctaPath:row.recipientKind==="guest"?"/convidado/ingressos":row.kind==="post_event_report"||row.kind==="event_changed"?"/organizador/eventos/"+String(row.eventId)+"/ingressos":"/organizador/ingressos/recebimentos",note:mode==="test"?"Mensagem transacional de teste. Nenhum dinheiro real foi movimentado.":"Mensagem transacional do ConvitePlus. Consulte a situação atual na sua conta."},origin);
  const started=await TicketMailDB.updateOne({_id:row._id,claimToken,status:"processing",sendStartedAt:null},{$set:{sendStartedAt:new Date()}});
  if(started.modifiedCount!==1)return "conflict";
  try{await sendNotificationEmail(smtp,{to:email,...content});await settle("accepted");return "accepted";}catch{await settle("uncertain");return "uncertain";}
+}
+
+/** All batches are bounded, event-scoped, deduplicated and retryable. */
+export async function sweepEventChangeMail(){
+ if(!await ticketMailEnabled())return 0;
+ return withDbTransaction(async session=>{
+  const config=await EventTicketConfigDB.findOne({changeNoticePending:true,cancelledAt:null}).sort({_id:1}).session(session);
+  if(!config)return 0;
+  const event=await EventDB.findOneAndUpdate({_id:config.eventId,ticketingMode:true,archivedAt:null},{$inc:{guestQuotaGuard:1}},{session,new:true});
+  if(!event){await EventTicketConfigDB.updateOne({_id:config._id},{$set:{changeNoticePending:false}},{session});return 0;}
+  const rows=await EventTicketDB.find({eventId:config.eventId,status:{$in:["issued","reserved","used"]},...(config.changeNoticeCursor?{_id:{$gt:config.changeNoticeCursor}}:{})}).select("_id accountId holderAccountId").sort({_id:1}).limit(25).session(session).lean();
+  const key=String(config.eventId)+":"+String(config.detailsRevision??0);
+  for(const row of rows){
+   await queueTicketNotice("event_changed",config.eventId,"guest",row.accountId,key,session);
+   if(row.holderAccountId)await queueTicketNotice("event_changed",config.eventId,"guest",row.holderAccountId,key,session);
+  }
+  await EventTicketConfigDB.updateOne({_id:config._id},{$set:rows.length?{changeNoticeCursor:rows[rows.length-1]._id}:{changeNoticePending:false}},{session});
+  return rows.length;
+ });
+}
+export async function sweepEventReminderMail(){
+ if(!await ticketMailEnabled())return 0;
+ const now=new Date(),tomorrow=new Date(now.getTime()+86400000);
+ return withDbTransaction(async session=>{
+  const [candidate]=await EventDB.aggregate<{_id:unknown}>([
+   {$match:{ticketingMode:true,published:true,archivedAt:null,dateOfEvent:{$gte:dateStringInTimeZone(DEFAULT_TIME_ZONE,now),$lte:dateStringInTimeZone(DEFAULT_TIME_ZONE,tomorrow)}}},
+   {$lookup:{from:EventTicketConfigDB.collection.name,localField:"_id",foreignField:"eventId",as:"config"}},
+   {$match:{config:{$elemMatch:{enabled:true,cancelledAt:null,$or:[{nextReminderSweepAt:null},{nextReminderSweepAt:{$lte:now}}]}}}},
+   {$sort:{dateOfEvent:1,timeOfEvent:1,_id:1}},{$limit:1},{$project:{_id:1}}
+  ]).session(session);
+  if(!candidate)return 0;
+  const event=await EventDB.findOneAndUpdate({_id:candidate._id,ticketingMode:true,published:true,archivedAt:null},{$inc:{guestQuotaGuard:1}},{session,new:true});
+  if(!event)return 0;
+  const config=await EventTicketConfigDB.findOne({eventId:event._id,enabled:true,cancelledAt:null}).session(session);
+  if(!config)return 0;
+  const start=parseEventDateTime(event.dateOfEvent,event.timeOfEvent);
+  if(!start||start<=now||start>tomorrow){
+   await EventTicketConfigDB.updateOne({_id:config._id},{$set:{nextReminderSweepAt:start&&start>tomorrow?new Date(start.getTime()-86400000):new Date(now.getTime()+3600000)}},{session});return 0;
+  }
+  const key=String(event._id)+":"+start.toISOString()+":"+String(config.detailsRevision??0);
+  const rows=await EventTicketDB.find({eventId:event._id,status:"issued",reminderKey:{$ne:key}}).select("_id accountId holderAccountId orderId").sort({_id:1}).limit(25).session(session).lean();
+  for(const row of rows){
+   if(!row.orderId||await (await import("@/models/EventTicketOrderDB")).default.exists({_id:row.orderId,eventId:event._id,mode:ticketMarketplaceMode(),status:"approved",financialReview:{$ne:true},refundState:{$in:[null,"none","requested"]}}).session(session))await queueTicketNotice("event_reminder",event._id,"guest",row.holderAccountId??row.accountId,key,session);
+   await EventTicketDB.updateOne({_id:row._id},{$set:{reminderKey:key}},{session});
+  }
+  await EventTicketConfigDB.updateOne({_id:config._id},{$set:{nextReminderSweepAt:new Date(now.getTime()+(rows.length===25?60000:300000))}},{session});
+  return rows.length;
+ });
+}
+export async function sweepPostEventReport(){
+ if(!await ticketMailEnabled())return false;
+ const now=new Date();
+ return withDbTransaction(async session=>{
+  const [candidate]=await EventDB.aggregate<{_id:unknown}>([
+   {$match:{ticketingMode:true,published:true,archivedAt:null,ticketEndsAt:{$type:"string",$lte:now.toISOString()}}},
+   {$lookup:{from:EventTicketConfigDB.collection.name,localField:"_id",foreignField:"eventId",as:"config"}},
+   {$match:{config:{$elemMatch:{enabled:true,cancelledAt:null,registrationClosesAt:{$lte:now},postEventReportQueuedAt:null}}}},
+   {$sort:{ticketEndsAt:1,_id:1}},{$limit:1},{$project:{_id:1}}
+  ]).session(session);
+  if(!candidate)return false;
+  const event=await EventDB.findOneAndUpdate({_id:candidate._id,ticketingMode:true,archivedAt:null},{$inc:{guestQuotaGuard:1}},{session,new:true});
+  if(!event?.organizationId||!event.ticketEndsAt||!Number.isFinite(Date.parse(event.ticketEndsAt))||Date.parse(event.ticketEndsAt)>now.getTime())return false;
+  const config=await EventTicketConfigDB.findOne({eventId:event._id,enabled:true,cancelledAt:null,registrationClosesAt:{$lte:now},postEventReportQueuedAt:null}).session(session);
+  if(!config)return false;
+  await queueTicketNotice("post_event_report",event._id,"organization",event.organizationId,String(event._id),session);
+  await EventTicketConfigDB.updateOne({_id:config._id},{$set:{postEventReportQueuedAt:now}},{session});
+  return true;
+ });
 }
