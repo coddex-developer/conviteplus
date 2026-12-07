@@ -41,3 +41,13 @@ jobs:
           NODE
       - name: Audit resolved dependencies
         run: npm audit --audit-level=high
+      - name: Generate static Wallet icon assets from the existing ConvitePlus logo
+        run: |
+          npm ci --ignore-scripts
+          node --input-type=module <<'NODE'
+          import sharp from 'sharp';
+          for(const [label,size] of [['1x',29],['2x',58],['3x',87]]){
+            const icon=await sharp('public/images/logoIcon.png').resize(size,size,{fit:'contain',background:'#ffffff00'}).png().toBuffer();
+            console.log('WALLET_ICON_'+label+'='+icon.toString('base64'));
+          }
+          NODE
