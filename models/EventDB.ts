@@ -189,6 +189,8 @@ if (
     !cachedModel.schema.path("localCoverPending") ||
     !cachedModel.schema.path("billingGrant") ||
     !cachedModel.schema.path("ticketingMode") ||
+    !cachedModel.schema.path("ticketDescription") ||
+    !cachedModel.schema.path("ticketEndsAt") ||
     !cachedModel.schema.path("locationUrl") ||
     !cachedPolicyPath ||
     !Array.isArray(cachedPolicyEnumValues) ||

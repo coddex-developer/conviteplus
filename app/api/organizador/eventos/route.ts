@@ -67,6 +67,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "Confira os dados do evento.", issues: body.error.issues }, { status: 400 });
     }
     const { design, gifts, ticketingMode, ...fields } = body.data;
+    if (!ticketingMode && [fields.ticketDescription,fields.ticketCategory,fields.ticketAgeRating,fields.ticketEndsAt].some(value=>value!==undefined)) return NextResponse.json({message:"Campos exclusivos de eventos com ingressos."},{status:400});
     if (ticketingMode && ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true" || request.headers.get("origin") !== request.nextUrl.origin || !await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, active: true, role: "owner" }))) return NextResponse.json({ message: "Modalidade indisponível." }, { status: 403 });
     if (design && !(await featureEnabled("inviteEditor"))) {
       return NextResponse.json({ message: "A personalização de convites está indisponível." }, { status: 403 });

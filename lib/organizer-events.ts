@@ -193,13 +193,7 @@ export async function updateOrganizerStudioEvent(
       timeOfEvent: event.timeOfEvent,
       rsvpDeadline: event.rsvpDeadline,
     };
-    if (event.ticketingMode) {
-      if (fields.allowOpenList === true || fields.allowCompanions === true || fields.allowRsvpChanges === true || (fields.rsvpDeadline !== undefined && fields.rsvpDeadline !== null)) throw new EventPlanLimitError("Eventos com ingressos não usam confirmação tradicional.", "EVENT_NOT_READY", 409);
-      const { default: Config } = await import("@/models/EventTicketConfigDB");
-      const config = await Config.findOne({ eventId: event._id }).session(session);
-      if (config?.enabled && (fields.dateOfEvent !== undefined && fields.dateOfEvent !== event.dateOfEvent || fields.timeOfEvent !== undefined && fields.timeOfEvent !== event.timeOfEvent || fields.addressOfEvent !== undefined && fields.addressOfEvent !== event.addressOfEvent || fields.city !== undefined && fields.city !== event.city || fields.state !== undefined && fields.state !== event.state)) throw new EventPlanLimitError("Data e local de evento com inscrições abertas exigem tratamento específico.", "EVENT_NOT_READY", 409);
-      if (config && !config.enabled) await Config.updateOne({ eventId: event._id }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
-    }
+    if (event.ticketingMode) throw new EventPlanLimitError("Edite os dados no estúdio de ingressos.", "EVENT_NOT_READY", 409);
     event.set(fields);
     validateCompanionNotice(event);
     validateSchedule({
@@ -343,6 +337,7 @@ export async function updateOrganizerEvent(
       if (config?.enabled && detailsChanged) throw new EventPlanLimitError("Alterações de evento com inscrições abertas exigem tratamento específico.", "EVENT_NOT_READY", 409);
       if (config && !config.enabled && detailsChanged) await Config.updateOne({ eventId: event._id }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     }
+    if (!event.ticketingMode && [fields.ticketDescription,fields.ticketCategory,fields.ticketAgeRating,fields.ticketEndsAt].some(value=>value!==undefined)) throw new EventPlanLimitError("Campos exclusivos de eventos com ingressos.", "EVENT_NOT_READY", 409);
     const previousPublished = event.published === true;
     const previousSchedule = {
       dateOfEvent: event.dateOfEvent,

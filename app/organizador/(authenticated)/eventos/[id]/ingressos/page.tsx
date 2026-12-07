@@ -26,7 +26,7 @@ async function Content({ params }: Props) {
   const scope = await requireOrganizerPage();
   if (!await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true })) notFound();
   const event = await getOrganizerPageEvent(id);
-  if (event.archivedAt) notFound();
+  if (event.archivedAt || !event.ticketingMode) notFound();
   const config = await EventTicketConfigDB.findOne({ eventId: id }).select("enabled cancelledAt publicListing waitlistEnabled autoRefundsAuthorizedAt").lean();
   const waiting=await TicketWaitlistDB.countDocuments({eventId:id,status:"waiting"});
   const settings = (await marketplaceSettings());

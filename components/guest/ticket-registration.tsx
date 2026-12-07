@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 
-export default function TicketRegistration({ eventId, lotId, paid = false, priceCents = 0,maxQuantity=1,coupons=false,selectedQuantity }: { eventId: string; lotId: string; paid?: boolean; priceCents?: number;maxQuantity?:number;coupons?:boolean;selectedQuantity?:number }) {
+export default function TicketRegistration({ eventId, lotId, paid = false, priceCents = 0,maxQuantity=1,coupons=false,selectedQuantity,onBusyChange }: { eventId: string; lotId: string; paid?: boolean; priceCents?: number;maxQuantity?:number;coupons?:boolean;selectedQuantity?:number;onBusyChange?:(busy:boolean)=>void }) {
   const [busy, setBusy] = useState(false);
   const [quantity,setQuantity]=useState(selectedQuantity??1);
   const inFlight = useRef(false);
@@ -15,11 +15,11 @@ export default function TicketRegistration({ eventId, lotId, paid = false, price
     if(!confirmed)window.dispatchEvent(new CustomEvent("conviteplus-ticket-selected",{detail:eventId}));
     if(paid&&!confirmed){
       if(coupons&&coupon.trim()){
-        inFlight.current=true;setBusy(true);setMessage("");try{const r=await fetch("/api/guest/events/"+encodeURIComponent(eventId)+"/ticket-coupon",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lotId,code:coupon}),cache:"no-store"});const d=await r.json();if(!r.ok||typeof d.code!=="string"||!Number.isSafeInteger(d.unitPriceCents)||d.unitPriceCents<=0||d.unitPriceCents>priceCents)throw Error();setQuote(d);}catch{setMessage("Cupom inválido ou indisponível.");return;}finally{inFlight.current=false;setBusy(false);}
+        inFlight.current=true;setBusy(true);onBusyChange?.(true);setMessage("");try{const r=await fetch("/api/guest/events/"+encodeURIComponent(eventId)+"/ticket-coupon",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lotId,code:coupon}),cache:"no-store"});const d=await r.json();if(!r.ok||typeof d.code!=="string"||!Number.isSafeInteger(d.unitPriceCents)||d.unitPriceCents<=0||d.unitPriceCents>priceCents)throw Error();setQuote(d);}catch{setMessage("Cupom inválido ou indisponível.");return;}finally{inFlight.current=false;setBusy(false);onBusyChange?.(false);}
       }else setQuote(null);
       setConfirmed(true);return;
     }
-    inFlight.current = true; setBusy(true); setMessage("");
+    inFlight.current = true; setBusy(true);onBusyChange?.(true); setMessage("");
     try {
       const response = await fetch("/api/guest/events/" + encodeURIComponent(eventId) + (paid ? "/ticket-order" : "/ticket"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(paid ? { lotId, expectedPriceCents:quote?.unitPriceCents??priceCents,quantity,...(quote?{coupon:quote.code}:{}) } : { action: "issue", lotId }), cache: "no-store" });
       const data = await response.json().catch(() => ({}));
@@ -31,7 +31,7 @@ export default function TicketRegistration({ eventId, lotId, paid = false, price
       }
       setIssued(true); setMessage("Inscrição confirmada. Gere seu QR Code na carteira quando chegar à entrada.");
     } catch { setMessage("Serviço temporariamente indisponível."); }
-    finally { inFlight.current = false; setBusy(false); setConfirmed(false); }
+    finally { inFlight.current = false; setBusy(false);onBusyChange?.(false); setConfirmed(false); }
   }
-  return <div className="space-y-2">{paid&&coupons&&!confirmed&&<label>Cupom (opcional)<input disabled={busy} value={coupon} maxLength={32} onChange={e=>{setCoupon(e.target.value);setQuote(null);}} className="ml-2 rounded-lg border p-2"/></label>}{paid&&maxQuantity>1&&selectedQuantity===undefined&&<label>Quantidade<select disabled={busy||confirmed} value={quantity} onChange={e=>setQuantity(Number(e.target.value))} className="ml-2 rounded-lg border p-2">{Array.from({length:maxQuantity},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label>}{paid && confirmed && <p role="status" className="text-sm">Confirme o total de {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((quote?.unitPriceCents??priceCents) * quantity / 100)} para {quantity} ingresso(s) de teste.{quote&&" Cupom "+quote.code+" aplicado."} O pagamento será feito exclusivamente no Mercado Pago. <button type="button" disabled={busy} className="underline" onClick={() => setConfirmed(false)}>Cancelar</button></p>}{!issued && <button type="button" disabled={busy} onClick={() => void issue()} className="min-h-11 rounded-xl border px-4 font-semibold disabled:opacity-50">{busy ? "Confirmando..." : paid ? (confirmed ? "Confirmar e ir ao Mercado Pago" : "Comprar ingresso (teste)") : "Emitir ingresso gratuito"}</button>}<p role="status" className="text-sm">{message}</p><Link className="text-sm underline" href="/convidado/ingressos">Abrir carteira de ingressos</Link></div>;
+  return <div className="space-y-2">{paid&&coupons&&!confirmed&&<label>Cupom (opcional)<input disabled={busy} value={coupon} maxLength={32} onChange={e=>{setCoupon(e.target.value);setQuote(null);}} className="ml-2 rounded-lg border p-2"/></label>}{paid&&maxQuantity>1&&selectedQuantity===undefined&&<label>Quantidade<select disabled={busy||confirmed} value={quantity} onChange={e=>setQuantity(Number(e.target.value))} className="ml-2 rounded-lg border p-2">{Array.from({length:maxQuantity},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label>}{paid && confirmed && <p role="status" className="text-sm">Confirme o total de {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((quote?.unitPriceCents??priceCents) * quantity / 100)} para {quantity} ingresso(s) de teste.{quote&&" Cupom "+quote.code+" aplicado."} O pagamento será feito exclusivamente no Mercado Pago. <button type="button" disabled={busy} className="underline" onClick={() => setConfirmed(false)}>Cancelar</button></p>}{!issued && <button type="button" disabled={busy} onClick={() => void issue()} className="min-h-11 w-full rounded-xl bg-app-brand px-4 font-semibold text-white disabled:opacity-50">{busy ? "Confirmando..." : paid ? (confirmed ? "Confirmar e ir ao Mercado Pago" : "Comprar ingresso (teste)") : "Emitir ingresso gratuito"}</button>}<p role="status" className="text-sm">{message}</p><Link className="text-sm underline" href="/convidado/ingressos">Abrir carteira de ingressos</Link></div>;
 }
