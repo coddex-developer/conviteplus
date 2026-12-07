@@ -2,6 +2,7 @@ export type TicketLotDraft = {
   name: string;
   priceCents: number;
   capacity: number;
+  maxPerBuyer:number;
   startsAt: Date;
   endsAt: Date;
   entryClosesAt: Date | null;
@@ -21,6 +22,8 @@ export function validateLotDraft(input: unknown, now = new Date()): TicketLotDra
   const name = row.name.trim();
   const priceCents = row.priceCents;
   const capacity = row.capacity;
+  const maxPerBuyer=row.maxPerBuyer??10;
+  if(typeof maxPerBuyer!=="number"||!Number.isSafeInteger(maxPerBuyer)||maxPerBuyer<1||maxPerBuyer>10)return null;
   const startsAt = new Date(row.startsAt);
   const endsAt = new Date(row.endsAt);
   if (name.length < 2 || name.length > 80 || !Number.isSafeInteger(priceCents) || priceCents < 0 || priceCents > 99999999 || !Number.isSafeInteger(capacity) || capacity < 1 || capacity > 100000) return null;
@@ -31,5 +34,5 @@ export function validateLotDraft(input: unknown, now = new Date()): TicketLotDra
   if (entryClosesAt && (!Number.isFinite(entryClosesAt.getTime()) || entryClosesAt < endsAt)) return null;
   const predecessorLotId = row.predecessorLotId ?? null;
   if (predecessorLotId !== null && (typeof predecessorLotId !== "string" || !/^[a-f0-9]{24}$/i.test(predecessorLotId))) return null;
-  return { name, priceCents, capacity, startsAt, endsAt, entryClosesAt, predecessorLotId };
+  return { name, priceCents, capacity,maxPerBuyer, startsAt, endsAt, entryClosesAt, predecessorLotId };
 }

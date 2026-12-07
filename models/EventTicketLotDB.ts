@@ -5,6 +5,7 @@ const schema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, maxlength: 80 },
   priceCents: { type: Number, required: true, min: 0, max: 99999999, validate: Number.isSafeInteger },
   capacity: { type: Number, required: true, min: 1, max: 100000, validate: Number.isSafeInteger },
+  maxPerBuyer:{type:Number,default:10,min:1,max:10,validate:Number.isSafeInteger},
   startsAt: { type: Date, required: true },
   endsAt: { type: Date, required: true },
   entryClosesAt: { type: Date, default: null },

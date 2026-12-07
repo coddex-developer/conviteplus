@@ -4,6 +4,7 @@ import { Types } from "mongoose";
 import dbConnect from "@/lib/mongodb";
 import { getOrganizerScope } from "@/lib/organizer-auth";
 import { withDbTransaction } from "@/lib/db-transaction";
+import {readSmallJson} from "@/lib/ticketing/request-body";
 import { validateLotDraft } from "@/lib/ticketing/lot-rules";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import EventDB from "@/models/EventDB";
@@ -20,30 +21,30 @@ async function authorize(request: NextRequest, context: Context) {
   await dbConnect();
   const scope = await getOrganizerScope(request);
   if (!scope || !await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true })) return null;
-  return { eventId: new Types.ObjectId(id), organizationId: scope.organizationId };
+  return { eventId: new Types.ObjectId(id), organizationId: scope.organizationId,actorId:scope.userId };
 }
 export async function GET(request: NextRequest, context: Context) {
   const auth = await authorize(request, context);
   if (!auth || !await EventDB.exists({ _id: auth.eventId, organizationId: auth.organizationId, archivedAt: null, ticketingMode: true })) return result({ code: "NOT_FOUND" }, 404);
-  const lots = await EventTicketLotDB.find(auth).select("_id name priceCents capacity allocated startsAt endsAt entryClosesAt status predecessorLotId").sort({ startsAt: 1, _id: 1 }).limit(100).lean();
+  const lots = await EventTicketLotDB.find({eventId:auth.eventId,organizationId:auth.organizationId}).select("_id name priceCents capacity maxPerBuyer allocated startsAt endsAt entryClosesAt status predecessorLotId").sort({ startsAt: 1, _id: 1 }).limit(100).lean();
   return result({ lots });
 }
 export async function POST(request: NextRequest, context: Context) {
   if (request.headers.get("origin") !== request.nextUrl.origin) return result({ code: "FORBIDDEN" }, 403);
   const auth = await authorize(request, context);
   if (!auth) return result({ code: "NOT_FOUND" }, 404);
-  const draft = validateLotDraft(await request.json().catch(() => null));
+  const draft = validateLotDraft(await readSmallJson(request,4096));
   if (!draft) return result({ code: "INVALID_LOT" }, 400);
   const paidEnabled = draft.priceCents > 0 && (await ticketValue("TICKETING_SALES_PAUSED")) !== "true" && Boolean(await sellerCredentials(auth.organizationId));
   const created = await withDbTransaction(async session => {
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.organizationId, archivedAt: null, ticketingMode: true }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
-    if (!event) return null;
+    if (!event||!await OrganizationMemberDB.exists({organizationId:auth.organizationId,userId:auth.actorId,role:"owner",active:true}).session(session)) return null;
     const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId }).session(session);
-    if (!config || config.cancelledAt || draft.endsAt > config.registrationClosesAt) return null;
-    if(draft.predecessorLotId&&!await EventTicketLotDB.exists({...auth,_id:draft.predecessorLotId}).session(session))return null;
-    const totals = await EventTicketLotDB.aggregate<{ count: number; capacity: number }>([{ $match: auth }, { $group: { _id: null, count: { $sum: 1 }, capacity: { $sum: "$capacity" } } }]).session(session);
+    if (!config || config.cancelledAt || draft.endsAt > config.registrationClosesAt || (event.ticketEndsAt&&(draft.endsAt>new Date(event.ticketEndsAt)||Boolean(draft.entryClosesAt&&draft.entryClosesAt>new Date(event.ticketEndsAt))))) return null;
+    if(draft.predecessorLotId&&!await EventTicketLotDB.exists({eventId:auth.eventId,organizationId:auth.organizationId,_id:draft.predecessorLotId}).session(session))return null;
+    const totals = await EventTicketLotDB.aggregate<{ count: number; capacity: number }>([{ $match: {eventId:auth.eventId,organizationId:auth.organizationId} }, { $group: { _id: null, count: { $sum: 1 }, capacity: { $sum: "$capacity" } } }]).session(session);
     if ((totals[0]?.count ?? 0) >= 100 || (totals[0]?.capacity ?? 0) + draft.capacity > config.capacity) return null;
-    const [lot] = await EventTicketLotDB.create([{ ...auth, ...draft, status: config.enabled && event.ticketingMode && (draft.priceCents===0?(await ticketValue("TICKETING_FREE_ENABLED"))==="true":paidEnabled) ? "active" : "draft" }], { session });
+    const [lot] = await EventTicketLotDB.create([{ eventId:auth.eventId,organizationId:auth.organizationId, ...draft, status: config.enabled && event.ticketingMode && (draft.priceCents===0?(await ticketValue("TICKETING_FREE_ENABLED"))==="true":paidEnabled) ? "active" : "draft" }], { session });
     if (!config.enabled) await EventTicketConfigDB.updateOne({ eventId: auth.eventId }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     return String(lot._id);
   });
@@ -57,13 +58,38 @@ export async function DELETE(request: NextRequest, context: Context) {
   if (typeof body?.id !== "string" || !/^[a-f0-9]{24}$/i.test(body.id)) return result({ code: "INVALID_ID" }, 400);
   const removed = await withDbTransaction(async session => {
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.organizationId, archivedAt: null, ticketingMode: true }, { $inc: { guestQuotaGuard: 1 } }, { session });
-    if (!event) return false;
+    if (!event||!await OrganizationMemberDB.exists({organizationId:auth.organizationId,userId:auth.actorId,role:"owner",active:true}).session(session)) return false;
     const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId, enabled: false, cancelledAt: null }).session(session);
     if (!config || config.allocated !== 0) return false;
-    if(await EventTicketLotDB.exists({...auth,predecessorLotId:body.id}).session(session))return false;
-    const deletion = await EventTicketLotDB.deleteOne({ ...auth, _id: body.id, status: "draft" }, { session });
+    if(await EventTicketLotDB.exists({eventId:auth.eventId,organizationId:auth.organizationId,predecessorLotId:body.id}).session(session))return false;
+    const deletion = await EventTicketLotDB.deleteOne({ eventId:auth.eventId,organizationId:auth.organizationId, _id: body.id, status: "draft" }, { session });
     if (deletion.deletedCount === 1) await EventTicketConfigDB.updateOne({ eventId: auth.eventId }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     return deletion.deletedCount === 1;
   });
   return removed ? result({ removed: true }) : result({ code: "LOT_CONFLICT" }, 409);
+}
+
+export async function PATCH(request:NextRequest,context:Context){
+ if(request.headers.get("origin")!==request.nextUrl.origin)return result({code:"FORBIDDEN"},403);
+ const auth=await authorize(request,context);if(!auth)return result({code:"NOT_FOUND"},404);
+ const raw=await readSmallJson(request,4096);if(!raw||typeof raw!=="object"||Array.isArray(raw))return result({code:"INVALID_LOT"},400);
+ const {id,action,...fields}=raw as Record<string,unknown>;
+ if(typeof id!=="string"||!/^[a-f0-9]{24}$/i.test(id)||(action!=="edit"&&action!=="close"))return result({code:"INVALID_LOT"},400);
+ const draft=action==="edit"?validateLotDraft(fields):null;if(action==="edit"&&!draft)return result({code:"INVALID_LOT"},400);
+ const filter={eventId:auth.eventId,organizationId:auth.organizationId};
+ const ok=await withDbTransaction(async session=>{
+  const event=await EventDB.findOneAndUpdate({_id:auth.eventId,organizationId:auth.organizationId,ticketingMode:true,archivedAt:null},{$inc:{guestQuotaGuard:1}},{session,new:true});
+  if(!event||!await OrganizationMemberDB.exists({organizationId:auth.organizationId,userId:auth.actorId,role:"owner",active:true}).session(session))return false;
+  const config=await EventTicketConfigDB.findOne({eventId:auth.eventId,cancelledAt:null}).session(session);
+  const lot=await EventTicketLotDB.findOne({...filter,_id:id}).session(session);if(!config||!lot||lot.status==="closed")return false;
+  if(action==="close"){if(Object.keys(fields).length||lot.status!=="active")return false;await EventTicketLotDB.updateOne({...filter,_id:id,status:"active"},{$set:{status:"closed"}},{session});return true;}
+  // Only unpublished and unallocated lots can change contractual terms.
+  if(!draft||config.enabled||lot.status!=="draft"||lot.allocated||String(draft.predecessorLotId??"")!==String(lot.predecessorLotId??"")||draft.endsAt>config.registrationClosesAt||(event.ticketEndsAt&&(draft.endsAt>new Date(event.ticketEndsAt)||Boolean(draft.entryClosesAt&&draft.entryClosesAt>new Date(event.ticketEndsAt)))))return false;
+  const totals=await EventTicketLotDB.aggregate<{capacity:number}>([{$match:{...filter,_id:{$ne:lot._id}}},{$group:{_id:null,capacity:{$sum:"$capacity"}}}]).session(session);
+  if((totals[0]?.capacity??0)+draft.capacity>config.capacity)return false;
+  const {predecessorLotId,...values}=draft;
+  await EventTicketLotDB.updateOne({...filter,_id:id,status:"draft"},{$set:values},{session,runValidators:true});
+  await EventTicketConfigDB.updateOne({eventId:auth.eventId},{$set:{reviewedAt:null,reviewedBy:null,reviewVersion:0}},{session});return true;
+ });
+ return result({saved:ok},ok?200:409);
 }

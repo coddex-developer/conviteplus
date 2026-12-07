@@ -151,6 +151,10 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     await assert.rejects(startTicketOrder(String(cart.eventId),buyer,[{...cartLines[0],expectedPriceCents:4999},cartLines[1]]));
     assert.equal((await Config.findOne({eventId:cart.eventId})).allocated,0);
     assert.equal(await Order.countDocuments({eventId:cart.eventId}),0);
+    await Config.updateOne({eventId:cart.eventId},{$set:{maxPerBuyer:1}});
+    await assert.rejects(startTicketOrder(String(cart.eventId),buyer,cartLines),e=>e.code==="BUYER_LIMIT");
+    assert.equal((await Config.findOne({eventId:cart.eventId})).allocated,0);
+    await Config.updateOne({eventId:cart.eventId},{$set:{maxPerBuyer:3}});
     const checkout=await startTicketOrder(String(cart.eventId),buyer,cartLines);
     const cartOrder=await Order.findOne({eventId:cart.eventId,accountId:buyer});
     assert.equal(cartOrder.grossCents,5000);
@@ -166,6 +170,10 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     assert.equal(await Ticket.countDocuments({orderId:cartOrder._id,status:"issued"}),2);
     assert.equal((await Order.findById(cartOrder._id)).checkoutSlot,false);
     await assert.rejects(startTicketOrder(String(cart.eventId),buyer,cartLines));
+    await Lot.updateOne({_id:cart.lotId},{$set:{maxPerBuyer:1}});
+    await assert.rejects(startTicketOrder(String(cart.eventId),buyer,[cartLines[0]]),e=>e.code==="BUYER_LIMIT");
+    assert.equal((await Config.findOne({eventId:cart.eventId})).allocated,2);
+    await Lot.updateOne({_id:cart.lotId},{$set:{maxPerBuyer:2}});
     await startTicketOrder(String(cart.eventId),buyer,[cartLines[0]]);
     assert.equal(await Order.countDocuments({eventId:cart.eventId}),2);
     assert.equal((await Config.findOne({eventId:cart.eventId})).allocated,3);

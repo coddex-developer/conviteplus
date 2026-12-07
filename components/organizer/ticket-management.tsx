@@ -6,6 +6,7 @@ import { isTicketTokenFormat } from "@/lib/ticketing/token-format";
 const checkInMessages: Record<string, string> = { INVALID_TICKET: "Ingresso inválido ou de outro evento. Entrada negada.", TICKET_ALREADY_USED: "Ingresso já utilizado. Entrada negada.", TICKET_INVALID_OR_USED: "Ingresso inválido ou já utilizado. Entrada negada.", TICKET_CANCELLED: "Ingresso cancelado. Entrada negada.", TICKET_NOT_APPROVED: "Ingresso não aprovado. Entrada negada.", TICKET_CODE_EXPIRED: "QR Code expirado. Solicite um novo na carteira.", ENTRY_DEADLINE_PASSED: "Prazo de entrada encerrado. Entrada negada.", FORBIDDEN: "Sem permissão para validar entradas.", EVENT_UNAVAILABLE: "Evento indisponível para check-in.", RATE_LIMITED: "Limite de leituras atingido. Aguarde um minuto.", CHECK_IN_ERROR: "Validação indisponível. Não autorize a entrada." };
 
 export default function TicketManagement({ eventId, eventName, freeEnabled = false }: { eventId: string; eventName: string; freeEnabled?: boolean }) {
+  const [maxPerBuyer,setMaxPerBuyer]=useState("10");
   const [capacity, setCapacity] = useState("100");
   const [deadline, setDeadline] = useState("");
   const [token, setToken] = useState("");
@@ -21,11 +22,12 @@ export default function TicketManagement({ eventId, eventName, freeEnabled = fal
       const response = await fetch(base + (action === "check" ? "/ticket-check-in" : "/tickets"), {
         method: action === "save" ? "PUT" : action === "check" || action === "enable" ? "POST" : "GET",
         headers: { "Content-Type": "application/json" },
-        ...(action === "save" ? { body: JSON.stringify({ capacity: Number(capacity), registrationClosesAt: parseEventDateTime(deadline.slice(0, 10), deadline.slice(11, 16))?.toISOString() }) } : action === "check" ? { body: JSON.stringify({ token: token.trim() }) } : action === "enable" ? { body: JSON.stringify({ action: "enable" }) } : {}),
+        ...(action === "save" ? { body: JSON.stringify({ capacity: Number(capacity),maxPerBuyer:Number(maxPerBuyer), registrationClosesAt: parseEventDateTime(deadline.slice(0, 10), deadline.slice(11, 16))?.toISOString() }) } : action === "check" ? { body: JSON.stringify({ token: token.trim() }) } : action === "enable" ? { body: JSON.stringify({ action: "enable" }) } : {}),
         cache: "no-store",
       });
       if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(action === "check" ? checkInMessages[error.code] ?? "Validação indisponível. Não autorize a entrada." : "Operação indisponível ou dados inválidos."); }
       const data = await response.json();
+      if(action==="refresh"&&data.config){setMaxPerBuyer(String(data.config.maxPerBuyer??10));setCapacity(String(data.config.capacity));}
       if (action === "refresh" && data.config) setStats({ allocated: data.config.allocated, capacity: data.config.capacity, used: data.used });
       if (action === "check") {
         if (data.code !== "CHECK_IN_APPROVED" || typeof data.checkedInAt !== "string" || !Number.isFinite(Date.parse(data.checkedInAt))) throw new Error("Confirmação inválida. Não autorize a entrada.");
@@ -40,7 +42,7 @@ export default function TicketManagement({ eventId, eventName, freeEnabled = fal
     <p>Configure capacidade e lotes; a ativação exige evento publicado e sem convidados tradicionais.</p>
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); void run("save"); }}>
       <label className="block">Capacidade<input className="block w-full rounded-lg border p-2" type="number" min="1" max="100000" required value={capacity} onChange={e => setCapacity(e.target.value)} /></label>
-      <label className="block">Encerramento das inscrições (horário de Brasília)<input className="block w-full rounded-lg border p-2" type="datetime-local" required value={deadline} onChange={e => setDeadline(e.target.value)} /></label>
+      <label className="block">Limite por comprador<input className="block w-full rounded-lg border p-2" type="number" min={1} max={10} required value={maxPerBuyer} onChange={e=>setMaxPerBuyer(e.target.value)}/></label><label className="block">Encerramento das inscrições (horário de Brasília)<input className="block w-full rounded-lg border p-2" type="datetime-local" required value={deadline} onChange={e => setDeadline(e.target.value)} /></label>
       <button className="rounded-lg border px-4 py-2" disabled={busy}>Salvar configuração</button>
     </form>
     <button className="rounded-lg border px-4 py-2" disabled={busy} onClick={() => void run("refresh")}>Consultar ocupação</button>

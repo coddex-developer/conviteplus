@@ -19,7 +19,7 @@ import TicketTraffic from "@/components/guest/ticket-traffic";
 import {ticketIndexV2Ready} from "@/lib/ticketing/index-readiness";
 import { sequenceOpen,type SequenceLot } from "@/lib/ticketing/lot-sequence-rules";
 export const metadata: Metadata = { title: "ConvitePlus | Ingressos", robots: { index: false, follow: false } };
-type Lot = SequenceLot & {name:string;priceCents:number;startsAt:Date;entryClosesAt?:Date|null};
+type Lot = SequenceLot & {name:string;priceCents:number;maxPerBuyer?:number;startsAt:Date;entryClosesAt?:Date|null};
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{lot?:string;quantity?:string;cart?:string}> };
 async function Content({ params,searchParams }: Props) {
   const { id } = await params;
@@ -37,7 +37,7 @@ async function Content({ params,searchParams }: Props) {
   const settings=await marketplaceSettings();
   const paidEnabled = Boolean(settings)&&(await ticketValue("TICKETING_SALES_PAUSED")) !== "true" && Boolean(event.organizationId && await sellerCredentials(event.organizationId));
   const couponEnabled = Boolean(settings&&(await ticketValue(settings.mode==="test"?"TICKETING_COUPONS_TEST_ENABLED":"TICKETING_COUPONS_ENABLED")) === "true");
-  const all = open ? await EventTicketLotDB.find({eventId:id,organizationId:event.organizationId}).select("name priceCents capacity allocated entryClosesAt predecessorLotId status startsAt endsAt").sort({startsAt:1}).limit(100).lean<Lot[]>() : [];
+  const all = open ? await EventTicketLotDB.find({eventId:id,organizationId:event.organizationId}).select("name priceCents capacity maxPerBuyer allocated entryClosesAt predecessorLotId status startsAt endsAt").sort({startsAt:1}).limit(100).lean<Lot[]>() : [];
   const byId=new Map<string,SequenceLot>(all.map(lot=>[String(lot._id),lot]));
   const currentLots=all.filter(lot=>lot.status==="active"&&lot.startsAt<=now&&new Date(lot.endsAt)>now&&sequenceOpen(lot,byId,now));
   const freeEnabled=(await ticketValue("TICKETING_FREE_ENABLED"))==="true";
@@ -47,14 +47,14 @@ async function Content({ params,searchParams }: Props) {
   const wait=identity?await TicketWaitlistDB.findOne({eventId:id,accountId:identity.accountId,status:{$in:["waiting","notified"]}}).select("status").lean():null;
   const full=Boolean(open&&currentLots.length>0&&(config.allocated>=config.capacity||currentLots.every(lot=>(lot.allocated??0)>=lot.capacity)));
   const remaining=Math.max(0,config.capacity-config.allocated);
-  const choices=lots.map(lot=>({id:String(lot._id),name:lot.name,priceCents:lot.priceCents,available:Math.max(0,Math.min(remaining,lot.capacity-(lot.allocated??0))),maxQuantity:Math.max(0,Math.min(lot.priceCents>0&&multi?10:1,remaining,lot.capacity-(lot.allocated??0))),entryClosesAt:lot.entryClosesAt?new Date(lot.entryClosesAt).toISOString():null}));
+  const choices=lots.map(lot=>({id:String(lot._id),name:lot.name,priceCents:lot.priceCents,available:Math.max(0,Math.min(remaining,lot.capacity-(lot.allocated??0))),maxQuantity:Math.max(0,Math.min(lot.priceCents>0&&multi?10:1,config.maxPerBuyer??10,lot.maxPerBuyer??10,remaining,lot.capacity-(lot.allocated??0))),entryClosesAt:lot.entryClosesAt?new Date(lot.entryClosesAt).toISOString():null}));
   return <div className="app-scope min-h-screen bg-app-canvas pb-20 text-app-ink lg:pb-0">
     <header className="sticky top-0 z-20 border-b border-app-line bg-app-surface"><div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-8"><Link href="/" className="flex items-center gap-2 font-heading text-xl font-bold"><img src="/images/logo.png" alt="" className="size-9 object-contain"/>ConvitePlus</Link><Link className="rounded-xl border border-app-line px-4 py-2 text-sm font-semibold" href={identity?"/convidado/ingressos":"/convidado/entrar?next="+encodeURIComponent("/ingressos/"+id)}>{identity?"Meus ingressos":"Entrar"}</Link></div></header>
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-8">
       <Link href="/ingressos" className="text-sm font-semibold text-app-brand-ink">← Todos os eventos</Link>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-8">
         <div>{open?<TicketEventSummary event={{eventName:event.eventName,dateOfEvent:event.dateOfEvent,timeOfEvent:event.timeOfEvent,addressOfEvent:event.addressOfEvent,city:event.city,state:event.state,image:event.image,description:event.ticketDescription??invitationDesignForClient(event.invitationPublished)?.message??"",category:event.ticketCategory??"",ageRating:event.ticketAgeRating??"",endsAt:event.ticketEndsAt??null,locationUrl:event.locationUrl??"",organizerDisplayName:config.organizerDisplayName??"",publicRules:config.publicRules??""}}/>:<h1 className="font-heading text-3xl font-bold break-words">{event.eventName}</h1>}</div>
-        <aside className="space-y-4 lg:sticky lg:top-24"><TicketPurchasePanel eventId={id} lots={choices} authenticated={Boolean(identity)} coupons={paidEnabled&&couponEnabled} mode={settings?.mode??"test"} open={open} initialLot={typeof selection.lot==="string"?selection.lot:undefined} initialQuantity={initialQuantity} multi={multi} remaining={remaining} initialCart={typeof selection.cart==="string"?selection.cart:undefined}/>
+        <aside className="space-y-4 lg:sticky lg:top-24"><TicketPurchasePanel eventId={id} lots={choices} authenticated={Boolean(identity)} coupons={paidEnabled&&couponEnabled} mode={settings?.mode??"test"} open={open} initialLot={typeof selection.lot==="string"?selection.lot:undefined} initialQuantity={initialQuantity} multi={multi} remaining={Math.min(remaining,config.maxPerBuyer??10)} buyerLimit={config.maxPerBuyer??10} initialCart={typeof selection.cart==="string"?selection.cart:undefined}/>
         {config.waitlistEnabled&&open&&(full||wait)&&(identity?<TicketWaitlist eventId={id} joined={Boolean(wait)}/>:<Link href={"/convidado/entrar?next="+encodeURIComponent("/ingressos/"+id)}>Entrar para consultar a lista de espera</Link>)}</aside>
       </div>{open&&<TicketTraffic eventId={id}/>}
     </main><footer className="border-t border-app-line px-4 py-6 text-center text-sm text-app-ink-muted">ConvitePlus · Plataforma de convites e ingressos</footer>

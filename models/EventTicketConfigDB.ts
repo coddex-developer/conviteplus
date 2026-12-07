@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const schema = new mongoose.Schema({
   eventId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true, unique: true },
   capacity: { type: Number, required: true, min: 1, max: 100000, validate: Number.isSafeInteger },
+  maxPerBuyer:{type:Number,default:10,min:1,max:10,validate:Number.isSafeInteger},
   allocated: { type: Number, required: true, default: 0, min: 0, validate: Number.isSafeInteger },
   enabled: { type: Boolean, default: false },
   publicListing:{type:Boolean,default:false},

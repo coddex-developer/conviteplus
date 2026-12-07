@@ -58,7 +58,7 @@ export async function startTicketOrder(eventId:string,accountId:string,rawLines:
    throw new TicketError("ORDER_EXISTS",409);
   }
   const held=await EventTicketDB.countDocuments({eventId:eventKey,accountId:accountKey,status:{$ne:"cancelled"}}).session(session);
-  if((!v2&&held>0)||held+quantity>10)throw new TicketError("BUYER_LIMIT",409);
+  if((!v2&&held>0)||held+quantity>(config.maxPerBuyer??10))throw new TicketError("BUYER_LIMIT",409);
   const freeLots=await EventTicketLotDB.find({eventId:eventKey,organizationId:event.organizationId,priceCents:0}).select("_id").session(session).lean<{_id:Types.ObjectId}[]>();
   const freeIds=new Set(freeLots.map(lot=>String(lot._id))),freeQty=lines.reduce((sum,line)=>sum+(freeIds.has(line.lotId)?line.quantity:0),0);
   if(freeQty>1||(freeQty>0&&((await ticketValue("TICKETING_FREE_ENABLED"))!=="true"||await EventTicketDB.exists({eventId:eventKey,accountId:accountKey,lotId:{$in:freeLots.map(lot=>lot._id)},status:{$ne:"cancelled"}}).session(session))))throw new TicketError("FREE_LIMIT",409);
@@ -72,6 +72,8 @@ export async function startTicketOrder(eventId:string,accountId:string,rawLines:
    const lotKey=id(line.lotId);
    const lot=await EventTicketLotDB.findOneAndUpdate({_id:lotKey,eventId:eventKey,organizationId:event.organizationId,status:"active",startsAt:{$lte:now},endsAt:{$gt:now},$expr:{$lte:[{$add:[{$ifNull:["$allocated",0]},line.quantity]},"$capacity"]}},{$inc:{allocated:line.quantity}},{new:true,session});
    if(!lot)throw new TicketError("LOT_UNAVAILABLE",409);
+   const heldInLot=await EventTicketDB.countDocuments({eventId:eventKey,accountId:accountKey,lotId:lotKey,status:{$ne:"cancelled"}}).session(session);
+   if(heldInLot+line.quantity>(lot.maxPerBuyer??10))throw new TicketError("BUYER_LIMIT",409);
    const unit=lot.priceCents>0&&couponBps!==null?discountedUnitPrice(lot.priceCents,couponBps):lot.priceCents;
    if(unit===null||unit!==line.expectedPriceCents)throw new TicketError("PRICE_CHANGED",409);
    const seats=Array.from({length:line.quantity},()=>new Types.ObjectId()),offset=ticketIds.length;ticketIds.push(...seats);

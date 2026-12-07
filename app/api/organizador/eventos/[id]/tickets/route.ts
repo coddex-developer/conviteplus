@@ -35,6 +35,8 @@ export async function PUT(request: NextRequest, context: Context) {
   if (!auth) return new NextResponse(null, { status: 404 });
   const body = await request.json().catch(() => null);
   const capacity = body?.capacity;
+  const maxPerBuyer=body?.maxPerBuyer;
+  if(maxPerBuyer!==undefined&&(!Number.isSafeInteger(maxPerBuyer)||maxPerBuyer<1||maxPerBuyer>10))return NextResponse.json({code:"INVALID_CONFIG"},{status:400});
   const closes = new Date(typeof body?.registrationClosesAt === "string" ? body.registrationClosesAt : "");
   if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 100000 || !Number.isFinite(closes.getTime()) || closes.getTime() <= Date.now()) return NextResponse.json({ code: "INVALID_CONFIG" }, { status: 400 });
   const result = await withDbTransaction(async session => {
@@ -50,7 +52,7 @@ export async function PUT(request: NextRequest, context: Context) {
     if (lotTotals[0] && (capacity < lotTotals[0].capacity || closes < lotTotals[0].lastEnd)) return null;
     if (event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session)) return null;
     // Keep the existing enabled status; activation is a separate, explicit action.
-    return EventTicketConfigDB.findOneAndUpdate({ eventId: auth.eventId }, { $set: { capacity, registrationClosesAt: closes, ...(existing?.enabled ? {} : { reviewedAt: null, reviewedBy: null, reviewVersion: 0 }) }, $setOnInsert: { allocated: 0, enabled: false } }, { upsert: true, new: true, session, runValidators: true });
+    return EventTicketConfigDB.findOneAndUpdate({ eventId: auth.eventId }, { $set: { capacity, ...(maxPerBuyer!==undefined?{maxPerBuyer}:{}), registrationClosesAt: closes, ...(existing?.enabled ? {} : { reviewedAt: null, reviewedBy: null, reviewVersion: 0 }) }, $setOnInsert: { allocated: 0, enabled: false } }, { upsert: true, new: true, session, runValidators: true });
   });
   if (!result) return NextResponse.json({ code: "CONFIG_CONFLICT" }, { status: 409 });
   return NextResponse.json({ config: result }, { headers: { "Cache-Control": "no-store" } });
