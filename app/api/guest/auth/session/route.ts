@@ -1,3 +1,4 @@
+import {sameOrigin} from "@/lib/ticketing/same-origin";
 import {
   getGuestSessionIdentity,
   guestAuthorizationError,
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if(request.headers.get("origin")!==request.nextUrl.origin)return NextResponse.json({message:"Origem não autorizada"},{status:403});
+  if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
   const response = NextResponse.json({ authenticated: false },{headers:{"Cache-Control":"private, no-store"}});
   if(request.nextUrl.searchParams.get("scope")==="all"){
     const identity=await getGuestSessionIdentity(request);

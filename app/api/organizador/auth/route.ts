@@ -1,3 +1,6 @@
+import {readSmallJson} from "@/lib/ticketing/request-body";
+import {allowEmailAuth} from "@/lib/auth-request-guard";
+import {sameOrigin} from "@/lib/ticketing/same-origin";
 import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -26,11 +29,13 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const parsed = Login.safeParse(await request.json().catch(() => null));
+  if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
+  const parsed = Login.safeParse(await readSmallJson(request,2048));
   if (!parsed.success) return NextResponse.json({ message: "Confira o e-mail e o código." }, { status: 400 });
   const { email, code, organizationId } = parsed.data;
 
   try {
+    if(!await allowEmailAuth(request,email,"verify"))return NextResponse.json({message:"Muitas tentativas. Aguarde antes de continuar."},{status:429,headers:{"Retry-After":"60","Cache-Control":"no-store"}});
     await dbConnect();
     const verification = await verifyOtp(email, "organizer_login", code);
     if (!verification.ok) {
@@ -140,7 +145,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if(request.headers.get("origin")!==request.nextUrl.origin)return NextResponse.json({message:"Origem não autorizada"},{status:403});
+  if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
   const response = NextResponse.json({ authenticated: false },{headers:{"Cache-Control":"private, no-store"}});
   if(request.nextUrl.searchParams.get("scope")==="all"){
     const identity=await getOrganizerScope(request);

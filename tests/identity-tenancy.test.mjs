@@ -448,6 +448,9 @@ test("email organizer login provisions a new account and organization", async ()
     async save() { return this; }
   }
   const { POST } = loadSource("app/api/organizador/auth/route.ts", {
+    "@/lib/ticketing/same-origin":loadSource("lib/ticketing/same-origin.ts",{}),
+    "@/lib/ticketing/request-body":loadSource("lib/ticketing/request-body.ts",{}),
+    "@/lib/auth-request-guard":{allowEmailAuth:async()=>true},
     "@/lib/shared-profile-picture": {},
     "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
     "@/lib/guest-otp": { verifyOtp: async () => ({ ok: true }) },
@@ -462,6 +465,7 @@ test("email organizer login provisions a new account and organization", async ()
 
   const result = await POST(new NextRequest(origin + "/api/organizador/auth", {
     method: "POST",
+    headers:{Origin:origin,"Content-Type":"application/json"},
     body: JSON.stringify({ email: "new-organizer@example.com", code: "123456" }),
   }));
   assert.equal(result.status, 200);
@@ -541,6 +545,9 @@ test("organizer code requests report failed delivery and keep unknown addresses 
   let registered = true;
   let sendCount = 0;
   const { POST } = loadSource("app/api/organizador/auth/codigo/route.ts", {
+    "@/lib/ticketing/same-origin":loadSource("lib/ticketing/same-origin.ts",{}),
+    "@/lib/ticketing/request-body":loadSource("lib/ticketing/request-body.ts",{}),
+    "@/lib/auth-request-guard":{allowEmailAuth:async()=>true},
     "@/lib/mongodb": async () => {},
     "@/models/UserDB": {
       findOne: () => ({
@@ -558,7 +565,7 @@ test("organizer code requests report failed delivery and keep unknown addresses 
         : { ok: true, expiresInSec: 600, retryAfterSec: 60 };
     } },
   });
-  const request = () => new NextRequest(origin + "/codigo", { method: "POST", body: JSON.stringify({ email: "organizer@example.test" }) });
+  const request = () => new NextRequest(origin + "/codigo", { method: "POST", headers:{Origin:origin,"Content-Type":"application/json"},body: JSON.stringify({ email: "organizer@example.test" }) });
   assert.equal((await POST(request())).status, 502);
   registered = false;
   assert.equal((await POST(request())).status, 200);

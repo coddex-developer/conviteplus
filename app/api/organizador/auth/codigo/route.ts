@@ -1,3 +1,6 @@
+import {readSmallJson} from "@/lib/ticketing/request-body";
+import {allowEmailAuth} from "@/lib/auth-request-guard";
+import {sameOrigin} from "@/lib/ticketing/same-origin";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import dbConnect from "@/lib/mongodb";
@@ -6,10 +9,12 @@ import { requestOtp } from "@/lib/guest-otp";
 const Email = z.object({ email: z.email().trim().toLowerCase().max(254) }).strict();
 
 export async function POST(request: NextRequest) {
-  const data = Email.safeParse(await request.json().catch(() => null));
+  if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
+  const data = Email.safeParse(await readSmallJson(request,1024));
   if (!data.success) return NextResponse.json({ message: "Informe um e-mail válido." }, { status: 400 });
 
   try {
+    if(!await allowEmailAuth(request,data.data.email,"request"))return NextResponse.json({message:"Muitas tentativas. Aguarde antes de continuar."},{status:429,headers:{"Retry-After":"60","Cache-Control":"no-store"}});
     await dbConnect();
     // Even suspended users can prove email ownership; the verify endpoint still denies a session.
     const outcome = await requestOtp(data.data.email, "organizer_login");

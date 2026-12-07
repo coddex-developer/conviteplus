@@ -36,3 +36,15 @@ test("admin rejects cross-origin and oversized login bodies",async({request})=>{
  const oversized=await request.post(path,{headers:{Origin:"http://127.0.0.1:3100"},data:{username:"ci",password:"a".repeat(5000)}});
  expect(oversized.status()).toBe(400);
 });
+
+test("email authentication rejects cross-origin, oversized payloads and anonymous drafts",async({request})=>{
+ const endpoints=["/api/organizador/auth","/api/organizador/auth/codigo","/api/guest/auth/email/request","/api/guest/auth/email/verify"];
+ for(const endpoint of endpoints){
+  const bad=await request.post(endpoint,{headers:{Origin:"https://example.invalid"},data:{email:"ci@example.invalid",code:"123456"}});
+  expect(bad.status()).toBe(403);
+  const large=await request.post(endpoint,{headers:{Origin:"http://127.0.0.1:3100"},data:{email:"a".repeat(5000),code:"123456"}});
+  expect(large.status()).toBe(400);
+ }
+ const draft=await request.get("/api/organizador/ticket-draft");expect(draft.status()).toBe(403);
+ const cross=await request.put("/api/organizador/ticket-draft",{headers:{Origin:"https://example.invalid"},data:{revision:null,fields:{}}});expect(cross.status()).toBe(403);
+});
