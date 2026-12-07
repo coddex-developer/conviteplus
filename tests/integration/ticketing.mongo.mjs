@@ -15,6 +15,10 @@ const stubs = new Map([
   ["lib/ticketing/settings.ts", { ticketValue: async key => process.env[key] ?? (key === "TICKETING_SALES_PAUSED" ? "true" : undefined) }],
   ["lib/mongodb.ts",{default:async()=>mongoose,__esModule:true}],
   ["lib/billing.ts",{isEventPublicationActive:async()=>true}],
+  ["lib/admin-settings.ts",{getSmtpSettings:async()=>({enabled:false})}],
+  ["lib/email-brand.ts",{resolveBrandOrigin:async()=>null}],
+  ["lib/notifications/layout.ts",{renderNotificationEmail:()=>{throw Error("CI must not deliver mail");}}],
+  ["lib/smtp.ts",{sendNotificationEmail:async()=>{throw Error("CI must not deliver mail");},isSmtpConfigured:()=>false}],
   ["lib/ticketing/marketplace.ts",{
     marketplaceSettings:()=>({feeBps:0,mode:"test"}),
     sellerCredentials:async()=>({collectorId:"42",accessToken:"mock"}),
@@ -66,7 +70,7 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
   process.env.TICKETING_COUPONS_TEST_ENABLED="true";
   await mongoose.connect(uri,{dbName,serverSelectionTimeoutMS:10000});
   try{
-    const names=["UserDB","OrganizationDB","EventDB","GuestAccountDB","OrganizationMemberDB","RSVPDB","EventTicketConfigDB","EventTicketLotDB","EventTicketDB","EventTicketOrderDB","TicketGatePermissionDB","TicketMailDB","AuditLogDB","TicketPaymentObservationDB","TicketCouponDB"];
+    const names=["SessionDB","TicketWaitlistDB","TicketSellerDB","UserDB","OrganizationDB","EventDB","GuestAccountDB","OrganizationMemberDB","RSVPDB","EventTicketConfigDB","EventTicketLotDB","EventTicketDB","EventTicketOrderDB","TicketGatePermissionDB","TicketMailDB","AuditLogDB","TicketPaymentObservationDB","TicketCouponDB"];
     for(const name of names){const m=model(name);await m.init();await m.createCollection();}
     const Event=model("EventDB"),Account=model("GuestAccountDB"),Member=model("OrganizationMemberDB"),Config=model("EventTicketConfigDB"),Lot=model("EventTicketLotDB"),Ticket=model("EventTicketDB"),Order=model("EventTicketOrderDB"),Observation=model("TicketPaymentObservationDB"),Coupon=model("TicketCouponDB");
     const service=load("lib/ticketing/service.ts"),tokens=load("lib/ticketing/token.ts");
@@ -210,6 +214,53 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     assert.equal((await Order.findById(used.orderId)).reviewReason,"refund_used_ticket");
     assert.equal((await Config.findOne({eventId:used.eventId})).allocated,2);
     assert.equal(await processCancelledEventRefund(String(used.eventId),{organizationId,userId}),"empty");
+
+    // Bounded concurrency in a disposable replica set, never in production.
+    const loadEvent=await fixture(8);
+    const contenders=await Account.create(Array.from({length:24},(_,i)=>({email:"load"+i+"@example.invalid",emailVerified:true})));
+    const loadResults=await Promise.allSettled(contenders.map(a=>service.issueFreeTicket(String(loadEvent.eventId),String(a._id),String(loadEvent.lotId))));
+    const admitted=loadResults.filter(x=>x.status==="fulfilled");
+    assert.equal(admitted.length,8);
+    assert.equal((await Config.findOne({eventId:loadEvent.eventId})).allocated,8);
+    assert.equal((await Lot.findById(loadEvent.lotId)).allocated,8);
+    const simultaneousScans=await Promise.allSettled(admitted.flatMap(x=>[1,2].map(()=>service.checkInTicket(String(loadEvent.eventId),x.value.token,{organizationId,userId}))));
+    assert.equal(simultaneousScans.filter(x=>x.status==="fulfilled").length,8);
+    assert.equal(await Ticket.countDocuments({eventId:loadEvent.eventId,status:"used"}),8);
+
+    const Session=model("SessionDB");
+    const {revokeSubjectSessions,readSession}=load("lib/session.ts");
+    const {createHash}=require("node:crypto");
+    const raw="a".repeat(43),other="b".repeat(43),sameOtherRole="c".repeat(43);
+    const hash=token=>createHash("sha256").update(token).digest("hex");
+    await Session.create([{role:"organizer",subjectId:userId,organizationId,tokenHash:hash(raw),expiresAt:new Date(Date.now()+3600000)},{role:"organizer",subjectId:foreign.userId,organizationId:foreign.organizationId,tokenHash:hash(other),expiresAt:new Date(Date.now()+3600000)},{role:"admin",subjectId:userId,tokenHash:hash(sameOtherRole),expiresAt:new Date(Date.now()+3600000)}]);
+    const cookies=token=>({get:()=>({value:token})});
+    assert.ok(await readSession(cookies(raw),"organizer"));
+    assert.equal((await revokeSubjectSessions("organizer",userId)).deletedCount,1);
+    assert.equal(await readSession(cookies(raw),"organizer"),null);
+    assert.ok(await readSession(cookies(other),"organizer"));
+    assert.ok(await readSession(cookies(sameOtherRole),"admin"));
+
+    const {sweepEventChangeMail,sweepEventReminderMail,sweepPostEventReport}=load("lib/ticketing/mail-worker.ts");
+    const tz=load("lib/timezone.ts"),Mail=model("TicketMailDB");
+    const upcoming=await fixture(2),future=new Date(Date.now()+12*3600000);
+    const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(future).map(x=>[x.type,x.value]));
+    await Event.updateOne({_id:upcoming.eventId},{$set:{dateOfEvent:tz.dateStringInTimeZone(tz.DEFAULT_TIME_ZONE,future),timeOfEvent:parts.hour+":"+parts.minute}});
+    await service.issueFreeTicket(String(upcoming.eventId),String(accounts[0]._id),String(upcoming.lotId));
+    process.env.TICKETING_EMAIL_TEST_ENABLED="true";
+    await Config.updateOne({eventId:upcoming.eventId},{$set:{detailsRevision:1,changeNoticePending:true}});
+    assert.equal(await sweepEventChangeMail(),1);
+    await sweepEventChangeMail();
+    assert.equal(await Mail.countDocuments({eventId:upcoming.eventId,kind:"event_changed"}),1);
+    assert.equal(await sweepEventReminderMail(),1);
+    await Config.updateOne({eventId:upcoming.eventId},{$set:{nextReminderSweepAt:null}});
+    await sweepEventReminderMail();
+    assert.equal(await Mail.countDocuments({eventId:upcoming.eventId,kind:"event_reminder"}),1);
+    await Event.updateOne({_id:upcoming.eventId},{$set:{ticketEndsAt:new Date(Date.now()-60000).toISOString()}});
+    await Config.updateOne({eventId:upcoming.eventId},{$set:{registrationClosesAt:new Date(Date.now()-60000)}});
+    assert.equal(await sweepPostEventReport(),true);
+    await sweepPostEventReport();
+    assert.equal(await Mail.countDocuments({eventId:upcoming.eventId,kind:"post_event_report"}),1);
+    process.env.TICKETING_EMAIL_TEST_ENABLED="false";
   }finally{
     if(mongoose.connection.name===dbName)await mongoose.connection.dropDatabase();
     await mongoose.disconnect();

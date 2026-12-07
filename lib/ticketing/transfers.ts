@@ -47,7 +47,7 @@ export async function acceptTransfer(accountId:string,token:string){
   if(!transfer||!await eventLock(transfer.eventId,session))return false;
   const ticket=await EventTicketDB.findOne({_id:transfer.ticketId,eventId:transfer.eventId,status:"issued"}).session(session);
   if(!ticket||String(currentHolder(ticket))!==String(transfer.fromAccountId)||!await mayTransferPaid(ticket,session))return false;
-  const moved=await EventTicketDB.updateOne({_id:ticket._id,status:"issued",...holderFilter(transfer.fromAccountId)},{$set:{holderAccountId:accountId,tokenHash:hashTicketToken(createTicketToken()),tokenExpiresAt:null}},{session});
+  const moved=await EventTicketDB.updateOne({_id:ticket._id,status:"issued",...holderFilter(transfer.fromAccountId)},{$set:{holderAccountId:accountId,reminderKey:null,tokenHash:hashTicketToken(createTicketToken()),tokenExpiresAt:null}},{session});
   if(moved.modifiedCount!==1)return false;
   const now=new Date();
   const accepted=await TicketTransferDB.updateOne({_id:transfer._id,state:"pending",tokenHash:hash(token)},{$set:{state:"accepted",acceptedAt:now}},{session});

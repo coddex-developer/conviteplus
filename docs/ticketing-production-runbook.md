@@ -28,3 +28,12 @@ GitHub Actions é alternativa de baixa carga, mas agendamentos não são SLA. N�
 
 ## Aceitação
 Registrar comprovante de OAuth real, compra de valor controlado autorizada pelo titular, validação de split e repasse, reembolso confirmado, webhook repetido, concorrência e reserva abandonada; não usar dinheiro real automaticamente no CI. Verificar câmera e som em iPhone e Android físicos, navegadores, acessibilidade, convites tradicionais, três dashboards, e-mails de destinatários consentidos, rollback e alertas.
+
+## Carteiras externas
+Google Wallet: preparar conta de emissor, classe genérica aprovada e conta de serviço autorizada. Configurar GOOGLE_WALLET_ISSUER_ID, GOOGLE_WALLET_CLASS_ID, GOOGLE_WALLET_SERVICE_EMAIL, GOOGLE_WALLET_PRIVATE_KEY e GOOGLE_WALLET_PUBLIC_ORIGIN somente em produção. Ativar GOOGLE_WALLET_ENABLED após revisão. O cartão é informativo, sem QR, e abre a carteira autenticada. Não habilitar barcode na classe nem usar o cartão como prova de entrada. Um cartão salvo pode permanecer após transferência ou cancelamento, sem efeito na portaria. Referência: https://developers.google.com/wallet/generic/use-cases/jwt
+Apple Wallet: não habilitada. A resolução de passkit-generator@3.7.0 trouxe vulnerabilidades de severidade alta em Joi. Não forçar downgrade nem ignorar auditoria. Avaliar uma versão mantida e corrigida ou serviço oficial de assinatura Apple, com certificados Apple Developer e WWDR, e validar em aparelho físico. Referência: https://developer.apple.com/wallet/get-started/
+
+## Critérios de encerramento
+- Alterações de evento antes do início exigem confirmação do proprietário. Bloquear com entradas registradas ou pedidos pendentes. Alterações com inscritos requerem avisos habilitados. A fila não garante entrega.
+- Lembretes de até 24 horas e relatório após o horário explícito de término são processados por lotes; conferir atraso da fila sob carga. O relatório aponta para o painel atualizado, não certifica repasse.
+- Testes no replica set descartável e navegadores emulados não demonstram capacidade de produção nem certificação de segurança. Validar pico esperado, latência e operação física em iPhone/Android.
