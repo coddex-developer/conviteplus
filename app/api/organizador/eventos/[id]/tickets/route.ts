@@ -42,7 +42,7 @@ export async function PUT(request: NextRequest, context: Context) {
     if (!event || (event.ticketEndsAt && closes.getTime()>new Date(event.ticketEndsAt).getTime()) || (event.rsvpDeadline && closes > event.rsvpDeadline)) return null;
     if (!await OrganizationMemberDB.exists({organizationId:auth.scope.organizationId,userId:auth.scope.userId,role:"owner",active:true}).session(session)) return null;
     const existing = await EventTicketConfigDB.findOne({ eventId: auth.eventId }).session(session);
-    const rawLimit=Number(process.env.TICKETING_MAX_CAPACITY??10000);
+    const rawLimit=Number((await ticketValue("TICKETING_MAX_CAPACITY"))||10000);
     const limit=Number.isSafeInteger(rawLimit)&&rawLimit>=1&&rawLimit<=100000?rawLimit:0;
     if (existing?.cancelledAt || capacity>Math.max(limit,existing?.capacity??0)) return null;
     if (existing && capacity < existing.allocated) return null;

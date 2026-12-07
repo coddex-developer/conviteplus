@@ -16,6 +16,8 @@ const schema = new mongoose.Schema({
   mode: { type: String, enum: ["test","production"], immutable:true, default: "test", required: true },
   grossCents: { type: Number, required: true, immutable: true, min: 1, validate: Number.isSafeInteger },
   feeCents: { type: Number, required: true, immutable: true, min: 0, validate: Number.isSafeInteger },
+  feeBpsSnapshot:{type:Number,min:0,max:10000,immutable:true,validate:Number.isSafeInteger},
+  minimumFeeCentsSnapshot:{type:Number,min:0,max:99999999,immutable:true,validate:Number.isSafeInteger},
   status: { type: String, enum: ["creating", "pending", "review", "approved", "refunded", "charged_back", "in_mediation", "expired"], default: "creating", required: true },
   expiresAt: { type: Date, required: true },
   reservationReleasedAt: { type: Date, default: null },

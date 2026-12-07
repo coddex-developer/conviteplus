@@ -11,6 +11,7 @@ import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import { marketplaceSettings, sellerCredentials } from "@/lib/ticketing/marketplace";
 import { invitationDesignForClient } from "@/lib/invitation-design";
 import TicketCreationStudio from "@/components/organizer/ticket-creation-studio";
+import {ticketCommissionRule} from "@/lib/ticketing/commission-policy";
 import TicketCancellation from "@/components/organizer/ticket-cancellation";
 import { autoRefundsEnabled } from "@/lib/ticketing/event-cancellation";
 import TicketTeam from "@/components/organizer/ticket-team";
@@ -30,7 +31,8 @@ async function Content({ params }: Props) {
   const config = await EventTicketConfigDB.findOne({ eventId: id }).select("enabled cancelledAt publicListing waitlistEnabled autoRefundsAuthorizedAt").lean();
   const waiting=await TicketWaitlistDB.countDocuments({eventId:id,status:"waiting"});
   const settings = (await marketplaceSettings());
-  const paidReady = (await ticketValue("TICKETING_SALES_PAUSED")) !== "true" && Boolean(await sellerCredentials(scope.organizationId));
+  const commission=settings?await ticketCommissionRule(scope.organizationId,settings.feeBps).catch(()=>null):null;
+  const paidReady = Boolean(commission) && (await ticketValue("TICKETING_SALES_PAUSED")) !== "true" && Boolean(await sellerCredentials(scope.organizationId));
   const design = invitationDesignForClient(event.invitationDraft ?? event.invitationPublished);
   return <main className="mx-auto max-w-4xl space-y-4 p-4 sm:p-7">
     <Link href="/organizador/eventos" className="text-sm font-semibold text-app-brand-ink">Voltar aos meus eventos</Link>
@@ -40,7 +42,7 @@ async function Content({ params }: Props) {
     <a href={`/api/ticket-marketplace/export?role=organizer&event=${encodeURIComponent(id)}`} className="block font-semibold underline">Exportar pedidos deste evento</a>
     <p className="text-sm text-app-ink-muted">Configure ingressos e lotes. Pagamentos disponíveis apenas no sandbox quando configurado.</p>
     {config&&<TicketEventDashboard eventId={id} organizationId={String(scope.organizationId)}/>}</>}
-    {config?.cancelledAt ? null : !config?.enabled ? <TicketCreationStudio key={id} eventId={id} event={{ eventName: event.eventName, image: event.image, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, description: event.ticketDescription ?? design?.message ?? "", category: event.ticketCategory ?? "", ageRating: event.ticketAgeRating ?? "", endsAt: event.ticketEndsAt ?? null, locationUrl: event.locationUrl ?? "", organizerDisplayName: "", publicRules: "" }} paidReady={paidReady} feeBps={settings?.feeBps ?? null} activationEnabled={(await ticketValue("TICKETING_FREE_ENABLED")) === "true"} /> : <><TicketManagement eventId={id} eventName={event.eventName} freeEnabled={(await ticketValue("TICKETING_FREE_ENABLED")) === "true"} /><TicketLotManagement eventId={id} /></>}
+    {config?.cancelledAt ? null : !config?.enabled ? <TicketCreationStudio key={id} eventId={id} event={{ eventName: event.eventName, image: event.image, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, description: event.ticketDescription ?? design?.message ?? "", category: event.ticketCategory ?? "", ageRating: event.ticketAgeRating ?? "", endsAt: event.ticketEndsAt ?? null, locationUrl: event.locationUrl ?? "", organizerDisplayName: "", publicRules: "" }} paidReady={paidReady} feeBps={commission?.bps ?? null} minimumFeeCents={commission?.minimumPerPaidTicketCents??0} activationEnabled={(await ticketValue("TICKETING_FREE_ENABLED")) === "true"} /> : <><TicketManagement eventId={id} eventName={event.eventName} freeEnabled={(await ticketValue("TICKETING_FREE_ENABLED")) === "true"} /><TicketLotManagement eventId={id} /></>}
     {config?.enabled&&!config.cancelledAt&&settings&&(await ticketValue("TICKETING_COUPONS_TEST_ENABLED"))==="true"&&<TicketCoupons eventId={id}/>}
     {config?.enabled&&!config.cancelledAt&&<TicketVisibility eventId={id} publicListing={config.publicListing===true} waitlistEnabled={config.waitlistEnabled===true} waiting={waiting}/>}
     {config?.enabled && !config.cancelledAt && <TicketTeam eventId={id} />}

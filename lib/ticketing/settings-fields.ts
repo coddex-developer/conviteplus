@@ -17,6 +17,6 @@ export const ticketFlags = [
   ["TICKETING_AUTO_REFUNDS_ENABLED","Reembolso coletivo real","Depende de worker e reembolsos habilitados."],
 ] as const;
 export type TicketFlag = typeof ticketFlags[number][0];
-export const ticketPublicFields = ["TICKETING_MP_CLIENT_ID","TICKETING_MP_ORIGIN","TICKETING_MP_FEE_BPS","TICKETING_EMAIL_TEST_RECIPIENTS"] as const;
+export const ticketPublicFields = ["TICKETING_MP_CLIENT_ID","TICKETING_MP_ORIGIN","TICKETING_MP_FEE_BPS","TICKETING_MP_MIN_FEE_CENTS","TICKETING_MAX_CAPACITY","TICKETING_MAX_EVENTS_PER_ORGANIZER","TICKETING_EMAIL_TEST_RECIPIENTS"] as const;
 export const ticketSecretFields = ["TICKETING_MP_CLIENT_SECRET","TICKETING_MP_WEBHOOK_SECRET"] as const;
 export type TicketSettingKey = TicketFlag | typeof ticketPublicFields[number] | typeof ticketSecretFields[number];
