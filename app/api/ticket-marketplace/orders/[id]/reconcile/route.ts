@@ -12,7 +12,7 @@ export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 const result = (code: string, status = 200) => NextResponse.json({ code }, { status, headers });
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!marketplaceSettings()) return result("UNAVAILABLE", 404);
+  if (!(await marketplaceSettings())) return result("UNAVAILABLE", 404);
   if (request.headers.get("origin") !== request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return result("FORBIDDEN", 403);
   const { id } = await params;
   if (!/^[a-f0-9]{24}$/i.test(id)) return result("NOT_FOUND", 404);

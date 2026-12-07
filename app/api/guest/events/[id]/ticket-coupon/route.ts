@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
 import {getGuestSessionIdentity} from "@/lib/guest-auth";
@@ -12,7 +13,7 @@ import TicketCouponDB from "@/models/TicketCouponDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 const result=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
 export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
- if(!marketplaceSettings()||process.env.TICKETING_COUPONS_TEST_ENABLED!=="true"||process.env.TICKETING_SALES_PAUSED==="true")return result({code:"UNAVAILABLE"},404);
+ if(!(await marketplaceSettings())||(await ticketValue("TICKETING_COUPONS_TEST_ENABLED"))!=="true"||(await ticketValue("TICKETING_SALES_PAUSED"))==="true")return result({code:"UNAVAILABLE"},404);
  if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result({code:"FORBIDDEN"},403);
  const {id}=await params;const body=await request.json().catch(()=>null);const code=couponCode(body?.code);
  if(!/^[a-f0-9]{24}$/i.test(id)||typeof body?.lotId!=="string"||!/^[a-f0-9]{24}$/i.test(body.lotId)||!code)return result({code:"INVALID_COUPON"},400);

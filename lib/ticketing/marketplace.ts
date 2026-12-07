@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { createHash, randomBytes } from "node:crypto";
 import { encryptAdminSecret, decryptAdminSecret } from "@/lib/admin-settings";
 import { mercadoPagoRequest, mercadoPagoCheckoutUrl } from "@/lib/mercado-pago";
@@ -7,16 +8,16 @@ import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import type { Types } from "mongoose";
 export type Scope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
 const digest = (value: string) => createHash("sha256").update(value).digest("base64url");
-export function marketplaceSettings() {
-  if (process.env.TICKETING_EXPERIMENTAL !== "true" || process.env.TICKETING_MARKETPLACE_TEST_ENABLED !== "true" || process.env.VERCEL_ENV === "production" || process.env.TICKETING_ISOLATED_TEST_DATABASE !== "true") return null;
+export async function marketplaceSettings() {
+  if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true" || (await ticketValue("TICKETING_MARKETPLACE_TEST_ENABLED")) !== "true" || process.env.VERCEL_ENV === "production" || process.env.TICKETING_ISOLATED_TEST_DATABASE !== "true") return null;
   // Seller credentials must not depend on the authentication JWT signing secret.
   if (!process.env.SETTINGS_ENCRYPTION_KEY || Buffer.byteLength(process.env.SETTINGS_ENCRYPTION_KEY) < 32) return null;
-  const clientId = process.env.TICKETING_MP_CLIENT_ID?.trim();
-  const clientSecret = process.env.TICKETING_MP_CLIENT_SECRET?.trim();
-  const webhookSecret = process.env.TICKETING_MP_WEBHOOK_SECRET?.trim();
-  const commission = process.env.TICKETING_MP_FEE_BPS?.trim();
+  const clientId = (await ticketValue("TICKETING_MP_CLIENT_ID"))?.trim();
+  const clientSecret = (await ticketValue("TICKETING_MP_CLIENT_SECRET"))?.trim();
+  const webhookSecret = (await ticketValue("TICKETING_MP_WEBHOOK_SECRET"))?.trim();
+  const commission = (await ticketValue("TICKETING_MP_FEE_BPS"))?.trim();
   let origin: string;
-  try { const url = new URL(process.env.TICKETING_MP_ORIGIN ?? ""); if (url.protocol !== "https:" || url.href !== url.origin + "/") return null; origin = url.origin; } catch { return null; }
+  try { const url = new URL((await ticketValue("TICKETING_MP_ORIGIN")) ?? ""); if (url.protocol !== "https:" || url.href !== url.origin + "/") return null; origin = url.origin; } catch { return null; }
   if (!clientId || !clientSecret || !webhookSecret || !commission || !/^\d{1,5}$/.test(commission) || Number(commission) > 10000) return null;
   return { clientId, clientSecret, webhookSecret, feeBps: Number(commission), origin, redirectUri: origin + "/api/organizador/ticket-marketplace/callback" };
 }
@@ -24,7 +25,7 @@ export async function isSellerOwner(scope: Scope) {
   return Boolean(await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true }));
 }
 export async function beginSellerOAuth(scope: Scope) {
-  const settings = marketplaceSettings();
+  const settings = (await marketplaceSettings());
   if (!settings || !await isSellerOwner(scope)) return null;
   const { allowFinancialAction } = await import("./financial-rate");
   if (!await allowFinancialAction("seller-oauth", String(scope.userId), 3)) return null;
@@ -35,7 +36,7 @@ export async function beginSellerOAuth(scope: Scope) {
   return url.href;
 }
 export async function completeSellerOAuth(scope: Scope, code: string, state: string) {
-  const settings = marketplaceSettings();
+  const settings = (await marketplaceSettings());
   if (!settings || !await isSellerOwner(scope) || !/^[A-Za-z0-9_-]{43}$/.test(state) || !code || code.length > 512) return false;
   const pending = await TicketSellerOAuthDB.findOneAndDelete({ stateHash: digest(state), ...scope, expiresAt: { $gt: new Date() } }).select("+verifierEncrypted");
   if (!pending) return false;
@@ -54,7 +55,7 @@ export async function completeSellerOAuth(scope: Scope, code: string, state: str
   } catch { return false; }
 }
 export async function sellerCredentials(organizationId: Types.ObjectId | string) {
-  const settings = marketplaceSettings();
+  const settings = (await marketplaceSettings());
   if (!settings) return null;
   const row = await TicketSellerDB.findOne({ organizationId, mode: "test" }).select("+tokenEncrypted +refreshEncrypted +refreshLock");
   if (!row) return null;
@@ -87,7 +88,7 @@ export function splitFeeCents(priceCents: number, bps: number) {
   return Math.floor(priceCents * bps / 10000);
 }
 export async function createTestPreference(order: { id: string; name: string; grossCents: number; feeCents: number; expiresAt: Date; quantity?:number;unitPriceCents?:number }, accessToken: string) {
-  const settings = marketplaceSettings();
+  const settings = (await marketplaceSettings());
   if (!settings || order.expiresAt <= new Date()) throw new Error("Marketplace unavailable");
   const callback = settings.origin + "/api/ticket-marketplace/webhook/" + encodeURIComponent(order.id);
   const returnUrl = settings.origin + "/convidado/ingressos";

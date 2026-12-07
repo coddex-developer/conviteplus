@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {Suspense} from "react";
 import {notFound} from "next/navigation";
 import {requireOrganizerPage} from "@/lib/organizer-page";
@@ -7,7 +8,7 @@ import TicketGate from "@/components/organizer/ticket-gate";
 import {PageSpinner} from "@/components/ui/page-spinner";
 async function Content({params}:{params:Promise<{id:string}>}){
  const {id}=await params;
- if(process.env.TICKETING_EXPERIMENTAL!=="true"||!/^[a-f0-9]{24}$/i.test(id))notFound();
+ if((await ticketValue("TICKETING_EXPERIMENTAL"))!=="true"||!/^[a-f0-9]{24}$/i.test(id))notFound();
  const scope=await requireOrganizerPage();
  if(!await mayCheckIn(id,scope))notFound();
  const event=await EventDB.findOne({_id:id,organizationId:scope.organizationId,ticketingMode:true,archivedAt:null}).select("eventName").lean();

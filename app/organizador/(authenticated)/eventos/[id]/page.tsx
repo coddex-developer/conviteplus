@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -15,7 +16,7 @@ async function OrganizerEventDetail({ params }: Props) {
   const event = await getOrganizerPageEvent(id);
   const publicationStatus = await getEffectivePublicationStatus(event);
   const scope = await requireOrganizerPage();
-  const showTickets = process.env.TICKETING_EXPERIMENTAL === "true" && Boolean(await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true }));
+  const showTickets = (await ticketValue("TICKETING_EXPERIMENTAL")) === "true" && Boolean(await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true }));
   if (event.ticketingMode && showTickets && !event.archivedAt) redirect(`/organizador/eventos/${encodeURIComponent(id)}/ingressos`);
   return <>
     {showTickets && <div className="mx-auto max-w-[100rem] px-4 pt-4 sm:px-7"><Link href={`/organizador/eventos/${encodeURIComponent(id)}/ingressos`} className="inline-flex min-h-11 items-center rounded-xl border border-app-line bg-app-surface px-4 font-semibold text-app-brand-ink">Gerenciar ingressos experimentais</Link></div>}

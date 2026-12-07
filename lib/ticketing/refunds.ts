@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {queueOrderNotice} from "./notices";
 import { randomUUID } from "node:crypto";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -14,7 +15,7 @@ import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import {orderSeatIds} from "./order-seats";
 const unused = { status: "issued" };
 export async function requestRefund(id: string, accountId: string, reason: string) {
-  if (!marketplaceSettings()) return false;
+  if (!(await marketplaceSettings())) return false;
   return withDbTransaction(async session => {
     const order = await EventTicketOrderDB.findOne({ _id: id, accountId, mode: "test", status: "approved", financialReview: { $ne: true }, refundState: { $in: [null,"none"] } }).session(session);
     if (!order) return false;
@@ -27,7 +28,7 @@ export async function requestRefund(id: string, accountId: string, reason: strin
   });
 }
 export async function approveRefund(id: string, scope: Scope) {
-  if (!marketplaceSettings() || process.env.TICKETING_REFUNDS_TEST_ENABLED!=="true" || !await isSellerOwner(scope)) return "unavailable";
+  if (!(await marketplaceSettings()) || (await ticketValue("TICKETING_REFUNDS_TEST_ENABLED"))!=="true" || !await isSellerOwner(scope)) return "unavailable";
   const initial = await EventTicketOrderDB.findOne({ _id: id, organizationId: scope.organizationId, mode: "test", status: "approved", refundState: "requested", financialReview: { $ne: true } });
   if (!initial || typeof initial.paymentId !== "string" || !/^\d{1,30}$/.test(initial.paymentId)) return "conflict";
   const seller = await sellerCredentials(scope.organizationId);

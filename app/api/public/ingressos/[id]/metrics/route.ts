@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
 import {isEventPublicationActive} from "@/lib/billing";
@@ -6,7 +7,7 @@ import EventDB from "@/models/EventDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import TicketTrafficDB from "@/models/TicketTrafficDB";
 export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
- if(process.env.TICKETING_EXPERIMENTAL!=="true"||process.env.TICKETING_FREE_ENABLED!=="true")return new NextResponse(null,{status:404});
+ if((await ticketValue("TICKETING_EXPERIMENTAL"))!=="true"||(await ticketValue("TICKETING_FREE_ENABLED"))!=="true")return new NextResponse(null,{status:404});
  if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return new NextResponse(null,{status:403});
  const {id}=await params;const b=await request.json().catch(()=>null);
  if(!/^[a-f0-9]{24}$/i.test(id)||!b||Object.keys(b).length!==2||b.consent!==true||!["view","select"].includes(b.kind))return new NextResponse(null,{status:400});

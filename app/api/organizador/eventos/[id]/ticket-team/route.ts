@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
 import {getOrganizerScope} from "@/lib/organizer-auth";
@@ -11,7 +12,7 @@ import UserDB from "@/models/UserDB";
 const response=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
 type Context={params:Promise<{id:string}>};
 async function authorize(request:NextRequest,context:Context){
- if(process.env.TICKETING_EXPERIMENTAL!=="true")return null;
+ if((await ticketValue("TICKETING_EXPERIMENTAL"))!=="true")return null;
  const {id}=await context.params;
  if(!/^[a-f0-9]{24}$/i.test(id))return null;
  await dbConnect();const scope=await getOrganizerScope(request);

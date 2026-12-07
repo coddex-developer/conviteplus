@@ -1,9 +1,10 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import type {ClientSession} from "mongoose";
 import TicketMailDB from "@/models/TicketMailDB";
-export function ticketMailEnabled(){return process.env.TICKETING_EXPERIMENTAL==="true"&&process.env.TICKETING_EMAIL_TEST_ENABLED==="true"&&process.env.TICKETING_ISOLATED_TEST_DATABASE==="true"&&process.env.VERCEL_ENV!=="production";}
+export async function ticketMailEnabled(){return (await ticketValue("TICKETING_EXPERIMENTAL"))==="true"&&(await ticketValue("TICKETING_EMAIL_TEST_ENABLED"))==="true"&&process.env.TICKETING_ISOLATED_TEST_DATABASE==="true"&&process.env.VERCEL_ENV!=="production";}
 export const noticeLabels:Record<string,string>={order_created:"Pedido registrado",payment_approved:"Pagamento confirmado",payment_review:"Pagamento em conciliação",payment_refunded:"Reembolso informado pelo provedor",payment_disputed:"Pagamento em contestação",refund_requested:"Solicitação de reembolso registrada",refund_submitted:"Reembolso em processamento",reservation_expired:"Reserva expirada",free_issued:"Inscrição confirmada",free_cancelled:"Ingresso gratuito cancelado",event_cancelled:"Evento cancelado",transfer_accepted:"Titularidade atualizada",waitlist_available:"Vagas identificadas"};
 export async function queueTicketNotice(kind:string,eventId:unknown,recipientKind:"guest"|"organization",recipientId:unknown,operationKey:string,session?:ClientSession){
- if(!ticketMailEnabled()||!noticeLabels[kind]||!recipientId||!eventId)return;
+ if(!(await ticketMailEnabled())||!noticeLabels[kind]||!recipientId||!eventId)return;
  const key=["test",recipientKind,String(recipientId),kind,operationKey].join(":");
  await TicketMailDB.updateOne({key},{$setOnInsert:{key,kind,eventId,recipientKind,recipientId,status:"queued",nextAttemptAt:new Date()}},{session,upsert:true});
 }

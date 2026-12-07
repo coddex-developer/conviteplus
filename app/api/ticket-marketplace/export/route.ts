@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
 import {getOrganizerScope} from "@/lib/organizer-auth";
@@ -10,7 +11,7 @@ import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import EventDB from "@/models/EventDB";
 import {Types} from "mongoose";
 export async function GET(request:NextRequest) {
- if(process.env.TICKETING_EXPERIMENTAL!=="true")return new NextResponse(null,{status:404});
+ if((await ticketValue("TICKETING_EXPERIMENTAL"))!=="true")return new NextResponse(null,{status:404});
  try {
   await dbConnect();
   const role=request.nextUrl.searchParams.get("role");

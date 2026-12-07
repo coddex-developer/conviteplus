@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
 import {getOrganizerScope} from "@/lib/organizer-auth";
@@ -9,7 +10,7 @@ import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
  const result=(code:string,status=200)=>NextResponse.json({code},{status,headers:{"Cache-Control":"private,no-store"}});
- if(process.env.TICKETING_EXPERIMENTAL!=="true")return result("NOT_FOUND",404);
+ if((await ticketValue("TICKETING_EXPERIMENTAL"))!=="true")return result("NOT_FOUND",404);
  if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result("FORBIDDEN",403);
  const {id}=await params;const b=await request.json().catch(()=>null);
  if(!/^[a-f0-9]{24}$/i.test(id)||!b||Object.keys(b).length!==2||typeof b.publicListing!=="boolean"||typeof b.waitlistEnabled!=="boolean")return result("INVALID",400);

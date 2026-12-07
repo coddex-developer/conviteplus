@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import { getOrganizerScope } from "@/lib/organizer-auth";
@@ -7,7 +8,7 @@ import { cancelTicketEvent,processCancelledEventRefund } from "@/lib/ticketing/e
 export const maxDuration=60;
 const result=(code:string,status=200)=>NextResponse.json({code},{status,headers:{"Cache-Control":"private,no-store"}});
 export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}) {
- if(process.env.TICKETING_EXPERIMENTAL!=="true") return result("NOT_FOUND",404);
+ if((await ticketValue("TICKETING_EXPERIMENTAL"))!=="true") return result("NOT_FOUND",404);
  if(request.headers.get("origin")!==request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return result("FORBIDDEN",403);
  const {id}=await params;
  if(!/^[a-f0-9]{24}$/i.test(id)) return result("NOT_FOUND",404);

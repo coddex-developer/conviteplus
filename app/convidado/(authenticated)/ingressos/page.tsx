@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
@@ -21,7 +22,7 @@ type TicketRow = { _id: unknown; eventId: unknown; orderId?: unknown;seatNumber?
 type EventRow = { _id: unknown; eventName?: string; dateOfEvent?: string; timeOfEvent?: string };
 const labels = { reserved: "Aguardando pagamento ou conciliação", issued: "Válido", used: "Utilizado", cancelled: "Cancelado" };
 async function Content() {
-  if (process.env.TICKETING_EXPERIMENTAL !== "true") notFound();
+  if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") notFound();
   const identity = await getGuestSessionFromCookies();
   if (!identity) redirect("/convidado/entrar");
   await dbConnect();
@@ -36,7 +37,7 @@ async function Content() {
   const blockedOrders=new Set(paidIds.map(String).filter(id=>!allowed.has(id)));
   const configs=await EventTicketConfigDB.find({eventId:{$in:tickets.map(t=>t.eventId)}}).select("eventId enabled cancelledAt ticketAppearance").lean();
   const configsByEvent=new Map(configs.map(row=>[String(row.eventId),row] as const));
-  const transfers=process.env.TICKETING_TRANSFER_ENABLED==="true";
+  const transfers=(await ticketValue("TICKETING_TRANSFER_ENABLED"))==="true";
   const waiting=verified?await TicketWaitlistDB.find({accountId:identity.accountId,status:{$in:["waiting","notified"]}}).select("eventId status").sort({_id:-1}).limit(50).lean():[];
   return <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
     <Link href="/convidado" className="text-sm font-semibold text-app-brand-ink">Voltar ao início</Link>
@@ -57,7 +58,7 @@ async function Content() {
       })}
     </section>}
     {waiting.length>0&&<section className="space-y-2 rounded-xl border p-4"><h2 className="font-semibold">Listas de espera</h2>{waiting.map(row=><div key={String(row._id)}><Link href={"/ingressos/"+String(row.eventId)} className="underline">Consultar evento</Link> · {row.status==="notified"?"Vagas identificadas, sem reserva":"Aguardando vagas"}</div>)}</section>}
-    <TicketOrderHistory rows={history} role="guest" canReconcile={Boolean(marketplaceSettings())} />
+    <TicketOrderHistory rows={history} role="guest" canReconcile={Boolean((await marketplaceSettings()))} />
   </main>;
 }
 export default function Page() {

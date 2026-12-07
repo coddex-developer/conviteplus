@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import { getOrganizerScope } from "@/lib/organizer-auth";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -13,7 +14,7 @@ import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 const headers = { "Cache-Control": "private, no-store" };
 const result = (code: string, status: number) => NextResponse.json({ code }, { status, headers });
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (process.env.TICKETING_EXPERIMENTAL !== "true") return result("NOT_FOUND", 404);
+  if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") return result("NOT_FOUND", 404);
   if (request.headers.get("origin") !== request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return result("FORBIDDEN", 403);
   const { id } = await params;
   if (!/^[a-f0-9]{24}$/i.test(id)) return result("NOT_FOUND", 404);
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     const scope = await getOrganizerScope(request);
     if (!scope || !await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true })) return result("FORBIDDEN", 403);
-    const paidReady = process.env.TICKETING_SALES_PAUSED !== "true" && Boolean(await sellerCredentials(scope.organizationId));
+    const paidReady = (await ticketValue("TICKETING_SALES_PAUSED")) !== "true" && Boolean(await sellerCredentials(scope.organizationId));
     const outcome = await withDbTransaction(async session => {
       const event = await EventDB.findOneAndUpdate({ _id: id, organizationId: scope.organizationId, archivedAt: null }, { $inc: { guestQuotaGuard: 1 } }, { session, new: true });
       if (!event) return "NOT_FOUND";

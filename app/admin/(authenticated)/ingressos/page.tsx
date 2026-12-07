@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -42,7 +43,7 @@ async function Content() {
     TicketMailDB.countDocuments({status:{$in:["queued","processing"]}}),
     TicketMailDB.countDocuments({status:"uncertain"}),
   ]);
-  const workerRows=[{id:"marketplace",label:"Conciliação e reservas",enabled:Boolean(marketplaceSettings())},{id:"notices",label:"Notificações de teste",enabled:ticketMailEnabled()},{id:"refunds",label:"Reembolso coletivo de teste",enabled:autoRefundsEnabled()}];
+  const workerRows=[{id:"marketplace",label:"Conciliação e reservas",enabled:Boolean((await marketplaceSettings()))},{id:"notices",label:"Notificações de teste",enabled:(await ticketMailEnabled())},{id:"refunds",label:"Reembolso coletivo de teste",enabled:(await autoRefundsEnabled())}];
   const financial = await ticketFinancialSummary();
   const history = await EventTicketOrderDB.find({ mode: "test" }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId refundState refundReason netCents providerFeeCents releaseStatus releaseAt").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>();
   const total = totals[0] ?? { events: 0, enabled: 0, capacity: 0, allocated: 0 };
@@ -51,7 +52,7 @@ async function Content() {
   return <main className="premium-page mx-auto max-w-[100rem] space-y-5 p-4 sm:p-7">
     <PageHeader title="ConvitePlus Ingressos" description="Acompanhamento operacional de inscrições e entradas. Não inclui vendas de planos ou créditos." />
     <section className="rounded-xl border border-app-line bg-app-surface p-4">
-      <h2 className="font-semibold">Estado do módulo: {process.env.TICKETING_EXPERIMENTAL === "true" ? "Experimental" : "Desativado"}</h2>
+      <h2 className="font-semibold">Estado do módulo: {(await ticketValue("TICKETING_EXPERIMENTAL")) === "true" ? "Experimental" : "Desativado"}</h2>
       <p className="text-sm text-app-ink-muted">Inscrições gratuitas dependem de ativação. Vendas e split disponíveis somente para testes, sem repasse real.</p>
     </section>
     <section className="space-y-3 rounded-xl border border-app-line bg-app-surface p-4">
@@ -72,7 +73,7 @@ async function Content() {
     <section className="space-y-2 rounded-xl border border-app-line bg-app-surface p-4"><h2 className="font-semibold">Divergências financeiras registradas</h2><p className="text-sm text-app-ink-muted">Atenção: um pagamento adicional pode exigir devolução pelo Mercado Pago. Não indica repasse liquidado.</p>{!issues.length && <p className="text-sm">Nenhuma divergência registrada.</p>}{issues.map((issue: { _id: string; orderId: unknown; issue: string; grossCents: number; refundedCents: number; status: string }) => <div key={issue._id} className="break-words border-t border-app-line pt-2 text-sm"><strong>{issue.issue}</strong> · pedido {String(issue.orderId)} · pagamento {issue._id} · {issue.status} · R$ {(issue.grossCents / 100).toFixed(2)}</div>)}</section>
     <a href="/api/ticket-marketplace/export?role=admin" className="inline-flex min-h-11 items-center rounded-xl border px-4 font-semibold">Exportar financeiro CSV</a>
     <TicketFinancialSummary totals={financial} />
-    <TicketOrderHistory rows={history} role="admin" canReconcile={Boolean(marketplaceSettings())} />
+    <TicketOrderHistory rows={history} role="admin" canReconcile={Boolean((await marketplaceSettings()))} />
   </main>;
 }
 export default function Page() {

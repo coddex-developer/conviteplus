@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import { Types } from "mongoose";
 import dbConnect from "@/lib/mongodb";
@@ -15,7 +16,7 @@ const headers = { "Cache-Control": "no-store" };
 function result(body: object, status = 200) { return NextResponse.json(body, { status, headers }); }
 async function authorize(request: NextRequest, context: Context) {
   const { id } = await context.params;
-  if (process.env.TICKETING_EXPERIMENTAL !== "true" || !/^[a-f0-9]{24}$/i.test(id)) return null;
+  if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true" || !/^[a-f0-9]{24}$/i.test(id)) return null;
   await dbConnect();
   const scope = await getOrganizerScope(request);
   if (!scope || !await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true })) return null;
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest, context: Context) {
     if(draft.predecessorLotId&&!await EventTicketLotDB.exists({...auth,_id:draft.predecessorLotId}).session(session))return null;
     const totals = await EventTicketLotDB.aggregate<{ count: number; capacity: number }>([{ $match: auth }, { $group: { _id: null, count: { $sum: 1 }, capacity: { $sum: "$capacity" } } }]).session(session);
     if ((totals[0]?.count ?? 0) >= 100 || (totals[0]?.capacity ?? 0) + draft.capacity > Math.min(config.capacity, event.billingGrant?.peoplePerEvent ?? config.capacity)) return null;
-    const [lot] = await EventTicketLotDB.create([{ ...auth, ...draft, status: config.enabled && event.ticketingMode && (draft.priceCents === 0 || paidEnabled) && process.env.TICKETING_FREE_ENABLED === "true" ? "active" : "draft" }], { session });
+    const [lot] = await EventTicketLotDB.create([{ ...auth, ...draft, status: config.enabled && event.ticketingMode && (draft.priceCents === 0 || paidEnabled) && (await ticketValue("TICKETING_FREE_ENABLED")) === "true" ? "active" : "draft" }], { session });
     if (!config.enabled) await EventTicketConfigDB.updateOne({ eventId: auth.eventId }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     return String(lot._id);
   });

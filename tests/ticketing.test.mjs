@@ -6,6 +6,7 @@ import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 function load(path, deps = {}) {
+  deps = {"@/lib/ticketing/settings": { ticketValue: async key => process.env[key] ?? (key === "TICKETING_SALES_PAUSED" ? "true" : undefined) }, ...deps};
   const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
   const mod = { exports: {} };

@@ -4,7 +4,7 @@ import { validMercadoPagoSignature } from "@/lib/mercado-pago";
 import { marketplaceSettings } from "@/lib/ticketing/marketplace";
 import { reconcileTestPayment } from "@/lib/ticketing/orders";
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const settings = marketplaceSettings();
+  const settings = (await marketplaceSettings());
   if (!settings) return new NextResponse(null, { status: 404 });
   const { id } = await params;
   if (!/^[a-f0-9]{24}$/.test(id) || request.nextUrl.searchParams.getAll("data.id").length !== 1) return new NextResponse(null, { status: 400 });

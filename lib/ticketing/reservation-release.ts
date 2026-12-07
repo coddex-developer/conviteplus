@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {queueOrderNotice} from "./notices";
 import { withDbTransaction } from "@/lib/db-transaction";
 import EventDB from "@/models/EventDB";
@@ -14,7 +15,7 @@ import { RELEASE_CONFIRMATION_MS, RELEASE_WAIT_MS, terminalReservationEvidence }
 // Called only after an authenticated complete search and verified expired preference.
 // A later payment is quarantined by reconciliation, never admitted against a released seat.
 export async function releaseVerifiedTerminalReservation(id: string, paymentIds: string[]) {
-  if (!marketplaceSettings() || process.env.TICKETING_RELEASE_TEST_ENABLED !== "true") return false;
+  if (!(await marketplaceSettings()) || (await ticketValue("TICKETING_RELEASE_TEST_ENABLED")) !== "true") return false;
   return withDbTransaction(async session => {
     const now = new Date();
     const order = await EventTicketOrderDB.findOne({ _id:id,mode:"test",status:{$in:["pending","review"]},paymentId:null,reservationReleasedAt:null,preferenceId:{$type:"string"},expiresAt:{$lte:new Date(now.getTime()-RELEASE_WAIT_MS)},reviewReason:{$in:[null,"expired_unverified","cancelled_event_payment_review"]} }).session(session);

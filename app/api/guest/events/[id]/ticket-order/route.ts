@@ -7,7 +7,7 @@ import { allowFinancialAction } from "@/lib/ticketing/financial-rate";
 import dbConnect from "@/lib/mongodb";
 const headers = { "Cache-Control": "private, no-store" };
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!marketplaceSettings()) return new NextResponse(null, { status: 404 });
+  if (!(await marketplaceSettings())) return new NextResponse(null, { status: 404 });
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json") || request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return guestAuthorizationError();

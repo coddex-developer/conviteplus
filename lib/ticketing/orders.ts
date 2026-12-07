@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {queueOrderNotice} from "./notices";
 import { Types } from "mongoose";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -27,11 +28,11 @@ function id(value: string) { if (!/^[a-f0-9]{24}$/i.test(value)) throw new Ticke
 
 export async function startTestOrder(eventId: string, lotId: string, accountId: string, expectedPriceCents: number, quantity=1, rawCoupon?:unknown) {
   const code=rawCoupon?couponCode(rawCoupon):null;
-  if(rawCoupon&&(!code||process.env.TICKETING_COUPONS_TEST_ENABLED!=="true"))throw new TicketError("INVALID_COUPON",400);
+  if(rawCoupon&&(!code||(await ticketValue("TICKETING_COUPONS_TEST_ENABLED"))!=="true"))throw new TicketError("INVALID_COUPON",400);
   if(!ticketQuantity(quantity)||ticketTotal(expectedPriceCents,quantity)===null)throw new TicketError("INVALID_QUANTITY",400);
   if (!Number.isSafeInteger(expectedPriceCents) || expectedPriceCents <= 0 || expectedPriceCents > 99999999) throw new TicketError("INVALID_PRICE", 400);
-  const settings = marketplaceSettings();
-  if (process.env.TICKETING_SALES_PAUSED === "true" || !settings || process.env.TICKETING_FREE_ENABLED !== "true") throw new TicketError("MARKETPLACE_DISABLED", 404);
+  const settings = (await marketplaceSettings());
+  if ((await ticketValue("TICKETING_SALES_PAUSED")) === "true" || !settings || (await ticketValue("TICKETING_FREE_ENABLED")) !== "true") throw new TicketError("MARKETPLACE_DISABLED", 404);
   const eventKey = id(eventId), lotKey = id(lotId), accountKey = id(accountId);
   const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true });
   if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
@@ -92,7 +93,7 @@ export async function startTestOrder(eventId: string, lotId: string, accountId: 
 }
 
 export async function reconcileTestPayment(orderId: string, paymentId: string) {
-  if (!marketplaceSettings() || !/^\d{1,30}$/.test(paymentId)) return false;
+  if (!(await marketplaceSettings()) || !/^\d{1,30}$/.test(paymentId)) return false;
   const order = await EventTicketOrderDB.findOne({ _id: id(orderId), mode: "test" });
   if (!order) return false;
   const seller = await sellerCredentials(order.organizationId);

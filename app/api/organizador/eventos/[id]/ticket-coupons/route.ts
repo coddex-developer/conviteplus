@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
 import {getOrganizerScope} from "@/lib/organizer-auth";
@@ -13,7 +14,7 @@ import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 type Context={params:Promise<{id:string}>};
 const result=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private,no-store"}});
 async function authorize(request:NextRequest,context:Context){
- if(!marketplaceSettings()||process.env.TICKETING_COUPONS_TEST_ENABLED!=="true")return null;
+ if(!(await marketplaceSettings())||(await ticketValue("TICKETING_COUPONS_TEST_ENABLED"))!=="true")return null;
  const {id}=await context.params;if(!/^[a-f0-9]{24}$/i.test(id))return null;
  await dbConnect();const scope=await getOrganizerScope(request);
  return scope&&await isSellerOwner(scope)&&await EventDB.exists({_id:id,organizationId:scope.organizationId,ticketingMode:true,archivedAt:null})?{scope,id}:null;

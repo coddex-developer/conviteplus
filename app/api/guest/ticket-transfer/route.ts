@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
 import {getGuestSessionIdentity} from "@/lib/guest-auth";
@@ -5,7 +6,7 @@ import {allowFinancialAction} from "@/lib/ticketing/financial-rate";
 import {beginTransfer,acceptTransfer,revokeTransfer} from "@/lib/ticketing/transfers";
 const result=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private,no-store"}});
 export async function POST(request:NextRequest){
- if(process.env.TICKETING_EXPERIMENTAL!=="true"||process.env.TICKETING_TRANSFER_ENABLED!=="true")return result({code:"UNAVAILABLE"},404);
+ if((await ticketValue("TICKETING_EXPERIMENTAL"))!=="true"||(await ticketValue("TICKETING_TRANSFER_ENABLED"))!=="true")return result({code:"UNAVAILABLE"},404);
  if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result({code:"FORBIDDEN"},403);
  try{
  await dbConnect();const actor=await getGuestSessionIdentity(request);if(!actor)return result({code:"FORBIDDEN"},403);

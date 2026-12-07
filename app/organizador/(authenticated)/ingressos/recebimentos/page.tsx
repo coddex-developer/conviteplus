@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requireOrganizerPage } from "@/lib/organizer-page";
@@ -11,10 +12,10 @@ import TicketPaymentObservationDB from "@/models/TicketPaymentObservationDB";
 import { ticketFinancialSummary } from "@/lib/ticketing/financial-summary";
 import TicketFinancialSummary from "@/components/ticket-financial-summary";
 async function Content() {
-  if (process.env.TICKETING_EXPERIMENTAL !== "true") notFound();
+  if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") notFound();
   const scope = await requireOrganizerPage();
   if (!await isSellerOwner(scope)) notFound();
-  const settings = marketplaceSettings();
+  const settings = (await marketplaceSettings());
   const seller = await TicketSellerDB.findOne({ organizationId: scope.organizationId, mode: "test" }).select("collectorId expiresAt refreshedAt refreshNeedsReconnect refreshStartedAt").lean();
   const orders = await EventTicketOrderDB.aggregate<{ _id: string; count: number; gross: number; fee: number }>([{ $match: { organizationId: scope.organizationId, mode: "test" } }, { $group: { _id: "$status", count: { $sum: 1 }, gross: { $sum: "$grossCents" }, fee: { $sum: "$feeCents" } } }]);
   const issues = await TicketPaymentObservationDB.find({ organizationId: scope.organizationId, mode: "test", issue: { $ne: "none" } }).select("_id orderId issue grossCents refundedCents status").sort({ updatedAt: -1 }).limit(50).lean<{ _id: string; orderId: unknown; issue: string; grossCents: number; refundedCents: number; status: string }[]>();
@@ -29,7 +30,7 @@ async function Content() {
     <section className="space-y-2 rounded-xl border border-app-line bg-app-surface p-4"><h2 className="font-semibold">Divergências financeiras registradas</h2><p className="text-sm text-app-ink-muted">Atenção: um pagamento adicional pode exigir devolução pelo Mercado Pago. Não indica repasse liquidado.</p>{!issues.length && <p className="text-sm">Nenhuma divergência registrada.</p>}{issues.map((issue: { _id: string; orderId: unknown; issue: string; grossCents: number; refundedCents: number; status: string }) => <div key={issue._id} className="break-words border-t border-app-line pt-2 text-sm"><strong>{issue.issue}</strong> · pedido {String(issue.orderId)} · pagamento {issue._id} · {issue.status} · R$ {(issue.grossCents / 100).toFixed(2)}</div>)}</section>
     <a href="/api/ticket-marketplace/export?role=organizer" className="inline-flex min-h-11 items-center rounded-xl border px-4 font-semibold">Exportar financeiro CSV</a>
     <TicketFinancialSummary totals={financial} />
-    <TicketOrderHistory rows={history} role="organizer" canReconcile={Boolean(marketplaceSettings())} />
+    <TicketOrderHistory rows={history} role="organizer" canReconcile={Boolean((await marketplaceSettings()))} />
   </main>;
 }
 export default function Page() { return <Suspense fallback={<PageSpinner label="Carregando recebimentos" />}><Content /></Suspense>; }

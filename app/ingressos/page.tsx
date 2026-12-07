@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {Suspense} from "react";
 import {notFound} from "next/navigation";
 import Link from "next/link";
@@ -9,7 +10,7 @@ import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import {PageSpinner} from "@/components/ui/page-spinner";
 export const metadata:Metadata={title:"ConvitePlus · Eventos",robots:{index:false,follow:false}};
 async function Content({searchParams}:{searchParams:Promise<{q?:string}>}){
- if(process.env.TICKETING_EXPERIMENTAL!=="true"||process.env.TICKETING_FREE_ENABLED!=="true")notFound();
+ if((await ticketValue("TICKETING_EXPERIMENTAL"))!=="true"||(await ticketValue("TICKETING_FREE_ENABLED"))!=="true")notFound();
  await dbConnect();
  const query=(await searchParams).q;const q=typeof query==="string"?query.trim().slice(0,80):"";
  const escaped=q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");

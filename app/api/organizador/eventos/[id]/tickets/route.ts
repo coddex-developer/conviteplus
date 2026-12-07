@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import { Types } from "mongoose";
 import dbConnect from "@/lib/mongodb";
@@ -14,7 +15,7 @@ import { sellerCredentials } from "@/lib/ticketing/marketplace";
 import EventTicketLotDB from "@/models/EventTicketLotDB";
 
 async function authorize(request: NextRequest, id: string) {
-  if (process.env.TICKETING_EXPERIMENTAL !== "true" || !/^[a-f0-9]{24}$/i.test(id)) return null;
+  if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true" || !/^[a-f0-9]{24}$/i.test(id)) return null;
   await dbConnect();
   const scope = await getOrganizerScope(request);
   if (!scope || !await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true })) return null;
@@ -53,13 +54,13 @@ export async function PUT(request: NextRequest, context: Context) {
 }
 
 export async function POST(request: NextRequest, context: Context) {
-  if (process.env.TICKETING_FREE_ENABLED !== "true") return new NextResponse(null, { status: 404 });
+  if ((await ticketValue("TICKETING_FREE_ENABLED")) !== "true") return new NextResponse(null, { status: 404 });
   if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
   const auth = await authorize(request, (await context.params).id);
   if (!auth) return new NextResponse(null, { status: 404 });
   const body = await request.json().catch(() => null);
   if (body?.action !== "enable") return new NextResponse(null, { status: 400 });
-  const paidEnabled = process.env.TICKETING_SALES_PAUSED !== "true" && Boolean(await sellerCredentials(auth.scope.organizationId));
+  const paidEnabled = (await ticketValue("TICKETING_SALES_PAUSED")) !== "true" && Boolean(await sellerCredentials(auth.scope.organizationId));
   const result = await withDbTransaction(async session => {
     const now = new Date();
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null, published: true }, { $inc: { guestQuotaGuard: 1 } }, { new: true, session });

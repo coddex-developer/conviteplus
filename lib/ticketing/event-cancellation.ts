@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {queueTicketNotice,queueOrderNotice} from "./notices";
 import {orderSeatIds} from "./order-seats";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -10,9 +11,9 @@ import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { marketplaceSettings, isSellerOwner, type Scope } from "./marketplace";
 import { approveRefund } from "./refunds";
-export function autoRefundsEnabled(){return Boolean(marketplaceSettings() && process.env.TICKETING_REFUNDS_TEST_ENABLED==="true" && process.env.TICKETING_AUTO_REFUNDS_TEST_ENABLED==="true");}
+export async function autoRefundsEnabled(){return Boolean((await marketplaceSettings()) && (await ticketValue("TICKETING_REFUNDS_TEST_ENABLED"))==="true" && (await ticketValue("TICKETING_AUTO_REFUNDS_TEST_ENABLED"))==="true");}
 export async function cancelTicketEvent(id: string, scope: Scope, reason: string, autoRefund=false) {
-  if(autoRefund&&!autoRefundsEnabled())return false;
+  if(autoRefund&&!(await autoRefundsEnabled()))return false;
   return withDbTransaction(async session => {
     if (!await OrganizationMemberDB.exists({organizationId:scope.organizationId,userId:scope.userId,role:"owner",active:true}).session(session)) return false;
     const event = await EventDB.findOneAndUpdate({_id:id,organizationId:scope.organizationId,ticketingMode:true,archivedAt:null},{$inc:{guestQuotaGuard:1}},{new:true,session});
@@ -33,7 +34,7 @@ export async function cancelTicketEvent(id: string, scope: Scope, reason: string
   });
 }
 export async function processCancelledEventRefund(id:string,scope:Scope) {
-  if (!marketplaceSettings() || process.env.TICKETING_REFUNDS_TEST_ENABLED!=="true" || !await isSellerOwner(scope)) return "unavailable";
+  if (!(await marketplaceSettings()) || (await ticketValue("TICKETING_REFUNDS_TEST_ENABLED"))!=="true" || !await isSellerOwner(scope)) return "unavailable";
   if (!await EventDB.exists({_id:id,organizationId:scope.organizationId,ticketingMode:true})) return "not_found";
   if (!await EventTicketConfigDB.exists({eventId:id,cancelledAt:{$type:"date"}})) return "conflict";
   const now=new Date();
@@ -61,7 +62,7 @@ export async function processCancelledEventRefund(id:string,scope:Scope) {
 
 /** Each invocation handles at most one order; only an explicitly authorized cancelled event qualifies. */
 export async function runCancelledRefundBatch(){
-  if(!autoRefundsEnabled())return "disabled";
+  if(!(await autoRefundsEnabled()))return "disabled";
   const now=new Date();
   const config=await EventTicketConfigDB.findOneAndUpdate({cancelledAt:{$type:"date"},autoRefundsAuthorizedAt:{$type:"date"},autoRefundsAuthorizedBy:{$type:"objectId"},$or:[{nextRefundBatchAt:null},{nextRefundBatchAt:{$lte:now}}]},{$set:{nextRefundBatchAt:new Date(now.getTime()+300000)}},{new:true,sort:{nextRefundBatchAt:1,_id:1}}).select("eventId autoRefundsAuthorizedBy");
   if(!config)return "empty";

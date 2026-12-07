@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   const actual = Buffer.from(request.headers.get("authorization") ?? "");
   const expected = Buffer.from("Bearer " + (secret ?? ""));
   if (!secret || secret.length < 32 || actual.length !== expected.length || !timingSafeEqual(actual,expected)) return new NextResponse(null,{status:401});
-  if (!marketplaceSettings()) return new NextResponse(null,{status:404});
+  if (!(await marketplaceSettings())) return new NextResponse(null,{status:404});
   try {
     await dbConnect();
     const now = new Date();

@@ -12,6 +12,7 @@ const require = createRequire(import.meta.url);
 const cache = new Map();
 const fakeProvider = new Map();
 const stubs = new Map([
+  ["lib/ticketing/settings.ts", { ticketValue: async key => process.env[key] ?? (key === "TICKETING_SALES_PAUSED" ? "true" : undefined) }],
   ["lib/mongodb.ts",{default:async()=>mongoose,__esModule:true}],
   ["lib/billing.ts",{isEventPublicationActive:async()=>true}],
   ["lib/ticketing/marketplace.ts",{

@@ -426,7 +426,8 @@ export async function activateEventPublication(
       if (checkTicketDraft(config.capacity, config.registrationClosesAt, lots)) throw new EventPlanLimitError("Revise os lotes e os prazos antes de publicar.", "EVENT_NOT_READY", 409);
       if (lots.some((lot: { priceCents: number; status: string }) => lot.status !== "closed" && lot.priceCents > 0)) {
         const { sellerCredentials } = await import("@/lib/ticketing/marketplace");
-        if (process.env.TICKETING_SALES_PAUSED === "true" || !await sellerCredentials(organizationId)) throw new EventPlanLimitError("Recebimentos de teste indisponíveis.", "EVENT_NOT_READY", 409);
+        const { ticketValue } = await import("@/lib/ticketing/settings");
+        if ((await ticketValue("TICKETING_SALES_PAUSED")) === "true" || !await sellerCredentials(organizationId)) throw new EventPlanLimitError("Recebimentos de teste indisponíveis.", "EVENT_NOT_READY", 409);
       }
     }
     people = Math.max(people, config.capacity);

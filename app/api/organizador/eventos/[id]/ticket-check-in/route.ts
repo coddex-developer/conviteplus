@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
@@ -9,7 +10,7 @@ function denied(code: string, status: number, extra: Record<string, string> = {}
   return NextResponse.json({ code }, { status, headers: { ...headers, ...extra } });
 }
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if (process.env.TICKETING_EXPERIMENTAL !== "true") return denied("NOT_FOUND", 404);
+  if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") return denied("NOT_FOUND", 404);
   if (request.headers.get("origin") !== request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return denied("FORBIDDEN", 403);
   const { id } = await context.params;
   if (!/^[a-f0-9]{24}$/i.test(id)) return denied("INVALID_EVENT", 400);

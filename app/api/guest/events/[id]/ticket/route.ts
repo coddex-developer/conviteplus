@@ -1,9 +1,10 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
 import { issueFreeTicket, recoverTicket, cancelFreeTicket, TicketError } from "@/lib/ticketing/service";
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if (process.env.TICKETING_EXPERIMENTAL !== "true") return new NextResponse(null, { status: 404 });
+  if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") return new NextResponse(null, { status: 404 });
   if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
   await dbConnect();
   const identity = await getGuestSessionIdentity(request);

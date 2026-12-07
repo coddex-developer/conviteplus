@@ -123,3 +123,7 @@ Este documento é planejamento inicial, não comprovação de implementação ou
 - Agendador externo: node scripts/run-ticket-workers.mjs com TICKETING_WORKER_ORIGIN (HTTPS sandbox) e TICKETING_CRON_SECRET (mesmo segredo do servidor). Executa conciliação, e-mails e fila de estornos. Workflow ticketing-workers.yml preparado para a branch padrão (agendamento do GitHub somente na branch padrão), com secrets TICKETING_SANDBOX_ORIGIN e TICKETING_SANDBOX_CRON_SECRET; sem secrets não chama nenhum endpoint. Não foi configurado acesso externo nem habilitada produção.
 
 - Admin: painel de saúde das três filas, última execução autenticada, pedidos em revisão, reservas vencidas retidas, solicitações de estorno e e-mails pendentes/incertos. Não exibe segredos. Ingressos utilizados em cancelamentos coletivos são encaminhados à revisão, sem travar a fila; motivos financeiros preexistentes são preservados.
+
+## Configuração administrativa
+- Administração > Configurações > Ingressos: controles e credenciais Marketplace por ambiente, persistidos no MongoDB, com auditoria e segredos criptografados. Valores existentes de ambiente são fallback. Chaves e webhook não são devolvidos ao navegador; a comissão é em pontos-base.
+- Permanecem na infraestrutura: SETTINGS_ENCRYPTION_KEY, TICKETING_ISOLATED_TEST_DATABASE (somente quando o banco é realmente isolado), MONGODB_URI e TICKETING_CRON_SECRET. A rotina externa ainda precisa de configuração. Nenhuma venda real é desbloqueada pelo painel; as credenciais de planos e créditos permanecem separadas.

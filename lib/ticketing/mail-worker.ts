@@ -1,3 +1,4 @@
+import { ticketValue } from "@/lib/ticketing/settings";
 import {randomUUID} from "node:crypto";
 import {getSmtpSettings} from "@/lib/admin-settings";
 import {resolveBrandOrigin} from "@/lib/email-brand";
@@ -20,7 +21,7 @@ import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import UserDB from "@/models/UserDB";
 
 export async function sweepCancellationMail(){
- if(!ticketMailEnabled())return 0;
+ if(!(await ticketMailEnabled()))return 0;
  return withDbTransaction(async session=>{
   const config=await EventTicketConfigDB.findOne({cancelledAt:{$type:"date"},cancelNoticeFinishedAt:null}).sort({_id:1}).session(session);
   if(!config)return 0;
@@ -35,7 +36,7 @@ export async function sweepCancellationMail(){
  });
 }
 export async function sweepWaitlist(){
- if(!ticketMailEnabled())return false;
+ if(!(await ticketMailEnabled()))return false;
  return withDbTransaction(async session=>{
   const now=new Date();
   const row=await TicketWaitlistDB.findOneAndUpdate({status:"waiting",$or:[{nextCheckAt:null},{nextCheckAt:{$lte:now}}]},{$set:{nextCheckAt:new Date(now.getTime()+15*60000)}},{new:true,session,sort:{joinedAt:1,_id:1}});
@@ -46,7 +47,7 @@ export async function sweepWaitlist(){
   if(!config||config.allocated>=Math.min(config.capacity,event.billingGrant.peoplePerEvent)||!await GuestAccountDB.exists({_id:row.accountId,active:{$ne:false},emailVerified:true}).session(session))return false;
   const lots=await EventTicketLotDB.find({eventId:row.eventId,organizationId:event.organizationId}).select("_id predecessorLotId status startsAt endsAt allocated capacity priceCents").session(session).lean<(SequenceLot&{startsAt:Date;priceCents:number})[]>();
   const byId=new Map<string,SequenceLot>(lots.map(lot=>[String(lot._id),lot]));
-  const paid=Boolean(marketplaceSettings()&&process.env.TICKETING_SALES_PAUSED!=="true"&&await TicketSellerDB.exists({organizationId:event.organizationId,mode:"test",expiresAt:{$gt:now},refreshNeedsReconnect:{$ne:true}}).session(session));
+  const paid=Boolean((await marketplaceSettings())&&(await ticketValue("TICKETING_SALES_PAUSED"))!=="true"&&await TicketSellerDB.exists({organizationId:event.organizationId,mode:"test",expiresAt:{$gt:now},refreshNeedsReconnect:{$ne:true}}).session(session));
   if(!lots.some(lot=>lot.status==="active"&&lot.startsAt<=now&&new Date(lot.endsAt)>now&&(lot.allocated??0)<lot.capacity&&(lot.priceCents===0||paid)&&sequenceOpen(lot,byId,now)))return false;
   await queueTicketNotice("waitlist_available",row.eventId,"guest",row.accountId,String(row._id)+":"+row.version,session);
   await TicketWaitlistDB.updateOne({_id:row._id,status:"waiting"},{$set:{status:"notified",notifiedAt:now}},{session});
@@ -54,8 +55,8 @@ export async function sweepWaitlist(){
  });
 }
 export async function deliverTicketMail(){
- if(!ticketMailEnabled())return "disabled";
- const allow=new Set((process.env.TICKETING_EMAIL_TEST_RECIPIENTS??"").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean));
+ if(!(await ticketMailEnabled()))return "disabled";
+ const allow=new Set(((await ticketValue("TICKETING_EMAIL_TEST_RECIPIENTS"))??"").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean));
  if(!allow.size||allow.size>5)return "not_configured";
  const [smtp,origin]=await Promise.all([getSmtpSettings(),resolveBrandOrigin()]);
  if(!smtp.enabled||!isSmtpConfigured(smtp)||!origin)return "not_configured";
