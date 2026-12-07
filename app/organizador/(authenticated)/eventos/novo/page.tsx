@@ -21,7 +21,7 @@ async function NewEvent({ searchParams }: { searchParams: Promise<{ modalidade?:
   ]);
   const ticketing = ticketFlag === "true" && Boolean(owner);
   const unavailable = !owner ? "A criação de eventos com ingressos exige acesso de proprietário da organização." : "A modalidade de ingressos está desativada neste ambiente. Habilite Modalidade de ingressos no painel administrativo.";
-  if (modalidade === "ingressos" && ticketing) return <TicketEventForm />;
+  if (modalidade === "ingressos" && ticketing) return <TicketEventForm draftScope={String(scope.organizationId)+":"+String(scope.userId)} />;
   if (modalidade === "convite") {
     if (studio) return <InvitationStudio organizationId={String(scope.organizationId)} />;
     return <section className="mx-auto max-w-3xl space-y-5">
