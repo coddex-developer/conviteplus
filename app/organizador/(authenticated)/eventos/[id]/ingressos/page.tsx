@@ -34,17 +34,17 @@ async function Content({ params }: Props) {
   const design = invitationDesignForClient(event.invitationDraft ?? event.invitationPublished);
   return <main className="mx-auto max-w-4xl space-y-4 p-4 sm:p-7">
     <Link href="/organizador/eventos" className="text-sm font-semibold text-app-brand-ink">Voltar aos meus eventos</Link>
-    <Link href={`/organizador/eventos/${encodeURIComponent(id)}/editar`} className="block text-sm font-semibold text-app-brand-ink">Editar dados e identidade visual</Link>
-    <h1 className="font-heading text-2xl font-bold">Gestão de ingressos</h1>
-    <Link href="/organizador/ingressos/recebimentos" className="inline-flex min-h-11 items-center rounded-xl border border-app-line px-3 font-semibold text-app-brand-ink">Configurar recebimentos Mercado Pago</Link>
+    <Link href={`/organizador/eventos/${encodeURIComponent(id)}/editar`} className="block text-sm font-semibold text-app-brand-ink">Editar informações do evento</Link>
+    <h1 className="font-heading text-2xl font-bold">{config?.enabled || config?.cancelledAt ? "Gestão de ingressos" : "Criar evento com ingressos"}</h1>
+    {(config?.enabled || config?.cancelledAt) && <><Link href="/organizador/ingressos/recebimentos" className="inline-flex min-h-11 items-center rounded-xl border border-app-line px-3 font-semibold text-app-brand-ink">Configurar recebimentos Mercado Pago</Link>
     <a href={`/api/ticket-marketplace/export?role=organizer&event=${encodeURIComponent(id)}`} className="block font-semibold underline">Exportar pedidos deste evento</a>
     <p className="text-sm text-app-ink-muted">Configure ingressos e lotes. Pagamentos disponíveis apenas no sandbox quando configurado.</p>
-    {config&&<TicketEventDashboard eventId={id} organizationId={String(scope.organizationId)}/>}
-    {config?.cancelledAt ? null : !config?.enabled ? <TicketCreationStudio key={id} eventId={id} event={{ eventName: event.eventName, image: event.image, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, description: design?.message ?? "", design, organizerDisplayName: "", publicRules: "" }} published={event.published === true} paidReady={paidReady} feeBps={settings?.feeBps ?? null} activationEnabled={(await ticketValue("TICKETING_FREE_ENABLED")) === "true"} /> : <><TicketManagement eventId={id} eventName={event.eventName} freeEnabled={(await ticketValue("TICKETING_FREE_ENABLED")) === "true"} /><TicketLotManagement eventId={id} /></>}
+    {config&&<TicketEventDashboard eventId={id} organizationId={String(scope.organizationId)}/>}</>}
+    {config?.cancelledAt ? null : !config?.enabled ? <TicketCreationStudio key={id} eventId={id} event={{ eventName: event.eventName, image: event.image, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, description: event.ticketDescription ?? design?.message ?? "", category: event.ticketCategory ?? "", ageRating: event.ticketAgeRating ?? "", endsAt: event.ticketEndsAt ?? null, locationUrl: event.locationUrl ?? "", organizerDisplayName: "", publicRules: "" }} published={event.published === true} paidReady={paidReady} feeBps={settings?.feeBps ?? null} activationEnabled={(await ticketValue("TICKETING_FREE_ENABLED")) === "true"} /> : <><TicketManagement eventId={id} eventName={event.eventName} freeEnabled={(await ticketValue("TICKETING_FREE_ENABLED")) === "true"} /><TicketLotManagement eventId={id} /></>}
     {config?.enabled&&!config.cancelledAt&&settings&&(await ticketValue("TICKETING_COUPONS_TEST_ENABLED"))==="true"&&<TicketCoupons eventId={id}/>}
     {config?.enabled&&!config.cancelledAt&&<TicketVisibility eventId={id} publicListing={config.publicListing===true} waitlistEnabled={config.waitlistEnabled===true} waiting={waiting}/>}
     {config?.enabled && !config.cancelledAt && <TicketTeam eventId={id} />}
-    {config && <TicketCancellation eventId={id} cancelled={Boolean(config.cancelledAt)} canRefund={Boolean(settings)&&(await ticketValue("TICKETING_REFUNDS_TEST_ENABLED"))==="true"} canAutoRefund={(await autoRefundsEnabled())} autoRefundAuthorized={Boolean(config.autoRefundsAuthorizedAt)} />}
+    {config && (config.enabled || config.cancelledAt) && <TicketCancellation eventId={id} cancelled={Boolean(config.cancelledAt)} canRefund={Boolean(settings)&&(await ticketValue("TICKETING_REFUNDS_TEST_ENABLED"))==="true"} canAutoRefund={(await autoRefundsEnabled())} autoRefundAuthorized={Boolean(config.autoRefundsAuthorizedAt)} />}
   </main>;
 }
 export default function Page(props: Props) {

@@ -18,6 +18,10 @@ export const EventSchema = z.object({
     })
     .optional()
     .default(""),
+  ticketDescription: z.string().trim().max(4000).optional(),
+  ticketCategory: z.string().trim().max(80).optional(),
+  ticketAgeRating: z.string().trim().max(40).optional(),
+  ticketEndsAt: z.iso.datetime().nullable().optional(),
   companionPolicy: z.enum(["family", "anyone", "custom", "none"]).default("anyone"),
   companionNotice: z.string().trim().max(2000).optional().default(""),
   allowCompanions: z.boolean().default(false),

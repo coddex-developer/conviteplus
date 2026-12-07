@@ -10,6 +10,7 @@ const field = "block w-full rounded-lg border border-app-line bg-app-surface p-2
 const button = "min-h-11 rounded-xl border border-app-line px-3 py-2 text-sm font-semibold disabled:opacity-50";
 export default function TicketLotManagement({ eventId }: { eventId: string }) {
   const [lots, setLots] = useState<Lot[]>([]);
+  const [showForm,setShowForm] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -39,7 +40,7 @@ export default function TicketLotManagement({ eventId }: { eventId: string }) {
         const body = action === "create" ? { name, priceCents, capacity: Number(capacity), startsAt: iso(start), endsAt: iso(end), entryClosesAt: entryEnd ? iso(entryEnd) : null, predecessorLotId:predecessor||null } : { id };
         const response = await fetch(url, { method: action === "create" ? "POST" : "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
         if (!response.ok) throw new Error("Confira a capacidade configurada, os prazos e as vagas disponíveis.");
-        if (action === "create") setName("");
+        if (action === "create") { setName(""); setShowForm(false); }
         setDeleteId("");
       }
       await load();
@@ -48,9 +49,9 @@ export default function TicketLotManagement({ eventId }: { eventId: string }) {
     finally { setBusy(false); }
   }
   return <section className="space-y-4 rounded-2xl border border-app-line bg-app-surface p-4">
-    <h2 className="font-heading text-lg font-semibold">Lotes e cortesias · preparação</h2>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-heading text-lg font-semibold">Ingressos e cortesias</h2><button type="button" className={button} onClick={()=>setShowForm(v=>!v)}>{showForm?"Cancelar":"+ Adicionar ingresso"}</button></div>
     <p className="text-sm text-app-ink-muted">Configure lotes gratuitos ou pagos, inclusive cortesias com horário de encerramento. Salve primeiro a capacidade do evento acima. Lotes gratuitos podem ser ativados após publicação; os pagos exigem a integração de teste. Horários de Brasília.</p>
-    <form className="grid gap-3 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); void run("create"); }}>
+    {showForm&&<form className="grid gap-3 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); void run("create"); }}>
       <label className="sm:col-span-2">Nome do lote<input required minLength={2} maxLength={80} className={field} value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Cortesia até 00h" /></label>
       <label>Tipo de ingresso<select className={field} value={kind} onChange={e=>setKind(e.target.value as "free" | "paid" | "courtesy")}><option value="free">Gratuito</option><option value="paid">Pago (teste)</option><option value="courtesy">Cortesia com horário limite</option></select></label>
       {kind === "paid" && <label>Preço unitário em reais<input required inputMode="decimal" className={field} value={price} onChange={e => setPrice(e.target.value)} /></label>}
@@ -61,7 +62,7 @@ export default function TicketLotManagement({ eventId }: { eventId: string }) {
       <label className="sm:col-span-2">Virada de lote<select className={field} value={predecessor} onChange={e=>setPredecessor(e.target.value)}><option value="">Independente · segue apenas os horários</option>{lots.map(lot=><option key={lot._id} value={lot._id}>Após esgotar ou encerrar: {lot.name}</option>)}</select><small>O lote continua sujeito ao próprio período de vendas. Se houver vaga devolvida antes do término do anterior, ele volta a ter prioridade.</small></label>
       <button className={button} disabled={busy}>Salvar lote</button>
       <button type="button" className={button} disabled={busy} onClick={() => void run("load")}>Consultar lotes</button>
-    </form>
+    </form>}
     {loaded && (lots.length ? <ul className="divide-y divide-app-line">{lots.map(lot => <li key={lot._id} className="space-y-2 py-3">
       <p className="font-semibold">{lot.name} · {lot.priceCents ? money.format(lot.priceCents / 100) : "Gratuito"}</p>
       <p className="text-sm text-app-ink-muted">{lot.capacity} vagas · {date.format(new Date(lot.startsAt))} a {date.format(new Date(lot.endsAt))} · {lot.status === "active" ? "Ativo" : lot.status === "closed" ? "Encerrado" : "Rascunho"} · {lot.allocated ?? 0} ocupadas</p>{lot.predecessorLotId&&<p className="text-sm">Após: {lots.find(row=>row._id===lot.predecessorLotId)?.name??"Lote anterior"}</p>}{lot.entryClosesAt && <p className="text-sm">Entrada até {date.format(new Date(lot.entryClosesAt))}</p>}

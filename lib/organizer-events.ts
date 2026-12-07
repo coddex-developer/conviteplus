@@ -10,12 +10,13 @@ import GiftItemDB from "@/models/GiftItemDB";
 import RSVPDB from "@/models/RSVPDB";
 import type { z } from "zod";
 import { validateEventSchedule, type EventSchedule } from "@/lib/event-schedule";
+import { parseEventDateTime } from "@/lib/timezone";
 import InvitationRevisionDB from "@/models/InvitationRevisionDB";
 
 type OrganizerScope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
 
 export const ORGANIZER_EVENT_FIELDS =
-  "organizationId billingGrant guests slug image localCoverPending eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt invitationVersion ticketingMode";
+  "organizationId billingGrant guests slug image localCoverPending eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt invitationVersion ticketingMode ticketDescription ticketCategory ticketAgeRating ticketEndsAt";
 
 export class MissingCompanionNoticeError extends Error {}
 export class InvalidEventScheduleError extends Error {
@@ -113,6 +114,9 @@ export async function createOrganizerEvent(
 ) {
   validateCompanionNotice(fields);
   validateSchedule(fields);
+  if (fields.ticketingMode && fields.ticketEndsAt && new Date(fields.ticketEndsAt).getTime() <= (parseEventDateTime(fields.dateOfEvent, fields.timeOfEvent)?.getTime() ?? Infinity)) {
+    throw new InvalidEventScheduleError("dateOfEvent", "O término deve ser posterior ao início.");
+  }
   const result = await withDbTransaction(async (session) => {
     await requireEventCapacity(scope.organizationId, session);
     const event = new EventDB({
@@ -335,7 +339,7 @@ export async function updateOrganizerEvent(
       if (fields.allowOpenList === true || fields.allowCompanions === true || fields.allowRsvpChanges === true || (fields.rsvpDeadline !== undefined && fields.rsvpDeadline !== null)) throw new EventPlanLimitError("Eventos com ingressos não usam confirmação tradicional.", "EVENT_NOT_READY", 409);
       const { default: Config } = await import("@/models/EventTicketConfigDB");
       const config = await Config.findOne({ eventId: event._id }).session(session);
-      const detailsChanged = (["eventName","dateOfEvent","timeOfEvent","addressOfEvent","city","state","locationUrl"] as const).some(key => fields[key] !== undefined && fields[key] !== event[key]);
+      const detailsChanged = (["eventName","dateOfEvent","timeOfEvent","addressOfEvent","city","state","locationUrl","ticketDescription","ticketCategory","ticketAgeRating","ticketEndsAt"] as const).some(key => fields[key] !== undefined && fields[key] !== event[key]);
       if (config?.enabled && detailsChanged) throw new EventPlanLimitError("Alterações de evento com inscrições abertas exigem tratamento específico.", "EVENT_NOT_READY", 409);
       if (config && !config.enabled && detailsChanged) await Config.updateOne({ eventId: event._id }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     }
@@ -352,6 +356,9 @@ export async function updateOrganizerEvent(
       timeOfEvent: event.timeOfEvent,
       rsvpDeadline: event.rsvpDeadline,
     }, previousSchedule);
+    if (event.ticketingMode && event.ticketEndsAt && new Date(event.ticketEndsAt).getTime() <= (parseEventDateTime(event.dateOfEvent,event.timeOfEvent)?.getTime() ?? Infinity)) {
+      throw new InvalidEventScheduleError("dateOfEvent", "O término deve ser posterior ao início.");
+    }
     const replacePendingCover = fields.published === true && event.localCoverPending === true;
     if (replacePendingCover) {
       if (!fields.image?.startsWith("https://res.cloudinary.com/")) throw new EventPlanLimitError("Finalize a imagem local no estúdio antes de publicar.", "EVENT_NOT_READY", 409);

@@ -11,8 +11,7 @@ import EventTicketLotDB from "@/models/EventTicketLotDB";
 import { getGuestSessionFromCookies } from "@/lib/guest-auth";
 import { sellerCredentials } from "@/lib/ticketing/marketplace";
 import { PageSpinner } from "@/components/ui/page-spinner";
-import TicketRegistration from "@/components/guest/ticket-registration";
-import TicketPass from "@/components/guest/ticket-pass";
+import TicketPurchasePanel from "@/components/guest/ticket-purchase-panel";
 import TicketEventSummary from "@/components/guest/ticket-event-summary";
 import { invitationDesignForClient } from "@/lib/invitation-design";
 import TicketWaitlistDB from "@/models/TicketWaitlistDB";
@@ -26,7 +25,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true" || (await ticketValue("TICKETING_FREE_ENABLED")) !== "true" || !/^[a-f0-9]{24}$/i.test(id)) notFound();
   await dbConnect();
-  const event = await EventDB.findOne({ _id: id, published: true, archivedAt: null, ticketingMode: true }).select("eventName organizationId billingGrant published rsvpDeadline dateOfEvent timeOfEvent addressOfEvent city state image invitationPublished").lean();
+  const event = await EventDB.findOne({ _id: id, published: true, archivedAt: null, ticketingMode: true }).select("eventName organizationId billingGrant published rsvpDeadline dateOfEvent timeOfEvent addressOfEvent city state image invitationPublished ticketDescription ticketCategory ticketAgeRating ticketEndsAt locationUrl").lean();
   if (!event || !await isEventPublicationActive(event)) notFound();
   const config = await EventTicketConfigDB.findOne({ eventId: id }).lean();
   if (!config || !config.enabled && !config.cancelledAt) notFound();
@@ -42,15 +41,18 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const multi=paidEnabled&&await ticketIndexV2Ready();
   const wait=identity?await TicketWaitlistDB.findOne({eventId:id,accountId:identity.accountId,status:{$in:["waiting","notified"]}}).select("status").lean():null;
   const full=Boolean(open&&(config.allocated>=Math.min(config.capacity,event.billingGrant?.peoplePerEvent??0)||!lots.length));
-  return <main className="app-scope mx-auto min-h-screen max-w-3xl space-y-5 bg-app-canvas p-4 text-app-ink sm:p-8">
-    <Link href="/" className="text-sm font-semibold text-app-brand-ink">ConvitePlus</Link>
-    {open ? <TicketEventSummary event={{ eventName: event.eventName, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, image: event.image, description: invitationDesignForClient(event.invitationPublished)?.message ?? "", design: invitationDesignForClient(event.invitationPublished), organizerDisplayName: config.organizerDisplayName ?? "", publicRules: config.publicRules ?? "" }} /> : <h1 className="font-heading text-3xl font-bold break-words">{event.eventName}</h1>}
-    <p className="text-app-ink-muted">{open ? "Escolha seu ingresso. Compras múltiplas são oferecidas quando habilitadas. Compras pagas disponíveis apenas em ambiente de teste." : "Inscrições encerradas."}</p>
-    {lots.map((lot: Lot) => <TicketPass key={String(lot._id)} appearance={config.ticketAppearance} title={lot.name}><div className="space-y-3"><p>{lot.priceCents > 0 ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(lot.priceCents / 100) + " · Teste" : "Gratuito"} · {Math.max(0, Math.min(lot.capacity - (lot.allocated ?? 0), config.capacity - config.allocated, (event.billingGrant?.peoplePerEvent ?? 0) - config.allocated))} vagas disponíveis</p>{lot.entryClosesAt && <p className="text-sm">Entrada até {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(lot.entryClosesAt)}</p>}{identity ? <TicketRegistration eventId={id} lotId={String(lot._id)} paid={lot.priceCents > 0} priceCents={lot.priceCents} coupons={paidEnabled&&couponEnabled} maxQuantity={multi?Math.max(1,Math.min(10,lot.capacity-(lot.allocated??0),config.capacity-config.allocated,(event.billingGrant?.peoplePerEvent??0)-config.allocated)):1} /> : <Link href={`/convidado/entrar?next=${encodeURIComponent("/ingressos/" + id)}`} className="inline-flex rounded-xl border px-4 py-3 font-semibold">Entrar para inscrever-se</Link>}</div></TicketPass>)}
-    {open && !lots.length && <p>Nenhum lote está disponível neste horário.</p>}
-    {config.waitlistEnabled&&open&&(full||wait)&& (identity?<TicketWaitlist eventId={id} joined={Boolean(wait)}/>:<Link href={"/convidado/entrar?next="+encodeURIComponent("/ingressos/"+id)}>Entrar para consultar a lista de espera</Link>)}
-    {open&&<TicketTraffic eventId={id}/>}
-    {identity && <Link href="/convidado/ingressos" className="underline">Meus ingressos</Link>}
-  </main>;
+  const remaining=Math.max(0,Math.min(config.capacity,event.billingGrant?.peoplePerEvent??0)-config.allocated);
+  const choices=lots.map(lot=>({id:String(lot._id),name:lot.name,priceCents:lot.priceCents,available:Math.max(0,Math.min(remaining,lot.capacity-(lot.allocated??0))),maxQuantity:lot.priceCents>0&&multi?Math.min(10,remaining,lot.capacity-(lot.allocated??0)):1,entryClosesAt:lot.entryClosesAt?new Date(lot.entryClosesAt).toISOString():null})).filter(lot=>lot.available>0);
+  return <div className="app-scope min-h-screen bg-app-canvas text-app-ink">
+    <header className="sticky top-0 z-20 border-b border-app-line bg-app-surface"><div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-8"><Link href="/" className="flex items-center gap-2 font-heading text-xl font-bold"><img src="/images/logo.png" alt="" className="size-9 object-contain"/>ConvitePlus</Link><Link className="rounded-xl border border-app-line px-4 py-2 text-sm font-semibold" href={identity?"/convidado/ingressos":"/convidado/entrar?next="+encodeURIComponent("/ingressos/"+id)}>{identity?"Meus ingressos":"Entrar"}</Link></div></header>
+    <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-8">
+      <Link href="/ingressos" className="text-sm font-semibold text-app-brand-ink">← Todos os eventos</Link>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-8">
+        <div>{open?<TicketEventSummary event={{eventName:event.eventName,dateOfEvent:event.dateOfEvent,timeOfEvent:event.timeOfEvent,addressOfEvent:event.addressOfEvent,city:event.city,state:event.state,image:event.image,description:event.ticketDescription??invitationDesignForClient(event.invitationPublished)?.message??"",category:event.ticketCategory??"",ageRating:event.ticketAgeRating??"",endsAt:event.ticketEndsAt??null,locationUrl:event.locationUrl??"",organizerDisplayName:config.organizerDisplayName??"",publicRules:config.publicRules??""}}/>:<h1 className="font-heading text-3xl font-bold break-words">{event.eventName}</h1>}</div>
+        <aside className="space-y-4 lg:sticky lg:top-24"><TicketPurchasePanel eventId={id} lots={choices} authenticated={Boolean(identity)} coupons={paidEnabled&&couponEnabled} open={open}/>
+        {config.waitlistEnabled&&open&&(full||wait)&&(identity?<TicketWaitlist eventId={id} joined={Boolean(wait)}/>:<Link href={"/convidado/entrar?next="+encodeURIComponent("/ingressos/"+id)}>Entrar para consultar a lista de espera</Link>)}</aside>
+      </div>{open&&<TicketTraffic eventId={id}/>}
+    </main><footer className="border-t border-app-line px-4 py-6 text-center text-sm text-app-ink-muted">ConvitePlus · Plataforma de convites e ingressos</footer>
+  </div>;
 }
 export default function Page(props: { params: Promise<{ id: string }> }) { return <Suspense fallback={<PageSpinner label="Carregando inscrições" />}><Content {...props} /></Suspense>; }

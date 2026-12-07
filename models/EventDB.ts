@@ -23,6 +23,10 @@ const EventDBModelSchema = new mongoose.Schema(
       default: undefined,
     },
     ticketingMode: { type: Boolean, default: false },
+    ticketDescription: { type: String, maxlength: 4000 },
+    ticketCategory: { type: String, maxlength: 80 },
+    ticketAgeRating: { type: String, maxlength: 40 },
+    ticketEndsAt: { type: String, default: null },
     guestQuotaGuard: { type: Number, default: 0 },
     localCoverPending: { type: Boolean, default: false },
     image: {
