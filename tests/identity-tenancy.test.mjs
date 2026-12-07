@@ -2561,6 +2561,7 @@ test("live billing balance is scoped to the authenticated organizer and version 
   let credits = 2;
   let calls = 0;
   const { GET } = loadSource("app/api/organizador/saldo/route.ts", {
+    "next/server": { NextResponse, connection: async () => {} },
     "@/lib/mongodb": async () => {},
     "@/lib/organizer-auth": {
       getOrganizerScope: async () => scope,
