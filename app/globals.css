@@ -1431,7 +1431,7 @@ body.invitation-studio-open [data-dashboard-content] {
   --app-surface: #ffffff;
   --app-surface-muted: #eaeef8;
   --app-ink: #30364b;
-  --app-ink-muted: #73798b;
+  --app-ink-muted: #5b6275; /* readable secondary text on canvas and cards */
   --app-line: #dde3ef;
   --app-line-strong: #cbd4e6;
   --app-ring: #315bb1;
