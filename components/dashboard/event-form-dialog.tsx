@@ -17,6 +17,7 @@ import { PageSpinner } from "@/components/ui/page-spinner";
 import { EventCore, EventDraft } from "@/lib/event-management-types";
 import { toast } from "sonner";
 import { localDateTimeValue } from "@/lib/event-schedule";
+import { parseEventDateTime } from "@/lib/timezone";
 
 type Props = {
   open: boolean;
@@ -285,12 +286,13 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
         ? await uploadImage(selectedImage)
         : form.image;
       if (selectedImage) setImageUploading(false);
+      const deadline = form.rsvpDeadline ? parseEventDateTime(form.rsvpDeadline.slice(0,10),form.rsvpDeadline.slice(11,16)) : null;
+      const eventAt = parseEventDateTime(form.dateOfEvent,form.timeOfEvent);
+      if(!eventAt||(form.rsvpDeadline&&(!deadline||deadline>eventAt)))throw new Error("Confira o horário do evento e o prazo de confirmação.");
       const payload = {
         ...form,
         image: imageUrl,
-        rsvpDeadline: form.rsvpDeadline
-          ? new Date(form.rsvpDeadline).toISOString()
-          : null,
+        rsvpDeadline: deadline?.toISOString() ?? null,
       };
       const response = await fetch(
         event ? `/api/event/${event._id}` : "/api/event",
