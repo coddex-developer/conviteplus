@@ -251,3 +251,5 @@ textarea.cp-foundation-control { min-height:100px; max-height:240px; overflow-y:
 @media(max-width:360px){.cp-foundation-calendarCard{padding:.25rem;}.cp-foundation-calendarHead{gap:0;}.cp-foundation-calendarNav{min-width:30px;}.cp-foundation-calendarHead strong{font-size:.75rem;}}
 
 .cp-foundation-scope [hidden] { display:none !important; }
+
+.cp-foundation-profilePilot { padding:clamp(1rem,3vw,1.5rem); border:1px solid var(--app-line); border-radius:var(--app-radius-card); background:var(--app-surface); }

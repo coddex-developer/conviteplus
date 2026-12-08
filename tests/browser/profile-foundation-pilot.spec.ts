@@ -1,0 +1,24 @@
+import {test,expect} from "@playwright/test";
+test("preview profile pilot validates and saves actual isolated organizer account",async({page,context})=>{
+ test.skip(process.env.VERCEL_ENV!=="preview"||process.env.CP_DESIGN_FOUNDATION_PILOT!=="true","Preview pilot disabled");
+ const uri=new URL(process.env.MONGODB_URI??"");
+ if(uri.protocol!=="mongodb:"||uri.hostname!=="127.0.0.1"||uri.port!=="27017"||uri.pathname!=="/conviteplus_ci_browser"||uri.username||uri.password||process.env.TICKETING_ISOLATED_TEST_DATABASE!=="true"||process.env.JWT_SECRET!=="ci-only-not-a-real-secret-0123456789")throw Error("Refusing non-local test database");
+ await context.addCookies([{name:"conviteplus_organizer_session",value:"A".repeat(43),url:"http://127.0.0.1:3100",httpOnly:true,sameSite:"Lax"}]);
+ await page.goto("/organizador/conta/dados");
+ const form=page.locator('[data-profile-foundation="true"]');
+ await expect(form).toBeVisible();
+ const name=form.getByRole("textbox",{name:"Nome",exact:true});
+ await expect(name).toHaveValue("CI 6");
+ await name.fill("A");
+ await form.getByRole("button",{name:"Salvar perfil"}).click();
+ await expect(form.getByText("Informe um nome de 2 a 100 caracteres.")).toBeVisible();
+ await expect(name).toHaveAttribute("aria-invalid","true");
+ await name.fill("CI 6 perfil piloto");
+ const [response]=await Promise.all([page.waitForResponse(r=>r.url().endsWith("/api/organizador/conta")&&r.request().method()==="PATCH"),form.getByRole("button",{name:"Salvar perfil"}).click()]);
+ expect(response.status()).toBe(200);
+ await page.reload();
+ await expect(form.getByRole("textbox",{name:"Nome",exact:true})).toHaveValue("CI 6 perfil piloto");
+ await form.getByRole("textbox",{name:"Nome",exact:true}).fill("CI 6");
+ const [restored]=await Promise.all([page.waitForResponse(r=>r.url().endsWith("/api/organizador/conta")&&r.request().method()==="PATCH"),form.getByRole("button",{name:"Salvar perfil"}).click()]);
+ expect(restored.status()).toBe(200);
+});

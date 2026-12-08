@@ -44,6 +44,7 @@ const styles:Record<string,string>={
   "primary": "cp-foundation-primary",
   "record": "cp-foundation-record",
   "row": "cp-foundation-row",
+  "profilePilot": "cp-foundation-profilePilot",
   "scope": "cp-foundation-scope",
   "secondary": "cp-foundation-secondary",
   "shell": "cp-foundation-shell",

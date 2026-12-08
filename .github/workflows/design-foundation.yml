@@ -23,7 +23,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npx eslint components/ui/foundation app/dev/ui tests/design-foundation.test.mjs tests/foundation-form-controls.test.mjs tests/form-migration-inventory.test.mjs scripts/audit-form-controls.mjs tests/browser/design-foundation.spec.ts eslint.config.mjs
+      - run: npx eslint components/ui/foundation app/dev/ui tests/design-foundation.test.mjs tests/foundation-form-controls.test.mjs tests/form-migration-inventory.test.mjs scripts/audit-form-controls.mjs tests/browser/design-foundation.spec.ts tests/browser/profile-foundation-pilot.spec.ts eslint.config.mjs
       - run: npx vitest run tests/design-foundation.test.mjs tests/foundation-form-controls.test.mjs tests/form-migration-inventory.test.mjs
       - name: Inventory all form controls and prevent native alerts/calendars in new UI
         run: node scripts/audit-form-controls.mjs
@@ -62,13 +62,15 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
       - name: Test isolated UI catalog
         run: |
-          npx playwright test tests/browser/design-foundation.spec.ts
+          node scripts/seed-ticket-browser-fixtures.mjs
+          npx playwright test tests/browser/design-foundation.spec.ts tests/browser/profile-foundation-pilot.spec.ts
         env:
           MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
           JWT_SECRET: ci-only-not-a-real-secret-0123456789
           SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
           NEXT_TELEMETRY_DISABLED: '1'
           VERCEL_ENV: preview
+          CP_DESIGN_FOUNDATION_PILOT: 'true'
           ADMIN_USERNAME: ci-admin@example.invalid
           ADMIN_PASSWORD: ci-only-admin-fixture-password
           TICKETING_EXPERIMENTAL: 'true'
