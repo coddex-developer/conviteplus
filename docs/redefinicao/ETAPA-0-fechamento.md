@@ -1,18 +1,30 @@
-# Fechamento da Etapa 0 — execução concentrada
+# Fechamento da Etapa 0 — evidência verificável
 
-- CI 48088098942: 158/158 unitários, 160/160 navegador, piloto 12/12, 32 PNGs, nenhuma ausência/duplicata. Gate estrito bloqueado por Aurora de Cristal WebKit (30.266 pixels de 4.854.330; delta máximo 1). Referência original não alterada.
-- Lote sem efeito: run 48088150809, 348 casos, branch de auditoria isolada. Os demais dez efeitos foram preparados em um workflow matricial com até três jobs simultâneos, sem fail-fast, sem escrita de Git, sem dados reais. Total 3.480 casos adicionais. O ambiente usa MongoDB descartável e artefatos de três dias; preservar relatórios e revisar consumo de storage.
-- Reproduzir os dois modelos divergentes em original 2781c3f e candidato no mesmo runner, usando o mesmo harness, mesmas fixtures e browsers. O job de reprodução é diagnóstico; não altera a referência nem reduz o rigor do gate. Se ambos coincidirem entre si, investigar a variação em relação ao ZIP arquivado; se divergirem, investigar código/runtime. Não declarar equivalência por mera aprovação do build.
-- Migração nativa da suíte de ingressos e dos testes de branding, webhook e notificações submetida ao CI. A suíte grande identity-tenancy permanece com carregador legado; não remover cobertura para obter aprovação artificial.
-- Não há merge, deploy de produção, pagamento real ou conclusão formal enquanto os critérios estiverem abertos. O objetivo é concluir as verificações existentes sem ampliar novamente o escopo.
+## Cobertura executada
 
-## Continuação — evidência verificada nos workflows
+A execução da matriz terminou: **3.828 cenários, 10.208 capturas, nenhuma ausência e nenhum erro de completude**. Cada um dos onze efeitos executou 348 casos e produziu 928 capturas. Os logs finais de todos os jobs foram lidos e seus relatórios `Matrix evidence` foram preservados em [matrix-closure.json](../audit/matrix-closure.json). O run sem efeito é [48088150809](https://github.com/coddex-developer/conviteplus/actions/runs/48088150809); os outros dez efeitos estão em [48091106341](https://github.com/coddex-developer/conviteplus/actions/runs/48091106341).
 
-- [CI 48092644657](https://github.com/coddex-developer/conviteplus/actions/runs/48092644657), head 93510db: 158 testes unitários (26 arquivos) e 160 testes Playwright passaram; o gate visual falhou em 1/70 capturas, Aurora de Cristal mobile WebKit (30.266/4.854.330 pixels, 0,62348%, delta máximo de canal 1). CodeQL e Security review passaram. Não contabilizar este CI como verde.
-- [Reprodução pareada 48107850055](https://github.com/coddex-developer/conviteplus/actions/runs/48107850055), branch audit/visual-reproduction, commit 02cc3e5: 4 testes passaram no original e 4 no candidato; comparação estrita 4/4 idênticas. Isso sustenta equivalência dos dois modelos nas condições do mesmo runner, mas não prova a causa da diferença com a referência arquivada nem substitui o gate de 70 capturas.
-- A reprodução anterior falhou por filtro de títulos incorreto (`baseline-` em vez de `baseline: `). O fix validado na branch diagnóstica foi sincronizado na branch de auditoria no commit dc11709, sem mudanças de runtime, golden, máscaras ou tolerância. O novo CI do PR ainda requer verificação.
-- [Matriz restante 48091106341](https://github.com/coddex-developer/conviteplus/actions/runs/48091106341): os dez jobs por efeito concluíram com sucesso. Com o [lote sem efeito 48088150809](https://github.com/coddex-developer/conviteplus/actions/runs/48088150809), a execução planejada de 3.828 cenários foi concluída pelo CI; não houve inspeção manual integral dos PNGs nem download/validação independente dos ZIPs. Movimento real continua fora da matriz com reduced motion.
-- Os artefatos da matriz expiram em 11/12/2026. Registrar os digests fornecidos pelo GitHub não equivale a arquivar as imagens. Preservar externamente os ZIPs necessários antes da expiração. Há duas entradas com nome reveal; a menor é evidência adicional de natureza não confirmada, não uma segunda matriz completa.
+O documento mestre revisado adota amostragem representativa no lugar de ampliar novamente a matriz cartesiana. Foram inspecionadas doze composições móveis: Aurora de Cristal, Retrato Dividido, Pôster Neon, Jardim Emoldurado, abertura envelope, abertura mágica, clássico legado, Blocos Contemporâneos, Carta Dourada, Diploma de Honra, Dois Palpites e Memórias Polaroid. Não houve corte de conteúdo nas composições amostradas. O contraste herdado do cabeçalho de convidado sobre certos temas claros foi registrado; a referência não foi alterada para ocultar esse fato. Isso não declara inspeção manual das dez mil imagens.
+
+O efeito mágico também possui caracterização separada com movimento real. O teste pausa e avança as animações CSS em instantes conhecidos, confere posição/opacidade, captura dois estados e verifica a preferência por movimento reduzido em Chromium e WebKit. A matriz com `reducedMotion` não é usada como prova de movimento.
+
+A [CI 48148557674](https://github.com/coddex-developer/conviteplus/actions/runs/48148557674) confirmou lint, typecheck, **158 testes Vitest nativos em 26 arquivos**, transações MongoDB, build, métricas de bundle e **162 testes de navegador**. O gate de comparação visual dessa execução permaneceu vermelho em uma captura, conforme a investigação abaixo; não contabilizar esse run como integralmente verde. As suítes antigas de identidade, notificações, branding, webhook e ingressos usam imports nativos e mocks explícitos, sem carregador que transpila o código testado manualmente.
+
+## Referência imutável e reprodução
+
+A referência continua sendo o commit `2781c3fe875d8e9eb2b52c0be7ada4a073ba225c`, run `48059018689`, artefato `16167356749`: 70 PNGs e 62 registros de geometria. O ZIP de 85.181.947 bytes foi preservado no Git sob `refs/tags/audit-visual-reference-2781c3f`, commit `1dfb534044d5d3a8ae333f873d2dfab484df8445`. O conteúdo recuperado desse ref foi novamente verificado com SHA-256 `2408d74e4a206bc866d04d2917abdefcd577ea69c1552b7c7daf1d9323df2167`; a cópia baixada também passou CRC do ZIP. A retenção temporária do Actions não é mais a única cópia dessa referência.
+
+A reprodução pareada inicial [48107850055](https://github.com/coddex-developer/conviteplus/actions/runs/48107850055) comparou dois modelos em dois browsers: 4/4 capturas iguais entre original e candidato, mas com o harness novo. Isso não isolava o efeito do harness em relação ao arquivo histórico.
+
+A reprodução completa [48151342254](https://github.com/coddex-developer/conviteplus/actions/runs/48151342254) conservou **o commit, a configuração Playwright, as fixtures e o teste original sem alterações**. Ambos os builds passaram os 66 testes da captura original. O arquivo produzido, artefato `16211552394`, tem 170.380.455 bytes; CRC e SHA-256 `0a348e7c27b9b57beb1648a81d1509337cebd904e2ac53a0141f13b3acca8a72` foram verificados após download.
+
+A comparação local desse original intacto contra o arquivo histórico foi **70/70 exatamente idêntica**. Portanto, a hipótese de uma referência histórica irreproduzível foi descartada. O candidato com o mesmo harness original apresentou apenas uma variação no logo de rodapé de Dois Lados da História desktop; Aurora de Cristal WebKit coincidiu exatamente. Relatórios completos estão em [visual-original-replay.json](../audit/visual-original-replay.json).
+
+A captura posterior que aguardava decodificação de imagens e dois frames em todos os browsers estabilizou os logos do Chromium, mas introduziu a variação de rasterização de um canal em Aurora WebKit (30.266 pixels de 4.854.330, delta máximo 1). A correção mantém o protocolo original do WebKit e aplica a sincronização do logo somente ao Chromium, onde a corrida foi observada. Nenhum golden, máscara, pixel, tolerância ou estilo de produção foi alterado. O comparador continua bloqueando qualquer diferença de RGBA, arquivo ausente, dimensão divergente ou captura adicional.
+
+## Artefatos da matriz
+
+A tabela abaixo registra metadados informados pelo GitHub. Os onze ZIPs completos da matriz não foram baixados nem arquivados integralmente; os relatórios de completude, a referência original e as amostras revisadas são evidências distintas. A regra de amostragem do documento mestre não exige manter dez gigabytes de imagens redundantes. A entrada pequena `reveal` não é contada como uma segunda matriz.
 
 | Artefato | ID | Bytes | Digest informado pelo GitHub | Expiração UTC |
 |---|---:|---:|---|---|
@@ -29,4 +41,6 @@
 | conviteplus-matrix-hearts | 16182587610 | 958248008 | `sha256:42c4902b9ba3af1e12c4baf1c3e8544e2c2991d3e7380fca3e69bc6e83de8a89` | 2026-12-11T15:29:15Z |
 | conviteplus-matrix-petals | 16182184428 | 958354807 | `sha256:5691b4f68e9a03c352fa51239ab82042122d417c410ab771034cdbfb172aa6c0` | 2026-12-11T15:28:41Z |
 
-O documento mestre revisado encerra com uma regra de amostragem representativa que substitui a exigência cartesiana das seções 1.3 e 4; não ampliar a matriz novamente sem necessidade. Ainda falta a caracterização de efeito em movimento controlado e revisão visual das referências representativas. Gate aberto até a equivalência estrita da referência arquivada e demais critérios aplicáveis, com revisão do proprietário. Sem merge, deploy ou pagamento real.
+## Gate de integração
+
+A CI de cada candidato e a CI conjunta das etapas devem manter lint, typecheck, Vitest, transações MongoDB, build, jornadas reais, acessibilidade e a comparação estrita de 70 capturas. A suíte da etapa 0 é incorporada à integração sem remover suas asserções. Os checks e artefatos do commit avaliado são a evidência final; os runs históricos vermelhos acima permanecem documentados. Não há merge em `master`, deploy, pagamento real, comunicação externa ou acesso a dados de produção associado a esta auditoria.

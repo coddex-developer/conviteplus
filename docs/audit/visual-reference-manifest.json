@@ -17,5 +17,30 @@
   },
   "geometryRecords": 62,
   "archiveIntegrity": "ZIP CRC and SHA-256 verified 2026-12-08; synthetic fixtures only",
-  "reviewStatus": "pending visual review; archival copy retrieved, permanent repository storage not established"
+  "reviewStatus": "Representative sample reviewed 2026-12-08; original unchanged replay reproduces all70 archived captures; strict CI comparator remains authoritative",
+  "permanentArchive": {
+    "ref": "refs/tags/audit-visual-reference-2781c3f",
+    "commit": "1dfb534044d5d3a8ae333f873d2dfab484df8445",
+    "path": "conviteplus-visual-reference-2781c3f.zip",
+    "sha256Verified": "2408d74e4a206bc866d04d2917abdefcd577ea69c1552b7c7daf1d9323df2167",
+    "verifiedAt": "2026-12-08"
+  },
+  "representativeReview": {
+    "scope": "12 mobile captures, no claim of exhaustive manual matrix review",
+    "keys": [
+      "aurora-de-cristal",
+      "retrato-dividido",
+      "poster-neon",
+      "jardim-emoldurado",
+      "custom-envelope",
+      "custom-magic",
+      "legacy-classic",
+      "blocos-contemporaneos",
+      "carta-dourada",
+      "diploma-de-honra",
+      "dois-palpites",
+      "memorias-polaroid"
+    ],
+    "findings": "No clipped content found in representative invitation composition; inherited guest-header contrast remains recorded without changing the golden"
+  }
 }

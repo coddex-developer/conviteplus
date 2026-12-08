@@ -12,17 +12,19 @@ function token(id:string){
 function url(f:Fixture){return "/convite/"+f.id+"?token="+encodeURIComponent(token(f.id));}
 async function screenshot(page:Page,path:string){
  await page.evaluate(async()=>{await document.fonts.ready;});
- const logos=page.locator("footer img");
- for(const logo of await logos.all()){
-  if(!await logo.isVisible())continue;
-  // Start the existing lazy image request without scrolling the page. Scrolling
-  // a full-page WebKit capture changes gradient rasterization after repaint.
-  // The source, dimensions, styles and decoded content remain unchanged.
-  await logo.evaluate(el=>{(el as HTMLImageElement).loading="eager";});
-  await expect.poll(()=>logo.evaluate(el=>{const img=el as HTMLImageElement;return img.complete&&img.naturalWidth>0;})).toBe(true);
-  await logo.evaluate(async el=>{await (el as HTMLImageElement).decode();});
+ // Chromium does not reliably decode a lazy footer outside the viewport before
+ // a full-page capture. Keep the original WebKit protocol: its archived pixels
+ // reproduce exactly before the extra eager-image/paint synchronization.
+ if(page.context().browser()?.browserType().name()==="chromium"){
+  const logos=page.locator("footer img");
+  for(const logo of await logos.all()){
+   if(!await logo.isVisible())continue;
+   await logo.evaluate(el=>{(el as HTMLImageElement).loading="eager";});
+   await expect.poll(()=>logo.evaluate(el=>{const img=el as HTMLImageElement;return img.complete&&img.naturalWidth>0;})).toBe(true);
+   await logo.evaluate(async el=>{await (el as HTMLImageElement).decode();});
+  }
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
  }
- await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
  await page.screenshot({path,fullPage:true,animations:"disabled",caret:"hide"});
 }
 test.beforeEach(async({page},info)=>{
