@@ -19,6 +19,22 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Static UI and screen inventory
+        run: |
+          node scripts/audit-ui.mjs
+          node scripts/audit-screens.mjs
+      - name: Save audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-ui-audit
+          path: |
+            docs/audit/baseline-generated.json
+            docs/telas/inventario-gerado.md
+          if-no-files-found: error
+          retention-days: 14
+      - name: Lint baseline (diagnostic until existing debt is resolved)
+        continue-on-error: true
+        run: npm run lint
       - run: npm run typecheck
       - run: node --test tests/*.test.mjs
         env:
