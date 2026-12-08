@@ -70,3 +70,58 @@ for(const f of selectedMatrix() as Case[])for(const theme of ["light","dark"] as
   await writeFile(info.outputPath("matrix.json"),JSON.stringify({key:f.key,template:f.template,...f.design,theme,project:info.project.name,geometry,confirmation:"synthetic successful UI response; actual API covered separately",reducedMotion:true},null,2)+"\n");
  });
 }
+
+
+// Representative moving effect, separate from the reduced-motion matrix.
+// Seek real CSS animations at fixed timeline positions; no runtime changes.
+if ((process.env.CP_MATRIX_EFFECT ?? "pilot") === "pilot") {
+ test("published invitation magic effect: controlled motion and reduced-motion preference", async ({page,context},info) => {
+  requireCI();
+  const fixture = (selectedMatrix() as Case[]).find(f => f.key === "aurora-de-cristal-magic-magic");
+  if (!fixture) throw Error("Missing representative motion fixture");
+  if (info.project.name === "desktop") await page.setViewportSize({width:1440,height:900});
+  await page.clock.setFixedTime(new Date("2026-12-08T12:00:00Z"));
+  await page.emulateMedia({colorScheme:"light",reducedMotion:"no-preference"});
+  await context.addCookies([{name:"conviteplus_guest_session",value:"E".repeat(43),url:origin,httpOnly:true,sameSite:"Lax"}]);
+  const token = createHmac("sha256",secret).update("conviteplus:event-invitation:"+fixture.id).digest("base64url");
+  let submissions = 0;
+  await page.route("**/api/rsvp/"+fixture.id, async route => {
+   if (route.request().method() !== "POST") return route.continue();
+   expect(route.request().postDataJSON()).toMatchObject({status:"confirmed",invitationToken:token});
+   submissions++;
+   await route.fulfill({status:201,contentType:"application/json",body:JSON.stringify({message:"Resposta registrada"})});
+  });
+  await page.goto("/convite/"+fixture.id+"?token="+encodeURIComponent(token));
+  await page.getByRole("button",{name:"Revelar com um toque"}).click();
+  await expect(page.locator("article[data-invitation-layout]")).toBeVisible();
+  await page.getByRole("button",{name:"Eu vou",exact:true}).click();
+  await page.getByRole("button",{name:"Enviar minha resposta",exact:true}).click();
+  await expect(page.locator(".invitation-rsvp-panel__result")).toBeVisible();
+  expect(submissions).toBe(1);
+  const particles = page.locator(".cp-celebration-particle");
+  await expect(particles).toHaveCount(22);
+  await expect.poll(() => particles.evaluateAll(nodes =>
+   nodes.filter(node => node.getAnimations().length > 0).length)).toBe(22);
+  const seek = (time: number) => particles.evaluateAll(async (nodes,ms) => {
+   const animations = nodes.flatMap(node => node.getAnimations());
+   for (const animation of animations) animation.pause();
+   await Promise.all(animations.map(animation => animation.ready));
+   for (const animation of animations) animation.currentTime = ms;
+   const node = nodes[0];
+   const style = getComputedStyle(node);
+   return {y:node.getBoundingClientRect().y,opacity:Number(style.opacity),animation:style.animationName};
+  },time);
+  const early = await seek(400);
+  expect(early.animation).toBe("invite-rise");
+  expect(early.opacity).toBeGreaterThan(0);
+  await page.screenshot({path:info.outputPath("matrix-motion-early.png"),animations:"allow",caret:"hide"});
+  const late = await seek(1000);
+  expect(late.opacity).toBeGreaterThan(0);
+  expect(late.y).toBeLessThan(early.y);
+  await page.screenshot({path:info.outputPath("matrix-motion-late.png"),animations:"allow",caret:"hide"});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(particles.first()).toBeHidden();
+  await page.screenshot({path:info.outputPath("matrix-motion-reduced.png"),animations:"allow",caret:"hide"});
+  await info.attach("motion-positions",{body:JSON.stringify({early,late,confirmation:"synthetic UI response",project:info.project.name}),contentType:"application/json"});
+ });
+}
