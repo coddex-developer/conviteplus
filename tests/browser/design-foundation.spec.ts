@@ -19,12 +19,12 @@ test("foundation catalog supports keyboard, form descriptions, local theme and m
  await expect(page.getByRole("button",{name:"Salvando"})).toBeDisabled();
  await page.getByRole("button",{name:"Continuar"}).focus();
  await page.keyboard.press("Enter");
- await expect(page.getByRole("status")).toHaveText("Ação de demonstração concluída.");
+ await expect(page.getByRole("status").filter({hasText:/demonstração/})).toHaveText("Ação de demonstração concluída.");
  for(const theme of ["Claro","Escuro"]){
   await page.getByRole("button",{name:theme,exact:true}).click();
   await expect(scope).toHaveAttribute("data-theme",theme==="Claro"?"light":"dark");
   await expect(page.locator("html")).not.toHaveClass(/(^|\s)dark(\s|$)/);
-  const geometry=await scope.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,targets:[...el.querySelectorAll("button,input,select,textarea")].map(c=>c.getBoundingClientRect().height)}));
+  const geometry=await scope.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,targets:[...el.querySelectorAll("button,input:not([type=checkbox]):not([type=radio]),select,textarea")].filter(c=>c.getClientRects().length>0).map(c=>c.getBoundingClientRect().height)}));
   expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
   expect(geometry.targets.every(h=>h>=44)).toBeTruthy();
   const report=await new AxeBuilder({page}).include('[data-cp-app-scope="candidate"]').withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
@@ -62,9 +62,35 @@ test("catalog persists theme and dialogs retain scope, focus and safe cancellati
  await trigger.click();
  await dialog.getByRole("button",{name:"Confirmar exclusão"}).click();
  await expect(dialog).not.toBeVisible();
- await expect(page.getByRole("status")).toHaveText("Exclusão de demonstração confirmada.");
+ await expect(page.getByRole("status").filter({hasText:/demonstração/})).toHaveText("Exclusão de demonstração confirmada.");
  await expect(trigger).toBeFocused();
  await page.getByRole("button",{name:"Sistema",exact:true}).click();
  await page.reload();
  await expect(scope).toHaveAttribute("data-theme","system");
+});
+
+test("catalog table, navigation and calendar operate on sample data",async({page})=>{
+ test.skip(process.env.VERCEL_ENV!=="preview","Catalog requires preview environment");
+ await page.goto("/dev/ui");
+ const search=page.getByRole("searchbox",{name:"Buscar eventos"});
+ await search.fill("Formatura");
+ await expect(page.getByText("Formatura de exemplo",{exact:true}).and(page.locator(":visible"))).toBeVisible();
+ await search.fill("inexistente");
+ await expect(page.getByText("Nenhum resultado encontrado.")).toBeVisible();
+ await page.getByRole("button",{name:"Limpar busca"}).click();
+ await page.getByRole("button",{name:"Próxima",exact:true}).click();
+ await expect(page.getByText("Página 2 de 2")).toBeVisible();
+ await page.getByRole("button",{name:"Mais ações"}).click();
+ await page.getByRole("button",{name:"Editar demonstração"}).click();
+ await expect(page.getByText("Editar selecionado.")).toBeVisible();
+ await page.getByRole("tab",{name:"Atividade"}).click();
+ await expect(page.getByRole("tabpanel")).toContainText("Histórico da demonstração.");
+ await page.getByRole("button",{name:"Selecionar data"}).click();
+ const dialog=page.getByRole("dialog",{name:"Calendário"});
+ await expect(dialog).toBeVisible();
+ await dialog.getByRole("button",{name:"Próximo mês"}).click();
+ await expect(dialog.getByText("julho de 2030")).toBeVisible();
+ await dialog.getByRole("button",{name:/12 de julho de 2030/}).click();
+ await dialog.getByRole("button",{name:"Concluir seleção"}).click();
+ await expect(page.getByText("Data escolhida: 2030-07-12")).toBeVisible();
 });

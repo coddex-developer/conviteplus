@@ -1,5 +1,6 @@
 import {readFileSync} from "node:fs";
 import {test,expect} from "vitest";
+import {formatMoney,formatDate,formatDateTime} from "@/components/ui/foundation/format";
 import {parseTheme,themeCookie} from "@/components/ui/foundation/theme";
 import {statusMap,statusPresentation} from "@/components/ui/foundation/status-map";
 const css=readFileSync("components/ui/foundation/foundation.module.css","utf8");
@@ -30,4 +31,13 @@ test("theme preference validates untrusted values and limits its cookie to catal
  for(const v of [null,undefined,"dark; Path=/","unknown",{},42])expect(parseTheme(v)).toBe("system");
  expect(themeCookie("dark",true)).toBe("cp_ui_catalog_theme=dark; Path=/dev/ui; Max-Age=31536000; SameSite=Lax; Secure");
  expect(themeCookie("system",false)).not.toContain("Secure");
+});
+
+test("formatters preserve centavos, calendar dates and São Paulo timezone",()=>{
+ expect(formatMoney(12500).replace(/\s/g," ")).toBe("R$ 125,00");
+ expect(formatMoney(NaN)).toBe("—");
+ expect(formatDate("2030-06-12")).toBe("12/06/2030");
+ expect(formatDate("2030-02-30")).toBe("—");
+ expect(formatDateTime("2030-06-12T19:00:00Z")).toContain("16:00");
+ expect(formatDateTime("2030-06-12T19:00:00")).toBe("—");
 });

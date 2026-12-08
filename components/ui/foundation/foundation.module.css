@@ -190,3 +190,43 @@ textarea.control { min-height:96px; resize:vertical; }
 .dialogTitle { font-size:var(--app-text-lg); font-weight:var(--app-weight-bold); line-height:var(--app-leading-heading); }
 .dialogActions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--app-space-2); }
 @media(max-width:480px){.dialogActions > .button { flex:1 1 100%; }}
+
+.choice { display:flex; align-items:center; gap:.75rem; min-height:44px; cursor:pointer; }
+.choice input { accent-color:var(--app-brand); width:1.25rem; height:1.25rem; flex:none; }
+.choice input:focus-visible,.summary:focus-visible,.tab:focus-visible {outline:2px solid var(--app-ring);outline-offset:3px;}
+.fieldset { min-width:0; border:0; padding:0; display:grid; gap:var(--app-space-2); }
+.tabs { display:flex; gap:.25rem; flex-wrap:wrap; border-bottom:1px solid var(--app-line); }
+.tab { min-height:44px; padding:.625rem .75rem; color:var(--app-ink-muted); border-bottom:2px solid transparent; }
+.tab[data-active] { color:var(--app-ink); border-color:var(--app-brand); font-weight:600; }
+.tabPanel { padding-block:1rem; }
+.disclosure,.tooltipWrap { position:relative; width:fit-content; max-width:100%; }
+.dropdown { position:absolute; z-index:var(--app-z-dropdown); top:calc(100% + .5rem); inset-inline-start:0; min-width:12rem; max-width:min(18rem,80vw); background:var(--app-surface); padding:.5rem; border:1px solid var(--app-line); border-radius:var(--app-radius-panel); box-shadow:var(--app-shadow-mid); }
+.dropdown:not([hidden]) {display:grid;gap:.5rem;}
+.details { border:1px solid var(--app-line); border-radius:var(--app-radius-control); }
+.summary { min-height:44px; padding:.75rem; cursor:pointer; font-weight:600; }
+.popover {padding:.75rem;border-top:1px solid var(--app-line);}
+.tooltip {position:absolute;z-index:var(--app-z-dropdown);inset-inline-start:0;top:calc(100% + .5rem);width:min(16rem,75vw);padding:.75rem;background:var(--app-surface);color:var(--app-ink);border:1px solid var(--app-line-strong);border-radius:var(--app-radius-control);box-shadow:var(--app-shadow-mid);font-size:var(--app-text-sm);visibility:hidden;}
+.tooltipWrap:hover .tooltip,.tooltipWrap:focus-within .tooltip {visibility:visible;}
+.steps {list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.75rem;}
+.steps li {display:flex;align-items:center;gap:.375rem;font-size:var(--app-text-sm);}
+.steps li[aria-current="step"] {font-weight:700;}
+.stepNumber {display:grid;place-items:center;width:1.75rem;height:1.75rem;border-radius:50%;background:var(--app-brand-soft);color:var(--app-brand-ink);}
+.headerActions,.toolbar,.pagination {display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;justify-content:space-between;}
+.notice {padding:.875rem;border-radius:var(--app-radius-control);}
+.avatar {display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--app-brand-soft);color:var(--app-brand-ink);font-weight:700;}
+.numeric {font-variant-numeric:tabular-nums;}
+.tableScroll {overflow-x:auto;}
+.table {width:100%;border-collapse:collapse;font-size:var(--app-text-sm);}
+.table th,.table td {text-align:start;padding:.75rem;border-bottom:1px solid var(--app-line);}
+.mobileCards {display:none;}
+.record,.empty {padding:1rem;border:1px solid var(--app-line);border-radius:var(--app-radius-panel);display:grid;gap:.75rem;}
+.record dl {display:grid;gap:.5rem;}
+.record dl>div {display:grid;gap:.125rem;}
+.record dt {font-size:var(--app-text-sm);color:var(--app-ink-muted);}
+.record dd {margin:0;overflow-wrap:anywhere;}
+.wide {grid-column:1/-1;}
+.srOnly {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+.calendarHead {display:flex;justify-content:space-between;align-items:center;gap:.5rem;}
+.calendar {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.25rem;text-align:center;}
+.day {min-width:0;padding:.375rem .125rem;}
+@media(max-width:639px){.tableScroll{display:none;}.mobileCards{display:grid;gap:.75rem;}.panel{padding:1rem;}.calendar{gap:0;}.dialog{width:calc(100% - 1rem);}.dialogBody{padding:.75rem;}}

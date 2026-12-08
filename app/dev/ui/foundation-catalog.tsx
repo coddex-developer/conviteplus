@@ -1,18 +1,16 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {AppButton} from "@/components/ui/foundation/app-button";
 import {AppInput,AppSelect,AppTextarea} from "@/components/ui/foundation/fields";
 import {AppDialog} from "@/components/ui/foundation/app-dialog";
 import {themeCookie,type AppTheme} from "@/components/ui/foundation/theme";
+import {CatalogPatterns} from "./catalog-patterns";
 import {StatusPill} from "@/components/ui/foundation/status-pill";
 import styles from "@/components/ui/foundation/foundation.module.css";
 
 export function FoundationCatalog({initialTheme}:{initialTheme:AppTheme}){
  const [theme,setTheme]=useState<AppTheme>(initialTheme);
- function changeTheme(value:AppTheme){
-  setTheme(value);
-  document.cookie=themeCookie(value,window.location.protocol==="https:");
- }
+ useEffect(()=>{document.cookie=themeCookie(theme,window.location.protocol==="https:");},[theme]);
  const [message,setMessage]=useState("");
  return <div className={styles.scope} data-cp-app-scope="candidate" data-theme={theme}>
   <main className={styles.shell}>
@@ -21,7 +19,7 @@ export function FoundationCatalog({initialTheme}:{initialTheme:AppTheme}){
     <h1 className={styles.title}>Fundação visual</h1>
     <p className={styles.subtitle}>Catálogo isolado de componentes. Nenhum dado real é alterado.</p>
     <div className={styles.row} role="group" aria-label="Tema do catálogo">
-     {(["system","light","dark"] as const).map(value=><AppButton key={value} variant={theme===value?"primary":"secondary"} aria-pressed={theme===value} onClick={()=>changeTheme(value)}>{({system:"Sistema",light:"Claro",dark:"Escuro"})[value]}</AppButton>)}
+     {(["system","light","dark"] as const).map(value=><AppButton key={value} variant={theme===value?"primary":"secondary"} aria-pressed={theme===value} onClick={()=>setTheme(value)}>{({system:"Sistema",light:"Claro",dark:"Escuro"})[value]}</AppButton>)}
     </div>
    </header>
    <div className={styles.grid}>
@@ -48,6 +46,7 @@ export function FoundationCatalog({initialTheme}:{initialTheme:AppTheme}){
      <div className={styles.row}><StatusPill domain="event" status="draft"/><StatusPill domain="event" status="published"/><StatusPill domain="order" status="pending"/><StatusPill domain="ticket" status="used"/><StatusPill domain="subscription" status="past_due"/><StatusPill domain="invitation" status="confirmed"/></div>
     </section>
    </div>
+   <CatalogPatterns/>
   </main>
  </div>;
 }
