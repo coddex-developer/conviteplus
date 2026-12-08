@@ -5,7 +5,7 @@ const url="/api/organizador/ticket-draft";
 export function useTicketTextDraft(enabled:boolean,form:RefObject<HTMLFormElement|null>,onRestore?:(fields:TicketTextDraft)=>void){
  const [ready,setReady]=useState(!enabled),[message,setMessage]=useState("");
  const revision=useRef<string|null>(null),active=useRef(false),timer=useRef<ReturnType<typeof setTimeout>|null>(null),pending=useRef<TicketTextDraft|null>(null),running=useRef<Promise<void>|null>(null);
- useEffect(()=>{if(!enabled){setReady(true);return;}let live=true;
+ useEffect(()=>{if(!enabled){const done=window.setTimeout(()=>setReady(true),0);return()=>window.clearTimeout(done);}let live=true;
  void (async()=>{try{const r=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error();const d=await r.json();if(!live)return;
  if(d.draft){const parsed=ticketTextDraftSchema.safeParse(d.draft.fields);if(!parsed.success||typeof d.draft.revision!=="string")throw Error();revision.current=d.draft.revision;
  for(const key of ticketDraftFields){const input=form.current?.elements.namedItem(key);if(input instanceof HTMLInputElement||input instanceof HTMLTextAreaElement||input instanceof HTMLSelectElement)input.value=parsed.data[key];}

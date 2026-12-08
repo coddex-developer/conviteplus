@@ -1,3 +1,4 @@
+import { requestTimeMs } from "@/lib/server-request-time";
 import {ticketMarketplaceMode} from "@/lib/ticketing/marketplace-mode";
 import {Types} from "mongoose";
 import EventTicketDB from "@/models/EventTicketDB";
@@ -8,7 +9,8 @@ import TicketWaitlistDB from "@/models/TicketWaitlistDB";
 const money=(cents:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cents/100);
 export default async function TicketEventDashboard({eventId,organizationId}:{eventId:string;organizationId:string}){
  const eventKey=new Types.ObjectId(eventId),orgKey=new Types.ObjectId(organizationId),suffix=ticketMarketplaceMode()==="production"?"":" · teste";
- const since=new Date(Date.now()-30*86400000);
+ const now=await requestTimeMs();
+ const since=new Date(now-30*86400000);
  const [config,counts,orders,traffic,days,waiting,periodOrders]=await Promise.all([
  EventTicketConfigDB.findOne({eventId:eventKey}).select("capacity allocated").lean(),
  EventTicketDB.aggregate<{_id:string;count:number}>([{$match:{eventId:eventKey}},{$group:{_id:"$status",count:{$sum:1}}}]),

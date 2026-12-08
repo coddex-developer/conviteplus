@@ -1,3 +1,4 @@
+import { requestTimeMs } from "@/lib/server-request-time";
 import {ticketMarketplaceMode} from "@/lib/ticketing/marketplace-mode";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { Suspense } from "react";
@@ -30,6 +31,7 @@ const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "
 async function Content() {
   if (!await hasValidAdminSession()) redirect("/admin/entrar");
   await dbConnect();
+  const now = await requestTimeMs();
   const isTest=ticketMarketplaceMode()!=="production";
   const [totals, status, recent] = await Promise.all([
     EventTicketConfigDB.aggregate<Totals>([{ $group: { _id: null, events: { $sum: 1 }, enabled: { $sum: { $cond: ["$enabled", 1, 0] } }, capacity: { $sum: "$capacity" }, allocated: { $sum: "$allocated" } } }]),
@@ -47,9 +49,9 @@ async function Content() {
     TicketMailDB.countDocuments({status:"uncertain"}),
   ]);
   const workerRows=[{id:"marketplace",label:"Conciliação e reservas",enabled:Boolean((await marketplaceSettings()))},{id:"notices",label:"Notificações",enabled:(await ticketMailEnabled())},{id:"refunds",label:"Reembolso coletivo",enabled:(await autoRefundsEnabled())}];
-  const suspicious=await AuditLogDB.aggregate<{_id:unknown;count:number}>([{$match:{action:"ticket.gate.denied",createdAt:{$gte:new Date(Date.now()-3600000)}}},{$group:{_id:"$resourceId",count:{$sum:1}}},{$match:{count:{$gte:5}}},{$sort:{count:-1}},{$limit:20}]);
+  const suspicious=await AuditLogDB.aggregate<{_id:unknown;count:number}>([{$match:{action:"ticket.gate.denied",createdAt:{$gte:new Date(now-3600000)}}},{$group:{_id:"$resourceId",count:{$sum:1}}},{$match:{count:{$gte:5}}},{$sort:{count:-1}},{$limit:20}]);
   const financial = await ticketFinancialSummary();
-  const days=await EventTicketOrderDB.aggregate<{_id:string;gross:number;commission:number;count:number}>([{$match:{mode:ticketMarketplaceMode(),status:"approved",financialReview:{$ne:true},approvedAt:{$gte:new Date(Date.now()-30*86400000)}}},{$group:{_id:{$dateToString:{format:"%Y-%m-%d",date:"$approvedAt",timezone:"America/Sao_Paulo"}},gross:{$sum:"$grossCents"},commission:{$sum:"$feeCents"},count:{$sum:1}}},{$sort:{_id:1}}]);
+  const days=await EventTicketOrderDB.aggregate<{_id:string;gross:number;commission:number;count:number}>([{$match:{mode:ticketMarketplaceMode(),status:"approved",financialReview:{$ne:true},approvedAt:{$gte:new Date(now-30*86400000)}}},{$group:{_id:{$dateToString:{format:"%Y-%m-%d",date:"$approvedAt",timezone:"America/Sao_Paulo"}},gross:{$sum:"$grossCents"},commission:{$sum:"$feeCents"},count:{$sum:1}}},{$sort:{_id:1}}]);
   const peak=Math.max(1,...days.map(row=>row.gross));
   const brl=(v:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(v/100);
   const history = await EventTicketOrderDB.find({ mode:ticketMarketplaceMode() }).select("_id status grossCents feeCents financialReview reviewReason refundedCents lastVerifiedAt createdAt expiresAt paymentId refundState refundReason netCents providerFeeCents releaseStatus releaseAt").sort({ _id: -1 }).limit(50).lean<OrderHistoryRow[]>();

@@ -1,3 +1,4 @@
+import { requestTimeMs } from "@/lib/server-request-time";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
@@ -16,9 +17,10 @@ async function Test({ params }: { params: Promise<{ provider: string }> }) {
   const settings = await readProviderSettings(provider);
   const started = settings.testStartedAt ? Date.parse(settings.testStartedAt) : 0;
   const expiresAt = started + testWindowMs;
+  const now = await requestTimeMs();
   return <main className="mx-auto max-w-xl space-y-4 p-6">
     <h1 className="font-heading text-2xl font-semibold">Teste: {providerInfo[provider].name}</h1>
-    {!settings.id || started > Date.now() || expiresAt < Date.now() ? <p>Não há teste válido. Volte ao administrador para preparar um novo teste.</p> :
+    {!settings.id || started > now || expiresAt < now ? <p>Não há teste válido. Volte ao administrador para preparar um novo teste.</p> :
       <MarketingTestClient provider={provider} id={settings.id} expiresAt={expiresAt} />}
   </main>;
 }

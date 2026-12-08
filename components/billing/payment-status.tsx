@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock3, CircleAlert, CreditCard, RefreshCw, Sparkles } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatBrl } from "@/lib/billing-display";
+import { useDeadlinePassed } from "@/components/billing/use-deadline-passed";
 
 type StatusData = {
   order: {
@@ -41,6 +42,7 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
   const [loading, setLoading] = useState(true);
   const [verification, setVerification] = useState(0);
   const refreshed = useRef(false);
+  const localDeadlinePassed = useDeadlinePassed(data?.order.checkoutExpiresAt);
   const approved = data?.order.paymentState === "approved" || data?.order.paymentState === "partially_refunded";
 
   useEffect(() => {
@@ -107,7 +109,7 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
 
   if (!data) return null;
   const rejected = ["rejected", "canceled", "refunded", "disputed"].includes(data.order.paymentState);
-  const expired = data.order.paymentState === "expired" || (!rejected && !data.charge && Boolean(data.order.checkoutExpiresAt && Date.parse(data.order.checkoutExpiresAt) <= Date.now()));
+  const expired = data.order.paymentState === "expired" || (!rejected && !data.charge && localDeadlinePassed === true);
   const expiredMessage = expired ? "Este checkout expirou localmente, mas se o pagamento foi feito ele ainda será reconhecido após a conferência. Caso contrário, volte às ofertas para cancelar a tentativa anterior e iniciar uma nova cobrança." : null;
   const grantedCredits = data.charge?.packageCreditGrant ?? 0;
 
@@ -161,7 +163,7 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
         <Button type="button" variant="outline" onClick={() => { setLoading(true); setVerification((value) => value + 1); }}>
           <RefreshCw /> Conferir pagamento
         </Button>
-        {!rejected && !expired && !paymentId && data.order.checkoutUrl && (
+        {!rejected && !expired && localDeadlinePassed !== null && !paymentId && data.order.checkoutUrl && (
           <a href={data.order.checkoutUrl} className={buttonVariants({ variant: "ghost" })}>Retomar checkout</a>
         )}
         <Link href="/organizador/assinatura/pagamentos" className={buttonVariants({ variant: "ghost" })}>Ver minhas compras</Link>

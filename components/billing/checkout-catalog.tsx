@@ -1,3 +1,4 @@
+import { requestTimeMs } from "@/lib/server-request-time";
 import { BillingComingSoon } from "@/components/billing/billing-coming-soon";
 import Link from "next/link";
 import Image from "next/image";
@@ -116,6 +117,7 @@ export async function CheckoutCatalog({ monthlyOnly = false, packagesOnly = fals
 
 export async function CheckoutOrders({ organizationId, orderId }: { organizationId: Types.ObjectId; orderId?: string }) {
   const mode = await mercadoPagoActiveMode();
+  const now = await requestTimeMs();
   const orders = await CheckoutOrderDB.find({ organizationId, ...(orderId ? { _id: orderId } : { mode }) })
     .sort({ _id: -1 }).limit(orderId ? 1 : 10).lean();
   if (!orders.length && !orderId) return null;
@@ -132,7 +134,7 @@ export async function CheckoutOrders({ organizationId, orderId }: { organization
           {orders.map((order) => {
             const latest = charges.find((charge) => String(charge.checkoutId) === String(order._id) &&
               (!order.packagePaidBy || charge.providerPaymentId === order.packagePaidBy));
-            const expired = Boolean(order.checkoutExpiresAt && order.checkoutExpiresAt.getTime() <= Date.now());
+            const expired = Boolean(order.checkoutExpiresAt && order.checkoutExpiresAt.getTime() <= now);
             const status = order.paymentState === "canceled" ? "Checkout cancelado" : order.providerSubscriptionState === "cancelled" ? "Assinatura cancelada" :
               latest ? paymentLabels[latest.status] ?? "Atualização recebida" :
                 order.checkoutState === "uncertain" ? "Pedido em revisão" : expired ? "Checkout expirado" : "Aguardando confirmação";
