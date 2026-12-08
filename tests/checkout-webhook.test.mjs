@@ -1,26 +1,20 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { test } from "vitest";
-import ts from "typescript";
+import { test, vi, afterEach } from "vitest";
+import nextServer from "next/server.js";
+import * as paymentUtils from "@/lib/mercado-pago";
 
-const require = createRequire(import.meta.url);
-function load(path, dependencies = {}) {
-  const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  });
-  const mod = { exports: {} };
-  Function("require", "module", "exports", outputText)(
-    name => {
-      if (Object.hasOwn(dependencies, name)) return dependencies[name];
-      assert.ok(!name.startsWith("@/"), "Unexpected app dependency: " + name);
-      return require(name);
-    }, mod, mod.exports,
-  );
-  return mod.exports;
+const mocks=["next/server","@/lib/db-transaction","@/lib/billing","@/lib/mongodb","@/lib/admin-settings","@/lib/mercado-pago","@/lib/mercado-pago-reconciliation","@/lib/mercado-pago-webhook-log","@/models/CheckoutOrderDB","@/models/CheckoutChargeDB","@/models/SubscriptionDB","@/models/BillingLedgerDB","@/models/EventPublicationDB","@/models/EventDB","@/models/MercadoPagoSettingsDB"];
+function resetMocks(){
+  for(const name of mocks)vi.doUnmock(name);
+  vi.resetModules();
 }
+function mockDependencies(dependencies){
+  for(const [name,dependency] of Object.entries(dependencies)){
+    vi.doMock(name,()=>name.startsWith("@/models/")||name==="@/lib/mongodb"?{default:dependency}:dependency);
+  }
+}
+afterEach(resetMocks);
 
 const secret = "synthetic-webhook-secret-ci-only";
 const id = "12345";
@@ -44,21 +38,22 @@ function request(payload = body, sig = signature, queryId = id) {
   };
 }
 
-function harness({ provider = payment, known = true, settings = true, lookupOk = true } = {}) {
+async function harness({ provider = payment, known = true, settings = true, lookupOk = true } = {}) {
   const calls = { lookup: [], reconcile: [], chargeFilters: [], orderFilters: [], logs: [], finished: [] };
   const unexpected = () => { throw Error("Unexpected dependency invocation"); };
-  const paymentUtils = load("lib/mercado-pago.ts");
+  resetMocks();
   assert.equal(paymentUtils.validMercadoPagoSignature(secret, id, requestId, signature), true, "synthetic signed request must satisfy the real verifier");
-  const schemas = load("lib/mercado-pago-reconciliation.ts", {
+  mockDependencies({
     "@/lib/db-transaction": { withDbTransaction: unexpected },
     "@/lib/billing": { lockOrganizationBilling: unexpected, activateEventPublication: unexpected },
     "@/models/CheckoutOrderDB": {}, "@/models/CheckoutChargeDB": {},
     "@/models/SubscriptionDB": {}, "@/models/BillingLedgerDB": {},
     "@/models/EventPublicationDB": {}, "@/models/EventDB": {},
   });
+  const schemas=await import("@/lib/mercado-pago-reconciliation");
   const query = value => ({ select() { return this; }, lean: async () => value });
-  const route = load("app/api/mercado-pago/webhook/[mode]/route.ts", {
-    "next/server": { ...require("next/server"), after: unexpected },
+  mockDependencies({
+    "next/server": { ...nextServer, after: unexpected },
     "@/lib/mongodb": async () => {},
     "@/lib/admin-settings": { decryptAdminSecret: value => value ?? null },
     "@/lib/mercado-pago": {
@@ -90,11 +85,12 @@ function harness({ provider = payment, known = true, settings = true, lookupOk =
     },
     "@/models/SubscriptionDB": {},
   });
+  const route=await import("@/app/api/mercado-pago/webhook/[mode]/route");
   return { route, calls };
 }
 
 test("checkout webhook denies invalid signatures before provider lookup or reconciliation", async () => {
-  const { route, calls } = harness();
+  const { route, calls } = await harness();
   for (const invalid of ["", signature + ",v1=" + "0".repeat(64), signature.replace(/.$/, signature.endsWith("0") ? "1" : "0")]) {
     assert.equal((await route.POST(request(body, invalid), context("test"))).status, 401);
   }
@@ -104,7 +100,7 @@ test("checkout webhook denies invalid signatures before provider lookup or recon
 });
 
 test("signed webhook rejects malformed and mismatched resource identifiers", async () => {
-  const { route, calls } = harness();
+  const { route, calls } = await harness();
   assert.equal((await route.POST(request({ data: { id } }), context("test"))).status, 400);
   assert.equal((await route.POST(request({ type: "payment", data: { id: "999" } }), context("test"))).status, 400);
   assert.equal((await route.POST(request({ type: "unrelated", data: { id } }), context("test"))).status, 204);
@@ -114,19 +110,19 @@ test("signed webhook rejects malformed and mismatched resource identifiers", asy
 
 test("checkout webhook rejects provider ID, collector and environment mismatches", async () => {
   for (const provider of [{ ...payment, id: "999" }, { ...payment, collector_id: "99" }, { ...payment, live_mode: true }]) {
-    const { route, calls } = harness({ provider });
+    const { route, calls } = await harness({ provider });
     assert.equal((await route.POST(request(), context("test"))).status, 204);
     assert.equal(calls.lookup.length, 1);
     assert.deepEqual(calls.reconcile, []);
     assert.deepEqual(calls.chargeFilters, []);
   }
-  const { route, calls } = harness();
+  const { route, calls } = await harness();
   assert.equal((await route.POST(request(), context("production"))).status, 204);
   assert.deepEqual(calls.reconcile, []);
 });
 
 test("checkout webhook uses verified provider data and mode-scoped charge lookup, not posted payment fields", async () => {
-  const { route, calls } = harness();
+  const { route, calls } = await harness();
   const result = await route.POST(request({ ...body, status: "refunded", transaction_amount: 999 }), context("test"));
   assert.equal(result.status, 200);
   assert.deepEqual(calls.lookup, [{ path: "/v1/payments/" + id, token: "synthetic-token" }]);
@@ -139,17 +135,17 @@ test("checkout webhook uses verified provider data and mode-scoped charge lookup
 });
 
 test("unknown payment resolves only a package order in the same environment", async () => {
-  const { route, calls } = harness({ known: false });
+  const { route, calls } = await harness({ known: false });
   assert.equal((await route.POST(request(), context("test"))).status, 200);
   assert.deepEqual(calls.orderFilters, [{ _id: checkoutId, kind: "package", mode: "test" }]);
   assert.equal(calls.reconcile.length, 1);
-  const invalid = harness({ known: false, provider: { ...payment, external_reference: "not-an-order" } });
+  const invalid = await harness({ known: false, provider: { ...payment, external_reference: "not-an-order" } });
   assert.equal((await invalid.route.POST(request(), context("test"))).status, 200);
   assert.deepEqual(invalid.calls.reconcile, []);
 });
 
 test("checkout webhook probes and missing configuration cannot award benefits", async () => {
-  const { route, calls } = harness({ settings: false });
+  const { route, calls } = await harness({ settings: false });
   const probe = { headers: new Headers(), nextUrl: { searchParams: new URLSearchParams() }, json: async () => ({}) };
   assert.equal((await route.POST(probe, context("test"))).status, 204);
   assert.equal((await route.POST(request(), context("test"))).status, 204);
@@ -160,7 +156,7 @@ test("checkout webhook probes and missing configuration cannot award benefits", 
 });
 
 test("provider unavailability does not reconcile and leaves a failure for retry", async () => {
-  const { route, calls } = harness({ lookupOk: false });
+  const { route, calls } = await harness({ lookupOk: false });
   assert.equal((await route.POST(request(), context("test"))).status, 503);
   assert.deepEqual(calls.reconcile, []);
   assert.equal(calls.finished[0][1], "failed");
