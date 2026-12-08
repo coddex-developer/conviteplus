@@ -61,14 +61,14 @@ jobs:
           npm run build
           npx playwright install --with-deps chromium webkit
           node scripts/seed-invitation-browser-fixtures.mjs
-          npx playwright test tests/browser/invitation-visual.spec.ts --grep 'baseline-(retrato-dividido|aurora-de-cristal)'
+          npx playwright test tests/browser/invitation-visual.spec.ts --grep 'baseline: (retrato-dividido|aurora-de-cristal)'
       - name: Build and capture candidate
         working-directory: candidate
         run: |
           npm ci
           npm run build
           node scripts/seed-invitation-browser-fixtures.mjs
-          npx playwright test tests/browser/invitation-visual.spec.ts --grep 'baseline-(retrato-dividido|aurora-de-cristal)'
+          npx playwright test tests/browser/invitation-visual.spec.ts --grep 'baseline: (retrato-dividido|aurora-de-cristal)'
       - name: Compare paired captures without modifying the strict gate
         working-directory: candidate
         run: |
