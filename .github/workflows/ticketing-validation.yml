@@ -32,7 +32,7 @@ jobs:
             docs/telas/inventario-gerado.md
           if-no-files-found: error
           retention-days: 14
-      - name: Lint baseline (diagnostic until existing debt is resolved)
+      - name: Lint gate (errors block CI)
         run: |
           mkdir -p docs/audit
           set +e
@@ -42,7 +42,9 @@ jobs:
           echo "ESLint exit code: $status"
           test -s docs/audit/lint-generated.json
           node -e 'const a=require("./docs/audit/lint-generated.json");console.log("Lint findings:",a.reduce((n,f)=>n+f.errorCount,0),"errors,",a.reduce((n,f)=>n+f.warningCount,0),"warnings")'
+          exit "$status"
       - name: Save lint evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: conviteplus-lint-audit

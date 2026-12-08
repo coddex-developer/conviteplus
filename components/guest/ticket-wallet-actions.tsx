@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import TicketQr from "@/components/guest/ticket-qr";
 
@@ -11,8 +11,7 @@ export default function TicketWalletActions({ eventId,ticketId, paid = false }: 
   const [busy, setBusy] = useState(false);
   const [cancelConfirm, setCancelConfirm] = useState(false);
   const [message, setMessage] = useState("");
-  useEffect(()=>{if(!token||!expiresAt||busy||cancelConfirm)return;let requested=false;const tick=()=>{const left=Math.max(0,Math.ceil((expiresAt-Date.now())/1000));setSeconds(left);if(!left&&!document.hidden&&!requested){requested=true;void run("recover");}};tick();const timer=window.setInterval(tick,1000);document.addEventListener("visibilitychange",tick);return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);};},[token,expiresAt,busy,cancelConfirm]);
-  async function run(action: "recover" | "cancel") {
+  const run = useCallback(async (action: "recover" | "cancel") => {
     setBusy(true); setMessage(""); setToken("");
     try {
       const response = await fetch("/api/guest/events/" + encodeURIComponent(eventId) + "/ticket", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action,ticketId }), cache: "no-store" });
@@ -27,7 +26,8 @@ export default function TicketWalletActions({ eventId,ticketId, paid = false }: 
       }
     } catch (error) { setMessage(error instanceof Error ? error.message : "Operação indisponível."); }
     finally { setBusy(false); setCancelConfirm(false); }
-  }
+  }, [eventId, ticketId, router]);
+  useEffect(()=>{if(!token||!expiresAt||busy||cancelConfirm)return;let requested=false;const tick=()=>{const left=Math.max(0,Math.ceil((expiresAt-Date.now())/1000));setSeconds(left);if(!left&&!document.hidden&&!requested){requested=true;void run("recover");}};tick();const timer=window.setInterval(tick,1000);document.addEventListener("visibilitychange",tick);return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);};},[token,expiresAt,busy,cancelConfirm,run]);
   const button = "min-h-11 rounded-xl border border-app-line px-3 py-2 text-sm font-semibold disabled:opacity-50";
   return <div className="space-y-3">
     <div className="flex flex-wrap gap-2">

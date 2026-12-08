@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createGoogleTagQueue } from "@/lib/marketing/google-tag-queue";
 
 type Choice = { analytics: boolean; marketing: boolean; version: 2; savedAt: number; providers: string };
 type PublicMarketing = { googleAdsId: string; metaPixelId: string; googleTrackInviteClick: boolean; metaTrackInviteClick: boolean };
@@ -116,7 +117,7 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
     const referrer = document.referrer ? new URL(document.referrer).origin : "";
     if (allowAnalytics || (allowMarketing && aw)) {
       w.dataLayer ??= [];
-      w.gtag ??= function () { w.dataLayer!.push(arguments); };
+      w.gtag ??= createGoogleTagQueue(w.dataLayer);
       if (!initialized.current) {
         w.gtag("consent", "default", consent(false, false));
         w.gtag("set", "ads_data_redaction", true);
