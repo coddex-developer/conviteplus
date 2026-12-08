@@ -1,4 +1,5 @@
 "use client";
+import {useConfirmAction} from "@/components/ui/use-confirm-action";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -17,6 +18,7 @@ const field = "mt-1 block w-full rounded-xl border border-app-line bg-app-surfac
 const states = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 const categories=["Festas e baladas","Shows e música","Cursos e workshops","Conferências","Esportes","Cultura e arte","Gastronomia","Beneficentes","Outros"];
 export default function TicketEventForm({ initial, draftScope }: { initial?: Initial; draftScope?:string }) {
+ const {confirmAction,confirmationDialog}=useConfirmAction();
   const router = useRouter();
   const lock = useRef(false);
   const formRef=useRef<HTMLFormElement>(null);
@@ -35,8 +37,9 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
   async function selectCover(selected:File){setCoverReady(false);try{const dataUrl=await saveTicketCover(coverKey,selected);setFile(selected);setPreview(dataUrl);setCoverPending(true);setUploaded(null);setError("");}catch(e){setError(e instanceof Error?e.message:"Não foi possível guardar o banner neste navegador.");}finally{setCoverReady(true);}}
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); if(lock.current)return;
-    if(initial?.published&&!window.confirm("Alterar um evento já publicado? Os ingressos mantêm suas condições. Participantes serão avisados quando necessário."))return; lock.current=true;setBusy(true);setError("");
     const form = new FormData(e.currentTarget);
+    if(initial?.published&&!(await confirmAction("Alterar um evento já publicado? Os ingressos mantêm suas condições. Participantes serão avisados quando necessário.",{title:"Salvar evento publicado?",confirmLabel:"Salvar alterações",destructive:false})))return;
+    if(lock.current)return;lock.current=true;setBusy(true);setError("");
     const get=(key:string)=>String(form.get(key)??"").trim();
     try {
       const start=parseEventDateTime(get("dateOfEvent"),get("timeOfEvent"));
@@ -80,5 +83,6 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
       {error&&<p role="alert" className="text-sm text-app-danger-ink">{error}</p>}{progress!==null&&<p role="status">Enviando banner: {progress}%</p>}
       <div className="studio-navigation"><Link href={initial?"/organizador/eventos/"+initial.id+"/ingressos":"/organizador/eventos/novo"} className="min-h-11 rounded-xl border border-app-line px-4 py-2 font-semibold">← Voltar</Link><span className="studio-navigation__progress">{initial?"":"1 de 5"}</span><button disabled={busy||!draft.ready} className="min-h-11 rounded-xl bg-app-brand px-5 py-3 font-semibold text-white disabled:opacity-50">{busy?"Salvando…":initial?"Salvar informações":"Continuar →"}</button></div>
     </form></div>
+    {confirmationDialog}
   </section>;
 }

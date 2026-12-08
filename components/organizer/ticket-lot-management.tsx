@@ -1,4 +1,5 @@
 "use client";
+import {useConfirmAction} from "@/components/ui/use-confirm-action";
 import { RichTextEditor } from "@/components/ui/rich-text/rich-text-editor";
 import { validateRichDocument,type RichDocument } from "@/lib/rich-text/document";
 import { SchedulePicker } from "@/components/ui/schedule-picker";
@@ -15,6 +16,7 @@ const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "
 const field = "block h-11 min-w-0 w-full rounded-xl border border-app-line-strong bg-app-surface px-3 text-sm text-app-ink outline-none focus:border-app-brand focus:ring-2 focus:ring-app-brand/20 disabled:opacity-60";
 const button = "min-h-11 rounded-xl border border-app-line px-3 py-2 text-sm font-semibold disabled:opacity-50";
 export default function TicketLotManagement({ eventId, eventCapacity, registrationClosesAt, published=false, initialLots, onLotsChange, onBusyChange }: { eventId: string; eventCapacity?: number; registrationClosesAt?: string; published?: boolean; initialLots?: TicketLotRow[]; onLotsChange?: (lots: TicketLotRow[])=>void; onBusyChange?: (busy: boolean) => void }) {
+ const {confirmAction,confirmationDialog}=useConfirmAction();
   const lock=useRef(false);
   const [formError,setFormError]=useState("");
   const [lots, setLots] = useState<TicketLotRow[]>(initialLots??[]);
@@ -77,7 +79,7 @@ export default function TicketLotManagement({ eventId, eventCapacity, registrati
       <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-app-brand-soft font-bold text-app-brand-ink">{String(index+1).padStart(2,"0")}</span><div className="min-w-0 flex-1"><h3 className="break-words font-semibold">{lot.name}</h3><p className="text-xs text-app-ink-muted">{lot.priceCents?"Pago":lot.entryClosesAt?"Cortesia":"Gratuito"} · {lot.status==="active"?"Ativo":lot.status==="closed"?"Encerrado":"Rascunho"}</p></div><strong className="shrink-0 text-base">{lot.priceCents?money.format(lot.priceCents/100):"Grátis"}</strong></div>
       <div className="grid grid-cols-2 gap-3 rounded-xl bg-app-surface-muted p-3 text-sm"><div><p className="text-xs text-app-ink-muted">Quantidade</p><strong>{lot.capacity} vagas</strong></div><div><p className="text-xs text-app-ink-muted">Ocupadas / reservadas</p><strong>{lot.allocated??0}</strong></div><div><p className="text-xs text-app-ink-muted">Início</p>{date.format(new Date(lot.startsAt))}</div><div><p className="text-xs text-app-ink-muted">Encerramento</p>{date.format(new Date(lot.endsAt))}</div></div>
       {lot.predecessorLotId&&<p className="text-sm">Liberação após: <strong>{lots.find(row=>row._id===lot.predecessorLotId)?.name??"Lote anterior"}</strong></p>}{lot.entryClosesAt&&<p className="text-sm">Entrada até {date.format(new Date(lot.entryClosesAt))}</p>}
-      <div className="flex flex-wrap gap-2 border-t border-app-line pt-3">{editable&&<button type="button" disabled={busy} className={button} onClick={()=>fill(lot,true)}>Editar</button>}<button type="button" disabled={busy||lots.length>=100||(eventCapacity!==undefined&&total>=eventCapacity)} className={button} onClick={()=>fill(lot,false)}>Duplicar</button>{lot.status==="active"&&<button type="button" disabled={busy} className={button} onClick={()=>{if(window.confirm("Encerrar novas vendas deste lote? Ingressos emitidos continuam válidos."))void run("close",lot._id);}}>Encerrar vendas</button>}{editable&&!dependent&&<button type="button" disabled={busy} className={button+" text-app-danger-ink"} onClick={()=>setDeleteId(lot._id)}>Excluir</button>}</div>
+      <div className="flex flex-wrap gap-2 border-t border-app-line pt-3">{editable&&<button type="button" disabled={busy} className={button} onClick={()=>fill(lot,true)}>Editar</button>}<button type="button" disabled={busy||lots.length>=100||(eventCapacity!==undefined&&total>=eventCapacity)} className={button} onClick={()=>fill(lot,false)}>Duplicar</button>{lot.status==="active"&&<button type="button" disabled={busy} className={button} onClick={async()=>{if(await confirmAction("Encerrar novas vendas deste lote? Ingressos emitidos continuam válidos.",{title:"Encerrar vendas do lote?",confirmLabel:"Encerrar lote"}))void run("close",lot._id);}}>Encerrar vendas</button>}{editable&&!dependent&&<button type="button" disabled={busy} className={button+" text-app-danger-ink"} onClick={()=>setDeleteId(lot._id)}>Excluir</button>}</div>
       {dependent&&editable&&<p className="text-xs text-app-ink-muted">Este lote possui um sucessor e não pode ser excluído enquanto houver dependência.</p>}
       {deleteId===lot._id&&<div className="space-y-2 rounded-xl border border-app-line p-3"><p className="text-sm">Excluir o lote {lot.name}? Esta ação não pode ser desfeita.</p><div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={button+" text-app-danger-ink"} onClick={()=>void run("delete",lot._id)}>Confirmar exclusão</button><button type="button" disabled={busy} className={button} onClick={()=>setDeleteId("")}>Cancelar</button></div></div>}
     </li>;})}</ul>:<div className="rounded-2xl border border-dashed border-app-line p-6 text-center"><h3 className="font-semibold">Nenhum lote criado</h3><p className="mt-1 text-sm text-app-ink-muted">Comece criando seu primeiro lote de ingressos.</p></div>)}
@@ -100,5 +102,6 @@ export default function TicketLotManagement({ eventId, eventCapacity, registrati
       </form>
     </DialogContent></Dialog>
     <p role="status" className="text-sm text-app-ink-muted">{message}</p>
+    {confirmationDialog}
   </section>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import {useConfirmAction} from "@/components/ui/use-confirm-action";
 import {RichTextEditor} from "@/components/ui/rich-text/rich-text-editor";
 import {type RichDocument,validateRichDocument} from "@/lib/rich-text/document";
 import { readLocalCover,pendingCoverKey,uploadTicketCover,removeLocalCover } from "@/lib/studio-local-cover";
@@ -21,6 +22,7 @@ const primary=btn+" bg-app-brand text-white";
 const money=(n:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(n/100);
 const errors:Record<string,string>={INVALID_CONFIG:"Configure a capacidade e o prazo de vendas.",NO_LOTS:"Adicione ao menos um ingresso.",INVALID_LOT:"Confira os períodos e horários dos lotes.",CAPACITY_EXCEEDED:"Os lotes excedem a capacidade total.",SELLER_NOT_READY:"Conecte o Mercado Pago para vender ingressos pagos.",REVIEW_CHANGED:"Os dados mudaram. Revise novamente.",RSVP_CONFLICT:"Este evento possui confirmações tradicionais.",INVALID_REVIEW:"Preencha o organizador, as regras e confirme a revisão."};
 export default function TicketCreationStudio({eventId,event,paidReady,feeBps,minimumFeeCents=0,activationEnabled,localCoverPending=false,mode="test"}:{eventId:string;event:TicketEventSummaryData;paidReady:boolean;feeBps:number|null;minimumFeeCents?:number;activationEnabled:boolean;localCoverPending?:boolean;mode?:"test"|"production"}){
+ const {confirmAction,confirmationDialog}=useConfirmAction();
   const router=useRouter(),base="/api/organizador/eventos/"+encodeURIComponent(eventId);
   const [step,setStep]=useState(2),[furthest,setFurthest]=useState(2),[config,setConfig]=useState<Config|null>(null),[lots,setLots]=useState<Lot[]>([]);
   const [maxPerBuyer,setMaxPerBuyer]=useState("10"),[capacity,setCapacity]=useState("100"),[deadline,setDeadline]=useState(event.endsAt?localDateTimeValue(event.endsAt):event.dateOfEvent+"T"+event.timeOfEvent);
@@ -76,9 +78,10 @@ export default function TicketCreationStudio({eventId,event,paidReady,feeBps,min
     {step===5&&<div className="studio-panel">
       <div className="studio-heading"><p>Etapa 5 de 5 · Publicação</p><h1>Seu evento está pronto?</h1><span>Finalize quando estiver pronto para abrir as inscrições.</span></div>
       <div className="rounded-xl border border-app-line p-4"><p className="font-semibold">{reviewed?"Revisão registrada ✓":"Revisão pendente"}</p>{localCoverPending&&<p className="text-sm">{localImage?"Banner local: será enviado ao publicar.":"Banner local indisponível. Volte às informações para selecionar novamente."}</p>}{uploadProgress!==null&&<p role="status">Enviando banner: {uploadProgress}%</p>}<p className="text-sm text-app-ink-muted">Não consome créditos nem exige assinatura.</p>{!activationEnabled&&<p className="text-sm">A abertura de inscrições está bloqueada nas configurações de segurança.</p>}</div>
-      <div className="studio-navigation"><button type="button" className={btn} disabled={busy} onClick={()=>goTo(4)}>← Voltar</button><span className="studio-navigation__progress">5 de 5</span><button type="button" className={primary} disabled={!activationEnabled||busy||!reviewed||(localCoverPending&&!localImage)} onClick={()=>{if(window.confirm("Publicar gratuitamente e abrir inscrições?"))void run("enable");}}>{busy?"Publicando…":"Publicar evento"}</button></div>
+      <div className="studio-navigation"><button type="button" className={btn} disabled={busy} onClick={()=>goTo(4)}>← Voltar</button><span className="studio-navigation__progress">5 de 5</span><button type="button" className={primary} disabled={!activationEnabled||busy||!reviewed||(localCoverPending&&!localImage)} onClick={async()=>{if(await confirmAction("Publicar gratuitamente e abrir inscrições?",{title:"Publicar evento?",confirmLabel:"Publicar",destructive:false}))void run("enable");}}>{busy?"Publicando…":"Publicar evento"}</button></div>
     </div>}
     {message&&<p role="status" className="rounded-xl border border-app-line p-3 text-sm">{message}</p>}
     </div>
+    {confirmationDialog}
   </section>;
 }

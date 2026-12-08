@@ -49,7 +49,7 @@ async function main(){
  const result=await inventory(root);
  await mkdir(dirname(out),{recursive:true});await writeFile(out,JSON.stringify(result,null,2)+"\n");
  console.log("Form migration inventory:",JSON.stringify({files:result.files.length,counts:result.counts}));
- const forbidden=result.files.flatMap(f=>f.area==="foundation"?f.findings.filter(x=>["browser-alert","native-date-time"].includes(x.kind)).map(x=>({path:f.path,...x})):[]);
- if(forbidden.length){console.error("Forbidden native UI in foundation:",forbidden);process.exitCode=1;}
+ const forbidden=result.files.flatMap(f=>f.findings.filter(x=>x.kind==="browser-alert"||(f.area==="foundation"&&x.kind==="native-date-time")).map(x=>({path:f.path,...x})));
+ if(forbidden.length){console.error("Forbidden browser alerts or native dates in foundation:",forbidden);process.exitCode=1;}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)await main();

@@ -1,4 +1,5 @@
 "use client";
+import {useConfirmAction} from "@/components/ui/use-confirm-action";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -8,6 +9,7 @@ import { GiftItemSummary, type GiftItem } from "@/components/gift-list";
 import { GiftEditor, giftPayload, type GiftDraft } from "@/components/organizer/gift-editor";
 
 export function OrganizerGifts({ eventId, items, archived }: { eventId: string; items: GiftItem[]; archived: boolean }) {
+ const {confirmAction,confirmationDialog}=useConfirmAction();
   const router=useRouter();
   const [pending,setPending]=useState(false);
   const [message,setMessage]=useState("");
@@ -49,10 +51,11 @@ export function OrganizerGifts({ eventId, items, archived }: { eventId: string; 
           <Button size="sm" variant="outline" disabled={pending||index===0} onClick={()=>void change({action:"reorder",id:item.id,order:index-1})}>Subir</Button>
           <Button size="sm" variant="outline" disabled={pending||index===items.length-1} onClick={()=>void change({action:"reorder",id:item.id,order:index+1})}>Descer</Button>
           {item.kind!=="pix"&&item.available>0&&<Button size="sm" variant="outline" disabled={pending} onClick={()=>void change({action:"receive",id:item.id})}>Recebido fora da lista</Button>}
-          {!item.reserved&&!item.received&&<Button size="sm" variant="ghost" disabled={pending} onClick={()=>{if(window.confirm("Remover este presente?"))void change({action:"remove",id:item.id})}}>Remover</Button>}
+          {!item.reserved&&!item.received&&<Button size="sm" variant="ghost" disabled={pending} onClick={async()=>{if(await confirmAction("Remover este presente?",{title:"Remover presente",confirmLabel:"Remover"}))void change({action:"remove",id:item.id})}}>Remover</Button>}
         </div>}
       </li>)}
     </ul>
     {editor&&<GiftEditor item={editor.item} onClose={()=>setEditor(null)} onSave={gift=>change(editor.item?.id?{action:"edit",id:editor.item.id,gift:giftPayload(gift)}:{action:"add",gift:giftPayload(gift)})}/>}
+    {confirmationDialog}
   </div>;
 }

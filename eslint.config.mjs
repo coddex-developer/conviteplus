@@ -8,7 +8,7 @@ const eslintConfig = defineConfig([
   // New UI uses accessible in-app feedback, never browser alert/confirm/prompt.
   // Legacy routes migrate incrementally without disabling their existing checks.
   {
-    files: ["components/ui/foundation/**/*.{ts,tsx}", "app/dev/ui/**/*.{ts,tsx}"],
+    files: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}"],
     rules: {"no-alert":"error"},
   },
   // Override default ignores of eslint-config-next.

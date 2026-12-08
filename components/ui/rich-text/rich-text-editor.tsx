@@ -1,4 +1,5 @@
 "use client";
+import {useConfirmAction} from "@/components/ui/use-confirm-action";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import {EditorContent,useEditor,type Editor} from "@tiptap/react";
 import {BubbleMenu} from "@tiptap/react/menus";
@@ -17,6 +18,7 @@ import {richDocumentFromLegacy,richTextToPlain,validateRichDocument,safeRichLink
 type Props={id:string;label:string;value?:RichDocument|null;fallback?:string;onChange:(doc:RichDocument,text:string)=>void;placeholder?:string;maxLength?:number;disabled?:boolean;saveState?:string;allowImages?:boolean;actionTarget?:"#invitation-rsvp-title"|"#ticket-purchase"};
 type Slash={from:number;to:number;query:string;active:number};
 export function RichTextEditor({id,label,value,fallback="",onChange,placeholder="Escreva sua mensagem… Digite / para inserir blocos.",maxLength=RICH_TEXT_LIMIT,disabled=false,saveState,allowImages=true,actionTarget="#invitation-rsvp-title"}:Props){
+ const {confirmAction,confirmationDialog}=useConfirmAction();
  const [count,setCount]=useState(()=>richTextToPlain(richDocumentFromLegacy(value,fallback)).length);
  const [slash,setSlash]=useState<Slash|null>(null),slashRef=useRef<Slash|null>(null);
  const [panel,setPanel]=useState<"link"|"image"|"action"|null>(null),[url,setUrl]=useState(""),[actionLabel,setActionLabel]=useState(""),[alt,setAlt]=useState(""),[caption,setCaption]=useState(""),[uploading,setUploading]=useState(false);
@@ -60,7 +62,7 @@ export function RichTextEditor({id,label,value,fallback="",onChange,placeholder=
  useEffect(()=>{if(!editor)return;const next=richDocumentFromLegacy(value,fallback),sig=JSON.stringify(next);if(sig===last.current)return;last.current=sig;editor.commands.setContent(next,{emitUpdate:false});setDoc(next);setCount(richTextToPlain(next).length);},[editor,value,fallback]);
  if(!editor)return <div className="rounded-xl border border-app-line p-4 text-sm">Preparando editor…</div>;
  return <div className="space-y-2">
-  <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor={id} className="font-medium text-sm">{label}</label><select aria-label="Modelos prontos" className="rounded-lg border border-app-line bg-app-surface p-2 text-sm" value="" disabled={disabled} onChange={e=>{const template=richTemplates[e.target.value];if(template&&(!count||window.confirm("Substituir o conteúdo atual pelo modelo?")))editor.commands.setContent(template);}}><option value="">Modelos prontos</option>{Object.keys(richTemplates).map(name=><option key={name}>{name}</option>)}</select></div>
+  <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor={id} className="font-medium text-sm">{label}</label><select aria-label="Modelos prontos" className="rounded-lg border border-app-line bg-app-surface p-2 text-sm" value="" disabled={disabled} onChange={async e=>{const template=richTemplates[e.target.value];if(template&&(!count||await confirmAction("Substituir o conteúdo atual pelo modelo?",{title:"Substituir conteúdo?",confirmLabel:"Usar modelo"}))&&!editor.isDestroyed)editor.commands.setContent(template);}}><option value="">Modelos prontos</option>{Object.keys(richTemplates).map(name=><option key={name}>{name}</option>)}</select></div>
   <div className="rounded-2xl border border-app-line bg-app-surface focus-within:ring-2 focus-within:ring-app-brand/30">
    {!disabled&&<div className="sticky top-0 z-10 rounded-t-2xl border-b border-app-line bg-app-surface p-2"><EditorToolbar editor={editor} onLink={()=>{setUrl(String(editor.getAttributes("link").href??""));setPanel("link");}} onImage={openImage}/></div>}
    <EditorContent editor={editor}/>
@@ -72,5 +74,6 @@ export function RichTextEditor({id,label,value,fallback="",onChange,placeholder=
   </div>
   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-app-ink-muted"><span>{uploading?"Enviando imagem…":saveState??"Alterações prontas para salvar"} · {count}/{maxLength}</span><div className="flex gap-2"><button type="button" onClick={()=>setPreview(preview==="desktop"?"none":"desktop")}>Prévia desktop</button><button type="button" onClick={()=>setPreview(preview==="mobile"?"none":"mobile")}>Prévia mobile</button></div></div>
   {preview!=="none"&&<div className={"mx-auto rounded-2xl border border-app-line bg-app-surface p-4 "+(preview==="mobile"?"max-w-[375px]":"w-full")}><RichTextRenderer value={doc}/></div>}
+  {confirmationDialog}
  </div>;
 }
