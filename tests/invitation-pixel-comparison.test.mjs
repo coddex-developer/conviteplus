@@ -4,6 +4,9 @@ import {mkdir,mkdtemp,rm,writeFile} from "node:fs/promises";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {createRequire} from "node:module";
+import {spawnSync} from "node:child_process";
+import {readFile} from "node:fs/promises";
+import {fileURLToPath} from "node:url";
 import {comparePixels,compareDirectories,indexCaptures} from "../scripts/compare-invitation-visual.mjs";
 const require=createRequire(import.meta.url);
 const {PNG}=createRequire(require.resolve("qrcode"))("pngjs");
@@ -32,4 +35,26 @@ test("rejects duplicate names and empty capture sets",async t=>{
  await assert.rejects(indexCaptures(root),/Duplicate visual capture/);
  const empty=join(root,"empty");await mkdir(empty);
  await assert.rejects(compareDirectories(empty,join(root,"a")),/Empty reference/);
+});
+
+test("CLI blocks changed pixels and preserves the report and reference",async t=>{
+ const root=await mkdtemp(join(tmpdir(),"cp-visual-gate-"));
+ t.onTestFinished(()=>rm(root,{recursive:true,force:true}));
+ const reference=join(root,"reference","model");
+ const current=join(root,"current","model");
+ await mkdir(reference,{recursive:true});await mkdir(current,{recursive:true});
+ const original=PNG.sync.write(pixel(5));
+ await writeFile(join(reference,"invitation.png"),original);
+ await writeFile(join(current,"invitation.png"),PNG.sync.write(pixel(6)));
+ const report=join(root,"report.json");
+ const args=[fileURLToPath(new URL("../scripts/compare-invitation-visual.mjs",import.meta.url)),join(root,"reference"),join(root,"current"),report];
+ const failed=spawnSync(process.execPath,args,{encoding:"utf8"});
+ assert.equal(failed.status,1,failed.stderr);
+ assert.match(failed.stderr,/Visual reference mismatch/);
+ assert.deepEqual(JSON.parse(await readFile(report,"utf8")).counts,{pixels_changed:1});
+ assert.deepEqual(await readFile(join(reference,"invitation.png")),original);
+ await writeFile(join(current,"invitation.png"),original);
+ const passed=spawnSync(process.execPath,args,{encoding:"utf8"});
+ assert.equal(passed.status,0,passed.stderr);
+ assert.deepEqual(JSON.parse(await readFile(report,"utf8")).counts,{identical:1});
 });
