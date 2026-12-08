@@ -44,7 +44,7 @@ test("Mongo privacy: own export, cross-account denial, guarded deletion, obligat
     await Org.create([{ _id: orgA, name: "Organization A", publicContactUserId: userA }, { _id: orgB, name: "Organization B" }]);
     await Member.create([{ organizationId: orgA, userId: userA, role: "owner" }, { organizationId: orgB, userId: userB, role: "owner" }]);
     for (const [role, subjectId, organizationId, token] of [["guest", a, undefined, "A"], ["guest", b, undefined, "B"], ["organizer", userA, orgA, "C"], ["organizer", userB, orgB, "D"]]) {
-      await Session.create({ role, subjectId, organizationId, tokenHash: hash(token.repeat(43)), expiresAt: new Date(Date.now() + 3600000) });
+      await Session.create({ role, subjectId, organizationId, tokenHash: hash(token.repeat(43)), authenticatedAt: now(), expiresAt: new Date(Date.now() + 3600000) });
     }
     await ResponseModel.create([{ eventId: eventA, accountId: a, name: "Guest A", phone: "11999990001", status: "confirmed", answers: { personal: "ANSWER_A" } }, { eventId: eventB, accountId: a, name: "Guest A", phone: "11999990001", status: "maybe" }, { eventId: eventA, accountId: b, name: "Guest B", phone: "11999990002", status: "confirmed", answers: { personal: "DO_NOT_EXPORT_B" } }]);
     const gift = await model("GiftItemDB").create({ eventId: eventA, name: "Shared gift", quantity: 2, reservations: [{ accountId: a, guestName: "Guest A" }, { accountId: b, guestName: "Guest B" }], receivedFrom: [{ accountId: b, guestName: "Guest B" }], received: 1 });
@@ -71,6 +71,8 @@ test("Mongo privacy: own export, cross-account denial, guarded deletion, obligat
     const otherProfile = await (await organizer.GET(request("/api/organizador/conta/privacidade?section=profile", organizerCookieB))).json(); assert.equal(otherProfile.rows[0].login, "organizer-b@example.invalid");
     await Session.collection.updateMany({ subjectId: a }, { $set: { authenticatedAt: new Date(Date.now() - 16 * 60000) } });
     const stale = await guest.GET(request("/api/guest/account", guestCookieA)); assert.equal(stale.status, 401); assert.equal((await stale.json()).code, "REAUTHENTICATION_REQUIRED");
+    await Session.collection.updateMany({ subjectId: a }, { $unset: { authenticatedAt: 1 } });
+    assert.equal((await guest.GET(request("/api/guest/account", guestCookieA))).status, 401, "legacy creation time alone cannot establish a recent login");
     await Session.collection.updateMany({ subjectId: a }, { $set: { authenticatedAt: now() } });
 
     await model("GuestOtpDB").create([{ email: "guest-b@example.invalid", purpose: "login", codeHash: "private-hash", expiresAt: new Date(Date.now()+600000) }, { email: "guest-b@example.invalid", purpose: "organizer_login", codeHash: "other-role", expiresAt: new Date(Date.now()+600000) }]);
