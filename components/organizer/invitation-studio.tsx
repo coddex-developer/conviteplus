@@ -18,7 +18,8 @@ import { toast } from "sonner";
 import { InvitationAppearance } from "@/components/invitation-appearance";
 import { InvitationView } from "@/components/invitation-view";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { VisualMarkdownEditor } from "@/components/ui/visual-markdown-editor";
+import { Field, Input, Select } from "@/components/ui/field";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
 import { StudioExperienceSelectors } from "@/components/organizer/studio-experience-selectors";
 import { GiftEditor, giftPayload, type GiftDraft } from "@/components/organizer/gift-editor";
@@ -396,24 +397,7 @@ export function InvitationStudio({
     return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    if (!ready) return;
-    const timer = window.setTimeout(() => {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify({
-          draft: { ...draft, image: draft.localCoverPending ? "" : draft.image },
-          flowVersion: 2,
-          step,
-          furthestStep,
-          invitationVersion: initialEvent?.invitationVersion ?? 0,
-        }));
-        setSaveState("saved");
-      } catch {
-        setSaveState("error");
-      }
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [draft, step, furthestStep, ready, storageKey, initialEvent?.invitationVersion]);
+
 
   function update(next: Partial<Draft>) {
     setSaveState("saving");
@@ -562,7 +546,7 @@ export function InvitationStudio({
 
   function goTo(nextStep: number) {
     setError("");
-    setSaveState("saving");
+    try { localStorage.setItem(storageKey, JSON.stringify({ draft: { ...draft, image: draft.localCoverPending ? "" : draft.image }, flowVersion: 2, step: nextStep, furthestStep: Math.max(furthestStep, nextStep), invitationVersion: initialEvent?.invitationVersion ?? 0 })); setSaveState("saved"); } catch { setSaveState("error"); }
     setStep(nextStep);
     setPreview(false);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -905,11 +889,11 @@ export function InvitationStudio({
 
                   <h2>Textos e orientações</h2>
                   <Field htmlFor={inputId("message")} label="Mensagem aos convidados (opcional)">
-                    <Textarea id={inputId("message")} rows={2} className="min-h-20" placeholder={occasion.example.message} maxLength={1200} value={draft.design.message} onChange={(event) => update({ design: { ...draft.design, message: event.target.value } })} />
+                    <VisualMarkdownEditor id={inputId("message")} rows={2} className="min-h-20" placeholder={occasion.example.message} maxLength={1200} value={draft.design.message} onChange={(value) => update({ design: { ...draft.design, message: value } })} />
                   </Field>
 
                     <Field htmlFor={inputId("attentionMessage")} label="Orientações adicionais (opcional)" hint="Traje, entrada, estacionamento ou outra orientação.">
-                      <Textarea id={inputId("attentionMessage")} rows={2} className="min-h-20" placeholder="Ex.: Traje social, estacionamento disponível." maxLength={500} value={draft.attentionMessage} onChange={(event) => update({ attentionMessage: event.target.value })} />
+                      <VisualMarkdownEditor id={inputId("attentionMessage")} rows={2} className="min-h-20" placeholder="Ex.: Traje social, estacionamento disponível." maxLength={500} value={draft.attentionMessage} onChange={(value) => update({ attentionMessage: value })} />
                     </Field>
 
                  </section>
@@ -979,7 +963,7 @@ export function InvitationStudio({
                         </div>
                         {draft.companionPolicy === "custom" && (
                           <Field htmlFor={inputId("companionNotice")} label="Regra personalizada">
-                            <Textarea id={inputId("companionNotice")} maxLength={2000} onChange={(event) => update({ companionNotice: event.target.value })} value={draft.companionNotice} />
+                            <VisualMarkdownEditor id={inputId("companionNotice")} maxLength={2000} onChange={(value) => update({ companionNotice: value })} value={draft.companionNotice} />
                           </Field>
                         )}
                       </div>
