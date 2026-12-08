@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton, ControlInput, ControlTextarea } from "@/components/ui/controls";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -372,7 +373,7 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
               : "border-border/70 bg-card"
           }`}
         >
-          <input
+          <ControlInput
             checked={customizing}
             className="mt-1 size-4 accent-primary"
             disabled={togglingCustom || loading}
@@ -417,7 +418,7 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
                   savedTemplates[key],
                 );
                 return (
-                  <button
+                  <ControlButton
                     aria-selected={isActive}
                     className={`flex min-w-max flex-1 items-center gap-3 rounded-xl px-3 py-3 text-left transition lg:w-full lg:flex-none ${
                       isActive
@@ -453,7 +454,7 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
                         className="ml-auto size-2 shrink-0 rounded-full bg-amber-500"
                       />
                     )}
-                  </button>
+                  </ControlButton>
                 );
               })}
             </nav>
@@ -496,7 +497,7 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
               <div className="mt-5 space-y-5">
                 <label className="block space-y-2">
                   <span className="text-sm font-semibold">Assunto</span>
-                  <input
+                  <ControlInput
                     className={inputClass}
                     disabled={editingDisabled}
                     maxLength={300}
@@ -509,7 +510,7 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
 
                 <label className="block space-y-2">
                   <span className="text-sm font-semibold">Mensagem</span>
-                  <textarea
+                  <ControlTextarea
                     className={textareaClass}
                     disabled={editingDisabled}
                     maxLength={10000}

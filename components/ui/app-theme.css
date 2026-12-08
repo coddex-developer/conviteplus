@@ -1,0 +1,89 @@
+/* App preferences never style html/body or the protected invitation design. */
+:root {
+  --cp-invite-app-accent: var(--app-accent);
+  --cp-invite-app-accent-fg: var(--app-accent-fg);
+  --cp-invite-app-accent-ink: var(--app-accent-ink);
+  --cp-invite-app-accent-soft: var(--app-accent-soft);
+  --cp-invite-app-brand: var(--app-brand);
+  --cp-invite-app-brand-fg: var(--app-brand-fg);
+  --cp-invite-app-brand-ink: var(--app-brand-ink);
+  --cp-invite-app-brand-soft: var(--app-brand-soft);
+  --cp-invite-app-brand-strong: var(--app-brand-strong);
+  --cp-invite-app-canvas: var(--app-canvas);
+  --cp-invite-app-danger: var(--app-danger);
+  --cp-invite-app-danger-ink: var(--app-danger-ink);
+  --cp-invite-app-danger-soft: var(--app-danger-soft);
+  --cp-invite-app-info: var(--app-info);
+  --cp-invite-app-info-ink: var(--app-info-ink);
+  --cp-invite-app-info-soft: var(--app-info-soft);
+  --cp-invite-app-ink: var(--app-ink);
+  --cp-invite-app-ink-muted: var(--app-ink-muted);
+  --cp-invite-app-line: var(--app-line);
+  --cp-invite-app-line-strong: var(--app-line-strong);
+  --cp-invite-app-motion-base: var(--app-motion-base);
+  --cp-invite-app-motion-fast: var(--app-motion-fast);
+  --cp-invite-app-motion-spring: var(--app-motion-spring);
+  --cp-invite-app-radius-card: var(--app-radius-card);
+  --cp-invite-app-radius-control: var(--app-radius-control);
+  --cp-invite-app-radius-panel: var(--app-radius-panel);
+  --cp-invite-app-ring: var(--app-ring);
+  --cp-invite-app-success: var(--app-success);
+  --cp-invite-app-success-ink: var(--app-success-ink);
+  --cp-invite-app-success-soft: var(--app-success-soft);
+  --cp-invite-app-surface: var(--app-surface);
+  --cp-invite-app-surface-muted: var(--app-surface-muted);
+  --cp-invite-app-warning: var(--app-warning);
+  --cp-invite-app-warning-ink: var(--app-warning-ink);
+  --cp-invite-app-warning-soft: var(--app-warning-soft);
+  --cp-invite-shadow-app-lg: var(--shadow-app-lg);
+  --cp-invite-shadow-app-md: var(--shadow-app-md);
+  --cp-invite-shadow-app-sm: var(--shadow-app-sm);
+  --cp-invite-shadow-app-xs: var(--shadow-app-xs);
+}
+.cp-app-theme .invitation-view {
+  --app-accent: var(--cp-invite-app-accent);
+  --app-accent-fg: var(--cp-invite-app-accent-fg);
+  --app-accent-ink: var(--cp-invite-app-accent-ink);
+  --app-accent-soft: var(--cp-invite-app-accent-soft);
+  --app-brand: var(--cp-invite-app-brand);
+  --app-brand-fg: var(--cp-invite-app-brand-fg);
+  --app-brand-ink: var(--cp-invite-app-brand-ink);
+  --app-brand-soft: var(--cp-invite-app-brand-soft);
+  --app-brand-strong: var(--cp-invite-app-brand-strong);
+  --app-canvas: var(--cp-invite-app-canvas);
+  --app-danger: var(--cp-invite-app-danger);
+  --app-danger-ink: var(--cp-invite-app-danger-ink);
+  --app-danger-soft: var(--cp-invite-app-danger-soft);
+  --app-info: var(--cp-invite-app-info);
+  --app-info-ink: var(--cp-invite-app-info-ink);
+  --app-info-soft: var(--cp-invite-app-info-soft);
+  --app-ink: var(--cp-invite-app-ink);
+  --app-ink-muted: var(--cp-invite-app-ink-muted);
+  --app-line: var(--cp-invite-app-line);
+  --app-line-strong: var(--cp-invite-app-line-strong);
+  --app-motion-base: var(--cp-invite-app-motion-base);
+  --app-motion-fast: var(--cp-invite-app-motion-fast);
+  --app-motion-spring: var(--cp-invite-app-motion-spring);
+  --app-radius-card: var(--cp-invite-app-radius-card);
+  --app-radius-control: var(--cp-invite-app-radius-control);
+  --app-radius-panel: var(--cp-invite-app-radius-panel);
+  --app-ring: var(--cp-invite-app-ring);
+  --app-success: var(--cp-invite-app-success);
+  --app-success-ink: var(--cp-invite-app-success-ink);
+  --app-success-soft: var(--cp-invite-app-success-soft);
+  --app-surface: var(--cp-invite-app-surface);
+  --app-surface-muted: var(--cp-invite-app-surface-muted);
+  --app-warning: var(--cp-invite-app-warning);
+  --app-warning-ink: var(--cp-invite-app-warning-ink);
+  --app-warning-soft: var(--cp-invite-app-warning-soft);
+  --shadow-app-lg: var(--cp-invite-shadow-app-lg);
+  --shadow-app-md: var(--cp-invite-shadow-app-md);
+  --shadow-app-sm: var(--cp-invite-shadow-app-sm);
+  --shadow-app-xs: var(--cp-invite-shadow-app-xs);
+  color-scheme: light;
+}
+.cp-app-theme { display:contents; }
+.cp-theme-picker { display:grid; gap:.5rem; min-width:0; padding:.75rem; border:1px solid var(--app-line); border-radius:var(--app-radius-control); background:var(--app-surface); color:var(--app-ink); }
+.cp-theme-options { display:flex; flex-wrap:wrap; gap:.375rem; }
+.cp-theme-options button { border:1px solid var(--app-line-strong); border-radius:.65rem; padding:.5rem .65rem; font-size:.875rem; }
+.cp-theme-options button[aria-pressed="true"] { background:var(--app-brand); color:var(--app-brand-fg); border-color:var(--app-brand); }

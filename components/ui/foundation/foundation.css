@@ -255,7 +255,7 @@ textarea.cp-foundation-control { min-height:100px; max-height:240px; overflow-y:
 .cp-foundation-profilePilot { padding:clamp(1rem,3vw,1.5rem); border:1px solid var(--app-line); border-radius:var(--app-radius-card); background:var(--app-surface); }
 
 /* Only actual interactive controls are targets; hidden form proxies are not. */
-.cp-foundation-scope button:not([aria-hidden="true"]), .cp-foundation-scope [role="tab"], .cp-foundation-scope select, .cp-foundation-scope textarea, .cp-foundation-scope input:not([type="checkbox"]):not([type="radio"]):not([aria-hidden="true"]):not([type="hidden"]):not([type="file"]) { min-height:44px; }
+.cp-foundation-scope:not(.cp-app-theme) button:not([aria-hidden="true"]), .cp-foundation-scope:not(.cp-app-theme) [role="tab"], .cp-foundation-scope:not(.cp-app-theme) select, .cp-foundation-scope:not(.cp-app-theme) textarea, .cp-foundation-scope:not(.cp-app-theme) input:not([type="checkbox"]):not([type="radio"]):not([aria-hidden="true"]):not([type="hidden"]):not([type="file"]) { min-height:44px; }
 
 /* Optional responsive sheet; stays inside the candidate token scope and native top layer. */
 .cp-foundation-dialog[data-presentation="sheet"] { inset:0 0 0 auto; margin:0; width:min(100%,28rem); max-width:100%; height:100dvh; max-height:100dvh; border-radius:var(--app-radius-card) 0 0 var(--app-radius-card); }

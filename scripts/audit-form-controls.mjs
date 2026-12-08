@@ -1,4 +1,4 @@
-// AST inventory: report candidates for migration, not proof of runtime coverage.
+// AST inventory and regression gate. Browser tests separately prove runtime contracts.
 import ts from "typescript";
 import {readFile,mkdir,writeFile} from "node:fs/promises";
 import {resolve,join,dirname} from "node:path";
@@ -22,10 +22,11 @@ export function inspectFormSource(path,source){
    const typeAttr=node.attributes.properties.find(a=>ts.isJsxAttribute(a)&&a.name.getText(ast)==="type");
    const init=typeAttr?.initializer;
    const kind=init&&ts.isJsxExpression(init)?literal(init.expression):literal(init);
-   if(["input","Input","AppInput"].includes(tag)&&["date","datetime-local","time","month","week"].includes(kind))record(node,"native-date-time",kind);
-   if(["input","Input","AppInput"].includes(tag)&&kind==="file")record(node,"file-input","review custom trigger, preview, crop and persistence");
-   if(["form","Form","Field","Input","Textarea","Select","DatePicker","SchedulePicker","AppInput","AppTextarea","AppSelect","AppCalendar","ImageUpload","RichTextEditor","MarkdownTextarea","BrazilianPhoneInput"].includes(tag))record(node,"form-component",tag);
-   if(["input","textarea","select"].includes(tag)&&kind!=="hidden")record(node,"raw-control",tag+(kind?":"+kind:""));
+   if(["input","Input","AppInput","ControlInput","InvitationInput"].includes(tag)&&["date","datetime-local","time","month","week"].includes(kind))record(node,"native-date-time",kind);
+   if(["input","Input","AppInput","ControlInput","InvitationInput"].includes(tag)&&kind==="file")record(node,"file-input","review custom trigger, preview, crop and persistence");
+   if(["form","Form","Field","Input","Textarea","Select","DatePicker","SchedulePicker","AppInput","AppTextarea","AppSelect","AppCalendar","ImageUpload","RichTextEditor","MarkdownTextarea","BrazilianPhoneInput","Button","AppButton","ControlButton","ControlInput","ControlTextarea","ControlSelect","InvitationButton","InvitationInput","InvitationSelect","InvitationTextarea"].includes(tag))record(node,"form-component",tag);
+   if(["button","input","textarea","select"].includes(tag))record(node,"raw-control",tag+(kind?":"+kind:""));
+   if(/^Invitation(Button|Input|Select|Textarea)$/.test(tag))record(node,"protected-invitation-control",tag);
   }
   ts.forEachChild(node,visit);
  }
@@ -42,14 +43,15 @@ export async function inventory(root){
  }
  const counts={};
  for(const f of files)for(const finding of f.findings)counts[finding.kind]=(counts[finding.kind]??0)+1;
- return {schemaVersion:1,method:"TSX AST direct calls and controls; dynamic attributes, aliases, delegated components and runtime validation require manual review",counts,files};
+ const rawOutsideUi=files.flatMap(file=>file.path.startsWith("components/ui/")?[]:file.findings.filter(finding=>finding.kind==="raw-control").map(finding=>({path:file.path,...finding})));
+ return {schemaVersion:2,rawOutsideUi,method:"TSX AST direct calls and controls; dynamic attributes, aliases, delegated components and runtime validation require manual review",counts,files};
 }
 async function main(){
  const root=resolve(process.argv[2]??"."),out=resolve(process.argv[3]??"test-results/form-migration/inventory.json");
  const result=await inventory(root);
  await mkdir(dirname(out),{recursive:true});await writeFile(out,JSON.stringify(result,null,2)+"\n");
  console.log("Form migration inventory:",JSON.stringify({files:result.files.length,counts:result.counts}));
- const forbidden=result.files.flatMap(f=>f.findings.filter(x=>["browser-alert","native-date-time"].includes(x.kind)).map(x=>({path:f.path,...x})));
- if(forbidden.length){console.error("Forbidden browser alerts or native date/time pickers:",forbidden);process.exitCode=1;}
+ const forbidden=[...result.rawOutsideUi,...result.files.flatMap(f=>f.findings.filter(x=>["browser-alert","native-date-time"].includes(x.kind)).map(x=>({path:f.path,...x})))];
+ if(forbidden.length){console.error("Forbidden raw controls outside components/ui, browser alerts, or native date/time pickers:",forbidden);process.exitCode=1;}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)await main();

@@ -1,3 +1,4 @@
+import { ControlButton } from "@/components/ui/controls";
 import { requestTimeMs } from "@/lib/server-request-time";
 import { BillingComingSoon } from "@/components/billing/billing-coming-soon";
 import Link from "next/link";
@@ -81,9 +82,9 @@ function PlanOptions({ offers, monthly, available, testMode }: {
               </div>
               <div className="border-t border-app-line bg-app-surface-muted/30 px-5 py-4 sm:px-6">
                 {available ? <CheckoutButton planId={String(plan._id)} monthly={monthly} testMode={testMode} /> : (
-                  <button type="button" disabled className="min-h-11 w-full cursor-not-allowed rounded-full bg-app-surface text-sm font-semibold text-app-ink-muted">
+                  <ControlButton type="button" disabled className="min-h-11 w-full cursor-not-allowed rounded-full bg-app-surface text-sm font-semibold text-app-ink-muted">
                     Contratação indisponível
-                  </button>
+                  </ControlButton>
                 )}
               </div>
             </article>

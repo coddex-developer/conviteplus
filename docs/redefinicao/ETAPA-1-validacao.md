@@ -1,3 +1,5 @@
+> Histórico dos incrementos iniciais. O estado atual, incluindo migração completa dos controles, tema compartilhado e CSS modular, está em [ETAPA-1-fechamento.md](./ETAPA-1-fechamento.md). As pendências narradas abaixo registram o momento de cada incremento.
+
 # Verificação da Etapa 1 — foco no gate do prompt único
 
 CI 48104204639 (b7a9d0b): lint sem erros (1 aviso), testes unitários dos quatro arquivos, inventário, TypeScript e build aprovados; Playwright 11/14. Inventário AST: 93 arquivos, 173 controles crus, 301 componentes de formulário, 9 file inputs; zero chamadas diretas de alerta e zero tipos nativos data/hora identificados. Não equivale à migração integral de formulários.

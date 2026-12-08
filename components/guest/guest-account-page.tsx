@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlInput } from "@/components/ui/controls";
 import Link from "next/link";
 import RevokeSessions from "@/components/auth/revoke-sessions";
 import { useState } from "react";
@@ -60,7 +61,7 @@ export function GuestAccountPage({ security = false }: { security?: boolean }) {
           <DialogHeader><DialogTitle>Excluir permanentemente sua conta?</DialogTitle><DialogDescription>Sua conta de convidado, respostas e pedidos de participação serão removidos. Suas sessões de convidado serão encerradas. A conta de organizador, se houver, não será afetada.</DialogDescription></DialogHeader>
           <form className="space-y-4" onSubmit={event => { event.preventDefault(); void deleteAccount(); }}>
             <label className="block text-sm font-medium" htmlFor="delete-confirmation">Digite EXCLUIR para confirmar.</label>
-            <input id="delete-confirmation" autoComplete="off" spellCheck={false} value={confirmation} disabled={deleting} onChange={event => setConfirmation(event.target.value)} className="w-full rounded-app-md border border-app-line bg-app-canvas p-3" />
+            <ControlInput id="delete-confirmation" autoComplete="off" spellCheck={false} value={confirmation} disabled={deleting} onChange={event => setConfirmation(event.target.value)} className="w-full rounded-app-md border border-app-line bg-app-canvas p-3" />
             <Button className="w-full" type="button" variant="outline" disabled={deleting} onClick={() => { setDeleteOpen(false); setConfirmation(""); }}>Manter minha conta</Button>
             <Button className="w-full" type="submit" variant="destructive" disabled={deleting || confirmation !== "EXCLUIR"}>{deleting ? "Excluindo..." : "Excluir definitivamente"}</Button>
           </form>

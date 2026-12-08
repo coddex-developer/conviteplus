@@ -1,4 +1,5 @@
 "use client";
+import { ControlInput } from "@/components/ui/controls";
 import {TimePicker} from "@/components/ui/time-picker";
 
 import Link from "next/link";
@@ -220,9 +221,9 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
           />
         </Field>
         <div className="space-y-3 rounded-[1.25rem] border border-app-line bg-app-surface-muted/50 p-4 sm:col-span-2">
-          <label className="flex min-h-8 items-center gap-2 text-sm"><input type="checkbox" name="allowOpenList" defaultChecked={initial?.allowOpenList ?? true} /> Receber pedidos no catálogo público</label>
-          <label className="flex min-h-8 items-center gap-2 text-sm"><input type="checkbox" name="allowRsvpChanges" defaultChecked={initial?.allowRsvpChanges ?? true} /> Permitir mudança de resposta</label>
-          <label className="flex min-h-8 items-center gap-2 text-sm"><input type="checkbox" checked={companions} onChange={(event) => setCompanions(event.target.checked)} /> Permitir acompanhantes</label>
+          <label className="flex min-h-8 items-center gap-2 text-sm"><ControlInput type="checkbox" name="allowOpenList" defaultChecked={initial?.allowOpenList ?? true} /> Receber pedidos no catálogo público</label>
+          <label className="flex min-h-8 items-center gap-2 text-sm"><ControlInput type="checkbox" name="allowRsvpChanges" defaultChecked={initial?.allowRsvpChanges ?? true} /> Permitir mudança de resposta</label>
+          <label className="flex min-h-8 items-center gap-2 text-sm"><ControlInput type="checkbox" checked={companions} onChange={(event) => setCompanions(event.target.checked)} /> Permitir acompanhantes</label>
         </div>
         {companions && (
           <>

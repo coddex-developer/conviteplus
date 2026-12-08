@@ -1,0 +1,5964 @@
+{
+  "schemaVersion": 2,
+  "rawOutsideUi": [],
+  "method": "TSX AST direct calls and controls; dynamic attributes, aliases, delegated components and runtime validation require manual review",
+  "counts": {
+    "form-component": 941,
+    "file-input": 10,
+    "protected-invitation-control": 12,
+    "raw-control": 46
+  },
+  "files": [
+    {
+      "path": "app/admin/(authenticated)/dashboard-client.tsx",
+      "area": "admin",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 227
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 258
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 273
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 285
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 299
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 316
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 351
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 370
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 411
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 422
+        }
+      ]
+    },
+    {
+      "path": "app/admin/entrar/page.tsx",
+      "area": "admin",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 168
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 169
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 170
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 179
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 180
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 191
+        }
+      ]
+    },
+    {
+      "path": "app/ajuda/page.tsx",
+      "area": "public",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 30
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 31
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 31
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 32
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 32
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "path": "app/dev/ui/catalog-patterns.tsx",
+      "area": "foundation",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 18
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 18
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppCalendar",
+          "line": 19
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 19
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 19
+        }
+      ]
+    },
+    {
+      "path": "app/dev/ui/control-contracts.tsx",
+      "area": "foundation",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 25
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 26
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlTextarea",
+          "line": 27
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 29
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 32
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 33
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 34
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 35
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 35
+        },
+        {
+          "kind": "file-input",
+          "detail": "review custom trigger, preview, crop and persistence",
+          "line": 36
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 36
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 37
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 38
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 39
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 39
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 39
+        },
+        {
+          "kind": "form-component",
+          "detail": "InvitationButton",
+          "line": 43
+        },
+        {
+          "kind": "protected-invitation-control",
+          "detail": "InvitationButton",
+          "line": 43
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "path": "app/dev/ui/foundation-catalog.tsx",
+      "area": "foundation",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 29
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 34
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 35
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 36
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 37
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 37
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppInput",
+          "line": 40
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppInput",
+          "line": 41
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppSelect",
+          "line": 42
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppTextarea",
+          "line": 43
+        },
+        {
+          "kind": "form-component",
+          "detail": "ImageUpload",
+          "line": 44
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppInput",
+          "line": 50
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 59
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 60
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 61
+        }
+      ]
+    },
+    {
+      "path": "app/ingressos/page.tsx",
+      "area": "public",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 22
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 22
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 22
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 22
+        },
+        {
+          "kind": "form-component",
+          "detail": "SchedulePicker",
+          "line": 22
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 22
+        }
+      ]
+    },
+    {
+      "path": "app/organizador/(authenticated)/error.tsx",
+      "area": "organizador",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "path": "app/organizador/(authenticated)/eventos/[id]/ingressos/participantes/page.tsx",
+      "area": "organizador",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 29
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 29
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 29
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 29
+        }
+      ]
+    },
+    {
+      "path": "components/auth/email-login-form.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 133
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 134
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 135
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 146
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 163
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 164
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 165
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 166
+        }
+      ]
+    },
+    {
+      "path": "components/auth/revoke-sessions.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 16
+        }
+      ]
+    },
+    {
+      "path": "components/billing/checkout-button.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 40
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 42
+        }
+      ]
+    },
+    {
+      "path": "components/billing/checkout-catalog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 85
+        }
+      ]
+    },
+    {
+      "path": "components/billing/payment-status.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 103
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 163
+        }
+      ]
+    },
+    {
+      "path": "components/billing/pending-checkout-dialog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 91
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 92
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 93
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 96
+        }
+      ]
+    },
+    {
+      "path": "components/billing/publication-paywall.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 222
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 257
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 274
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 297
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 327
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 334
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 335
+        }
+      ]
+    },
+    {
+      "path": "components/billing/subscription-management-dialog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 102
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 123
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 138
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 139
+        },
+        {
+          "kind": "form-component",
+          "detail": "Textarea",
+          "line": 140
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 150
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 151
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/add-guest-dialog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 87
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 90
+        },
+        {
+          "kind": "form-component",
+          "detail": "BrazilianPhoneInput",
+          "line": 100
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 111
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 118
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-account-manager.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 110
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 111
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 112
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 114
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 115
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 117
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 118
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 120
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 121
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 124
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 137
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 144
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 154
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlTextarea",
+          "line": 155
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-cloudinary-settings-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 129
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 156
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 167
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 178
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 194
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-dashboard-shell.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 157
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 179
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 198
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-email-notifications-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 167
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 179
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-email-settings-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 239
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 248
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 274
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 287
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 298
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 307
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 319
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 331
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 345
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 355
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 386
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 394
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 419
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-feature-controls.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 36
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 40
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 40
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-guest-form.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 42
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 43
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 44
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 46
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 47
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 49
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 50
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 52
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-notification-bell.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 262
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 309
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 374
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 382
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 451
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 462
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-notification-history-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 187
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 198
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-oauth-control.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 59
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 70
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 74
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 75
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 75
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 76
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 76
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 78
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 78
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 92
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 93
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 97
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 97
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-organizer-form.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 45
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 47
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 48
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 52
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 53
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 55
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 56
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 58
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 59
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 64
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-search-filters.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 33
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 34
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 35
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 38
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 43
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 44
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 45
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-settings-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 59
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 60
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 60
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 61
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 61
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 62
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 62
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 63
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 64
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/admin-ticketing-settings.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 31
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 33
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 36
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 36
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 37
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 37
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 38
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 38
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 39
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 39
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 40
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 40
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 41
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 41
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 42
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 42
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 44
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 44
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 46
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 46
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 47
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/automation-catalog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 63
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 68
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 74
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 76
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 78
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 81
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 99
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/billing-forms.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 42
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 43
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 76
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 122
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 124
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 125
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 127
+        },
+        {
+          "kind": "form-component",
+          "detail": "Textarea",
+          "line": 128
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 131
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 132
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 134
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 135
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 139
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 140
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 142
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 143
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 145
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 146
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 153
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 154
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 164
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 167
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 167
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 194
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 197
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 197
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 200
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 201
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 206
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 206
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 209
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 209
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 226
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 229
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 229
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 230
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 230
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 231
+        },
+        {
+          "kind": "form-component",
+          "detail": "SchedulePicker",
+          "line": 231
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 234
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 234
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 242
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 265
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 274
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 278
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 279
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/brand-logo-settings.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "file-input",
+          "detail": "review custom trigger, preview, crop and persistence",
+          "line": 83
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 83
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 86
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 87
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 88
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 89
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/campaign-link-builder.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 19
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 20
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 22
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/database-health-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 112
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/edit-guest-dialog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 90
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 93
+        },
+        {
+          "kind": "form-component",
+          "detail": "BrazilianPhoneInput",
+          "line": 106
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 117
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 135
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 162
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 165
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/event-broadcast-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 514
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 524
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 533
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 554
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 596
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 619
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 632
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlTextarea",
+          "line": 643
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 662
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 693
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 707
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 727
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 784
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 792
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 803
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 857
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 898
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 906
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/event-card.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 84
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 96
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/event-detail-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 345
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 357
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 372
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 477
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 501
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 520
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 538
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 546
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 566
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/event-email-notifications-dialog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 143
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 164
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 235
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 242
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/event-form-dialog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 351
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 355
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 379
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 405
+        },
+        {
+          "kind": "file-input",
+          "detail": "review custom trigger, preview, crop and persistence",
+          "line": 417
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 417
+        },
+        {
+          "kind": "form-component",
+          "detail": "SchedulePicker",
+          "line": 458
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 485
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 505
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 527
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 561
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 590
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 599
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 608
+        },
+        {
+          "kind": "form-component",
+          "detail": "SchedulePicker",
+          "line": 619
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 624
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 669
+        },
+        {
+          "kind": "form-component",
+          "detail": "MarkdownTextarea",
+          "line": 682
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 693
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 720
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 740
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 748
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/event-intervals-dialog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 146
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 151
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 164
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 177
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 188
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 195
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/event-print-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 123
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/event-settings-dialog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 146
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 148
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 168
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 188
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 205
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 212
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/event-templates-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 376
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 421
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 500
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlTextarea",
+          "line": 513
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 533
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 542
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 554
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 603
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/guest-list.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 113
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 124
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 287
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 299
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 369
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 456
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 471
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 486
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 540
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 545
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 559
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 574
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 577
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 588
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/help-article-form.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 36
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 37
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 37
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 38
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 39
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 41
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 41
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 44
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 44
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 47
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 47
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 48
+        },
+        {
+          "kind": "form-component",
+          "detail": "Textarea",
+          "line": 49
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 51
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/marketing-provider-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 44
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 46
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 48
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 49
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 50
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 50
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 59
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 60
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 61
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 65
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 66
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 66
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/marketing-test-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 47
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/mercado-pago-settings.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 148
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 301
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 305
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 312
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 318
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 319
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 333
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 334
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 350
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 351
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 377
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/publication-credit-cost-form.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 43
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 44
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 45
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 49
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/reprocess-payment-form.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 32
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 33
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 33
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 34
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 34
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 35
+        }
+      ]
+    },
+    {
+      "path": "components/dashboard/ticket-commission-policy.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 9
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 9
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 9
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 9
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 9
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 9
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 9
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "path": "components/gift-list.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 39
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 50
+        },
+        {
+          "kind": "form-component",
+          "detail": "InvitationInput",
+          "line": 54
+        },
+        {
+          "kind": "protected-invitation-control",
+          "detail": "InvitationInput",
+          "line": 54
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 54
+        },
+        {
+          "kind": "form-component",
+          "detail": "InvitationTextarea",
+          "line": 55
+        },
+        {
+          "kind": "protected-invitation-control",
+          "detail": "InvitationTextarea",
+          "line": 55
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 55
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 121
+        }
+      ]
+    },
+    {
+      "path": "components/guest/companion-counters.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "InvitationButton",
+          "line": 18
+        },
+        {
+          "kind": "protected-invitation-control",
+          "detail": "InvitationButton",
+          "line": 18
+        },
+        {
+          "kind": "form-component",
+          "detail": "InvitationButton",
+          "line": 20
+        },
+        {
+          "kind": "protected-invitation-control",
+          "detail": "InvitationButton",
+          "line": 20
+        }
+      ]
+    },
+    {
+      "path": "components/guest/email-code-panel.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 109
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 112
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 127
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 148
+        }
+      ]
+    },
+    {
+      "path": "components/guest/google-wallet-card.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 11
+        }
+      ]
+    },
+    {
+      "path": "components/guest/guest-account-page.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 48
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 56
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 62
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 64
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 65
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 66
+        }
+      ]
+    },
+    {
+      "path": "components/guest/guest-account-settings-dialog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 199
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 204
+        },
+        {
+          "kind": "form-component",
+          "detail": "BrazilianPhoneInput",
+          "line": 220
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 240
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 258
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 268
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 281
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 302
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 334
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 342
+        }
+      ]
+    },
+    {
+      "path": "components/guest/guest-auth-code-panel.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 101
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 104
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 119
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 141
+        }
+      ]
+    },
+    {
+      "path": "components/guest/guest-dashboard-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 183
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 287
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 362
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 517
+        }
+      ]
+    },
+    {
+      "path": "components/guest/guest-dashboard-navigation.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 86
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 140
+        }
+      ]
+    },
+    {
+      "path": "components/guest/guest-event-details-client.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 518
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 558
+        }
+      ]
+    },
+    {
+      "path": "components/guest/guest-migration-modal.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 102
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 109
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 110
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 111
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 112
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 120
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 123
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 133
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 136
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 147
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 154
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 167
+        }
+      ]
+    },
+    {
+      "path": "components/guest/guest-notification-bell.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 174
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 178
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 251
+        }
+      ]
+    },
+    {
+      "path": "components/guest/guest-profile-modal.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 81
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 84
+        },
+        {
+          "kind": "form-component",
+          "detail": "BrazilianPhoneInput",
+          "line": 94
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 108
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 115
+        }
+      ]
+    },
+    {
+      "path": "components/guest/guest-profile-photo.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 28
+        },
+        {
+          "kind": "file-input",
+          "detail": "review custom trigger, preview, crop and persistence",
+          "line": 29
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 29
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 31
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 31
+        }
+      ]
+    },
+    {
+      "path": "components/guest/guest-response-dialog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 226
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 271
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 278
+        }
+      ]
+    },
+    {
+      "path": "components/guest/ticket-event-share.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 7
+        }
+      ]
+    },
+    {
+      "path": "components/guest/ticket-info-print.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 13
+        }
+      ]
+    },
+    {
+      "path": "components/guest/ticket-purchase-panel.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 41
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 41
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 41
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 53
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 53
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "path": "components/guest/ticket-registration.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 39
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 39
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 39
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "path": "components/guest/ticket-resume-checkout.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 10
+        }
+      ]
+    },
+    {
+      "path": "components/guest/ticket-traffic.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 14
+        }
+      ]
+    },
+    {
+      "path": "components/guest/ticket-transfer.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 12
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 12
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 12
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 12
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 12
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 12
+        }
+      ]
+    },
+    {
+      "path": "components/guest/ticket-waitlist.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 8
+        }
+      ]
+    },
+    {
+      "path": "components/guest/ticket-wallet-actions.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 35
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 36
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 39
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "path": "components/home-analytics.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 220
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 221
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 225
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 226
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 227
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 229
+        }
+      ]
+    },
+    {
+      "path": "components/invitation-opening.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "InvitationButton",
+          "line": 58
+        },
+        {
+          "kind": "protected-invitation-control",
+          "detail": "InvitationButton",
+          "line": 58
+        },
+        {
+          "kind": "form-component",
+          "detail": "InvitationButton",
+          "line": 65
+        },
+        {
+          "kind": "protected-invitation-control",
+          "detail": "InvitationButton",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "path": "components/invitation-view.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "InvitationButton",
+          "line": 507
+        },
+        {
+          "kind": "protected-invitation-control",
+          "detail": "InvitationButton",
+          "line": 507
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 553
+        },
+        {
+          "kind": "form-component",
+          "detail": "InvitationButton",
+          "line": 561
+        },
+        {
+          "kind": "protected-invitation-control",
+          "detail": "InvitationButton",
+          "line": 561
+        },
+        {
+          "kind": "form-component",
+          "detail": "InvitationSelect",
+          "line": 606
+        },
+        {
+          "kind": "protected-invitation-control",
+          "detail": "InvitationSelect",
+          "line": 606
+        },
+        {
+          "kind": "form-component",
+          "detail": "InvitationTextarea",
+          "line": 615
+        },
+        {
+          "kind": "protected-invitation-control",
+          "detail": "InvitationTextarea",
+          "line": 615
+        },
+        {
+          "kind": "form-component",
+          "detail": "InvitationButton",
+          "line": 633
+        },
+        {
+          "kind": "protected-invitation-control",
+          "detail": "InvitationButton",
+          "line": 633
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/gift-editor.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 50
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 53
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlTextarea",
+          "line": 54
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 56
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 57
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 58
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 61
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlTextarea",
+          "line": 62
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 63
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 64
+        },
+        {
+          "kind": "file-input",
+          "detail": "review custom trigger, preview, crop and persistence",
+          "line": 66
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 66
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 70
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 70
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/individual-invitation-controls.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 42
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 43
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 44
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 46
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 47
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 51
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 52
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 59
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 60
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 62
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/invitation-studio.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 178
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 204
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 736
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 755
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 756
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 761
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 772
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 798
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 799
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 801
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 819
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 847
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 848
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 851
+        },
+        {
+          "kind": "form-component",
+          "detail": "DatePicker",
+          "line": 857
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 869
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 888
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 889
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 892
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 893
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 895
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 896
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 903
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 904
+        },
+        {
+          "kind": "form-component",
+          "detail": "RichTextEditor",
+          "line": 908
+        },
+        {
+          "kind": "form-component",
+          "detail": "RichTextEditor",
+          "line": 909
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 911
+        },
+        {
+          "kind": "form-component",
+          "detail": "Textarea",
+          "line": 912
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 923
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 925
+        },
+        {
+          "kind": "form-component",
+          "detail": "DatePicker",
+          "line": 930
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 944
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 961
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 967
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 968
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 970
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 971
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 980
+        },
+        {
+          "kind": "form-component",
+          "detail": "Textarea",
+          "line": 981
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 987
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 988
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 993
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 997
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 998
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 1000
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 1001
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 1008
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 1009
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 1013
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1014
+        },
+        {
+          "kind": "file-input",
+          "detail": "review custom trigger, preview, crop and persistence",
+          "line": 1030
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 1030
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1037
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1041
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1042
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 1045
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1047
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 1049
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 1050
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 1070
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 1084
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 1085
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 1093
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 1094
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 1099
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 1100
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1107
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 1130
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 1157
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1162
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1167
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1167
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 1195
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1223
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1244
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1245
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1246
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 1262
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 1263
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1266
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1266
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1272
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1272
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 1291
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 1295
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 1327
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/mark-rsvp-notices-read.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 12
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/organizer-contact-privacy.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 26
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 30
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/organizer-event-form.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 133
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 135
+        },
+        {
+          "kind": "form-component",
+          "detail": "DatePicker",
+          "line": 136
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 156
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 181
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 182
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 186
+        },
+        {
+          "kind": "form-component",
+          "detail": "DatePicker",
+          "line": 192
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 210
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 224
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 225
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 226
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 230
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 231
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 236
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 237
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 241
+        },
+        {
+          "kind": "form-component",
+          "detail": "Textarea",
+          "line": 242
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 249
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/organizer-event-list.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 70
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/organizer-events-manager.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 145
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 151
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 159
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 164
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 173
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 181
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/organizer-gifts.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 38
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 46
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 50
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 51
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 52
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 53
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/organizer-guests.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 54
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 55
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 56
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 58
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 59
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 64
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 65
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 71
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 99
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/organizer-header.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 93
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 108
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 130
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 154
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/organizer-profile-form.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 67
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 70
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 70
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 70
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 70
+        },
+        {
+          "kind": "file-input",
+          "detail": "review custom trigger, preview, crop and persistence",
+          "line": 71
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 71
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppInput",
+          "line": 74
+        },
+        {
+          "kind": "form-component",
+          "detail": "BrazilianPhoneInput",
+          "line": 75
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 76
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 77
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 79
+        },
+        {
+          "kind": "form-component",
+          "detail": "BrazilianPhoneInput",
+          "line": 80
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 84
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 84
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/organizer-request-bell.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/organizer-request-controls.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 33
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 34
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/print-button.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 5
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/profile-photo-crop.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 71
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 73
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 73
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/publication-toggle.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 50
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/studio-experience-selectors.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 38
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 43
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 47
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 47
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 54
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 58
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 63
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 64
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 64
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/studio-extras.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 75
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 77
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 86
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 90
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/studio-image-crop.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 109
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 136
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 138
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 139
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 140
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/studio-visual-selectors.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 41
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 49
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 50
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 54
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 59
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 60
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 69
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 70
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 71
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 85
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 92
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 94
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 94
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/subscription-reminder.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-cancellation.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 21
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlTextarea",
+          "line": 21
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 21
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 21
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 21
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-close-sales.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 10
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-coupons.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 12
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 12
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 12
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 12
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 12
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 12
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-creation-studio.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 59
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 64
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 64
+        },
+        {
+          "kind": "form-component",
+          "detail": "SchedulePicker",
+          "line": 64
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 66
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 71
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 71
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 74
+        },
+        {
+          "kind": "form-component",
+          "detail": "RichTextEditor",
+          "line": 74
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 75
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 77
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 78
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 78
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 82
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 82
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-event-form.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 64
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 65
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 68
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 69
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 70
+        },
+        {
+          "kind": "file-input",
+          "detail": "review custom trigger, preview, crop and persistence",
+          "line": 71
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 71
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 72
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 72
+        },
+        {
+          "kind": "form-component",
+          "detail": "SchedulePicker",
+          "line": 73
+        },
+        {
+          "kind": "form-component",
+          "detail": "SchedulePicker",
+          "line": 75
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 76
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 77
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 78
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 79
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 80
+        },
+        {
+          "kind": "form-component",
+          "detail": "RichTextEditor",
+          "line": 80
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 85
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-gate-lookup.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 9
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 9
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-gate.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 29
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 29
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 29
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 29
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 29
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 29
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-lot-management.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 76
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 78
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 83
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 83
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 83
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 83
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 85
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 85
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 88
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 89
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 91
+        },
+        {
+          "kind": "form-component",
+          "detail": "RichTextEditor",
+          "line": 92
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 93
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 94
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 95
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 96
+        },
+        {
+          "kind": "form-component",
+          "detail": "SchedulePicker",
+          "line": 96
+        },
+        {
+          "kind": "form-component",
+          "detail": "SchedulePicker",
+          "line": 97
+        },
+        {
+          "kind": "form-component",
+          "detail": "SchedulePicker",
+          "line": 98
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 99
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 102
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 102
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-management.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 49
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 50
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 51
+        },
+        {
+          "kind": "form-component",
+          "detail": "SchedulePicker",
+          "line": 51
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 52
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 54
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 55
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 60
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 61
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 62
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-marketplace-connect.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 18
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-scanner.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 58
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-team.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 15
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 15
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 15
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 15
+        }
+      ]
+    },
+    {
+      "path": "components/organizer/ticket-visibility.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 8
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 8
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 8
+        }
+      ]
+    },
+    {
+      "path": "components/public-account-access.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 74
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 89
+        }
+      ]
+    },
+    {
+      "path": "components/public-event-page.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 308
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 326
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 327
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 328
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 337
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 342
+        }
+      ]
+    },
+    {
+      "path": "components/support/support-chat.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 165
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 175
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 198
+        },
+        {
+          "kind": "form-component",
+          "detail": "Textarea",
+          "line": 199
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 208
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 218
+        }
+      ]
+    },
+    {
+      "path": "components/support/support-form.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 42
+        },
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 48
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 49
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 50
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 52
+        },
+        {
+          "kind": "form-component",
+          "detail": "Textarea",
+          "line": 53
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 56
+        }
+      ]
+    },
+    {
+      "path": "components/support/support-notices.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 58
+        }
+      ]
+    },
+    {
+      "path": "components/support/suspended-account-support.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "form",
+          "line": 52
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 53
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 53
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 54
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 54
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 55
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 55
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 56
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 56
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 57
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlTextarea",
+          "line": 57
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 60
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 61
+        }
+      ]
+    },
+    {
+      "path": "components/ticket-order-reconcile.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 20
+        }
+      ]
+    },
+    {
+      "path": "components/ticket-refund-actions.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 19
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlTextarea",
+          "line": 19
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 19
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 19
+        }
+      ]
+    },
+    {
+      "path": "components/ui/alert-dialog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 150
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 169
+        }
+      ]
+    },
+    {
+      "path": "components/ui/app-theme.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 43
+        }
+      ]
+    },
+    {
+      "path": "components/ui/brazilian-phone-input.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "raw-control",
+          "detail": "input:tel",
+          "line": 43
+        }
+      ]
+    },
+    {
+      "path": "components/ui/controls.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "raw-control",
+          "detail": "input",
+          "line": 20
+        },
+        {
+          "kind": "raw-control",
+          "detail": "textarea",
+          "line": 24
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input",
+          "line": 37
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input",
+          "line": 39
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 40
+        },
+        {
+          "kind": "raw-control",
+          "detail": "select",
+          "line": 91
+        },
+        {
+          "kind": "raw-control",
+          "detail": "select",
+          "line": 97
+        }
+      ]
+    },
+    {
+      "path": "components/ui/copyable-variables.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 94
+        }
+      ]
+    },
+    {
+      "path": "components/ui/date-picker.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 178
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 187
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 211
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 231
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 241
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input:hidden",
+          "line": 250
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button",
+          "line": 252
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 262
+        }
+      ]
+    },
+    {
+      "path": "components/ui/dialog-legacy.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 73
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 118
+        }
+      ]
+    },
+    {
+      "path": "components/ui/dialog.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 67
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 112
+        }
+      ]
+    },
+    {
+      "path": "components/ui/field.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlInput",
+          "line": 51
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlTextarea",
+          "line": 59
+        },
+        {
+          "kind": "form-component",
+          "detail": "ControlSelect",
+          "line": 71
+        }
+      ]
+    },
+    {
+      "path": "components/ui/foundation/app-button.tsx",
+      "area": "foundation",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "ControlButton",
+          "line": 10
+        }
+      ]
+    },
+    {
+      "path": "components/ui/foundation/app-dialog.tsx",
+      "area": "foundation",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 24
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 33
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 34
+        }
+      ]
+    },
+    {
+      "path": "components/ui/foundation/calendar.tsx",
+      "area": "foundation",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 30
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 31
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 33
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 34
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "path": "components/ui/foundation/choices.tsx",
+      "area": "foundation",
+      "findings": [
+        {
+          "kind": "raw-control",
+          "detail": "input:checkbox",
+          "line": 5
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input:checkbox",
+          "line": 8
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input:radio",
+          "line": 12
+        }
+      ]
+    },
+    {
+      "path": "components/ui/foundation/composition.tsx",
+      "area": "foundation",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 16
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 21
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 21
+        }
+      ]
+    },
+    {
+      "path": "components/ui/foundation/data-table.tsx",
+      "area": "foundation",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "AppInput",
+          "line": 20
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 21
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 21
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 22
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 22
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 23
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "path": "components/ui/foundation/fields.tsx",
+      "area": "foundation",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 18
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 18
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 22
+        },
+        {
+          "kind": "form-component",
+          "detail": "Textarea",
+          "line": 22
+        },
+        {
+          "kind": "form-component",
+          "detail": "Field",
+          "line": 26
+        },
+        {
+          "kind": "form-component",
+          "detail": "Select",
+          "line": 26
+        }
+      ]
+    },
+    {
+      "path": "components/ui/foundation/image-upload.tsx",
+      "area": "foundation",
+      "findings": [
+        {
+          "kind": "file-input",
+          "detail": "review custom trigger, preview, crop and persistence",
+          "line": 35
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input:file",
+          "line": 35
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 42
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 42
+        }
+      ]
+    },
+    {
+      "path": "components/ui/foundation/navigation.tsx",
+      "area": "foundation",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 22
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 23
+        },
+        {
+          "kind": "form-component",
+          "detail": "AppButton",
+          "line": 31
+        }
+      ]
+    },
+    {
+      "path": "components/ui/invitation-controls.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "raw-control",
+          "detail": "button",
+          "line": 4
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input",
+          "line": 5
+        },
+        {
+          "kind": "raw-control",
+          "detail": "select",
+          "line": 6
+        },
+        {
+          "kind": "raw-control",
+          "detail": "textarea",
+          "line": 7
+        }
+      ]
+    },
+    {
+      "path": "components/ui/markdown-textarea.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 64
+        },
+        {
+          "kind": "raw-control",
+          "detail": "textarea",
+          "line": 77
+        }
+      ]
+    },
+    {
+      "path": "components/ui/rich-text/editor-toolbar.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 27
+        }
+      ]
+    },
+    {
+      "path": "components/ui/rich-text/rich-text-editor.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "raw-control",
+          "detail": "select",
+          "line": 65
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input:url",
+          "line": 71
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 71
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 71
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 71
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input",
+          "line": 72
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input",
+          "line": 72
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 72
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 72
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input",
+          "line": 73
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input",
+          "line": 73
+        },
+        {
+          "kind": "file-input",
+          "detail": "review custom trigger, preview, crop and persistence",
+          "line": 73
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input:file",
+          "line": 73
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 73
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 75
+        },
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 75
+        }
+      ]
+    },
+    {
+      "path": "components/ui/rich-text/slash-menu.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 19
+        }
+      ]
+    },
+    {
+      "path": "components/ui/schedule-picker.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "DatePicker",
+          "line": 48
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input:text",
+          "line": 51
+        }
+      ]
+    },
+    {
+      "path": "components/ui/step-indicator.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "raw-control",
+          "detail": "button:button",
+          "line": 79
+        }
+      ]
+    },
+    {
+      "path": "components/ui/time-picker.tsx",
+      "area": "shared",
+      "findings": [
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 43
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 43
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 43
+        },
+        {
+          "kind": "raw-control",
+          "detail": "input:text",
+          "line": 46
+        },
+        {
+          "kind": "form-component",
+          "detail": "Input",
+          "line": 60
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 66
+        },
+        {
+          "kind": "form-component",
+          "detail": "Button",
+          "line": 67
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+.app-scope,
+body:has(.app-scope) {
+  --background: var(--app-canvas);
+  --foreground: var(--app-ink);
+  --card: var(--app-surface);
+  --card-foreground: var(--app-ink);
+  --popover: var(--app-surface);
+  --popover-foreground: var(--app-ink);
+  --primary: var(--app-brand);
+  --primary-foreground: var(--app-brand-fg);
+  --secondary: var(--app-surface-muted);
+  --secondary-foreground: var(--app-ink);
+  --muted: var(--app-surface-muted);
+  --muted-foreground: var(--app-ink-muted);
+  --accent: var(--app-brand-soft);
+  --accent-foreground: var(--app-brand-ink);
+  --destructive: var(--app-danger);
+  --border: var(--app-line);
+  --input: var(--app-line-strong);
+  --ring: var(--app-ring);
+  --radius: 0.5rem;
+  --sidebar: var(--app-surface);
+  --sidebar-foreground: var(--app-ink);
+  --sidebar-primary: var(--app-brand);
+  --sidebar-primary-foreground: var(--app-brand-fg);
+  --sidebar-accent: var(--app-surface-muted);
+  --sidebar-accent-foreground: var(--app-ink);
+  --sidebar-border: var(--app-line);
+  --sidebar-ring: var(--app-ring);
+}
+

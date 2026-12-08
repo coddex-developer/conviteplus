@@ -1,3 +1,4 @@
+import { ControlButton } from "@/components/ui/controls";
 import Link from "next/link";
 import { CalendarDays, Check } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -66,11 +67,11 @@ export function OrganizerEventList({
         return (
           <li key={id} className={`group relative overflow-hidden rounded-[1.25rem] border bg-app-surface shadow-app-xs transition duration-300 hover:-translate-y-1 hover:border-app-brand/30 hover:shadow-app-md ${selected ? "border-app-brand ring-2 ring-app-brand/25" : "border-app-line"}`}>
             {selectionMode ? (
-              <button type="button" aria-pressed={selected} aria-label={`${selected ? "Desmarcar" : "Selecionar"} evento ${event.eventName}`}
+              <ControlButton type="button" aria-pressed={selected} aria-label={`${selected ? "Desmarcar" : "Selecionar"} evento ${event.eventName}`}
                 onClick={() => onSelect?.(id, !selected)} className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-app-ring">
                 {selected && <span className="absolute top-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-app-brand text-app-brand-fg shadow-app-md"><Check className="size-5" /></span>}
                 {content}
-              </button>
+              </ControlButton>
             ) : (
               <Link href={`/organizador/eventos/${id}`} className="block focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-app-ring">
                 {content}

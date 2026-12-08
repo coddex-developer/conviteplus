@@ -1,3 +1,5 @@
+> Histórico dos incrementos iniciais. O estado atual, incluindo migração completa dos controles, tema compartilhado e CSS modular, está em [ETAPA-1-fechamento.md](./ETAPA-1-fechamento.md). As pendências narradas abaixo registram o momento de cada incremento.
+
 # Migração de formulários por rota e componente
 
 Requisito do proprietário: modernizar todos os formulários, priorizar shadcn, sem date/time pickers nativos e sem alert/confirm/prompt do navegador. O script scripts/audit-form-controls.mjs analisa TSX/JSX via AST e registra arquivo/linha de controles crus, datas nativas, upload, formulários e chamadas diretas de alerta; separa admin, organizador, convidado, público, compartilhado e fundação. O CI publica relatório antes do Playwright limpar test-results; falha se novos componentes da fundação introduzirem alertas ou calendário nativo. Não confundir ocorrências estáticas com número de formulários reais: atributos dinâmicos, aliases e componentes delegados precisam revisão.

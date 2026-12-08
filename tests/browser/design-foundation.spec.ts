@@ -16,8 +16,9 @@ test("foundation catalog supports keyboard, form descriptions, local theme and m
  const invalid=page.getByRole("textbox",{name:"E-mail"});
  await expect(invalid).toHaveAttribute("aria-invalid","true");
  await expect(invalid).toHaveAccessibleDescription("Informe um e-mail válido.");
- await page.getByRole("combobox",{name:"Ocasião"}).selectOption("wedding");
- await expect(page.getByRole("combobox",{name:"Ocasião"})).toHaveValue("wedding");
+ await page.getByRole("combobox",{name:"Ocasião"}).click();
+ await page.getByRole("option",{name:"Casamento",exact:true}).click();
+ await expect(page.getByRole("combobox",{name:"Ocasião"})).toContainText("Casamento");
  await expect(page.getByRole("button",{name:"Salvando"})).toBeDisabled();
  await page.getByRole("button",{name:"Continuar"}).focus();
  await page.keyboard.press("Enter");
@@ -162,7 +163,7 @@ test("responsive sheet stays in scope and restores focus after cancellation",asy
  await expect(sheet).toBeVisible();
  await expect(sheet).toHaveCSS("background-color","rgb(34, 37, 50)");
  await expect(sheet.getByRole("button",{name:"Cancelar",exact:true})).toBeFocused();
- const geometry=await sheet.evaluate(el=>{const r=el.getBoundingClientRect();return {right:r.right,bottom:r.bottom,width:r.width,viewport:document.documentElement.clientWidth,height:innerHeight};});
+ const geometry=await sheet.evaluate(el=>{const r=el.getBoundingClientRect();return {right:r.right,bottom:r.bottom,width:r.width,viewport:document.body.getBoundingClientRect().right,height:innerHeight};});
  expect(Math.abs(geometry.right-geometry.viewport)).toBeLessThanOrEqual(2);
  expect(Math.abs(geometry.bottom-geometry.height)).toBeLessThanOrEqual(2);
  if(info.project.name==="desktop")expect(geometry.width).toBeLessThan(geometry.viewport);

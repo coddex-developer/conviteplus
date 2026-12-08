@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -283,7 +284,7 @@ export function GuestList({
               ⌕
             </span>
             <span className="sr-only">Buscar convidado</span>
-            <input
+            <ControlInput
               className="h-10 w-full rounded-xl border border-border/80 bg-background pl-10 pr-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/10"
               onChange={(event) => updateQuery(event.target.value)}
               placeholder="Buscar nome ou telefone..."
@@ -295,7 +296,7 @@ export function GuestList({
 
         <div aria-label="Filtrar convidados por status" className="flex gap-2 overflow-x-auto pb-1">
           {filters.map((item) => (
-            <button
+            <ControlButton
               aria-pressed={filter === item.value}
               className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 filter === item.value
@@ -307,7 +308,7 @@ export function GuestList({
               type="button"
             >
               {item.label}
-            </button>
+            </ControlButton>
           ))}
         </div>
       </div>
@@ -452,7 +453,7 @@ export function GuestList({
               </div>
             </section>
             <div className="grid gap-2">
-              <button
+              <ControlButton
                 className="flex min-h-16 w-full items-center gap-4 rounded-xl border border-border/70 p-3 text-left transition hover:border-primary/30 hover:bg-muted/60"
                 onClick={() => setModalMode("edit")}
                 type="button"
@@ -466,8 +467,8 @@ export function GuestList({
                     Alterar nome, telefone ou resposta
                   </span>
                 </span>
-              </button>
-              <button
+              </ControlButton>
+              <ControlButton
                 className="flex min-h-16 w-full items-center gap-4 rounded-xl border border-border/70 p-3 text-left transition hover:border-emerald-500/30 hover:bg-muted/60"
                 onClick={() => setModalMode("contact")}
                 type="button"
@@ -481,8 +482,8 @@ export function GuestList({
                     Abrir WhatsApp ou enviar e-mail
                   </span>
                 </span>
-              </button>
-              <button
+              </ControlButton>
+              <ControlButton
                 className="flex min-h-16 w-full items-center gap-4 rounded-xl border border-destructive/20 p-3 text-left text-destructive transition hover:border-destructive/40 hover:bg-destructive/5"
                 onClick={() => setModalMode("delete")}
                 type="button"
@@ -504,7 +505,7 @@ export function GuestList({
                     Remover este registro do evento
                   </span>
                 </span>
-              </button>
+              </ControlButton>
             </div>
             </>
           )}

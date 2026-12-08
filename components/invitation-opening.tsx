@@ -1,5 +1,6 @@
 "use client";
 
+import { InvitationButton } from "@/components/ui/invitation-controls";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { invitationReadableInk, type InvitationDesign } from "@/lib/invitation-design";
 
@@ -54,14 +55,14 @@ export function InvitationOpening({ mode, colors, title, onReveal, compact = fal
           <div className="cp-envelope-front"/>
           <div className="cp-envelope-flap"/>
         </div> : <div className="cp-magic-orb" aria-hidden="true"><span>✧</span></div>}
-        <button type="button" className="cp-opening-handle" aria-label={envelope ? "Arraste o lacre para cima ou pressione Enter para abrir" : "Deslize para a direita ou pressione Enter para revelar"} disabled={revealing}
+        <InvitationButton type="button" className="cp-opening-handle" aria-label={envelope ? "Arraste o lacre para cima ou pressione Enter para abrir" : "Deslize para a direita ou pressione Enter para revelar"} disabled={revealing}
           onPointerDown={start} onPointerMove={move} onPointerUp={event=>end(event)} onPointerCancel={event=>end(event,true)} onLostPointerCapture={event=>end(event,true)} onClick={event=>{ if (event.detail === 0) reveal(); }}>
           {envelope ? "↑" : "✦"}
-        </button>
+        </InvitationButton>
         <div className="cp-opening-sparks" aria-hidden="true">{sparks.map((s,i)=><span key={i} style={{"--spark-x":s.x+"px","--spark-y":s.y+"px","--spark-delay":s.delay+"ms"} as CSSProperties}>✦</span>)}</div>
       </div>
       <p className="cp-opening-instruction">{revealing ? "Revelando seu convite…" : envelope ? "Arraste o lacre para cima" : "Deslize a estrela para a direita"}</p>
-      <button type="button" className="cp-opening-alternative" onClick={reveal} disabled={revealing}>{envelope ? "Abrir com um toque" : "Revelar com um toque"}</button>
+      <InvitationButton type="button" className="cp-opening-alternative" onClick={reveal} disabled={revealing}>{envelope ? "Abrir com um toque" : "Revelar com um toque"}</InvitationButton>
     </div>
   </div>;
 }

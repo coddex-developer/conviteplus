@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlInput } from "@/components/ui/controls";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useCallback, useRef, useState, type FormEvent } from "react";
@@ -67,7 +68,7 @@ export function OrganizerProfileForm({ name, phone = "", picture = "", candidate
       <div className="flex flex-wrap items-center gap-4">
         <span className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-app-brand-soft text-xl font-semibold text-app-brand-ink">{photo || savedPicture ? <Image src={photo || savedPicture} alt="Prévia da foto de perfil" fill unoptimized sizes="80px" className="object-cover" referrerPolicy="no-referrer" /> : name.trim().slice(0,1).toUpperCase()}</span>
         <div className="grid gap-2">{candidate?<><AppButton variant="secondary" disabled={pending} onClick={()=>input.current?.click()}>Alterar foto</AppButton>{photo&&<AppButton variant="secondary" disabled={pending} onClick={()=>setPhoto("")}>Desfazer alteração</AppButton>}<p className={foundation.subtitle}>JPG, PNG ou WebP · até 15 MB. Ajuste o recorte antes de salvar.</p></>:<><Button type="button" variant="outline" disabled={pending} onClick={()=>input.current?.click()}>Alterar foto</Button>{photo && <Button type="button" variant="ghost" disabled={pending} onClick={()=>setPhoto("")}>Desfazer alteração</Button>}</>}</div>
-        <input aria-label="Selecionar foto de perfil" ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={event=>{const selected=event.currentTarget.files?.[0]; event.currentTarget.value=""; if(!selected)return; if(!["image/jpeg","image/png","image/webp"].includes(selected.type)||selected.size>15*1024*1024||!selected.size){toast.error("Escolha JPG, PNG ou WebP de até 15 MB.");return;} setFile(selected);}} />
+        <ControlInput aria-label="Selecionar foto de perfil" ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={event=>{const selected=event.currentTarget.files?.[0]; event.currentTarget.value=""; if(!selected)return; if(!["image/jpeg","image/png","image/webp"].includes(selected.type)||selected.size>15*1024*1024||!selected.size){toast.error("Escolha JPG, PNG ou WebP de até 15 MB.");return;} setFile(selected);}} />
       </div>
       {file && <ProfilePhotoCrop file={file} onClose={closeCrop} onApply={setPhoto} />}
       {candidate?<><AppInput id="organizer-own-name" label="Nome" name="name" required minLength={2} maxLength={100} defaultValue={name} autoComplete="name" disabled={pending} error={nameError||undefined} onChange={()=>setNameError("")}/>

@@ -1,3 +1,5 @@
+> Histórico dos incrementos iniciais. O estado atual, incluindo migração completa dos controles, tema compartilhado e CSS modular, está em [ETAPA-1-fechamento.md](./ETAPA-1-fechamento.md). As pendências narradas abaixo registram o momento de cada incremento.
+
 # Etapa 1 — fundação visual isolada (PR dependente da Etapa 0)
 
 Autorização do proprietário para iniciar a próxima etapa. O gate da Etapa 0 segue aberto: não alterar painéis ou convites até revisar os testes em execução. Branch separada, PR em rascunho com base na auditoria. Nenhum merge para master.

@@ -1,3 +1,4 @@
+import { AppThemeBoundary } from "@/components/ui/app-theme-server";
 import { redirect } from "next/navigation";
 import { hasValidAdminSession } from "@/lib/admin-auth";
 import { AdminDashboardShell } from "@/components/dashboard/admin-dashboard-shell";
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
 
 async function AdminShell({ children }: { children: ReactNode }) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
-  return <AdminDashboardShell>{children}</AdminDashboardShell>;
+  return <AppThemeBoundary><AdminDashboardShell>{children}</AdminDashboardShell></AppThemeBoundary>;
 }
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton } from "@/components/ui/controls";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, CalendarDays, LayoutDashboard, LogOut, UserRound } from "lucide-react";
@@ -70,10 +71,10 @@ export function PublicAccountAccess({ loginReturnTo, onGuestLogout }: { loginRet
   const available = (["organizer", "guest"] as const).filter(role => profiles[role]);
   const profile = available.map(role => profiles[role]!).find(item => item.googlePicture) ?? profiles[available[0]]!;
   return <div ref={menuRef} className="relative shrink-0">
-    <button ref={triggerRef} type="button" aria-label="Opções da conta" aria-expanded={open} aria-controls="public-account-options" onClick={() => setOpen(value => !value)} className="flex min-h-11 items-center gap-2 rounded-full border border-app-line bg-app-surface px-2.5 transition hover:bg-app-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+    <ControlButton ref={triggerRef} type="button" aria-label="Opções da conta" aria-expanded={open} aria-controls="public-account-options" onClick={() => setOpen(value => !value)} className="flex min-h-11 items-center gap-2 rounded-full border border-app-line bg-app-surface px-2.5 transition hover:bg-app-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
       {profile.googlePicture ? <span role="img" aria-label={"Foto de " + (profile.name || "perfil")} className="size-8 shrink-0 rounded-full bg-cover bg-center" style={{ backgroundImage: "url(" + JSON.stringify(profile.googlePicture) + ")" }} /> : <span className="grid size-8 place-items-center rounded-full bg-app-surface-muted"><UserRound aria-hidden="true" className="size-5 text-app-ink-muted" /></span>}
       <ChevronDown aria-hidden="true" className={"size-4 text-app-ink-muted transition-transform " + (open ? "rotate-180" : "")} />
-    </button>
+    </ControlButton>
     {open && <div id="public-account-options" className="absolute top-full right-0 z-50 mt-2 w-[min(17rem,calc(100vw-2rem))] rounded-app-xl border border-app-line bg-app-surface p-2 shadow-app-md">
       <nav aria-label="Dashboards disponíveis" className="grid gap-1">
         {available.map(role => {
@@ -85,7 +86,7 @@ export function PublicAccountAccess({ loginReturnTo, onGuestLogout }: { loginRet
         })}
       </nav>
       <div className="mt-2 grid gap-1 border-t border-app-line pt-2">
-        {available.map(role => <button key={role} type="button" disabled={signingOut !== null} onClick={() => void logout(role)} className="flex min-h-10 w-full items-center gap-3 rounded-app-md px-3 text-left text-xs text-app-ink-muted hover:bg-app-surface-muted"><LogOut aria-hidden="true" className="size-4 shrink-0" />{signingOut === role ? "Saindo..." : available.length === 1 ? "Sair da conta" : "Sair como " + (role === "organizer" ? "organizador" : "convidado")}</button>)}
+        {available.map(role => <ControlButton key={role} type="button" disabled={signingOut !== null} onClick={() => void logout(role)} className="flex min-h-10 w-full items-center gap-3 rounded-app-md px-3 text-left text-xs text-app-ink-muted hover:bg-app-surface-muted"><LogOut aria-hidden="true" className="size-4 shrink-0" />{signingOut === role ? "Saindo..." : available.length === 1 ? "Sair da conta" : "Sair como " + (role === "organizer" ? "organizador" : "convidado")}</ControlButton>)}
       </div>
     </div>}
   </div>;

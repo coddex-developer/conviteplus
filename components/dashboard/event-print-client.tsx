@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton } from "@/components/ui/controls";
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -119,13 +120,13 @@ export function EventPrintClient({ eventId }: Props) {
         >
           ← Voltar ao evento
         </Link>
-        <button
+        <ControlButton
           className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm"
           onClick={() => window.print()}
           type="button"
         >
           Imprimir / Salvar em PDF
-        </button>
+        </ControlButton>
       </div>
 
       <article className="print-sheet mx-auto flex min-h-[297mm] w-full max-w-[210mm] flex-col overflow-hidden bg-white text-slate-900 shadow-xl shadow-slate-900/10 print:min-h-0 print:max-w-none print:shadow-none">

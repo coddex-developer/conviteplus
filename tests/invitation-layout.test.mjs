@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
-const css=readFileSync(new URL("../app/globals.css",import.meta.url),"utf8");
+const manifest=JSON.parse(readFileSync(new URL("../docs/audit/css-modules-preservation.json",import.meta.url),"utf8"));
+const css=manifest.modules.map(path=>readFileSync(new URL("../"+path,import.meta.url),"utf8")).join("");
 const view=readFileSync(new URL("../components/invitation-view.tsx",import.meta.url),"utf8");
 test("public invitation navbar stays in document flow without duplicate top offset",()=>{
  assert.match(css,/\.invitation-public-navbar\s*\{\s*position: sticky;/);

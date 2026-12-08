@@ -1,3 +1,4 @@
+import { ControlInput, ControlTextarea, ControlSelect } from "./controls";
 import * as React from "react";
 import { cn } from "cn";
 
@@ -47,7 +48,7 @@ export function Field({
 }
 
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
-  return <input className={cn(controlBase, "h-10", className)} {...props} />;
+  return <ControlInput className={cn(controlBase, "h-10", className)} {...props} />;
 }
 
 export function Textarea({
@@ -55,7 +56,7 @@ export function Textarea({
   ...props
 }: React.ComponentProps<"textarea">) {
   return (
-    <textarea
+    <ControlTextarea
       className={cn(controlBase, "min-h-24 resize-y", className)}
       {...props}
     />
@@ -67,6 +68,6 @@ export function Select({
   ...props
 }: React.ComponentProps<"select">) {
   return (
-    <select className={cn(controlBase, "h-10 pr-8", className)} {...props} />
+    <ControlSelect className={cn(controlBase, "h-10 pr-8", className)} {...props} />
   );
 }

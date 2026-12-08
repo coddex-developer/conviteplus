@@ -1,4 +1,5 @@
 "use client";
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import {useConfirmAction} from "@/components/ui/use-confirm-action";
 import { SchedulePicker } from "@/components/ui/schedule-picker";
 
@@ -46,19 +47,19 @@ export default function TicketManagement({ eventId, eventName, freeEnabled = fal
     <h2 className="text-xl font-semibold">Ingressos experimentais</h2>
     <p>Configure capacidade e lotes; a ativação exige evento publicado e sem convidados tradicionais.</p>
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); void run("save"); }}>
-      <label className="block">Capacidade<input className="block w-full rounded-lg border p-2" type="number" min="1" max="100000" required value={capacity} onChange={e => setCapacity(e.target.value)} /></label>
-      <label className="block">Limite por comprador<input className="block w-full rounded-lg border p-2" type="number" min={1} max={10} required value={maxPerBuyer} onChange={e=>setMaxPerBuyer(e.target.value)}/></label><div className="space-y-1"><label htmlFor="manage-ticket-deadline">Encerramento das inscrições (horário de Brasília)</label><SchedulePicker id="manage-ticket-deadline" label="Encerramento das inscrições" required withTime disabled={busy} value={deadline} onChange={setDeadline}/></div>
-      <button className="rounded-lg border px-4 py-2" disabled={busy}>Salvar configuração</button>
+      <label className="block">Capacidade<ControlInput className="block w-full rounded-lg border p-2" type="number" min="1" max="100000" required value={capacity} onChange={e => setCapacity(e.target.value)} /></label>
+      <label className="block">Limite por comprador<ControlInput className="block w-full rounded-lg border p-2" type="number" min={1} max={10} required value={maxPerBuyer} onChange={e=>setMaxPerBuyer(e.target.value)}/></label><div className="space-y-1"><label htmlFor="manage-ticket-deadline">Encerramento das inscrições (horário de Brasília)</label><SchedulePicker id="manage-ticket-deadline" label="Encerramento das inscrições" required withTime disabled={busy} value={deadline} onChange={setDeadline}/></div>
+      <ControlButton className="rounded-lg border px-4 py-2" disabled={busy}>Salvar configuração</ControlButton>
     </form>
-    <button className="rounded-lg border px-4 py-2" disabled={busy} onClick={() => void run("refresh")}>Consultar ocupação</button>
-    {freeEnabled && <div className="space-y-2 rounded-xl border p-3"><a className="block underline" href={`/ingressos/${encodeURIComponent(eventId)}`}>Página de inscrições</a><button type="button" disabled={busy} className="rounded-lg border px-3 py-2" onClick={async () => { if (await confirmAction("Habilitar inscrições por ingressos e substituir a lista tradicional deste evento? Lotes pagos só estarão disponíveis no sandbox.",{title:"Habilitar ingressos?",confirmLabel:"Habilitar",destructive:false})) void run("enable"); }}>Habilitar ingressos</button></div>}
+    <ControlButton className="rounded-lg border px-4 py-2" disabled={busy} onClick={() => void run("refresh")}>Consultar ocupação</ControlButton>
+    {freeEnabled && <div className="space-y-2 rounded-xl border p-3"><a className="block underline" href={`/ingressos/${encodeURIComponent(eventId)}`}>Página de inscrições</a><ControlButton type="button" disabled={busy} className="rounded-lg border px-3 py-2" onClick={async () => { if (await confirmAction("Habilitar inscrições por ingressos e substituir a lista tradicional deste evento? Lotes pagos só estarão disponíveis no sandbox.",{title:"Habilitar ingressos?",confirmLabel:"Habilitar",destructive:false})) void run("enable"); }}>Habilitar ingressos</ControlButton></div>}
     {stats && <p>Ocupação: {stats.allocated}/{stats.capacity} · Entradas: {stats.used}</p>}
     <h3 className="font-semibold">Portaria · {eventName}</h3>
     <p className="text-sm">Somente QR Codes ConvitePlus. O acesso só é autorizado após confirmação do servidor.</p>
     <TicketScanner onScan={value => { setToken(value); setCheckResult(null); setMessage(""); }} />
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); void run("check"); }}>
-      <label className="block">Código do ingresso<input className="block w-full rounded-lg border p-2" required autoComplete="off" maxLength={43} value={token} onChange={e => { setToken(e.target.value); setCheckResult(null); setMessage(""); }} /></label>
-      <button className="rounded-lg border px-4 py-2" disabled={busy}>Validar entrada</button>
+      <label className="block">Código do ingresso<ControlInput className="block w-full rounded-lg border p-2" required autoComplete="off" maxLength={43} value={token} onChange={e => { setToken(e.target.value); setCheckResult(null); setMessage(""); }} /></label>
+      <ControlButton className="rounded-lg border px-4 py-2" disabled={busy}>Validar entrada</ControlButton>
     </form>
     <p role="status" className={checkResult === "approved" ? "font-bold text-green-700" : checkResult === "denied" ? "font-bold text-red-700" : ""}>{message}</p>
     {confirmationDialog}

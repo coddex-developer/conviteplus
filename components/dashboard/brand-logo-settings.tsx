@@ -1,4 +1,5 @@
 "use client";
+import { ControlInput } from "@/components/ui/controls";
 import {useConfirmAction} from "@/components/ui/use-confirm-action";
 
 import { useRef, useState } from "react";
@@ -79,7 +80,7 @@ export function BrandLogoSettings() {
         </div>
       </div>
     </div>
-    <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void choose(file); }} />
+    <ControlInput ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void choose(file); }} />
     <p className="text-xs text-app-ink-muted">PNG transparente recomendado. A proporção original será mantida.</p>
     <div className="flex flex-wrap gap-2">
       <Button type="button" variant="outline" disabled={busy} onClick={() => input.current?.click()}>Selecionar logo</Button>

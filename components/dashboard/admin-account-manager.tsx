@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlTextarea } from "@/components/ui/controls";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -151,7 +152,7 @@ export function AdminAccountManager(props: Props) {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <Field label="Motivo obrigatório" htmlFor={`access-reason-${props.id}`} required>
-          <textarea id={`access-reason-${props.id}`} value={accessReason} onChange={event => setAccessReason(event.target.value)} rows={3} minLength={5} maxLength={300} disabled={pending} required placeholder="Informe o motivo para a auditoria" className="w-full rounded-app-lg border border-app-line bg-app-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-ring" />
+          <ControlTextarea id={`access-reason-${props.id}`} value={accessReason} onChange={event => setAccessReason(event.target.value)} rows={3} minLength={5} maxLength={300} disabled={pending} required placeholder="Informe o motivo para a auditoria" className="w-full rounded-app-lg border border-app-line bg-app-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-ring" />
         </Field>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Cancelar</AlertDialogCancel>

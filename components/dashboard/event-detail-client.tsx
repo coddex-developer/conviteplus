@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton } from "@/components/ui/controls";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -497,7 +498,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
-            <button
+            <ControlButton
               className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               onClick={() => {
                 setAdjustmentsOpen(false);
@@ -515,8 +516,8 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
                   Atualizar nome, data, local ou imagem
                 </span>
               </span>
-            </button>
-            {!organizer && <button
+            </ControlButton>
+            {!organizer && <ControlButton
               className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               onClick={() => {
                 setAdjustmentsOpen(false);
@@ -533,16 +534,16 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
                   Controlar confirmações e lista aberta
                 </span>
               </span>
-            </button>}
-            {organizer && <button
+            </ControlButton>}
+            {organizer && <ControlButton
               className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60"
               onClick={() => router.push(`${basePath}/confirmacoes`)}
               type="button"
             >
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><UserRoundCheck className="size-[18px]" /></span>
               <span><span className="block text-sm font-semibold">Confirmações</span><span className="mt-0.5 block text-xs text-muted-foreground">Analisar pedidos de participação</span></span>
-            </button>}
-            <button
+            </ControlButton>}
+            <ControlButton
               className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               onClick={() => {
                 setAdjustmentsOpen(false);
@@ -561,8 +562,8 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
                   {organizer ? "Ativar envios, mensagens, avisos e histórico" : "Ativar envios e personalizar mensagens"}
                 </span>
               </span>
-            </button>
-            {!organizer && <button
+            </ControlButton>
+            {!organizer && <ControlButton
               className="flex min-h-14 items-center gap-3 rounded-xl border border-destructive/20 px-4 text-left text-destructive transition hover:bg-destructive/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive"
               onClick={() => {
                 setAdjustmentsOpen(false);
@@ -579,7 +580,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
                   Remover evento e os dados associados
                 </span>
               </span>
-            </button>}
+            </ControlButton>}
           </div>
         </DialogContent>
       </Dialog>

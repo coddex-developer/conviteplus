@@ -1,3 +1,5 @@
+> Histórico dos incrementos iniciais. O estado atual, incluindo migração completa dos controles, tema compartilhado e CSS modular, está em [ETAPA-1-fechamento.md](./ETAPA-1-fechamento.md). As pendências narradas abaixo registram o momento de cada incremento.
+
 # Componentes e composição — incremento 3
 
 Corrigido lint de document.cookie usando efeito dedicado. Catálogo isolado amplia controles: checkbox, radio, switch, tabs Base UI, disclosure de ações com Escape e foco, popover disclosure, tooltip, calendário dentro de diálogo nativo, seleção de data com limites, stepper, form section, toolbar, mensagens, avatar, copy, formatadores centavos e São Paulo, paginação e DataTable de coleção limitada com busca/ordenação/paginação/cartões mobile e estados loading/empty/error. Navegação, calendário e tabela são demonstrações operantes, não integração com APIs.

@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton } from "@/components/ui/controls";
 import { useState } from "react";
 import {
   CalendarDays,
@@ -222,7 +223,7 @@ export function GuestResponseDialog({
               {choices.map(({ value, label, description, icon: Icon }) => {
                 const selected = status === value;
                 return (
-                  <button
+                  <ControlButton
                     aria-pressed={selected}
                     className={`flex min-h-20 items-center gap-3 rounded-2xl border p-3 text-left transition ${
                       selected
@@ -251,7 +252,7 @@ export function GuestResponseDialog({
                         {description}
                       </span>
                     </span>
-                  </button>
+                  </ControlButton>
                 );
               })}
             </div>

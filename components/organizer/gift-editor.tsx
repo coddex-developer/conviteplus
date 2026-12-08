@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton, ControlInput, ControlTextarea } from "@/components/ui/controls";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -46,23 +47,23 @@ export function GiftEditor({ item, onClose, onSave }: { item?: GiftDraft; onClos
     <DialogContent className="gift-editor-dialog" showCloseButton={!busy}>
       <DialogHeader className="pr-8"><DialogTitle>{item?"Editar presente":"Adicionar presente"}</DialogTitle><DialogDescription>Escolha o tipo e preencha os dados que seus convidados verão.</DialogDescription></DialogHeader>
       <div className="grid grid-cols-2 gap-2">
-        {(["physical","pix"] as const).map(type=><button key={type} type="button" disabled={!!item||busy} aria-pressed={kind===type} onClick={()=>{setKind(type);setFile(null);setError("")}} className={`grid justify-items-center gap-2 rounded-xl border p-3 text-center text-sm font-semibold ${kind===type?"border-app-brand bg-app-brand-soft":"border-app-line"}`}><GiftTypeIcon kind={type} className="size-7"/>{type==="pix"?"Presente via Pix":"Presente físico"}</button>)}
+        {(["physical","pix"] as const).map(type=><ControlButton key={type} type="button" disabled={!!item||busy} aria-pressed={kind===type} onClick={()=>{setKind(type);setFile(null);setError("")}} className={`grid justify-items-center gap-2 rounded-xl border p-3 text-center text-sm font-semibold ${kind===type?"border-app-brand bg-app-brand-soft":"border-app-line"}`}><GiftTypeIcon kind={type} className="size-7"/>{type==="pix"?"Presente via Pix":"Presente físico"}</ControlButton>)}
       </div>
       <div className="grid gap-3">
-        <label htmlFor={id+"name"} className="grid gap-1 font-medium">{kind==="pix"?"Título da contribuição":"Nome do presente"}<input id={id+"name"} className={input} value={name} maxLength={100} onChange={e=>setName(e.target.value)} placeholder={kind==="pix"?"Ex.: Lua de mel":"Ex.: Jogo de panelas"}/></label>
-        <label className="grid gap-1 font-medium">Descrição (opcional)<textarea className={input} rows={2} value={description} maxLength={300} onChange={e=>setDescription(e.target.value)}/></label>
+        <label htmlFor={id+"name"} className="grid gap-1 font-medium">{kind==="pix"?"Título da contribuição":"Nome do presente"}<ControlInput id={id+"name"} className={input} value={name} maxLength={100} onChange={e=>setName(e.target.value)} placeholder={kind==="pix"?"Ex.: Lua de mel":"Ex.: Jogo de panelas"}/></label>
+        <label className="grid gap-1 font-medium">Descrição (opcional)<ControlTextarea className={input} rows={2} value={description} maxLength={300} onChange={e=>setDescription(e.target.value)}/></label>
         {kind==="physical"?<>
-          <label className="grid gap-1 font-medium">Quantidade<input className={input} type="number" min={minimum} max={100} value={quantity} onChange={e=>setQuantity(Number(e.target.value))}/></label>
-          <label className="grid gap-1 font-medium">Link da loja (opcional)<input className={input} type="url" placeholder="https://..." value={url} maxLength={1024} onChange={e=>setUrl(e.target.value)}/></label>
-          <label className="grid gap-1 font-medium">Link da imagem (opcional)<input className={input} type="url" placeholder="https://..." value={image} maxLength={1024} onChange={e=>setImage(e.target.value)}/></label>
+          <label className="grid gap-1 font-medium">Quantidade<ControlInput className={input} type="number" min={minimum} max={100} value={quantity} onChange={e=>setQuantity(Number(e.target.value))}/></label>
+          <label className="grid gap-1 font-medium">Link da loja (opcional)<ControlInput className={input} type="url" placeholder="https://..." value={url} maxLength={1024} onChange={e=>setUrl(e.target.value)}/></label>
+          <label className="grid gap-1 font-medium">Link da imagem (opcional)<ControlInput className={input} type="url" placeholder="https://..." value={image} maxLength={1024} onChange={e=>setImage(e.target.value)}/></label>
         </>:<>
           <p className="rounded-xl bg-app-surface-muted p-3 text-xs leading-5 text-app-ink-muted">O Pix é pago diretamente na sua conta. Os dados serão exibidos aos convidados com acesso à lista. Prefira uma chave aleatória e confira o recebedor antes de compartilhar.</p>
-          <label className="grid gap-1 font-medium">Chave Pix<input className={input} value={pixKey} maxLength={100} onChange={e=>setPixKey(e.target.value)} placeholder="Chave aleatória, e-mail ou telefone"/></label>
-          <label className="grid gap-1 font-medium">Pix copia e cola (opcional)<textarea className={input} rows={2} value={pixCopyPaste} maxLength={512} onChange={e=>setPixCopyPaste(e.target.value)} placeholder="Cole o código gerado pelo banco"/></label>
-          <label className="grid gap-1 font-medium">Valor sugerido em R$ (opcional)<input className={input} inputMode="decimal" value={amount} maxLength={12} onChange={e=>setAmount(e.target.value)} placeholder="Ex.: 50,00"/></label>
-          <label className="grid gap-1 font-medium">Link do QR Code (opcional)<input className={input} type="url" value={pixQr} maxLength={1024} onChange={e=>setPixQr(e.target.value)} placeholder="https://..."/></label>
+          <label className="grid gap-1 font-medium">Chave Pix<ControlInput className={input} value={pixKey} maxLength={100} onChange={e=>setPixKey(e.target.value)} placeholder="Chave aleatória, e-mail ou telefone"/></label>
+          <label className="grid gap-1 font-medium">Pix copia e cola (opcional)<ControlTextarea className={input} rows={2} value={pixCopyPaste} maxLength={512} onChange={e=>setPixCopyPaste(e.target.value)} placeholder="Cole o código gerado pelo banco"/></label>
+          <label className="grid gap-1 font-medium">Valor sugerido em R$ (opcional)<ControlInput className={input} inputMode="decimal" value={amount} maxLength={12} onChange={e=>setAmount(e.target.value)} placeholder="Ex.: 50,00"/></label>
+          <label className="grid gap-1 font-medium">Link do QR Code (opcional)<ControlInput className={input} type="url" value={pixQr} maxLength={1024} onChange={e=>setPixQr(e.target.value)} placeholder="https://..."/></label>
         </>}
-        <label className="grid gap-1 font-medium">{kind==="pix"?"Enviar QR Code do banco":"Enviar foto do presente"} (opcional)<input type="file" accept="image/jpeg,image/png,image/webp" className="w-full text-sm" disabled={busy} onChange={e=>setFile(e.target.files?.[0]??null)}/><small className="font-normal text-app-ink-muted">JPG, PNG ou WebP · até 5 MB. {kind==="pix"?"Use um QR Code Pix gerado pelo seu banco.":""}</small></label>
+        <label className="grid gap-1 font-medium">{kind==="pix"?"Enviar QR Code do banco":"Enviar foto do presente"} (opcional)<ControlInput type="file" accept="image/jpeg,image/png,image/webp" className="w-full text-sm" disabled={busy} onChange={e=>setFile(e.target.files?.[0]??null)}/><small className="font-normal text-app-ink-muted">JPG, PNG ou WebP · até 5 MB. {kind==="pix"?"Use um QR Code Pix gerado pelo seu banco.":""}</small></label>
         {busy&&file&&<p role="status">Enviando imagem · {progress}%</p>}
         {error&&<p role="alert" className="text-sm text-app-ink">{error}</p>}
       </div>

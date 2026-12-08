@@ -1,5 +1,7 @@
 "use client";
 
+import { PreserveInvitationTheme } from "@/components/ui/app-theme";
+import { InvitationButton, InvitationSelect, InvitationTextarea } from "@/components/ui/invitation-controls";
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
@@ -439,7 +441,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   } as React.CSSProperties;
 
   return (
-    <Dialog open={giftsOpen && canViewGifts} onOpenChange={setGiftsOpen}>
+    <PreserveInvitationTheme><Dialog open={giftsOpen && canViewGifts} onOpenChange={setGiftsOpen}>
     <Container
       className={`app-scope invitation-view ${previewMode ? "invitation-view--preview relative isolate overflow-hidden" : dashboardMode ? "invitation-view--dashboard" : "invitation-view--public"}`}
       style={{ backgroundColor: invitationDesign.colors.background, color: invitationReadableInk(invitationDesign.colors.background) }}
@@ -502,7 +504,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                     ? `Sua participação foi registrada${companionCount > 0 ? ` para ${companionCount + 1} pessoas, incluindo você.` : " para você."}`
                     : "Sua resposta ficou salva na sua conta."}
                 </p>
-                {dashboardMode ? (!closed && event.allowRsvpChanges && <button className="invitation-rsvp-panel__primary" type="button" onClick={() => setSuccess(false)}>Alterar minha resposta</button>) : <Link className="invitation-rsvp-panel__primary" href="/convidado">Ir para minha área</Link>}
+                {dashboardMode ? (!closed && event.allowRsvpChanges && <InvitationButton className="invitation-rsvp-panel__primary" type="button" onClick={() => setSuccess(false)}>Alterar minha resposta</InvitationButton>) : <Link className="invitation-rsvp-panel__primary" href="/convidado">Ir para minha área</Link>}
                 {dashboardMode && (closed || !event.allowRsvpChanges) && <p>As alterações de resposta estão encerradas para este evento.</p>}
               </div>
             ) : !invitationToken && !previewMode && !dashboardMode ? (
@@ -556,7 +558,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                         const selected = status === option.value;
                         const Icon = option.value === "confirmed" ? Check : option.value === "maybe" ? Clock3 : X;
                         return (
-                          <button
+                          <InvitationButton
                             aria-pressed={selected}
                             className="invitation-response-option"
                             data-status={option.value}
@@ -574,7 +576,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                           >
                             <Icon aria-hidden="true" />
                             <span>{option.label}</span>
-                          </button>
+                          </InvitationButton>
                         );
                       })}
                     </div>
@@ -601,16 +603,16 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                         {question.required && <b aria-hidden="true"> *</b>}
                       </span>
                       {question.type === "choice" ? (
-                        <select
+                        <InvitationSelect
                           required={question.required}
                           value={answers[question.id] ?? ""}
                           onChange={(change) => setAnswers((current) => ({ ...current, [question.id]: change.target.value }))}
                         >
                           <option value="">Selecione</option>
                           {question.options.map((option) => <option key={option} value={option}>{option}</option>)}
-                        </select>
+                        </InvitationSelect>
                       ) : (
-                        <textarea
+                        <InvitationTextarea
                           maxLength={500}
                           required={question.required}
                           value={answers[question.id] ?? ""}
@@ -628,13 +630,13 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                        </p>
                      </div>
                    )}
-                   <button
+                   <InvitationButton
                      className="invitation-rsvp-panel__primary"
                      disabled={saving || checkingGuestSession || !status}
                      type="submit"
                    >
                      {saving ? "Enviando..." : "Enviar minha resposta"}
-                   </button>
+                   </InvitationButton>
 
                   {event.rsvpDeadline && (
                     <p className="invitation-rsvp-panel__deadline">
@@ -688,7 +690,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         />
       )}
     </Container>
-    </Dialog>
+    </Dialog></PreserveInvitationTheme>
   );
 }
 

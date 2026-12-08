@@ -1,4 +1,5 @@
 "use client";
+import { ControlInput } from "@/components/ui/controls";
 import { useCallback,useRef,useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -25,7 +26,7 @@ export function GuestProfilePhoto() {
  const picture=photo||account.googlePicture;
  return <div className="mb-5 space-y-3 border-b border-app-line pb-5">
  <div className="flex items-center gap-4"><span className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-app-brand-soft font-semibold text-app-brand-ink">{picture?<Image src={picture} alt="Foto de perfil" fill unoptimized sizes="80px" className="object-cover" referrerPolicy="no-referrer"/>:(account.name||"C").slice(0,1).toUpperCase()}</span><div><Button type="button" variant="outline" disabled={busy} onClick={()=>input.current?.click()}>Alterar foto</Button><p className="mt-2 text-xs text-app-ink-muted">A mesma foto é usada nos perfis com e-mail verificado em comum.</p></div></div>
- <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={event=>{const chosen=event.currentTarget.files?.[0];event.currentTarget.value="";if(!chosen)return;if(!["image/jpeg","image/png","image/webp"].includes(chosen.type)||!chosen.size||chosen.size>15*1024*1024){toast.error("Escolha JPG, PNG ou WebP de até 15 MB.");return;}setFile(chosen);}}/>
+ <ControlInput ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={event=>{const chosen=event.currentTarget.files?.[0];event.currentTarget.value="";if(!chosen)return;if(!["image/jpeg","image/png","image/webp"].includes(chosen.type)||!chosen.size||chosen.size>15*1024*1024){toast.error("Escolha JPG, PNG ou WebP de até 15 MB.");return;}setFile(chosen);}}/>
  {file&&<ProfilePhotoCrop file={file} onClose={close} onApply={setPhoto}/>}
  {photo&&<div className="flex flex-wrap gap-2"><Button type="button" disabled={busy} onClick={()=>void save()}>{busy?"Salvando...":"Salvar foto"}</Button><Button type="button" variant="ghost" disabled={busy} onClick={()=>setPhoto("")}>Cancelar</Button></div>}
  </div>;

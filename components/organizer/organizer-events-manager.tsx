@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -147,10 +148,10 @@ export function OrganizerEventsManager({
               </Button>
               {menuOpen && (
                 <div className="cp-popover-enter absolute right-0 top-full z-30 mt-2 w-56 rounded-[1.25rem] border border-app-line bg-app-surface p-1.5 shadow-app-lg">
-                  <button type="button" onClick={() => { setSelectionMode(true); setMenuOpen(false); }}
+                  <ControlButton type="button" onClick={() => { setSelectionMode(true); setMenuOpen(false); }}
                     className="flex min-h-11 w-full items-center gap-3 rounded-app-lg px-3 text-left text-sm font-medium text-app-danger-ink transition hover:bg-app-danger-soft">
                     <Trash2 className="size-4" /> Excluir eventos
-                  </button>
+                  </ControlButton>
                 </div>
               )}
             </div>
@@ -160,7 +161,7 @@ export function OrganizerEventsManager({
           <label className="relative min-w-0 flex-1 sm:w-72">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-app-ink-muted" />
             <span className="sr-only">Buscar eventos</span>
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+            <ControlInput type="search" value={query} onChange={(event) => setQuery(event.target.value)}
               placeholder="Buscar evento, cidade ou endereço..."
               className="h-11 w-full rounded-full border border-app-line-strong bg-app-surface pl-10 pr-4 text-sm shadow-app-xs outline-none transition placeholder:text-app-ink-muted/70 focus:border-app-brand focus:ring-4 focus:ring-app-brand/10" />
           </label>
@@ -169,13 +170,13 @@ export function OrganizerEventsManager({
 
       {selectionMode && visible.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[1.25rem] border border-app-brand/20 bg-app-brand-soft/50 px-4 py-3">
-          <button type="button" onClick={() => toggleVisible(!allVisibleSelected)}
+          <ControlButton type="button" onClick={() => toggleVisible(!allVisibleSelected)}
             className="flex items-center gap-2 text-sm font-semibold">
             <span className={`grid size-5 place-items-center rounded border ${allVisibleSelected ? "border-app-brand bg-app-brand text-app-brand-fg" : "border-app-line-strong bg-app-surface"}`}>
               {allVisibleSelected && <Check className="size-3.5" />}
             </span>
             {allVisibleSelected ? "Desmarcar página" : "Selecionar todos desta página"}
-          </button>
+          </ControlButton>
           <span className="text-sm text-app-ink-muted">{selected.size} selecionado(s)</span>
           <Button type="button" variant="destructive" disabled={selected.size === 0} onClick={() => setDeleteOpen(true)}>
             <Trash2 /> Excluir selecionados

@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlInput } from "@/components/ui/controls";
 import { FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
@@ -80,7 +81,7 @@ export function GuestProfileModal({
         <form className="space-y-4" onSubmit={save}>
           <label className="block space-y-2">
             <span className="text-sm font-semibold">Nome</span>
-            <input
+            <ControlInput
               className={inputClass}
               onChange={(event) => setName(event.target.value)}
               placeholder="Seu nome"

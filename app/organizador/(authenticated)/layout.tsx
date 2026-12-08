@@ -1,3 +1,4 @@
+import { AppThemeBoundary } from "@/components/ui/app-theme-server";
 import { Suspense, type ReactNode } from "react";
 import { OrganizerHeader } from "@/components/organizer/organizer-header";
 import { BillingLiveRefresh } from "@/components/organizer/billing-live-refresh";
@@ -23,14 +24,14 @@ async function OrganizerShell({ children }: { children: ReactNode }) {
 
   const active = billing.subscriptionStatus === "active" || billing.subscriptionStatus === "cancellation_scheduled";
   return (
-    <div className="app-scope min-h-dvh bg-app-canvas text-app-ink lg:flex">
+    <AppThemeBoundary><div className="app-scope min-h-dvh bg-app-canvas text-app-ink lg:flex">
       <BillingLiveRefresh key={String(scope.organizationId)} initialVersion={organizerBillingVersion(billing)} />
       <OrganizerHeader organization={organization?.name ?? "Organização"} availableCredits={billing.availableCredits} profile={{name:user?.name ?? "Organizador", email:user?.login ?? "", picture:await resolveProfilePicture("organizer",user)}} activePlan={active ? billing.subscription?.planName ?? null : null} />
       <SubscriptionReminder hasCredits={billing.availableCredits > 0} organizationId={String(scope.organizationId)} planName={subscription?.planName ?? null} expiresAt={subscription?.expiresAt?.toISOString() ?? null} status={billing.subscriptionStatus} recurring={Boolean(subscription?.providerSubscriptionId) && billing.subscriptionStatus === "active"} />
       <main data-dashboard-content id="main-content" className="mx-auto min-w-0 flex-1 px-4 py-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-9 lg:max-w-none lg:px-8 lg:pb-9 print:py-0">
         {children}
       </main>
-    </div>
+    </div></AppThemeBoundary>
   );
 }
 

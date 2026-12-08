@@ -1,0 +1,14 @@
+{
+  "baselineCommit": "f4f6ab4f68dc909d0ef550971c27aa178b2714ea",
+  "sha256": "3170a4fb0966eda4f6b8d9bd016dd8e52af373300919ad42d9251981501f1697",
+  "modules": [
+    "app/styles/legacy-base.css",
+    "app/styles/app-tokens.css",
+    "app/styles/invitation-layout.css",
+    "app/styles/app-compatibility.css",
+    "app/styles/studio.css",
+    "app/styles/invitation-interactions.css",
+    "app/styles/ticketing.css",
+    "app/styles/rich-text.css"
+  ]
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlInput, ControlTextarea } from "@/components/ui/controls";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -510,7 +511,7 @@ export function EventBroadcastClient({ eventId, organizer = false }: Props) {
                       aria-hidden="true"
                       className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
                     />
-                    <input
+                    <ControlInput
                       className={`${inputClass} pl-10`}
                       onChange={(event) => setQuery(event.target.value)}
                       placeholder="Buscar por nome ou e-mail"
@@ -550,7 +551,7 @@ export function EventBroadcastClient({ eventId, organizer = false }: Props) {
                         {filteredRecipients.map((recipient) => (
                           <li key={recipient.id}>
                             <label className="flex cursor-pointer items-start gap-3 px-3.5 py-3 transition hover:bg-muted/50">
-                              <input
+                              <ControlInput
                                 checked={selected.has(recipient.id)}
                                 className="mt-1 size-4 shrink-0 accent-primary"
                                 onChange={() => toggleRecipient(recipient)}
@@ -628,7 +629,7 @@ export function EventBroadcastClient({ eventId, organizer = false }: Props) {
 
                   <label className="block space-y-2">
                     <span className="text-sm font-semibold">Assunto</span>
-                    <input
+                    <ControlInput
                       className={inputClass}
                       maxLength={200}
                       onChange={(event) => setSubject(event.target.value)}
@@ -639,7 +640,7 @@ export function EventBroadcastClient({ eventId, organizer = false }: Props) {
 
                   <label className="block space-y-2">
                     <span className="text-sm font-semibold">Mensagem</span>
-                    <textarea
+                    <ControlTextarea
                       className={textareaClass}
                       maxLength={8000}
                       onChange={(event) => setMessage(event.target.value)}
@@ -658,7 +659,7 @@ export function EventBroadcastClient({ eventId, organizer = false }: Props) {
 
                   <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
                     <label className="flex cursor-pointer items-start gap-3">
-                      <input
+                      <ControlInput
                         checked={buttonEnabled}
                         className="mt-1 size-4 accent-primary"
                         onChange={(event) =>
@@ -689,7 +690,7 @@ export function EventBroadcastClient({ eventId, organizer = false }: Props) {
                             <span className="text-sm font-semibold">
                               Texto do botão
                             </span>
-                            <input
+                            <ControlInput
                               className={inputClass}
                               maxLength={60}
                               onChange={(event) =>
@@ -703,7 +704,7 @@ export function EventBroadcastClient({ eventId, organizer = false }: Props) {
                             <span className="text-sm font-semibold">
                               URL do botão
                             </span>
-                            <input
+                            <ControlInput
                               className={inputClass}
                               maxLength={500}
                               onChange={(event) =>

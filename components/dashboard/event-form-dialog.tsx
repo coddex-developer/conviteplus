@@ -1,4 +1,5 @@
 "use client";
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import {TimePicker} from "@/components/ui/time-picker";
 import { SchedulePicker } from "@/components/ui/schedule-picker";
 
@@ -351,7 +352,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-2 text-sm font-medium sm:col-span-2">
               Nome do evento
-              <input
+              <ControlInput
                 className={inputClass}
                 onChange={(e) => update("eventName", e.target.value)}
                 required
@@ -375,7 +376,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     }`}
                     key={source}
                   >
-                    <input
+                    <ControlInput
                       checked={imageSource === source}
                       className="mt-1 size-4 accent-primary"
                       disabled={imageUploading || saving}
@@ -401,7 +402,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
             {imageSource === "url" ? (
               <label className="space-y-2 text-sm font-medium sm:col-span-2">
                 URL da imagem
-                <input
+                <ControlInput
                   className={inputClass}
                   onChange={(e) => update("image", e.target.value)}
                   placeholder="https://..."
@@ -413,7 +414,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
             ) : (
               <label className="space-y-2 text-sm font-medium sm:col-span-2">
                 Importar imagem do dispositivo
-                <input
+                <ControlInput
                   accept="image/jpeg,image/png,image/webp"
                   className={`${inputClass} cursor-pointer py-2`}
                   disabled={imageUploading || saving}
@@ -481,7 +482,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     }`}
                     key={source}
                   >
-                    <input
+                    <ControlInput
                       checked={locationSource === source}
                       className="size-4 accent-primary"
                       name="locationSource"
@@ -501,7 +502,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
               {locationSource === "manual" ? (
                 <label className="block space-y-2 text-sm font-medium">
                   URL de localização no Google Maps
-                  <input
+                  <ControlInput
                     className={inputClass}
                     onChange={(event) =>
                       update("locationUrl", event.target.value)
@@ -523,7 +524,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     htmlFor="event-place-search"
                   >
                     Buscar endereço ou local
-                    <input
+                    <ControlInput
                       autoComplete="off"
                       className={inputClass}
                       id="event-place-search"
@@ -557,7 +558,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     >
                       {placeSuggestions.map((place) => (
                         <li key={place.placeId}>
-                          <button
+                          <ControlButton
                             aria-selected={false}
                             className="w-full rounded-lg px-3 py-2.5 text-left text-sm transition hover:bg-muted"
                             disabled={selectingPlace}
@@ -566,7 +567,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                             type="button"
                           >
                             {place.description}
-                          </button>
+                          </ControlButton>
                         </li>
                       ))}
                     </ul>
@@ -586,7 +587,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="space-y-2 text-sm font-medium sm:col-span-2">
                   Endereço
-                  <input
+                  <ControlInput
                     className={inputClass}
                     onChange={(e) => update("addressOfEvent", e.target.value)}
                     required
@@ -595,7 +596,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                 </label>
                 <label className="space-y-2 text-sm font-medium">
                   Cidade
-                  <input
+                  <ControlInput
                     className={inputClass}
                     onChange={(e) => update("city", e.target.value)}
                     required
@@ -604,7 +605,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                 </label>
                 <label className="space-y-2 text-sm font-medium">
                   Estado
-                  <input
+                  <ControlInput
                     className={inputClass}
                     maxLength={2}
                     onChange={(e) => update("state", e.target.value.toUpperCase())}
@@ -620,7 +621,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
 
           <div className="space-y-4 rounded-xl border border-border/70 bg-muted/30 p-4">
           <label className="flex cursor-pointer items-start gap-3">
-            <input
+            <ControlInput
               checked={form.allowCompanions}
               className="mt-0.5 size-4 accent-primary"
               onChange={(e) => {
@@ -665,7 +666,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                       }`}
                       key={policy}
                     >
-                      <input
+                      <ControlInput
                         checked={form.companionPolicy === policy}
                         className="size-4 accent-primary"
                         name="companionPolicy"
@@ -689,7 +690,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
               )}
               <label className="block space-y-2 text-sm font-medium">
                 Limite total de pessoas (incluindo o convidado)
-                <input
+                <ControlInput
                   className={inputClass}
                   min={1}
                   max={101}
@@ -716,7 +717,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
           <div className="space-y-3 rounded-xl border border-border/70 bg-muted/30 p-4">
             <p className="text-sm font-semibold">Visibilidade do evento</p>
             <label className="flex cursor-pointer items-start gap-3">
-              <input
+              <ControlInput
                 checked={form.published}
                 className="mt-0.5 size-4 accent-primary"
                 onChange={(e) => update("published", e.target.checked)}

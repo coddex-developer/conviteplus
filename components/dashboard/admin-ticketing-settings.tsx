@@ -1,4 +1,5 @@
 "use client";
+import { ControlButton } from "@/components/ui/controls";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Ticket, WalletCards, ShieldCheck, Mail, KeyRound } from "lucide-react";
@@ -27,7 +28,7 @@ export function AdminTicketingSettings({settings}:{settings:Settings}){
   </section>
   <section className="premium-surface divide-y divide-app-line">
    <header className="flex gap-3 p-4 sm:p-5"><span className="grid size-10 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink"><Ticket className="size-5"/></span><div><h2 className="font-heading text-lg font-semibold">Funcionalidades</h2><p className="text-sm text-app-ink-muted">Controle a disponibilidade sem novo deploy.</p></div></header>
-   {ticketFlags.map(([key,title,description])=><div key={key} className="flex items-center justify-between gap-4 p-4 sm:px-5"><div className="min-w-0"><h3 className="font-medium text-app-ink">{title}</h3><p className="text-xs leading-5 text-app-ink-muted">{description}</p></div><button type="button" role="switch" aria-checked={Boolean(flags[key])} aria-label={title} disabled={busy} onClick={async()=>{const next=!flags[key];if(await save({[key]:String(next)}))setFlags(old=>({...old,[key]:next}));}} className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-50 ${flags[key]?"bg-app-brand":"bg-app-ink/20"}`}><span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-all ${flags[key]?"left-7":"left-1"}`}/></button></div>)}
+   {ticketFlags.map(([key,title,description])=><div key={key} className="flex items-center justify-between gap-4 p-4 sm:px-5"><div className="min-w-0"><h3 className="font-medium text-app-ink">{title}</h3><p className="text-xs leading-5 text-app-ink-muted">{description}</p></div><ControlButton type="button" role="switch" aria-checked={Boolean(flags[key])} aria-label={title} disabled={busy} onClick={async()=>{const next=!flags[key];if(await save({[key]:String(next)}))setFlags(old=>({...old,[key]:next}));}} className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-50 ${flags[key]?"bg-app-brand":"bg-app-ink/20"}`}><span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-all ${flags[key]?"left-7":"left-1"}`}/></ControlButton></div>)}
   </section>
   <form onSubmit={credentials} className="premium-surface space-y-4 p-4 sm:p-5">
     <div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink"><WalletCards className="size-5"/></span><div><h2 className="font-heading text-lg font-semibold">Mercado Pago Marketplace</h2><p className="text-sm text-app-ink-muted">Credenciais separadas de planos e créditos. Salvar não equivale a homologar.</p></div></div>

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { AppThemePortal } from "./app-theme"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
@@ -17,7 +18,7 @@ function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
 }
 
 function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
+  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props}><AppThemePortal>{props.children}</AppThemePortal></DialogPrimitive.Portal>
 }
 
 function DialogClose({ ...props }: DialogPrimitive.Close.Props) {

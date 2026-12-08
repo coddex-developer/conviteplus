@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { AppThemePortal } from "./app-theme"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
 import { cn } from "cn"
 
@@ -18,7 +19,7 @@ function AlertDialogTrigger({ ...props }: AlertDialogPrimitive.Trigger.Props) {
 
 function AlertDialogPortal({ ...props }: AlertDialogPrimitive.Portal.Props) {
   return (
-    <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />
+    <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props}><AppThemePortal>{props.children}</AppThemePortal></AlertDialogPrimitive.Portal>
   )
 }
 

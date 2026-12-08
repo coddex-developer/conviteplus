@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton } from "@/components/ui/controls";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -514,7 +515,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                     </legend>
                     <div className="grid gap-2">
                       {responseChoices.map((choice) => (
-                        <button
+                        <ControlButton
                           aria-pressed={status === choice.status}
                           className={`flex min-h-11 items-center justify-between rounded-xl border px-3.5 text-sm font-semibold transition ${
                             status === choice.status
@@ -532,7 +533,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                           {status === choice.status && (
                             <Check className="size-4" />
                           )}
-                        </button>
+                        </ControlButton>
                       ))}
                     </div>
                   </fieldset>

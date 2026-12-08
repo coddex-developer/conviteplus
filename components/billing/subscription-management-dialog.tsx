@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton } from "@/components/ui/controls";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CalendarX } from "lucide-react";
@@ -119,7 +120,7 @@ export function SubscriptionManagementDialog({
             <p className="text-sm font-semibold">Alterar plano no próximo ciclo</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {plans.map((plan) => (
-                <button
+                <ControlButton
                   type="button"
                   key={plan.id}
                   disabled={pending || plan.name === planName}
@@ -129,7 +130,7 @@ export function SubscriptionManagementDialog({
                   <span className="block font-heading font-semibold">{plan.name}</span>
                   <span className="mt-1 block text-sm text-app-ink-muted">{formatBrl(plan.priceCents)} por mês</span>
                   <span className="mt-1 block text-xs text-app-ink-muted">{plan.maxActiveEvents === null ? "Eventos ilimitados" : `${plan.maxActiveEvents} eventos`} · até {plan.peoplePerEvent} pessoas</span>
-                </button>
+                </ControlButton>
               ))}
             </div>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -80,7 +81,7 @@ export function EventCard({
       {onSelect && (
         <label className="absolute top-3 right-3 z-10 flex size-9 cursor-pointer items-center justify-center rounded-xl border border-white/50 bg-black/45 text-white shadow backdrop-blur-md">
           <span className="sr-only">Selecionar evento {event.eventName}</span>
-          <input
+          <ControlInput
             checked={selected}
             className="peer sr-only"
             onChange={(change) => onSelect(event._id, change.target.checked)}
@@ -92,7 +93,7 @@ export function EventCard({
         </label>
       )}
       {onSelect ? (
-        <button
+        <ControlButton
           aria-label={`Selecionar evento ${event.eventName}`}
           aria-pressed={selected}
           className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary"
@@ -100,7 +101,7 @@ export function EventCard({
           type="button"
         >
           {content}
-        </button>
+        </ControlButton>
       ) : (
         <Link
           aria-label={`Abrir detalhes do evento ${event.eventName}`}
