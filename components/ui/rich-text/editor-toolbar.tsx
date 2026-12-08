@@ -1,8 +1,11 @@
 "use client";
+import {useState,useEffect,useRef,useId} from "react";
 import type { Editor } from "@tiptap/react";
-import { Bold,Italic,Underline,Heading1,Heading2,Heading3,List,ListOrdered,Quote,Minus,Link,AlignLeft,AlignCenter,AlignRight,AlignJustify,Undo2,Redo2,ImagePlus,Table2,Info } from "lucide-react";
+import { Bold,Italic,Underline,Heading1,Heading2,Heading3,List,ListOrdered,Quote,Minus,Link,AlignLeft,AlignCenter,AlignRight,AlignJustify,Undo2,Redo2,ImagePlus,Table2,Info,MoreHorizontal } from "lucide-react";
 
 export function EditorToolbar({editor,onLink,onImage,compact=false}:{editor:Editor;onLink:()=>void;onImage:()=>void;compact?:boolean}){
+ const [open,setOpen]=useState(false);const root=useRef<HTMLDivElement>(null);const menuId=useId();
+ useEffect(()=>{if(!open)return;const close=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))setOpen(false);};const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setOpen(false);};document.addEventListener("pointerdown",close);document.addEventListener("keydown",key);return()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",key);};},[open]);
  const items=[
   {label:"Negrito (Ctrl+B)",Icon:Bold,active:editor.isActive("bold"),run:()=>editor.chain().focus().toggleBold().run()},
   {label:"Itálico (Ctrl+I)",Icon:Italic,active:editor.isActive("italic"),run:()=>editor.chain().focus().toggleItalic().run()},
@@ -24,5 +27,8 @@ export function EditorToolbar({editor,onLink,onImage,compact=false}:{editor:Edit
    {label:"Refazer",Icon:Redo2,disabled:!editor.can().redo(),run:()=>editor.chain().focus().redo().run()},
   ]:[])
  ];
- return <div role="toolbar" aria-label="Formatação do texto" className="flex flex-wrap gap-1">{items.map(item=><button key={item.label} type="button" aria-label={item.label} title={item.label} aria-pressed={"active" in item?item.active:undefined} disabled={"disabled" in item?item.disabled:false} onMouseDown={e=>e.preventDefault()} onClick={item.run} className={"grid size-9 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-app-brand disabled:opacity-40 "+("active" in item&&item.active?"bg-app-brand-soft text-app-brand-ink":"text-app-ink-muted hover:bg-app-surface-muted")}><item.Icon className="size-4" aria-hidden="true"/></button>)}</div>;
+ const primary=items.filter((item,i)=>i<4||item.label==="Lista");
+ const secondary=items.filter(item=>!primary.includes(item));
+ const render=(item:typeof items[number],extra=false)=><button key={item.label} type="button" aria-label={item.label} title={item.label} aria-pressed={"active" in item?item.active:undefined} disabled={"disabled" in item?item.disabled:false} onMouseDown={e=>e.preventDefault()} onClick={()=>{item.run();if(extra)setOpen(false);}} className={(extra?"flex min-h-10 items-center gap-2 px-2 text-left text-xs ":"grid size-9 shrink-0 place-items-center ")+"rounded-lg focus-visible:outline-2 focus-visible:outline-app-brand disabled:opacity-40 "+("active" in item&&item.active?"bg-app-brand-soft text-app-brand-ink":"text-app-ink-muted hover:bg-app-surface-muted")}><item.Icon className="size-4 shrink-0" aria-hidden="true"/>{extra&&<span>{item.label}</span>}</button>;
+ return <div ref={root} role="toolbar" aria-label="Formatação do texto" className="relative flex flex-wrap items-center gap-1">{primary.map(item=>render(item))}{secondary.length>0&&<><button type="button" aria-label="Mais opções de formatação" aria-expanded={open} aria-controls={menuId} onMouseDown={e=>e.preventDefault()} onClick={()=>setOpen(v=>!v)} className="grid size-9 shrink-0 place-items-center rounded-lg text-app-ink-muted hover:bg-app-surface-muted"><MoreHorizontal className="size-5"/></button>{open&&<div id={menuId} role="group" aria-label="Mais opções" className="absolute left-0 top-full z-30 mt-2 grid w-[min(19rem,100%)] min-w-0 grid-cols-2 gap-1 rounded-xl border border-app-line bg-app-surface p-2 shadow-app-lg sm:left-auto sm:right-0 sm:w-72">{secondary.map(item=>render(item,true))}</div>}</>}</div>;
 }
