@@ -74,6 +74,7 @@ jobs:
       - name: Browser and accessibility regression tests
         run: |
           node scripts/seed-ticket-browser-fixtures.mjs
+          node scripts/seed-invitation-browser-fixtures.mjs
           npx playwright test
         env:
           MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
@@ -86,6 +87,19 @@ jobs:
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'true'
           TICKETING_SALES_PAUSED: 'true'
+      - name: Save invitation visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-invitation-visual
+          path: |
+            test-results/**/invitation.png
+            test-results/**/opening.png
+            test-results/**/closed.png
+            test-results/**/dark-root.png
+            test-results/**/geometry.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Remove test database container
         if: always()
         run: docker rm -f ticketing-mongo || true
