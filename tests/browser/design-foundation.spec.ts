@@ -94,3 +94,19 @@ test("catalog table, navigation and calendar operate on sample data",async({page
  await dialog.getByRole("button",{name:"Concluir seleção"}).click();
  await expect(page.getByText("Data escolhida: 2030-07-12")).toBeVisible();
 });
+
+test("modern image import previews local files and supports removal and validation",async({page})=>{
+ test.skip(process.env.VERCEL_ENV!=="preview","Catalog requires preview environment");
+ await page.goto("/dev/ui");
+ const file=page.locator('input[type="file"]');
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII=","base64");
+ await file.setInputFiles({name:"exemplo.png",mimeType:"image/png",buffer:png});
+ await expect(page.getByAltText("Prévia da imagem selecionada")).toBeVisible();
+ await expect(page.getByText("Arquivo pronto para salvar: exemplo.png")).toBeVisible();
+ await page.getByRole("button",{name:"Remover imagem"}).click();
+ await expect(page.getByAltText("Prévia da imagem selecionada")).toHaveCount(0);
+ await file.setInputFiles({name:"invalida.png",mimeType:"image/png",buffer:Buffer.from("fake")});
+ await expect(page.getByText("O conteúdo da imagem não corresponde ao formato informado.")).toBeVisible();
+ await page.getByRole("button",{name:"Toast de sucesso"}).click();
+ await expect(page.getByText("Alterações salvas",{exact:true})).toBeVisible();
+});

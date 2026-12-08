@@ -5,9 +5,9 @@ import styles from "./foundation.module.css";
 
 type AppDialogProps={
  trigger:string; title:string; description:string; children?:ReactNode;
- confirmLabel:string; onConfirm:()=>void; destructive?:boolean;
+ confirmLabel:string; onConfirm:()=>void; onOpen?:()=>void; destructive?:boolean;
 };
-export function AppDialog({trigger,title,description,children,confirmLabel,onConfirm,destructive=false}:AppDialogProps){
+export function AppDialog({trigger,title,description,children,confirmLabel,onConfirm,onOpen,destructive=false}:AppDialogProps){
  const id=useId();
  const dialog=useRef<HTMLDialogElement>(null);
  const cancel=useRef<HTMLButtonElement>(null);
@@ -15,6 +15,7 @@ export function AppDialog({trigger,title,description,children,confirmLabel,onCon
  const open=()=>{
   const el=dialog.current;
   if(!el||el.open)return;
+  onOpen?.();
   el.showModal();
   cancel.current?.focus();
  };

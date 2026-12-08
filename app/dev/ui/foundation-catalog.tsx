@@ -1,5 +1,8 @@
 "use client";
 import {useEffect,useState} from "react";
+import {Toaster} from "@/components/ui/sonner";
+import {ImageUpload} from "@/components/ui/foundation/image-upload";
+import {toast} from "sonner";
 import {AppButton} from "@/components/ui/foundation/app-button";
 import {AppInput,AppSelect,AppTextarea} from "@/components/ui/foundation/fields";
 import {AppDialog} from "@/components/ui/foundation/app-dialog";
@@ -12,7 +15,9 @@ export function FoundationCatalog({initialTheme}:{initialTheme:AppTheme}){
  const [theme,setTheme]=useState<AppTheme>(initialTheme);
  useEffect(()=>{document.cookie=themeCookie(theme,window.location.protocol==="https:");},[theme]);
  const [message,setMessage]=useState("");
+ const [image,setImage]=useState<File|null>(null);
  return <div className={styles.scope} data-cp-app-scope="candidate" data-theme={theme}>
+  <Toaster id="cp-catalog" theme={theme} position="bottom-right" richColors closeButton/>
   <main className={styles.shell}>
    <header className={styles.header}>
     <p className={styles.subtitle}>ConvitePlus · Design system · Etapa 1</p>
@@ -33,7 +38,9 @@ export function FoundationCatalog({initialTheme}:{initialTheme:AppTheme}){
      <AppInput label="Nome do evento" placeholder="Ex.: Celebração" required hint="Use um nome fácil de reconhecer."/>
      <AppInput label="E-mail" type="email" defaultValue="exemplo" error="Informe um e-mail válido."/>
      <AppSelect label="Ocasião" defaultValue="birthday"><option value="birthday">Aniversário</option><option value="wedding">Casamento</option></AppSelect>
-     <AppTextarea label="Descrição" placeholder="Conte mais sobre o evento." hint="Mensagem de demonstração."/>
+     <AppTextarea label="Descrição" placeholder="Conte mais sobre o evento." hint="Mensagem de demonstração." maxLength={2000}/>
+     <ImageUpload label="Imagem do evento" onChange={setImage}/>
+     <p className={styles.subtitle}>{image?"Arquivo pronto para salvar: "+image.name:"Nenhum arquivo escolhido."}</p>
     </section>
     <section className={styles.panel}><h2>Modais e confirmações</h2>
      <p className={styles.subtitle}>Foco inicial seguro, navegação por teclado e fechamento por Escape.</p>
@@ -46,6 +53,11 @@ export function FoundationCatalog({initialTheme}:{initialTheme:AppTheme}){
      <div className={styles.row}><StatusPill domain="event" status="draft"/><StatusPill domain="event" status="published"/><StatusPill domain="order" status="pending"/><StatusPill domain="ticket" status="used"/><StatusPill domain="subscription" status="past_due"/><StatusPill domain="invitation" status="confirmed"/></div>
     </section>
    </div>
+   <section className={styles.panel}><h2>Notificações personalizadas</h2><div className={styles.row}>
+    <AppButton onClick={()=>toast.success("Alterações salvas",{toasterId:"cp-catalog",description:"Demonstração concluída com sucesso."})}>Toast de sucesso</AppButton>
+    <AppButton variant="secondary" onClick={()=>toast.warning("Atenção",{toasterId:"cp-catalog",description:"Revise os campos antes de continuar."})}>Toast de aviso</AppButton>
+    <AppButton variant="destructive" onClick={()=>toast.error("Não foi possível salvar",{toasterId:"cp-catalog",description:"Tente novamente."})}>Toast de erro</AppButton>
+   </div></section>
    <CatalogPatterns/>
   </main>
  </div>;

@@ -23,8 +23,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npx eslint components/ui/foundation app/dev/ui tests/design-foundation.test.mjs tests/browser/design-foundation.spec.ts
-      - run: npx vitest run tests/design-foundation.test.mjs
+      - run: npx eslint components/ui/foundation app/dev/ui tests/design-foundation.test.mjs tests/foundation-form-controls.test.mjs tests/browser/design-foundation.spec.ts eslint.config.mjs
+      - run: npx vitest run tests/design-foundation.test.mjs tests/foundation-form-controls.test.mjs
       - run: npm run typecheck
       - name: Start disposable MongoDB replica set
         run: |
