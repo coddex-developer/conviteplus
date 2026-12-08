@@ -227,22 +227,22 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     assert.equal((await Config.findOne({eventId:loadEvent.eventId})).allocated,8);
     assert.equal((await Lot.findById(loadEvent.lotId)).allocated,8);
     const beforeScan=await readServerConflicts(mongoose.connection.db);
-    const scans=await measureBurst(admitted.flatMap(x=>[1,2].map(()=>()=>service.checkInTicket(String(loadEvent.eventId),x.value.token,{organizationId,userId}))));
+    const loadScans=await measureBurst(admitted.flatMap(x=>[1,2].map(()=>()=>service.checkInTicket(String(loadEvent.eventId),x.value.token,{organizationId,userId}))));
     const afterScan=await readServerConflicts(mongoose.connection.db);
     const report={
       schemaVersion:1,environment:"dedicated local MongoDB replica set",method:"one concurrent burst per operation; service latency, not HTTP; nearest-rank percentiles",
       issuance:{...issuance.metrics,...conflictDelta(beforeIssue,afterIssue,issuance.metrics.attempts)},
-      checkIn:{...scans.metrics,...conflictDelta(beforeScan,afterScan,scans.metrics.attempts)},
+      checkIn:{...loadScans.metrics,...conflictDelta(beforeScan,afterScan,loadScans.metrics.attempts)},
       expected:{capacity:8,issuanceAttempts:24,checkInAttempts:16},
       observed:{issued:admitted.length,used:await Ticket.countDocuments({eventId:loadEvent.eventId,status:"used"})}
     };
     mkdirSync("test-results/load",{recursive:true});
     writeFileSync("test-results/load/ticketing-gate.json",JSON.stringify(report,null,2)+"\n");
     console.log("Ticketing load baseline:",JSON.stringify(report));
-    assert.equal(scans.metrics.success,8);
+    assert.equal(loadScans.metrics.success,8);
     assert.equal(report.observed.used,8);
     assert.equal(issuance.metrics.unexpected,0);
-    assert.equal(scans.metrics.unexpected,0);
+    assert.equal(loadScans.metrics.unexpected,0);
 
     const Session=model("SessionDB");
     const {revokeSubjectSessions,readSession}=load("lib/session.ts");

@@ -33,8 +33,24 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Lint baseline (diagnostic until existing debt is resolved)
-        continue-on-error: true
-        run: npm run lint
+        run: |
+          mkdir -p docs/audit
+          set +e
+          npm run lint -- --format json --output-file docs/audit/lint-generated.json
+          status=$?
+          set -e
+          echo "ESLint exit code: $status"
+          test -s docs/audit/lint-generated.json
+          node -e 'const a=require("./docs/audit/lint-generated.json");console.log("Lint findings:",a.reduce((n,f)=>n+f.errorCount,0),"errors,",a.reduce((n,f)=>n+f.warningCount,0),"warnings")'
+      - name: Save lint evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-lint-audit
+          path: docs/audit/lint-generated.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Check integration test syntax
+        run: node --check tests/integration/ticketing.mongo.mjs
       - run: npm run typecheck
       - run: node --test tests/*.test.mjs
         env:
