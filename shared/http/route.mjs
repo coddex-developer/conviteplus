@@ -65,8 +65,9 @@ export function isSameOriginMutation(request){
 // authorization are explicitly injected; cookie mutations always check Origin.
 // Public OTP, webhooks, cron, redirects, uploads and streaming need separate
 // adapters and must not be migrated by simply bypassing this contract.
-export function defineRoute({method,authorize,rateLimit,schema,maxBytes=2048,execute}){
+export function defineRoute({method,authorize,rateLimit,schema,maxBytes=2048,retryAfterSeconds=60,execute}){
  if(!methods.has(method)||typeof authorize!=="function"||typeof rateLimit!=="function"||typeof execute!=="function")throw new TypeError("Incomplete private route contract");
+ if(!Number.isSafeInteger(retryAfterSeconds)||retryAfterSeconds<1||retryAfterSeconds>86400)throw new TypeError("Invalid retry interval");
  const mutation=mutations.has(method);
  if(mutation&&(!schema||typeof schema.safeParse!=="function"||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>196608))throw new TypeError("Mutation requires a bounded JSON schema");
  return async function handle(request,context){
@@ -92,6 +93,8 @@ export function defineRoute({method,authorize,rateLimit,schema,maxBytes=2048,exe
    const code=error instanceof RouteError&&Object.hasOwn(errors,error.code)?error.code:"INTERNAL";
    const [status,message]=errors[code];
    if(code==="METHOD_NOT_ALLOWED")headers.Allow=method;
+   if(code==="RATE_LIMITED")headers["Retry-After"]=String(retryAfterSeconds);
+   if(status>=500)console.error("HTTP route failure",{requestId,code});
    const body={code,message,requestId};
    return request.method==="HEAD"?new Response(null,{status,headers}):Response.json(body,{status,headers});
   }
