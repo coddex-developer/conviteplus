@@ -12,6 +12,17 @@ function token(id:string){
 function url(f:Fixture){return "/convite/"+f.id+"?token="+encodeURIComponent(token(f.id));}
 async function screenshot(page:Page,path:string){
  await page.evaluate(async()=>{await document.fonts.ready;});
+ const logos=page.locator("footer img");
+ for(const logo of await logos.all()){
+  if(!await logo.isVisible())continue;
+  // The logo is lazy-loaded and normally below the viewport. Decode it and
+  // settle its paint before capture, without changing its source or styling.
+  await logo.scrollIntoViewIfNeeded();
+  await expect.poll(()=>logo.evaluate(el=>{const img=el as HTMLImageElement;return img.complete&&img.naturalWidth>0;})).toBe(true);
+  await logo.evaluate(async el=>{await (el as HTMLImageElement).decode();});
+ }
+ if(await logos.count())await page.evaluate(()=>window.scrollTo(0,0));
+ await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
  await page.screenshot({path,fullPage:true,animations:"disabled",caret:"hide"});
 }
 test.beforeEach(async({page},info)=>{
@@ -47,6 +58,7 @@ for(const f of fixtures.filter(f=>!f.state)){
     viewportWidth:window.innerWidth, viewportHeight:window.innerHeight,
     documentWidth:document.documentElement.scrollWidth,
     articleWidth:document.querySelector("article[data-invitation-layout]")?.getBoundingClientRect().width??null,
+    footerLogo:(()=>{const img=document.querySelector<HTMLImageElement>("footer img");if(!img)return null;const rect=img.getBoundingClientRect();return {x:rect.x,y:rect.y,width:rect.width,height:rect.height,naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight,complete:img.complete,devicePixelRatio:window.devicePixelRatio,objectFit:getComputedStyle(img).objectFit};})(),
   }));
   await writeFile(info.outputPath("geometry.json"),JSON.stringify({...geometry,overflow:geometry.documentWidth>geometry.viewportWidth+1},null,2)+"\n");
   if(f.key==="custom-envelope"){
