@@ -45,3 +45,7 @@ Testar o contrato puro antes de selecionar uma rota não financeira de baixo ris
 
 ## Correção de CI — origem
 CI 48134727483: CodeQL e Security review aprovados; 12 testes browser passaram e dois falharam na validação de artigo (403 em vez de 400). Hipótese fundamentada no guard legado: normalização localhost/127.0.0.1 pelo Next no CI. Correção fdce3fb usa nextUrl.origin quando disponível e permite somente loopback HTTP de mesma porta sob flag de banco isolado e fora da Vercel. Mantém rejeição de Sec-Fetch-Site cruzado, host encaminhado e origens externas. Teste 8e597e1 cobre restrições. Próximo CI ainda precisa validar a correção.
+
+## Terceiro lote — convidado
+- GET /api/guest/dashboard e GET/PATCH/DELETE /api/guest/notifications migrados, seis arquivos de rota no padrão candidato (123 restantes). Consultas escopadas pela identidade autenticada, respostas de sucesso preservadas, limites de 50 notificações e exclusão lógica mantidos. Rate limit: leituras 120/min, marcação 60/min, limpeza 20/min; validar cadência da UI. DELETE sem corpo é opção explícita com Origin obrigatório e rejeição de payload.
+- Teste unitário de DELETE e teste HTTP com duas contas sintéticas no Mongo isolado adicionados. Paginação do dashboard e demais contratos pendentes. A correção de origem e as novas rotas aguardam CI. Nenhum merge/deploy. Não declarar etapa concluída.
