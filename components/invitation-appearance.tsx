@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { MarkdownContent } from "@/components/ui/markdown-content";
 import { CalendarPlus, Gift, MapPin } from "lucide-react";
 import { formatEventDate } from "@/lib/date-format";
 import { DEFAULT_TIME_ZONE, parseEventDateTime } from "@/lib/timezone";
@@ -209,7 +210,7 @@ export function InvitationAppearance({
         </h2>
 
         {design.blocks.includes("message") && design.message && (
-          <p className="invitation-appearance__message">{design.message}</p>
+          <div className="invitation-appearance__message"><MarkdownContent content={design.message}/></div>
         )}
 
         {!compact && <span aria-hidden="true" className="invitation-appearance__rule" />}
@@ -224,7 +225,7 @@ export function InvitationAppearance({
         )}
 
         {!compact && design.attentionMessage && (
-          <p className="invitation-appearance__attention">{design.attentionMessage}</p>
+          <div className="invitation-appearance__attention"><MarkdownContent content={design.attentionMessage}/></div>
         )}
 
         {!compact && (
