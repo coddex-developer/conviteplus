@@ -1,9 +1,9 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { MongoClient, ObjectId } from "mongodb";
-import { test, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { test } from "../helpers/https-browser-fixture";
 
-const origin = "http://127.0.0.1:3100";
 const endpoint = "/api/organizador/conta";
 function database() {
   const value = process.env.MONGODB_URI;
@@ -25,7 +25,7 @@ function currentCode(secret: string, offset = 0) {
   return ((digest.readUInt32BE(position) & 0x7fffffff) % 1000000).toString().padStart(6, "0");
 }
 
-test("organizer enrolls, confirms a financial action once and replaces the authenticator through real recovery", async ({ page, context }) => {
+test("organizer enrolls, confirms a financial action once and replaces the authenticator through real recovery", async ({ page, context, httpsOrigin: origin }) => {
   test.setTimeout(90000);
   const mongo = database();
   const userId = new ObjectId(), organizationId = new ObjectId(), token = randomBytes(32).toString("base64url"), now = new Date();
@@ -35,7 +35,7 @@ test("organizer enrolls, confirms a financial action once and replaces the authe
     await db.collection("userdbs").insertOne({ _id: userId, name: "CI financial owner", login: `ci-mfa-${userId}@example.invalid`, role: "organizer", active: true, emailVerifiedAt: now });
     await db.collection("organizationmemberdbs").insertOne({ userId, organizationId, role: "owner", active: true });
     await db.collection("sessiondbs").insertOne({ role: "organizer", subjectId: userId, organizationId, tokenHash: createHash("sha256").update(token).digest("hex"), createdAt: now, authenticatedAt: now, expiresAt: new Date(now.getTime() + 3600000) });
-    await context.addCookies([{ name: "conviteplus_organizer_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
+    await context.addCookies([{ name: "conviteplus_organizer_session", value: token, url: origin, httpOnly: true, secure: true, sameSite: "Lax" }]);
     await page.goto("/organizador/conta/seguranca");
     const panel = page.getByRole("heading", { name: "Verificação em duas etapas", exact: true }).locator("..");
     await panel.getByRole("button", { name: "Configurar aplicativo de autenticação", exact: true }).click();
@@ -56,9 +56,11 @@ test("organizer enrolls, confirms a financial action once and replaces the authe
     await expect(panel.getByRole("status")).toHaveText("Proteção ativa. Sua identidade foi confirmada.");
     await expect(key).toHaveCount(0);
     await expect(panel.getByRole("list", { name: "Códigos de recuperação" })).toHaveCount(0);
-    const rotated = (await context.cookies()).find(cookie => cookie.name === "conviteplus_organizer_session");
-    expect(rotated?.httpOnly).toBe(true); expect(rotated?.value).not.toBe(token);
-    const status = await page.request.post(endpoint, { headers: { Origin: origin }, data: { action: "mfa_status" } });
+    const cookies = (await context.cookies(origin)).filter(cookie => cookie.name === "conviteplus_organizer_session");
+    expect(cookies).toHaveLength(1);
+    expect(cookies[0]).toMatchObject({ httpOnly: true, secure: true, domain: "localhost", path: "/" });
+    expect(cookies[0].value).not.toBe(token);
+    const status = await page.request.post(origin + endpoint, { headers: { Origin: origin }, data: { action: "mfa_status" } });
     expect(status.status()).toBe(200); expect(await status.json()).toMatchObject({ enrolled: true, recentlyVerified: true });
     const accessibility = await new AxeBuilder({ page }).include("[data-financial-security]").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(accessibility.violations.map(violation => violation.id)).toEqual([]);
@@ -102,7 +104,7 @@ test("organizer enrolls, confirms a financial action once and replaces the authe
     await panel.getByRole("button", { name: "Configurar novo aplicativo", exact: true }).click();
     expect((await recovering).status()).toBe(200);
     const replacement = await key.inputValue(); expect(replacement).not.toBe(secret);
-    const pending = await page.request.post(endpoint, { headers: { Origin: origin }, data: { action: "mfa_status" } });
+    const pending = await page.request.post(origin + endpoint, { headers: { Origin: origin }, data: { action: "mfa_status" } });
     expect(await pending.json()).toMatchObject({ enrolled: false, recentlyVerified: false });
     await panel.getByRole("textbox", { name: "Código de 6 dígitos" }).fill(currentCode(replacement));
     await expect(confirm).toBeDisabled();
@@ -110,7 +112,7 @@ test("organizer enrolls, confirms a financial action once and replaces the authe
     const recovered = page.waitForResponse(response => response.url().endsWith(endpoint) && response.request().postDataJSON()?.action === "mfa_verify");
     await confirm.click(); expect((await recovered).status()).toBe(200);
     await expect(panel.getByRole("status")).toHaveText("Proteção ativa. Sua identidade foi confirmada.");
-    const replay = await page.request.post(endpoint, { headers: { Origin: origin }, data: { action: "mfa_recover", code: recoveryCodes[0] } });
+    const replay = await page.request.post(origin + endpoint, { headers: { Origin: origin }, data: { action: "mfa_recover", code: recoveryCodes[0] } });
     expect(replay.status()).toBe(400); expect((await replay.json()).code).toBe("MFA_INVALID");
     expect(await page.evaluate(secrets => [localStorage, sessionStorage].flatMap(storage => Object.values(storage)).some(value => secrets.some(secret => value.includes(secret))), [secret, replacement, ...recoveryCodes])).toBe(false);
   } finally {
