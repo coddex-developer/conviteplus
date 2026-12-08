@@ -28,6 +28,9 @@ test("foundation catalog supports keyboard, form descriptions, local theme and m
   await expect(scope).toHaveAttribute("data-theme",theme==="Claro"?"light":"dark");
   await expect(scope).toHaveCSS("background-color",theme==="Claro"?"rgb(247, 248, 252)":"rgb(23, 25, 35)");
   await expect(page.locator("html")).not.toHaveClass(/(^|\s)dark(\s|$)/);
+  // The scope switches immediately, but descendant button colors transition.
+  // Audit their settled palette without waiting on perpetual loading spinners.
+  await scope.evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).filter(animation=>Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation=>animation.finished.catch(()=>{})));});
   const geometry=await scope.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,targets:[...el.querySelectorAll("button,input:not([type=checkbox]):not([type=radio]),select,textarea")].filter(c=>c.getClientRects().length>0&&!c.closest('[aria-hidden="true"],[hidden],[inert]')).map(c=>({label:c.getAttribute("aria-label")||c.textContent?.trim()||c.id||c.getAttribute("type"),height:c.getBoundingClientRect().height}))}));
   expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
   expect(geometry.targets.filter(t=>t.height<44)).toEqual([]);
