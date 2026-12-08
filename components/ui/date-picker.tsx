@@ -150,6 +150,7 @@ export function DatePicker({
   function select(day: string) {
     onChange(day);
     setOpen(false);
+    if(inline)document.getElementById(id)?.focus();
   }
 
   const selectedLabel = value ? (compact && parseIsoDate(value) ? value.split("-").reverse().join("/") : displayDate(value)) : "";

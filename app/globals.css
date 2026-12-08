@@ -2894,3 +2894,9 @@ body:has(.ticket-studio-shell) [data-dashboard-content] { padding:0; }
 .professional-date-picker-inline { grid-column:1/-1; width:100%; max-width:24rem; margin-inline:auto; display:grid; gap:.85rem; background:var(--app-surface); border:1px solid var(--app-line); border-radius:1rem; padding:1rem; }
 .ticket-lot-fields .professional-date-picker__trigger { height:2.75rem; border-radius:.75rem; }
 @media(max-width:639px) { .ticket-lot-fields { grid-template-columns:minmax(0,1fr); gap:.85rem; padding:.85rem; } .ticket-lot-header,.ticket-lot-footer { padding:1rem; } .ticket-lot-section { padding:.75rem; } .professional-date-picker-inline { padding:.65rem; } .ticket-studio-shell .studio-navigation { z-index:45; } }
+
+.ticket-studio-shell .studio-workspace { width:100%; }
+.ticket-lot-fields > label > select, .ticket-lot-fields > label > input { height:2.75rem; }
+.ticket-studio-shell .professional-date-picker-inline { margin-top:.25rem; }
+.ticket-lot-header { position:sticky; top:0; z-index:2; background:var(--app-surface); }
+.ticket-lot-section .professional-date-picker-inline { min-width:0; }

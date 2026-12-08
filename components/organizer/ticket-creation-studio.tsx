@@ -5,14 +5,14 @@ import { SchedulePicker } from "@/components/ui/schedule-picker";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import TicketLotManagement from "@/components/organizer/ticket-lot-management";
+import TicketLotManagement, {type TicketLotRow} from "@/components/organizer/ticket-lot-management";
 import TicketPurchasePanel from "@/components/guest/ticket-purchase-panel";
 import TicketEventSummary, { type TicketEventSummaryData } from "@/components/guest/ticket-event-summary";
-import { checkTicketDraft, type ReviewLot } from "@/lib/ticketing/creation-rules";
+import { checkTicketDraft } from "@/lib/ticketing/creation-rules";
 import { localDateTimeValue } from "@/lib/event-schedule";
 import { parseEventDateTime } from "@/lib/timezone";
 type Config = {capacity:number;maxPerBuyer?:number;registrationClosesAt:string;updatedAt:string;organizerDisplayName?:string;publicRules?:string;reviewedAt?:string;reviewVersion?:number};
-type Lot = ReviewLot & {_id:string;name:string};
+type Lot = TicketLotRow;
 const field="mt-1 block w-full rounded-xl border border-app-line bg-app-surface p-3";
 const btn="min-h-11 rounded-xl border border-app-line px-4 py-2 font-semibold disabled:opacity-50";
 const primary=btn+" bg-app-brand text-white";
@@ -36,10 +36,10 @@ export default function TicketCreationStudio({eventId,event,paidReady,feeBps,min
     if(lock.current||lotBusy||!ready)return;lock.current=true;setBusy(true);setMessage("");
     try{
       if(action==="capacity"){const end=parseEventDateTime(deadline.slice(0,10),deadline.slice(11,16));if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(deadline)||!end||!Number.isSafeInteger(Number(capacity))||Number(capacity)<1||Number(capacity)>100000||!Number.isSafeInteger(Number(maxPerBuyer))||Number(maxPerBuyer)<1||Number(maxPerBuyer)>10||end<=new Date())throw Error(errors.INVALID_CONFIG);const r=await fetch(base+"/tickets",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({capacity:Number(capacity),maxPerBuyer:Number(maxPerBuyer),registrationClosesAt:end.toISOString()})});if(!r.ok)throw Error("Confira a capacidade e os períodos dos lotes existentes.");const saved=await r.json();setConfig(saved.config);goTo(3);return;}
+      if(action==="next"){if(capacityChanged||!config)throw Error("Salve a capacidade e o prazo antes de continuar.");const issue=checkTicketDraft(config.capacity,config.registrationClosesAt,lots);if(issue)throw Error(errors[issue]??issue);const response=await fetch(base+"/tickets",{cache:"no-store"});if(!response.ok)throw Error("Não foi possível validar os ingressos.");const current=await response.json();if(!current.config)throw Error(errors.INVALID_CONFIG);setConfig(current.config);goTo(4);return;}
       const latest=await read();setConfig(latest.config);setLots(latest.lots);
       if(action==="enable"){if(!activationEnabled||!latest.config?.reviewedAt||latest.config.reviewVersion!==1)throw Error("Finalize a publicação e a revisão.");const image=localCoverPending?await uploadTicketCover(pendingCoverKey(eventId),setUploadProgress):undefined;const r=await fetch(base+"/tickets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"enable",...(image?{image}:{})})});if(!r.ok)throw Error("Não foi possível abrir as inscrições. Confira a revisão e os recebimentos.");if(image)await removeLocalCover(pendingCoverKey(eventId)).catch(()=>{});router.refresh();return;}
       const issue=latest.config?checkTicketDraft(latest.config.capacity,latest.config.registrationClosesAt,latest.lots):"INVALID_CONFIG";if(issue)throw Error(errors[issue]??issue);
-      if(action==="next"){if(capacityChanged)throw Error("Salve a capacidade e o prazo antes de continuar.");goTo(4);return;}
       if(!accepted||!latest.config||organizer.trim().length<2||rules.trim().length<10)throw Error(errors.INVALID_REVIEW);
       if(latest.lots.some(l=>l.status!=="closed"&&l.priceCents>0)&&!paidReady)throw Error(errors.SELLER_NOT_READY);
       if(config?.updatedAt!==latest.config.updatedAt){setAccepted(false);throw Error(errors.REVIEW_CHANGED);}
@@ -55,13 +55,13 @@ export default function TicketCreationStudio({eventId,event,paidReady,feeBps,min
     <div className="studio-workspace space-y-4">
     {step===2&&<div className="studio-panel">
       <div className="studio-heading"><p>Etapa 2 de 5 · Ingressos</p><h1>Configure os ingressos</h1><span>Defina a capacidade geral e as regras de venda. Na próxima etapa você poderá criar seus lotes gratuitos, pagos e cortesias.</span></div>
-      <div className="grid gap-3 sm:grid-cols-2"><label>Capacidade total<input type="number" min={1} max={100000} value={capacity} onChange={e=>setCapacity(e.target.value)} className={field}/></label><label>Limite total por comprador<input type="number" min={1} max={10} value={maxPerBuyer} onChange={e=>setMaxPerBuyer(e.target.value)} className={field}/></label><div className="space-y-1 sm:col-span-2"><label htmlFor="ticket-deadline">Encerramento geral das vendas</label><SchedulePicker id="ticket-deadline" label="Encerramento geral das vendas" required withTime disabled={busy||!ready} value={deadline} onChange={setDeadline} min={localDateTimeValue(new Date().toISOString()).slice(0,10)} max={event.endsAt?localDateTimeValue(event.endsAt):undefined}/><p className="text-xs text-app-ink-muted">Horário de Brasília.</p></div></div>
+      <div className="grid gap-3 sm:grid-cols-2"><label>Capacidade total<input type="number" min={1} max={100000} value={capacity} onChange={e=>setCapacity(e.target.value)} className={field}/></label><label>Limite total por comprador<input type="number" min={1} max={10} value={maxPerBuyer} onChange={e=>setMaxPerBuyer(e.target.value)} className={field}/></label><div className="space-y-1 sm:col-span-2"><label htmlFor="ticket-deadline">Encerramento geral das vendas</label><SchedulePicker inlineCalendar id="ticket-deadline" label="Encerramento geral das vendas" required withTime disabled={busy||!ready} value={deadline} onChange={setDeadline} min={localDateTimeValue(new Date().toISOString()).slice(0,10)} max={event.endsAt?localDateTimeValue(event.endsAt):undefined}/><p className="text-xs text-app-ink-muted">Horário de Brasília.</p></div></div>
       <div className="rounded-xl bg-app-brand-soft p-4 text-sm">Os lotes terão seus próprios preços, quantidades e períodos, respeitando as regras gerais do evento.</div>
       <div className="studio-navigation"><Link className={btn} href={"/organizador/eventos/"+eventId+"/editar"}>← Voltar</Link><span className="studio-navigation__progress">2 de 5</span><button type="button" disabled={!ready||busy} className={primary} onClick={()=>capacityChanged?void run("capacity"):goTo(3)}>{busy?"Salvando…":"Continuar →"}</button></div>
     </div>}
     {step===3&&<div className="studio-panel">
       <div className="studio-heading"><p>Etapa 3 de 5 · Lotes</p><h1>Organize os lotes de ingressos</h1><span>Crie e gerencie cada oferta do evento. Os lotes são salvos individualmente no seu rascunho.</span></div>
-      <TicketLotManagement eventId={eventId} eventCapacity={config?.capacity} registrationClosesAt={config?.registrationClosesAt} onBusyChange={setLotBusy}/>
+      <TicketLotManagement eventId={eventId} eventCapacity={config?.capacity} registrationClosesAt={config?.registrationClosesAt} initialLots={lots} onLotsChange={setLots} onBusyChange={setLotBusy}/>
       <div className="studio-navigation"><button className={btn} type="button" disabled={busy||lotBusy} onClick={()=>goTo(2)}>← Voltar</button><span className="studio-navigation__progress">3 de 5</span><button className={primary} type="button" disabled={!ready||busy||lotBusy||capacityChanged} onClick={()=>void run("next")}>{busy?"Validando…":"Continuar →"}</button></div>
     </div>}
     {step===4&&
