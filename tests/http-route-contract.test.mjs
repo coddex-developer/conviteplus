@@ -68,3 +68,13 @@ test("loopback origin normalization is restricted to isolated CI",async()=>{
   for(const [key,value] of [["TICKETING_ISOLATED_TEST_DATABASE",saved.isolated],["VERCEL",saved.vercel]]){if(value===undefined)delete process.env[key];else process.env[key]=value;}
  }
 });
+
+test("bodyless delete requires same-origin and refuses supplied content",async()=>{
+ let writes=0;
+ const handler=defineRoute({method:"DELETE",bodyMode:"none",authorize:async()=>({subject:"actor"}),rateLimit:async()=>true,execute:async()=>({cleared:++writes})});
+ assert.equal((await handler(new Request(origin+"/api/example",{method:"DELETE",headers:{origin:"https://other.invalid"}}))).status,403);
+ assert.equal((await handler(req("{}",{},"DELETE"))).status,400);
+ const response=await handler(new Request(origin+"/api/example",{method:"DELETE",headers:{origin}}));
+ assert.equal(response.status,200);assert.deepEqual(await response.json(),{cleared:1});
+ assert.throws(()=>route({bodyMode:"none"}),TypeError);
+});
