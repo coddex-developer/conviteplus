@@ -19,6 +19,15 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Generate API route inventory
+        run: node scripts/audit-api-routes.mjs
+      - name: Save API inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-api-inventory
+          path: test-results/api-inventory/
+          if-no-files-found: error
+          retention-days: 14
       - run: npm run typecheck
       - run: node --test tests/*.test.mjs
         env:
@@ -65,6 +74,8 @@ jobs:
           SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
           NEXT_TELEMETRY_DISABLED: '1'
           VERCEL_ENV: preview
+          ADMIN_USERNAME: ci-help@example.invalid
+          ADMIN_PASSWORD: ci-only-help-fixture-password
           TICKETING_EXPERIMENTAL: 'true'
           TICKETING_FREE_ENABLED: 'true'
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'

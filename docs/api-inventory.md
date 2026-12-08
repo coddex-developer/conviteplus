@@ -30,3 +30,10 @@ As três primeiras linhas foram conferidas no código integral das rotas; as dem
 ## Aceite e rollback
 
 Testar o contrato puro antes de selecionar uma rota não financeira de baixo risco. Comparar comportamento antes/depois, adicionar testes reais com duas organizações e validar lint/typecheck/build, Mongo e Playwright. Nenhum teste de integração de endpoint existente foi executado nesta entrega. Reverter os arquivos adicionados para rollback; nenhum dado ou configuração foi alterado.
+
+## Avanço de implementação
+- Árvore do commit 72f3fa0 conferida via API Git, sem truncamento: 129 arquivos route.ts. Script audit-api-routes.mjs publica inventário por rota e métodos exportados; sinais lexicais não equivalem à revisão de guards por método. CI mantém contagem da baseline e publica Markdown/JSON.
+- CI 48132848400 do contrato inicial passou typecheck, unitários, integração Mongo, build e navegador. CodeQL/Security review passaram. Os novos commits ainda precisam executar o CI.
+- Primeiro endpoint migrado: PUT /api/admin/documentacao. Preserva schema, retorno {saved:true} e auditoria transacional; passa a exigir origem, 20 operações/min por administrador, tamanho máximo 131072 bytes e envelope de erro. Limite novo escolhido como padrão conservador de edição de artigo; homologar no preview. Cliente atual já interpreta message; schema extraído, não compartilhado com formulário ainda.
+- RateLimitDB é alias do modelo existente, sem troca da coleção, TTL ou buckets financeiros. Novo namespace hash e rate limit genérico fail-closed em storage indisponível. Não substituir limites financeiros/portaria sem caracterização. Retry-After e log sanitizado por requestId adicionados. Teste browser usa exclusivamente banco local e sessão sintética; ainda não executado.
+- Migração integral: 1/129 implementada, 128 pendentes; não encerrar etapa antes de migração, revisão por método, contratos e validação. Nenhum merge ou deploy.
