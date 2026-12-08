@@ -22,7 +22,7 @@ export async function GET(request:NextRequest){
 export async function PUT(request:NextRequest){
  try{if(!sameOrigin(request))return reply({},403);const scope=await authorize(request);if(!scope)return reply({},403);
  if(!await allowFinancialAction("ticket-draft-write",String(scope.userId),60))return reply({},429);
- const parsed=ticketDraftWriteSchema.safeParse(await readSmallJson(request,32768));if(!parsed.success)return reply({},400);
+ const parsed=ticketDraftWriteSchema.safeParse(await readSmallJson(request,65536));if(!parsed.success)return reply({},400);
  const revision=randomUUID();
  if(parsed.data.revision===null){try{await TicketTextDraftDB.create({...scope,revision,fields:parsed.data.fields});}catch(error){if(error&&typeof error==="object"&&"code" in error&&error.code===11000)return reply({},409);throw error;}}
  else{const result=await TicketTextDraftDB.updateOne({...scope,revision:parsed.data.revision},{$set:{revision,fields:parsed.data.fields}},{runValidators:true});if(result.modifiedCount!==1)return reply({},409);}
