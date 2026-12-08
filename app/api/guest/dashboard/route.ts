@@ -1,43 +1,46 @@
 import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import {
   getGuestSessionIdentity,
-  guestAuthorizationError,
 } from "@/lib/guest-auth";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
 import { getGuestAccount, guestAccountForClient } from "@/lib/guest-account";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPDB from "@/models/RSVPDB";
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { defineRoute, RouteError } from "@/shared/http/route";
+import { rateLimit } from "@/shared/http/rate-limit";
 import { isEventPublicationActive } from "@/lib/billing";
 
-export async function GET(request: NextRequest) {
-  const identity = await getGuestSessionIdentity(request);
-  if (!identity) return guestAuthorizationError();
-
-  try {
-    const account = await getGuestAccount(identity.accountId);
+const handle=defineRoute<NextRequest,{subject:string}>({
+ method:"GET",
+ async authorize(request){
+  try{
+   const identity=await getGuestSessionIdentity(request);
+   return identity?{subject:identity.accountId}:null;
+  }catch{throw new RouteError("UNAVAILABLE");}
+ },
+ rateLimit:({subject})=>rateLimit("guest:dashboard:read",subject,120,60),
+ async execute({principal}){
+    const account = await getGuestAccount(principal.subject);
 
     if (!account) {
-      return NextResponse.json(
-        { message: "Conta de convidado não encontrada" },
-        { status: 404 },
-      );
+      throw new RouteError("NOT_FOUND");
     }
 
     const googleSettings = await getGoogleOAuthSettings();
     const accountForClient = guestAccountForClient(account);
 
     if (accountForClient.migrationRequired) {
-      return NextResponse.json({
+      return {
         account: accountForClient,
         googleOAuthEnabled: googleSettings.enabled,
         responses: [],
         requests: [],
-      });
+      };
     }
 
-    const lookup = { accountId: identity.accountId };
+    const lookup = { accountId: principal.subject };
     const [responses, requests] = await Promise.all([
       RSVPDB.find(lookup).sort({ createdAt: -1 }).lean(),
       ParticipationRequestDB.find(lookup)
@@ -63,7 +66,7 @@ export async function GET(request: NextRequest) {
     }
     const eventById = new Map(activeEvents.map((event) => [String(event._id), event]));
 
-    return NextResponse.json({
+    return {
       account: accountForClient,
       googleOAuthEnabled: googleSettings.enabled,
       responses: responses.flatMap((response) => {
@@ -94,13 +97,7 @@ export async function GET(request: NextRequest) {
           },
         ];
       }),
-    }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch (error) {
-    console.error("Erro ao carregar dashboard do convidado:", error);
-    return NextResponse.json(
-      { message: "Não foi possível carregar sua área de convidado" },
-      { status: 500 },
-    );
-  }
-}
-
+    };
+ }
+});
+export async function GET(request:NextRequest){return handle(request);}
