@@ -108,7 +108,7 @@ function fail(request: NextRequest, code: string, mode: string) {
 
 async function handleGET(request: NextRequest) {
   const state = request.nextUrl.searchParams.get("state");
-  const stateFlow = state ? await consumeGoogleOAuthFlow(state).catch((error) => {
+  const stateFlow = state ? await consumeGoogleOAuthFlow(state).catch(() => {
     logApiError("/api/guest/auth/google/callback");
     return null;
   }) : null;

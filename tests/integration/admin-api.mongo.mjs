@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,7 +35,9 @@ function load(relative) {
   Function("require", "module", "exports", outputText)(name => {
     if (name.startsWith("@/") || name.startsWith(".")) {
       const local = name.startsWith("@/") ? name.slice(2) : resolve(dirname(filename), name).slice(root.length);
-      return load(existsSync(resolve(root, local)) ? local : local + ".ts");
+      const resolved = [local, local + ".ts", local + "/index.ts"].find(candidate => statSync(resolve(root, candidate), { throwIfNoEntry: false })?.isFile());
+      if (!resolved) throw new Error(`Local module not found: ${name}`);
+      return load(resolved);
     }
     return requirePackage(name);
   }, mod, mod.exports);
@@ -46,6 +48,13 @@ const model = name => load("models/" + name + ".ts").default;
 const origin = "https://conviteplus.test";
 const request = (path, input) => new NextRequest(origin + path, {
   method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(input),
+});
+
+test("admin Mongo fixture loads real route dependencies without a database", () => {
+  assert.equal(mongoose.connection.readyState, 0);
+  assert.equal(typeof load("app/api/admin/assinaturas/route.ts").POST, "function");
+  assert.equal(typeof load("app/api/admin/convidados/route.ts").POST, "function");
+  assert.equal(mongoose.connection.readyState, 0);
 });
 
 test("Mongo replica set: concurrent admin idempotency and guest/audit rollback", { timeout: 120000 }, async () => {
