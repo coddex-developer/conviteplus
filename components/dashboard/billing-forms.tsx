@@ -1,3 +1,4 @@
+import { SchedulePicker } from "@/components/ui/schedule-picker";
 
 "use client";
 
@@ -211,6 +212,7 @@ export function SubscriptionForm({ organizations, plans }: { organizations: Opti
 }
 
 export function PaymentForm({ organizations }: { organizations: Option[] }) {
+  const [receivedAt,setReceivedAt]=useState("");
   const { pending, send } = useBillingChange("pagamentos");
   const [confirming, setConfirming] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -220,14 +222,14 @@ export function PaymentForm({ organizations }: { organizations: Option[] }) {
     if (!confirming) { setConfirming(true); return; }
     const data = new FormData(form);
     if (await send({ organizationId: String(data.get("organizationId")), reference: String(data.get("reference")),
-      amountCents: moneyToCents(data.get("amount")), receivedAt: String(data.get("receivedAt")) }, "Pagamento registrado")) { form.reset(); setConfirming(false); }
+      amountCents: moneyToCents(data.get("amount")), receivedAt: String(data.get("receivedAt")) }, "Pagamento registrado")) { form.reset(); setReceivedAt(""); setConfirming(false); }
   }
   return <form onSubmit={submit} className="space-y-4">
     <fieldset className={confirming ? "hidden" : "grid gap-3 sm:grid-cols-2"}>
     <OrganizationField options={organizations} />
     <Field label="Referência da transação" htmlFor="payment-reference" required><Input id="payment-reference" name="reference" required minLength={3} maxLength={120} /></Field>
     <Field label="Valor recebido (R$)" htmlFor="payment-amount" required><Input id="payment-amount" name="amount" type="number" step="0.01" min="0.01" max={100000} required /></Field>
-    <Field label="Data de recebimento" htmlFor="payment-date" required><Input id="payment-date" name="receivedAt" type="date" required /></Field>
+    <Field label="Data de recebimento" htmlFor="payment-date" required><SchedulePicker id="payment-date" name="receivedAt" label="Data de recebimento" required value={receivedAt} onChange={setReceivedAt}/></Field>
     </fieldset>
     {confirming && <p role="status" className="rounded-app-lg border border-app-line p-3 text-sm">Confirme que o valor foi efetivamente recebido. Esta ação registra o recebimento, não aprova um pedido do Mercado Pago.</p>}
     <div className="flex flex-wrap justify-end gap-2">{confirming && <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirming(false)}>Voltar</Button>}<Button type="submit" disabled={pending}>{pending ? "Registrando…" : confirming ? "Confirmar recebimento" : "Revisar pagamento"}</Button></div>
