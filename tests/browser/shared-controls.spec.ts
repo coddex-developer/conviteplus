@@ -10,6 +10,9 @@ test("select preserves validation, labels, keyboard, controlled state, submissio
   await expect(required).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator("[data-control-contracts]").getByRole("alert")).toHaveText("Escolha uma opção para continuar.");
   await required.press("ArrowDown");
+  // Popup focus is queued to an animation frame. Wait for the keyboard handoff
+  // before sending End, which would otherwise scroll the page in mobile WebKit.
+  await expect(page.getByRole("option", { name: "Escolha uma categoria", exact: true })).toBeFocused();
   // Base UI exposes disabled options to keyboard users, but never commits them.
   await expect(page.getByRole("option", { name: "Indisponível" })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("End");
