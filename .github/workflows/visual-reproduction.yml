@@ -1,0 +1,92 @@
+name: Reproduce visual differences on original and candidate
+on:
+  push:
+    branches: [audit/visual-reproduction]
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    if: github.repository == 'coddex-developer/conviteplus' && github.ref == 'refs/heads/audit/visual-reproduction'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JWT_SECRET: ci-only-not-a-real-secret-0123456789
+      SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
+      NEXT_TELEMETRY_DISABLED: '1'
+      VERCEL_ENV: preview
+      TICKETING_EXPERIMENTAL: 'true'
+      TICKETING_FREE_ENABLED: 'true'
+      TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
+      TICKETING_ISOLATED_TEST_DATABASE: 'true'
+      TICKETING_SALES_PAUSED: 'true'
+      MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: candidate
+      - uses: actions/checkout@v7
+        with:
+          ref: 2781c3fe875d8e9eb2b52c0be7ada4a073ba225c
+          persist-credentials: false
+          path: original
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            original/package-lock.json
+            candidate/package-lock.json
+      - name: Start disposable MongoDB replica set
+        run: |
+          docker run -d --name ticketing-mongo -p 127.0.0.1:27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec ticketing-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' | grep -qx 1; then break; fi
+            sleep 2
+          done
+          docker exec ticketing-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in $(seq 1 30); do
+            if docker exec ticketing-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -qx true; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Use the same screenshot harness in both checkouts
+        run: |
+          cmp original/tests/fixtures/invitation-visual.json candidate/tests/fixtures/invitation-visual.json
+          cp candidate/tests/browser/invitation-visual.spec.ts original/tests/browser/invitation-visual.spec.ts
+      - name: Build and capture original
+        working-directory: original
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium webkit
+          node scripts/seed-invitation-browser-fixtures.mjs
+          npx playwright test tests/browser/invitation-visual.spec.ts --grep 'baseline-(retrato-dividido|aurora-de-cristal)'
+      - name: Build and capture candidate
+        working-directory: candidate
+        run: |
+          npm ci
+          npm run build
+          node scripts/seed-invitation-browser-fixtures.mjs
+          npx playwright test tests/browser/invitation-visual.spec.ts --grep 'baseline-(retrato-dividido|aurora-de-cristal)'
+      - name: Compare paired captures without modifying the strict gate
+        working-directory: candidate
+        run: |
+          mkdir -p test-results/reproduction
+          node scripts/compare-invitation-visual.mjs ../original/test-results test-results test-results/reproduction/paired.json
+      - name: Preserve reproduction evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-paired-visual-reproduction
+          path: |
+            original/test-results/**/invitation.png
+            original/test-results/**/geometry.json
+            candidate/test-results/**/invitation.png
+            candidate/test-results/**/geometry.json
+            candidate/test-results/reproduction/paired.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove test database
+        if: always()
+        run: docker rm -f ticketing-mongo || true

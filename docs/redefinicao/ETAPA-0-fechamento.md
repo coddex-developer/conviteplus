@@ -1,0 +1,7 @@
+# Fechamento da Etapa 0 — execução concentrada
+
+- CI 48088098942: 158/158 unitários, 160/160 navegador, piloto 12/12, 32 PNGs, nenhuma ausência/duplicata. Gate estrito bloqueado por Aurora de Cristal WebKit (30.266 pixels de 4.854.330; delta máximo 1). Referência original não alterada.
+- Lote sem efeito: run 48088150809, 348 casos, branch de auditoria isolada. Os demais dez efeitos foram preparados em um workflow matricial com até três jobs simultâneos, sem fail-fast, sem escrita de Git, sem dados reais. Total 3.480 casos adicionais. O ambiente usa MongoDB descartável e artefatos de três dias; preservar relatórios e revisar consumo de storage.
+- Reproduzir os dois modelos divergentes em original 2781c3f e candidato no mesmo runner, usando o mesmo harness, mesmas fixtures e browsers. O job de reprodução é diagnóstico; não altera a referência nem reduz o rigor do gate. Se ambos coincidirem entre si, investigar a variação em relação ao ZIP arquivado; se divergirem, investigar código/runtime. Não declarar equivalência por mera aprovação do build.
+- Migração nativa da suíte de ingressos e dos testes de branding, webhook e notificações submetida ao CI. A suíte grande identity-tenancy permanece com carregador legado; não remover cobertura para obter aprovação artificial.
+- Não há merge, deploy de produção, pagamento real ou conclusão formal enquanto os critérios estiverem abertos. O objetivo é concluir as verificações existentes sem ampliar novamente o escopo.
