@@ -1,14 +1,8 @@
-import {test} from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
-import ts from "typescript";
-function load(path){
- const src=readFileSync(new URL("../"+path,import.meta.url),"utf8");
- const {outputText}=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
- const mod={exports:{}};Function("module","exports",outputText)(mod,mod.exports);return mod.exports;
-}
+import { globalSecurityHeaders, reportOnlyCsp, contentSecurityPolicy } from "../lib/security-headers.ts";
+import { eventImageUploadParameters, validatedImageUpload } from "../lib/cloudinary-upload-policy.ts";
 test("CSP enforces host and attribute boundaries while retaining a stricter PPR diagnostic",()=>{
- const {globalSecurityHeaders,reportOnlyCsp,contentSecurityPolicy}=load("lib/security-headers.ts");
  const map=Object.fromEntries(globalSecurityHeaders(true).map(h=>[h.key,h.value]));
  assert.equal(map["Content-Security-Policy-Report-Only"],reportOnlyCsp);
  assert.equal(map["Content-Security-Policy"],contentSecurityPolicy());
@@ -26,7 +20,6 @@ test("CSP enforces host and attribute boundaries while retaining a stricter PPR 
  finally { if(previous===undefined)delete process.env.SECURITY_CSP_REPORT_ONLY;else process.env.SECURITY_CSP_REPORT_ONLY=previous; }
 });
 test("signed image policy binds format and overwrite parameters and verifies the exact asset",()=>{
- const {eventImageUploadParameters,validatedImageUpload}=load("lib/cloudinary-upload-policy.ts");
  const folder="conviteplus/events",id="12345678-abcd-4321-abcd-123456789012",cloud="demo";
  assert.deepEqual(eventImageUploadParameters(folder,id,123),{allowed_formats:"jpg,jpeg,png,webp",folder,overwrite:"false",public_id:id,timestamp:"123"});
  const url="https://res.cloudinary.com/demo/image/upload/v123/"+folder+"/"+id+".jpg";

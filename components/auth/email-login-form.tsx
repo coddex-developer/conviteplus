@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlInput } from "@/components/ui/controls";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
@@ -162,8 +163,8 @@ export function GuestLoginForm({
             <span className="h-px flex-1 bg-app-line" />
           </div>
           <form action="/api/guest/auth/google" method="get">
-            <input name="mode" type="hidden" value={organizer ? "organizer" : "login"} />
-            <input name="next" type="hidden" value={returnTo} />
+            <ControlInput name="mode" type="hidden" value={organizer ? "organizer" : "login"} />
+            <ControlInput name="next" type="hidden" value={returnTo} />
             <Button
               className="h-12 w-full"
               size="lg"

@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton } from "@/components/ui/controls";
 import { useState, type CSSProperties } from "react";
 import { CalendarDays, Check, ChevronDown, MailOpen, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,12 +35,12 @@ export function StudioExperienceSelectors({ design, onChange }: { design: Invita
     <div className="space-y-2">
       <p className="text-sm font-semibold">Apresentação da data</p>
       <Dialog open={dateOpen} onOpenChange={open=>{if(open){setDate(design.dateDisplay);setSampleDate(dateStringInTimeZone(DEFAULT_TIME_ZONE,new Date(Date.now()+14*86400000)));}setDateOpen(open);}}>
-        <DialogTrigger render={<button type="button" className="studio-visual-trigger"/>}><CalendarDays aria-hidden="true" className="size-5 shrink-0 text-app-brand-ink"/><span className="min-w-0 flex-1 text-left text-sm font-medium">{dateOptions.find(o=>o.value===design.dateDisplay)?.label}</span><ChevronDown aria-hidden="true" className="size-4 shrink-0"/></DialogTrigger>
+        <DialogTrigger render={<ControlButton type="button" className="studio-visual-trigger"/>}><CalendarDays aria-hidden="true" className="size-5 shrink-0 text-app-brand-ink"/><span className="min-w-0 flex-1 text-left text-sm font-medium">{dateOptions.find(o=>o.value===design.dateDisplay)?.label}</span><ChevronDown aria-hidden="true" className="size-4 shrink-0"/></DialogTrigger>
         <DialogContent className="studio-visual-dialog">
           <DialogHeader className="pr-9"><DialogTitle>Como deseja apresentar a data?</DialogTitle><DialogDescription>Selecione uma opção. Os exemplos usam uma data ilustrativa.</DialogDescription></DialogHeader>
           <div className="grid gap-3">
             {dateOptions.map(option=><div key={option.value} className={`studio-experience-choice ${date===option.value?"is-selected":""}`}>
-              <button type="button" aria-pressed={date===option.value} className="grid w-full gap-1 text-left" onClick={()=>setDate(option.value)}><span className="flex items-center justify-between gap-2 font-semibold">{option.label}{date===option.value&&<Check aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink"/>}</span><span className="text-xs text-app-ink-muted">{option.description}</span></button>
+              <ControlButton type="button" aria-pressed={date===option.value} className="grid w-full gap-1 text-left" onClick={()=>setDate(option.value)}><span className="flex items-center justify-between gap-2 font-semibold">{option.label}{date===option.value&&<Check aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink"/>}</span><span className="text-xs text-app-ink-muted">{option.description}</span></ControlButton>
               <div className="rounded-xl p-3 text-center" style={sampleStyle}><InvitationDateDisplay mode={option.value} date={sampleDate} time="19:00"/></div>
             </div>)}
           </div>
@@ -50,11 +51,11 @@ export function StudioExperienceSelectors({ design, onChange }: { design: Invita
     <div className="space-y-2">
       <p className="text-sm font-semibold">Abertura interativa</p>
       <Dialog open={openingOpen} onOpenChange={open=>{if(open){setOpening(design.opening);resetOpening();}setOpeningOpen(open);}}>
-        <DialogTrigger render={<button type="button" className="studio-visual-trigger"/>}><MailOpen aria-hidden="true" className="size-5 shrink-0 text-app-brand-ink"/><span className="min-w-0 flex-1 text-left text-sm font-medium">{openingOptions.find(o=>o.value===design.opening)?.label}</span><ChevronDown aria-hidden="true" className="size-4 shrink-0"/></DialogTrigger>
+        <DialogTrigger render={<ControlButton type="button" className="studio-visual-trigger"/>}><MailOpen aria-hidden="true" className="size-5 shrink-0 text-app-brand-ink"/><span className="min-w-0 flex-1 text-left text-sm font-medium">{openingOptions.find(o=>o.value===design.opening)?.label}</span><ChevronDown aria-hidden="true" className="size-4 shrink-0"/></DialogTrigger>
         <DialogContent className="studio-visual-dialog">
           <DialogHeader className="pr-9"><DialogTitle>Como deseja abrir o convite?</DialogTitle><DialogDescription>Escolha uma experiência e experimente o gesto abaixo antes de aplicar.</DialogDescription></DialogHeader>
           <div className="grid gap-2">
-            {openingOptions.map(option=><button key={option.value} type="button" aria-pressed={opening===option.value} className="studio-palette-choice" onClick={()=>{setOpening(option.value);resetOpening();}}><span className="flex items-center justify-between gap-2 font-semibold">{option.label}{opening===option.value&&<Check aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink"/>}</span><span className="text-xs text-app-ink-muted">{option.description}</span></button>)}
+            {openingOptions.map(option=><ControlButton key={option.value} type="button" aria-pressed={opening===option.value} className="studio-palette-choice" onClick={()=>{setOpening(option.value);resetOpening();}}><span className="flex items-center justify-between gap-2 font-semibold">{option.label}{opening===option.value&&<Check aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink"/>}</span><span className="text-xs text-app-ink-muted">{option.description}</span></ControlButton>)}
           </div>
           <div className="overflow-hidden rounded-xl border border-app-line">
             {opening!=="none"&&!revealed ? <InvitationOpening key={replay} mode={opening} colors={design.colors} title="Uma noite especial" compact onReveal={()=>setRevealed(true)}/> : <div className="invite-revealed space-y-2 p-6 text-center" style={sampleStyle}><p className="text-xs uppercase tracking-widest">Você está convidado</p><p className="font-serif text-2xl">Uma noite especial</p><p>Uma celebração inesquecível.</p></div>}

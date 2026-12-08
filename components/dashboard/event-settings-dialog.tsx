@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlInput } from "@/components/ui/controls";
 import { FormEvent, useEffect, useState } from "react";
 import {
   Dialog,
@@ -144,7 +145,7 @@ export function EventSettingsDialog({
 
         <form className="space-y-3" onSubmit={submit}>
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 p-4 transition hover:border-primary/30">
-            <input
+            <ControlInput
               checked={disableRsvpChanges}
               disabled={loadingSettings || settingsLoadFailed || saving}
               className="mt-1 size-4 accent-primary"
@@ -164,7 +165,7 @@ export function EventSettingsDialog({
           </label>
 
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 p-4 transition hover:border-primary/30">
-            <input
+            <ControlInput
               checked={blockOpenList}
               disabled={loadingSettings || settingsLoadFailed || saving}
               className="mt-1 size-4 accent-primary"
@@ -184,7 +185,7 @@ export function EventSettingsDialog({
           </label>
 
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 p-4 transition hover:border-primary/30">
-            <input
+            <ControlInput
               checked={publish}
               disabled={loadingSettings || settingsLoadFailed || saving}
               className="mt-1 size-4 accent-primary"

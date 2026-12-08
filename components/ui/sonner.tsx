@@ -1,5 +1,7 @@
 "use client"
 
+import { usePathname } from "next/navigation"
+import { Suspense } from "react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { CheckmarkCircle02Icon, InformationCircleIcon, Alert02Icon, MultiplicationSignCircleIcon, Loading03Icon } from "@hugeicons/core-free-icons"
@@ -44,4 +46,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
   )
 }
 
-export { Toaster }
+function RouteToaster() {
+  const path = usePathname();
+  const authenticatedArea = path.startsWith("/admin") && path !== "/admin/entrar" || path.startsWith("/organizador") || path.startsWith("/convidado") && !path.startsWith("/convidado/entrar") && !path.startsWith("/convidado/codigo") && path !== "/convidado/ajuda";
+  return authenticatedArea ? null : <Toaster position="top-right" richColors/>;
+}
+function GlobalToaster() { return <Suspense fallback={null}><RouteToaster/></Suspense>; }
+export { Toaster, GlobalToaster }

@@ -1,13 +1,10 @@
-import { loadImageSource } from "./helpers/security-images.mjs";
-import { memoryWebhookReplay, domainEventBoundary } from "./helpers/security-protocols.mjs";
+import { memoryWebhookReplay, domainEventBoundary } from "./helpers/security-protocols-vitest.mjs";
 // Initialize the same Node globals as Next before importing its request/test APIs.
 import "next/dist/server/node-environment-baseline.js";
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { test } from "node:test";
-import ts from "typescript";
+import { test, vi, afterEach } from "vitest";
 import nextServer from "next/server.js";
 import { ObjectId } from "mongodb";
 import { matchesLegacyIndex, processPlan } from "../scripts/migrate-identities.mjs";
@@ -15,23 +12,97 @@ import { matchesLegacyIndex, processPlan } from "../scripts/migrate-identities.m
 const { NextRequest, NextResponse } = nextServer;
 const loadPackage = createRequire(import.meta.url);
 
-function loadSource(filename, dependencies) {
+// Each load uses only the dependency doubles explicitly supplied by the case.
+// Previously imported module references keep their own bindings. No source
+// evaluation or manual TypeScript transpilation is required.
+const modules = {
+  "models/EmailNotificationDB.ts": () => import("@/models/EmailNotificationDB"),
+  "lib/invitation-design.ts": () => import("@/lib/invitation-design"),
+  "app/api/rsvp/[eventId]/invitation/route.ts": () => import("@/app/api/rsvp/[eventId]/invitation/route"),
+  "lib/invitation-visibility.ts": () => import("@/lib/invitation-visibility"),
+  "lib/timezone.ts": () => import("@/lib/timezone"),
+  "lib/event-schedule.ts": () => import("@/lib/event-schedule"),
+  "lib/organizer-events.ts": () => import("@/lib/organizer-events"),
+  "lib/event-slug.ts": () => import("@/lib/event-slug"),
+  "app/api/organizador/modelos/route.ts": () => import("@/app/api/organizador/modelos/route"),
+  "app/api/rsvp/[eventId]/presentes/route.ts": () => import("@/app/api/rsvp/[eventId]/presentes/route"),
+  "app/api/guest/auth/google/one-tap/route.ts": () => import("@/app/api/guest/auth/google/one-tap/route"),
+  "app/api/organizador/auth/route.ts": () => import("@/app/api/organizador/auth/route"),
+  "lib/ticketing/same-origin.ts": () => import("@/lib/ticketing/same-origin"),
+  "lib/ticketing/request-body.ts": () => import("@/lib/ticketing/request-body"),
+  "lib/organizer-google.ts": () => import("@/lib/organizer-google"),
+  "lib/google-profile.ts": () => import("@/lib/google-profile"),
+  "lib/support-organizer-profile.ts": () => import("@/lib/support-organizer-profile"),
+  "app/api/organizador/auth/codigo/route.ts": () => import("@/app/api/organizador/auth/codigo/route"),
+  "models/RSVPChangeNotificationDB.ts": () => import("@/models/RSVPChangeNotificationDB"),
+  "lib/session.ts": () => import("@/lib/session"),
+  "lib/organizer-auth.ts": () => import("@/lib/organizer-auth"),
+  "lib/event-schema.ts": () => import("@/lib/event-schema"),
+  "next.config.ts": () => import("@/next.config"),
+  "lib/organizer-attendance.ts": () => import("@/lib/organizer-attendance"),
+  "lib/individual-invitations.ts": () => import("@/lib/individual-invitations"),
+  "lib/oauth-test.ts": () => import("@/lib/oauth-test"),
+  "lib/admin-settings.ts": () => import("@/lib/admin-settings"),
+  "app/api/admin/oauth/route.ts": () => import("@/app/api/admin/oauth/route"),
+  "app/api/guest/auth/google/options/route.ts": () => import("@/app/api/guest/auth/google/options/route"),
+  "lib/billing.ts": () => import("@/lib/billing"),
+  "lib/mercado-pago.ts": () => import("@/lib/mercado-pago"),
+  "lib/mercado-pago-reconciliation.ts": () => import("@/lib/mercado-pago-reconciliation"),
+  "app/api/admin/mercado-pago/route.ts": () => import("@/app/api/admin/mercado-pago/route"),
+  "app/api/mercado-pago/webhook/[mode]/route.ts": () => import("@/app/api/mercado-pago/webhook/[mode]/route"),
+  "lib/mercado-pago-checkout.ts": () => import("@/lib/mercado-pago-checkout"),
+  "app/api/organizador/checkout/route.ts": () => import("@/app/api/organizador/checkout/route"),
+  "lib/checkout-return.ts": () => import("@/lib/checkout-return"),
+  "lib/guest-login.ts": () => import("@/lib/guest-login"),
+  "lib/support-display.ts": () => import("@/lib/support-display"),
+  "app/api/organizador/checkout/[orderId]/retorno/route.ts": () => import("@/app/api/organizador/checkout/[orderId]/retorno/route"),
+  "lib/mercado-pago-payment-sync.ts": () => import("@/lib/mercado-pago-payment-sync"),
+  "app/api/admin/planos/route.ts": () => import("@/app/api/admin/planos/route"),
+  "app/api/atendimento/[id]/route.ts": () => import("@/app/api/atendimento/[id]/route"),
+  "app/api/atendimento/tempo-real/route.ts": () => import("@/app/api/atendimento/tempo-real/route"),
+  "lib/support-email.ts": () => import("@/lib/support-email"),
+  "app/api/organizador/eventos/[id]/convites/route.ts": () => import("@/app/api/organizador/eventos/[id]/convites/route"),
+  "app/api/cron/billing/route.ts": () => import("@/app/api/cron/billing/route"),
+  "app/api/admin/pagamentos/reprocessar/route.ts": () => import("@/app/api/admin/pagamentos/reprocessar/route"),
+  "app/api/organizador/conta/route.ts": () => import("@/app/api/organizador/conta/route"),
+  "lib/phone.ts": () => import("@/lib/phone"),
+  "app/api/event/route.ts": () => import("@/app/api/event/route"),
+  "lib/event-publication-status.ts": () => import("@/lib/event-publication-status"),
+  "lib/event-broadcast.ts": () => import("@/lib/event-broadcast"),
+  "app/api/organizador/eventos/[id]/notificacoes/route.ts": () => import("@/app/api/organizador/eventos/[id]/notificacoes/route"),
+  "lib/event-broadcast-http.ts": () => import("@/lib/event-broadcast-http"),
+  "app/api/organizador/eventos/[id]/aviso/route.ts": () => import("@/app/api/organizador/eventos/[id]/aviso/route"),
+  "app/api/organizador/eventos/[id]/versoes/route.ts": () => import("@/app/api/organizador/eventos/[id]/versoes/route"),
+  "lib/admin-dashboard-metrics.ts": () => import("@/lib/admin-dashboard-metrics"),
+  "app/api/organizador/notificacoes/route.ts": () => import("@/app/api/organizador/notificacoes/route"),
+  "app/api/dashboard/notifications/route.ts": () => import("@/app/api/dashboard/notifications/route"),
+  "lib/rsvp-response-email.ts": () => import("@/lib/rsvp-response-email"),
+  "app/api/organizador/checkout/[orderId]/cancelar/route.ts": () => import("@/app/api/organizador/checkout/[orderId]/cancelar/route"),
+  "lib/marketing-settings.ts": () => import("@/lib/marketing-settings"),
+  "app/api/admin/marketing/route.ts": () => import("@/app/api/admin/marketing/route"),
+  "lib/organizer-billing-version.ts": () => import("@/lib/organizer-billing-version"),
+  "app/api/organizador/saldo/route.ts": () => import("@/app/api/organizador/saldo/route"),
+  "lib/profile-photo.ts": () => import("@/lib/profile-photo"),
+};
+const registeredMocks=new Set();
+function resetSourceMocks(){
+  for(const name of registeredMocks)vi.doUnmock(name);
+  registeredMocks.clear();
+  vi.resetModules();
+}
+afterEach(resetSourceMocks);
+async function loadSource(filename,dependencies={}){
   if (dependencies["@/lib/admin-auth"]?.getAdminSession && !dependencies["@/lib/admin-auth"].getFreshAdminSession) {
     dependencies = { ...dependencies, "@/lib/admin-auth": { ...dependencies["@/lib/admin-auth"], getFreshAdminSession: dependencies["@/lib/admin-auth"].getAdminSession } };
   }
-  dependencies = { "@/shared/http/contract": contractTestDependencies(), "@/features/accounts/server/organizer-event-authorization": domainEventBoundary(dependencies), "@/lib/webhook-replay": memoryWebhookReplay(), ...dependencies };
-  const source = readFileSync(new URL(`../${filename}`, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      esModuleInterop: true,
-    },
-  });
-  const mod = { exports: {} };
-  const resolve = (name) => Object.hasOwn(dependencies, name) ? dependencies[name] : ["@/lib/cloudinary-upload-policy", "@/lib/managed-event-images", "@/lib/privacy-retention", "@/lib/privacy-asset-cleanup"].includes(name) ? loadImageSource(name.slice(2)+".ts", { ...dependencies, mongoose: loadPackage("mongoose") }) : name === "@/lib/rich-text/document" ? loadSource("lib/rich-text/document.ts", {}) : name === "./lib/security-headers" ? loadSource("lib/security-headers.ts", {}) : name === "@/lib/privacy/guard" ? loadSource("lib/privacy/guard.ts", dependencies) : name === "@/lib/google-email-authority" ? loadSource("lib/google-email-authority.ts", {}) : loadPackage(name);
-  Function("require", "module", "exports", outputText)(resolve, mod, mod.exports);
-  return mod.exports;
+  dependencies = { "@/shared/http/contract": contractTestDependencies(), "@/features/accounts/server/organizer-event-authorization": domainEventBoundary(dependencies), "@/lib/webhook-replay": await memoryWebhookReplay(), ...dependencies };
+  resetSourceMocks();
+  for(const [name,value] of Object.entries(dependencies)){
+    registeredMocks.add(name);
+    vi.doMock(name,()=>name.startsWith("@/models/")||name==="@/lib/mongodb"?{default:value}:value);
+  }
+  if(!modules[filename])throw Error("Unregistered native module: "+filename);
+  return modules[filename]();
 }
 
 const owner = { userId: "507f1f77bcf86cd799439010", organizationId: "507f1f77bcf86cd799439011" };
@@ -42,7 +113,7 @@ const legacyEventId = "507f1f77bcf86cd799439015";
 const origin = "https://conviteplus.test";
 
 test("skipped email reminders accept a missing address without accepting it for deliveries", async () => {
-  const { default: EmailNotification } = loadSource("models/EmailNotificationDB.ts", {});
+  const { default: EmailNotification } = await loadSource("models/EmailNotificationDB.ts", {});
   const eventId = new ObjectId();
   const skipped = new EmailNotification({ eventId, type: "confirmed_reminder", status: "skipped", email: "", dedupeKey: "fixture-skip" });
   const pending = new EmailNotification({ eventId, type: "confirmed_reminder", status: "pending", email: "", dedupeKey: "fixture-pending" });
@@ -54,11 +125,11 @@ test("signed invitations preserve the model selected at creation and keep edited
   const model = { template: "garden", subtitle: "Celebrar", message: "", blocks: ["schedule"] };
   const privateDraft = { ...model, template: "celebration" };
   let stored = { _id: ownEventId, invitationDraft: model, invitationVersion: 0 };
-  const invitationDesign = loadSource("lib/invitation-design.ts", {});
+  const invitationDesign = await loadSource("lib/invitation-design.ts", {});
   const normalizedModel = invitationDesign.invitationDesignForClient(model);
   const normalizedPrivateDraft = invitationDesign.invitationDesignForClient(privateDraft);
-  const { GET } = loadSource("app/api/rsvp/[eventId]/invitation/route.ts", {
-    "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
+  const { GET } = await loadSource("app/api/rsvp/[eventId]/invitation/route.ts", {
+    "@/lib/invitation-visibility": await loadSource("lib/invitation-visibility.ts", {}),
     "@/lib/organizer-public-contact": { getOrganizerPublicContact: async () => null },
     "@/lib/mongodb": async () => {},
     "@/lib/billing": { isEventPublicationActive: async () => true },
@@ -77,13 +148,13 @@ test("signed invitations preserve the model selected at creation and keep edited
   assert.notDeepEqual(normalizedPrivateDraft, normalizedModel);
 });
 
-test("invitation catalog keeps the original models and normalizes legacy designs", () => {
+test("invitation catalog keeps the original models and normalizes legacy designs", async () => {
   const {
     INVITATION_TEMPLATE_CATALOG,
     DEFAULT_INVITATION_DESIGN,
     invitationDesignForClient,
     invitationDesignSchema,
-  } = loadSource("lib/invitation-design.ts", {});
+  } = await loadSource("lib/invitation-design.ts", {});
   const ids = INVITATION_TEMPLATE_CATALOG.map(({ id }) => id);
   assert.equal(new Set(ids).size, ids.length);
   for (const id of ["onda-de-seda","retrato-em-arco","votos-editoriais","jardim-emoldurado","corte-de-festa","ingresso-da-noite","varal-de-festa","luar-de-brincar","pista-de-estrelas","album-dos-quinze","colo-de-nuvem","janela-do-quarto","primeiro-capitulo","dois-palpites","envelope-surpresa","dois-lados-da-historia","diploma-de-honra","cartaz-de-formatura","lugar-a-mesa","agenda-do-encontro","aurora-de-cristal","retrato-dividido","poster-neon","carta-dourada","memorias-polaroid","blocos-contemporaneos"]) assert.ok(ids.includes(id), id);
@@ -101,8 +172,8 @@ test("invitation catalog keeps the original models and normalizes legacy designs
   assert.equal(DEFAULT_INVITATION_DESIGN.template, "onda-de-seda");
 });
 
-test("changing an invitation model preserves custom content and settings", () => {
-  const designModule = loadSource("lib/invitation-design.ts", {});
+test("changing an invitation model preserves custom content and settings", async () => {
+  const designModule = await loadSource("lib/invitation-design.ts", {});
   const current = designModule.invitationDesignSchema.parse({
     ...designModule.DEFAULT_INVITATION_DESIGN,
     subtitle: "Save the date",
@@ -125,9 +196,9 @@ test("changing an invitation model preserves custom content and settings", () =>
   assert.deepEqual(changed.questions, current.questions);
 });
 
-test("event schedule blocks past dates and deadlines after the event without rejecting unchanged history", () => {
-  const timezone = loadSource("lib/timezone.ts", {});
-  const { validateEventSchedule } = loadSource("lib/event-schedule.ts", {
+test("event schedule blocks past dates and deadlines after the event without rejecting unchanged history", async () => {
+  const timezone = await loadSource("lib/timezone.ts", {});
+  const { validateEventSchedule } = await loadSource("lib/event-schedule.ts", {
     "@/lib/timezone": timezone,
   });
   const now = new Date("2026-11-30T15:00:00.000Z");
@@ -225,20 +296,20 @@ test("Studio edits preserve gift reservations and update invitation revisions", 
     deleteMany: async () => ({ deletedCount: 0 }),
     create: async () => [],
   };
-  const timezone = loadSource("lib/timezone.ts", {});
-  const service = loadSource("lib/organizer-events.ts", {
-    "@/lib/event-schedule": loadSource("lib/event-schedule.ts", { "@/lib/timezone": timezone }),
+  const timezone = await loadSource("lib/timezone.ts", {});
+  const service = await loadSource("lib/organizer-events.ts", {
+    "@/lib/event-schedule": await loadSource("lib/event-schedule.ts", { "@/lib/timezone": timezone }),
     "@/lib/timezone": timezone,
     "@/models/EventDB": EventDB,
     "@/models/GiftItemDB": GiftItemDB,
     "@/models/InvitationRevisionDB": InvitationRevision,
     "@/models/RSVPDB": {},
     "@/lib/billing": { requireEventCapacity: async () => {}, publicationGrant: async () => undefined },
-    "@/lib/event-slug": loadSource("lib/event-slug.ts", {}),
+    "@/lib/event-slug": await loadSource("lib/event-slug.ts", {}),
     "@/lib/audit": { recordAudit: async () => {} },
     "@/lib/db-transaction": { withDbTransaction: async (work) => work(session) },
   });
-  const design = loadSource("lib/invitation-design.ts", {}).DEFAULT_INVITATION_DESIGN;
+  const design = (await loadSource("lib/invitation-design.ts", {})).DEFAULT_INVITATION_DESIGN;
   const fields = {
     image: event.image,
     eventName: "Celebração atualizada",
@@ -303,14 +374,14 @@ test("Studio edits preserve gift reservations and update invitation revisions", 
 test("saved invitation templates require an active monthly benefit", async () => {
   let status = "inactive";
   let saved = 0;
-  const { POST } = loadSource("app/api/organizador/modelos/route.ts", {
+  const { POST } = await loadSource("app/api/organizador/modelos/route.ts", {
     "@/lib/organizador": {},
     "@/lib/organizer-auth": {
       getOrganizerScope: async () => owner,
       organizerAuthorizationError: () => NextResponse.json({ message: "unauthorized" }, { status: 401 }),
     },
     "@/lib/billing": { getBillingEntitlements: async () => ({ subscriptionStatus: status }) },
-    "@/lib/invitation-design": loadSource("lib/invitation-design.ts", {}),
+    "@/lib/invitation-design": await loadSource("lib/invitation-design.ts", {}),
     "@/models/InvitationTemplateDB": {
       findOneAndUpdate: () => ({
         select: () => ({
@@ -319,9 +390,10 @@ test("saved invitation templates require an active monthly benefit", async () =>
       }),
     },
   });
+  const savedDesign = (await loadSource("lib/invitation-design.ts", {})).DEFAULT_INVITATION_DESIGN;
   const request = () => POST(new NextRequest(origin + "/api/organizador/modelos", { headers: { origin, "Content-Type": "application/json" },
     method: "POST",
-    body: JSON.stringify({ name: "Meu modelo", design: loadSource("lib/invitation-design.ts", {}).DEFAULT_INVITATION_DESIGN }),
+    body: JSON.stringify({ name: "Meu modelo", design: savedDesign }),
   }));
   assert.equal((await request()).status, 402);
   assert.equal(saved, 0);
@@ -332,10 +404,10 @@ test("saved invitation templates require an active monthly benefit", async () =>
 
 test("gift endpoints reject a valid invitation when the organizer disabled gifts", async () => {
   let listed = false;
-  const designModule = loadSource("lib/invitation-design.ts", {});
-  const { GET } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+  const designModule = await loadSource("lib/invitation-design.ts", {});
+  const { GET } = await loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
     "@/lib/db-transaction": { withDbTransaction: async work => work({ fixtureTransaction: true }) },
-    "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
+    "@/lib/invitation-visibility": await loadSource("lib/invitation-visibility.ts", {}),
     "@/lib/mongodb": async () => {},
     "@/lib/gift-list": { giftIdSchema: loadPackage("zod").string(), hasAvailableGift: {}, readGiftList: async () => { listed = true; return []; } },
     "@/lib/guest-auth": { getGuestSessionIdentity: async () => null },
@@ -368,10 +440,10 @@ test("gift reservation notifies the event owner only after a successful identifi
   let available = true;
   let deadline = new Date(Date.now() + 3600000);
   const accountId = new ObjectId(owner.userId);
-  const designModule = loadSource("lib/invitation-design.ts", {});
-  const { POST } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+  const designModule = await loadSource("lib/invitation-design.ts", {});
+  const { POST } = await loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
     "@/lib/db-transaction": { withDbTransaction: async work => work({ fixtureTransaction: true }) },
-    "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
+    "@/lib/invitation-visibility": await loadSource("lib/invitation-visibility.ts", {}),
     "@/lib/mongodb": async () => {},
     "@/lib/gift-list": { giftIdSchema: loadPackage("zod").z.string(), hasAvailableGift: {}, readGiftList: async () => [] },
     "@/lib/guest-auth": { getGuestSessionIdentity: async () => ({ accountId: String(accountId) }) },
@@ -413,7 +485,7 @@ test("gift reservation notifies the event owner only after a successful identifi
 
 test("Google One Tap refuses a credential from a foreign origin before verification", async () => {
   let verified = false;
-  const { POST } = loadSource("app/api/guest/auth/google/one-tap/route.ts", {
+  const { POST } = await loadSource("app/api/guest/auth/google/one-tap/route.ts", {
     "@/lib/admin-settings": { getGoogleOAuthSettings: async () => ({ enabled: true, clientId: "client", publicAppUrl: origin }) },
     "@/lib/guest-login": { safeGuestReturnTo: () => "/" },
     "@/lib/google-profile": { googleProfilePicture: () => "" },
@@ -461,10 +533,12 @@ test("email organizer login provisions a new account and organization", async ()
   class MockMember {
     async save() { return this; }
   }
-  const { POST } = loadSource("app/api/organizador/auth/route.ts", {
-    "@/lib/ticketing/same-origin":loadSource("lib/ticketing/same-origin.ts",{}),
-    "@/lib/ticketing/request-body":loadSource("lib/ticketing/request-body.ts",{}),
+  const { POST } = await loadSource("app/api/organizador/auth/route.ts", {
+    "@/lib/ticketing/same-origin":await loadSource("lib/ticketing/same-origin.ts",{}),
+    "@/lib/ticketing/request-body":await loadSource("lib/ticketing/request-body.ts",{}),
     "@/lib/auth-request-guard":{allowEmailAuth:async()=>true},
+    "@/lib/notifications/triggers": { notifyUser: async () => {} },
+    "@/lib/notifications/flush": { flushOutboxSoon: () => {} },
     "@/lib/shared-profile-picture": {},
     "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
     "@/lib/guest-otp": { verifyOtp: async () => ({ ok: true }) },
@@ -492,10 +566,10 @@ test("email organizer login provisions a new account and organization", async ()
 
 test("Google organizer login rejects suspended accounts and third-party email claims", async () => {
   let user = { active: false, login: "owner@gmail.com" };
-  const { authenticateGoogleOrganizer } = loadSource("lib/organizer-google.ts", {
+  const { authenticateGoogleOrganizer } = await loadSource("lib/organizer-google.ts", {
     "@/lib/audit": { recordAudit: () => assert.fail("Rejected logins must not write audit entries") },
     "@/lib/db-transaction": { withDbTransaction: (work) => work({}) },
-    "@/lib/google-profile": loadSource("lib/google-profile.ts", {}),
+    "@/lib/google-profile": await loadSource("lib/google-profile.ts", {}),
     "@/models/OrganizationDB": {},
     "@/models/OrganizationMemberDB": {},
     "@/models/UserDB": {
@@ -515,8 +589,8 @@ test("Google organizer login refreshes the support profile without changing the 
     _id: owner.userId, active: true, login: "owner@gmail.com", name: "Cadastro administrativo",
     googleSub: "verified-sub", emailVerifiedAt: new Date(), save: async () => { saves++; },
   };
-  const googleProfile = loadSource("lib/google-profile.ts", {});
-  const { authenticateGoogleOrganizer } = loadSource("lib/organizer-google.ts", {
+  const googleProfile = await loadSource("lib/google-profile.ts", {});
+  const { authenticateGoogleOrganizer } = await loadSource("lib/organizer-google.ts", {
     "@/lib/audit": { recordAudit: async () => {} },
     "@/lib/db-transaction": { withDbTransaction: (work) => work({}) },
     "@/lib/google-profile": googleProfile,
@@ -539,7 +613,7 @@ test("Google organizer login refreshes the support profile without changing the 
   assert.equal(user.googleName, "Nome do Google");
   assert.equal(user.googlePicture, picture);
 
-  const { getSupportOrganizerProfiles } = loadSource("lib/support-organizer-profile.ts", {
+  const { getSupportOrganizerProfiles } = await loadSource("lib/support-organizer-profile.ts", {
     "@/models/GuestAccountDB": {},
     "@/lib/shared-profile-picture": { resolveProfilePictures: async (_role, users) => new Map(users.map(u=>[String(u._id),u.googlePicture])) },
     "@/lib/google-profile": googleProfile,
@@ -558,9 +632,9 @@ test("Google organizer login refreshes the support profile without changing the 
 test("organizer code requests report failed delivery and keep unknown addresses generic", async () => {
   let registered = true;
   let sendCount = 0;
-  const { POST } = loadSource("app/api/organizador/auth/codigo/route.ts", {
-    "@/lib/ticketing/same-origin":loadSource("lib/ticketing/same-origin.ts",{}),
-    "@/lib/ticketing/request-body":loadSource("lib/ticketing/request-body.ts",{}),
+  const { POST } = await loadSource("app/api/organizador/auth/codigo/route.ts", {
+    "@/lib/ticketing/same-origin":await loadSource("lib/ticketing/same-origin.ts",{}),
+    "@/lib/ticketing/request-body":await loadSource("lib/ticketing/request-body.ts",{}),
     "@/lib/auth-request-guard":{allowEmailAuth:async()=>true},
     "@/lib/mongodb": async () => {},
     "@/models/UserDB": {
@@ -586,7 +660,7 @@ test("organizer code requests report failed delivery and keep unknown addresses 
   assert.equal(sendCount, 2);
 });
 
-test("migration recognizes both historical event phone indexes and rejects custom indexes", () => {
+test("migration recognizes both historical event phone indexes and rejects custom indexes", async () => {
   const eventPhone = { legacy: "eventId_1_phone_1", key: { eventId: 1, phone: 1 } };
   const ordinary = { unique: true, key: eventPhone.key };
   assert.equal(matchesLegacyIndex(ordinary, eventPhone), true);
@@ -597,7 +671,7 @@ test("migration recognizes both historical event phone indexes and rejects custo
 });
 
 test("RSVP change notifications accept an email-verified guest without a phone", async () => {
-  const { default: Notification } = loadSource("models/RSVPChangeNotificationDB.ts", {});
+  const { default: Notification } = await loadSource("models/RSVPChangeNotificationDB.ts", {});
   const change = { field: "status", from: "pending", to: "confirmed" };
   const notification = new Notification({ eventId: ownEventId, guestName: "Convidado", phone: "", changes: [change] });
   await notification.validate();
@@ -626,7 +700,7 @@ test("sessions use independent cookies, check expiration and end on the server",
       stored = null;
     },
   };
-  const { issueSession, readSession, endSession } = loadSource("lib/session.ts", {
+  const { issueSession, readSession, endSession } = await loadSource("lib/session.ts", {
     "@/lib/mongodb": async () => {},
     "@/models/SessionDB": db,
   });
@@ -652,7 +726,7 @@ test("sessions use independent cookies, check expiration and end on the server",
 
 test("an organizer scope requires an active identity, membership and organization", async () => {
   let memberActive = true;
-  const { getOrganizerScope } = loadSource("lib/organizer-auth.ts", {
+  const { getOrganizerScope } = await loadSource("lib/organizer-auth.ts", {
     "@/lib/session": { readSession: async () => ({ subjectId: owner.userId, organizationId: owner.organizationId }) },
     "@/models/UserDB": { exists: async (filter) => filter.active && filter.role === "organizer" },
     "@/models/OrganizationMemberDB": {
@@ -709,15 +783,15 @@ test("event operations enforce the organizer scope and archive once", async () =
       return query(record);
     },
   };
-  const service = loadSource("lib/organizer-events.ts", {
+  const service = await loadSource("lib/organizer-events.ts", {
     "@/models/EventDB": EventDB,
     "@/models/GiftItemDB": {},
     "@/models/InvitationRevisionDB": {},
     "@/models/RSVPDB": { aggregate: async () => [] },
     "@/lib/event-schedule": { validateEventSchedule: () => null },
-    "@/lib/timezone": loadSource("lib/timezone.ts", {}),
+    "@/lib/timezone": await loadSource("lib/timezone.ts", {}),
     "@/lib/billing": { requireEventCapacity: async () => {}, publicationGrant: async () => undefined },
-    "@/lib/event-slug": loadSource("lib/event-slug.ts", {}),
+    "@/lib/event-slug": await loadSource("lib/event-slug.ts", {}),
     "@/lib/audit": { recordAudit: async (entry, session) => { assert.equal(session, transaction); entries.push(entry); } },
     "@/lib/db-transaction": { withDbTransaction: async (work) => work(transaction) },
   });
@@ -736,8 +810,8 @@ test("event operations enforce the organizer scope and archive once", async () =
   assert.equal(records[2].eventName, "Legado");
 });
 
-test("event patch keeps omitted settings and excludes ownership from input", () => {
-  const { parseEventUpdate } = loadSource("lib/event-schema.ts", {
+test("event patch keeps omitted settings and excludes ownership from input", async () => {
+  const { parseEventUpdate } = await loadSource("lib/event-schema.ts", {
     "@/lib/google-maps": { isGoogleMapsUrl: () => true },
   });
   const parsed = parseEventUpdate({ eventName: "Outro título" });
@@ -810,7 +884,7 @@ test("migration previews without writing and records each verified assignment on
 
 test("legacy links preserve queries and use the new role-specific destinations", async () => {
   const { unstable_getResponseFromNextConfig } = loadPackage("next/experimental/testing/server");
-  const { default: nextConfig } = loadSource("next.config.ts", {});
+  const { default: nextConfig } = await loadSource("next.config.ts", {});
   const cases = [
     ["/login", "/admin/entrar"],
     ["/dashboard/events/507f1f77bcf86cd799439013/print?page=2", "/admin/eventos/507f1f77bcf86cd799439013/imprimir?page=2"],
@@ -829,8 +903,8 @@ test("legacy links preserve queries and use the new role-specific destinations",
   assert.equal(invitation.headers.get("location"), null);
 });
 
-test("new event slugs are stable, distinct and portable", () => {
-  const { eventSlug } = loadSource("lib/event-slug.ts", {});
+test("new event slugs are stable, distinct and portable", async () => {
+  const { eventSlug } = await loadSource("lib/event-slug.ts", {});
   assert.equal(eventSlug("Festa de São João", ownEventId), `festa-de-sao-joao-${ownEventId}`);
   assert.notEqual(eventSlug("Festa de São João", ownEventId), eventSlug("Festa de São João", otherEventId));
   assert.equal(eventSlug("🎉", ownEventId), `evento-${ownEventId}`);
@@ -858,8 +932,8 @@ test("guest lists and participation decisions stop before reading rows from anot
       assert.fail("An unauthorized event must stop the operation before guest data is accessed.");
     },
   });
-  const attendance = loadSource("lib/organizer-attendance.ts", {
-    "@/lib/invitation-design": loadSource("lib/invitation-design.ts", {}),
+  const attendance = await loadSource("lib/organizer-attendance.ts", {
+    "@/lib/invitation-design": await loadSource("lib/invitation-design.ts", {}),
     "@/lib/billing": { requireGuestCapacity: forbidden },
     "@/models/EventDB": events,
     "@/models/RSVPDB": forbidden,
@@ -882,7 +956,7 @@ test("individual invitations are scoped to the event, active row and verified re
   let lookup;
   let digest;
   const guestId = "507f1f77bcf86cd799439090";
-  const invitation = loadSource("lib/individual-invitations.ts", {
+  const invitation = await loadSource("lib/individual-invitations.ts", {
     "@/lib/invitation-token": { isValidInvitationToken: (id, token) => id === ownEventId && token === "legacy-link" },
     "@/lib/mongodb": async () => {},
     "@/models/IndividualInvitationDB": {
@@ -924,11 +998,11 @@ test("individual invitations are scoped to the event, active row and verified re
   assert.equal(await invitation.resolveInvitation(ownEventId, token), null);
 });
 
-test("OAuth test proof expires and cannot be replayed with another state or revision", () => {
+test("OAuth test proof expires and cannot be replayed with another state or revision", async () => {
   const saved = process.env.JWT_SECRET;
   process.env.JWT_SECRET = "test-only-secret-for-oauth-revision-proof";
   try {
-    const { oauthTestProof, validOAuthTestProof } = loadSource("lib/oauth-test.ts", {});
+    const { oauthTestProof, validOAuthTestProof } = await loadSource("lib/oauth-test.ts", {});
     const now = 1_795_877_000_000;
     const proof = `${now}.${oauthTestProof(ownEventId, "state-one", now)}`;
     assert.equal(validOAuthTestProof(ownEventId, "state-one", proof, now + 1000), true);
@@ -970,7 +1044,7 @@ test("the OAuth switch updates public login availability and keeps the selected 
   const savedSecret = process.env.SETTINGS_ENCRYPTION_KEY;
   process.env.SETTINGS_ENCRYPTION_KEY = "fixture-key-for-oauth-toggle-test-only";
   try {
-    const settings = loadSource("lib/admin-settings.ts", {
+    const settings = await loadSource("lib/admin-settings.ts", {
       "@/lib/mongodb": async () => {},
       "@/lib/feature-flags": { featureEnabled: async () => featureAvailable },
       "@/models/AdminSettingsDB": adminSettingsModel,
@@ -979,7 +1053,7 @@ test("the OAuth switch updates public login availability and keeps the selected 
     const encryptedSecret = settings.encryptAdminSecret("fixture-google-secret");
     for (const row of revisions) row.encryptedSecret = encryptedSecret;
     const audit = [];
-    const { PATCH } = loadSource("app/api/admin/oauth/route.ts", {
+    const { PATCH } = await loadSource("app/api/admin/oauth/route.ts", {
       "@/lib/admin-auth": { getAdminSession: async () => ({ id: owner.userId }) },
       "@/lib/admin-settings": settings,
       "@/lib/audit": { recordAudit: async (entry) => audit.push(entry.action) },
@@ -988,7 +1062,7 @@ test("the OAuth switch updates public login availability and keeps the selected 
       "@/models/OAuthRevisionDB": revisionModel,
       "@/models/FeatureFlagDB": { updateOne: async (_filter, { $set }) => { featureAvailable = $set.enabled; } },
     });
-    const { GET } = loadSource("app/api/guest/auth/google/options/route.ts", { "@/lib/admin-settings": settings });
+    const { GET } = await loadSource("app/api/guest/auth/google/options/route.ts", { "@/lib/admin-settings": settings });
     const apply = (action, id) => PATCH(new NextRequest(origin + "/api/admin/oauth", { headers: { origin, "Content-Type": "application/json" },
       method: "PATCH", body: JSON.stringify({ action, id }),
     }));
@@ -1031,7 +1105,7 @@ test("event capacity is organization scoped and preserves accounts without a sub
   let subscription = null;
   let count = 0;
   let knownOrganization = true;
-  const billing = loadSource("lib/billing.ts", {
+  const billing = await loadSource("lib/billing.ts", {
     "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
     "@/lib/admin-settings": { getPublicationCreditCost: async () => 1 },
     "@/models/BillingLedgerDB": { create: async () => [] },
@@ -1081,7 +1155,7 @@ test("event capacity is organization scoped and preserves accounts without a sub
 
 test("Mercado Pago rejects altered signatures and duplicate package approvals never double the credit grant", async () => {
   const { createHmac } = loadPackage("node:crypto");
-  const { validMercadoPagoSignature } = loadSource("lib/mercado-pago.ts", {});
+  const { validMercadoPagoSignature } = await loadSource("lib/mercado-pago.ts", {});
   const secret = "secret-test";
   const timestamp = String(Date.now());
   const hash = createHmac("sha256", secret).update("id:abc;request-id:req-1;ts:" + timestamp + ";").digest("hex");
@@ -1098,7 +1172,7 @@ test("Mercado Pago rejects altered signatures and duplicate package approvals ne
   const order = { _id: ownEventId, organizationId: owner.organizationId, mode: "test", kind: "package", amountCents: 14900,
     periodDays: 30, eventLimit: 3, peoplePerEvent: 100, collectorId: "345", save: async () => {} };
   const charges = new Map();
-  const { reconcileCheckoutPayment, paidInterval } = loadSource("lib/mercado-pago-reconciliation.ts", {
+  const { reconcileCheckoutPayment, paidInterval } = await loadSource("lib/mercado-pago-reconciliation.ts", {
     "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
     "@/lib/billing": {
       lockOrganizationBilling: async (organizationId) => organizationId === owner.organizationId,
@@ -1156,7 +1230,7 @@ test("Mercado Pago rotates one credential at a time and revalidates the saved to
   const audits = [];
 
   const matches = (filter) => settings && Object.entries(filter).every(([key, value]) => settings[key] === value);
-  const { PUT, POST } = loadSource("app/api/admin/mercado-pago/route.ts", {
+  const { PUT, POST } = await loadSource("app/api/admin/mercado-pago/route.ts", {
     "@/lib/admin-auth": { getAdminSession: async () => authenticated ? { id: owner.userId } : null },
     "@/lib/admin-settings": {
       encryptAdminSecret: (value) => "encrypted:" + value,
@@ -1165,7 +1239,7 @@ test("Mercado Pago rotates one credential at a time and revalidates the saved to
     "@/lib/audit": { recordAudit: async (entry) => audits.push(entry) },
     "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
     "@/lib/mercado-pago": {
-      ...loadSource("lib/mercado-pago.ts", {}),
+      ...await loadSource("lib/mercado-pago.ts", {}),
       mercadoPagoRequest: async (path, accessToken) => {
         assert.equal(path, "/users/me");
         verifiedToken = accessToken;
@@ -1229,12 +1303,12 @@ test("Mercado Pago records a signed webhook once, tied to the signing credential
   const queued = [];
   const recorded = [];
   const settings = { _id: ownEventId, tokenEncrypted: "fixture-token", webhookSecretEncrypted: secret, collectorId: "345" };
-  const { POST } = loadSource("app/api/mercado-pago/webhook/[mode]/route.ts", {
+  const { POST } = await loadSource("app/api/mercado-pago/webhook/[mode]/route.ts", {
     "next/server": { NextResponse, after: (work) => queued.push(work) },
     "@/lib/mongodb": async () => {},
     "@/lib/admin-settings": { decryptAdminSecret: (value) => value },
     "@/lib/mercado-pago": {
-      ...loadSource("lib/mercado-pago.ts", {}),
+      ...await loadSource("lib/mercado-pago.ts", {}),
       mercadoPagoRequest: async () => Response.json({ id: "123", collector_id: "999", live_mode: false }),
     },
     "@/lib/mercado-pago-reconciliation": { checkoutPayment: { parse: (value) => value } },
@@ -1275,11 +1349,11 @@ test("Mercado Pago records a signed webhook once, tied to the signing credential
 });
 
 test("checkout resolves a trusted public origin and distinguishes sandbox from test-seller credentials", async () => {
-  const { mercadoPagoCheckoutOrigin } = loadSource("lib/mercado-pago.ts", {});
+  const { mercadoPagoCheckoutOrigin } = await loadSource("lib/mercado-pago.ts", {});
   const keys = ["MERCADO_PAGO_CHECKOUT_ORIGIN", "PUBLIC_APP_URL", "VERCEL_ENV", "VERCEL_PROJECT_PRODUCTION_URL"];
   const original = new Map(keys.map((key) => [key, process.env[key]]));
   let stored;
-  const { getMercadoPagoCheckout } = loadSource("lib/mercado-pago-checkout.ts", {
+  const { getMercadoPagoCheckout } = await loadSource("lib/mercado-pago-checkout.ts", {
     "@/lib/mercado-pago": { mercadoPagoCheckoutOrigin },
     "@/lib/admin-settings": { decryptAdminSecret: (value) => value ?? null },
     "@/models/MercadoPagoSettingsDB": {
@@ -1335,12 +1409,12 @@ test("monthly and package orders use the checkout origin resolved for the saved 
     static findOne(filter) { return { lean: async () => filter.nonce ? null : existingCheckout }; }
     static async updateOne() {}
   }
-  const { POST } = loadSource("app/api/organizador/checkout/route.ts", {
+  const { POST } = await loadSource("app/api/organizador/checkout/route.ts", {
     "@/lib/db-transaction": { withDbTransaction: async work => work({ fixtureTransaction: true }) },
     "@/models/OrganizationDB": { updateOne: async (filter, update, options) => { assert.deepEqual(filter, { _id: owner.organizationId, active: true }); assert.deepEqual(update, { $inc: { eventQuotaGuard: 1 } }); assert.equal(options.session.fixtureTransaction, true); return { matchedCount: 1 }; } },
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
     "@/lib/mercado-pago": {
-      ...loadSource("lib/mercado-pago.ts", {}),
+      ...await loadSource("lib/mercado-pago.ts", {}),
       mercadoPagoActiveMode: () => "test",
       mercadoPagoRequest: async (path, token, options) => {
         provider = { path, token, payload: JSON.parse(options.body) };
@@ -1427,10 +1501,10 @@ test("monthly and package orders use the checkout origin resolved for the saved 
 });
 
 test("checkout return reconciles the purchase and opens its status page", async () => {
-  const checkout = loadSource("lib/checkout-return.ts", {});
-  const { safeOrganizerReturnTo } = loadSource("lib/guest-login.ts", {
+  const checkout = await loadSource("lib/checkout-return.ts", {});
+  const { safeOrganizerReturnTo } = await loadSource("lib/guest-login.ts", {
     "@/lib/checkout-return": checkout,
-    "@/lib/support-display": loadSource("lib/support-display.ts", {}),
+    "@/lib/support-display": await loadSource("lib/support-display.ts", {}),
   });
   let authenticated = false;
   const reconciled = [];
@@ -1439,7 +1513,7 @@ test("checkout return reconciles the purchase and opens its status page", async 
     organizationId: new ObjectId(owner.organizationId),
     buyerId: new ObjectId(owner.userId),
   };
-  const { GET } = loadSource("app/api/organizador/checkout/[orderId]/retorno/route.ts", {
+  const { GET } = await loadSource("app/api/organizador/checkout/[orderId]/retorno/route.ts", {
     "@/lib/checkout-return": checkout,
     "@/lib/organizer-auth": { getOrganizerScope: async () => authenticated ? owner : null },
     "@/lib/session": { issueSession: async () => {} },
@@ -1473,7 +1547,7 @@ test("payment recovery validates package and monthly payments before granting th
     currency_id: "BRL", transaction_amount: 29.90, status: "approved",
     date_last_updated: "2026-11-29T12:03:00Z", date_approved: "2026-11-29T12:00:00Z",
   };
-  const reconciliation = loadSource("lib/mercado-pago-reconciliation.ts", {
+  const reconciliation = await loadSource("lib/mercado-pago-reconciliation.ts", {
     "@/lib/db-transaction": {}, "@/lib/billing": {}, "@/models/CheckoutOrderDB": {},
     "@/models/CheckoutChargeDB": {}, "@/models/SubscriptionDB": {}, "@/models/BillingLedgerDB": {},
     "@/models/EventPublicationDB": {}, "@/models/EventDB": {},
@@ -1483,11 +1557,11 @@ test("payment recovery validates package and monthly payments before granting th
   let belongs = false;
   let testSeller = true;
   let acquire = true;
-  const { syncMercadoPagoPayment } = loadSource("lib/mercado-pago-payment-sync.ts", {
+  const { syncMercadoPagoPayment } = await loadSource("lib/mercado-pago-payment-sync.ts", {
     "@/lib/admin-settings": { decryptAdminSecret: () => "fixture" },
-    "@/lib/checkout-return": loadSource("lib/checkout-return.ts", {}),
+    "@/lib/checkout-return": await loadSource("lib/checkout-return.ts", {}),
     "@/lib/mercado-pago": {
-      ...loadSource("lib/mercado-pago.ts", {}),
+      ...await loadSource("lib/mercado-pago.ts", {}),
       mercadoPagoRequest: async (path) => {
         requests.push(path);
         if (path.startsWith("/v1/payments/search?")) {
@@ -1555,7 +1629,7 @@ test("reconciling the same monthly charge again keeps the original coverage date
   let charge;
   let subscription;
   let renewals = 0;
-  const { reconcileCheckoutPayment } = loadSource("lib/mercado-pago-reconciliation.ts", {
+  const { reconcileCheckoutPayment } = await loadSource("lib/mercado-pago-reconciliation.ts", {
     "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
     "@/lib/billing": { lockOrganizationBilling: async () => true },
     "@/models/CheckoutOrderDB": { findById: () => ({ session: async () => order }), updateOne: async () => {} },
@@ -1590,7 +1664,7 @@ test("admin plan edits validate the offer and preserve its current availability"
   const audits = [];
   const plan = { _id: id, name: "Pacote", available: false, purchaseKind: "package", peoplePerEvent: 80, deletedAt: null };
   let admin = true;
-  const { POST } = loadSource("app/api/admin/planos/route.ts", {
+  const { POST } = await loadSource("app/api/admin/planos/route.ts", {
     "@/lib/admin-auth": { getAdminSession: async () => admin ? { id: owner.userId } : null },
     "@/lib/audit": { recordAudit: async (entry, tx) => { assert.equal(tx, session); audits.push(entry); } },
     "@/lib/db-transaction": { withDbTransaction: async (work) => work(session) },
@@ -1636,7 +1710,7 @@ test("admin plan edits validate the offer and preserve its current availability"
 });
 
 test("support conversations expire after two minutes, preserve history and notify only on a new message", async () => {
-  const support = loadSource("lib/support-display.ts", {});
+  const support = await loadSource("lib/support-display.ts", {});
   const requester = { role: "organizer", id: owner.userId, scope: {
     requesterRole: "organizer", requesterId: owner.userId, organizationId: owner.organizationId,
   } };
@@ -1655,7 +1729,7 @@ test("support conversations expire after two minutes, preserve history and notif
     return filter._id === ticket._id &&
       (!filter.requesterId || (filter.requesterId === ticket.requesterId && filter.organizationId === ticket.organizationId));
   }
-  const { GET, POST, PATCH } = loadSource("app/api/atendimento/[id]/route.ts", {
+  const { GET, POST, PATCH } = await loadSource("app/api/atendimento/[id]/route.ts", {
     "next/server": { NextResponse, after: (work) => jobs.push(work) },
     "@/lib/audit": { recordAudit: async ({ action }) => audits.push(action) },
     "@/lib/db-transaction": { withDbTransaction: async (work) => work({}) },
@@ -1747,12 +1821,12 @@ test("support WebSockets authorize the viewer and only signal ticket changes for
   let streamClosed = false;
   let allowed = false;
   changeStream.close = async () => { streamClosed = true; };
-  const { GET } = loadSource("app/api/atendimento/tempo-real/route.ts", {
+  const { GET } = await loadSource("app/api/atendimento/tempo-real/route.ts", {
     "@vercel/functions": {
       upgradeWebSocket: async (handler) => { handler(outlet); return new Response(null, { status: 204 }); },
     },
     "@/lib/support-auth": { getSupportViewer: async () => allowed ? viewer : null },
-    "@/lib/support-display": loadSource("lib/support-display.ts", {}),
+    "@/lib/support-display": await loadSource("lib/support-display.ts", {}),
     "@/models/SupportTicketDB": {
       watch: (pipeline, options) => {
         assert.equal(pipeline[0].$match["fullDocument.requesterId"], viewer.scope.requesterId);
@@ -1781,8 +1855,8 @@ test("support WebSockets authorize the viewer and only signal ticket changes for
 test("support emails go to the appropriate recipient and link to the signed-in conversation", async () => {
   const sent = [];
   let requesterPresent = true, ticketPresent = true;
-  const support = loadSource("lib/support-display.ts", {});
-  const { sendSupportEmail } = loadSource("lib/support-email.ts", {
+  const support = await loadSource("lib/support-display.ts", {});
+  const { sendSupportEmail } = await loadSource("lib/support-email.ts", {
     "@/lib/admin-settings": {
       getAdminSettingsRecord: async () => ({ contactEmail: "admin@example.com", publicAppUrl: origin }),
       getSmtpSettings: async () => ({ fromEmail: "smtp@example.com" }),
@@ -1844,7 +1918,7 @@ test("billing entitlements prioritize monthly capacity and expose package credit
   let publicationCreditCost = 1;
   let activeMonthlyEvents = 1;
   let chargeFilter;
-  const billing = loadSource("lib/billing.ts", {
+  const billing = await loadSource("lib/billing.ts", {
     "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
     "@/lib/admin-settings": { getPublicationCreditCost: async () => publicationCreditCost },
     "@/models/BillingLedgerDB": { create: async () => [] },
@@ -1986,7 +2060,7 @@ test("package publication debits the configured credit cost across compatible ba
     billingGrant: null,
     published: false,
   };
-  const billing = loadSource("lib/billing.ts", {
+  const billing = await loadSource("lib/billing.ts", {
     "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
     "@/lib/admin-settings": { getPublicationCreditCost: async () => 2 },
     "@/models/OrganizationDB": { updateOne: async () => ({ matchedCount: 1 }) },
@@ -2061,7 +2135,7 @@ test("package publication debits the configured credit cost across compatible ba
 test("prepaid publication rights ignore dates but require approved charges; monthly rights expire", async () => {
   const orgId = new ObjectId(owner.organizationId);
   let chargeApproved = true;
-  const billing = loadSource("lib/billing.ts", {
+  const billing = await loadSource("lib/billing.ts", {
     "@/lib/mercado-pago": { mercadoPagoActiveMode: () => "test" },
     "@/lib/admin-settings": { getPublicationCreditCost: async () => 1 },
     "@/models/BillingLedgerDB": { create: async () => [] },
@@ -2113,7 +2187,7 @@ test("prepaid publication rights ignore dates but require approved charges; mont
 });
 
 test("issuing individual links enforces the feature flag on the API", async () => {
-  const { POST: issue } = loadSource("app/api/organizador/eventos/[id]/convites/route.ts", {
+  const { POST: issue } = await loadSource("app/api/organizador/eventos/[id]/convites/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
     "@/lib/billing": { isEventPublicationActive: async () => true },
     "@/lib/feature-flags": { featureEnabled: async (key) => { assert.equal(key, "individualInvitations"); return false; } },
@@ -2138,7 +2212,7 @@ test("billing cron reconciles pending orders and records the active mode in the 
   const ledger = [];
   let orderFilter;
   const chain = (rows) => ({ lean: async () => rows });
-  const { GET } = loadSource("app/api/cron/billing/route.ts", {
+  const { GET } = await loadSource("app/api/cron/billing/route.ts", {
     "@/lib/mongodb": async () => {},
     "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "test" },
     "@/lib/mercado-pago-payment-sync": { syncMercadoPagoPayment: async (order) => { synced.push(String(order._id)); return true; } },
@@ -2174,7 +2248,7 @@ test("admin payment reprocess requires an admin, queries the provider and is aud
   const audits = [];
   let synced = 0;
   const order = { _id: ownEventId, organizationId: owner.organizationId, paymentState: "awaiting_payment" };
-  const { POST } = loadSource("app/api/admin/pagamentos/reprocessar/route.ts", {
+  const { POST } = await loadSource("app/api/admin/pagamentos/reprocessar/route.ts", {
     "@/lib/admin-auth": { getAdminSession: async () => admin },
     "@/lib/audit": { recordAudit: async (entry) => { audits.push(entry); } },
     "@/lib/mongodb": async () => {},
@@ -2193,12 +2267,12 @@ test("admin payment reprocess requires an admin, queries the provider and is aud
 
 test("organizer profile stores a validated phone and rejects invalid numbers", async () => {
   const user = { name: "Ana", phone: undefined, async save() { return this; } };
-  const { PATCH } = loadSource("app/api/organizador/conta/route.ts", {
+  const { PATCH } = await loadSource("app/api/organizador/conta/route.ts", {
     "@/lib/profile-photo": { uploadProfilePhoto: async () => { throw new Error("unexpected upload"); }, deleteProfilePhoto: async () => {} },
     "@/lib/audit": { recordAudit: async () => {} },
     "@/lib/db-transaction": { withDbTransaction: (work) => work({}) },
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
-    "@/lib/phone": loadSource("lib/phone.ts", {}),
+    "@/lib/phone": await loadSource("lib/phone.ts", {}),
     "@/models/UserDB": { findOne: () => ({ select: () => ({ session: async () => user }) }) },
     "@/models/OrganizationDB": { updateMany: async () => ({ matchedCount: 1 }) },
   });
@@ -2213,14 +2287,14 @@ test("organizer profile stores a validated phone and rejects invalid numbers", a
 });
 
 test("public event listing is gone and effective publication status is computed per event", async () => {
-  const route = loadSource("app/api/event/route.ts", {
+  const route = await loadSource("app/api/event/route.ts", {
     "@/lib/audit": {}, "@/lib/db-transaction": {}, "@/lib/admin-auth": { getAdminSession: async () => null },
     "@/lib/event-schema": {}, "@/lib/event-slug": {}, "@/models/EventDB": {},
   });
   assert.equal(route.GET, undefined);
 
   let active = true;
-  const { getEffectivePublicationStatus } = loadSource("lib/event-publication-status.ts", {
+  const { getEffectivePublicationStatus } = await loadSource("lib/event-publication-status.ts", {
     "@/lib/billing": { isEventPublicationActive: async () => active },
   });
   const grant = { kind: "package" };
@@ -2237,7 +2311,7 @@ test("event broadcasts are blocked while the invitation is unpublished or expire
   let active = false;
   let sent = 0;
   const chain = (rows) => ({ select: () => ({ lean: async () => rows }), lean: async () => rows });
-  const { sendEventBroadcast } = loadSource("lib/event-broadcast.ts", {
+  const { sendEventBroadcast } = await loadSource("lib/event-broadcast.ts", {
     "@/lib/feature-flags": { featureEnabled: async () => true },
     "@/lib/admin-settings": { getAdminSettingsRecord: async () => ({}), getSmtpSettings: async () => ({ enabled: true }) },
     "@/lib/email-notifications": { DEFAULT_EMAIL_BUTTON_LABEL: "Abrir", DEFAULT_EMAIL_BUTTON_URL: "{{link_convite}}", VARIABLE_NAMES: [], buildEmailHtml: () => "", emailBodyToHtml: () => "", isValidEmailButtonUrl: () => true },
@@ -2261,7 +2335,7 @@ test("event broadcasts are blocked while the invitation is unpublished or expire
 test("organizer notification settings are scoped to the owning organization and unauthenticated calls fail", async () => {
   let scope = null;
   const filters = [];
-  const { GET, PATCH } = loadSource("app/api/organizador/eventos/[id]/notificacoes/route.ts", {
+  const { GET, PATCH } = await loadSource("app/api/organizador/eventos/[id]/notificacoes/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => scope, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
     "@/lib/event-notification-settings": {
       EventNotificationsPatchSchema: loadPackage("zod").object({ emailNotificationsEnabled: loadPackage("zod").boolean() }).strict(),
@@ -2286,11 +2360,11 @@ test("organizer broadcast is scoped to the organization, throttled and delegates
   let scope = owner;
   let recent = false;
   const sends = [];
-  const lib = loadSource("lib/event-broadcast-http.ts", {
+  const lib = await loadSource("lib/event-broadcast-http.ts", {
     "next/server": { NextResponse },
     "@/lib/event-broadcast": { MAX_BROADCAST_RECIPIENTS: 200 },
   });
-  const { POST } = loadSource("app/api/organizador/eventos/[id]/aviso/route.ts", {
+  const { POST } = await loadSource("app/api/organizador/eventos/[id]/aviso/route.ts", {
     "@/lib/event-broadcast": {
       getEventBroadcastOverview: async () => null,
       unknownBroadcastVariables: () => [],
@@ -2318,8 +2392,8 @@ test("organizer broadcast is scoped to the organization, throttled and delegates
 
 test("invitation versions are only readable by the owning organization", async () => {
   let ownerOrg = owner.organizationId;
-  const designModule = loadSource("lib/invitation-design.ts", {});
-  const { GET } = loadSource("app/api/organizador/eventos/[id]/versoes/route.ts", {
+  const designModule = await loadSource("lib/invitation-design.ts", {});
+  const { GET } = await loadSource("app/api/organizador/eventos/[id]/versoes/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => ({ ...owner, organizationId: ownerOrg }), organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
     "@/lib/invitation-design": designModule,
     "@/models/EventDB": { exists: async (filter) => filter.organizationId === owner.organizationId ? { _id: ownEventId } : null },
@@ -2337,10 +2411,10 @@ test("invitation versions are only readable by the owning organization", async (
   assert.equal((await get()).status, 404);
 });
 
-test("executive dashboard windows use equivalent completed calendar days in São Paulo", () => {
-  const { dashboardDateRanges } = loadSource("lib/admin-dashboard-metrics.ts", {
+test("executive dashboard windows use equivalent completed calendar days in São Paulo", async () => {
+  const { dashboardDateRanges } = await loadSource("lib/admin-dashboard-metrics.ts", {
     "@/lib/mongodb": {},
-    "@/lib/timezone": loadSource("lib/timezone.ts", {}),
+    "@/lib/timezone": await loadSource("lib/timezone.ts", {}),
     ...Object.fromEntries([
       "BillingLedgerDB", "CheckoutChargeDB", "CheckoutOrderDB", "EventDB",
       "OrganizationDB", "PaymentDB", "SubscriptionDB",
@@ -2361,7 +2435,7 @@ test("executive dashboard windows use equivalent completed calendar days in São
 test("organizer RSVP unread count and read mutation are restricted to owned events", async () => {
   const queries = [];
   const billingQueries = [];
-  const { GET, PATCH } = loadSource("app/api/organizador/notificacoes/route.ts", {
+  const { GET, PATCH } = await loadSource("app/api/organizador/notificacoes/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
     "@/lib/mongodb": async () => {},
     "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "test" },
@@ -2383,7 +2457,7 @@ test("organizer RSVP unread count and read mutation are restricted to owned even
 
 test("global admin notification clearing never mutates organizer events", async () => {
   const filters = [];
-  const { DELETE } = loadSource("app/api/dashboard/notifications/route.ts", {
+  const { DELETE } = await loadSource("app/api/dashboard/notifications/route.ts", {
     "@/lib/admin-auth": { getAdminSession: async () => ({ id: owner.userId }), adminAuthorizationError: async () => null },
     "@/lib/mongodb": async () => {},
     "@/models/EventDB": { distinct: async (field, filter) => { assert.equal(field, "_id"); assert.equal(filter.organizationId, null); return [legacyEventId]; } },
@@ -2397,7 +2471,7 @@ test("global admin notification clearing never mutates organizer events", async 
 
 test("RSVP response emails distinguish statuses and target verified organization owners", async () => {
   const sent = [];
-  const { sendRsvpResponseEmails } = loadSource("lib/rsvp-response-email.ts", {
+  const { sendRsvpResponseEmails } = await loadSource("lib/rsvp-response-email.ts", {
     "@/lib/admin-settings": { getSmtpSettings: async () => ({ enabled: true }), getAdminSettingsRecord: async () => ({}) },
     "@/lib/smtp": { isSmtpConfigured: () => true, sendNotificationEmail: async (_smtp, mail) => { sent.push(mail); } },
     "@/lib/email-variables": { resolvePublicAppUrl: () => origin },
@@ -2429,7 +2503,7 @@ test("checkout cancellation releases locks only after provider confirmation", as
   let failProvider = false;
   let chargeExists = false;
   let updates = [];
-  const { POST } = loadSource("app/api/organizador/checkout/[orderId]/cancelar/route.ts", {
+  const { POST } = await loadSource("app/api/organizador/checkout/[orderId]/cancelar/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
     "@/lib/mercado-pago-checkout": { getMercadoPagoCheckout: async () => ({ connection: { token: "fixture", collectorId: "345" } }) },
     "@/lib/mercado-pago-reconciliation": { recurringAgreement: { parse: raw => raw } },
@@ -2471,8 +2545,8 @@ test("checkout cancellation releases locks only after provider confirmation", as
   assert.equal(updates[0].update.$unset.checkoutSlot, 1);
 });
 
-test("remarketing settings are disabled by default and accept only validated provider IDs", () => {
-  const { marketingSettingsSchema, marketingDefaults } = loadSource("lib/marketing-settings.ts", {
+test("remarketing settings are disabled by default and accept only validated provider IDs", async () => {
+  const { marketingSettingsSchema, marketingDefaults } = await loadSource("lib/marketing-settings.ts", {
     "@/lib/mongodb": async () => {},
     "@/models/MarketingSettingsDB": {},
   });
@@ -2485,7 +2559,7 @@ test("remarketing settings are disabled by default and accept only validated pro
 });
 
 test("remarketing admin API rejects unauthenticated settings changes", async () => {
-  const { PATCH } = loadSource("app/api/admin/marketing/route.ts", {
+  const { PATCH } = await loadSource("app/api/admin/marketing/route.ts", {
     "@/lib/admin-auth": { getAdminSession: async () => null },
     "@/lib/marketing-settings": {},
     "@/lib/db-transaction": {},
@@ -2503,7 +2577,7 @@ test("remarketing admin API rejects unauthenticated settings changes", async () 
 test("provider settings preserve independent validation and suppress unverified public tags", async () => {
   const stored = { googleAdsId: "AW-123456789", googleEnabled: true, googleVerifiedAt: null,
     metaPixelId: "123456789012345", metaEnabled: true, metaVerifiedAt: new Date("2026-01-01"), googleTrackInviteClick: false, metaTrackInviteClick: true };
-  const lib = loadSource("lib/marketing-settings.ts", {
+  const lib = await loadSource("lib/marketing-settings.ts", {
     "@/lib/mongodb": async () => {},
     "@/models/MarketingSettingsDB": { findOne: () => ({ lean: async () => stored }) },
   });
@@ -2518,9 +2592,9 @@ test("provider settings preserve independent validation and suppress unverified 
 });
 
 test("saving Google Ads does not change Meta settings and changing ID resets only Google verification", async () => {
-  const lib = loadSource("lib/marketing-settings.ts", { "@/lib/mongodb": async () => {}, "@/models/MarketingSettingsDB": {} });
+  const lib = await loadSource("lib/marketing-settings.ts", { "@/lib/mongodb": async () => {}, "@/models/MarketingSettingsDB": {} });
   let change;
-  const { PATCH } = loadSource("app/api/admin/marketing/route.ts", {
+  const { PATCH } = await loadSource("app/api/admin/marketing/route.ts", {
     "@/lib/admin-auth": { getAdminSession: async () => ({ id: owner.userId }) },
     "@/lib/marketing-settings": { ...lib, readProviderSettings: async () => ({ id: "AW-123456789", enabled: false, verifiedAt: null }) },
     "@/lib/db-transaction": { withDbTransaction: async fn => fn(null) },
@@ -2538,8 +2612,8 @@ test("saving Google Ads does not change Meta settings and changing ID resets onl
 });
 
 
-test("organizer WhatsApp uses valid Brazilian mobile numbers and an encoded personalized message", () => {
-  const { OrganizerMobileSchema, formatBrazilianMobile, organizerWhatsAppUrl, organizerWhatsAppMessage } = loadSource("lib/phone.ts", {});
+test("organizer WhatsApp uses valid Brazilian mobile numbers and an encoded personalized message", async () => {
+  const { OrganizerMobileSchema, formatBrazilianMobile, organizerWhatsAppUrl, organizerWhatsAppMessage } = await loadSource("lib/phone.ts", {});
   assert.equal(formatBrazilianMobile("11912345678"), "(11) 9 1234-5678");
   assert.equal(OrganizerMobileSchema.parse("(11) 9 1234-5678"), "11912345678");
   assert.equal(organizerWhatsAppUrl("+55 (11) 9 1234-5678"), "https://wa.me/5511912345678");
@@ -2558,13 +2632,13 @@ test("organizer WhatsApp uses valid Brazilian mobile numbers and an encoded pers
 
 
 test("expired invitation exposes only event name and closure flag, not private details", async () => {
-  const visibility = loadSource("lib/invitation-visibility.ts", {});
+  const visibility = await loadSource("lib/invitation-visibility.ts", {});
   const deadline = new Date("2026-01-01T00:00:00Z");
   assert.equal(visibility.confirmationDeadlinePassed(deadline, deadline.getTime() - 1), false);
   assert.equal(visibility.confirmationDeadlinePassed(deadline, deadline.getTime()), true);
   assert.equal(visibility.confirmationDeadlinePassed(null), false);
   const stored = { _id: ownEventId, eventName: "Celebração", rsvpDeadline: new Date(0), addressOfEvent: "Privado", dateOfEvent: "2026-01-01", timeOfEvent: "19:00", image: "secret", locationUrl: "secret", invitationPublished: { message: "Privado" } };
-  const { GET } = loadSource("app/api/rsvp/[eventId]/invitation/route.ts", {
+  const { GET } = await loadSource("app/api/rsvp/[eventId]/invitation/route.ts", {
     "@/lib/invitation-visibility": visibility,
     "@/lib/mongodb": async () => {},
     "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }) },
@@ -2581,9 +2655,9 @@ test("expired invitation exposes only event name and closure flag, not private d
 
 test("expired guest gift list cannot be read or mutated", async () => {
   let authenticated = false;
-  const { GET, POST } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+  const { GET, POST } = await loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
     "@/lib/db-transaction": { withDbTransaction: async work => work({ fixtureTransaction: true }) },
-    "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
+    "@/lib/invitation-visibility": await loadSource("lib/invitation-visibility.ts", {}),
     "@/lib/rsvp-change-notification": { recordRSVPChanges: async () => assert.fail("must not notify for closed invitation") },
     "@/lib/gift-reservation-email": { sendGiftReservationEmail: async () => assert.fail("must not email for closed invitation") },
     "@/lib/mongodb": async () => {},
@@ -2605,11 +2679,11 @@ test("expired guest gift list cannot be read or mutated", async () => {
 });
 
 test("live billing balance is scoped to the authenticated organizer and version changes with credits", async () => {
-  const { organizerBillingVersion } = loadSource("lib/organizer-billing-version.ts", {});
+  const { organizerBillingVersion } = await loadSource("lib/organizer-billing-version.ts", {});
   let scope = null;
   let credits = 2;
   let calls = 0;
-  const { GET } = loadSource("app/api/organizador/saldo/route.ts", {
+  const { GET } = await loadSource("app/api/organizador/saldo/route.ts", {
     "next/server": { NextResponse, connection: async () => {} },
     "@/lib/mongodb": async () => {},
     "@/lib/organizer-auth": {
@@ -2639,8 +2713,8 @@ test("live billing balance is scoped to the authenticated organizer and version 
 });
 
 
-test("profile photo ownership is restricted to its own Cloudinary folder", () => {
-  const { managedProfilePhoto } = loadSource("lib/profile-photo.ts", {"@/lib/admin-settings":{}});
+test("profile photo ownership is restricted to its own Cloudinary folder", async () => {
+  const { managedProfilePhoto } = await loadSource("lib/profile-photo.ts", {"@/lib/admin-settings":{}});
   const photo = "https://res.cloudinary.com/demo/image/upload/v123/conviteplus/profiles/" + owner.userId + "/12345678-abcd-4321-abcd-123456789012.jpg";
   assert.ok(managedProfilePhoto(photo, owner.userId));
   assert.equal(managedProfilePhoto(photo, otherOrganization), null);

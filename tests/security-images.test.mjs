@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import sharp from "sharp";
-import { imageFixture, loadImageSource, uploadDependencies, successfulImageProvider } from "./helpers/security-images.mjs";
+import { imageFixture, uploadDependencies, successfulImageProvider } from "./helpers/security-images-vitest.mjs";
 
-const policy = loadImageSource("lib/cloudinary-upload-policy.ts");
-const { sanitizeImage, InvalidImageError } = loadImageSource("lib/image-sanitizer.ts");
+import * as policy from "../lib/cloudinary-upload-policy";
+import { importSecurityModule } from "./helpers/security-module-vitest.mjs";
+import { sanitizeImage, InvalidImageError } from "../lib/image-sanitizer";
 const owner = { type: "organization", id: "507f1f77bcf86cd799439011" };
 const eventId = "507f1f77bcf86cd799439012";
 const assetUrl = (id = owner.id) => `https://res.cloudinary.com/fixture/image/upload/v123/conviteplus/events/organization/${id}/cover/12345678-abcd-4321-abcd-123456789012.png`;
@@ -36,7 +37,7 @@ test("decoded JPEG PNG and WebP preserve pixels and orientation while stripping 
 });
 
 test("server upload signs only verified pixels, uses owner folders and commits a receipt before returning", async () => {
-  const calls = [], { uploader, receipts } = uploadDependencies();
+  const calls = [], { uploader, receipts } = await uploadDependencies();
   const original = globalThis.fetch; globalThis.fetch = successfulImageProvider(calls);
   try {
     const url = await uploader.uploadEventImage(multipart(await imageFixture("png", { metadata: true })), owner, "cover", 5 * 1024 * 1024);
@@ -53,12 +54,12 @@ test("server upload signs only verified pixels, uses owner folders and commits a
 test("invalid provider resource or failed ownership receipt never returns a usable upload response", async () => {
   const original = globalThis.fetch;
   try {
-    const { uploader, receipts } = uploadDependencies();
+    const { uploader, receipts } = await uploadDependencies();
     globalThis.fetch = async () => Response.json({ resource_type: "raw", public_id: "other", format: "html", bytes: 10, secure_url: "https://attacker.test/file.png" });
     await assert.rejects(uploader.uploadEventImage(multipart(await imageFixture()), owner, "cover", 1024 * 1024));
     assert.equal(receipts.length, 0);
     let called = false;
-    const failing = loadImageSource("lib/event-image-upload.ts", {
+    const failing = await importSecurityModule("lib/event-image-upload.ts", {
       "@/lib/mongodb": async () => {}, "@/lib/admin-settings": { getCloudinaryCredentials: async () => ({ cloudName: "fixture", apiKey: "key", apiSecret: "secret" }) },
       "@/models/ManagedImageDB": { create: async () => { called = true; throw new Error("receipt failed"); } },
     });
@@ -70,7 +71,7 @@ test("invalid provider resource or failed ownership receipt never returns a usab
 
 test("ownership claims run inside the event transaction and reject foreign, deleted and unregistered assets", async () => {
   const calls = [], session = { fixture: true };
-  const service = loadImageSource("lib/managed-event-images.ts", { "@/models/ManagedImageDB": { updateOne: async (filter, update, options) => {
+  const service = await importSecurityModule("lib/managed-event-images.ts", { "@/models/ManagedImageDB": { updateOne: async (filter, update, options) => {
     calls.push({ filter, update, options });
     return { matchedCount: filter.publicId.includes("/" + owner.id + "/") && filter.url === assetUrl() ? 1 : 0 };
   } } });
@@ -103,7 +104,7 @@ test("image deletion requires committed deletion and receipt references; legacy 
         updateOne: async (filter, update) => { if (update.$set.state === "deleting") state.claimed = true; return { modifiedCount: 1 }; },
       },
     };
-    const { deleteManagedCloudinaryImage } = loadImageSource("lib/cloudinary-assets.ts", deps);
+    const { deleteManagedCloudinaryImage } = await importSecurityModule("lib/cloudinary-assets.ts", deps);
     await deleteManagedCloudinaryImage("https://res.cloudinary.com/fixture/image/upload/conviteplus/events/12345678-abcd-4321-abcd-123456789012.jpg", [eventId]);
     await deleteManagedCloudinaryImage(assetUrl(), [eventId]); assert.equal(credentials, 0);
     state.live = false; await deleteManagedCloudinaryImage(assetUrl(), [eventId]); assert.equal(providerCalls, 0);
@@ -112,9 +113,9 @@ test("image deletion requires committed deletion and receipt references; legacy 
   } finally { globalThis.fetch = original; }
 });
 
-test("rich renderer rejects active format transformations and escapes hostile labels", () => {
-  const { safeRichImage, validateRichDocument } = loadImageSource("lib/rich-text/document.ts");
-  const { renderRichHTML } = loadImageSource("lib/rich-text/html.ts");
+test("rich renderer rejects active format transformations and escapes hostile labels", async () => {
+  const { safeRichImage, validateRichDocument } = await importSecurityModule("lib/rich-text/document.ts");
+  const { renderRichHTML } = await importSecurityModule("lib/rich-text/html.ts");
   for (const tail of ["f_svg/file.jpg", "f_html/file.png", "l_fetch:abcd/file.png", "x.svg", "file.png?evil=1", "raw/file.html"]) assert.equal(safeRichImage("https://res.cloudinary.com/demo/image/upload/" + tail), null, tail);
   const doc = { type: "doc", content: [{ type: "image", attrs: { src: assetUrl(), alt: '\" onerror=\"alert(1)', title: "<svg onload=alert(1)>", onerror: "alert(1)", style: "position:fixed" } }] };
   const valid = validateRichDocument(doc); assert.equal(valid.content[0].attrs.onerror, undefined);

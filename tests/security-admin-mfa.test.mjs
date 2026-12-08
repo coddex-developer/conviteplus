@@ -1,11 +1,11 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import nextServer from "next/server.js";
-import { securityModuleLoader } from "./helpers/security-module-loader.mjs";
+import { securityModuleLoader } from "./helpers/security-module-vitest.mjs";
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
 const { NextRequest } = nextServer;
 const load = securityModuleLoader();
-const totp = load("lib/admin-totp.ts");
+const totp = await load("lib/admin-totp.ts");
 const seed = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 
 test("TOTP agrees with all RFC 6238 SHA-1 test vectors including dates beyond 2038", () => {
@@ -32,10 +32,10 @@ test("TOTP accepts only six digits and one adjacent time step; recovery codes ar
   assert.equal(totp.recoveryCodeHash("actor-a", "123456"), null);
 });
 
-test("administrative credential version changes with credentials and requires an independent encryption key", () => {
+test("administrative credential version changes with credentials and requires an independent encryption key", async () => {
   const keys = ["ADMIN_USERNAME", "ADMIN_PASSWORD", "JWT_SECRET", "SETTINGS_ENCRYPTION_KEY"];
   const original = Object.fromEntries(keys.map(key => [key, process.env[key]]));
-  const auth = load("lib/admin-credentials.ts");
+  const auth = await load("lib/admin-credentials.ts");
   try {
     Object.assign(process.env, { ADMIN_USERNAME: "synthetic", ADMIN_PASSWORD: "synthetic-password", JWT_SECRET: "synthetic-jwt-secret-at-least-32-bytes", SETTINGS_ENCRYPTION_KEY: "synthetic-settings-key-at-least-32-bytes" });
     const first = auth.adminCredentialVersion(); assert.match(first, /^[a-f0-9]{64}$/);
@@ -45,7 +45,7 @@ test("administrative credential version changes with credentials and requires an
   } finally { for (const [key,value] of Object.entries(original)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
 });
 
-function oauthFixture(flow) {
+async function oauthFixture(flow) {
   let consumed = 0;
   const loader = securityModuleLoader({
     "shared/http/contract.ts": contractTestDependencies(),
@@ -57,7 +57,7 @@ function oauthFixture(flow) {
     "lib/session.ts": { issueSession: async () => { throw Error("unexpected session"); } },
     "lib/organizer-google.ts": { authenticateGoogleOrganizer: async () => { throw Error("unexpected organizer"); } },
   });
-  return { route: loader("app/api/guest/auth/google/callback/route.ts"), count: () => consumed };
+  return { route: await loader("app/api/guest/auth/google/callback/route.ts"), count: () => consumed };
 }
 function oauthRequest(state, browserState) {
   return new NextRequest("https://app.example.invalid/api/guest/auth/google/callback?code=synthetic&state=" + state,
@@ -66,7 +66,7 @@ function oauthRequest(state, browserState) {
 
 test("OAuth callback rejects state without its browser cookie before consuming the flow", async () => {
   const state = "S".repeat(43);
-  const fixture = oauthFixture({ mode: "login", verifier: "V".repeat(43), revision: "revision" });
+  const fixture = await oauthFixture({ mode: "login", verifier: "V".repeat(43), revision: "revision" });
   for (const cookie of [undefined, "X".repeat(43), "short"]) {
     const response = await fixture.route.GET(oauthRequest(state, cookie));
     assert.match(response.headers.get("location"), /googleError=state$/);
@@ -76,14 +76,14 @@ test("OAuth callback rejects state without its browser cookie before consuming t
 
 test("OAuth callback requires durable flow and never reuses cookie-only verifier or a consumed state", async () => {
   const state = "S".repeat(43);
-  const fixture = oauthFixture({ mode: "login", verifier: "V".repeat(43), revision: "revision" });
+  const fixture = await oauthFixture({ mode: "login", verifier: "V".repeat(43), revision: "revision" });
   assert.match((await fixture.route.GET(oauthRequest(state, state))).headers.get("location"), /googleError=unavailable$/);
   assert.match((await fixture.route.GET(oauthRequest(state, state))).headers.get("location"), /googleError=state$/);
   assert.equal(fixture.count(), 2);
 });
 
- test("admin password failures use a bounded progressive delay", () => {
-  const { adminLoginBackoffSeconds } = load("lib/admin-login-throttle.ts");
+ test("admin password failures use a bounded progressive delay", async () => {
+  const { adminLoginBackoffSeconds } = await load("lib/admin-login-throttle.ts");
   assert.deepEqual([1,2,3,4,5,6,7,8,1000].map(adminLoginBackoffSeconds), [0,0,30,60,120,240,480,900,900]);
  });
 
@@ -112,7 +112,7 @@ test("Google guest auto-linking requires Gmail/Workspace authority; existing sub
           emailLookups++; assert.equal(filter.emailVerified, true); return account;
         } }) },
       });
-      const { POST } = loader("app/api/guest/auth/google/one-tap/route.ts");
+      const { POST } = await loader("app/api/guest/auth/google/one-tap/route.ts");
       const response = await POST(new NextRequest("https://app.example.invalid/api/guest/auth/google/one-tap", {
         method: "POST", headers: { Origin: "https://app.example.invalid", "Content-Type": "application/json" }, body: JSON.stringify({ credential: "synthetic-credential-token" }),
       }));
@@ -140,7 +140,7 @@ test("OAuth callback also blocks external-mailbox takeover without creating or l
       "lib/session.ts": { issueSession: async () => { throw Error("Unexpected session"); } },
       "models/GuestAccountDB.ts": { findOne: filter => { reads++; assert.equal(filter.googleSub, "unlinked-google-sub"); return { select: async () => null }; } },
     });
-    const response = await loader("app/api/guest/auth/google/callback/route.ts").GET(oauthRequest(state, state));
+    const response = await (await loader("app/api/guest/auth/google/callback/route.ts")).GET(oauthRequest(state, state));
     assert.match(response.headers.get("location"), /googleError=verify_email$/); assert.equal(reads, 1);
   } finally { globalThis.fetch = originalFetch; }
 });
@@ -162,7 +162,7 @@ test("a checkout return session does not count as fresh authentication for priva
     } },
     "models/UserDB.ts": { exists: async () => true }, "models/OrganizationDB.ts": { exists: async () => true }, "models/OrganizationMemberDB.ts": { exists: async () => true },
   });
-  const response = await loader("app/api/organizador/checkout/[orderId]/retorno/route.ts").GET(new NextRequest("https://app.example.invalid/api/organizador/checkout/" + orderId + "/retorno?return_token=" + "R".repeat(43)), { params: Promise.resolve({ orderId }) });
+  const response = await (await loader("app/api/organizador/checkout/[orderId]/retorno/route.ts")).GET(new NextRequest("https://app.example.invalid/api/organizador/checkout/" + orderId + "/retorno?return_token=" + "R".repeat(43)), { params: Promise.resolve({ orderId }) });
   assert.equal(response.status, 307); assert.equal(restored, 1);
   assert.equal(new URL(response.headers.get("location")).pathname, "/organizador/checkout/" + orderId);
 });

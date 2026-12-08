@@ -1,3 +1,4 @@
+import Link from "next/link";
 
 import { AdminSearchFilters } from "@/components/dashboard/admin-search-filters";
 import { Types } from "mongoose";
@@ -16,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const organizationId = typeof organizacao === "string" && /^[a-f0-9]{24}$/i.test(organizacao) ? new Types.ObjectId(organizacao) : undefined;
   const query = typeof busca === "string" ? busca.trim().slice(0,100) : "";
   const kinds = [{value:"monthly",label:"Mensal"},{value:"package",label:"Avulso"},{value:"manual",label:"Registro manual"}];
-  const statuses = [{value:"approved",label:"Pago"},{value:"pending",label:"Aguardando pagamento"},{value:"processing",label:"Em processamento"},{value:"rejected",label:"Recusado"},{value:"canceled",label:"Cancelado ou expirado"},{value:"refunded",label:"Estornado"},{value:"partial",label:"Estorno parcial"},{value:"disputed",label:"Em contestação"}];
+  const statuses = [{value:"mediation",label:"Em mediação (produção)"},{value:"approved",label:"Pago"},{value:"pending",label:"Aguardando pagamento"},{value:"processing",label:"Em processamento"},{value:"rejected",label:"Recusado"},{value:"canceled",label:"Cancelado ou expirado"},{value:"refunded",label:"Estornado"},{value:"partial",label:"Estorno parcial"},{value:"disputed",label:"Em contestação"}];
   const methods = [{value:"pix",label:"Pix"},{value:"boleto",label:"Boleto"},{value:"card",label:"Cartão"},{value:"balance",label:"Saldo Mercado Pago"},{value:"unknown",label:"Não informado"}];
   const kind = kinds.some(option=>option.value===modalidade) ? modalidade! : "";
   const selectedStatus = statuses.some(option=>option.value===status) ? status! : "";
@@ -28,6 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const organizations = rows.map((row) => ({ id: String(row._id), name: row.name }));
   return <section className="premium-page space-y-5 p-4 sm:p-7">
     <PageHeader eyebrow="Cobrança" title="Pagamentos" description="Registre recebimentos e consulte o histórico da plataforma." />
+    <Link className="inline-flex min-h-11 items-center font-semibold text-app-brand-ink underline" href="/admin/pagamentos/relatorio">Consultar relatório financeiro</Link>
     <BillingNav current="Pagamentos" />
     <BillingFormPanel title="Registrar pagamento recebido">
       <p className="mb-3 text-sm text-app-ink-muted">Use esta opção depois de confirmar o recebimento. Gerencie a renovação em Assinaturas.</p>

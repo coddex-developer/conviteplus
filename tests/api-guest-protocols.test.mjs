@@ -1,35 +1,26 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { test } from "node:test";
-import ts from "typescript";
+import { test } from "vitest";
 import nextServer from "next/server.js";
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
+import { importSecurityModule } from "./helpers/security-module-vitest.mjs";
 import { createApiContract } from "../shared/http/contract.mjs";
 import * as routeContract from "../shared/http/route.mjs";
 
 const { NextRequest } = nextServer;
-const require = createRequire(import.meta.url);
 const origin = "https://conviteplus.test";
 const accountId = "507f1f77bcf86cd799439010";
 const eventId = "507f1f77bcf86cd799439013";
-function load(filename, dependencies) {
-  const source = readFileSync(new URL("../" + filename, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, { compilerOptions: {
-    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true,
-  } });
-  const deps = { "@/shared/http/contract": contractTestDependencies(), "@/shared/http/route": routeContract, ...dependencies };
-  const mod = { exports: {} };
-  Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : name === "@/lib/google-email-authority" ? load("lib/google-email-authority.ts", {}) : name === "@/lib/privacy/guard" ? load("lib/privacy/guard.ts", dependencies) : require(name), mod, mod.exports);
-  return mod.exports;
+async function load(filename, dependencies) {
+  return importSecurityModule(filename, { "@/shared/http/contract": contractTestDependencies(), "@/shared/http/route": routeContract, ...dependencies });
 }
+
 function json(path, method, data, headers = {}) {
   return new NextRequest(origin + path, { method, headers: { origin, "content-type": "application/json", ...headers }, body: JSON.stringify(data) });
 }
 
 test("guest photo contract authorizes before upload, bounds actual JSON bytes and preserves account scope", async () => {
   let authenticated = true, uploads = 0, updates = 0;
-  const { PATCH } = load("app/api/guest/account/photo/route.ts", {
+  const { PATCH } = await load("app/api/guest/account/photo/route.ts", {
     "@/lib/guest-auth": { getGuestSessionIdentity: async () => authenticated ? { accountId } : null, guestAuthorizationError: () => new Response(null, { status: 401 }) },
     "@/lib/profile-photo": { uploadProfilePhoto: async (id) => { assert.equal(id, accountId); uploads++; return "https://example.invalid/photo.jpg"; }, deleteProfilePhoto: async () => {} },
     "@/models/GuestAccountDB": { findOneAndUpdate(filter) { updates++; assert.deepEqual(filter, { _id: accountId, active: { $ne: false } }); return { select: () => ({ lean: async () => ({}) }) }; } },
@@ -52,7 +43,7 @@ test("guest photo contract authorizes before upload, bounds actual JSON bytes an
 });
 
 test("Google One Tap rejects cross-site and oversized credentials before an external token exchange", async () => {
-  const { POST } = load("app/api/guest/auth/google/one-tap/route.ts", {
+  const { POST } = await load("app/api/guest/auth/google/one-tap/route.ts", {
     "@/lib/admin-settings": { getGoogleOAuthSettings: async () => ({ enabled: true, publicAppUrl: origin }) },
     "@/lib/guest-login": { safeGuestReturnTo: () => "/convidado" },
     "@/lib/google-profile": { googleProfilePicture: () => null },
@@ -67,7 +58,7 @@ test("Google One Tap rejects cross-site and oversized credentials before an exte
 
 test("Google One Tap rejects malformed raw bytes before reading OAuth settings", async () => {
   let settingsReads = 0;
-  const { POST } = load("app/api/guest/auth/google/one-tap/route.ts", {
+  const { POST } = await load("app/api/guest/auth/google/one-tap/route.ts", {
     "@/lib/admin-settings": { getGoogleOAuthSettings: async () => { settingsReads++; return { enabled: false }; } },
     "@/lib/guest-login": {}, "@/lib/google-profile": {}, "@/lib/mongodb": {},
     "@/lib/session": {}, "@/lib/guest-email": {}, "@/models/GuestAccountDB": {},
@@ -95,13 +86,14 @@ test("legacy guest mutation guards accept loopback aliases only in isolated loca
     "@/lib/support-write": { createSupportTicketForAccount: unreachable },
     ...Object.fromEntries(["EventDB", "EventTicketConfigDB", "EventTicketLotDB", "EventTicketDB", "GuestAccountDB", "TicketWaitlistDB", "EventTicketOrderDB", "TicketTrafficDB", "UserDB", "SupportTicketDB", "SupportMessageDB"].map(name => ["@/models/" + name, {}])),
   };
-  const cases = [
+  const cases = [];
+  for (const [route, body, expected] of [
     ["conta/suspensa", true, 400],
     ["guest/events/[id]/ticket-waitlist", true, 400],
     ["guest/events/[id]/ticket", true, 401],
     ["guest/ticket-orders/[id]/resume", false, 404],
     ["public/ingressos/[id]/metrics", true, 400],
-  ].map(([route, body, expected]) => ({ route, body, expected, POST: load("app/api/" + route + "/route.ts", common).POST }));
+  ]) cases.push({ route, body, expected, POST: (await load("app/api/" + route + "/route.ts", common)).POST });
   const context = { params: Promise.resolve({ id: "invalid" }) };
   const request = (entry, requestOrigin = "http://127.0.0.1:3100", extra = {}, urlOrigin = "http://127.0.0.1:3100") => new NextRequest(urlOrigin + "/api/" + entry.route.replace("[id]", "invalid"), {
     method: "POST", headers: { ...(requestOrigin === null ? {} : { origin: requestOrigin }), ...(entry.body ? { "content-type": "application/json" } : {}), ...extra }, ...(entry.body ? { body: "{}" } : {}),
@@ -135,7 +127,7 @@ test("legacy guest mutation guards accept loopback aliases only in isolated loca
 test("legacy verification links require expiry and consume a proof atomically for the exact email", async () => {
   const proof = "H".repeat(43), token = accountId + "." + proof;
   let expiry, savedHash = "expected-hash", currentEmail = "guest@example.invalid", writes = 0;
-  const { GET } = load("app/api/guest/email/verify/route.ts", {
+  const { GET } = await load("app/api/guest/email/verify/route.ts", {
     "@/lib/mongodb": async () => {},
     "@/lib/guest-email": {
       splitEmailVerificationToken: () => ({ accountId, random: proof, hash: "expected-hash" }),
@@ -171,7 +163,7 @@ test("legacy verification links require expiry and consume a proof atomically fo
 
 test("unsubscribe keeps signed-capability HTML and rejects duplicate or oversized form input", async () => {
   let changes = 0;
-  const { GET, POST } = load("app/api/notificacoes/descadastrar/route.ts", {
+  const { GET, POST } = await load("app/api/notificacoes/descadastrar/route.ts", {
     "@/lib/mongodb": async () => {},
     "@/lib/notifications/unsubscribe": { readUnsubscribeToken: raw => raw === "signed-proof" ? accountId : null },
     "@/models/UserDB": { updateOne: async (filter) => { assert.deepEqual(filter, { _id: accountId, role: "organizer" }); changes++; } },
@@ -192,7 +184,7 @@ test("unsubscribe keeps signed-capability HTML and rejects duplicate or oversize
 
 test("anonymous ticket metrics retain consent, empty 204 and only an event-wide rate bucket", async () => {
   let enabled = false, writes = 0, rates = 0;
-  const { POST } = load("app/api/public/ingressos/[id]/metrics/route.ts", {
+  const { POST } = await load("app/api/public/ingressos/[id]/metrics/route.ts", {
     "@/shared/http/contract": { withApiContract: createApiContract({ consumeRate: () => { throw Error("Metrics must not use a visitor rate identifier"); } }) },
     "@/lib/ticketing/settings": { ticketValue: async () => enabled ? "true" : "false" },
     "@/lib/mongodb": async () => {},
@@ -212,7 +204,7 @@ test("anonymous ticket metrics retain consent, empty 204 and only an event-wide 
 });
 
 test("guest dashboard cursors bound both collections and preserve account isolation across equal timestamps", async () => {
-  const pagination = load("features/guest/server/list-pagination.ts", {});
+  const pagination = await load("features/guest/server/list-pagination.ts", {});
   const http = await import("../shared/http/route.mjs");
   const at = new Date("2026-01-01T00:00:00.000Z");
   const rows = Array.from({ length: 53 }, (_, n) => ({
@@ -239,7 +231,7 @@ test("guest dashboard cursors bound both collections and preserve account isolat
       } };
     } };
   }
-  const { GET } = load("app/api/guest/dashboard/route.ts", {
+  const { GET } = await load("app/api/guest/dashboard/route.ts", {
     "@/features/guest/server/list-pagination": pagination,
     "@/shared/http/route": http,
     "@/shared/http/rate-limit": { rateLimit: async () => true },
@@ -270,12 +262,12 @@ test("guest dashboard cursors bound both collections and preserve account isolat
 });
 
 test("RSVP lookup keeps its array format and advertises the next bounded page without accepting cursor operators", async () => {
-  const pagination = load("features/guest/server/list-pagination.ts", {});
+  const pagination = await load("features/guest/server/list-pagination.ts", {});
   const at = new Date("2026-01-01T00:00:00.000Z");
   const rows = Array.from({ length: 102 }, (_, n) => ({
     _id: (3000 + n).toString(16).padStart(24, "0"), accountId, eventId, createdAt: at, name: "Fixture", status: "confirmed", companionCount: 0,
   })).reverse();
-  const { POST } = load("app/api/rsvp/lookup/route.ts", {
+  const { POST } = await load("app/api/rsvp/lookup/route.ts", {
     "@/features/guest/server/list-pagination": pagination,
     "@/lib/mongodb": async () => {},
     "@/lib/guest-auth": { getGuestSessionIdentity: async () => ({ accountId }), guestAuthorizationError: () => new Response(null, { status: 401 }) },

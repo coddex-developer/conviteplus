@@ -1,26 +1,28 @@
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { test } from "node:test";
-import ts from "typescript";
+import { test, vi, afterEach } from "vitest";
+import { z } from "zod";
 import nextServer from "next/server.js";
 
 const { NextRequest } = nextServer;
-const requirePackage = createRequire(import.meta.url);
-function loadSource(path, dependencies) {
-  dependencies = { "@/shared/http/contract": contractTestDependencies(), ...dependencies };
-  const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, { compilerOptions: {
-    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true,
-  } });
-  const mod = { exports: {} };
-  Function("require", "module", "exports", outputText)(
-    name => Object.hasOwn(dependencies, name) ? dependencies[name] : requirePackage(name), mod, mod.exports,
-  );
-  return mod.exports;
-}
-
+afterEach(()=>{
+  vi.doUnmock("@/shared/http/contract");
+  vi.doUnmock("mongoose");
+  vi.doUnmock("@/lib/admin-auth");
+  vi.doUnmock("@/lib/account-access-email");
+  vi.doUnmock("@/lib/audit");
+  vi.doUnmock("@/lib/session");
+  vi.doUnmock("@/lib/phone");
+  vi.doUnmock("@/models/UserDB");
+  vi.doUnmock("@/models/GuestAccountDB");
+  vi.doUnmock("@/models/OrganizationMemberDB");
+  vi.doUnmock("@/models/GiftItemDB");
+  vi.doUnmock("@/models/IndividualInvitationDB");
+  vi.doUnmock("@/models/ParticipationRequestDB");
+  vi.doUnmock("@/models/RSVPDB");
+  vi.doUnmock("next/headers");
+  vi.resetModules();
+});
 const accountId = "123456789012345678901234";
 for (const kind of ["organizer", "guest"]) {
   test(kind + " suspension is admin-only, revokes sessions and preserves account data", async () => {
@@ -35,18 +37,34 @@ for (const kind of ["organizer", "guest"]) {
       findById: id => { assert.equal(id, accountId); return { session: async () => account }; },
       findOne: filter => { assert.deepEqual(filter, { _id: accountId, role: "organizer" }); return { session: async () => account }; },
     };
-    const route = "app/api/admin/" + (kind === "guest" ? "convidados" : "organizadores") + "/[id]/route.ts";
-    const { PATCH } = loadSource(route, {
-      mongoose,
+    const deps = {
+      "@/shared/http/contract": contractTestDependencies(),
       "@/lib/admin-auth": { getAdminSession: async () => actor, getFreshAdminSession: async () => actor },
       "@/lib/account-access-email": { sendAccountAccessEmail: async input => { notices.push(input); return "sent"; } },
       "@/lib/audit": { recordAudit: async (entry, tx) => { assert.equal(tx, session); audits.push(entry); } },
       "@/lib/session": { revokeSubjectSessions: async (role, subject, tx) => { assert.equal(tx, session); revocations.push({ role, subject }); } },
-      "@/lib/phone": { PhoneSchema: requirePackage("zod").z.string() },
+      "@/lib/phone": { PhoneSchema: z.string() },
       "@/models/UserDB": model, "@/models/GuestAccountDB": model,
       "@/models/OrganizationMemberDB": {}, "@/models/GiftItemDB": {}, "@/models/IndividualInvitationDB": {},
       "@/models/ParticipationRequestDB": {}, "@/models/RSVPDB": {},
-    });
+    }; 
+
+    vi.resetModules();
+    vi.doMock("@/shared/http/contract",()=>deps["@/shared/http/contract"]);
+    vi.doMock("mongoose",()=>({default:mongoose}));
+    vi.doMock("@/lib/admin-auth",()=>deps["@/lib/admin-auth"]);
+    vi.doMock("@/lib/account-access-email",()=>deps["@/lib/account-access-email"]);
+    vi.doMock("@/lib/audit",()=>deps["@/lib/audit"]);
+    vi.doMock("@/lib/session",()=>deps["@/lib/session"]);
+    vi.doMock("@/lib/phone",()=>deps["@/lib/phone"]);
+    vi.doMock("@/models/UserDB",()=>({default:model}));
+    vi.doMock("@/models/GuestAccountDB",()=>({default:model}));
+    vi.doMock("@/models/OrganizationMemberDB",()=>({default:{}}));
+    vi.doMock("@/models/GiftItemDB",()=>({default:{}}));
+    vi.doMock("@/models/IndividualInvitationDB",()=>({default:{}}));
+    vi.doMock("@/models/ParticipationRequestDB",()=>({default:{}}));
+    vi.doMock("@/models/RSVPDB",()=>({default:{}}));
+    const { PATCH } = kind === "guest" ? await import("@/app/api/admin/convidados/[id]/route") : await import("@/app/api/admin/organizadores/[id]/route");
     const send = body => PATCH(new NextRequest("https://example.test/api/admin/account", {
       method: "PATCH", headers: { origin: "https://example.test", "content-type": "application/json" }, body: JSON.stringify(body),
     }), { params: Promise.resolve({ id: accountId }) });
@@ -76,14 +94,14 @@ for (const kind of ["organizer", "guest"]) {
 test("guest session cannot authorize a suspended or removed account even with a valid token", async () => {
   let active = true;
   let session = { _id: "session", subjectId: accountId };
-  const { getGuestSessionIdentity } = loadSource("lib/guest-auth.ts", {
-    "next/headers": {},
-    "@/lib/session": { readSession: async () => session },
-    "@/models/GuestAccountDB": { exists: async filter => {
-      assert.deepEqual(filter, { _id: accountId, active: { $ne: false } });
-      return active ? { _id: accountId } : null;
-    } },
-  });
+  vi.resetModules();
+  vi.doMock("next/headers",()=>({cookies:()=>{throw Error("Unexpected cookie call");}}));
+  vi.doMock("@/lib/session",()=>({readSession:async()=>session}));
+  vi.doMock("@/models/GuestAccountDB",()=>({default:{exists:async filter=>{
+    assert.deepEqual(filter, { _id: accountId, active: { $ne: false } });
+    return active ? { _id: accountId } : null;
+  }}}));
+  const {getGuestSessionIdentity}=await import("@/lib/guest-auth");
   const request = new NextRequest("https://example.test/convidado");
   assert.deepEqual(await getGuestSessionIdentity(request), { accountId, sessionId: "session" });
   active = false;

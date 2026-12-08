@@ -1,5 +1,6 @@
 
 "use client";
+import {useConfirmAction} from "@/components/ui/use-confirm-action";
 
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
 export function IndividualInvitationControls({ eventId, guestId }: { eventId: string; guestId: string }) {
+ const {confirmAction,confirmationDialog}=useConfirmAction();
   const [link, setLink] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -48,7 +50,7 @@ export function IndividualInvitationControls({ eventId, guestId }: { eventId: st
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <Button type="submit" size="sm" disabled={pending}>{pending ? "Aguarde…" : "Gerar link"}</Button>
           <Button type="button" size="sm" variant="outline" disabled={pending}
-            onClick={() => { if (window.confirm("Revogar o link atual deste convidado?")) void update("DELETE"); }}>
+            onClick={async () => { if (await confirmAction("Revogar o link atual deste convidado?",{title:"Revogar convite?",confirmLabel:"Revogar link"})) void update("DELETE"); }}>
             Revogar link
           </Button>
         </div>
@@ -60,6 +62,7 @@ export function IndividualInvitationControls({ eventId, guestId }: { eventId: st
         <Button type="button" size="sm" variant="outline" className="mt-2"
           onClick={() => void navigator.clipboard.writeText(link).then(() => toast.success("Link copiado"), () => toast.error("Selecione e copie o endereço no campo acima."))}>Copiar link</Button>
       </div>}
+      {confirmationDialog}
     </details>
   );
 }

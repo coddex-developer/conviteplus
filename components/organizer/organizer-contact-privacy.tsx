@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlInput } from "@/components/ui/controls";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -22,7 +23,7 @@ export function OrganizerContactPrivacy({ enabled, canEnable, anotherOwner }: { 
   }
   return <div className="space-y-4">
     <label className="flex items-start gap-3 rounded-app-lg border border-app-line p-4">
-      <input type="checkbox" className="mt-1 size-4 accent-primary" checked={share} disabled={saving || (!canEnable && !enabled) || anotherOwner} onChange={event => setShare(event.target.checked)} />
+      <ControlInput type="checkbox" className="mt-1 size-4 accent-primary" checked={share} disabled={saving || (!canEnable && !enabled) || anotherOwner} onChange={event => setShare(event.target.checked)} />
       <span><strong className="block text-sm">Disponibilizar suporte por WhatsApp nos convites</strong><span className="mt-1 block text-xs text-app-ink-muted">Pessoas com acesso aos convites publicados desta organização poderão abrir uma conversa no WhatsApp com este número. Desative a opção quando desejar.</span></span>
     </label>
     {anotherOwner ? <p className="text-sm text-app-ink-muted">Outro proprietário já disponibilizou um contato nesta organização.</p> : !canEnable && <p className="text-sm text-app-ink-muted">Cadastre um celular válido com DDD nos dados da conta e use uma conta de proprietário para habilitar esta opção.</p>}

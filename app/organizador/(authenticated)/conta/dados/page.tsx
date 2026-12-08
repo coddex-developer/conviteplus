@@ -17,7 +17,7 @@ async function Profile() {
     <PageHeader eyebrow="Minha conta" title="Dados da conta" description="Gerencie sua foto, nome e telefone." />
     <section className="account-edit-card space-y-4">
       <div><p className="text-sm text-app-ink-muted">E-mail de acesso</p><p className="break-all font-medium">{user.login}</p><p className="mt-1 text-xs text-app-ink-muted">Seu e-mail de autenticação não é alterado por este formulário.</p></div>
-      <OrganizerProfileForm key={user.name + "|" + (user.phone ?? "")} name={user.name} phone={user.phone ?? ""} picture={(await resolveProfilePicture("organizer",user)) ?? ""} />
+      <OrganizerProfileForm candidate={process.env.VERCEL_ENV==="preview"&&process.env.CP_DESIGN_FOUNDATION_PILOT==="true"} key={user.name + "|" + (user.phone ?? "")} name={user.name} phone={user.phone ?? ""} picture={(await resolveProfilePicture("organizer",user)) ?? ""} />
       <Link href="/organizador/conta/seguranca" className="block text-sm font-medium text-app-brand-ink">Gerenciar privacidade e segurança</Link>
     </section>
   </main>;

@@ -1,4 +1,6 @@
 "use client";
+import { ControlButton, ControlInput } from "@/components/ui/controls";
+import {TimePicker} from "@/components/ui/time-picker";
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
@@ -173,7 +175,7 @@ function TemplateGallery({
         const active = selected === item.id;
         return (
           <article className="studio-template-card" data-selected={active ? "true" : undefined} key={item.id}>
-            <button
+            <ControlButton
               aria-pressed={active}
               className="studio-template-card__select"
               onClick={() => onSelect(item.id)}
@@ -198,10 +200,10 @@ function TemplateGallery({
                   {active && <Check className="size-3.5" />}
                 </span>
               </div>
-            </button>
-            <button className="studio-template-card__zoom" onClick={() => onZoom(item.id)} type="button">
+            </ControlButton>
+            <ControlButton className="studio-template-card__zoom" onClick={() => onZoom(item.id)} type="button">
               Ampliar modelo
-            </button>
+            </ControlButton>
           </article>
         );
       })}
@@ -731,7 +733,7 @@ export function InvitationStudio({
           const completed = index < furthestStep && !current;
           return (
             <li key={label}>
-              <button
+              <ControlButton
                 type="button"
                 aria-current={current ? "step" : undefined}
                 disabled={!ready || saving || index > furthestStep}
@@ -742,7 +744,7 @@ export function InvitationStudio({
                   {completed ? <Check aria-hidden="true" className="size-4" /> : index + 1}
                 </span>
                 <span>{label}</span>
-              </button>
+              </ControlButton>
             </li>
           );
         })}
@@ -767,7 +769,7 @@ export function InvitationStudio({
                 </div>
                 <div className="studio-occasion-grid">
                   {OCCASION_CATALOG.map(({ id, label }) => (
-                    <button
+                    <ControlButton
                       aria-pressed={draft.occasionSelected && draft.design.occasion === id}
                       className="studio-occasion-card"
                       key={id}
@@ -776,7 +778,7 @@ export function InvitationStudio({
                     >
                       <span aria-hidden="true" className="studio-occasion-card__icon">{occasionIcons[id] ?? "🎉"}</span>
                       <strong>{label}</strong>
-                    </button>
+                    </ControlButton>
                   ))}
                 </div>
               </>
@@ -793,8 +795,8 @@ export function InvitationStudio({
                 </div>
                 <div className="studio-catalog-toolbar">
                   <div className="studio-tabs" role="tablist" aria-label="Filtro de modelos">
-                    <button aria-pressed={catalogFilter === "recommended"} className="studio-tab" onClick={() => setCatalogFilter("recommended")} type="button">Recomendados</button>
-                    <button aria-pressed={catalogFilter === "all"} className="studio-tab" onClick={() => setCatalogFilter("all")} type="button">Todos os estilos</button>
+                    <ControlButton aria-pressed={catalogFilter === "recommended"} className="studio-tab" onClick={() => setCatalogFilter("recommended")} type="button">Recomendados</ControlButton>
+                    <ControlButton aria-pressed={catalogFilter === "all"} className="studio-tab" onClick={() => setCatalogFilter("all")} type="button">Todos os estilos</ControlButton>
                   </div>
                   <Button onClick={fillExample} size="sm" type="button" variant="ghost">Usar exemplo</Button>
                 </div>
@@ -814,7 +816,7 @@ export function InvitationStudio({
                     </p>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {savedTemplates.map((item) => (
-                        <button
+                        <ControlButton
                           key={item.id}
                           type="button"
                           className="rounded-xl border border-app-line bg-app-surface p-3 text-left"
@@ -825,7 +827,7 @@ export function InvitationStudio({
                         >
                           <strong className="block text-sm">{item.name}</strong>
                           <span className="mt-1 block text-xs text-app-ink-muted">{getInvitationTemplate(item.design.template).label}</span>
-                        </button>
+                        </ControlButton>
                       ))}
                     </div>
                   </div>
@@ -870,14 +872,12 @@ export function InvitationStudio({
                       label="Horário"
                       required
                     >
-                      <Input
+                      <TimePicker
                         aria-invalid={scheduleIssue?.field === "timeOfEvent"}
                         id={inputId("timeOfEvent")}
-                        maxLength={160}
                         min={draft.dateOfEvent === today ? currentTime : undefined}
-                        onChange={(event) => updateEventTime(event.target.value)}
+                        onValueChange={updateEventTime}
                         required
-                        type="time"
                         className="min-w-0 px-2 h-11"
                         value={draft.timeOfEvent}
                       />
@@ -920,7 +920,7 @@ export function InvitationStudio({
               <>
                 <div className="studio-heading"><p>Etapa 4 de 8 · Participação</p><h1>Confirmação de presença</h1><span>Defina como os convidados podem responder: Eu vou, Talvez ou Não vou.</span></div>
                 <section className="studio-details-panel">
-                  <label className="studio-toggle"><input type="checkbox" checked={Boolean(draft.rsvpDeadline)} onChange={event => event.target.checked ? updateDeadlineDate(draft.dateOfEvent) : update({ rsvpDeadline: "" })} disabled={!draft.dateOfEvent} />Definir prazo de resposta</label>
+                  <label className="studio-toggle"><ControlInput type="checkbox" checked={Boolean(draft.rsvpDeadline)} onChange={event => event.target.checked ? updateDeadlineDate(draft.dateOfEvent) : update({ rsvpDeadline: "" })} disabled={!draft.dateOfEvent} />Definir prazo de resposta</label>
                   {draft.rsvpDeadline && (<div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] gap-3 [&>*]:min-w-0 [&_input]:min-w-0">
                       <Field
                         error={scheduleIssue?.field === "rsvpDeadline" ? scheduleIssue.message : undefined}
@@ -942,15 +942,14 @@ export function InvitationStudio({
                         />
                       </Field>
                       <Field htmlFor={inputId("deadline-time")} label="Horário-limite">
-                        <Input
+                        <TimePicker
                           aria-invalid={scheduleIssue?.field === "rsvpDeadline"}
                           disabled={!draft.rsvpDeadline}
                           id={inputId("deadline-time")}
                           min={draft.rsvpDeadline.slice(0, 10) === today ? currentTime : undefined}
                           max={draft.rsvpDeadline.slice(0, 10) === draft.dateOfEvent ? draft.timeOfEvent || undefined : undefined}
-                          onChange={(event) => updateDeadlineTime(event.target.value)}
-                          className="min-w-0 px-2 h-11" type="time"
-                          value={draft.rsvpDeadline.slice(11, 16)}
+                          onValueChange={updateDeadlineTime}
+                          className="min-w-0 px-2 h-11" value={draft.rsvpDeadline.slice(11, 16)}
                         />
                       </Field>
                     </div>)}
@@ -959,7 +958,7 @@ export function InvitationStudio({
                   <h2>Participação dos convidados</h2>
                   <div className="studio-tab-panel">
                     <label className="studio-toggle">
-                      <input checked={draft.allowCompanions} onChange={(event) => update({ allowCompanions: event.target.checked })} type="checkbox" />
+                      <ControlInput checked={draft.allowCompanions} onChange={(event) => update({ allowCompanions: event.target.checked })} type="checkbox" />
                       Permitir acompanhantes
                     </label>
                     {draft.allowCompanions && (
@@ -985,8 +984,8 @@ export function InvitationStudio({
                       </div>
                     )}
                     <div className="studio-checks">
-                      <label><input checked={draft.allowRsvpChanges} onChange={(event) => update({ allowRsvpChanges: event.target.checked })} type="checkbox" />Permitir alterar a resposta</label>
-                      <label><input checked={draft.allowOpenList} onChange={(event) => update({ allowOpenList: event.target.checked })} type="checkbox" />Receber pedidos na lista aberta</label>
+                      <label><ControlInput checked={draft.allowRsvpChanges} onChange={(event) => update({ allowRsvpChanges: event.target.checked })} type="checkbox" />Permitir alterar a resposta</label>
+                      <label><ControlInput checked={draft.allowOpenList} onChange={(event) => update({ allowOpenList: event.target.checked })} type="checkbox" />Receber pedidos na lista aberta</label>
                      </div>
                     <details className="studio-advanced">
                       <summary>Perguntas personalizadas · {draft.design.questions.length}/5</summary>
@@ -1011,7 +1010,7 @@ export function InvitationStudio({
                               </Field>
                             )}
                             <div className="flex items-center justify-between gap-3">
-                              <label className="studio-toggle"><input checked={question.required} onChange={(event) => update({ design: { ...draft.design, questions: draft.design.questions.map((item) => item.id === question.id ? { ...item, required: event.target.checked } : item) } })} type="checkbox" />Obrigatória</label>
+                              <label className="studio-toggle"><ControlInput checked={question.required} onChange={(event) => update({ design: { ...draft.design, questions: draft.design.questions.map((item) => item.id === question.id ? { ...item, required: event.target.checked } : item) } })} type="checkbox" />Obrigatória</label>
                               <Button aria-label={`Remover pergunta ${index + 1}`} onClick={() => update({ design: { ...draft.design, questions: draft.design.questions.filter(({ id }) => id !== question.id) } })} size="icon" type="button" variant="ghost"><Trash2 /></Button>
                             </div>
                           </div>
@@ -1028,7 +1027,7 @@ export function InvitationStudio({
               <>
                 <div className="studio-heading"><p>Etapa 5 de 8 · Imagens</p><h1>Escolha a imagem do convite</h1><span>Use sua galeria ou uma foto disponível no ConvitePlus.</span></div>
                 <section className="studio-details-panel">
-                  <input ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
+                  <ControlInput ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
                   {draft.localCoverPending && !isLocalCover(draft.image) ? (
                     <p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm">A imagem local não está disponível neste navegador. Escolha a foto novamente ou selecione uma da biblioteca.</p>
                   ) : (
@@ -1043,7 +1042,7 @@ export function InvitationStudio({
                     <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => setShowLibrary(value => !value)}><Upload />Imagens do sistema</Button>
                   </div>
                   {showLibrary && <div className="grid max-h-[45dvh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
-                    {Array.from(new Map(INVITATION_TEMPLATE_CATALOG.map(item => [item.photo, item])).values()).map(item => <button type="button" key={item.photo} aria-pressed={draft.image === item.photo} onClick={() => chooseLibraryImage(item.photo)} className="overflow-hidden rounded-app-lg border border-app-line p-1 text-left"><span role="img" aria-label={item.label} className="block aspect-[4/3] rounded-lg bg-cover bg-center" style={{ backgroundImage: "url(" + JSON.stringify(item.photo) + ")" }} /><span className="block truncate px-1 py-1 text-xs">{item.label}</span></button>)}
+                    {Array.from(new Map(INVITATION_TEMPLATE_CATALOG.map(item => [item.photo, item])).values()).map(item => <ControlButton type="button" key={item.photo} aria-pressed={draft.image === item.photo} onClick={() => chooseLibraryImage(item.photo)} className="overflow-hidden rounded-app-lg border border-app-line p-1 text-left"><span role="img" aria-label={item.label} className="block aspect-[4/3] rounded-lg bg-cover bg-center" style={{ backgroundImage: "url(" + JSON.stringify(item.photo) + ")" }} /><span className="block truncate px-1 py-1 text-xs">{item.label}</span></ControlButton>)}
                   </div>}
                   {(draft.image || draft.localCoverPending) && <Button type="button" variant="ghost" onClick={() => chooseLibraryImage("")}><Trash2 />Usar imagem padrão do modelo</Button>}
                   <p className="text-xs text-app-ink-muted">Fotos recortadas ficam neste navegador até a publicação. Imagens do sistema sem alterações não precisam de upload.</p>
@@ -1068,7 +1067,7 @@ export function InvitationStudio({
                     ["appearance", "Aparência"],
                     ["content", "Blocos visíveis"],
                   ] as const).map(([value, label]) => (
-                    <button
+                    <ControlButton
                       aria-pressed={customizeTab === value}
                       className="studio-tab"
                       key={value}
@@ -1076,7 +1075,7 @@ export function InvitationStudio({
                       type="button"
                     >
                       {label}
-                    </button>
+                    </ControlButton>
                   ))}
                 </div>
 
@@ -1128,7 +1127,7 @@ export function InvitationStudio({
                         ["venue", "Local"],
                       ] as const).map(([block, label]) => (
                         <label key={block}>
-                          <input
+                          <ControlInput
                             checked={draft.design.blocks.includes(block)}
                             disabled={draft.design.blocks.length === 1 && draft.design.blocks.includes(block)}
                             onChange={(event) => update({
@@ -1155,7 +1154,7 @@ export function InvitationStudio({
               <>
                 <div className="studio-heading"><p>Etapa 7 de 8 · Presentes</p><h1>Lista de presentes</h1><span>Opcional. Os convidados poderão escolher presentes para o evento.</span></div>
                 <section className="studio-details-panel">
-                  <label className="studio-toggle"><input checked={draft.design.giftsEnabled} onChange={event => update({ design: { ...draft.design, giftsEnabled: event.target.checked } })} type="checkbox" />Adicionar lista de presentes</label>
+                  <label className="studio-toggle"><ControlInput checked={draft.design.giftsEnabled} onChange={event => update({ design: { ...draft.design, giftsEnabled: event.target.checked } })} type="checkbox" />Adicionar lista de presentes</label>
                     {draft.design.giftsEnabled && (
                       <div className="studio-advanced">
                         <h2 className="p-3">Presentes do convite · {draft.gifts.length}</h2>
@@ -1193,13 +1192,13 @@ export function InvitationStudio({
                     <ul className="mt-2 list-disc pl-5">
                       {missing.map((item) => (
                         <li key={item}>
-                          <button
+                          <ControlButton
                             className="underline underline-offset-2"
                             onClick={() => goTo(item === "Ocasião" ? 0 : item === "Modelo" ? 1 : item === "Imagem local" ? 4 : 2)}
                             type="button"
                           >
                             {item}
-                          </button>
+                          </ControlButton>
                         </li>
                       ))}
                     </ul>
@@ -1260,8 +1259,8 @@ export function InvitationStudio({
                 <h2>Prévia do convidado</h2>
               </div>
               <div className="studio-tabs studio-tabs--device studio-desktop-device-switch">
-                <button aria-pressed={previewDevice === "mobile"} className="studio-tab" onClick={() => setPreviewDevice("mobile")} type="button">Celular</button>
-                <button aria-pressed={previewDevice === "desktop"} className="studio-tab" onClick={() => setPreviewDevice("desktop")} type="button">Desktop</button>
+                <ControlButton aria-pressed={previewDevice === "mobile"} className="studio-tab" onClick={() => setPreviewDevice("mobile")} type="button">Celular</ControlButton>
+                <ControlButton aria-pressed={previewDevice === "desktop"} className="studio-tab" onClick={() => setPreviewDevice("desktop")} type="button">Desktop</ControlButton>
               </div>
             </div>
             <div className="flex flex-wrap justify-center gap-2"><Button type="button" size="sm" variant="outline" disabled={draft.design.effect === "none"} onClick={testEffect}><Sparkles aria-hidden="true" />Experimentar efeito</Button>{draft.design.opening !== "none" && <Button type="button" size="sm" variant="outline" onClick={replayOpening}>Repetir abertura</Button>}</div>
@@ -1289,18 +1288,18 @@ export function InvitationStudio({
             </DialogDescription>
           </DialogHeader>
           <div className="studio-finalize-options">
-            {!initialEvent?.published && <button disabled={saving} onClick={() => void createEventDraft(false)} type="button">
+            {!initialEvent?.published && <ControlButton disabled={saving} onClick={() => void createEventDraft(false)} type="button">
               <span>Salvar como rascunho</span>
               <small>Guarda o evento para continuar depois, sem consumir créditos.</small>
-            </button>}
-            {<button disabled={saving} onClick={() => void createEventDraft(true)} type="button">
+            </ControlButton>}
+            {<ControlButton disabled={saving} onClick={() => void createEventDraft(true)} type="button">
               <span>{initialEvent?.published ? "Salvar e atualizar convite" : "Publicar convite"}</span>
               <small>
                 {initialEvent?.published
                   ? "Aplica dados, design e presentes de uma vez ao convite no ar, mantendo respostas e link."
                   : "Use seu plano ou créditos. Se não tiver saldo disponível, escolha uma opção de publicação."}
               </small>
-            </button>}
+            </ControlButton>}
           </div>
           {uploading && <p role="status" className="text-sm">Enviando imagem · {uploadProgress}%</p>}
           {error && <p className="text-sm text-app-danger-ink" role="alert">{error}</p>}

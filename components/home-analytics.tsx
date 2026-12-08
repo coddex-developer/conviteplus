@@ -1,6 +1,8 @@
 "use client";
 
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import { useEffect, useRef, useState } from "react";
+import { createGoogleTagQueue } from "@/lib/marketing/google-tag-queue";
 
 type Choice = { analytics: boolean; marketing: boolean; version: 2; savedAt: number; providers: string };
 type PublicMarketing = { googleAdsId: string; metaPixelId: string; googleTrackInviteClick: boolean; metaTrackInviteClick: boolean };
@@ -81,11 +83,13 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
   const validChoice = choice?.providers === providers ? choice : null;
 
   useEffect(() => {
-    const saved = storedChoice();
-    setChoice(saved);
-    setAnalytics(saved?.analytics ?? false);
-    setMarketing(saved?.marketing ?? false);
-    setReady(true);
+    const timer = window.setTimeout(() => {
+      const saved = storedChoice();
+      setChoice(saved);
+      setAnalytics(saved?.analytics ?? false);
+      setMarketing(saved?.marketing ?? false);
+      setReady(true);
+    }, 0);
     const controller = new AbortController();
     fetch("/api/public/marketing", { cache: "no-store", signal: controller.signal })
       .then(async response => response.ok ? response.json() : disabled)
@@ -96,7 +100,7 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
         metaTrackInviteClick: data.metaTrackInviteClick === true,
       }); })
       .catch(() => { if (!controller.signal.aborted) setConfig(disabled); });
-    return () => controller.abort();
+    return () => { window.clearTimeout(timer); controller.abort(); };
   }, []);
 
   useEffect(() => {
@@ -114,7 +118,7 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
     const referrer = document.referrer ? new URL(document.referrer).origin : "";
     if (allowAnalytics || (allowMarketing && aw)) {
       w.dataLayer ??= [];
-      w.gtag ??= function () { w.dataLayer!.push(arguments); };
+      w.gtag ??= createGoogleTagQueue(w.dataLayer);
       if (!initialized.current) {
         w.gtag("consent", "default", consent(false, false));
         w.gtag("set", "ads_data_redaction", true);
@@ -213,15 +217,15 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
       <p>Usamos tecnologias essenciais para o site funcionar. Com sua autorização, também podemos medir acessos e mostrar anúncios do ConvitePlus no Google, Facebook e Instagram, conforme os serviços ativos.</p>
       <div className="space-y-2">
         <p className="text-xs"><strong>Essenciais:</strong> necessários para o funcionamento e segurança do site.</p>
-        {ga && <label className="flex items-start gap-2"><input type="checkbox" checked={validChoice || editing ? analytics : false} onChange={e => { if (!validChoice && !editing) { setMarketing(false); setEditing(true); } setAnalytics(e.target.checked); }} /><span><strong>Análise de visitas (Google Analytics)</strong><br />Entender acessos e melhorar o site.</span></label>}
-        {(aw || pixel) && <label className="flex items-start gap-2"><input type="checkbox" checked={validChoice || editing ? marketing : false} onChange={e => { if (!validChoice && !editing) { setAnalytics(false); setEditing(true); } setMarketing(e.target.checked); }} /><span><strong>Publicidade personalizada</strong><br />Permitir que {aw && pixel ? "Google e Meta" : aw ? "Google" : "Meta"} registrem sua visita e usem essa informação para anúncios e públicos de remarketing.</span></label>}
+        {ga && <label className="flex items-start gap-2"><ControlInput type="checkbox" checked={validChoice || editing ? analytics : false} onChange={e => { if (!validChoice && !editing) { setMarketing(false); setEditing(true); } setAnalytics(e.target.checked); }} /><span><strong>Análise de visitas (Google Analytics)</strong><br />Entender acessos e melhorar o site.</span></label>}
+        {(aw || pixel) && <label className="flex items-start gap-2"><ControlInput type="checkbox" checked={validChoice || editing ? marketing : false} onChange={e => { if (!validChoice && !editing) { setAnalytics(false); setEditing(true); } setMarketing(e.target.checked); }} /><span><strong>Publicidade personalizada</strong><br />Permitir que {aw && pixel ? "Google e Meta" : aw ? "Google" : "Meta"} registrem sua visita e usem essa informação para anúncios e públicos de remarketing.</span></label>}
       </div>
       <p className="text-xs">As categorias opcionais são independentes. Você pode recusar ou mudar sua escolha a qualquer momento, sem impedir o uso do site. <a href="/privacidade" className="underline">Privacidade e cookies</a>.</p>
       <div className="grid gap-2 sm:grid-cols-3">
-        <button type="button" className="rounded-lg border border-app-line px-3 py-2 font-semibold" onClick={() => save(false, false)}>Recusar opcionais</button>
-        <button type="button" className="rounded-lg border border-app-line px-3 py-2 font-semibold" onClick={() => save(validChoice || editing ? analytics : false, validChoice || editing ? marketing : false)}>Salvar escolhas</button>
-        <button type="button" className="rounded-lg bg-app-brand px-3 py-2 font-semibold text-app-brand-fg" onClick={() => save(true, true)}>Aceitar todos</button>
+        <ControlButton type="button" className="rounded-lg border border-app-line px-3 py-2 font-semibold" onClick={() => save(false, false)}>Recusar opcionais</ControlButton>
+        <ControlButton type="button" className="rounded-lg border border-app-line px-3 py-2 font-semibold" onClick={() => save(validChoice || editing ? analytics : false, validChoice || editing ? marketing : false)}>Salvar escolhas</ControlButton>
+        <ControlButton type="button" className="rounded-lg bg-app-brand px-3 py-2 font-semibold text-app-brand-fg" onClick={() => save(true, true)}>Aceitar todos</ControlButton>
       </div>
-    </section> : <button type="button" className="underline" onClick={() => { setAnalytics(validChoice?.analytics ?? false); setMarketing(validChoice?.marketing ?? false); setEditing(true); }}>Preferências de cookies</button>}
+    </section> : <ControlButton type="button" className="underline" onClick={() => { setAnalytics(validChoice?.analytics ?? false); setMarketing(validChoice?.marketing ?? false); setEditing(true); }}>Preferências de cookies</ControlButton>}
   </div>;
 }

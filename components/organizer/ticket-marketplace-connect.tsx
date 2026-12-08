@@ -1,4 +1,5 @@
 "use client";
+import { ControlButton } from "@/components/ui/controls";
 import { useState } from "react";
 export default function TicketMarketplaceConnect({mode="test"}:{mode?:"test"|"production"}) {
   const [busy, setBusy] = useState(false);
@@ -14,5 +15,5 @@ export default function TicketMarketplaceConnect({mode="test"}:{mode?:"test"|"pr
       window.location.assign(url.href);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Conexão indisponível."); setBusy(false); }
   }
-  return <div className="space-y-2"><button type="button" onClick={() => void connect()} disabled={busy} className="min-h-11 rounded-xl border border-app-line px-4 font-semibold disabled:opacity-50">Conectar conta Mercado Pago{mode==="test"?" de teste":""}</button><p role="status" className="text-sm">{message}</p></div>;
+  return <div className="space-y-2"><ControlButton type="button" onClick={() => void connect()} disabled={busy} className="min-h-11 rounded-xl border border-app-line px-4 font-semibold disabled:opacity-50">Conectar conta Mercado Pago{mode==="test"?" de teste":""}</ControlButton><p role="status" className="text-sm">{message}</p></div>;
 }

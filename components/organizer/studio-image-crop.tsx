@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlInput } from "@/components/ui/controls";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -132,7 +133,7 @@ export function StudioImageCrop({ file, onClose, onApply }: {
           </div>
         ) : <p className="text-sm text-app-ink-muted" role={failed ? "alert" : "status"}>{failed ? "Não foi possível abrir a imagem para recorte. Selecione uma foto da sua galeria." : "Preparando imagem…"}</p>}
       </div>
-      <label className="grid gap-1 text-sm font-medium">Zoom · {zoom}%<input type="range" min={100} max={300} value={zoom} disabled={saving || !source} onChange={event => setZoom(Number(event.target.value))} /></label>
+      <label className="grid gap-1 text-sm font-medium">Zoom · {zoom}%<ControlInput type="range" min={100} max={300} value={zoom} disabled={saving || !source} onChange={event => setZoom(Number(event.target.value))} /></label>
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Cancelar</Button>
         <Button type="button" variant="outline" disabled={saving || !source} onClick={() => { setZoom(100); setX(50); setY(50); }}>Redefinir</Button>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { paginationIndexes, inspectPaginationIndexes, applyPaginationIndexes } from "../scripts/migrate-api-pagination-indexes.mjs";
 
 function database(initial = {}) {

@@ -113,7 +113,7 @@ async function Automations({ searchParams }: Props) {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-heading text-xl font-semibold">Histórico</h2>
+        <h2 id="historico" className="font-heading text-xl font-semibold">Histórico</h2>
         <nav aria-label="Filtrar histórico" className="flex flex-wrap gap-2 text-sm">
           <Link href={link({ estado: "", antes: undefined })} className="rounded-full border border-app-line px-3 py-1.5">Todos os estados</Link>
           {NOTIFICATION_STATUSES.map((value) => <Link key={value} href={link({ estado: value, antes: undefined })} className={`rounded-full border px-3 py-1.5 ${status === value ? "border-app-brand bg-app-brand-soft font-semibold" : "border-app-line"}`}>{statusLabels[value][0]}</Link>)}

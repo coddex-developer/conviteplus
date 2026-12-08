@@ -1,0 +1,32 @@
+import {test,expect} from "@playwright/test";
+test("shared session confirmation never calls the browser dialog or sends a request on cancel",async({page,context})=>{
+ test.skip(process.env.VERCEL_ENV!=="preview","Requires preview test environment");
+ const uri=new URL(process.env.MONGODB_URI??"");
+ if(uri.protocol!=="mongodb:"||uri.hostname!=="127.0.0.1"||uri.port!=="27017"||uri.pathname!=="/conviteplus_ci_browser"||uri.username||uri.password||process.env.TICKETING_ISOLATED_TEST_DATABASE!=="true"||process.env.JWT_SECRET!=="ci-only-not-a-real-secret-0123456789")throw Error("Refusing non-local test database");
+ let native=0,requests=0;
+ page.on("dialog",async dialog=>{native++;await dialog.dismiss();});
+ await context.addCookies([{name:"conviteplus_organizer_session",value:"A".repeat(43),url:"http://127.0.0.1:3100",httpOnly:true,sameSite:"Lax"}]);
+ await page.route("**/api/organizador/auth?scope=all",async route=>{
+  expect(route.request().method()).toBe("DELETE");requests++;
+  await route.fulfill({status:503,contentType:"application/json",body:"{}"});
+ });
+ await page.goto("/organizador/conta/seguranca");
+ const open=page.getByRole("button",{name:"Sair de todos os dispositivos"});
+ await open.click();
+ const dialog=page.getByRole("alertdialog",{name:"Encerrar sessões?"});
+ await expect(dialog).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"Cancelar"})).toBeFocused();
+ await dialog.getByRole("button",{name:"Cancelar"}).click();
+ await expect(dialog).not.toBeVisible();
+ expect(requests).toBe(0);
+ await open.click();
+ await page.keyboard.press("Escape");
+ await expect(dialog).not.toBeVisible();
+ expect(requests).toBe(0);
+ await open.click();
+ await dialog.getByRole("button",{name:"Encerrar todas"}).click();
+ await expect(page.getByText("Não foi possível encerrar todas as sessões. Tente novamente.")).toBeVisible();
+ expect(requests).toBe(1);
+ expect(native).toBe(0);
+ await expect(open).toBeEnabled();
+});

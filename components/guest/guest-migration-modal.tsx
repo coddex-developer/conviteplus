@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import { FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -106,8 +107,8 @@ export function GuestMigrationModal({
                 Continuar com e-mail
               </Button>
               <form action="/api/guest/auth/google" method="get">
-                <input name="mode" type="hidden" value="link" />
-                <input name="next" type="hidden" value="/convidado" />
+                <ControlInput name="mode" type="hidden" value="link" />
+                <ControlInput name="next" type="hidden" value="/convidado" />
                 <Button className="w-full" size="lg" type="submit" variant="outline">
                   Continuar com Google
                 </Button>
@@ -119,7 +120,7 @@ export function GuestMigrationModal({
             <form className="space-y-3 pt-2" onSubmit={requestCode}>
               <label className="block space-y-2">
                 <span className="text-sm font-semibold">Seu e-mail</span>
-                <input
+                <ControlInput
                   autoComplete="email"
                   className={inputClass}
                   onChange={(event) => setEmail(event.target.value)}
@@ -132,13 +133,13 @@ export function GuestMigrationModal({
               <Button className="w-full" disabled={sending} size="lg" type="submit">
                 {sending ? "Enviando código..." : "Enviar código de segurança"}
               </Button>
-              <button
+              <ControlButton
                 className="w-full text-sm font-medium text-muted-foreground hover:text-primary"
                 onClick={() => setStep("choice")}
                 type="button"
               >
                 Voltar
-              </button>
+              </ControlButton>
             </form>
           )}
 
@@ -150,7 +151,7 @@ export function GuestMigrationModal({
               </p>
               <label className="block space-y-2">
                 <span className="text-sm font-semibold">Código</span>
-                <input
+                <ControlInput
                   autoComplete="one-time-code"
                   className={`${inputClass} text-center text-xl tracking-[0.5em]`}
                   inputMode="numeric"

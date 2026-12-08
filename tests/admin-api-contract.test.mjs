@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { test } from "node:test";
-import ts from "typescript";
+import { test } from "vitest";
 import nextServer from "next/server.js";
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
+import { importSecurityModule } from "./helpers/security-module-vitest.mjs";
 
 const requirePackage = createRequire(import.meta.url);
 const { NextRequest } = nextServer;
@@ -14,21 +13,11 @@ const recordId = "507f1f77bcf86cd799439020";
 const eventId = "507f1f77bcf86cd799439030";
 const accountId = "507f1f77bcf86cd799439040";
 
-function loadSource(path, dependencies) {
+async function loadSource(path, dependencies) {
   if (dependencies["@/lib/admin-auth"]?.getAdminSession && !dependencies["@/lib/admin-auth"].getFreshAdminSession) {
     dependencies = { ...dependencies, "@/lib/admin-auth": { ...dependencies["@/lib/admin-auth"], getFreshAdminSession: dependencies["@/lib/admin-auth"].getAdminSession } };
   }
-  const source = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  });
-  const mod = { exports: {} };
-  const contract = contractTestDependencies();
-  Function("require", "module", "exports", outputText)(name => {
-    if (name === "@/shared/http/contract") return contract;
-    return Object.hasOwn(dependencies, name) ? dependencies[name] : requirePackage(name);
-  }, mod, mod.exports);
-  return mod.exports;
+  return importSecurityModule(path, { "@/shared/http/contract": contractTestDependencies(), ...dependencies });
 }
 
 function request(path, method, body, headers = {}) {
@@ -44,7 +33,7 @@ test("admin guest creation authenticates and bounds input before writes, and rol
   let rows = [];
   let audits = [];
   const session = {};
-  const { POST } = loadSource("app/api/admin/convidados/route.ts", {
+  const { POST } = await loadSource("app/api/admin/convidados/route.ts", {
     "@/lib/admin-auth": { getAdminSession: async () => authorized ? { id: adminId } : null },
     "@/lib/phone": { PhoneSchema: requirePackage("zod").z.string().regex(/^\+\d{10,15}$/) },
     "@/lib/db-transaction": { withDbTransaction: async work => {
@@ -96,7 +85,7 @@ test("automation retry cannot commit or dispatch without its audit evidence", as
   let dispatched = 0;
   const audits = [];
   const session = {};
-  const { POST } = loadSource("app/api/admin/automacoes/route.ts", {
+  const { POST } = await loadSource("app/api/admin/automacoes/route.ts", {
     "@/lib/admin-auth": { getAdminSession: async () => ({ id: adminId }) },
     "@/lib/admin-settings": {},
     "@/lib/audit": { recordAudit: async (entry, actualSession) => {
@@ -142,7 +131,7 @@ test("automation retry cannot commit or dispatch without its audit evidence", as
 
 test("admin notification detail GET is read-only and keeps the legacy-event scope", async () => {
   const auth = { getAdminSession: async () => ({ id: adminId }), adminAuthorizationError: async () => null };
-  const { GET } = loadSource("app/api/dashboard/notifications/history/[type]/[id]/route.ts", {
+  const { GET } = await loadSource("app/api/dashboard/notifications/history/[type]/[id]/route.ts", {
     "@/lib/admin-auth": auth, "@/lib/mongodb": async () => {},
     "@/models/EventDB": {
       distinct: async (_key, filter) => { assert.deepEqual(filter, { organizationId: null }); return [eventId]; },
@@ -165,7 +154,7 @@ test("admin approval rolls back the RSVP if saving its decision fails, and accep
   let failSave = true;
   const session = {};
   const auth = { getAdminSession: async () => ({ id: adminId }), adminAuthorizationError: async () => null };
-  const { PATCH } = loadSource("app/api/dashboard/notifications/[id]/route.ts", {
+  const { PATCH } = await loadSource("app/api/dashboard/notifications/[id]/route.ts", {
     "@/lib/admin-auth": auth, "@/lib/mongodb": async () => {},
     "@/lib/db-transaction": { withDbTransaction: async work => {
       const before = structuredClone({ application, rsvps });
@@ -213,7 +202,7 @@ test("admin subscription nonce replays exactly once and rejects changed or unver
   let locked = false;
   let subscription = null;
   let writes = 0;
-  const { POST } = loadSource("app/api/admin/assinaturas/route.ts", {
+  const { POST } = await loadSource("app/api/admin/assinaturas/route.ts", {
     "@/lib/admin-auth": { getAdminSession: async () => ({ id: adminId }) },
     "@/lib/db-transaction": { withDbTransaction: async work => { locked = false; return work(session); } },
     "@/lib/billing": { lockOrganizationBilling: async (id, actual) => { assert.equal(id, organizationId); assert.equal(actual, session); locked = true; return true; } },

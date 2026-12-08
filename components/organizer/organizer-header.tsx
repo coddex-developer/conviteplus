@@ -1,5 +1,8 @@
 "use client";
 
+import { ThemePicker } from "@/components/ui/app-theme";
+
+import { ControlButton } from "@/components/ui/controls";
 import { BrandLogo } from "@/components/brand-logo";
 import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
@@ -102,11 +105,11 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
               <Icon size={18} aria-hidden="true" /><span className={compact ? "sr-only" : ""}>{title}</span>
             </Link>;
           })}
-          <button type="button" onClick={() => setOpen(true)} className={`mt-auto flex min-h-12 items-center gap-2 rounded-app-xl border border-app-line bg-app-surface p-2 text-left hover:border-app-brand/40 focus-visible:ring-2 focus-visible:ring-app-ring ${compact ? "justify-center" : ""}`} aria-label="Abrir menu de perfil" aria-haspopup="dialog" aria-expanded={open}>
+          <ControlButton type="button" onClick={() => setOpen(true)} className={`mt-auto flex min-h-12 items-center gap-2 rounded-app-xl border border-app-line bg-app-surface p-2 text-left hover:border-app-brand/40 focus-visible:ring-2 focus-visible:ring-app-ring ${compact ? "justify-center" : ""}`} aria-label="Abrir menu de perfil" aria-haspopup="dialog" aria-expanded={open}>
             {avatar("size-9 text-xs")}
             {!compact && <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{profile.name}</span><span className="block truncate text-xs text-app-ink-muted">{activePlan || "Minha conta"}</span></span>}
             {!compact && <ChevronDown className={`size-4 shrink-0 text-app-ink-muted motion-safe:transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />}
-          </button>
+          </ControlButton>
         </nav>
       </aside>
 
@@ -124,13 +127,14 @@ export function OrganizerHeader({ organization, availableCredits, profile, activ
           </Link>
           <div className="ml-auto flex min-w-0 max-w-[52%] items-center justify-end gap-1">{planBadge}{showCreditBadge && <CreditBalance count={availableCredits} />}</div>
           <OrganizerRequestBell />
-          <button type="button" className="flex min-h-11 shrink-0 items-center gap-0.5 rounded-full border border-app-line bg-app-surface p-0.5 pr-1.5 hover:border-app-brand/40 focus-visible:ring-2 focus-visible:ring-app-ring" aria-label="Abrir menu de perfil" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>{avatar("size-9 text-sm")}<ChevronDown aria-hidden="true" className={`size-3.5 text-app-ink-muted motion-safe:transition-transform ${open ? "rotate-180" : ""}`} /></button>
+          <ControlButton type="button" className="flex min-h-11 shrink-0 items-center gap-0.5 rounded-full border border-app-line bg-app-surface p-0.5 pr-1.5 hover:border-app-brand/40 focus-visible:ring-2 focus-visible:ring-app-ring" aria-label="Abrir menu de perfil" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>{avatar("size-9 text-sm")}<ChevronDown aria-hidden="true" className={`size-3.5 text-app-ink-muted motion-safe:transition-transform ${open ? "rotate-180" : ""}`} /></ControlButton>
         </div>
         </div>
       </header>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Seu perfil</DialogTitle><DialogDescription>Gerencie sua experiência no ConvitePlus.</DialogDescription></DialogHeader>
+          <ThemePicker/>
           <div className="flex items-center gap-3 rounded-[1.25rem] bg-app-surface-muted p-4">
             {avatar("size-14 text-lg")}
             <div className="min-w-0 flex-1"><p className="break-words font-heading text-lg font-semibold">{profile.name}</p><p className="break-all text-xs text-app-ink-muted">{profile.email}</p></div>

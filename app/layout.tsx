@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Outfit, Montserrat, Playfair_Display, Cormorant_Garamond, Dancing_Script, Lora } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
-import { Toaster } from "@/components/ui/sonner";
+import { GlobalToaster } from "@/components/ui/sonner";
 
 const invitePlayfair = Playfair_Display({ subsets: ["latin"], variable: "--font-invite-playfair", display: "swap" });
 const inviteCormorant = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-invite-cormorant", display: "swap" });
@@ -42,7 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         {children}
-        <Toaster position="top-right" richColors />
+        <GlobalToaster/>
       </body>
     </html>
   );

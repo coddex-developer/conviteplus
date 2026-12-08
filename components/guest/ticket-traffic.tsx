@@ -1,4 +1,5 @@
 "use client";
+import { ControlInput } from "@/components/ui/controls";
 import {useEffect,useRef,useState} from "react";
 export default function TicketTraffic({eventId}:{eventId:string}){
  const [allowed,setAllowed]=useState(false),seen=useRef(false);
@@ -10,5 +11,5 @@ export default function TicketTraffic({eventId}:{eventId:string}){
  window.addEventListener("conviteplus-ticket-selected",selected);
  return()=>window.removeEventListener("conviteplus-ticket-selected",selected);
  },[allowed,eventId]);
- return <label className="flex items-start gap-2 text-xs text-app-ink-muted"><input type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/>Permitir métricas anônimas desta visita (opcional, sem cookies ou publicidade).</label>;
+ return <label className="flex items-start gap-2 text-xs text-app-ink-muted"><ControlInput type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/>Permitir métricas anônimas desta visita (opcional, sem cookies ou publicidade).</label>;
 }

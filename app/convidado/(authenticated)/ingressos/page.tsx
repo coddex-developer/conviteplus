@@ -1,3 +1,4 @@
+import { requestTimeMs } from "@/lib/server-request-time";
 import {RichTextHtmlRenderer} from "@/components/ui/rich-text/rich-text-html-renderer";
 import {ticketMarketplaceMode} from "@/lib/ticketing/marketplace-mode";
 import { ticketValue } from "@/lib/ticketing/settings";
@@ -34,6 +35,7 @@ const labels = { reserved: "Aguardando pagamento ou conciliação", issued: "Vá
 async function Content() {
   if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") notFound();
   const identity = await getGuestSessionFromCookies();
+  const now = await requestTimeMs();
   if (!identity) redirect("/convidado/entrar");
   await dbConnect();
   const verified = await GuestAccountDB.exists({ _id: identity.accountId, active: { $ne: false }, emailVerified: true });
@@ -67,7 +69,7 @@ async function Content() {
         const lot=candidate&&String(candidate.eventId)===String(ticket.eventId)?candidate:undefined;
         const config = configsByEvent.get(String(ticket.eventId));
         const support=event?organizerWhatsAppUrl(contacts.get(String(event.organizationId)),organizerWhatsAppMessage(event.eventName??"Evento")):null;
-        const ended=Boolean(event?.ticketEndsAt&&Date.parse(event.ticketEndsAt)<=Date.now());
+        const ended=Boolean(event?.ticketEndsAt&&Date.parse(event.ticketEndsAt)<=now);
         const usable = !ended&&ticket.status === "issued" && Boolean(event && config?.enabled && !config.cancelledAt && (!ticket.orderId || !blockedOrders.has(String(ticket.orderId))));
         const status = config?.cancelledAt ? "Evento cancelado" : ended&&ticket.status==="issued" ? "Evento encerrado" : ticket.status === "issued" && !usable ? "Acesso indisponível · consulte o status" : labels[ticket.status] ?? "Indisponível";
         const subtitle = event?.dateOfEvent ? event.dateOfEvent.split("-").reverse().join("/") + (event.timeOfEvent ? " · " + event.timeOfEvent : "") : undefined;

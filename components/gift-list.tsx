@@ -1,5 +1,6 @@
 "use client";
 
+import { InvitationInput, InvitationTextarea } from "@/components/ui/invitation-controls";
 import { useEffect, useState } from "react";
 import { Gift } from "lucide-react";
 import { GiftTypeIcon } from "@/components/gift-type-icon";
@@ -50,8 +51,8 @@ function PixContribution({item,preview=false}:{item:DisplayGift;preview?:boolean
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="gift-editor-dialog"><DialogHeader className="pr-8"><DialogTitle>{item.name}</DialogTitle><DialogDescription>{preview?"Demonstração da contribuição. Nenhum pagamento será realizado.":"Faça a transferência diretamente pelo aplicativo do seu banco. Confira o recebedor e o valor antes de confirmar."}</DialogDescription></DialogHeader>
       {item.pixQr&&<div className="mx-auto max-w-64 rounded-xl bg-white p-3"><img src={item.pixQr} alt="QR Code Pix informado pelo organizador" className="block w-full object-contain" referrerPolicy="no-referrer"/></div>}
       {item.suggestedAmount? <p className="text-center font-semibold">Valor sugerido: {(item.suggestedAmount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</p>:<p className="text-center text-sm">Escolha o valor da contribuição no seu banco, se o código permitir.</p>}
-      {item.pixKey&&<div className="grid gap-2"><p className="text-xs font-semibold">Chave Pix</p><input readOnly className="w-full rounded-lg border border-app-line p-2 text-sm" value={item.pixKey}/><Button type="button" variant="outline" disabled={preview} onClick={()=>void copy(item.pixKey!)}>Copiar chave Pix</Button></div>}
-      {item.pixCopyPaste&&<div className="grid gap-2"><p className="text-xs font-semibold">Pix copia e cola</p><textarea readOnly className="w-full rounded-lg border border-app-line p-2 text-xs" rows={3} value={item.pixCopyPaste}/><Button type="button" disabled={preview} onClick={()=>void copy(item.pixCopyPaste!)}>Copiar código Pix</Button></div>}
+      {item.pixKey&&<div className="grid gap-2"><p className="text-xs font-semibold">Chave Pix</p><InvitationInput readOnly className="w-full rounded-lg border border-app-line p-2 text-sm" value={item.pixKey}/><Button type="button" variant="outline" disabled={preview} onClick={()=>void copy(item.pixKey!)}>Copiar chave Pix</Button></div>}
+      {item.pixCopyPaste&&<div className="grid gap-2"><p className="text-xs font-semibold">Pix copia e cola</p><InvitationTextarea readOnly className="w-full rounded-lg border border-app-line p-2 text-xs" rows={3} value={item.pixCopyPaste}/><Button type="button" disabled={preview} onClick={()=>void copy(item.pixCopyPaste!)}>Copiar código Pix</Button></div>}
       {message&&<p role="status" className="text-sm">{message}</p>}
       <p className="text-xs text-app-ink-muted">O ConvitePlus não processa nem confirma esse pagamento.</p>
     </DialogContent></Dialog></>;

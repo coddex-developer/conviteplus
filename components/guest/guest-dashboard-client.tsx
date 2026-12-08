@@ -1,13 +1,11 @@
 "use client";
-
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
-  CheckCircle2,
   ChevronRight,
-  Clock3,
   MapPin,
   Search,
   Sparkles,
@@ -20,6 +18,7 @@ import { EventCore, GuestStatus } from "@/lib/event-management-types";
 import type { GuestAccount } from "@/components/guest/guest-account-settings-dialog";
 import { useGuestSettings } from "@/components/guest/contexts/GuestSettingsContext";
 import { GuestProfileModal } from "@/components/guest/guest-profile-modal";
+import { GuestDashboardSummary } from "@/components/guest/guest-dashboard-summary";
 import { PageSpinner } from "@/components/ui/page-spinner";
 
 type GuestResponse = {
@@ -205,9 +204,9 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
         {!loadError && <PageSpinner mode="section" label="Verificando sessão" />}
         {loadError && <p role="alert">{loadError}</p>}
         {loadError && (
-          <button className="mt-4 rounded-xl border px-4 py-2" onClick={() => void refreshDashboard()} type="button">
+          <ControlButton className="mt-4 rounded-xl border px-4 py-2" onClick={() => void refreshDashboard()} type="button">
             Tentar novamente
-          </button>
+          </ControlButton>
         )}
       </main>
     );
@@ -311,13 +310,13 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
                     ser adicionado agora ou depois nas configurações da conta.
                   </p>
                 </div>
-                <button
+                <ControlButton
                   className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
                   onClick={openSettings}
                   type="button"
                 >
                   Adicionar telefone
-                </button>
+                </ControlButton>
               </section>
             )}
 
@@ -351,34 +350,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
         )}
 
         {view === "overview" && (
-          <section aria-label="Resumo dos seus convites" className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
-            <article className="rounded-2xl border border-app-line bg-app-surface p-5 shadow-app-xs">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-app-brand-soft text-app-brand-ink">
-                <CalendarDays className="size-4" aria-hidden="true" />
-              </span>
-              <p className="mt-4 text-xs font-medium text-app-ink-muted">Convites recebidos</p>
-              <p className="mt-1 font-heading text-3xl font-semibold">{data.responses.length}</p>
-              <Link className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-app-brand-ink" href="/convidado/convites">
-                Ver detalhes <ChevronRight className="size-3.5" aria-hidden="true" />
-              </Link>
-            </article>
-            <article className="rounded-2xl border border-app-line bg-app-surface p-5 shadow-app-xs">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700">
-                <CheckCircle2 className="size-4" aria-hidden="true" />
-              </span>
-              <p className="mt-4 text-xs font-medium text-app-ink-muted">Presenças confirmadas</p>
-              <p className="mt-1 font-heading text-3xl font-semibold">{confirmedResponses}</p>
-              <p className="mt-2 text-xs text-app-ink-muted">Sua resposta já foi registrada.</p>
-            </article>
-            <article className="col-span-2 rounded-2xl border border-app-line bg-app-surface p-5 shadow-app-xs lg:col-span-1">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-700">
-                <Clock3 className="size-4" aria-hidden="true" />
-              </span>
-              <p className="mt-4 text-xs font-medium text-app-ink-muted">Aguardando resposta</p>
-              <p className="mt-1 font-heading text-3xl font-semibold">{pendingResponses}</p>
-              <p className="mt-2 text-xs text-app-ink-muted">Revise as celebrações pendentes.</p>
-            </article>
-          </section>
+          <GuestDashboardSummary received={data.responses.length} confirmed={confirmedResponses} pending={pendingResponses} />
         )}
 
         <section className="mt-9 scroll-mt-24" id="my-events">
@@ -386,7 +358,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
             {data.responses.length > 0 && (
               <label className="relative block w-full sm:max-w-sm">
                 <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <input
+                <ControlInput
                   aria-label="Buscar nos meus eventos"
                   className="h-11 w-full rounded-xl border border-border bg-card pl-10 pr-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10"
                   onChange={(event) => setSearchQuery(event.target.value)}
@@ -541,7 +513,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
                     <span className="text-sm text-muted-foreground">{requestLabels[request.status]}</span>
                   </div>
                   {request.status === "pending" && (
-                    <button
+                    <ControlButton
                       className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-destructive/20 px-3 text-sm font-semibold text-destructive transition hover:bg-destructive/5 disabled:cursor-not-allowed disabled:opacity-60"
                       disabled={cancellingRequestId === request._id}
                       onClick={() => void cancelParticipationRequest(request)}
@@ -551,7 +523,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
                       {cancellingRequestId === request._id
                         ? "Cancelando..."
                         : "Cancelar solicitação"}
-                    </button>
+                    </ControlButton>
                   )}
                 </article>
               ))}

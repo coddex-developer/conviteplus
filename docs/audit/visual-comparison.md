@@ -1,0 +1,7 @@
+# Comparação visual de convites publicados
+
+Referência original pré-alterações de runtime: commit 2781c3fe875d8e9eb2b52c0be7ada4a073ba225c, run 48059018689, artefato conviteplus-invitation-visual (ID 16167356749). Run concluído com sucesso. A referência foi capturada em ambiente sintético. O artefato expira em 22/12/2026; preservar uma cópia aprovada e versionar o manifesto antes de depender dele para longo prazo.
+
+O novo CI na branch refactor/phase-0-audit baixa a referência fixa com permissão Actions de leitura, compara inventário de capturas e pixels RGBA decodificados e publica dimensões, contagem de pixels diferentes, razão de diferença, maior delta e SHA256 dos pixels. Não atualiza automaticamente a referência. Ausência/adição de capturas bloqueia a comparação. Diferenças em dimensões ou pixels são evidências para revisão, não aprovação automática ou falha definitiva: fontes, relógios, animações e ambiente podem variar. Gate de equivalência estrita permanece aberto até revisar diferenças e fixar uma referência durável.
+
+A comparação não substitui as assertivas de autorização e layout existentes nem a revisão prévia/publicação e dos painéis. Não usa imagens de usuários. O decodificador PNG vem da dependência já fixada de qrcode (pngjs 5.0.0); sem alterações de dependências ou runtime. Três testes cobrem comparação, inventário e rejeição de referências incompletas. Rollback: reverter o commit de comparação.

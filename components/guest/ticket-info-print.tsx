@@ -1,4 +1,5 @@
 "use client";
+import { ControlButton } from "@/components/ui/controls";
 export function TicketInfoPrint({title,subtitle,information}:{title:string;subtitle:string;information:string[]}){
  function print(){
   const frame=document.createElement("iframe");frame.title="Informações do ingresso";frame.setAttribute("aria-hidden","true");Object.assign(frame.style,{position:"fixed",width:"1px",height:"1px",opacity:"0",pointerEvents:"none",border:"0"});document.body.appendChild(frame);
@@ -9,5 +10,5 @@ export function TicketInfoPrint({title,subtitle,information}:{title:string;subti
   for(const value of [subtitle,"Informações do ingresso — não é autorização de entrada.",...information]){if(!value)continue;const p=doc.createElement("p");p.textContent=value;doc.body.appendChild(p);}
   w.addEventListener("afterprint",()=>frame.remove(),{once:true});w.focus();w.print();setTimeout(()=>frame.remove(),60000);
  }
- return <button type="button" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-app-line px-3 text-sm font-semibold" onClick={print}>Imprimir / salvar PDF de informações</button>;
+ return <ControlButton type="button" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-app-line px-3 text-sm font-semibold" onClick={print}>Imprimir / salvar PDF de informações</ControlButton>;
 }

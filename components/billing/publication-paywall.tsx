@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -293,7 +294,7 @@ export function PublicationPaywall({
                     const selectable = available && compatible;
                     const selectedOffer = selectedPlan === offer.id;
                     return (
-                      <button
+                      <ControlButton
                         type="button"
                         key={offer.id}
                         disabled={!selectable}
@@ -314,7 +315,7 @@ export function PublicationPaywall({
                         </ul>
                         {!available && <p className="mt-3 text-xs font-semibold text-app-ink-muted">Contratação indisponível.</p>}
                         {available && !compatible && <p className="mt-3 text-xs font-semibold text-app-danger-ink">Não comporta a quantidade atual de pessoas.</p>}
-                      </button>
+                      </ControlButton>
                     );
                   })}
                 </div>
@@ -323,7 +324,7 @@ export function PublicationPaywall({
               {!entitlements.publicationAllowed && !hasMonthlyCoverage && selected && data.checkoutAvailability[selected.purchaseKind] && (
                 <div className="space-y-4 rounded-[1.25rem] border border-app-line bg-app-surface-muted/50 p-4">
                   {!event?.localCoverPending && <label className="flex min-h-11 items-center gap-3 text-sm">
-                    <input type="checkbox" checked={autoPublish} onChange={(event) => setAutoPublish(event.target.checked)} />
+                    <ControlInput type="checkbox" checked={autoPublish} onChange={(event) => setAutoPublish(event.target.checked)} />
                     Publicar meu convite automaticamente após a confirmação
                   </label>}
                   <p className="text-xs leading-5 text-app-ink-muted">

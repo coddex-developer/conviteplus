@@ -1,25 +1,20 @@
+import "next/dist/server/node-environment-baseline.js";
+import { importSecurityModule } from "./helpers/security-module-vitest.mjs";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { test } from "node:test";
-import ts from "typescript";
+import { test } from "vitest";
 import nextServer from "next/server.js";
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
 
-const require = createRequire(import.meta.url);
 const { NextRequest, NextResponse } = nextServer;
 const origin = "https://conviteplus.test";
 const scope = { userId: "507f1f77bcf86cd799439010", organizationId: "507f1f77bcf86cd799439011" };
 const planId = "507f1f77bcf86cd799439012";
 const nonce = "a0a80121-1234-4abc-8abc-111111111111";
 function loadRoute(dependencies) {
-  const source = readFileSync(new URL("../app/api/organizador/assinatura/route.ts", import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
-  const mod = { exports: {} };
-  Function("require", "module", "exports", outputText)(name => Object.hasOwn(dependencies, name) ? dependencies[name] : require(name), mod, mod.exports);
-  return mod.exports;
+  return importSecurityModule("app/api/organizador/assinatura/route.ts", dependencies);
 }
-function fixture() {
+
+async function fixture() {
   let actor = scope;
   let subscription = {
     _id: "507f1f77bcf86cd799439013", organizationId: scope.organizationId,
@@ -54,7 +49,7 @@ function fixture() {
       catch (error) { subscription = before.subscription; receipts = before.receipts; throw error; }
     } },
   };
-  const { PATCH } = loadRoute(dependencies);
+  const { PATCH } = await loadRoute(dependencies);
   return {
     call(input = { action: "change_plan", planId, reason: "Trocar cobertura", nonce }, requestOrigin = origin) {
       return PATCH(new NextRequest(origin + "/api/organizador/assinatura", { method: "PATCH", headers: { origin: requestOrigin, "Content-Type": "application/json" }, body: JSON.stringify(input) }));
@@ -66,7 +61,7 @@ function fixture() {
 }
 
 test("subscription commands replay the same nonce without another state write or ledger entry", async () => {
-  const f = fixture();
+  const f = await fixture();
   const first = await f.call(); assert.equal(first.status, 200); const payload = await first.json();
   assert.equal(f.receipts.length, 1); assert.equal(f.subscription.__v, 1);
   assert.equal(f.subscription.pendingPlanId, planId);
@@ -78,7 +73,7 @@ test("subscription commands replay the same nonce without another state write or
 });
 
 test("subscription state rolls back with the ledger and an identical retry can succeed", async () => {
-  const f = fixture(); f.failLedger(true);
+  const f = await fixture(); f.failLedger(true);
   const denied = await f.call(); assert.equal(denied.status, 500); const body = await denied.json(); assert.equal(body.code, "OFFER_UNAVAILABLE"); assert.equal(body.message, "Não foi possível concluir a solicitação.");
   assert.equal(f.subscription.pendingPlanId, undefined); assert.equal(f.subscription.__v, 0); assert.equal(f.receipts.length, 0);
   f.failLedger(false); assert.equal((await f.call()).status, 200);
@@ -86,7 +81,7 @@ test("subscription state rolls back with the ledger and an identical retry can s
 });
 
 test("subscription cancellation preserves the provider idempotency key and replays before another provider request", async () => {
-  const f = fixture(); f.subscription.providerSubscriptionId = "fixture-agreement";
+  const f = await fixture(); f.subscription.providerSubscriptionId = "fixture-agreement";
   const input = { action: "cancel", reason: "Cancelar renovação", nonce };
   f.providerOkay(false); assert.equal((await f.call(input)).status, 502);
   assert.equal(f.receipts.length, 0); assert.equal(f.subscription.status, "active");
@@ -98,7 +93,7 @@ test("subscription cancellation preserves the provider idempotency key and repla
 });
 
 test("subscription commands retain authentication, organization scope, origin and strict payload guards", async () => {
-  const f = fixture(); f.actor(null); assert.equal((await f.call()).status, 401);
+  const f = await fixture(); f.actor(null); assert.equal((await f.call()).status, 401);
   f.actor({ ...scope, organizationId: "507f1f77bcf86cd799439099" }); assert.equal((await f.call()).status, 409);
   f.actor(scope); assert.equal((await f.call(undefined, "https://foreign.invalid")).status, 403);
   assert.equal((await f.call({ action: "cancel", reason: "Motivo", nonce, enabled: true })).status, 400);

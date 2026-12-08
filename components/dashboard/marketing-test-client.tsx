@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { createGoogleTagQueue } from "@/lib/marketing/google-tag-queue";
 import type { MarketingProvider } from "@/lib/marketing-settings";
 type Pixel = ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue: unknown[]; push?: Pixel; loaded?: boolean; version?: string };
 type TestWindow = Window & { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void; fbq?: Pixel; _fbq?: Pixel };
@@ -20,7 +21,7 @@ export function MarketingTestClient({ provider, id, expiresAt }: { provider: Mar
     node.onerror = () => setStatus("error");
     if (provider === "google-ads") {
       w.dataLayer ??= [];
-      w.gtag ??= function () { w.dataLayer!.push(arguments); };
+      w.gtag ??= createGoogleTagQueue(w.dataLayer);
       w.gtag("consent", "default", { analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
       w.gtag("consent", "update", { analytics_storage: "denied", ad_storage: "granted", ad_user_data: "granted", ad_personalization: "granted" });
       w.gtag("js", new Date());

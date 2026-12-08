@@ -1,34 +1,32 @@
-import { memoryWebhookReplay, domainEventBoundary } from "./helpers/security-protocols.mjs";
+import { memoryWebhookReplay, domainEventBoundary } from "./helpers/security-protocols-vitest.mjs";
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { test } from "vitest";
+import { importSecurityModule } from "./helpers/security-module-vitest.mjs";
 import { createHash } from "node:crypto";
 import { SignJWT } from "jose";
-import ts from "typescript";
 import nextServer from "next/server.js";
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
-import { imageFixture, uploadDependencies, successfulImageProvider } from "./helpers/security-images.mjs";
+import { imageFixture, uploadDependencies, successfulImageProvider } from "./helpers/security-images-vitest.mjs";
 
-const require = createRequire(import.meta.url);
 const { NextRequest, NextResponse } = nextServer;
 const origin = "https://conviteplus.test";
 const actor = { userId: "507f1f77bcf86cd799439010", organizationId: "507f1f77bcf86cd799439011" };
-function load(filename, dependencies = {}) {
-  const source = readFileSync(new URL("../" + filename, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
-  const mod = { exports: {} };
-  const deps = { "@/shared/http/contract": contractTestDependencies(), "@/features/accounts/server/organizer-event-authorization": domainEventBoundary(dependencies), "@/lib/webhook-replay": memoryWebhookReplay(), ...dependencies };
-  Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : require(name), mod, mod.exports);
-  return mod.exports;
+async function load(filename, dependencies = {}) {
+  return importSecurityModule(filename, {
+    "@/shared/http/contract": contractTestDependencies(),
+    "@/features/accounts/server/organizer-event-authorization": domainEventBoundary(dependencies),
+    "@/lib/webhook-replay": await memoryWebhookReplay(),
+    ...dependencies,
+  });
 }
+
 const auth = { getOrganizerScope: async () => actor, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) };
 const jsonRequest = (url, method, body) => new NextRequest(origin + url, { method, headers: { origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 test("organizer notification mutation rejects unknown fields and only updates owned events or billing", async () => {
   const ownEvent = "507f1f77bcf86cd799439012", notification = "507f1f77bcf86cd799439013";
   const mutations = [];
-  const { PATCH } = load("app/api/organizador/notificacoes/route.ts", {
+  const { PATCH } = await load("app/api/organizador/notificacoes/route.ts", {
     "@/lib/organizer-auth": auth, "@/lib/mongodb": async () => {},
     "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "test" },
     "@/models/EventDB": { find: filter => { assert.equal(filter.organizationId, actor.organizationId); return { select: () => ({ lean: async () => [{ _id: ownEvent }] }) }; } },
@@ -49,8 +47,8 @@ test("organizer notification mutation rejects unknown fields and only updates ow
 
 test("multipart image upload is same-origin and rate limited before decoding or contacting the provider", async () => {
   let reads = 0;
-  const helpers = uploadDependencies({ credentials: async () => { reads++; return { cloudName: "fixture", apiKey: "public-fixture", apiSecret: "synthetic-fixture-secret" }; } });
-  const { POST } = load("app/api/organizador/uploads/image/route.ts", { "@/lib/organizer-auth": auth, ...helpers.dependencies });
+  const helpers = await uploadDependencies({ credentials: async () => { reads++; return { cloudName: "fixture", apiKey: "public-fixture", apiSecret: "synthetic-fixture-secret" }; } });
+  const { POST } = await load("app/api/organizador/uploads/image/route.ts", { "@/lib/organizer-auth": auth, ...helpers.dependencies });
   const url = origin + "/api/organizador/uploads/image";
   assert.equal((await POST(new NextRequest(url, { method: "POST", headers: { origin: "https://foreign.invalid" } }))).status, 403);
   assert.equal(reads, 0);
@@ -72,8 +70,8 @@ test("multipart image upload is same-origin and rate limited before decoding or 
 
 test("rich-image multipart validates one file, decoded pixels and transport bytes before external upload", async () => {
   let credentials = 0;
-  const helpers = uploadDependencies({ credentials: async () => { credentials++; return {}; } });
-  const { POST } = load("app/api/organizador/uploads/rich-image/route.ts", { "@/lib/organizer-auth": auth, ...helpers.dependencies });
+  const helpers = await uploadDependencies({ credentials: async () => { credentials++; return {}; } });
+  const { POST } = await load("app/api/organizador/uploads/rich-image/route.ts", { "@/lib/organizer-auth": auth, ...helpers.dependencies });
   const form = new FormData(); form.append("file", new File([await imageFixture()], "test.png", { type: "image/png" })); form.append("ignored", "not-allowed");
   const url = origin + "/api/organizador/uploads/rich-image";
   assert.equal((await POST(new NextRequest(url, { method: "POST", headers: { origin }, body: form }))).status, 400);
@@ -92,9 +90,9 @@ test("rich-image multipart validates one file, decoded pixels and transport byte
 test("organizer profile keeps the supported photo payload and rejects oversized streams before upload", async () => {
   let uploaded = 0;
   const user = { _id: actor.userId, name: "Previous", phone: "", profilePicture: null, save: async () => {} };
-  const { PATCH } = load("app/api/organizador/conta/route.ts", {
+  const { PATCH } = await load("app/api/organizador/conta/route.ts", {
     "@/lib/organizer-auth": auth,
-    "@/lib/phone": load("lib/phone.ts"),
+    "@/lib/phone": await load("lib/phone.ts"),
     "@/lib/audit": { recordAudit: async () => {} },
     "@/lib/db-transaction": { withDbTransaction: async work => work({}) },
     "@/lib/profile-photo": { uploadProfilePhoto: async () => { uploaded++; return "https://res.cloudinary.com/fixture/image/upload/test.jpg"; }, deleteProfilePhoto: async () => {} },
@@ -110,7 +108,7 @@ test("organizer profile keeps the supported photo payload and rejects oversized 
 
 test("Mercado Pago webhook probes preserve 204, HEAD and OPTIONS without authentication side effects", async () => {
   const noCall = () => { throw Error("Probe must not access private state"); };
-  const route = load("app/api/mercado-pago/webhook/[mode]/route.ts", {
+  const route = await load("app/api/mercado-pago/webhook/[mode]/route.ts", {
     "@/lib/mongodb": noCall,
     "@/lib/admin-settings": { decryptAdminSecret: noCall },
     "@/lib/mercado-pago": {}, "@/lib/mercado-pago-reconciliation": {}, "@/lib/mercado-pago-webhook-log": {},
@@ -132,11 +130,11 @@ test("QStash verifies the original signed bytes, rejects forged payloads and cal
   Object.assign(process.env, { TICKETING_QSTASH_ENABLED: "true", QSTASH_CURRENT_SIGNING_KEY: "synthetic-ci-signing-key-0123456789", QSTASH_NEXT_SIGNING_KEY: "synthetic-ci-next-key-0123456789012", TICKETING_CRON_SECRET: "synthetic-ci-cron-secret-012345678901" });
   try {
     let workers = 0;
-    const { POST } = load("app/api/cron/ticket-qstash/route.ts", {
-      "@/lib/ticketing/request-body": load("lib/ticketing/request-body.ts"),
-      "../ticket-marketplace/route": { GET: async request => { workers++; assert.equal(request.headers.get("authorization"), "Bearer " + process.env.TICKETING_CRON_SECRET); return NextResponse.json({ checked: 1 }); } },
-      "../ticket-notices/route": { GET: () => { throw Error("Wrong worker"); } },
-      "../ticket-refunds/route": { GET: () => { throw Error("Wrong worker"); } },
+    const { POST } = await load("app/api/cron/ticket-qstash/route.ts", {
+      "@/lib/ticketing/request-body": await load("lib/ticketing/request-body.ts"),
+      "@/app/api/cron/ticket-marketplace/route": { GET: async request => { workers++; assert.equal(request.headers.get("authorization"), "Bearer " + process.env.TICKETING_CRON_SECRET); return NextResponse.json({ checked: 1 }); } },
+      "@/app/api/cron/ticket-notices/route": { GET: () => { throw Error("Wrong worker"); } },
+      "@/app/api/cron/ticket-refunds/route": { GET: () => { throw Error("Wrong worker"); } },
     });
     const raw = '\n { "worker" : "marketplace" } \n';
     const sign = body => new SignJWT({ body: createHash("sha256").update(body).digest("base64url") }).setProtectedHeader({ alg: "HS256" }).setIssuer("Upstash").setIssuedAt().setExpirationTime("2m").sign(new TextEncoder().encode(process.env.QSTASH_CURRENT_SIGNING_KEY));

@@ -6,10 +6,11 @@ on:
     branches: [master, refactor/phase-3-api-foundation]
 permissions:
   contents: read
+  actions: read
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -19,6 +20,40 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Static UI and screen inventory
+        run: |
+          node scripts/audit-ui.mjs
+          node scripts/audit-screens.mjs
+      - name: Save audit evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-ui-audit
+          path: |
+            docs/audit/baseline-generated.json
+            docs/telas/inventario-gerado.md
+          if-no-files-found: error
+          retention-days: 14
+      - name: Lint gate (errors block CI)
+        run: |
+          mkdir -p docs/audit
+          set +e
+          npm run lint -- --format json --output-file docs/audit/lint-generated.json
+          status=$?
+          set -e
+          echo "ESLint exit code: $status"
+          test -s docs/audit/lint-generated.json
+          node -e 'const a=require("./docs/audit/lint-generated.json");console.log("Lint findings:",a.reduce((n,f)=>n+f.errorCount,0),"errors,",a.reduce((n,f)=>n+f.warningCount,0),"warnings")'
+          exit "$status"
+      - name: Save lint evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-lint-audit
+          path: docs/audit/lint-generated.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Check integration test syntax
+        run: node --check tests/integration/ticketing.mongo.mjs
       - name: Generate API route inventory
         run: node scripts/audit-api-routes.mjs
       - name: Save API inventory
@@ -29,12 +64,25 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - run: npm run typecheck
-      - run: node --test tests/*.test.mjs
+      - name: Event feature architecture and shared control contract
+        run: |
+          node scripts/audit-feature-boundaries.mjs
+          node scripts/audit-component-size.mjs
+          node scripts/audit-form-controls.mjs
+      - run: npm test
         env:
           TICKETING_EXPERIMENTAL: 'false'
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'false'
 
+      - name: Save Vitest unit evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-vitest-unit
+          path: test-results/vitest-unit.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Start disposable MongoDB replica set
         run: |
           docker run -d --name ticketing-mongo -p 127.0.0.1:27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all
@@ -52,6 +100,14 @@ jobs:
         run: node --test tests/integration/*.mongo.mjs
         env:
           TICKETING_CI_MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
+      - name: Save contention baseline
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-ticketing-load
+          path: test-results/load/ticketing-gate.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Production bundle for CSP observation (ticketing flags off)
         run: npm run build
         env:
@@ -63,6 +119,15 @@ jobs:
           TICKETING_EXPERIMENTAL: 'false'
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'false'
+      - name: Measure emitted client bundles by route
+        run: node scripts/audit-bundle.mjs
+      - name: Save route bundle evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-route-bundles
+          path: test-results/bundle/routes.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Install test browsers
         run: npx playwright install --with-deps chromium webkit
       - name: Observe compatible CSP before enforcing it
@@ -76,6 +141,7 @@ jobs:
           SECURITY_CSP_REPORT_ONLY: 'true'
           NEXT_TELEMETRY_DISABLED: '1'
           VERCEL_ENV: preview
+          CP_DESIGN_FOUNDATION_PILOT: 'true'
           ADMIN_USERNAME: ci-help@example.invalid
           ADMIN_PASSWORD: ci-only-help-fixture-password
           TICKETING_EXPERIMENTAL: 'true'
@@ -95,7 +161,13 @@ jobs:
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'false'
       - name: Browser and accessibility regression tests with enforced CSP
-        run: npx playwright test
+        run: |
+          node scripts/seed-invitation-browser-fixtures.mjs
+          node scripts/seed-panel-browser-fixtures.mjs
+          node scripts/seed-organizer-pilot-fixtures.mjs
+          node scripts/seed-admin-pilot-fixtures.mjs
+          node scripts/seed-event-hub-fixtures.mjs
+          npx playwright test
         env:
           MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
           JWT_SECRET: ci-only-not-a-real-secret-0123456789
@@ -103,6 +175,7 @@ jobs:
           SECURITY_CSP_REPORT_ONLY: 'false'
           NEXT_TELEMETRY_DISABLED: '1'
           VERCEL_ENV: preview
+          CP_DESIGN_FOUNDATION_PILOT: 'true'
           ADMIN_USERNAME: ci-help@example.invalid
           ADMIN_PASSWORD: ci-only-help-fixture-password
           TICKETING_EXPERIMENTAL: 'true'
@@ -122,6 +195,120 @@ jobs:
             playwright-report-csp/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Download pre-refactor invitation reference
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'refactor/phase-0-audit' || github.event.pull_request.head.ref == 'refactor/phases-0-4-integration')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          artifact_id=$(node -p 'require("./docs/audit/visual-reference-manifest.json").artifactId')
+          digest=$(node -p 'require("./docs/audit/visual-reference-manifest.json").archiveSha256')
+          archive="$RUNNER_TEMP/conviteplus-visual-reference.zip"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          if git fetch --no-tags --depth=1 origin refs/tags/audit-visual-reference-2781c3f; then
+            git show FETCH_HEAD:conviteplus-visual-reference-2781c3f.zip > "$archive"
+          else
+            curl --fail --silent --show-error --location --retry 2 \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              --header "Accept: application/vnd.github+json" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" -o "$archive"
+          fi
+          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 auth
+          printf '%s  %s\n' "$digest" "$archive" | sha256sum --check --strict
+          mkdir -p visual-reference
+          unzip -q "$archive" -d visual-reference
+      - name: Compare published invitations against pre-refactor reference
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'refactor/phase-0-audit' || github.event.pull_request.head.ref == 'refactor/phases-0-4-integration')
+        run: node scripts/compare-invitation-visual.mjs visual-reference test-results test-results/visual-comparison/report.json
+      - name: Save visual comparison report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-invitation-comparison
+          path: test-results/visual-comparison/report.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save invitation visual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-invitation-visual
+          path: |
+            test-results/**/invitation.png
+            test-results/**/opening.png
+            test-results/**/closed.png
+            test-results/**/dark-root.png
+            test-results/**/geometry.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save panel and performance evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-panel-performance
+          path: |
+            test-results/**/panel-*.png
+            test-results/**/panel-audit.json
+            test-results/**/performance.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save expanded key-route baseline
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-key-route-visual
+          path: |
+            test-results/**/route-light.png
+            test-results/**/route-dark.png
+            test-results/**/route-audit.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Verify invitation matrix pilot completeness
+        if: always()
+        run: node scripts/verify-invitation-matrix.mjs
+      - name: Save invitation matrix pilot evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-invitation-matrix-pilot
+          path: |
+            test-results/**/matrix-*.png
+            test-results/**/matrix.json
+            test-results/matrix-coverage.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save organizer pilot evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-organizer-pilot
+          path: |
+            test-results/**/organizer-pilot-*.png
+            test-results/**/trace.zip
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save admin pilot evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-admin-pilot
+          path: |
+            test-results/**/admin-pilot-*.png
+            test-results/**/trace.zip
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save event hub evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-event-hub
+          path: |
+            test-results/**/event-hub-*.png
+            test-results/**/trace.zip
+          if-no-files-found: warn
+          retention-days: 14
       - name: Remove test database container
         if: always()
         run: docker rm -f ticketing-mongo || true

@@ -1,6 +1,6 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { securityModuleLoader } from "./helpers/security-module-loader.mjs";
+import { securityModuleLoader } from "./helpers/security-module-vitest.mjs";
 
 test("batch email revalidates each recipient after rendering and skips revoked recipients without SMTP", async () => {
   const actions = [];
@@ -8,7 +8,7 @@ test("batch email revalidates each recipient after rendering and skips revoked r
     nodemailer: { __esModule: true, default: { createTransport: () => ({ sendMail: async payload => { actions.push("send:" + payload.to); }, close: () => actions.push("close") }) } },
     "lib/email-brand.ts": { applyBrandLogo: async html => { actions.push("render:" + html); return html; } },
   });
-  const { sendNotificationEmailBatch } = load("lib/smtp.ts");
+  const { sendNotificationEmailBatch } = await load("lib/smtp.ts");
   const payloads = ["deleted@example.invalid", "current@example.invalid"].map(to => ({ to, subject: "Synthetic", text: "Synthetic", html: to }));
   const result = await sendNotificationEmailBatch({ host: "smtp.hostinger.com", port: 465, encryption: "ssl", fromEmail: "synthetic@example.invalid", fromName: "Synthetic", username: "synthetic", password: "synthetic" }, payloads,
     async payload => { actions.push("guard:" + payload.to); return payload.to === "current@example.invalid"; });
@@ -27,7 +27,7 @@ test("RSVP notification writes revalidate the account in both standalone and sup
     } },
     "models/RSVPChangeNotificationDB.ts": class { constructor(value) { Object.assign(this, value); } async save(options) { assert.equal(options.session, session); saved.push(this); } },
   });
-  const { recordRSVPChanges } = load("lib/rsvp-change-notification.ts");
+  const { recordRSVPChanges } = await load("lib/rsvp-change-notification.ts");
   const input = { accountId: "account-a", eventId: "event-a", guestName: "Captured name", phone: "11999990000", changes: [{ field: "status", from: "pending", to: "confirmed" }] };
   await recordRSVPChanges(input); await recordRSVPChanges({ ...input, session });
   assert.equal(saved.length, 0); assert.equal(claims, 2);
@@ -38,7 +38,7 @@ test("RSVP notification writes revalidate the account in both standalone and sup
 test("privacy requires explicit recent authentication and rejects legacy or checkout-restored session timestamps", async () => {
   let session = { subjectId: "account-a", createdAt: new Date() };
   const load = securityModuleLoader({ "lib/session.ts": { readSession: async () => session } });
-  const { hasRecentPrivacySession } = load("lib/privacy/session.ts");
+  const { hasRecentPrivacySession } = await load("lib/privacy/session.ts");
   const request = { cookies: {} };
   assert.equal(await hasRecentPrivacySession(request, "guest", "account-a"), false);
   session = { ...session, authenticatedAt: new Date() };

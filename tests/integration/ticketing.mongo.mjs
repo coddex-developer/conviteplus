@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import {measureBurst,readServerConflicts,conflictDelta} from "../load/ticketing-gate.mjs";
 import { createRequire } from "node:module";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -218,14 +219,30 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     // Bounded concurrency in a disposable replica set, never in production.
     const loadEvent=await fixture(8);
     const contenders=await Account.create(Array.from({length:24},(_,i)=>({email:"load"+i+"@example.invalid",emailVerified:true})));
-    const loadResults=await Promise.allSettled(contenders.map(a=>service.issueFreeTicket(String(loadEvent.eventId),String(a._id),String(loadEvent.lotId))));
-    const admitted=loadResults.filter(x=>x.status==="fulfilled");
+    const beforeIssue=await readServerConflicts(mongoose.connection.db);
+    const issuance=await measureBurst(contenders.map(a=>()=>service.issueFreeTicket(String(loadEvent.eventId),String(a._id),String(loadEvent.lotId))));
+    const afterIssue=await readServerConflicts(mongoose.connection.db);
+    const admitted=issuance.results.filter(x=>x.status==="fulfilled");
     assert.equal(admitted.length,8);
     assert.equal((await Config.findOne({eventId:loadEvent.eventId})).allocated,8);
     assert.equal((await Lot.findById(loadEvent.lotId)).allocated,8);
-    const simultaneousScans=await Promise.allSettled(admitted.flatMap(x=>[1,2].map(()=>service.checkInTicket(String(loadEvent.eventId),x.value.token,{organizationId,userId}))));
-    assert.equal(simultaneousScans.filter(x=>x.status==="fulfilled").length,8);
-    assert.equal(await Ticket.countDocuments({eventId:loadEvent.eventId,status:"used"}),8);
+    const beforeScan=await readServerConflicts(mongoose.connection.db);
+    const loadScans=await measureBurst(admitted.flatMap(x=>[1,2].map(()=>()=>service.checkInTicket(String(loadEvent.eventId),x.value.token,{organizationId,userId}))));
+    const afterScan=await readServerConflicts(mongoose.connection.db);
+    const report={
+      schemaVersion:1,environment:"dedicated local MongoDB replica set",method:"one concurrent burst per operation; service latency, not HTTP; nearest-rank percentiles",
+      issuance:{...issuance.metrics,...conflictDelta(beforeIssue,afterIssue,issuance.metrics.attempts)},
+      checkIn:{...loadScans.metrics,...conflictDelta(beforeScan,afterScan,loadScans.metrics.attempts)},
+      expected:{capacity:8,issuanceAttempts:24,checkInAttempts:16},
+      observed:{issued:admitted.length,used:await Ticket.countDocuments({eventId:loadEvent.eventId,status:"used"})}
+    };
+    mkdirSync("test-results/load",{recursive:true});
+    writeFileSync("test-results/load/ticketing-gate.json",JSON.stringify(report,null,2)+"\n");
+    console.log("Ticketing load baseline:",JSON.stringify(report));
+    assert.equal(loadScans.metrics.success,8);
+    assert.equal(report.observed.used,8);
+    assert.equal(issuance.metrics.unexpected,0);
+    assert.equal(loadScans.metrics.unexpected,0);
 
     const Session=model("SessionDB");
     const {revokeSubjectSessions,readSession}=load("lib/session.ts");

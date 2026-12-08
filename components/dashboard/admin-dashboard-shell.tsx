@@ -1,5 +1,8 @@
 "use client";
 
+import { ThemePicker } from "@/components/ui/app-theme";
+
+import { ControlButton } from "@/components/ui/controls";
 import { BrandLogo } from "@/components/brand-logo";
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -149,11 +152,12 @@ export function AdminDashboardShell({ children }: { children: React.ReactNode })
         <nav aria-label="Navegação administrativa" className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
           <AdminNavGroups activeHref={activeRoute?.href} />
         </nav>
-        <div className="shrink-0 border-t border-white/15 p-3">
-          <button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-violet-50 hover:bg-white/10 disabled:opacity-60" disabled={loggingOut} onClick={logout}>
+        <div className="shrink-0 space-y-3 border-t border-white/15 p-3">
+          <ThemePicker/>
+          <ControlButton type="button" className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-violet-50 hover:bg-white/10 disabled:opacity-60" disabled={loggingOut} onClick={logout}>
             <LogOut aria-hidden="true" className="size-[17px]" />
             {loggingOut ? "Saindo…" : "Sair da conta"}
-          </button>
+          </ControlButton>
         </div>
       </aside>
 
@@ -172,7 +176,7 @@ export function AdminDashboardShell({ children }: { children: React.ReactNode })
             <p className="hidden truncate font-heading text-sm font-semibold lg:block">{activeRoute?.label ?? "Painel administrativo"}</p>
             <div className="flex shrink-0 items-center gap-2">
               <AdminNotificationBell />
-              <button
+              <ControlButton
                 ref={menuButton}
                 aria-controls="admin-mobile-menu"
                 aria-expanded={menuOpen}
@@ -182,18 +186,19 @@ export function AdminDashboardShell({ children }: { children: React.ReactNode })
                 type="button"
               >
                 {menuOpen ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
-              </button>
+              </ControlButton>
             </div>
           </div>
 
           <div id="admin-mobile-menu" hidden={!menuOpen} className="absolute inset-x-0 top-full max-h-[calc(100dvh-9.5rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain border-y border-app-line bg-app-surface px-4 py-3 shadow-app-lg lg:hidden">
+            <ThemePicker/>
             <nav aria-label="Mais opções administrativas" className="space-y-3">
               <AdminNavGroups activeHref={activeRoute?.href} mobile onNavigate={closeMenu} />
             </nav>
-            <button type="button" className={cn(signOutClass, "mt-3 w-full")} disabled={loggingOut} onClick={logout}>
+            <ControlButton type="button" className={cn(signOutClass, "mt-3 w-full")} disabled={loggingOut} onClick={logout}>
               <LogOut aria-hidden="true" className="size-[17px]" />
               {loggingOut ? "Saindo…" : "Sair da conta"}
-            </button>
+            </ControlButton>
           </div>
         </header>
 

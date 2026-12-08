@@ -1,4 +1,5 @@
 "use client";
+import { ControlSelect, ControlTextarea } from "@/components/ui/controls";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Ban, LifeBuoy } from "lucide-react";
@@ -49,11 +50,11 @@ export function SuspendedAccountSupport({ initialRole }: { initialRole: Role }) 
       <p className="text-sm font-medium">Você pode solicitar uma revisão ou consultar a resposta do suporte por e-mail verificado.</p>
     </div>
     <form className="mt-6 space-y-4" onSubmit={submit}>
-      <Field label="Tipo de conta" htmlFor="suspension-role"><select id="suspension-role" value={role} disabled={requested || busy} onChange={e => { setRole(e.target.value === "organizer" ? "organizer" : "guest"); setTickets(null); setSentId(""); }} className="h-10 w-full rounded-app-lg border border-app-line bg-app-surface px-3"><option value="guest">Convidado</option><option value="organizer">Organizador</option></select></Field>
+      <Field label="Tipo de conta" htmlFor="suspension-role"><ControlSelect id="suspension-role" value={role} disabled={requested || busy} onChange={e => { setRole(e.target.value === "organizer" ? "organizer" : "guest"); setTickets(null); setSentId(""); }} className="h-10 w-full rounded-app-lg border border-app-line bg-app-surface px-3"><option value="guest">Convidado</option><option value="organizer">Organizador</option></ControlSelect></Field>
       <Field label="E-mail da conta" htmlFor="suspension-email" required><Input id="suspension-email" type="email" value={email} onChange={e => { setEmail(e.target.value); setTickets(null); setSentId(""); }} disabled={requested || busy} required maxLength={254} /></Field>
-      <Field label="Atendimento" htmlFor="suspension-mode"><select id="suspension-mode" value={mode} disabled={busy} onChange={e => setMode(e.target.value === "consult" ? "consult" : "open")} className="h-10 w-full rounded-app-lg border border-app-line bg-app-surface px-3"><option value="open">Abrir chamado de revisão</option><option value="consult">Consultar meus chamados</option></select></Field>
+      <Field label="Atendimento" htmlFor="suspension-mode"><ControlSelect id="suspension-mode" value={mode} disabled={busy} onChange={e => setMode(e.target.value === "consult" ? "consult" : "open")} className="h-10 w-full rounded-app-lg border border-app-line bg-app-surface px-3"><option value="open">Abrir chamado de revisão</option><option value="consult">Consultar meus chamados</option></ControlSelect></Field>
       {requested && <Field label="Código de atendimento" htmlFor="suspension-code" required><Input id="suspension-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0,6))} required pattern="[0-9]{6}" maxLength={6} /></Field>}
-      {requested && mode === "open" && <Field label="Explique por que solicita a revisão" htmlFor="suspension-message" required><textarea id="suspension-message" rows={4} value={message} onChange={e => setMessage(e.target.value)} minLength={10} maxLength={3000} required className="w-full rounded-app-lg border border-app-line bg-app-surface p-3 text-sm" /></Field>}
+      {requested && mode === "open" && <Field label="Explique por que solicita a revisão" htmlFor="suspension-message" required><ControlTextarea id="suspension-message" rows={4} value={message} onChange={e => setMessage(e.target.value)} minLength={10} maxLength={3000} required className="w-full rounded-app-lg border border-app-line bg-app-surface p-3 text-sm" /></Field>}
       {notice && <p role="status" className="rounded-lg bg-app-brand-soft p-3 text-sm text-app-brand-ink">{notice}</p>}
       {error && <p role="alert" className="text-sm text-app-danger-ink">{error}</p>}
       <Button type="submit" className="w-full" disabled={busy || (requested && code.length !== 6)}><LifeBuoy className="size-4" />{busy ? "Processando…" : !requested ? "Receber código de atendimento" : mode === "open" ? "Abrir chamado" : "Consultar chamados"}</Button>

@@ -1,3 +1,4 @@
+import { requestTimeMs } from "@/lib/server-request-time";
 import { BillingComingSoon } from "@/components/billing/billing-coming-soon";
 import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
@@ -26,7 +27,8 @@ async function Billing() {
   const hasCredits = billing.availableCredits > 0;
   if (!(active && row) && !hasCredits) return <BillingComingSoon />;
   const limit = billing.monthlyUsage.limit;
-  const manualRenewal = Boolean(active && row && row.status === "active" && !row.providerSubscriptionId && !row.pastDueAt && row.expiresAt.getTime() - Date.now() <= 7 * 86400000);
+  const now = await requestTimeMs();
+  const manualRenewal = Boolean(active && row && row.status === "active" && !row.providerSubscriptionId && !row.pastDueAt && row.expiresAt.getTime() - now <= 7 * 86400000);
   const renewalMode = manualRenewal ? await mercadoPagoActiveMode() : null;
   const canRenew = manualRenewal && row && renewalMode ? Boolean(await PlanDB.exists({_id:row.planId, available:true,purchaseKind:"monthly",priceCents:{$gt:0}})) && (await getMercadoPagoCheckout(renewalMode)).availability.monthly : false;
   return (

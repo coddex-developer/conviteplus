@@ -1,19 +1,9 @@
-import {test} from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
-import {createRequire} from "node:module";
-import ts from "typescript";
-const require=createRequire(import.meta.url);
-function load(path,deps){
- const source=readFileSync(new URL("../"+path,import.meta.url),"utf8");
- const {outputText}=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}); 
- const mod={exports:{}};
- Function("require","module","exports",outputText)(name=>Object.hasOwn(deps,name)?deps[name]:require(name),mod,mod.exports);
- return mod.exports;
-}
+import { importSecurityModule as load } from "./helpers/security-module-vitest.mjs";
 test("new sessions enforce role-specific expiry and safe cookie flags",async()=>{
  const rows=[],cookies=[],filters=[];
- const api=load("lib/session.ts",{"@/lib/mongodb":async()=>{},"@/models/SessionDB":{
+ const api=await load("lib/session.ts",{"@/lib/mongodb":async()=>{},"@/models/SessionDB":{
   create:async row=>rows.push(row),
   findOne:filter=>{filters.push(filter);return {select:()=>({lean:async()=>null})};},
   deleteOne:async filter=>filters.push(filter)
@@ -48,7 +38,7 @@ test("new sessions enforce role-specific expiry and safe cookie flags",async()=>
 });
 test("admin authentication rejects either wrong credential and inactive users",async()=>{
  let queries=0,active=true;
- const api=load("lib/admin-auth.ts",{"next/headers":{},"next/server":{},"react":{cache:fn=>fn},"@/lib/mongodb":async()=>{},"@/lib/session":{},"@/models/AdminMfaDB":{},"@/lib/admin-credentials":load("lib/admin-credentials.ts",{}),"@/models/UserDB":{
+ const api=await load("lib/admin-auth.ts",{"next/headers":{},"next/server":{},"react":{cache:fn=>fn},"@/lib/mongodb":async()=>{},"@/lib/session":{},"@/models/AdminMfaDB":{},"@/models/UserDB":{
   init:async()=>{},findOneAndUpdate:()=>{queries++;return {select:async()=>({_id:"actor",active})};}
  }});
  const previous={ADMIN_USERNAME:process.env.ADMIN_USERNAME,ADMIN_PASSWORD:process.env.ADMIN_PASSWORD};
@@ -66,7 +56,7 @@ test("admin authentication rejects either wrong credential and inactive users",a
 test("OTP delivery errors revoke pending codes without logging or returning provider details",async()=>{
  const updates=[],logs=[];
  const model={findOne:()=>({sort(){return this;},select(){return this;},lean:async()=>null,then(resolve){return Promise.resolve(null).then(resolve);}}),find:()=>({sort(){return this;},select(){return this;},lean:async()=>[]}),countDocuments:async()=>0,create:async()=>({_id:"pending"}),updateOne:async(...args)=>updates.push(args)};
- const api=load("lib/guest-otp.ts",{"@/lib/mongodb":async()=>{},"@/lib/admin-settings":{getAdminSettingsRecord:async()=>({}),getSmtpSettings:async()=>({})},"@/lib/email-variables":{resolvePublicAppUrl:()=>"https://example.invalid"},"@/lib/smtp":{isSmtpConfigured:()=>true,sendNotificationEmail:async()=>{throw Error("synthetic recipient and provider secret");}},"@/models/GuestOtpDB":model});
+ const api=await load("lib/guest-otp.ts",{"@/lib/mongodb":async()=>{},"@/lib/admin-settings":{getAdminSettingsRecord:async()=>({}),getSmtpSettings:async()=>({})},"@/lib/email-variables":{resolvePublicAppUrl:()=>"https://example.invalid"},"@/lib/smtp":{isSmtpConfigured:()=>true,sendNotificationEmail:async()=>{throw Error("synthetic recipient and provider secret");}},"@/models/GuestOtpDB":model});
  const previous=process.env.JWT_SECRET,old=console.error;
  try{
   process.env.JWT_SECRET="synthetic-test-only-secret-1234567890";

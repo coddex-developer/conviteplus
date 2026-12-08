@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton } from "@/components/ui/controls";
 import { useState } from "react";
 import {
   CalendarDays,
@@ -222,7 +223,7 @@ export function GuestResponseDialog({
               {choices.map(({ value, label, description, icon: Icon }) => {
                 const selected = status === value;
                 return (
-                  <button
+                  <ControlButton
                     aria-pressed={selected}
                     className={`flex min-h-20 items-center gap-3 rounded-2xl border p-3 text-left transition ${
                       selected
@@ -251,13 +252,13 @@ export function GuestResponseDialog({
                         {description}
                       </span>
                     </span>
-                  </button>
+                  </ControlButton>
                 );
               })}
             </div>
           </section>
 
-          {status === "confirmed" && item.event.allowCompanions && (item.event.maxCompanionsPerGuest === 0 ? <p>Convite individual, sem acompanhantes.</p> : <CompanionCounters total={companionCount} children={childCompanionCount} limit={item.event.maxCompanionsPerGuest} disabled={!canEdit || saving} onChange={(total, kids) => { setCompanionCount(total); setChildCompanionCount(kids); }} />)}
+          {status === "confirmed" && item.event.allowCompanions && (item.event.maxCompanionsPerGuest === 0 ? <p>Convite individual, sem acompanhantes.</p> : <CompanionCounters total={companionCount} childCount={childCompanionCount} limit={item.event.maxCompanionsPerGuest} disabled={!canEdit || saving} onChange={(total, kids) => { setCompanionCount(total); setChildCompanionCount(kids); }} />)}
           {!canEdit && (
             <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-900">
               {closed

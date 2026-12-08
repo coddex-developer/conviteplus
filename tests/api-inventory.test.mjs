@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { inspectRoute, scanApiRoutes, apiOpenApi } from "../scripts/lib/api-contract-inventory.mjs";
 test("inventory rejects one wrapped export beside an unwrapped method", () => {

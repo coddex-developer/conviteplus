@@ -1,5 +1,5 @@
 "use client";
-
+import { ControlButton } from "@/components/ui/controls";
 import { Tabs } from "@base-ui/react/tabs";
 import {
   Activity, CheckCircle2, CircleAlert, Copy, FlaskConical, Globe, KeyRound,
@@ -144,7 +144,7 @@ function ModeControl({ enabled, settings }: {
         </p>
       </div>
     </div>
-    <button
+    <ControlButton
       type="button"
       role="switch"
       aria-checked={enabled}
@@ -154,7 +154,7 @@ function ModeControl({ enabled, settings }: {
       className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-50 ${enabled ? "bg-amber-500" : "bg-app-ink/20"}`}
     >
       <span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-all ${enabled ? "left-7" : "left-1"}`} />
-    </button>
+    </ControlButton>
   </section>;
 }
 

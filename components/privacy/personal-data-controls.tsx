@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ControlInput } from "@/components/ui/controls";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type Row = Record<string, unknown>;
@@ -102,7 +103,7 @@ export function PersonalDataControls({ role }: { role: "guest" | "organizer" }) 
         <DialogHeader><DialogTitle>Excluir sua conta?</DialogTitle><DialogDescription>Seus dados de perfil, respostas e acessos deste tipo de conta serão removidos. Registros financeiros e de auditoria necessários são preservados. Ingressos, pagamentos e contratos em andamento serão apresentados para resolução antes da exclusão.</DialogDescription></DialogHeader>
         <form className="space-y-4" onSubmit={event => { event.preventDefault(); void deleteAccount(); }}>
           <label className="block text-sm font-medium" htmlFor="privacy-delete-confirmation">Digite EXCLUIR para confirmar.</label>
-          <input id="privacy-delete-confirmation" className="w-full rounded-app-md border border-app-line bg-app-canvas p-3" autoComplete="off" spellCheck={false} value={confirmation} disabled={busy} onChange={event => setConfirmation(event.target.value)} />
+          <ControlInput id="privacy-delete-confirmation" className="w-full rounded-app-md border border-app-line bg-app-canvas p-3" autoComplete="off" spellCheck={false} value={confirmation} disabled={busy} onChange={event => setConfirmation(event.target.value)} />
           <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={() => setOpen(false)}>Manter minha conta</Button>
           <Button type="submit" variant="destructive" className="w-full" disabled={busy || confirmation !== "EXCLUIR"}>{busy ? "Processando…" : "Confirmar exclusão"}</Button>
         </form>

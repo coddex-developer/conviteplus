@@ -1,6 +1,9 @@
 
 "use client";
 
+import { ThemePicker } from "@/components/ui/app-theme";
+
+import { ControlButton } from "@/components/ui/controls";
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { useState } from "react";
@@ -80,7 +83,7 @@ export function GuestDashboardNavigation({ ticketingEnabled = false }: { ticketi
         <div className="flex shrink-0 items-center gap-2">
           <GuestNotificationBell />
 
-          <button
+          <ControlButton
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
             className="inline-flex size-11 items-center justify-center rounded-full border border-app-line bg-app-surface text-app-ink-muted shadow-app-xs transition hover:bg-app-surface-muted hover:text-app-ink"
@@ -92,7 +95,7 @@ export function GuestDashboardNavigation({ ticketingEnabled = false }: { ticketi
             ) : (
               <Menu className="size-5" />
             )}
-          </button>
+          </ControlButton>
         </div>
       </div>
 
@@ -101,6 +104,7 @@ export function GuestDashboardNavigation({ ticketingEnabled = false }: { ticketi
           aria-label="Menu do convidado"
           className="cp-popover-enter max-h-[calc(100dvh-68px-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain border-t border-app-line bg-app-surface px-4 py-3 shadow-app-md"
         >
+          <div className="mx-auto mb-3 max-w-7xl"><ThemePicker/></div>
           <div className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2 lg:grid-cols-5">
             <Link className="hidden min-h-11 items-center gap-3 rounded-full px-3 text-sm font-semibold text-app-ink-muted hover:bg-app-surface-muted lg:flex" href="/convidado" onClick={closeMenu}>
               <House className="size-[18px]" /> Início
@@ -133,7 +137,7 @@ export function GuestDashboardNavigation({ ticketingEnabled = false }: { ticketi
               <ChevronRight className="ml-auto size-4" />
             </Link>
 
-            <button
+            <ControlButton
               className="flex min-h-11 items-center gap-3 rounded-full px-3 text-left text-sm font-medium text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink disabled:cursor-not-allowed disabled:opacity-60"
               disabled={loggingOut}
               onClick={() => {
@@ -144,7 +148,7 @@ export function GuestDashboardNavigation({ ticketingEnabled = false }: { ticketi
             >
               <LogOut className="size-[18px]" />
               {loggingOut ? "Saindo..." : "Sair"}
-            </button>
+            </ControlButton>
           </div>
         </nav>
       )}

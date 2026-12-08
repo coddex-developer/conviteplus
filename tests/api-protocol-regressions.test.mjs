@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import nextServer from "next/server.js";
 import { createApiContract, apiRequestId } from "../shared/http/contract.mjs";
 import { defineRoute } from "../shared/http/route.mjs";

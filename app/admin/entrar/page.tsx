@@ -9,6 +9,7 @@ import { Check, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { ControlInput } from "@/components/ui/controls";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { supportReturnTo } from "@/lib/support-display";
 
@@ -232,7 +233,7 @@ export default function LoginPage() {
                       </ul>
                       <Button type="button" variant="outline" className="w-full" onClick={saveRecoveryCodes}>Salvar códigos</Button>
                       <label className="flex items-start gap-2 text-sm">
-                        <input className="mt-1 size-4" type="checkbox" checked={recoverySaved} onChange={event => setRecoverySaved(event.target.checked)} required />
+                        <ControlInput className="mt-1 size-4" type="checkbox" checked={recoverySaved} onChange={event => setRecoverySaved(event.target.checked)} required />
                         Guardei os códigos em um local privado.
                       </label>
                     </div> : null}

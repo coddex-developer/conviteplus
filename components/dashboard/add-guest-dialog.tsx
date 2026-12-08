@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlInput } from "@/components/ui/controls";
 import { FormEvent, useState } from "react";
 import {
   Dialog,
@@ -86,7 +87,7 @@ export function AddGuestDialog({
         <form className="space-y-4" onSubmit={submit}>
           <label className="block space-y-2 text-sm font-medium">
             Nome completo
-            <input
+            <ControlInput
               autoComplete="name"
               className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
               onChange={(event) => setName(event.target.value)}

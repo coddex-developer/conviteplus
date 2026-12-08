@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { memoryWebhookReplay } from "./helpers/security-protocols.mjs";
-import { loadImageSource } from "./helpers/security-images.mjs";
+import { test } from "vitest";
+import { memoryWebhookReplay } from "./helpers/security-protocols-vitest.mjs";
+import { importSecurityModule as loadImageSource } from "./helpers/security-module-vitest.mjs";
 
 test("webhook delivery replay executes once, retries failures and isolates environments", async () => {
-  const { withWebhookReplayProtection: run } = memoryWebhookReplay();
+  const { withWebhookReplayProtection: run } = await memoryWebhookReplay();
   let calls = 0;
   const signature = "ts=1760000000000,v1=" + "a".repeat(64);
   const execute = async () => { calls++; return new Response(null, { status: 204 }); };
@@ -28,7 +28,7 @@ test("resource boundary rejects foreign organizations, invalid IDs and absent ga
   let current = null, queries = 0, gate = null;
   const owner = { organizationId: "650000000000000000000004", userId: "650000000000000000000006" };
   const event = "650000000000000000000001";
-  const { authorizeOrganizerEventRoute, authorizeGateEventRoute } = loadImageSource("features/accounts/server/organizer-event-authorization.ts", {
+  const { authorizeOrganizerEventRoute, authorizeGateEventRoute } = await loadImageSource("features/accounts/server/organizer-event-authorization.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => current },
     "@/lib/ticketing/gate-scope": { getTicketGateScope: async () => gate },
     "@/models/EventDB": { exists: async filter => { queries++; return filter._id === event && filter.organizationId === owner.organizationId ? { _id: event } : null; } },
@@ -50,7 +50,7 @@ test("retention minimizes only terminal deliveries and never expires financial r
   for (const name of ["EmailNotificationDB", "NotificationOutboxDB", "WebhookEventDB"]) deps["@/models/" + name] = {
     updateMany: async (...args) => { calls.push({ name, args }); return { modifiedCount: 2 }; },
   };
-  const { minimizeExpiredNotificationData } = loadImageSource("lib/privacy-retention.ts", deps);
+  const { minimizeExpiredNotificationData } = await loadImageSource("lib/privacy-retention.ts", deps);
   const now = new Date("2026-12-08T00:00:00Z");
   assert.deepEqual(await minimizeExpiredNotificationData(now), { emails: 2, outbox: 2, webhooks: 2 });
   for (const { name, args } of calls.filter(c => c.name !== "WebhookEventDB")) {
@@ -66,7 +66,7 @@ test("cron rejects unauthenticated cleanup before any database or provider activ
   const { contractTestDependencies } = await import("./helpers/api-contract.mjs");
   const nextServer = await import("next/server.js");
   let touched = 0;
-  const { GET } = loadImageSource("app/api/cron/notifications/route.ts", {
+  const { GET } = await loadImageSource("app/api/cron/notifications/route.ts", {
     "@/shared/http/contract": contractTestDependencies(),
     "@/lib/privacy-retention": { minimizeExpiredNotificationData: async () => { touched++; } },
     "@/lib/privacy-asset-cleanup": { processPrivacyAssetCleanup: async () => { touched++; } },
@@ -80,7 +80,7 @@ test("cron rejects unauthenticated cleanup before any database or provider activ
 test("new settings encryption requires an independent key, survives session-key rotation and reads historical envelopes", async () => {
   const { createCipheriv, createHmac } = await import("node:crypto");
   const original = { JWT_SECRET: process.env.JWT_SECRET, SETTINGS_ENCRYPTION_KEY: process.env.SETTINGS_ENCRYPTION_KEY };
-  const settings = loadImageSource("lib/admin-settings.ts", { "@/lib/mongodb": async () => {}, "@/lib/feature-flags": { featureEnabled: async () => true }, "@/models/OAuthRevisionDB": {}, "@/models/AdminSettingsDB": {} });
+  const settings = await loadImageSource("lib/admin-settings.ts", { "@/lib/mongodb": async () => {}, "@/lib/feature-flags": { featureEnabled: async () => true }, "@/models/OAuthRevisionDB": {}, "@/models/AdminSettingsDB": {} });
   try {
     process.env.JWT_SECRET = "synthetic-session-key-of-at-least-32-bytes";
     delete process.env.SETTINGS_ENCRYPTION_KEY;

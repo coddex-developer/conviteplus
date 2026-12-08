@@ -3,9 +3,9 @@ import {useEffect,useState} from "react";
 import TicketGateLookup from "./ticket-gate-lookup";
 type Overview={suspiciousActivity?:boolean;total:number;recent:{id:string;checkedInAt:string}[]};
 export default function TicketGateOverview({eventId}:{eventId:string}){
- return <GateOverview key={eventId} eventId={eventId}/>;
+ return <EventGateOverview key={eventId} eventId={eventId}/>;
 }
-function GateOverview({eventId}:{eventId:string}){
+function EventGateOverview({eventId}:{eventId:string}){
  const [data,setData]=useState<Overview|null>(null),[stale,setStale]=useState(true);
  useEffect(()=>{let alive=true,working=false;let c:AbortController|null=null;
  async function refresh(){if(!alive||working||document.hidden)return;working=true;c=new AbortController();const timer=window.setTimeout(()=>c?.abort(),10000);

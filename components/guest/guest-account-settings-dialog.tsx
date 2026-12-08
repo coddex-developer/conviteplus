@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import { FormEvent, useState } from "react";
 import {
   BadgeCheck,
@@ -200,7 +201,7 @@ export function GuestAccountSettingsDialog({
               <span className="text-sm font-semibold">Nome completo</span>
               <span className="relative block">
                 <UserRound className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <input
+                <ControlInput
                   autoComplete="name"
                   className={`${inputClass} pl-10`}
                   maxLength={100}
@@ -236,7 +237,7 @@ export function GuestAccountSettingsDialog({
                 <span className="text-sm font-semibold">E-mail</span>
                 <span className="relative block">
                   <Mail className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <input
+                  <ControlInput
                     autoComplete="email"
                     className={`${inputClass} pl-10`}
                     maxLength={254}
@@ -254,17 +255,17 @@ export function GuestAccountSettingsDialog({
                   <span className="mt-2 block space-y-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2">
                     <span className="flex flex-wrap items-center gap-2 text-xs text-amber-900">
                       E-mail ainda não verificado.
-                      <button
+                      <ControlButton
                         className="font-semibold text-amber-900 underline"
                         disabled={resending}
                         onClick={() => void resendVerification()}
                         type="button"
                       >
                         {resending ? "Enviando..." : "Reenviar código"}
-                      </button>
+                      </ControlButton>
                     </span>
                     <span className="flex gap-2">
-                      <input
+                      <ControlInput
                         autoComplete="one-time-code"
                         className="h-10 flex-1 rounded-lg border border-amber-500/30 bg-background px-3 text-center text-sm tracking-[0.4em] outline-none focus:border-primary"
                         inputMode="numeric"
@@ -277,14 +278,14 @@ export function GuestAccountSettingsDialog({
                         placeholder="000000"
                         value={verificationCode}
                       />
-                      <button
+                      <ControlButton
                         className="h-10 rounded-lg bg-amber-900 px-3 text-xs font-semibold text-white transition hover:bg-amber-950 disabled:opacity-60"
                         disabled={verifyingCode || verificationCode.length !== 6}
                         onClick={() => void confirmEmailCode()}
                         type="button"
                       >
                         {verifyingCode ? "..." : "Confirmar"}
-                      </button>
+                      </ControlButton>
                     </span>
                   </span>
                 )}
@@ -298,7 +299,7 @@ export function GuestAccountSettingsDialog({
             )}
 
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 p-4">
-              <input
+              <ControlInput
                 checked={emailNotificationsEnabled}
                 className="mt-1 size-4 accent-primary"
                 onChange={(event) =>

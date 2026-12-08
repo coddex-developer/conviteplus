@@ -1,4 +1,5 @@
 "use client";
+import { ControlButton } from "@/components/ui/controls";
 import { useEffect, useRef, useState } from "react";
 import { isTicketTokenFormat } from "@/lib/ticketing/token-format";
 import { createScanLatch } from "@/lib/ticketing/gate-client";
@@ -54,5 +55,5 @@ export default function TicketScanner({ onScan, paused=false, continuous=false }
       void tick();
     }catch(error){if(current===generation.current){stop();setMessage(error instanceof Error?error.message:"Câmera indisponível.");}}
   }
-  return <div className="space-y-2"><button type="button" className="min-h-11 rounded-xl border px-3" onClick={()=>active||starting?stop():void start()}>{active?"Fechar câmera":starting?"Cancelar abertura":"Ler QR pela câmera"}</button><video ref={video} muted playsInline className={active?"w-full max-w-sm rounded-xl":"hidden"}/><p role="status" className="text-sm">{message}</p></div>;
+  return <div className="space-y-2"><ControlButton type="button" className="min-h-11 rounded-xl border px-3" onClick={()=>active||starting?stop():void start()}>{active?"Fechar câmera":starting?"Cancelar abertura":"Ler QR pela câmera"}</ControlButton><video ref={video} muted playsInline className={active?"w-full max-w-sm rounded-xl":"hidden"}/><p role="status" className="text-sm">{message}</p></div>;
 }
