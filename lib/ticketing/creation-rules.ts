@@ -1,3 +1,4 @@
+import {validateRichDocument,richTextToPlain} from "@/lib/rich-text/document";
 export const TICKET_REVIEW_VERSION = 1;
 export const TICKET_APPEARANCES = ["classic", "night", "festival"] as const;
 export type TicketAppearance = (typeof TICKET_APPEARANCES)[number];
@@ -27,9 +28,11 @@ export function checkTicketDraft(capacity: number, closes: Date | string, lots: 
 export function validTicketReview(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const body = value as Record<string, unknown>;
-  if ((Object.keys(body).some(key => !["accepted","version","organizerDisplayName","publicRules","configUpdatedAt","ticketAppearance"].includes(key)) || (body.ticketAppearance !== undefined && !isTicketAppearance(body.ticketAppearance))) || body.accepted !== true || body.version !== TICKET_REVIEW_VERSION || typeof body.organizerDisplayName !== "string" || typeof body.publicRules !== "string" || typeof body.configUpdatedAt !== "string") return null;
-  const organizerDisplayName = body.organizerDisplayName.trim(), publicRules = body.publicRules.trim();
+  if ((Object.keys(body).some(key => !["accepted","version","organizerDisplayName","publicRules","publicRulesRich","configUpdatedAt","ticketAppearance"].includes(key)) || (body.ticketAppearance !== undefined && !isTicketAppearance(body.ticketAppearance))) || body.accepted !== true || body.version !== TICKET_REVIEW_VERSION || typeof body.organizerDisplayName !== "string" || typeof body.publicRules !== "string" || typeof body.configUpdatedAt !== "string") return null;
+  const publicRulesRich=body.publicRulesRich===undefined?undefined:validateRichDocument(body.publicRulesRich);
+  if(body.publicRulesRich!==undefined&&!publicRulesRich)return null;
+  const organizerDisplayName = body.organizerDisplayName.trim(), publicRules = publicRulesRich?richTextToPlain(publicRulesRich).slice(0,10000):body.publicRules.trim();
   const configUpdatedAt = new Date(body.configUpdatedAt);
-  if (organizerDisplayName.length < 2 || organizerDisplayName.length > 100 || publicRules.length < 10 || publicRules.length > 2000 || !Number.isFinite(configUpdatedAt.getTime())) return null;
-  return { organizerDisplayName, publicRules, configUpdatedAt, ticketAppearance: normalizeTicketAppearance(body.ticketAppearance) };
+  if (organizerDisplayName.length < 2 || organizerDisplayName.length > 100 || publicRules.length < 10 || publicRules.length > 10000 || !Number.isFinite(configUpdatedAt.getTime())) return null;
+  return { organizerDisplayName, publicRules, ...(publicRulesRich?{publicRulesRich}:{}), configUpdatedAt, ticketAppearance: normalizeTicketAppearance(body.ticketAppearance) };
 }
