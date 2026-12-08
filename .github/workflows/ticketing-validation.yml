@@ -10,7 +10,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -191,6 +191,17 @@ jobs:
             test-results/**/panel-*.png
             test-results/**/panel-audit.json
             test-results/**/performance.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save expanded key-route baseline
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-key-route-visual
+          path: |
+            test-results/**/route-light.png
+            test-results/**/route-dark.png
+            test-results/**/route-audit.json
           if-no-files-found: warn
           retention-days: 14
       - name: Remove test database container

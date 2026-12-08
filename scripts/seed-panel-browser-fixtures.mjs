@@ -16,5 +16,8 @@ try{
   const tokenHash=createHash("sha256").update(letter.repeat(43)).digest("hex");
   await db.collection("sessiondbs").replaceOne({tokenHash},{role,subjectId,tokenHash,expiresAt:new Date(now.getTime()+3600000)},{upsert:true});
  }
+ // Private invitation draft for studio/preview screenshots; no billing grant, no public access.
+ const draftId=new ObjectId("65b000000000000000000003");
+ await db.collection("eventdbs").replaceOne({_id:draftId},{_id:draftId,organizationId:new ObjectId("650000000000000000000004"),eventName:"Convite rascunho CI",image:"/images/logo.png",dateOfEvent:"2030-06-12",timeOfEvent:"16:00",addressOfEvent:"Local de teste",city:"Brasília",state:"DF",published:false,archivedAt:null,ticketingMode:false,allowOpenList:true,allowRsvpChanges:true,allowCompanions:true,maxCompanionsPerGuest:2,invitationVersion:1,invitationDraft:{template:"onda-de-seda",message:"Prévia sintética do convite."},emailNotificationsEnabled:false,createdAt:new Date("2026-01-01T12:00:00Z"),updatedAt:new Date("2026-01-01T12:00:00Z")},{upsert:true});
  console.log("Synthetic admin and guest panel fixtures seeded.");
 }finally{await client.close();}
