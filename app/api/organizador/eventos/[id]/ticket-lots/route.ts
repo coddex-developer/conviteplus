@@ -86,11 +86,11 @@ export async function PATCH(request:NextRequest,context:Context){
   const lot=await EventTicketLotDB.findOne({...filter,_id:id}).session(session);if(!config||!lot||lot.status==="closed")return false;
   if(action==="close"){if(Object.keys(fields).length||lot.status!=="active")return false;await EventTicketLotDB.updateOne({...filter,_id:id,status:"active"},{$set:{status:"closed"}},{session});return true;}
   // Only unpublished and unallocated lots can change contractual terms.
-  if(!draft||config.enabled||lot.status!=="draft"||lot.allocated||String(draft.predecessorLotId??"")!==String(lot.predecessorLotId??"")||draft.endsAt>config.registrationClosesAt||(event.ticketEndsAt&&(draft.endsAt>new Date(event.ticketEndsAt)||Boolean(draft.entryClosesAt&&draft.entryClosesAt>new Date(event.ticketEndsAt)))))return false;
+  if(!draft||config.enabled||lot.status!=="draft"||lot.allocated||draft.endsAt>config.registrationClosesAt||(event.ticketEndsAt&&(draft.endsAt>new Date(event.ticketEndsAt)||Boolean(draft.entryClosesAt&&draft.entryClosesAt>new Date(event.ticketEndsAt)))))return false;
+  const {predecessorLotId,...values}=draft;
+  if(String(predecessorLotId??"")!==String(lot.predecessorLotId??""))return false;
   const totals=await EventTicketLotDB.aggregate<{capacity:number}>([{$match:{...filter,_id:{$ne:lot._id}}},{$group:{_id:null,capacity:{$sum:"$capacity"}}}]).session(session);
   if((totals[0]?.capacity??0)+draft.capacity>config.capacity)return false;
-  const values = { ...draft };
-  delete values.predecessorLotId;
   await EventTicketLotDB.updateOne({...filter,_id:id,status:"draft"},{$set:values},{session,runValidators:true});
   await EventTicketConfigDB.updateOne({eventId:auth.eventId},{$set:{reviewedAt:null,reviewedBy:null,reviewVersion:0}},{session});return true;
  });
