@@ -21,7 +21,7 @@ export function RichTextEditor({id,label,value,fallback="",onChange,placeholder=
  const [slash,setSlash]=useState<Slash|null>(null),slashRef=useRef<Slash|null>(null);
  const [panel,setPanel]=useState<"link"|"image"|"action"|null>(null),[url,setUrl]=useState(""),[actionLabel,setActionLabel]=useState(""),[alt,setAlt]=useState(""),[caption,setCaption]=useState(""),[uploading,setUploading]=useState(false);
  const [preview,setPreview]=useState<"none"|"mobile"|"desktop">("none"),[doc,setDoc]=useState(()=>richDocumentFromLegacy(value,fallback));
- const editorRef=useRef<Editor|null>(null),changeRef=useRef(onChange),last=useRef("");
+ const editorRef=useRef<Editor|null>(null),changeRef=useRef(onChange),last=useRef(JSON.stringify(richDocumentFromLegacy(value,fallback)));
  changeRef.current=onChange;
  const upload=useCallback(async(file:File,description="",title="")=>{
   if(!allowImages||!editorRef.current||disabled)return;
@@ -32,7 +32,7 @@ export function RichTextEditor({id,label,value,fallback="",onChange,placeholder=
    editor.chain().focus().setImage({src,alt:description||file.name.slice(0,120),title}).run();setPanel(null);
   }catch(e){toast.error(e instanceof Error?e.message:"Falha ao enviar imagem.");}finally{setUploading(false);}
  },[allowImages,disabled]);
- function setSlashState(next:Slash|null){slashRef.current=next;setSlash(next);}
+ function setSlashState(next:Slash|null){const old=slashRef.current;if(JSON.stringify(old)===JSON.stringify(next))return;slashRef.current=next;setSlash(next);}
  function inspect(editor:Editor){
   const {selection}=editor.state;if(!selection.empty){setSlashState(null);return;}
   const p=selection.$from;const before=p.parent.textBetween(0,p.parentOffset);const match=/(?:^|\s)\/([^\s/]*)$/.exec(before);
@@ -52,12 +52,12 @@ export function RichTextEditor({id,label,value,fallback="",onChange,placeholder=
    handlePaste(_view,event){const file=Array.from(event.clipboardData?.files??[]).find(f=>f.type.startsWith("image/"));if(!file||!allowImages)return false;event.preventDefault();void upload(file);return true;},
   },
   onCreate:({editor})=>{editorRef.current=editor;},
-  onUpdate:({editor})=>{const next=validateRichDocument(editor.getJSON(),maxLength);if(!next)return;last.current=JSON.stringify(next);setDoc(next);const text=richTextToPlain(next);setCount(text.length);changeRef.current(next,text);inspect(editor);},
+  onUpdate:({editor})=>{const next=validateRichDocument(editor.getJSON(),maxLength);if(!next)return;const sig=JSON.stringify(next);if(sig===last.current)return;last.current=sig;setDoc(next);const text=richTextToPlain(next);setCount(text.length);changeRef.current(next,text);inspect(editor);},
   onSelectionUpdate:({editor})=>inspect(editor),
  });
  useEffect(()=>{editorRef.current=editor;return()=>{editorRef.current=null;};},[editor]);
- useEffect(()=>{if(!editor)return;editor.setEditable(!disabled);},[editor,disabled]);
- useEffect(()=>{if(!editor)return;const next=richDocumentFromLegacy(value,fallback),sig=JSON.stringify(next);if(sig===last.current)return;last.current=sig;editor.commands.setContent(next,{emitUpdate:false});setDoc(next);setCount(richTextToPlain(next).length);},[editor,value,fallback]);
+ useEffect(()=>{if(!editor)return;if(editor.isEditable===disabled)editor.setEditable(!disabled,false);},[editor,disabled]);
+ useEffect(()=>{if(!editor)return;const next=richDocumentFromLegacy(value,fallback),sig=JSON.stringify(next);if(sig===last.current)return;last.current=sig;if(JSON.stringify(editor.getJSON())!==sig)editor.commands.setContent(next,{emitUpdate:false});setDoc(next);setCount(richTextToPlain(next).length);},[editor,value,fallback]);
  if(!editor)return <div className="rounded-xl border border-app-line p-4 text-sm">Preparando editor…</div>;
  return <div className="space-y-2">
   <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor={id} className="font-medium text-sm">{label}</label><select aria-label="Modelos prontos" className="rounded-lg border border-app-line bg-app-surface p-2 text-sm" value="" disabled={disabled} onChange={e=>{const template=richTemplates[e.target.value];if(template&&(!count||window.confirm("Substituir o conteúdo atual pelo modelo?")))editor.commands.setContent(template);}}><option value="">Modelos prontos</option>{Object.keys(richTemplates).map(name=><option key={name}>{name}</option>)}</select></div>
