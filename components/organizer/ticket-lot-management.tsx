@@ -9,17 +9,17 @@ import { parseBrlCents } from "@/lib/ticketing/lot-rules";
 import {localDateTimeValue} from "@/lib/event-schedule";
 import { parseEventDateTime } from "@/lib/timezone";
 const iso = (value: string) => { if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))throw new Error("Selecione a data e informe o horário."); const result = parseEventDateTime(value.slice(0, 10), value.slice(11, 16)); if (!result) throw new Error("Horário inválido."); return result.toISOString(); };
-type Lot = { _id: string; name: string; description?:string; descriptionRich?:unknown; priceCents: number; capacity: number;maxPerBuyer?:number; startsAt: string; endsAt: string; entryClosesAt?: string | null; status: "draft" | "active" | "closed"; allocated?: number; predecessorLotId?: string|null };
+export type TicketLotRow = { _id: string; name: string; description?:string; descriptionRich?:unknown; priceCents: number; capacity: number;maxPerBuyer?:number; startsAt: string; endsAt: string; entryClosesAt?: string | null; status: "draft" | "active" | "closed"; allocated?: number; predecessorLotId?: string|null };
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
-const field = "block w-full rounded-lg border border-app-line bg-app-surface p-2";
+const field = "block h-11 min-w-0 w-full rounded-xl border border-app-line-strong bg-app-surface px-3 text-sm text-app-ink outline-none focus:border-app-brand focus:ring-2 focus:ring-app-brand/20 disabled:opacity-60";
 const button = "min-h-11 rounded-xl border border-app-line px-3 py-2 text-sm font-semibold disabled:opacity-50";
-export default function TicketLotManagement({ eventId, eventCapacity, registrationClosesAt, published=false, onBusyChange }: { eventId: string; eventCapacity?: number; registrationClosesAt?: string; published?: boolean; onBusyChange?: (busy: boolean) => void }) {
+export default function TicketLotManagement({ eventId, eventCapacity, registrationClosesAt, published=false, initialLots, onLotsChange, onBusyChange }: { eventId: string; eventCapacity?: number; registrationClosesAt?: string; published?: boolean; initialLots?: TicketLotRow[]; onLotsChange?: (lots: TicketLotRow[])=>void; onBusyChange?: (busy: boolean) => void }) {
   const lock=useRef(false);
   const [formError,setFormError]=useState("");
-  const [lots, setLots] = useState<Lot[]>([]);
+  const [lots, setLots] = useState<TicketLotRow[]>(initialLots??[]);
   const [showForm,setShowForm] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(initialLots!==undefined);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
@@ -36,15 +36,15 @@ export default function TicketLotManagement({ eventId, eventCapacity, registrati
   const [deleteId, setDeleteId] = useState("");
   const [predecessor,setPredecessor]=useState("");
   const url = "/api/organizador/eventos/" + encodeURIComponent(eventId) + "/ticket-lots";
-  useEffect(() => { let active = true; void fetch(url, { cache: "no-store" }).then(async response => { if (!response.ok) throw new Error(); const data = await response.json(); if (active) { setLots(data.lots); setLoaded(true); } }).catch(() => { if (active) setMessage("Não foi possível carregar os lotes."); }); return () => { active = false; }; }, [url]);
+  useEffect(() => { if(initialLots!==undefined)return;let active = true; void fetch(url, { cache: "no-store" }).then(async response => { if (!response.ok) throw new Error(); const data = await response.json(); if (active) { setLots(data.lots); setLoaded(true); } }).catch(() => { if (active) setMessage("Não foi possível carregar os lotes."); }); return () => { active = false; }; }, [url,initialLots]);
   function createNew(){setEditId("");setName("");setDescription("");setDescriptionRich(undefined);setKind("free");setPrice("0,00");setCapacity(String(Math.max(1,Math.min(10,eventCapacity===undefined?10:eventCapacity-lots.reduce((total,lot)=>total+lot.capacity,0)))));setMaxPerBuyer("10");setStart(localDateTimeValue(new Date().toISOString()));setEnd(registrationClosesAt?localDateTimeValue(registrationClosesAt):"");setEntryEnd("");setPredecessor("");setFormError("");setShowForm(true);}
   async function load() {
     const response = await fetch(url, { cache: "no-store" });
     if (!response.ok) throw new Error("Não foi possível consultar os lotes.");
     const data = await response.json();
-    setLots(data.lots); setLoaded(true);
+    setLots(data.lots);onLotsChange?.(data.lots); setLoaded(true);
   }
-  function fill(lot:Lot,edit:boolean){setFormError("");setEditId(edit?lot._id:"");setDescription(lot.description??"");setDescriptionRich(validateRichDocument(lot.descriptionRich)??undefined);setName(edit?lot.name:(lot.name+" - cópia").slice(0,80));setPrice((lot.priceCents/100).toFixed(2).replace(".",","));setKind(lot.priceCents?"paid":lot.entryClosesAt?"courtesy":"free");setCapacity(String(lot.capacity));setMaxPerBuyer(String(lot.maxPerBuyer??10));setStart(localDateTimeValue(lot.startsAt));setEnd(localDateTimeValue(lot.endsAt));setEntryEnd(lot.entryClosesAt?localDateTimeValue(lot.entryClosesAt):"");setPredecessor(lot.predecessorLotId??"");setShowForm(true);}
+  function fill(lot:TicketLotRow,edit:boolean){setFormError("");setEditId(edit?lot._id:"");setDescription(lot.description??"");setDescriptionRich(validateRichDocument(lot.descriptionRich)??undefined);setName(edit?lot.name:(lot.name+" - cópia").slice(0,80));setPrice((lot.priceCents/100).toFixed(2).replace(".",","));setKind(lot.priceCents?"paid":lot.entryClosesAt?"courtesy":"free");setCapacity(String(lot.capacity));setMaxPerBuyer(String(lot.maxPerBuyer??10));setStart(localDateTimeValue(lot.startsAt));setEnd(localDateTimeValue(lot.endsAt));setEntryEnd(lot.entryClosesAt?localDateTimeValue(lot.entryClosesAt):"");setPredecessor(lot.predecessorLotId??"");setShowForm(true);}
   async function run(action: "load" | "create" | "delete" | "close", id?: string) {
     if(lock.current)return;lock.current=true;setBusy(true);onBusyChange?.(true); setMessage("");setFormError("");
     try {
@@ -81,22 +81,22 @@ export default function TicketLotManagement({ eventId, eventCapacity, registrati
       {dependent&&editable&&<p className="text-xs text-app-ink-muted">Este lote possui um sucessor e não pode ser excluído enquanto houver dependência.</p>}
       {deleteId===lot._id&&<div className="space-y-2 rounded-xl border border-app-line p-3"><p className="text-sm">Excluir o lote {lot.name}? Esta ação não pode ser desfeita.</p><div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={button+" text-app-danger-ink"} onClick={()=>void run("delete",lot._id)}>Confirmar exclusão</button><button type="button" disabled={busy} className={button} onClick={()=>setDeleteId("")}>Cancelar</button></div></div>}
     </li>;})}</ul>:<div className="rounded-2xl border border-dashed border-app-line p-6 text-center"><h3 className="font-semibold">Nenhum lote criado</h3><p className="mt-1 text-sm text-app-ink-muted">Comece criando seu primeiro lote de ingressos.</p></div>)}
-    <Dialog open={showForm} onOpenChange={next=>{if(!busy)setShowForm(next);}}><DialogContent className="studio-lot-dialog sm:max-w-xl" showCloseButton={false}>
-      <form className="space-y-4 p-4 sm:p-6" onSubmit={e=>{e.preventDefault();void run("create");}}>
-        <div className="flex items-start justify-between gap-3"><div><DialogTitle>{editId?"Editar lote":"Criar novo lote"}</DialogTitle><DialogDescription>Preencha as condições de venda. Horários de Brasília.</DialogDescription></div><button type="button" aria-label="Fechar formulário" disabled={busy} className={button} onClick={()=>setShowForm(false)}>×</button></div>
-        <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+    <Dialog open={showForm} onOpenChange={next=>{if(!busy)setShowForm(next);}}><DialogContent className="studio-lot-dialog" showCloseButton={false}>
+      <form className="ticket-lot-form" onSubmit={e=>{e.preventDefault();void run("create");}}>
+        <div className="ticket-lot-header"><div><span className="text-xs font-semibold uppercase tracking-wider text-app-brand-ink">Ingressos · Lotes</span><DialogTitle className="mt-1 text-xl">{editId?"Editar lote":"Criar novo lote"}</DialogTitle><DialogDescription>Preencha as condições de venda. Horários de Brasília.</DialogDescription></div><button type="button" aria-label="Fechar formulário" disabled={busy} className="grid size-11 shrink-0 place-items-center rounded-xl border border-app-line text-xl" onClick={()=>setShowForm(false)}>×</button></div>
+        <fieldset disabled={busy} className="ticket-lot-fields">
       <label className="sm:col-span-2">Nome do lote<input required minLength={2} maxLength={80} className={field} value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Cortesia até 00h" /></label>
       <div className="sm:col-span-2"><RichTextEditor actionTarget="#ticket-purchase" id="lot-description" label="Descrição e condições do ingresso (opcional)" value={descriptionRich} fallback={description} disabled={busy} onChange={(doc,text)=>{setDescriptionRich(doc);setDescription(text.slice(0,10000));}}/></div>
-      <label>Tipo de ingresso<select className={field} value={kind} onChange={e=>setKind(e.target.value as "free" | "paid" | "courtesy")}><option value="free">Gratuito</option><option value="paid">Pago</option><option value="courtesy">Cortesia com horário limite</option></select></label>
+      <label className={kind==="paid"?"":"sm:col-span-2"}>Tipo de ingresso<select className={field} value={kind} onChange={e=>setKind(e.target.value as "free" | "paid" | "courtesy")}><option value="free">Gratuito</option><option value="paid">Pago</option><option value="courtesy">Cortesia com horário limite</option></select></label>
       {kind === "paid" && <label>Preço unitário em reais<input required inputMode="decimal" className={field} value={price} onChange={e => setPrice(e.target.value)} /></label>}
       <label>Quantidade de vagas<input type="number" required min={1} max={100000} className={field} value={capacity} onChange={e => setCapacity(e.target.value)} /></label>
-      <label>Máximo por comprador<input type="number" min={1} max={10} required value={maxPerBuyer} onChange={e=>setMaxPerBuyer(e.target.value)} className={field}/></label><div className="space-y-1 sm:col-span-2"><label htmlFor="lot-start">Início das vendas</label><SchedulePicker id="lot-start" label="Início das vendas" withTime required disabled={busy} value={start} max={end||undefined} onChange={setStart}/></div>
-      <div className="space-y-1 sm:col-span-2"><label htmlFor="lot-end">Encerramento das inscrições</label><SchedulePicker id="lot-end" label="Encerramento das inscrições" withTime required disabled={busy} value={end} min={start||undefined} max={registrationClosesAt?localDateTimeValue(registrationClosesAt):undefined} onChange={setEnd}/></div>
-      <div className="space-y-1 sm:col-span-2"><label htmlFor="lot-entry">Limite de entrada {kind === "courtesy" ? "(obrigatório)" : "(opcional)"}</label><SchedulePicker id="lot-entry" label="Limite de entrada" withTime required={kind==="courtesy"} disabled={busy} value={entryEnd} min={end||undefined} onChange={setEntryEnd}/><small>Ex.: cortesia válida para entrar até 00h. Após esse horário o check-in será recusado.</small></div>
+      <label>Máximo por comprador<input type="number" min={1} max={10} required value={maxPerBuyer} onChange={e=>setMaxPerBuyer(e.target.value)} className={field}/></label><div className="ticket-lot-section sm:col-span-2"><h3 className="font-semibold">Período de vendas</h3><p className="text-xs text-app-ink-muted">Datas e horários de Brasília.</p><label htmlFor="lot-start">Início das vendas</label><SchedulePicker topLayerCalendar id="lot-start" label="Início das vendas" withTime required disabled={busy} value={start} max={end||undefined} onChange={setStart}/>
+      <label htmlFor="lot-end">Encerramento das inscrições</label><SchedulePicker topLayerCalendar id="lot-end" label="Encerramento das inscrições" withTime required disabled={busy} value={end} min={start||undefined} max={registrationClosesAt?localDateTimeValue(registrationClosesAt):undefined} onChange={setEnd}/></div>
+      <div className="ticket-lot-section sm:col-span-2"><h3 className="font-semibold">Regras de acesso</h3><label htmlFor="lot-entry">Limite de entrada {kind === "courtesy" ? "(obrigatório)" : "(opcional)"}</label><SchedulePicker topLayerCalendar id="lot-entry" label="Limite de entrada" withTime required={kind==="courtesy"} disabled={busy} value={entryEnd} min={end||undefined} onChange={setEntryEnd}/><small>Ex.: cortesia válida para entrar até 00h. Após esse horário o check-in será recusado.</small></div>
       <label className="sm:col-span-2">Virada de lote<select disabled={Boolean(editId)} className={field} value={predecessor} onChange={e=>setPredecessor(e.target.value)}><option value="">Independente · segue apenas os horários</option>{lots.map(lot=><option key={lot._id} value={lot._id}>Após esgotar ou encerrar: {lot.name}</option>)}</select><small>O lote continua sujeito ao próprio período de vendas. Se houver vaga devolvida antes do término do anterior, ele volta a ter prioridade.</small></label>
         </fieldset>
         {formError&&<p role="alert" className="rounded-xl border border-app-line p-3 text-sm text-app-danger-ink">{formError}</p>}
-        <div className="flex justify-end gap-2 border-t border-app-line pt-4"><button type="button" disabled={busy} className={button} onClick={()=>setShowForm(false)}>Cancelar</button><button type="submit" disabled={busy} className={button+" bg-app-brand text-white"}>{busy?"Salvando…":editId?"Salvar alterações":"Salvar lote"}</button></div>
+        <div className="ticket-lot-footer"><button type="button" disabled={busy} className={button} onClick={()=>setShowForm(false)}>Cancelar</button><button type="submit" disabled={busy} className={button+" bg-app-brand text-white"}>{busy?"Salvando…":editId?"Salvar alterações":"Salvar lote"}</button></div>
       </form>
     </DialogContent></Dialog>
     <p role="status" className="text-sm text-app-ink-muted">{message}</p>

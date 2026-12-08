@@ -2874,6 +2874,48 @@ body:has(.app-scope) {
   .invitation-page__footer--support { padding-inline:1rem; min-height:0; }
 }
 
+/* Ticket creation uses the same workspace dimensions as the invitation studio. */
+body:has(.ticket-studio-shell) [data-dashboard-quick-nav] { display:none; }
+body:has(.ticket-studio-shell) [data-dashboard-content] { padding:0; }
+.studio-shell .ticket-studio-stepper { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.ticket-studio-shell { min-width:0; background:var(--app-canvas); color:var(--app-ink); }
+.ticket-studio-shell .studio-panel { background:var(--app-surface); border-color:var(--app-line); }
+.ticket-studio-shell .studio-heading h1 { color:var(--app-ink); }
+.ticket-studio-shell .studio-heading span { color:var(--app-ink-muted); }
+.ticket-studio-shell .studio-navigation { background:var(--app-surface); border-color:var(--app-line); }
+.cp-dialog-center > .studio-lot-dialog { max-width:42rem; padding:0; gap:0; }
+.ticket-lot-form { display:grid; min-width:0; gap:0; }
+.ticket-lot-header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; padding:1.25rem; border-bottom:1px solid var(--app-line); }
+.ticket-lot-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; padding:1.25rem; min-width:0; }
+.ticket-lot-fields > label, .ticket-lot-section { display:grid; gap:.45rem; min-width:0; align-content:start; font-size:.85rem; font-weight:600; }
+.ticket-lot-fields small { font-size:.75rem; color:var(--app-ink-muted); font-weight:400; line-height:1.45; }
+.ticket-lot-section { padding:1rem; border:1px solid var(--app-line); border-radius:1rem; background:var(--app-surface-muted); }
+.ticket-lot-footer { position:sticky; bottom:0; z-index:2; display:grid; grid-template-columns:1fr 1.4fr; gap:.75rem; padding:1rem 1.25rem; background:var(--app-surface); border-top:1px solid var(--app-line); }
+.ticket-lot-form > [role="alert"] { margin:0 1.25rem 1rem; }
+.ticket-lot-fields .professional-date-picker__trigger { height:2.75rem; border-radius:.75rem; }
+@media(max-width:639px) { .ticket-lot-fields { grid-template-columns:minmax(0,1fr); gap:.85rem; padding:.85rem; } .ticket-lot-header,.ticket-lot-footer { padding:1rem; } .ticket-lot-section { padding:.75rem; } .ticket-studio-shell .studio-navigation { z-index:45; } }
+
+.ticket-studio-shell .studio-workspace { width:100%; }
+.ticket-lot-fields > label > select, .ticket-lot-fields > label > input { height:2.75rem; }
+.ticket-lot-header { position:sticky; top:0; z-index:2; background:var(--app-surface); }
+
+/* Native top layer avoids stacking/focus conflicts with the lot dialog. */
+.professional-date-picker-top-layer {
+  position:fixed; inset:0; margin:auto;
+  border:1px solid var(--app-line); border-radius:1.25rem;
+  background:var(--app-surface); color:var(--app-ink);
+  max-height:calc(100dvh - 2rem); overflow:auto;
+  padding:0 !important; box-shadow:0 18px 60px rgb(0 0 0 / .28);
+  overscroll-behavior:contain;
+}
+.professional-date-picker-top-layer:not([open]) { display:none; }
+.professional-date-picker-top-layer[open] { display:block; }
+.professional-date-picker-top-layer::backdrop { background:rgb(0 0 0 / .46); }
+.professional-date-picker-top-layer__body { display:grid; gap:1rem; padding:1.2rem; position:relative; }
+.professional-date-picker-top-layer__close { position:absolute; top:.85rem; right:.85rem; display:grid; place-items:center; width:2.75rem; height:2.75rem; border-radius:.75rem; color:var(--app-ink-muted); }
+.professional-date-picker-top-layer__close:hover { background:var(--app-surface-muted); }
+@media(max-width:400px) { .professional-date-picker-top-layer__body { padding:.85rem; gap:.75rem; } }
+
 /* Shared WYSIWYG content: inherits the invitation or app theme. */
 .cp-rich-content { --tw-prose-body: currentColor; --tw-prose-headings: currentColor; --tw-prose-bold: currentColor; --tw-prose-links: currentColor; --tw-prose-quotes: currentColor; --tw-prose-counters: currentColor; --tw-prose-bullets: currentColor; --tw-prose-code: currentColor; --tw-prose-th-borders: currentColor; color: inherit; overflow-wrap:anywhere; min-width:0; font-size:inherit; line-height:1.65; }
 .cp-rich-content :where(h1,h2,h3) { color:inherit; font-family:inherit; line-height:1.3; }

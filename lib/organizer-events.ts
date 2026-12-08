@@ -1,4 +1,4 @@
-import { richTextToPlain } from "@/lib/rich-text/document";
+import {richTextToPlain} from "@/lib/rich-text/document";
 import { EventPlanLimitError, publicationGrant, requireEventCapacity } from "@/lib/billing";
 import type { Types } from "mongoose";
 import { eventSlug } from "@/lib/event-slug";
@@ -113,7 +113,7 @@ export async function createOrganizerEvent(
   design?: InvitationDesign,
   gifts: OrganizerStudioGift[] = [],
 ) {
-  if(fields.ticketDescriptionRich) fields={...fields,ticketDescription:richTextToPlain(fields.ticketDescriptionRich).slice(0,10000)};
+  if(fields.ticketDescriptionRich)fields={...fields,ticketDescription:richTextToPlain(fields.ticketDescriptionRich).slice(0,10000)};
   validateCompanionNotice(fields);
   validateSchedule(fields);
   if (fields.ticketingMode && fields.ticketEndsAt && new Date(fields.ticketEndsAt).getTime() <= (parseEventDateTime(fields.dateOfEvent, fields.timeOfEvent)?.getTime() ?? Infinity)) {
@@ -332,7 +332,9 @@ export async function updateOrganizerEvent(
     const event = await EventDB.findOne(filter).session(session);
     if (!event) return null;
 
+    if (fields.localCoverPending!==undefined&&!event.ticketingMode) throw new EventPlanLimitError("Use o estúdio de convites para alterar imagens locais.","EVENT_NOT_READY",409);
     if (event.ticketingMode) {
+      if(fields.localCoverPending&&event.published)throw new EventPlanLimitError("O evento publicado precisa de uma imagem online.","EVENT_NOT_READY",409);
       if(fields.published!==undefined)throw new EventPlanLimitError("Use o gerenciamento de ingressos para publicar.","EVENT_NOT_READY",409);
       if (fields.allowOpenList === true || fields.allowCompanions === true || fields.allowRsvpChanges === true || (fields.rsvpDeadline !== undefined && fields.rsvpDeadline !== null)) throw new EventPlanLimitError("Eventos com ingressos não usam confirmação tradicional.", "EVENT_NOT_READY", 409);
       const {default:OrganizationMemberDB}=await import("@/models/OrganizationMemberDB");
@@ -340,7 +342,7 @@ export async function updateOrganizerEvent(
       await EventDB.updateOne(filter,{$inc:{guestQuotaGuard:1}},{session});
       const { default: Config } = await import("@/models/EventTicketConfigDB");
       const config = await Config.findOne({ eventId: event._id }).session(session);
-      const detailsChanged = (["eventName","dateOfEvent","timeOfEvent","addressOfEvent","city","state","locationUrl","image","ticketDescription","ticketDescriptionRich","ticketCategory","ticketAgeRating","ticketEndsAt"] as const).some(key => fields[key] !== undefined && (key==="ticketDescriptionRich"?JSON.stringify(fields[key])!==JSON.stringify(event[key]):fields[key] !== event[key]));
+      const detailsChanged = (fields.localCoverPending!==undefined&&fields.localCoverPending!==event.localCoverPending)||(["eventName","dateOfEvent","timeOfEvent","addressOfEvent","city","state","locationUrl","image","ticketDescription","ticketDescriptionRich","ticketCategory","ticketAgeRating","ticketEndsAt"] as const).some(key => fields[key] !== undefined && (key==="ticketDescriptionRich"?JSON.stringify(fields[key])!==JSON.stringify(event[key]):fields[key] !== event[key]));
       if(config?.cancelledAt&&detailsChanged)throw new EventPlanLimitError("Evento cancelado não pode ter seus dados alterados.","EVENT_NOT_READY",409);
       if (config?.enabled && detailsChanged) {
         const now=new Date(),before=parseEventDateTime(event.dateOfEvent,event.timeOfEvent),after=parseEventDateTime(fields.dateOfEvent??event.dateOfEvent,fields.timeOfEvent??event.timeOfEvent);
