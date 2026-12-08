@@ -119,12 +119,20 @@ jobs:
           TICKETING_SALES_PAUSED: 'true'
       - name: Download pre-refactor invitation reference
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'refactor/phase-0-audit'
-        uses: actions/download-artifact@v4
-        with:
-          name: conviteplus-invitation-visual
-          run-id: 48059018689
-          github-token: ${{ github.token }}
-          path: visual-reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          artifact_id=$(node -p 'require("./docs/audit/visual-reference-manifest.json").artifactId')
+          digest=$(node -p 'require("./docs/audit/visual-reference-manifest.json").archiveSha256')
+          archive="$RUNNER_TEMP/conviteplus-visual-reference.zip"
+          curl --fail --silent --show-error --location --retry 2 \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" -o "$archive"
+          printf '%s  %s\n' "$digest" "$archive" | sha256sum --check --strict
+          mkdir -p visual-reference
+          unzip -q "$archive" -d visual-reference
       - name: Compare published invitations against pre-refactor reference
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'refactor/phase-0-audit'
         run: node scripts/compare-invitation-visual.mjs visual-reference test-results test-results/visual-comparison/report.json
