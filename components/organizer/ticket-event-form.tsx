@@ -8,7 +8,9 @@ import {type RichDocument,validateRichDocument} from "@/lib/rich-text/document";
 import type {TicketTextDraft} from "@/lib/ticketing/text-draft";
 import { StudioImageCrop } from "@/components/organizer/studio-image-crop";
 import { uploadCover } from "@/lib/studio-local-cover";
-import { parseEventDateTime } from "@/lib/timezone";
+import { SchedulePicker } from "@/components/ui/schedule-picker";
+import { Input } from "@/components/ui/field";
+import { dateStringInTimeZone, parseEventDateTime } from "@/lib/timezone";
 import { localDateTimeValue } from "@/lib/event-schedule";
 type Initial = { id: string; published?:boolean; eventName: string; dateOfEvent: string; timeOfEvent: string; addressOfEvent: string; city: string; state: string; image: string; locationUrl: string; ticketDescription: string; ticketDescriptionRich?:unknown; ticketCategory: string; ticketAgeRating: string; ticketEndsAt: string | null };
 const field = "mt-1 block w-full rounded-xl border border-app-line bg-app-surface p-3";
@@ -19,7 +21,8 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
   const lock = useRef(false);
   const formRef=useRef<HTMLFormElement>(null);
   const [description,setDescription]=useState(initial?.ticketDescription??""),[descriptionRich,setDescriptionRich]=useState<RichDocument|undefined>(()=>validateRichDocument(initial?.ticketDescriptionRich)??undefined);
-  const restore=useCallback((fields:TicketTextDraft)=>{setDescription(fields.ticketDescription);setDescriptionRich(fields.ticketDescriptionRich);},[]);
+  const [eventDate,setEventDate]=useState(initial?.dateOfEvent??""),[eventTime,setEventTime]=useState(initial?.timeOfEvent??""),[endsAt,setEndsAt]=useState(localDateTimeValue(initial?.ticketEndsAt));
+  const restore=useCallback((fields:TicketTextDraft)=>{setDescription(fields.ticketDescription);setDescriptionRich(fields.ticketDescriptionRich);setEventDate(fields.dateOfEvent);setEventTime(fields.timeOfEvent);setEndsAt(fields.endsAt);},[]);
   const draft=useTicketTextDraft(!initial&&Boolean(draftScope),formRef,restore);
   const [cropping,setCropping]=useState(false);
 
@@ -34,7 +37,7 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
     try {
       const start=parseEventDateTime(get("dateOfEvent"),get("timeOfEvent"));
       const end=get("endsAt")?parseEventDateTime(get("endsAt").slice(0,10),get("endsAt").slice(11,16)):null;
-      if(!start || (get("endsAt")&&(!end||end<=start)))throw new Error("Confira o início e o encerramento do evento.");
+      if(!/^\d{2}:\d{2}$/.test(get("timeOfEvent"))||!start || (get("endsAt")&&(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(get("endsAt"))||!end||end<=start)))throw new Error("Confira o início e o encerramento do evento.");
       let image=uploaded??initial?.image??"/images/logo.png";
       if(file&&!uploaded){setProgress(0);image=await uploadCover(file,setProgress);setUploaded(image);}
       const fields={eventName:get("eventName"),dateOfEvent:get("dateOfEvent"),timeOfEvent:get("timeOfEvent"),addressOfEvent:get("addressOfEvent"),city:get("city"),state:get("state"),locationUrl:get("locationUrl"),image,ticketDescription:description,...(descriptionRich?{ticketDescriptionRich:descriptionRich}:{}),ticketCategory:get("ticketCategory"),ticketAgeRating:get("ticketAgeRating"),ticketEndsAt:end?.toISOString()??null};
@@ -57,9 +60,9 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
         <label>Classificação etária<select name="ticketAgeRating" defaultValue={initial?.ticketAgeRating??""} className={field}><option value="">Não informada</option>{["Livre","10 anos","12 anos","14 anos","16 anos","18 anos"].map(a=><option key={a}>{a}</option>)}</select></label>
         <label className="sm:col-span-2">Banner de divulgação{preview&&<img src={preview} alt="Prévia da divulgação" className="mt-2 max-h-72 w-full rounded-xl bg-app-surface-muted object-contain"/>}<input type="file" accept="image/jpeg,image/png,image/webp" className={field} onChange={e=>{const selected=e.target.files?.[0];if(!selected)return;if(selected.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(selected.type)){setError("Escolha uma imagem JPG, PNG ou WebP de até 5 MB.");e.target.value="";return;}setFile(selected);setUploaded(null);setError("");}}/><small>Imagem opcional, sem recorte obrigatório.</small></label>
         {file&&<div className="sm:col-span-2"><button type="button" onClick={()=>setCropping(true)} className="min-h-11 rounded-xl border border-app-line px-4 font-semibold">Recortar banner</button></div>}
-        <label>Data de início<input required type="date" name="dateOfEvent" defaultValue={initial?.dateOfEvent} className={field}/></label>
-        <label>Horário de início<input required type="time" name="timeOfEvent" defaultValue={initial?.timeOfEvent} className={field}/></label>
-        <label className="sm:col-span-2">Encerramento (opcional)<input type="datetime-local" name="endsAt" defaultValue={localDateTimeValue(initial?.ticketEndsAt)} className={field}/><small>Horários de Brasília.</small></label>
+        <div className="space-y-1"><label htmlFor="ticket-event-date">Data de início</label><SchedulePicker id="ticket-event-date" name="dateOfEvent" label="Data de início do evento" compact required disabled={busy||!draft.ready} min={initial?.published?undefined:dateStringInTimeZone()} value={eventDate} onChange={value=>{setEventDate(value);draft.remember({dateOfEvent:value,ticketDescription:description,ticketDescriptionRich:descriptionRich});}}/></div>
+        <div className="space-y-1"><label htmlFor="ticket-event-time">Horário de início</label><Input id="ticket-event-time" type="time" required name="timeOfEvent" value={eventTime} min={!initial?.published&&eventDate===dateStringInTimeZone()?localDateTimeValue(new Date()).slice(11,16):undefined} className="h-11 min-w-0 px-2" onChange={e=>{e.stopPropagation();setEventTime(e.target.value);draft.remember({timeOfEvent:e.target.value,ticketDescription:description,ticketDescriptionRich:descriptionRich});}}/></div>
+        <div className="space-y-1 sm:col-span-2"><label htmlFor="ticket-event-end">Encerramento (opcional)</label><SchedulePicker id="ticket-event-end" name="endsAt" label="Encerramento do evento" withTime disabled={busy||!draft.ready} min={eventDate?(eventDate+(eventTime?"T"+eventTime:"")):undefined} value={endsAt} onChange={value=>{setEndsAt(value);draft.remember({endsAt:value,ticketDescription:description,ticketDescriptionRich:descriptionRich});}}/><small>Horários de Brasília.</small></div>
         <label className="sm:col-span-2">Local e endereço<input required name="addressOfEvent" defaultValue={initial?.addressOfEvent} className={field}/></label>
         <label>Cidade<input required name="city" defaultValue={initial?.city} className={field}/></label>
         <label>Estado<select required name="state" defaultValue={initial?.state??""} className={field}><option value="">Selecione</option>{states.map(s=><option key={s}>{s}</option>)}</select></label>

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { cn } from "cn";
+import { dateStringInTimeZone } from "@/lib/timezone";
 import {
   Dialog,
   DialogContent,
@@ -101,7 +102,7 @@ export function DatePicker({
 }) {
   const [open, setOpen] = useState(false);
   const [viewMonth, setViewMonth] = useState(
-    () => monthStart(value) ?? monthStart(min ?? "") ?? new Date(),
+    () => monthStart(value) ?? monthStart(min ?? "") ?? monthStart(dateStringInTimeZone()) ?? new Date(),
   );
   const cells = useMemo(() => {
     const year = viewMonth.getUTCFullYear();
@@ -135,7 +136,9 @@ export function DatePicker({
 
   function changeOpen(next: boolean) {
     if (next) {
-      const target = monthStart(value) ?? monthStart(min ?? "");
+      const today = dateStringInTimeZone();
+      const preferred = value || (min && today < min ? min : max && today > max ? max : today);
+      const target = monthStart(preferred);
       if (target) setViewMonth(target);
     }
     setOpen(next);
@@ -147,11 +150,12 @@ export function DatePicker({
   }
 
   const selectedLabel = value ? (compact && parseIsoDate(value) ? value.split("-").reverse().join("/") : displayDate(value)) : "";
-  const todayAllowed = Boolean(min && (!max || min <= max));
+  const today = dateStringInTimeZone();
+  const todayAllowed = (!min || today >= min) && (!max || today <= max);
 
   return (
     <>
-      {name && <input name={name} type="hidden" value={value} />}
+      {name && <input name={name} type="hidden" value={value} disabled={disabled} />}
       <Dialog onOpenChange={changeOpen} open={open}>
         <DialogTrigger
           render={
@@ -216,7 +220,7 @@ export function DatePicker({
                 (max && day > max),
               );
               const selected = day === value;
-              const today = Boolean(min && day === min);
+              const isToday = day === today;
               return (
                 <button
                   aria-label={dayLabelFormatter.format(
@@ -224,7 +228,7 @@ export function DatePicker({
                   )}
                   aria-selected={selected}
                   data-selected={selected ? "true" : undefined}
-                  data-today={today ? "true" : undefined}
+                  data-today={isToday ? "true" : undefined}
                   disabled={unavailable}
                   key={day}
                   onClick={() => select(day)}
@@ -239,9 +243,9 @@ export function DatePicker({
 
           <div className="professional-date-picker__footer">
             <button
-              disabled={!todayAllowed || !min || Boolean(max && min > max)}
+              disabled={!todayAllowed}
               onClick={() => {
-                if (min) select(min);
+                if (todayAllowed) select(today);
               }}
               type="button"
             >
