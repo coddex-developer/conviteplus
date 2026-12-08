@@ -1,11 +1,14 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {useTicketTextDraft} from "./use-ticket-text-draft";
+import { SchedulePicker } from "@/components/ui/schedule-picker";
+import { Input } from "@/components/ui/field";
+import type { TicketTextDraft } from "@/lib/ticketing/text-draft";
 import { StudioImageCrop } from "@/components/organizer/studio-image-crop";
 import { uploadCover } from "@/lib/studio-local-cover";
-import { parseEventDateTime } from "@/lib/timezone";
+import { dateStringInTimeZone, parseEventDateTime } from "@/lib/timezone";
 import { localDateTimeValue } from "@/lib/event-schedule";
 type Initial = { id: string; published?:boolean; eventName: string; dateOfEvent: string; timeOfEvent: string; addressOfEvent: string; city: string; state: string; image: string; locationUrl: string; ticketDescription: string; ticketCategory: string; ticketAgeRating: string; ticketEndsAt: string | null };
 const field = "mt-1 block w-full rounded-xl border border-app-line bg-app-surface p-3";
@@ -15,7 +18,9 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
   const router = useRouter();
   const lock = useRef(false);
   const formRef=useRef<HTMLFormElement>(null);
-  const draft=useTicketTextDraft(!initial&&Boolean(draftScope),formRef);
+  const [eventDate,setEventDate]=useState(initial?.dateOfEvent??""),[eventTime,setEventTime]=useState(initial?.timeOfEvent??""),[endsAt,setEndsAt]=useState(localDateTimeValue(initial?.ticketEndsAt));
+  const restoreDates=useCallback((fields:TicketTextDraft)=>{setEventDate(fields.dateOfEvent);setEventTime(fields.timeOfEvent);setEndsAt(fields.endsAt);},[]);
+  const draft=useTicketTextDraft(!initial&&Boolean(draftScope),formRef,restoreDates);
   const [cropping,setCropping]=useState(false);
 
   const [file,setFile] = useState<File|null>(null), [preview,setPreview] = useState(initial?.image ?? ""), [uploaded,setUploaded] = useState<string|null>(null);
@@ -29,7 +34,7 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
     try {
       const start=parseEventDateTime(get("dateOfEvent"),get("timeOfEvent"));
       const end=get("endsAt")?parseEventDateTime(get("endsAt").slice(0,10),get("endsAt").slice(11,16)):null;
-      if(!start || (get("endsAt")&&(!end||end<=start)))throw new Error("Confira o início e o encerramento do evento.");
+      if(!/^\d{2}:\d{2}$/.test(get("timeOfEvent"))||!start || (get("endsAt")&&(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(get("endsAt"))||!end||end<=start)))throw new Error("Confira o início e o encerramento do evento.");
       let image=uploaded??initial?.image??"/images/logo.png";
       if(file&&!uploaded){setProgress(0);image=await uploadCover(file,setProgress);setUploaded(image);}
       const fields={eventName:get("eventName"),dateOfEvent:get("dateOfEvent"),timeOfEvent:get("timeOfEvent"),addressOfEvent:get("addressOfEvent"),city:get("city"),state:get("state"),locationUrl:get("locationUrl"),image,ticketDescription:get("ticketDescription"),ticketCategory:get("ticketCategory"),ticketAgeRating:get("ticketAgeRating"),ticketEndsAt:end?.toISOString()??null};
@@ -44,7 +49,7 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
   return <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
     <Link href={initial?"/organizador/eventos/"+initial.id+"/ingressos":"/organizador/eventos/novo"} className="text-sm font-semibold text-app-brand-ink">← Voltar</Link>
     {!initial&&<ol className="studio-stepper" aria-label="Etapas de criação de ingressos">{["Informações","Ingressos","Lotes","Revisão","Publicação"].map((label,index)=><li key={label}><button type="button" disabled={index!==0} aria-current={index===0?"step":undefined} className={index===0?"is-current":""}><span className="studio-stepper__number">{index+1}</span><span>{label}</span></button></li>)}</ol>}
-    <form ref={formRef} onChange={draft.remember} onSubmit={save} className="space-y-5 rounded-2xl border border-app-line bg-app-surface p-4 sm:p-7">
+    <form ref={formRef} onChange={()=>draft.remember()} onSubmit={save} className="space-y-5 rounded-2xl border border-app-line bg-app-surface p-4 sm:p-7">
       <div className="studio-heading"><p>{initial?"Editar evento":"Etapa 1 de 5 · Informações"}</p><h1>{initial?"Editar informações":"Informações do evento"}</h1><span>Adicione os dados e o banner de divulgação. A página de vendas terá o visual padrão ConvitePlus.</span></div>
       <fieldset disabled={busy||!draft.ready} className="grid gap-4 sm:grid-cols-2">
         <label className="sm:col-span-2">Nome do evento<input required name="eventName" defaultValue={initial?.eventName} maxLength={150} className={field}/></label>
@@ -52,9 +57,9 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
         <label>Classificação etária<select name="ticketAgeRating" defaultValue={initial?.ticketAgeRating??""} className={field}><option value="">Não informada</option>{["Livre","10 anos","12 anos","14 anos","16 anos","18 anos"].map(a=><option key={a}>{a}</option>)}</select></label>
         <label className="sm:col-span-2">Banner de divulgação{preview&&<img src={preview} alt="Prévia da divulgação" className="mt-2 max-h-72 w-full rounded-xl bg-app-surface-muted object-contain"/>}<input type="file" accept="image/jpeg,image/png,image/webp" className={field} onChange={e=>{const selected=e.target.files?.[0];if(!selected)return;if(selected.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(selected.type)){setError("Escolha uma imagem JPG, PNG ou WebP de até 5 MB.");e.target.value="";return;}setFile(selected);setUploaded(null);setError("");}}/><small>Imagem opcional, sem recorte obrigatório.</small></label>
         {file&&<div className="sm:col-span-2"><button type="button" onClick={()=>setCropping(true)} className="min-h-11 rounded-xl border border-app-line px-4 font-semibold">Recortar banner</button></div>}
-        <label>Data de início<input required type="date" name="dateOfEvent" defaultValue={initial?.dateOfEvent} className={field}/></label>
-        <label>Horário de início<input required type="time" name="timeOfEvent" defaultValue={initial?.timeOfEvent} className={field}/></label>
-        <label className="sm:col-span-2">Encerramento (opcional)<input type="datetime-local" name="endsAt" defaultValue={localDateTimeValue(initial?.ticketEndsAt)} className={field}/><small>Horários de Brasília.</small></label>
+        <div className="space-y-1"><label htmlFor="ticket-event-date">Data de início</label><SchedulePicker id="ticket-event-date" name="dateOfEvent" label="Data de início do evento" compact required disabled={busy||!draft.ready} min={initial?.published?undefined:dateStringInTimeZone()} value={eventDate} onChange={value=>{setEventDate(value);draft.remember({dateOfEvent:value});}}/></div>
+        <div className="space-y-1"><label htmlFor="ticket-event-time">Horário de início</label><Input id="ticket-event-time" type="time" required name="timeOfEvent" value={eventTime} min={!initial?.published&&eventDate===dateStringInTimeZone()?localDateTimeValue(new Date()).slice(11,16):undefined} className="h-11 min-w-0 px-2" onChange={e=>{e.stopPropagation();setEventTime(e.target.value);draft.remember({timeOfEvent:e.target.value});}}/></div>
+        <div className="space-y-1 sm:col-span-2"><label htmlFor="ticket-event-end">Encerramento (opcional)</label><SchedulePicker id="ticket-event-end" name="endsAt" label="Encerramento do evento" withTime disabled={busy||!draft.ready} min={eventDate?(eventDate+(eventTime?"T"+eventTime:"")):undefined} value={endsAt} onChange={value=>{setEndsAt(value);draft.remember({endsAt:value});}}/><small>Horários de Brasília.</small></div>
         <label className="sm:col-span-2">Local e endereço<input required name="addressOfEvent" defaultValue={initial?.addressOfEvent} className={field}/></label>
         <label>Cidade<input required name="city" defaultValue={initial?.city} className={field}/></label>
         <label>Estado<select required name="state" defaultValue={initial?.state??""} className={field}><option value="">Selecione</option>{states.map(s=><option key={s}>{s}</option>)}</select></label>

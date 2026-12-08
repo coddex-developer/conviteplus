@@ -1,4 +1,6 @@
 "use client";
+import { SchedulePicker } from "@/components/ui/schedule-picker";
+
 
 import { FormEvent, useEffect, useState } from "react";
 import {
@@ -14,6 +16,8 @@ import { MarkdownTextarea } from "@/components/ui/markdown-textarea";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { EventCore, EventDraft } from "@/lib/event-management-types";
 import { toast } from "sonner";
+import { localDateTimeValue } from "@/lib/event-schedule";
+import { parseEventDateTime } from "@/lib/timezone";
 
 type Props = {
   open: boolean;
@@ -50,12 +54,7 @@ const emptyDraft: EventDraft = {
 const inputClass =
   "h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10";
 
-function toLocalDateTime(value?: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
+function toLocalDateTime(value?: string | null) { return localDateTimeValue(value); }
 
 function toEventDraft(value: EventCore): EventDraft {
   return {
@@ -287,12 +286,13 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
         ? await uploadImage(selectedImage)
         : form.image;
       if (selectedImage) setImageUploading(false);
+      const deadline = form.rsvpDeadline ? parseEventDateTime(form.rsvpDeadline.slice(0,10),form.rsvpDeadline.slice(11,16)) : null;
+      const eventAt = parseEventDateTime(form.dateOfEvent,form.timeOfEvent);
+      if(!eventAt||(form.rsvpDeadline&&(!deadline||deadline>eventAt)))throw new Error("Confira o horário do evento e o prazo de confirmação.");
       const payload = {
         ...form,
         image: imageUrl,
-        rsvpDeadline: form.rsvpDeadline
-          ? new Date(form.rsvpDeadline).toISOString()
-          : null,
+        rsvpDeadline: deadline?.toISOString() ?? null,
       };
       const response = await fetch(
         event ? `/api/event/${event._id}` : "/api/event",
@@ -453,16 +453,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                 ) : null}
               </label>
             )}
-            <label className="space-y-2 text-sm font-medium">
-              Data
-              <input
-                className={inputClass}
-                onChange={(e) => update("dateOfEvent", e.target.value)}
-                required
-                type="date"
-                value={form.dateOfEvent}
-              />
-            </label>
+            <div className="space-y-2 text-sm font-medium"><label htmlFor="dashboard-event-date">Data</label><SchedulePicker id="dashboard-event-date" label="Data do evento" required value={form.dateOfEvent} onChange={value=>update("dateOfEvent",value)} /></div>
             <label className="space-y-2 text-sm font-medium">
               Horário
               <input
@@ -624,15 +615,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                 </label>
               </div>
             </fieldset>
-            <label className="space-y-2 text-sm font-medium sm:col-span-2">
-              Prazo de confirmação
-              <input
-                className={inputClass}
-                onChange={(e) => update("rsvpDeadline", e.target.value)}
-                type="datetime-local"
-                value={form.rsvpDeadline ?? ""}
-              />
-            </label>
+            <div className="space-y-2 text-sm font-medium sm:col-span-2"><label htmlFor="dashboard-rsvp">Prazo de confirmação</label><SchedulePicker id="dashboard-rsvp" label="Prazo de confirmação" withTime value={form.rsvpDeadline??""} onChange={value=>update("rsvpDeadline",value)} max={form.dateOfEvent?(form.dateOfEvent+"T"+(form.timeOfEvent||"23:59")):undefined}/></div>
           </div>
 
           <div className="space-y-4 rounded-xl border border-border/70 bg-muted/30 p-4">
