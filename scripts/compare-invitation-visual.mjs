@@ -57,6 +57,10 @@ async function main(){
  await mkdir(dirname(resolve(output)),{recursive:true});
  await writeFile(output,JSON.stringify(report,null,2)+"\n");
  console.log("Invitation visual comparison:",JSON.stringify({referenceCount:report.referenceCount,currentCount:report.currentCount,counts:report.counts}));
- if(report.counts.missing_current||report.counts.new_current)throw Error("Capture inventory changed; review required");
+ const differences=report.entries.filter(entry=>entry.status!=="identical");
+ if(differences.length){
+  for(const entry of differences)console.error("Visual regression:",JSON.stringify(entry));
+  throw Error("Visual reference mismatch: "+differences.length+" capture(s); review required, reference unchanged");
+ }
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)await main();
