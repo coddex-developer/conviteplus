@@ -43,7 +43,8 @@ test("RSVP hub preserves event context, original URLs and accessible navigation"
   await page.goto(eventUrl(rsvp) + "/editar");
   await expect(page.locator("[data-event-hub]")).toHaveCount(0);
   await page.goto(eventUrl(rsvp) + "/visualizar");
-  await expect(page.locator("article[data-invitation-layout]")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Prévia do convite", exact: true })).toBeVisible();
+  await expect(page.getByRole("article")).toContainText("Evento RSVP do hub");
   await expect(page.locator("[data-event-hub]")).toHaveCount(0);
 });
 
