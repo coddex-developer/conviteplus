@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { richDocumentSchema, richTextToPlain } from "@/lib/rich-text/document";
 import { isGoogleMapsUrl } from "@/lib/google-maps";
 
 export const EventSchema = z.object({
@@ -18,7 +19,8 @@ export const EventSchema = z.object({
     })
     .optional()
     .default(""),
-  ticketDescription: z.string().trim().max(4000).optional(),
+  ticketDescription: z.string().trim().max(10000).optional(),
+  ticketDescriptionRich: richDocumentSchema.optional(),
   ticketCategory: z.string().trim().max(80).optional(),
   ticketAgeRating: z.string().trim().max(40).optional(),
   ticketEndsAt: z.iso.datetime().nullable().optional(),
@@ -46,6 +48,7 @@ export function parseEventUpdate(body: unknown) {
   for (const key of Object.keys(data) as Array<keyof typeof data>) {
     if (!Object.hasOwn(body as object, key)) delete data[key];
   }
+  if (data.ticketDescriptionRich) data.ticketDescription=richTextToPlain(data.ticketDescriptionRich).slice(0,10000);
   if (Object.keys(data).length === 0) {
     return {
       success: false as const,
