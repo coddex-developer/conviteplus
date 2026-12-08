@@ -102,7 +102,7 @@ export function DatePicker({
 }) {
   const [open, setOpen] = useState(false);
   const [viewMonth, setViewMonth] = useState(
-    () => monthStart(value) ?? monthStart(min ?? "") ?? new Date(),
+    () => monthStart(value) ?? monthStart(min ?? "") ?? monthStart(dateStringInTimeZone()) ?? new Date(),
   );
   const cells = useMemo(() => {
     const year = viewMonth.getUTCFullYear();
@@ -136,7 +136,9 @@ export function DatePicker({
 
   function changeOpen(next: boolean) {
     if (next) {
-      const target = monthStart(value) ?? monthStart(min ?? "");
+      const today = dateStringInTimeZone();
+      const preferred = value || (min && today < min ? min : max && today > max ? max : today);
+      const target = monthStart(preferred);
       if (target) setViewMonth(target);
     }
     setOpen(next);
