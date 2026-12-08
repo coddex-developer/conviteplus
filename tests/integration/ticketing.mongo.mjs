@@ -208,13 +208,36 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     process.env.TICKETING_REFUNDS_TEST_ENABLED="true";
     process.env.TICKETING_AUTO_REFUNDS_TEST_ENABLED="true";
     const {cancelTicketEvent,processCancelledEventRefund}=load("lib/ticketing/event-cancellation.ts");
+    const {durableRefundAuthorizationFilter}=load("lib/financial-mfa-policy.ts");
     const used=await paidFixture("issued");
     await Ticket.updateOne({orderId:used.orderId},{$set:{status:"used",checkedInAt:new Date()}});
-    assert.equal(await cancelTicketEvent(String(used.eventId),{organizationId,userId},"Cancelamento de teste " + "a".repeat(350),true),true);
+    // This domain entry point receives the scoped proof produced by the HTTP guard.
+    // The separate organizer-financial-mfa Mongo suite exercises its actual issuance and rotation.
+    const verifiedAt=new Date(),financialProof={subjectId:String(userId),organizationId:String(organizationId),sessionId:String(id()),factorVersion:"f".repeat(64),verifiedAt,verifiedUntil:new Date(verifiedAt.getTime()+900000)};
+    assert.equal(await cancelTicketEvent(String(used.eventId),{organizationId,userId},"Cancelamento de teste",true),false,"new cancellation cannot create a legacy authorization without financial MFA");
+    assert.equal(await cancelTicketEvent(String(used.eventId),{organizationId,userId},"Cancelamento de teste " + "a".repeat(350),true,financialProof),true);
+    const cancellation=await Config.findOne({eventId:used.eventId}).lean();
+    assert.equal(cancellation.autoRefundsAuthorizationVersion,2);
+    assert.equal(cancellation.autoRefundsMfaVersion,financialProof.factorVersion);
+    assert.equal(String(cancellation.autoRefundsMfaSessionId),financialProof.sessionId);
+    assert.equal(cancellation.autoRefundsMfaVerifiedAt.getTime(),verifiedAt.getTime());
     assert.equal(await processCancelledEventRefund(String(used.eventId),{organizationId,userId}),"review");
     assert.equal((await Order.findById(used.orderId)).reviewReason,"refund_used_ticket");
     assert.equal((await Config.findOne({eventId:used.eventId})).allocated,2);
     assert.equal(await processCancelledEventRefund(String(used.eventId),{organizationId,userId}),"empty");
+
+    // A newly introduced proof requirement must not silently revoke durable, already authorized refunds.
+    const historicAt=new Date(Date.now()-7*86400000);
+    const authorizations=await Config.create([
+      {eventId:id(),capacity:1,registrationClosesAt:new Date(),cancelledAt:historicAt,autoRefundsAuthorizedAt:historicAt,autoRefundsAuthorizedBy:userId},
+      {eventId:id(),capacity:1,registrationClosesAt:new Date(),cancelledAt:historicAt,autoRefundsAuthorizedAt:historicAt,autoRefundsAuthorizedBy:userId,autoRefundsAuthorizationVersion:2},
+      {eventId:id(),capacity:1,registrationClosesAt:new Date(),cancelledAt:historicAt,autoRefundsAuthorizedAt:historicAt,autoRefundsAuthorizedBy:userId,autoRefundsAuthorizationVersion:2,autoRefundsMfaVersion:financialProof.factorVersion,autoRefundsMfaSessionId:financialProof.sessionId,autoRefundsMfaVerifiedAt:new Date(historicAt.getTime()-900000)},
+      {eventId:id(),capacity:1,registrationClosesAt:new Date(),cancelledAt:historicAt,autoRefundsAuthorizedAt:historicAt,autoRefundsAuthorizedBy:userId,autoRefundsAuthorizationVersion:2,autoRefundsMfaVersion:financialProof.factorVersion,autoRefundsMfaSessionId:financialProof.sessionId,autoRefundsMfaVerifiedAt:new Date(historicAt.getTime()+1)},
+      {eventId:id(),capacity:1,registrationClosesAt:new Date(),cancelledAt:historicAt,autoRefundsAuthorizedAt:historicAt,autoRefundsAuthorizedBy:userId,autoRefundsAuthorizationVersion:2,autoRefundsMfaVersion:financialProof.factorVersion,autoRefundsMfaSessionId:financialProof.sessionId,autoRefundsMfaVerifiedAt:new Date(historicAt.getTime()-30000)},
+    ]);
+    const eligible=await Config.find({_id:{$in:authorizations.map(row=>row._id)},...durableRefundAuthorizationFilter()}).select("_id").lean();
+    assert.deepEqual(eligible.map(row=>String(row._id)).sort(),[String(authorizations[0]._id),String(authorizations[4]._id)].sort(),"legacy consent remains valid; v2 needs fresh MFA at authorization time, not at each subsequent worker run");
+    assert.equal(authorizations[0].autoRefundsAuthorizationVersion,undefined,"hydration must never manufacture an MFA claim for a legacy record");
 
     // Bounded concurrency in a disposable replica set, never in production.
     const loadEvent=await fixture(8);

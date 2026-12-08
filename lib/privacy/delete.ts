@@ -35,6 +35,8 @@ import TicketSellerDB from "@/models/TicketSellerDB";
 import TicketSellerOAuthDB from "@/models/TicketSellerOAuthDB";
 import TicketGatePermissionDB from "@/models/TicketGatePermissionDB";
 import PrivacyRequestDB from "@/models/PrivacyRequestDB";
+import OrganizerMfaDB from "@/models/OrganizerMfaDB";
+import OrganizerMfaChallengeDB from "@/models/OrganizerMfaChallengeDB";
 
 export class PrivacyAccountMissingError extends Error {}
 export const PRIVACY_REASONS: Record<string, string> = {
@@ -146,6 +148,9 @@ export async function deleteOrganizerPersonalData(subject: string, currentOrgani
     await OrganizationMemberDB.deleteMany({ userId: subjectId }, { session });
     await TicketGatePermissionDB.updateMany({ userId: subjectId }, { $set: { active: false, expiresAt: new Date() } }, { session });
     await NotificationOutboxDB.updateMany({ recipientUserId: subjectId }, { $set: { status: "suppressed", payload: {}, claimToken: null, leaseUntil: null, reason: "Conta encerrada", error: "", messageId: null } }, { session });
+    await OrganizerMfaDB.deleteMany({ subjectId }, { session });
+    await OrganizerMfaChallengeDB.deleteMany({ subjectId }, { session });
+    await TicketSellerOAuthDB.deleteMany({ userId: subjectId }, { session });
     await deleteIdentityTransients("organizer", subjectId, user.login ? [user.login] : [], session);
     await enqueueProfilePhotoCleanup(subject, user.profilePicture, session);
     await recordAudit({ actorId: subjectId, role: "organizer", organizationId, resourceId: subjectId, action: "organizer.privacy_delete" }, session);

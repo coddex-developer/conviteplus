@@ -10,6 +10,7 @@ import { getOrganizerScope } from "@/lib/organizer-auth";
 import { isSellerOwner } from "@/lib/ticketing/marketplace";
 import { allowFinancialAction } from "@/lib/ticketing/financial-rate";
 import { cancelTicketEvent,processCancelledEventRefund } from "@/lib/ticketing/event-cancellation";
+import { requireOrganizerFinancialMfa } from "@/lib/organizer-financial-mfa";
 export const maxDuration=60;
 const result=(code:string,status=200)=>NextResponse.json({code},{status,headers:{"Cache-Control":"private,no-store"}});
 async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:string}>}) {
@@ -23,9 +24,11 @@ async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:strin
   await dbConnect();
   const scope=await getOrganizerScope(request);
   if(!scope || !await isSellerOwner(scope)) return result("FORBIDDEN",403);
+  const proof = await requireOrganizerFinancialMfa(request, scope);
+  if (proof instanceof NextResponse) return proof;
   if(!await allowFinancialAction("event-cancellation",String(scope.userId),4)) return result("RATE_LIMITED",429);
   if(body.action==="cancel")
-   return await cancelTicketEvent(id,scope,body.reason.trim(),body.autoRefund===true) ? result("CANCELLED") : result("CONFLICT",409);
+   return await cancelTicketEvent(id,scope,body.reason.trim(),body.autoRefund===true,proof) ? result("CANCELLED") : result("CONFLICT",409);
   if(body.action==="process") {
    const outcome=await processCancelledEventRefund(id,scope);
    return result(outcome.toUpperCase(),["confirmed","review","empty","deferred"].includes(outcome)?200:outcome==="unavailable"?503:409);

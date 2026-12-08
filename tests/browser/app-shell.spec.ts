@@ -93,6 +93,9 @@ for (const account of roles) {
     const dialog = page.getByRole("dialog", { name: "Menu de navegação", exact: true });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Fechar menu" })).toBeFocused();
+    // Focus is assigned before the opening zoom finishes. Measure its settled
+    // position, keeping the same strict viewport bounds for every role.
+    await dialog.evaluate(async node => { await Promise.all(node.getAnimations().map(animation => animation.finished.catch(() => {}))); });
     const box = await dialog.boundingBox();
     expect(box).not.toBeNull();
     expect(Math.abs(box!.x)).toBeLessThanOrEqual(2);

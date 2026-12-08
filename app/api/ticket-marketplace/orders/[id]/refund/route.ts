@@ -9,6 +9,7 @@ import { getOrganizerScope } from "@/lib/organizer-auth";
 import { marketplaceSettings, isSellerOwner } from "@/lib/ticketing/marketplace";
 import { requestRefund, approveRefund } from "@/lib/ticketing/refunds";
 import { allowFinancialAction } from "@/lib/ticketing/financial-rate";
+import { requireOrganizerFinancialMfa } from "@/lib/organizer-financial-mfa";
 export const maxDuration = 60;
 const result = (code: string, status = 200) => NextResponse.json({ code }, { status, headers: { "Cache-Control": "private, no-store" } });
 async function handlePOST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -29,6 +30,8 @@ async function handlePOST(request: NextRequest, { params }: { params: Promise<{ 
     if(body.action==="approve") {
       const actor = await getOrganizerScope(request);
       if (!actor || !await isSellerOwner(actor)) return result("FORBIDDEN", 403);
+      const proof = await requireOrganizerFinancialMfa(request, actor);
+      if (proof instanceof NextResponse) return proof;
       if (!await allowFinancialAction("refund-approve", String(actor.userId), 3)) return result("RATE_LIMITED", 429);
       const outcome = await approveRefund(id, actor);
       return result(outcome.toUpperCase(), outcome === "confirmed" || outcome === "review" ? 200 : outcome === "conflict" ? 409 : 503);

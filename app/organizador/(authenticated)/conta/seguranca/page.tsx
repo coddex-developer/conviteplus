@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import { OrganizerContactPrivacy } from "@/components/organizer/organizer-contact-privacy";
+import { OrganizerFinancialSecurity } from "@/components/organizer/financial-mfa-panel";
 import { isValidBrazilianMobile } from "@/lib/phone";
 import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
@@ -35,6 +36,7 @@ async function Security() {
       <OrganizerContactPrivacy key={String(enabled) + "|" + String(user.phone ?? "")} enabled={enabled} canEnable={Boolean(owner && user.phone && isValidBrazilianMobile(user.phone))} anotherOwner={anotherOwner} />
       <Link href="/organizador/conta/dados" className="text-sm font-medium text-app-brand-ink">Editar celular / WhatsApp</Link>
     </section>
+  <OrganizerFinancialSecurity />
   <PersonalDataControls role="organizer"/>
   <RevokeSessions role="organizer"/>
   </main>;

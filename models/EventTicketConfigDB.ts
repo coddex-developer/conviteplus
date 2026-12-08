@@ -21,6 +21,11 @@ const schema = new mongoose.Schema({
   cancellationReason: { type: String, default: "", maxlength: 500 },
   autoRefundsAuthorizedAt: { type: Date, default: null },
   autoRefundsAuthorizedBy: { type: mongoose.Schema.Types.ObjectId, default: null },
+  // Deliberately no default: existing authorizations retain their historical semantics.
+  autoRefundsAuthorizationVersion: { type: Number, enum: [2] },
+  autoRefundsMfaVersion: { type: String },
+  autoRefundsMfaSessionId: { type: mongoose.Schema.Types.ObjectId },
+  autoRefundsMfaVerifiedAt: { type: Date },
   nextRefundBatchAt: { type: Date, default: null },
   registrationClosesAt: { type: Date, required: true },
   organizerDisplayName: { type: String, default: "", maxlength: 100 },

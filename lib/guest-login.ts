@@ -1,4 +1,4 @@
-import { checkoutOrderId, checkoutPath } from "@/lib/checkout-return";
+import { checkoutOrderId, checkoutPath } from "@/lib/checkout-return-path";
 import { supportReturnTo } from "@/lib/support-display";
 
 const DEFAULT_RETURN_TO = "/convidado";

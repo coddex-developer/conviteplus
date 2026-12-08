@@ -8,6 +8,8 @@ A aplicação usa Next com `cacheComponents` e prefetch parcial. A documentaçã
 
 `instrumentation-client.ts` configura o Zod com `jitless: true` antes de inicializar os schemas no navegador. O parser de runtime conserva a validação sem tentar gerar código com `Function`. Na versão instalada, até a sondagem de suporte a eval que captura a própria exceção emite `securitypolicyviolation`; o modo sem JIT evita essa sondagem. A configuração é exclusiva do cliente e não modifica o comportamento de execução dos schemas no servidor.
 
+Os helpers públicos de retorno do checkout ficam em `lib/checkout-return-path.ts`, sem dependências de Node. A geração e o hash do token permanecem em `lib/checkout-return.ts`, usado no servidor. Essa separação impede que o formulário de login importe transitivamente o polyfill de `node:crypto`, cujo detector de funções geradoras executava `Function("return function*() {}")` durante a hidratação e provocava uma violação no WebKit. A política continua sem `unsafe-eval`.
+
 As imagens HTTPS históricas continuam renderizáveis por `img-src https:`. Novas gravações e uploads são limitados no servidor e vinculados ao proprietário, conforme [uploads.md](uploads.md). Essa exceção é necessária para não invalidar convites já contratados. Não permite executar scripts ou frames arbitrários.
 
 ## Observação antes de aplicação

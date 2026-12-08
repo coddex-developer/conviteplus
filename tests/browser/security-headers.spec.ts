@@ -55,6 +55,25 @@ test("compatible CSP permits public hydration and navigation without policy viol
   await expect(page.getByRole("heading", { name: "Evento CI ConvitePlus" })).toBeVisible();
   await info.attach("csp-policy-observations.json", { body: JSON.stringify(observations), contentType: "application/json" });
   await info.attach("csp-compatible-policy-violations.json", { body: JSON.stringify(violations), contentType: "application/json" });
+  const origin = new URL(page.url()).origin;
+  const sources = [...new Set(violations.map(violation => violation.sourceFile))].filter(source => {
+    try {
+      const url = new URL(source);
+      return url.origin === origin && /^\/_next\/static\/chunks\/[a-zA-Z0-9_.-]+\.js$/.test(url.pathname);
+    } catch { return false; }
+  });
+  for (const [index, source] of sources.slice(0, 3).entries()) {
+    try {
+      const response = await page.request.get(source, { maxRedirects: 0, timeout: 10_000 });
+      const body = await response.body();
+      if (response.ok() && body.length <= 2_000_000) {
+        await info.attach(`csp-source-${index}.js`, { body, contentType: "application/javascript" });
+        await info.attach(`csp-source-${index}.json`, { body: JSON.stringify({ source, bytes: body.length }), contentType: "application/json" });
+      }
+    } catch (error) {
+      await info.attach(`csp-source-${index}-unavailable.txt`, { body: String(error), contentType: "text/plain" });
+    }
+  }
   expect(violations, "The compatible policy must not break legitimate flows").toEqual([]);
 });
 

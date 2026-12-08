@@ -45,21 +45,24 @@ export function verifiedTotpStep(secret: string, code: string, now = Date.now())
   return matched;
 }
 
-export function recoveryCodeHash(subjectId: string, code: string) {
+type TotpPurpose = "admin" | "organizer-financial";
+
+export function recoveryCodeHash(subjectId: string, code: string, purpose: TotpPurpose = "admin") {
   const normalized = code.replace(/-/g, "").toLowerCase();
   if (!/^[a-f0-9]{32}$/.test(normalized)) return null;
-  return createHash("sha256").update("conviteplus:admin-recovery:v1\0").update(subjectId).update("\0").update(normalized).digest("hex");
+  return createHash("sha256").update(`conviteplus:${purpose}-recovery:v1\0`).update(subjectId).update("\0").update(normalized).digest("hex");
 }
 
-export function newTotpEnrollment(subjectId: string, login: string) {
+export function newTotpEnrollment(subjectId: string, login: string, purpose: TotpPurpose = "admin") {
   const secret = encodeBase32(randomBytes(20));
   const recoveryCodes = Array.from({ length: 10 }, () => randomBytes(16).toString("hex").match(/.{8}/g)!.join("-"));
-  const label = encodeURIComponent("ConvitePlus:" + login);
-  const parameters = new URLSearchParams({ secret, issuer: "ConvitePlus", algorithm: "SHA1", digits: "6", period: "30" });
+  const issuer = purpose === "admin" ? "ConvitePlus" : "ConvitePlus Financeiro";
+  const label = encodeURIComponent(issuer + ":" + login);
+  const parameters = new URLSearchParams({ secret, issuer, algorithm: "SHA1", digits: "6", period: "30" });
   return {
     secret,
     otpauthUri: `otpauth://totp/${label}?${parameters}`,
     recoveryCodes,
-    recoveryHashes: recoveryCodes.map(code => recoveryCodeHash(subjectId, code)!),
+    recoveryHashes: recoveryCodes.map(code => recoveryCodeHash(subjectId, code, purpose)!),
   };
 }

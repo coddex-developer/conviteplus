@@ -16,13 +16,13 @@ function cookieName(role: SessionRole) {
   return `conviteplus_${role}_session`;
 }
 
-function setSessionCookie(response: NextResponse, role: SessionRole, token: string) {
+function setSessionCookie(response: NextResponse, role: SessionRole, token: string, expiresAt?: Date) {
   response.cookies.set(cookieName(role), token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: role === "admin" ? "strict" : "lax",
     path: "/",
-    maxAge: token ? SESSION_SECONDS[role] : 0,
+    maxAge: token ? (expiresAt ? Math.max(0, Math.ceil((expiresAt.getTime() - Date.now()) / 1000)) : SESSION_SECONDS[role]) : 0,
   });
 }
 
@@ -31,7 +31,7 @@ export async function issueSession(
   role: SessionRole,
   subjectId: string | Types.ObjectId,
   organizationId?: string | Types.ObjectId,
-  security?: { session?: ClientSession; credentialVersion?: string; mfaVersion?: string; authenticatedAt: Date },
+  security?: { session?: ClientSession; credentialVersion?: string; mfaVersion?: string; financialMfaVersion?: string; financialMfaVerifiedAt?: Date; authenticatedAt: Date; expiresAt?: Date },
 ) {
   await dbConnect();
   const token = randomBytes(32).toString("base64url");
@@ -40,13 +40,14 @@ export async function issueSession(
     role,
     subjectId,
     organizationId,
-    expiresAt: new Date(Date.now() + SESSION_SECONDS[role] * 1000),
+    expiresAt: security?.expiresAt ?? new Date(Date.now() + SESSION_SECONDS[role] * 1000),
     authenticatedAt: security?.authenticatedAt ?? new Date(),
     ...(role === "admin" && security ? { credentialVersion: security.credentialVersion, mfaVersion: security.mfaVersion } : {}),
+    ...(role === "organizer" && security ? { financialMfaVersion: security.financialMfaVersion, financialMfaVerifiedAt: security.financialMfaVerifiedAt } : {}),
   };
-  if (security?.session) await new SessionDB(row).save({ session: security.session });
-  else await SessionDB.create(row);
-  setSessionCookie(response, role, token);
+  const created = security?.session ? await new SessionDB(row).save({ session: security.session }) : await SessionDB.create(row);
+  setSessionCookie(response, role, token, security?.expiresAt);
+  return created._id;
 }
 
 export async function readSession(
@@ -57,8 +58,8 @@ export async function readSession(
   if (!hash) return null;
   await dbConnect();
   return SessionDB.findOne({ tokenHash: hash, role, expiresAt: { $gt: new Date() } })
-    .select("_id subjectId organizationId +credentialVersion +mfaVersion authenticatedAt createdAt")
-    .lean<{ _id: Types.ObjectId; subjectId: Types.ObjectId; organizationId?: Types.ObjectId; credentialVersion?: string; mfaVersion?: string; authenticatedAt?: Date; createdAt?: Date }>();
+    .select("_id subjectId organizationId +credentialVersion +mfaVersion +financialMfaVersion financialMfaVerifiedAt authenticatedAt createdAt expiresAt")
+    .lean<{ _id: Types.ObjectId; subjectId: Types.ObjectId; organizationId?: Types.ObjectId; credentialVersion?: string; mfaVersion?: string; financialMfaVersion?: string; financialMfaVerifiedAt?: Date; authenticatedAt?: Date; createdAt?: Date; expiresAt: Date }>();
 }
 
 export function clearSessionCookie(response: NextResponse, role: SessionRole) {

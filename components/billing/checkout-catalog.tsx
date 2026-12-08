@@ -11,7 +11,7 @@ import { PlanTypeTabs } from "@/components/billing/plan-type-tabs";
 import { Badge } from "@/components/ui/badge";
 import { getBillingCatalog } from "@/lib/billing/catalog-service";
 import { formatBrl } from "@/lib/billing-display";
-import { checkoutPath } from "@/lib/checkout-return";
+import { checkoutPath } from "@/lib/checkout-return-path";
 import { mercadoPagoActiveMode, mercadoPagoCheckoutUrl } from "@/lib/mercado-pago";
 import { checkoutUnavailableMessage, getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";

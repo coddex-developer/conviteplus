@@ -23,7 +23,7 @@ As medidas iniciais vêm de [baseline-medida.json](../audit/baseline-medida.json
 | Navegação do evento | Cerca de 13 rotas sem layout de contexto | Catálogo de 14 destinos existentes, agrupados por tarefa e filtrados por modalidade/capacidade. Editar, prévia e impressão conservam suas composições próprias. |
 | Carteira do convidado | Consultas e regras de elegibilidade dentro de `page.tsx` | Serviço `getGuestWallet`, view-model serializável e apresentação separada; testes cobrem titular atual, transferências, conta verificada, pagamento aprovado e isolamento de lote/evento. |
 | Fronteiras e tamanho | Acoplamentos sem gate de dependência | Regras AST/ESLint para `features` e `shared`; componentes novos limitados a 400 linhas e 13 exceções legadas nominais sem aumento silencioso. |
-| APIs | 129 arquivos com padrões de transporte diferentes | Os mesmos 129 arquivos cobertos por contratos; 192 métodos e 96 operações JSON no inventário/OpenAPI, incluindo os recursos de privacidade da etapa 4. |
+| APIs | 129 arquivos com padrões de transporte diferentes | Os mesmos 129 arquivos cobertos por contratos; 193 métodos e 97 operações JSON no inventário/OpenAPI, incluindo privacidade e MFA financeiro da etapa 4. |
 | Runner unitário | Suítes avaliavam TypeScript por carregadores manuais | Importações nativas pelo Vitest, alias `@/` e mocks nos limites de IO; casos de caracterização e segurança preservados. MongoDB e Playwright mantêm seus runners próprios. |
 | Segurança | Cabeçalhos, origem, upload e controles operacionais parciais | Matriz dos doze requisitos em [review.md](../security/review.md), com implementações, testes, decisões de compatibilidade e runbooks. |
 
@@ -63,9 +63,9 @@ O inventário é gerado do código e exige cobertura de todas as exportações. 
 
 ### Etapa 4 — segurança defensiva
 
-Foram implementados MFA TOTP administrativo, recuperação de uso único, bloqueio progressivo, invalidação por versão de credencial/fator e reautenticação recente. OAuth preserva state vinculado ao navegador e PKCE; a autoridade do provedor sobre o e-mail limita o vínculo automático de contas.
+Foram implementados MFA TOTP administrativo, recuperação de uso único, bloqueio progressivo, invalidação por versão de credencial/fator e reautenticação recente. O organizador possui um autenticador financeiro separado para reembolsos, cancelamento de evento, conexão do recebedor, alterações de assinatura e cancelamento de compromissos pendentes. A confirmação rotaciona a sessão, conserva o login primário e seu vencimento e autoriza operações por quinze minutos. Recuperação exige novo cadastro e não libera dinheiro sozinha. OAuth preserva state vinculado ao navegador e PKCE; a autoridade do provedor sobre o e-mail limita o vínculo automático de contas.
 
-Uploads passam por decode/regravação com Sharp, limites de tamanho/pixels/frames, remoção de metadados e recibos de propriedade. Webhooks usam correlação assinada, recibos duráveis e leases, preservando a conciliação financeira idempotente. A portaria mantém consumo atômico online e acrescenta auditoria de entrada manual, sinais de recusas e validade/revogação de permissões.
+Uploads passam por decode/regravação com Sharp, limites de tamanho/pixels/frames, remoção de metadados e recibos de propriedade. Webhooks usam correlação assinada, recibos duráveis e leases, preservando a conciliação financeira idempotente. Novas autorizações de reembolso em lote registram a prova de MFA que autorizou a decisão; obrigações legadas já autorizadas conservam seus controles existentes. A portaria mantém consumo atômico online e acrescenta auditoria de entrada manual, sinais de recusas e validade/revogação de permissões.
 
 Exportação e encerramento de conta exigem autenticação recente explícita. A exclusão é transacional e não elimina obrigações financeiras para se tornar elegível. Produtores de notificações, RSVP, atendimento e ingresso disputam os mesmos registros usados no encerramento; comunicações aceitas pelo SMTP antes da exclusão não podem ser recolhidas. As filas de descarte e regras de retenção estão documentadas.
 

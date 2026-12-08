@@ -2,9 +2,11 @@
 
 ## Cobertura e verificação
 
-A API contém **129 arquivos de rota e 192 métodos HTTP explicitamente exportados**. Cada exportação tem uma política resolvida pelo inventário: `defineRoute` para as primeiras rotas JSON privadas e `withApiContract` para os demais contratos. O inventário verifica o método e o caminho de cada exportação, inclusive aliases e chamadas genéricas TypeScript. Uma chamada de wrapper em outro método do mesmo arquivo não satisfaz a verificação.
+A API contém **129 arquivos de rota e 193 métodos HTTP explicitamente exportados**. Cada exportação tem uma política resolvida pelo inventário: `defineRoute` para as primeiras rotas JSON privadas e `withApiContract` para os demais contratos. O inventário verifica o método e o caminho de cada exportação, inclusive aliases e chamadas genéricas TypeScript. Uma chamada de wrapper em outro método do mesmo arquivo não satisfaz a verificação.
 
 `node scripts/audit-api-routes.mjs` falha se houver arquivo/método sem contrato ou se o OpenAPI estiver desatualizado. O CI publica `inventory.json`, `inventory.md` e `openapi.json` no artefato `conviteplus-api-inventory`. A descrição versionada está em [openapi.json](openapi.json). Ela documenta políticas de transporte, autenticação, tamanhos, frequência, parâmetros e representações especiais; refinamentos de negócio e decisões de autorização permanecem nos validadores/serviços identificados na especificação.
+
+A descrição versionada usa referências padrão OpenAPI 3.1: o documento principal aponta para um Path Item por rota em `openapi/paths/`. Os schemas compartilhados continuam no documento principal, com referências relativas corrigidas nas partes. O gate reconstrói o documento inteiro e exige igualdade profunda com a especificação gerada do código, recusando arquivos ausentes, extras e referências inesperadas. O artefato da CI conserva o `openapi.json` completo e independente para download e importação em ferramentas que esperam um único arquivo. `--write` regenera todas as partes e remove somente arquivos antigos reconhecidos como gerados.
 
 O número de métodos declarados não inclui os métodos `HEAD` e `OPTIONS` implementados automaticamente pelo Next. Eles também aparecem na especificação. O `HEAD` implícito executa a autorização e a consulta de GET e devolve os mesmos status/cabeçalhos, sem corpo. O `OPTIONS` automático e o 405 de método inexistente continuam sob responsabilidade do Next.
 
@@ -12,10 +14,10 @@ O número de métodos declarados não inclui os métodos `HEAD` e `OPTIONS` impl
 |---|---:|---:|
 | Administração e dashboard | 36 | 53 |
 | Convidado, RSVP, público, atendimento e autenticação comum | 43 | 59 |
-| Organizador, cron e integrações de pagamento | 50 | 80 |
-| **Total** | **129** | **192** |
+| Organizador, cron e integrações de pagamento | 50 | 81 |
+| **Total** | **129** | **193** |
 
-Esses números medem cobertura de contrato. Não representam 192 testes de negócio independentes nem garantem ausência de defeitos. Testes de transporte, domínio, concorrência e HTTP real verificam riscos diferentes.
+Esses números medem cobertura de contrato. Não representam 193 testes de negócio independentes nem garantem ausência de defeitos. Testes de transporte, domínio, concorrência e HTTP real verificam riscos diferentes. O método adicional da integração é `POST /api/organizador/conta`, que reúne as quatro ações de MFA financeiro em um schema discriminado estrito; o inventário contém 97 operações com corpo JSON.
 
 ## Contrato de transporte
 

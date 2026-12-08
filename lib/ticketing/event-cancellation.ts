@@ -12,8 +12,11 @@ import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { marketplaceSettings, isSellerOwner, type Scope } from "./marketplace";
 import { approveRefund } from "./refunds";
+import { durableRefundAuthorizationFilter, financialProofMatches } from "@/lib/financial-mfa-policy";
+import type { OrganizerFinancialMfaProof } from "@/lib/organizer-financial-mfa";
 export async function autoRefundsEnabled(){const settings=await marketplaceSettings();return Boolean(settings&&(await ticketValue(settings.mode==="test"?"TICKETING_REFUNDS_TEST_ENABLED":"TICKETING_REFUNDS_ENABLED"))==="true"&&(await ticketValue(settings.mode==="test"?"TICKETING_AUTO_REFUNDS_TEST_ENABLED":"TICKETING_AUTO_REFUNDS_ENABLED"))==="true");}
-export async function cancelTicketEvent(id: string, scope: Scope, reason: string, autoRefund=false) {
+export async function cancelTicketEvent(id: string, scope: Scope, reason: string, autoRefund=false, proof?: OrganizerFinancialMfaProof) {
+  if (!financialProofMatches(proof, scope)) return false;
   if(autoRefund&&!(await autoRefundsEnabled()))return false;
   return withDbTransaction(async session => {
     if (!await OrganizationMemberDB.exists({organizationId:scope.organizationId,userId:scope.userId,role:"owner",active:true}).session(session)) return false;
@@ -23,7 +26,8 @@ export async function cancelTicketEvent(id: string, scope: Scope, reason: string
     if (!config) return false;
     if (config.cancelledAt) return true;
     const now = new Date();
-    await EventTicketConfigDB.updateOne({_id:config._id,cancelledAt:null},{$set:{enabled:false,cancelledAt:now,cancelledBy:scope.userId,cancellationReason:reason,...(autoRefund?{autoRefundsAuthorizedAt:now,autoRefundsAuthorizedBy:scope.userId,nextRefundBatchAt:now}:{})}},{session});
+    if (!financialProofMatches(proof, scope)) return false;
+    await EventTicketConfigDB.updateOne({_id:config._id,cancelledAt:null},{$set:{enabled:false,cancelledAt:now,cancelledBy:scope.userId,cancellationReason:reason,...(autoRefund?{autoRefundsAuthorizedAt:now,autoRefundsAuthorizedBy:scope.userId,autoRefundsAuthorizationVersion:2,autoRefundsMfaVersion:proof!.factorVersion,autoRefundsMfaSessionId:proof!.sessionId,autoRefundsMfaVerifiedAt:proof!.verifiedAt,nextRefundBatchAt:now}:{})}},{session});
     await EventTicketLotDB.updateMany({eventId:event._id,organizationId:scope.organizationId},{$set:{status:"closed"}},{session});
     await EventTicketDB.updateMany({eventId:event._id,orderId:null,status:"issued"},{$set:{status:"cancelled",tokenExpiresAt:null}},{session});
     await EventTicketOrderDB.updateMany({eventId:event._id,organizationId:scope.organizationId,mode:ticketMarketplaceMode(),status:"approved",financialReview:{$ne:true},refundState:{$in:[null,"none","requested"]}},{$set:{refundState:"requested",refundRequestedAt:now,refundReason:"Evento cancelado",nextReconcileAt:now}},{session});
@@ -65,7 +69,7 @@ export async function processCancelledEventRefund(id:string,scope:Scope) {
 export async function runCancelledRefundBatch(){
   if(!(await autoRefundsEnabled()))return "disabled";
   const now=new Date();
-  const config=await EventTicketConfigDB.findOneAndUpdate({cancelledAt:{$type:"date"},autoRefundsAuthorizedAt:{$type:"date"},autoRefundsAuthorizedBy:{$type:"objectId"},$or:[{nextRefundBatchAt:null},{nextRefundBatchAt:{$lte:now}}]},{$set:{nextRefundBatchAt:new Date(now.getTime()+300000)}},{new:true,sort:{nextRefundBatchAt:1,_id:1}}).select("eventId autoRefundsAuthorizedBy");
+  const config=await EventTicketConfigDB.findOneAndUpdate({cancelledAt:{$type:"date"},autoRefundsAuthorizedAt:{$type:"date"},autoRefundsAuthorizedBy:{$type:"objectId"},$and:[durableRefundAuthorizationFilter(),{$or:[{nextRefundBatchAt:null},{nextRefundBatchAt:{$lte:now}}]}]},{$set:{nextRefundBatchAt:new Date(now.getTime()+300000)}},{new:true,sort:{nextRefundBatchAt:1,_id:1}}).select("eventId autoRefundsAuthorizedBy");
   if(!config)return "empty";
   const event=await EventDB.findOne({_id:config.eventId,ticketingMode:true}).select("organizationId");
   if(!event?.organizationId)return "unavailable";

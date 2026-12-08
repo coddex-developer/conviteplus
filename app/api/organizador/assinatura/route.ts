@@ -11,6 +11,8 @@ import SubscriptionDB from "@/models/SubscriptionDB";
 import MercadoPagoSettingsDB from "@/models/MercadoPagoSettingsDB";
 import BillingLedgerDB from "@/models/BillingLedgerDB";
 import PlanDB from "@/models/PlanDB";
+import { requireOrganizerFinancialMfa } from "@/lib/organizer-financial-mfa";
+import { isSellerOwner } from "@/lib/ticketing/marketplace";
 
 const subscriptionSchema = z.discriminatedUnion("action", [
   z.object({
@@ -78,6 +80,9 @@ async function handlePATCH(request: NextRequest) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
+    if (!await isSellerOwner(scope)) return NextResponse.json({ code: "FORBIDDEN", message: "Somente o proprietário pode alterar a assinatura." }, { status: 403 });
+    const proof = await requireOrganizerFinancialMfa(request, scope);
+    if (proof instanceof NextResponse) return proof;
     const parsed = subscriptionSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Confira os dados do cancelamento.", issues: parsed.error.issues }, { status: 400 });

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { formatBrl } from "@/lib/billing-display";
 import { useDeadlinePassed } from "@/components/billing/use-deadline-passed";
+import { useOrganizerFinancialRequest } from "@/components/organizer/use-financial-mfa";
 
 export type PendingCheckout = {
   id: string;
@@ -28,6 +29,7 @@ export function PendingCheckoutDialog({ order, onClose, onCanceled }: {
   onCanceled: () => void;
 }) {
   const router = useRouter();
+  const mfa = useOrganizerFinancialRequest();
   const [canceling, setCanceling] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");
@@ -46,9 +48,10 @@ export function PendingCheckoutDialog({ order, onClose, onCanceled }: {
     setCanceling(true);
     setError("");
     try {
-      const response = await fetch(`/api/organizador/checkout/${encodeURIComponent(order.id)}/cancelar`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
-      });
+      const response = await mfa.request(() => fetch(`/api/organizador/checkout/${encodeURIComponent(order.id)}/cancelar`, {
+        method: "POST", cache: "no-store",
+      }));
+      if (!response) return;
       const result = await response.json() as { canceled?: boolean; message?: string };
       if (!response.ok || !result.canceled) throw new Error(result.message ?? "Não foi possível cancelar a compra.");
       toast.success("Checkout cancelado", { description: "Agora você pode iniciar uma nova compra." });
@@ -95,6 +98,7 @@ export function PendingCheckoutDialog({ order, onClose, onCanceled }: {
           </Button>}
           <Button type="button" variant="ghost" disabled={canceling} onClick={() => confirm ? (setConfirm(false), setError("")) : close()}>{confirm ? "Voltar" : "Fechar"}</Button>
         </div>
+        {mfa.dialog}
       </DialogContent>}
     </Dialog>
   );

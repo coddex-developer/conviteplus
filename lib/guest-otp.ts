@@ -269,7 +269,7 @@ export async function requestRsvpOtp(email: string, eventId: string, invitationS
 
   try {
     await sendOtpEmail(normalized, code, "rsvp");
-  } catch (error) {
+  } catch {
     await GuestOtpDB.updateOne({ _id: pendingOtp._id, consumedAt: null }, { $set: { consumedAt: new Date() } });
     console.error("RSVP_OTP_DELIVERY_FAILED");
     return { ok: false, message: "Não foi possível enviar o código. Tente novamente.", status: 502 };

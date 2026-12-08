@@ -16,6 +16,7 @@ function loadRoute(dependencies) {
 
 async function fixture() {
   let actor = scope;
+  let ownerAllowed = true, mfaAllowed = true;
   let subscription = {
     _id: "507f1f77bcf86cd799439013", organizationId: scope.organizationId,
     planName: "Plano atual", status: "active", startedAt: new Date("2026-01-01"),
@@ -30,6 +31,14 @@ async function fixture() {
   const dependencies = {
     "@/shared/http/contract": contractTestDependencies(),
     "@/lib/organizer-auth": { getOrganizerScope: async () => actor, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
+    "@/lib/ticketing/marketplace": { isSellerOwner: async candidate => { assert.equal(candidate, actor); return ownerAllowed; } },
+    "@/lib/organizer-financial-mfa": { requireOrganizerFinancialMfa: async (_request, candidate) => {
+      assert.equal(candidate, actor);
+      if (!mfaAllowed) return NextResponse.json({ code: "MFA_REQUIRED" }, { status: 403 });
+      const verifiedAt = new Date();
+      return { sessionId: "507f1f77bcf86cd799439014", subjectId: candidate.userId, organizationId: candidate.organizationId,
+        factorVersion: "a".repeat(64), verifiedAt, verifiedUntil: new Date(verifiedAt.getTime() + 15 * 60_000) };
+    } },
     "@/lib/admin-settings": { decryptAdminSecret: () => "fixture-token" },
     "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "test", mercadoPagoRequest: async (_path, _token, init, key) => { assert.equal(init.method, "PUT"); providerKeys.push(key); return { ok: providerOkay }; } },
     "@/models/SubscriptionDB": {
@@ -57,6 +66,7 @@ async function fixture() {
     get subscription() { return subscription; }, get receipts() { return receipts; },
     get providerKeys() { return providerKeys; },
     actor(value) { actor = value; }, failLedger(value) { failLedger = value; }, providerOkay(value) { providerOkay = value; },
+    ownerAllowed(value) { ownerAllowed = value; }, mfaAllowed(value) { mfaAllowed = value; },
   };
 }
 
@@ -95,6 +105,9 @@ test("subscription cancellation preserves the provider idempotency key and repla
 test("subscription commands retain authentication, organization scope, origin and strict payload guards", async () => {
   const f = await fixture(); f.actor(null); assert.equal((await f.call()).status, 401);
   f.actor({ ...scope, organizationId: "507f1f77bcf86cd799439099" }); assert.equal((await f.call()).status, 409);
+  f.actor(scope); f.ownerAllowed(false); assert.equal((await f.call()).status, 403);
+  f.ownerAllowed(true); f.mfaAllowed(false); const unverified = await f.call(); assert.equal(unverified.status, 403); assert.equal((await unverified.json()).code, "MFA_REQUIRED");
+  f.mfaAllowed(true);
   f.actor(scope); assert.equal((await f.call(undefined, "https://foreign.invalid")).status, 403);
   assert.equal((await f.call({ action: "cancel", reason: "Motivo", nonce, enabled: true })).status, 400);
   assert.equal(f.receipts.length, 0); assert.equal(f.subscription.__v, 0); assert.equal(f.providerKeys.length, 0);

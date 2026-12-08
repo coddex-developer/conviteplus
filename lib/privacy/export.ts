@@ -23,10 +23,11 @@ import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import SupportTicketDB from "@/models/SupportTicketDB";
 import SupportMessageDB from "@/models/SupportMessageDB";
 import PrivacyRequestDB from "@/models/PrivacyRequestDB";
+import OrganizerMfaDB from "@/models/OrganizerMfaDB";
 
 const common = ["profile", "sessions", "support", "privacy"] as const;
 export const GUEST_EXPORT_SECTIONS = [...common, "responses", "participation", "gifts", "tickets", "orders", "transfers", "transferHistory", "invitations", "waitlist", "notifications"] as const;
-export const ORGANIZER_EXPORT_SECTIONS = [...common, "memberships", "publicContact", "gate", "purchases", "notifications"] as const;
+export const ORGANIZER_EXPORT_SECTIONS = [...common, "memberships", "publicContact", "gate", "purchases", "notifications", "financialSecurity"] as const;
 const Query = z.object({
   section: z.string().max(30).optional(),
   after: z.string().regex(/^[a-f0-9]{24}$/i).optional(),
@@ -56,7 +57,7 @@ export async function exportPersonalData(request: NextRequest, role: "guest" | "
   if (section === "profile") source = role === "guest"
     ? { collection: GuestAccountDB.collection, filter: { _id: subjectId }, fields: projection("_id name phone email pendingEmail emailVerified emailNotificationsEnabled googlePicture profilePicture migratedAt createdAt updatedAt") }
     : { collection: UserDB.collection, filter: { _id: subjectId, role: "organizer" }, fields: projection("_id name login phone emailVerifiedAt googleName googlePicture profilePicture marketingOptOutAt createdAt updatedAt") };
-  if (section === "sessions") source = { collection: SessionDB.collection, filter: { role, subjectId, expiresAt: { $gt: new Date() } }, fields: projection("_id createdAt expiresAt authenticatedAt") };
+  if (section === "sessions") source = { collection: SessionDB.collection, filter: { role, subjectId, expiresAt: { $gt: new Date() } }, fields: projection("_id createdAt expiresAt authenticatedAt financialMfaVerifiedAt") };
   if (section === "privacy") source = { collection: PrivacyRequestDB.collection, filter: { role, subjectId }, fields: projection("_id status reasons requestedAt completedAt") };
   if (section === "support") source = { collection: SupportTicketDB.collection, filter: { requesterRole: role, requesterId: subjectId }, fields: projection("_id subject message answer status createdAt updatedAt") };
   if (section === "messages") {
@@ -79,6 +80,7 @@ export async function exportPersonalData(request: NextRequest, role: "guest" | "
       source = { collection: GiftItemDB.collection, filter: { $or: [{ "reservations.accountId": subjectId }, { "receivedFrom.accountId": subjectId }] }, fields: { ...projection("_id eventId name"), reservations: owned("reservations"), receivedFrom: owned("receivedFrom") } };
     }
   } else {
+    if (section === "financialSecurity") source = { collection: OrganizerMfaDB.collection, filter: { subjectId }, fields: projection("_id state enrolledAt lastVerifiedAt createdAt updatedAt") };
     if (section === "memberships") source = { collection: OrganizationMemberDB.collection, filter: { userId: subjectId }, fields: projection("_id organizationId role active createdAt updatedAt") };
     if (section === "publicContact") source = { collection: OrganizationDB.collection, filter: { publicContactUserId: subjectId }, fields: projection("_id name active updatedAt") };
     if (section === "gate") source = { collection: TicketGatePermissionDB.collection, filter: { userId: subjectId }, fields: projection("_id organizationId eventId active expiresAt createdAt updatedAt") };

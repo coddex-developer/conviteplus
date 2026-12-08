@@ -682,7 +682,7 @@ test("RSVP change notifications accept an email-verified guest without a phone",
 test("sessions use independent cookies, check expiration and end on the server", async () => {
   let stored;
   const db = {
-    async create(data) { stored = data; },
+    async create(data) { stored = { ...data, _id: new ObjectId() }; return stored; },
     findOne(filter) {
       return {
         select() { return this; },
@@ -705,7 +705,7 @@ test("sessions use independent cookies, check expiration and end on the server",
     "@/models/SessionDB": db,
   });
   const response = NextResponse.json({});
-  await issueSession(response, "organizer", owner.userId, owner.organizationId);
+  assert.equal(await issueSession(response, "organizer", owner.userId, owner.organizationId), stored._id);
   const cookie = response.cookies.get("conviteplus_organizer_session").value;
   assert.notEqual(cookie, stored.tokenHash);
   assert.equal(stored.organizationId, owner.organizationId);
@@ -2503,11 +2503,22 @@ test("checkout cancellation releases locks only after provider confirmation", as
   let failProvider = false;
   let chargeExists = false;
   let updates = [];
+  let ownerAllowed = true, mfaAllowed = true;
+  let providerCalls = 0;
   const { POST } = await loadSource("app/api/organizador/checkout/[orderId]/cancelar/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
+    "@/lib/ticketing/marketplace": { isSellerOwner: async scope => { assert.equal(scope, owner); return ownerAllowed; } },
+    "@/lib/organizer-financial-mfa": { requireOrganizerFinancialMfa: async (_request, scope) => {
+      assert.equal(scope, owner);
+      if (!mfaAllowed) return NextResponse.json({ code: "MFA_REQUIRED" }, { status: 403 });
+      const verifiedAt = new Date();
+      return { sessionId: "507f1f77bcf86cd799439014", subjectId: String(scope.userId), organizationId: String(scope.organizationId),
+        factorVersion: "a".repeat(64), verifiedAt, verifiedUntil: new Date(verifiedAt.getTime() + 15 * 60_000) };
+    } },
     "@/lib/mercado-pago-checkout": { getMercadoPagoCheckout: async () => ({ connection: { token: "fixture", collectorId: "345" } }) },
     "@/lib/mercado-pago-reconciliation": { recurringAgreement: { parse: raw => raw } },
     "@/lib/mercado-pago": { mercadoPagoRequest: async (path, token, init) => {
+      providerCalls++;
       if (failProvider) return new Response(null, { status: 503 });
       if (path.startsWith("/authorized_payments/search?")) return Response.json({ results: [], paging: { total: 0 } });
       assert.equal(path, "/preapproval/agreement-123");
@@ -2525,6 +2536,12 @@ test("checkout cancellation releases locks only after provider confirmation", as
     "@/models/CheckoutChargeDB": { exists: async () => chargeExists },
   });
   const cancel = (id = ownEventId) => POST(new NextRequest(origin, { headers: { origin }, method: "POST" }), { params: Promise.resolve({ orderId: id }) });
+  ownerAllowed = false;
+  assert.equal((await cancel()).status, 403);
+  ownerAllowed = true; mfaAllowed = false;
+  const unverified = await cancel(); assert.equal(unverified.status, 403); assert.equal((await unverified.json()).code, "MFA_REQUIRED");
+  assert.equal(updates.length, 0); assert.equal(providerCalls, 0);
+  mfaAllowed = true;
   assert.equal((await cancel(otherEventId)).status, 404);
   failProvider = true;
   assert.equal((await cancel()).status, 409);

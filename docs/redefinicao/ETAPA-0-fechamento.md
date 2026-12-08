@@ -1,5 +1,17 @@
 # Fechamento da Etapa 0 — evidência verificável
 
+## Checkpoint aprovado
+
+A etapa 0 isolada passou integralmente no commit `13504eaa0452f6ebc8f84c37edb24207689690ea`, [run 48161689042](https://github.com/coddex-developer/conviteplus/actions/runs/48161689042): **158 testes Vitest nativos em 26 arquivos, uma suíte MongoDB real, 162 testes de navegador e 70/70 capturas RGBA exatamente iguais à referência histórica**. Lint, tipos, build, auditoria de bundle, completude da matriz piloto, Security review e CodeQL também foram aprovados. Os registros históricos abaixo preservam as falhas anteriores e o diagnóstico que as resolveu.
+
+O relatório de comparação, artefato `16219635511`, foi baixado e verificado por SHA-256 e CRC. [phase0-visual-proof.json](../audit/phase0-visual-proof.json) preserva os resultados e hashes de cada uma das 70 imagens. O ZIP do relatório tem SHA-256 `8787ee6380475eefd0eaa1e0e106ce5acf73a9c0342c372dd34d8ff6d6a7a9d3`. O arquivo histórico continua inalterado. Essa aprovação se refere ao checkpoint identificado; a integração das etapas deve passar novamente pelo mesmo gate.
+
+## Prova pareada da integração
+
+A [reprodução 48163274917](https://github.com/coddex-developer/conviteplus/actions/runs/48163274917) passou com o original `2781c3fe875d8e9eb2b52c0be7ada4a073ba225c` e o candidato integrado `e4f0cdfa5539cca463dfc5600e86c103d5dc8c7a`. Ambos executaram os mesmos 66 testes de captura, com configuração original, fixtures, versão Playwright e pacote de browsers conferidos. A única alteração permitida no checkout original foi o helper de captura; o código de produção permaneceu intacto.
+
+As três comparações foram aprovadas independentemente: **original × candidato 70/70; original × referência histórica 70/70; candidato × referência histórica 70/70**. Todos os 210 registros têm zero pixels modificados, delta máximo de canal zero e hashes RGBA coincidentes. [visual-warmup-reproduction.json](../audit/visual-warmup-reproduction.json) preserva os relatórios completos, commits, status e hashes. O artefato `16217727955`, de 170.406.665 bytes, foi baixado, validado por CRC e SHA-256 `746ad2495d5497d204b0c5c2da3cee064925c1a6294a1b7da7d4704835389f90`. O arquivo histórico e o comparador continuaram congelados, sem máscara, tolerância ou aprovação automática. Novos commits continuam sujeitos ao gate estrito da PR de integração.
+
 ## Cobertura executada
 
 A execução da matriz terminou: **3.828 cenários, 10.208 capturas, nenhuma ausência e nenhum erro de completude**. Cada um dos onze efeitos executou 348 casos e produziu 928 capturas. Os logs finais de todos os jobs foram lidos e seus relatórios `Matrix evidence` foram preservados em [matrix-closure.json](../audit/matrix-closure.json). O run sem efeito é [48088150809](https://github.com/coddex-developer/conviteplus/actions/runs/48088150809); os outros dez efeitos estão em [48091106341](https://github.com/coddex-developer/conviteplus/actions/runs/48091106341).
@@ -21,6 +33,8 @@ A reprodução completa [48151342254](https://github.com/coddex-developer/convit
 A comparação local desse original intacto contra o arquivo histórico foi **70/70 exatamente idêntica**. Portanto, a hipótese de uma referência histórica irreproduzível foi descartada. O candidato com o mesmo harness original apresentou apenas uma variação no logo de rodapé de Dois Lados da História desktop; Aurora de Cristal WebKit coincidiu exatamente. Relatórios completos estão em [visual-original-replay.json](../audit/visual-original-replay.json).
 
 A captura posterior que aguardava decodificação de imagens e dois frames em todos os browsers estabilizou os logos do Chromium, mas introduziu a variação de rasterização de um canal em Aurora WebKit (30.266 pixels de 4.854.330, delta máximo 1). A correção mantém o protocolo original do WebKit e aplica a sincronização do logo somente ao Chromium, onde a corrida foi observada. Nenhum golden, máscara, pixel, tolerância ou estilo de produção foi alterado. O comparador continua bloqueando qualquer diferença de RGBA, arquivo ausente, dimensão divergente ou captura adicional.
+
+O ajuste final controla a ordem da rasterização no Chromium: o mesmo PNG é exibido em tamanhos diferentes, e o primeiro raster armazenado influenciava a redução posterior. O helper aguarda o logo visível do header e realiza uma captura descartada da viewport antes de sincronizar o footer. Não altera o DOM, o estilo de produção, o arquivo comparado ou o critério de aprovação, nem repete tentativas até obter uma imagem conveniente. O resultado do checkpoint acima confirma as 70 capturas de referência sem exceções: cada imagem tem zero pixels modificados e delta máximo de canal zero.
 
 ## Artefatos da matriz
 
