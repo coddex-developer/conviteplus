@@ -31,12 +31,12 @@ export function richTextToPlain(value:unknown):string{
   if(n.type==="image")return [n.attrs?.alt,n.attrs?.title].filter(Boolean).join(" — ");
   if(n.type==="actionButton")return String(n.attrs?.label??"");
   const children=(n.content??[]).map(read);
-  return ["doc","bulletList","orderedList","blockquote","table","callout","infoBlock"].includes(n.type)?children.join("\n"):n.type==="tableRow"?children.join(" | "):children.join("");
+  return ["doc","bulletList","orderedList","listItem","blockquote","table","tableCell","tableHeader","callout","infoBlock"].includes(n.type)?children.join("\n"):n.type==="tableRow"?children.join(" | "):children.join("");
  }
  return read(doc).trim();
 }
 export function validateRichDocument(value:unknown,limit=RICH_TEXT_LIMIT):RichDocument|null{
- let nodes=0,chars=0,images=0;try{if(JSON.stringify(value)?.length>MAX_BYTES)return null;}catch{return null;}
+ let nodes=0,chars=0,images=0;try{if(new TextEncoder().encode(JSON.stringify(value)??"").length>MAX_BYTES)return null;}catch{return null;}
  function clean(v:unknown,depth:number,allowed:Set<string>):RichNode{
   if(!object(v)||depth>MAX_DEPTH||++nodes>MAX_NODES||typeof v.type!=="string"||!allowed.has(v.type))throw Error("node");
   const type=v.type,a=object(v.attrs)?v.attrs:{},n:RichNode={type};let children:Set<string>|null=null;

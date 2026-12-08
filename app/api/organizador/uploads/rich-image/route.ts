@@ -1,0 +1,32 @@
+import { createHash, randomUUID } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { getCloudinaryCredentials } from "@/lib/admin-settings";
+import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
+import { allowFinancialAction } from "@/lib/ticketing/financial-rate";
+
+const limit=5*1024*1024;
+function matchesType(bytes:Uint8Array,type:string){
+ if(type==="image/jpeg")return bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+ if(type==="image/png")return [137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n);
+ return type==="image/webp"&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP";
+}
+const error=(message:string,status:number)=>NextResponse.json({message},{status,headers:{"Cache-Control":"no-store"}});
+export async function POST(request:NextRequest){
+ if(request.headers.get("origin")!==request.nextUrl.origin)return error("Origem não autorizada.",403);
+ const scope=await getOrganizerScope(request);if(!scope)return organizerAuthorizationError();
+ try{
+  if(!await allowFinancialAction("rich-image",String(scope.userId),20))return error("Limite de envios atingido.",429);
+  const length=Number(request.headers.get("content-length")??0);
+  if(length>limit+65536)return error("Imagem acima de 5 MB.",413);
+  const raw=await request.formData();const file=raw.get("file");
+  if(!(file instanceof File)||file.size<=0||file.size>limit||!matchesType(new Uint8Array(await file.slice(0,12).arrayBuffer()),file.type))return error("Use uma imagem JPG, PNG ou WebP de até 5 MB.",400);
+  const c=await getCloudinaryCredentials();if(!c.cloudName||!c.apiKey||!c.apiSecret)return error("Upload de imagens indisponível.",503);
+  const folder="conviteplus/events/rich-text",publicId=randomUUID(),timestamp=Math.floor(Date.now()/1000);
+  const signature=createHash("sha1").update("folder="+folder+"&public_id="+publicId+"&timestamp="+timestamp+c.apiSecret).digest("hex");
+  const form=new FormData();form.set("file",file);form.set("folder",folder);form.set("public_id",publicId);form.set("timestamp",String(timestamp));form.set("api_key",c.apiKey);form.set("signature",signature);
+  const response=await fetch("https://api.cloudinary.com/v1_1/"+encodeURIComponent(c.cloudName)+"/image/upload",{method:"POST",body:form,signal:AbortSignal.timeout(30000)});
+  const data=await response.json();
+  if(!response.ok||data.resource_type!=="image"||!["jpg","jpeg","png","webp"].includes(data.format)||typeof data.bytes!=="number"||data.bytes>limit||typeof data.secure_url!=="string"||!data.secure_url.startsWith("https://res.cloudinary.com/"))return error("Imagem rejeitada pelo serviço.",422);
+  return NextResponse.json({url:data.secure_url},{headers:{"Cache-Control":"no-store"}});
+ }catch{return error("Não foi possível enviar a imagem.",503);}
+}

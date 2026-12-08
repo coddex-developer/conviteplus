@@ -12,7 +12,7 @@ import {SlashMenu,matchingSlashItems} from "./slash-menu";
 import {RichTextRenderer} from "./rich-text-renderer";
 import {richTemplates} from "./templates";
 import {richDocumentFromLegacy,richTextToPlain,validateRichDocument,safeRichLink,RICH_TEXT_LIMIT,type RichDocument} from "@/lib/rich-text/document";
-import {uploadCover} from "@/lib/studio-local-cover";
+
 
 type Props={id:string;label:string;value?:RichDocument|null;fallback?:string;onChange:(doc:RichDocument,text:string)=>void;placeholder?:string;maxLength?:number;disabled?:boolean;saveState?:string;allowImages?:boolean};
 type Slash={from:number;to:number;query:string;active:number};
@@ -27,7 +27,7 @@ export function RichTextEditor({id,label,value,fallback="",onChange,placeholder=
   if(!allowImages||!editorRef.current||disabled)return;
   setUploading(true);try{
    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<=0||file.size>5*1024*1024)throw Error("Selecione JPG, PNG ou WebP de até 5 MB.");
-   const src=await uploadCover(file,()=>{});
+   const body=new FormData();body.set("file",file);const response=await fetch("/api/organizador/uploads/rich-image",{method:"POST",body,cache:"no-store"});const result=await response.json();if(!response.ok||typeof result.url!=="string")throw Error(result.message??"Falha no envio da imagem.");const src=result.url;
    const editor=editorRef.current;if(!editor||editor.isDestroyed)return;
    editor.chain().focus().setImage({src,alt:description||file.name.slice(0,120),title}).run();setPanel(null);
   }catch(e){toast.error(e instanceof Error?e.message:"Falha ao enviar imagem.");}finally{setUploading(false);}

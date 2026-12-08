@@ -20,11 +20,12 @@ const ActionButton=Node.create({
 const CaptionImage=Image.extend({
  addAttributes(){return {...this.parent?.(),title:{default:"",parseHTML:el=>el.getAttribute("title")}};}
 });
-export function richTextExtensions(){
+const RenderedImage=CaptionImage.extend({renderHTML({HTMLAttributes}){const attrs=mergeAttributes(this.options.HTMLAttributes,HTMLAttributes);return attrs.title?["figure",["img",attrs],["figcaption",String(attrs.title)]]:["img",attrs];}});
+export function richTextExtensions(render=false){
  return [
   StarterKit.configure({heading:{levels:[1,2,3]},link:{openOnClick:false,HTMLAttributes:{target:"_blank",rel:"noopener noreferrer"},isAllowedUri:url=>Boolean(safeRichLink(url))}}),
   TextAlign.configure({types:["heading","paragraph"]}),
-  CaptionImage.configure({allowBase64:false,resize:{enabled:true,minWidth:80,minHeight:50,alwaysPreserveAspectRatio:true}}),
+  (render?RenderedImage:CaptionImage).configure({allowBase64:false,resize:{enabled:!render,minWidth:80,minHeight:50,alwaysPreserveAspectRatio:true}}),
   TableKit.configure({table:{resizable:false}}),specialBlock("callout","Aviso importante"),specialBlock("infoBlock","Informações do evento"),ActionButton,
  ];
 }

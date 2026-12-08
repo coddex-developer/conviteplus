@@ -2889,3 +2889,6 @@ body:has(.app-scope) {
 .cp-rich-content .ProseMirror-selectednode { outline:2px solid var(--app-brand,#6750a4); }
 .invitation-appearance__rich-message { width:min(100%,31rem); text-align:start; }
 .invitation-appearance--compact .invitation-appearance__rich-message { max-height:12rem; overflow:hidden; }
+
+.cp-rich-content figure { margin:1em 0; }
+.cp-rich-content figcaption { font-size:.85em; text-align:center; opacity:.85; }

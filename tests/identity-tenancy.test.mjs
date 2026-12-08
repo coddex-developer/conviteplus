@@ -20,7 +20,7 @@ function loadSource(filename, dependencies) {
     },
   });
   const mod = { exports: {} };
-  const resolve = (name) => Object.hasOwn(dependencies, name) ? dependencies[name] : loadPackage(name);
+  const resolve = (name) => Object.hasOwn(dependencies, name) ? dependencies[name] : name === "@/lib/rich-text/document" ? loadSource("lib/rich-text/document.ts", {}) : loadPackage(name);
   Function("require", "module", "exports", outputText)(resolve, mod, mod.exports);
   return mod.exports;
 }
