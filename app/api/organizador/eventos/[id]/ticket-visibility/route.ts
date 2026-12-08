@@ -1,3 +1,4 @@
+import { sameOrigin } from "@/lib/ticketing/same-origin";
 import {z} from "zod";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import { ticketValue } from "@/lib/ticketing/settings";
@@ -13,7 +14,7 @@ import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
  const result=(code:string,status=200)=>NextResponse.json({code},{status,headers:{"Cache-Control":"private,no-store"}});
  if((await ticketValue("TICKETING_EXPERIMENTAL"))!=="true")return result("NOT_FOUND",404);
- if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result("FORBIDDEN",403);
+ if(!sameOrigin(request)||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result("FORBIDDEN",403);
  const {id}=await params;const parsed=z.object({publicListing:z.boolean(),waitlistEnabled:z.boolean()}).strict().safeParse(await readSmallJson(request,256));
  if(!/^[a-f0-9]{24}$/i.test(id)||!parsed.success)return result("INVALID",400);const b=parsed.data;
  try{

@@ -1,3 +1,4 @@
+import { sameOrigin } from "@/lib/ticketing/same-origin";
 import {z} from "zod";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import { ticketValue } from "@/lib/ticketing/settings";
@@ -27,7 +28,7 @@ export async function GET(request:NextRequest,context:Context){
  return result({coupons});}catch{return result({code:"UNAVAILABLE"},503);}
 }
 export async function POST(request:NextRequest,context:Context){
- if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result({code:"FORBIDDEN"},403);
+ if(!sameOrigin(request)||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result({code:"FORBIDDEN"},403);
  try{
  const auth=await authorize(request,context);if(!auth)return result({code:"FORBIDDEN"},403);
  if(!await allowFinancialAction("coupon-admin",String(auth.scope.userId),8))return result({code:"RATE_LIMITED"},429);

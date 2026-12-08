@@ -49,7 +49,7 @@ export async function issueFreeTicket(eventId: string, accountId: string, lotId:
     const existing = await EventTicketDB.findOne({ eventId: eventKey, accountId: accountKey,orderId:null }).session(session);
     if (existing && (existing.status !== "cancelled" || existing.orderId)) throw new TicketError("TICKET_ALREADY_EXISTS", 409);
     const config = await EventTicketConfigDB.findOneAndUpdate({
-      eventId: eventKey, enabled: true, registrationClosesAt: { $gt: now },
+      eventId: eventKey, enabled: true, cancelledAt: null, publicationPausedAt: null, registrationClosesAt: { $gt: now },
       $expr: { $lt: ["$allocated", "$capacity"] },
     }, { $inc: { allocated: 1 } }, { session, new: true });
     if (!config) throw new TicketError("REGISTRATION_UNAVAILABLE", 409);

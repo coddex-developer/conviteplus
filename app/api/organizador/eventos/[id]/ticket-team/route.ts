@@ -1,3 +1,4 @@
+import { sameOrigin } from "@/lib/ticketing/same-origin";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {z} from "zod";
 import {readSmallJson} from "@/lib/ticketing/request-body";
@@ -33,7 +34,7 @@ export async function GET(request:NextRequest,context:Context){
  }catch{return response({code:"UNAVAILABLE"},503);}
 }
 export async function POST(request:NextRequest,context:Context){
- if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return response({code:"FORBIDDEN"},403);
+ if(!sameOrigin(request)||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return response({code:"FORBIDDEN"},403);
  try{
  const auth=await authorize(request,context);if(!auth)return response({code:"FORBIDDEN"},403);
  if(!await allowFinancialAction("ticket-team-change",String(auth.scope.userId),10))return response({code:"RATE_LIMITED"},429);

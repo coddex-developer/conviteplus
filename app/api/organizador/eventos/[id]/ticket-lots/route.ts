@@ -1,3 +1,4 @@
+import { sameOrigin } from "@/lib/ticketing/same-origin";
 import {z} from "zod";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest, context: Context) {
   return result({ lots });
 }
 export async function POST(request: NextRequest, context: Context) {
-  if (request.headers.get("origin") !== request.nextUrl.origin) return result({ code: "FORBIDDEN" }, 403);
+  if (!sameOrigin(request)) return result({ code: "FORBIDDEN" }, 403);
   const auth = await authorize(request, context);
   if (!auth) return result({ code: "NOT_FOUND" }, 404);
   const draft = validateLotDraft(await readSmallJson(request,196608));
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest, context: Context) {
   return created ? result({ id: created }, 201) : result({ code: "LOT_CONFLICT" }, 409);
 }
 export async function DELETE(request: NextRequest, context: Context) {
-  if (request.headers.get("origin") !== request.nextUrl.origin) return result({ code: "FORBIDDEN" }, 403);
+  if (!sameOrigin(request)) return result({ code: "FORBIDDEN" }, 403);
   const auth = await authorize(request, context);
   if (!auth) return result({ code: "NOT_FOUND" }, 404);
   const parsed=z.object({id:z.string().regex(/^[a-f0-9]{24}$/i)}).strict().safeParse(await readSmallJson(request,256));
@@ -72,7 +73,7 @@ export async function DELETE(request: NextRequest, context: Context) {
 }
 
 export async function PATCH(request:NextRequest,context:Context){
- if(request.headers.get("origin")!==request.nextUrl.origin)return result({code:"FORBIDDEN"},403);
+ if(!sameOrigin(request))return result({code:"FORBIDDEN"},403);
  const auth=await authorize(request,context);if(!auth)return result({code:"NOT_FOUND"},404);
  const raw=await readSmallJson(request,196608);if(!raw||typeof raw!=="object"||Array.isArray(raw))return result({code:"INVALID_LOT"},400);
  const {id,action,...fields}=raw as Record<string,unknown>;

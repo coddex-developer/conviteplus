@@ -24,7 +24,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
  const fallback:Metadata={title:"ConvitePlus | Ingressos",robots:{index:false,follow:false}};
  const {id}=await params;if((process.env.VERCEL_ENV||process.env.NODE_ENV)!=="production"||await ticketValue("TICKETING_EXPERIMENTAL")!=="true"||!/^[a-f0-9]{24}$/i.test(id))return fallback;
  await dbConnect();
- const config=await EventTicketConfigDB.exists({eventId:id,publicListing:true,enabled:true,cancelledAt:null,salesClosedAt:null,registrationClosesAt:{$gt:new Date()}});
+ const config=await EventTicketConfigDB.exists({eventId:id,publicListing:true,enabled:true,cancelledAt:null,publicationPausedAt:null,salesClosedAt:null,registrationClosesAt:{$gt:new Date()}});
  if(!config)return fallback;
  const event=await EventDB.findOne({_id:id,ticketingMode:true,published:true,archivedAt:null,$or:[{rsvpDeadline:null},{rsvpDeadline:{$gt:new Date()}}]}).select("eventName ticketDescription city state").lean();if(!event)return fallback;
  const title=event.eventName+" | ConvitePlus",description=(event.ticketDescription||"Ingressos para evento em "+event.city+" · "+event.state).slice(0,160);
@@ -43,6 +43,7 @@ async function Content({ params,searchParams }: Props) {
   const config = await EventTicketConfigDB.findOne({ eventId: id }).lean();
   if (!config || !config.enabled && !config.cancelledAt) notFound();
   if (config.cancelledAt) return <main className="mx-auto max-w-3xl space-y-3 p-6"><h1 className="text-2xl font-bold">{event.eventName}</h1><p>Evento cancelado.</p><p className="whitespace-pre-wrap">{config.cancellationReason}</p><Link href="/convidado/ingressos">Consultar pedidos e devoluções</Link></main>;
+  if (config.publicationPausedAt) notFound();
   const now = new Date();
   const open = config.registrationClosesAt > now && (!event.rsvpDeadline || event.rsvpDeadline > now);
   const settings=await marketplaceSettings();

@@ -1,3 +1,4 @@
+import { sameOrigin } from "@/lib/ticketing/same-origin";
 import {z} from "zod";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import { recordAudit } from "@/lib/audit";
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest, context: Context) {
   return NextResponse.json({ config, used }, { headers: { "Cache-Control": "no-store" } });
 }
 export async function PUT(request: NextRequest, context: Context) {
-  if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
+  if (!sameOrigin(request)) return new NextResponse(null, { status: 403 });
   const auth = await authorize(request, (await context.params).id);
   if (!auth) return new NextResponse(null, { status: 404 });
   const parsed=z.object({capacity:z.number().int().min(1).max(100000),maxPerBuyer:z.number().int().min(1).max(10).optional(),registrationClosesAt:z.string().max(40)}).strict().safeParse(await readSmallJson(request,512));
@@ -60,12 +61,33 @@ export async function PUT(request: NextRequest, context: Context) {
 
 export async function POST(request: NextRequest, context: Context) {
   const freeEnabled=(await ticketValue("TICKETING_FREE_ENABLED"))==="true";
-  if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
+  if (!sameOrigin(request)) return new NextResponse(null, { status: 403 });
   const auth = await authorize(request, (await context.params).id);
   if (!auth) return new NextResponse(null, { status: 404 });
-  const parsed=z.object({action:z.enum(["close_sales","enable"]),image:z.string().max(2048).url().refine(value=>{try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="res.cloudinary.com"&&!u.username&&!u.password&&u.pathname.includes("/image/upload/");}catch{return false;}}).optional()}).strict().safeParse(await readSmallJson(request,4096));
+  const parsed=z.object({action:z.enum(["close_sales","enable","unpublish","republish"]),image:z.string().max(2048).url().refine(value=>{try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="res.cloudinary.com"&&!u.username&&!u.password&&u.pathname.includes("/image/upload/");}catch{return false;}}).optional()}).strict().safeParse(await readSmallJson(request,4096));
   if(!parsed.success)return new NextResponse(null,{status:400});
   const body=parsed.data;
+  if (body.action === "unpublish" || body.action === "republish") {
+    if (body.image) return new NextResponse(null, { status: 400 });
+    const paused = body.action === "unpublish";
+    try {
+      const result = await withDbTransaction(async session => {
+        if (!await OrganizationMemberDB.exists({ organizationId: auth.scope.organizationId, userId: auth.scope.userId, role: "owner", active: true }).session(session)) return false;
+        // Serialize the visibility change with new free claims, paid reservations, and cancellation.
+        const event = await EventDB.updateOne({ _id: auth.eventId, organizationId: auth.scope.organizationId, ticketingMode: true, archivedAt: null, published: true }, { $inc: { guestQuotaGuard: 1 } }, { session });
+        if (event.matchedCount !== 1) return false;
+        const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId, enabled: true, cancelledAt: null }).select("publicationPausedAt").session(session);
+        if (!config) return false;
+        if (Boolean(config.publicationPausedAt) === paused) return true;
+        await EventTicketConfigDB.updateOne({ _id: config._id }, { $set: { publicationPausedAt: paused ? new Date() : null } }, { session });
+        await recordAudit({ actorId: auth.scope.userId, organizationId: auth.scope.organizationId, role: "organizer", resourceId: auth.eventId, action: paused ? "ticket.event.unpublish" : "ticket.event.republish" }, session);
+        return true;
+      });
+      return NextResponse.json({ code: result ? "SAVED" : "PUBLICATION_CONFLICT", ...(result ? { paused } : {}) }, { status: result ? 200 : 409, headers: { "Cache-Control": "no-store" } });
+    } catch {
+      return NextResponse.json({ code: "UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+  }
   if(body.action==="close_sales"){
     if(body.image)return new NextResponse(null,{status:400});
     const closed=await withDbTransaction(async session=>{

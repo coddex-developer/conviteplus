@@ -45,7 +45,7 @@ export async function sweepWaitlist(){
   if(!row)return false;
   const event=await EventDB.findOneAndUpdate({_id:row.eventId,published:true,archivedAt:null,ticketingMode:true},{$inc:{guestQuotaGuard:1}},{session,new:true});
   if(!event)return false;
-  const config=await EventTicketConfigDB.findOne({eventId:row.eventId,enabled:true,waitlistEnabled:true,cancelledAt:null,registrationClosesAt:{$gt:now}}).session(session);
+  const config=await EventTicketConfigDB.findOne({eventId:row.eventId,enabled:true,waitlistEnabled:true,cancelledAt:null,publicationPausedAt:null,registrationClosesAt:{$gt:now}}).session(session);
   if(!config||config.allocated>=config.capacity||!await GuestAccountDB.exists({_id:row.accountId,active:{$ne:false},emailVerified:true}).session(session))return false;
   const lots=await EventTicketLotDB.find({eventId:row.eventId,organizationId:event.organizationId}).select("_id predecessorLotId status startsAt endsAt allocated capacity priceCents").session(session).lean<(SequenceLot&{startsAt:Date;priceCents:number})[]>();
   const byId=new Map<string,SequenceLot>(lots.map(lot=>[String(lot._id),lot]));

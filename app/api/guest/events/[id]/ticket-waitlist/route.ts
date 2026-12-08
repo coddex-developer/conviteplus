@@ -30,7 +30,7 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
  const now=new Date();
  const event=await EventDB.findOneAndUpdate({_id:id,ticketingMode:true,published:true,archivedAt:null},{$inc:{guestQuotaGuard:1}},{session,new:true});
  if(!event)return false;
- const config=await EventTicketConfigDB.findOne({eventId:id,enabled:true,cancelledAt:null,waitlistEnabled:true,registrationClosesAt:{$gt:now}}).session(session);
+ const config=await EventTicketConfigDB.findOne({eventId:id,enabled:true,cancelledAt:null,waitlistEnabled:true,publicationPausedAt:null,registrationClosesAt:{$gt:now}}).session(session);
  if(!config||await EventTicketDB.exists({eventId:id,...holderFilter(actor.accountId),status:{$in:["issued","used","reserved"]}}).session(session))return false;
  const rows=await EventTicketLotDB.find({eventId:id,organizationId:event.organizationId}).select("_id predecessorLotId status startsAt endsAt allocated capacity").session(session).lean<(SequenceLot&{startsAt:Date})[]>();
  const byId=new Map<string,SequenceLot>(rows.map(row=>[String(row._id),row]));
