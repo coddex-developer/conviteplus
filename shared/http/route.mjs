@@ -1,0 +1,99 @@
+import {randomUUID} from "node:crypto";
+
+const errors=Object.freeze({
+ METHOD_NOT_ALLOWED:[405,"Método não permitido."],
+ UNAUTHENTICATED:[401,"Entre na sua conta para continuar."],
+ FORBIDDEN:[403,"Acesso não autorizado."],
+ INVALID_ORIGIN:[403,"Origem não autorizada."],
+ RATE_LIMITED:[429,"Muitas tentativas. Aguarde antes de continuar."],
+ UNSUPPORTED_MEDIA_TYPE:[415,"Envie os dados em JSON."],
+ BODY_TOO_LARGE:[413,"O conteúdo excede o limite permitido."],
+ INVALID_BODY:[400,"Revise os dados enviados."],
+ NOT_FOUND:[404,"Recurso não encontrado."],
+ CONFLICT:[409,"O recurso foi alterado. Atualize e tente novamente."],
+ UNAVAILABLE:[503,"Serviço temporariamente indisponível."],
+ INTERNAL:[500,"Não foi possível concluir a solicitação."],
+});
+export class RouteError extends Error {
+ constructor(code){
+  super("Route error");
+  this.code=Object.hasOwn(errors,code)?code:"INTERNAL";
+ }
+}
+const fail=code=>{throw new RouteError(code);};
+const mutations=new Set(["POST","PUT","PATCH","DELETE"]);
+const methods=new Set(["GET","HEAD",...mutations]);
+
+export async function readBoundedJson(request,maxBytes){
+ if(!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>196608)throw new TypeError("Invalid JSON limit");
+ if(!/^application\/json(?:\s*;|\s*$)/i.test(request.headers.get("content-type")??""))fail("UNSUPPORTED_MEDIA_TYPE");
+ const length=request.headers.get("content-length");
+ if(length!==null){
+  if(!/^\d+$/.test(length))fail("INVALID_BODY");
+  if(Number(length)>maxBytes)fail("BODY_TOO_LARGE");
+ }
+ const reader=request.body?.getReader();
+ if(!reader)fail("INVALID_BODY");
+ try{
+  const decoder=new TextDecoder("utf-8",{fatal:true});
+  let size=0,text="";
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)break;
+   size+=value.byteLength;
+   if(size>maxBytes)fail("BODY_TOO_LARGE");
+   text+=decoder.decode(value,{stream:true});
+  }
+  return JSON.parse(text+decoder.decode());
+ }catch(error){
+  void reader.cancel().catch(()=>{});
+  if(error instanceof RouteError)throw error;
+  fail("INVALID_BODY");
+ }finally{reader.releaseLock();}
+}
+
+export function isSameOriginMutation(request){
+ try{
+  const raw=request.headers.get("origin");
+  const expected=new URL(request.url).origin;
+  const site=request.headers.get("sec-fetch-site");
+  return raw===expected&&(site===null||site==="same-origin");
+ }catch{return false;}
+}
+
+// Candidate for private JSON endpoints only. Authentication and resource
+// authorization are explicitly injected; cookie mutations always check Origin.
+// Public OTP, webhooks, cron, redirects, uploads and streaming need separate
+// adapters and must not be migrated by simply bypassing this contract.
+export function defineRoute({method,authorize,rateLimit,schema,maxBytes=2048,execute}){
+ if(!methods.has(method)||typeof authorize!=="function"||typeof rateLimit!=="function"||typeof execute!=="function")throw new TypeError("Incomplete private route contract");
+ const mutation=mutations.has(method);
+ if(mutation&&(!schema||typeof schema.safeParse!=="function"||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>196608))throw new TypeError("Mutation requires a bounded JSON schema");
+ return async function handle(request,context){
+  const requestId=randomUUID();
+  const headers={"Cache-Control":"private, no-store","X-Request-Id":requestId,"X-Content-Type-Options":"nosniff"};
+  try{
+   if(request.method!==method)fail("METHOD_NOT_ALLOWED");
+   const principal=await authorize(request,context);
+   if(!principal||typeof principal.subject!=="string"||!principal.subject)fail("UNAUTHENTICATED");
+   if(mutation&&!isSameOriginMutation(request))fail("INVALID_ORIGIN");
+   if(await rateLimit({subject:principal.subject,method,requestId})!==true)fail("RATE_LIMITED");
+   let input;
+   if(mutation){
+    const parsed=schema.safeParse(await readBoundedJson(request,maxBytes));
+    if(!parsed.success)fail("INVALID_BODY");
+    input=parsed.data;
+   }
+   // Sensitive writes must record audit atomically in their service transaction.
+   // Do not append an independent audit write after committing a mutation.
+   const result=await execute({principal,input,requestId,context,request});
+   return method==="HEAD"?new Response(null,{status:200,headers}):Response.json(result,{status:200,headers});
+  }catch(error){
+   const code=error instanceof RouteError&&Object.hasOwn(errors,error.code)?error.code:"INTERNAL";
+   const [status,message]=errors[code];
+   if(code==="METHOD_NOT_ALLOWED")headers.Allow=method;
+   const body={code,message,requestId};
+   return request.method==="HEAD"?new Response(null,{status,headers}):Response.json(body,{status,headers});
+  }
+ };
+}
