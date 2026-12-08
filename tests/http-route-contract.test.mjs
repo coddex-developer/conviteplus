@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {defineRoute,RouteError,readBoundedJson} from "../shared/http/route.mjs";
+
+const origin="https://example.invalid";
+const req=(body="{}",headers={},method="POST")=>new Request(origin+"/api/example",{method,headers:{"content-type":"application/json",origin,...headers},...(method==="GET"||method==="HEAD"?{}:{body})});
+const schema={safeParse(value){return value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length===1&&typeof value.name==="string"?{success:true,data:value}:{success:false};}};
+const route=(overrides={})=>defineRoute({method:"POST",authorize:async()=>({subject:"actor-1"}),rateLimit:async()=>true,schema,execute:async({input})=>({saved:input.name}),...overrides});
+test("private mutation validates and executes in security order",async()=>{
+ const calls=[];
+ const handler=route({authorize:async()=>{calls.push("auth");return {subject:"actor-1"};},rateLimit:async()=>{calls.push("limit");return true;},schema:{safeParse(value){calls.push("schema");return schema.safeParse(value);}},execute:async({input})=>{calls.push("execute");return {saved:input.name};}});
+ const response=await handler(req('{"name":"ok"}'));
+ assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),{saved:"ok"});
+ assert.deepEqual(calls,["auth","limit","schema","execute"]);
+ assert.equal(response.headers.get("cache-control"),"private, no-store");
+ assert.match(response.headers.get("x-request-id"),/^[a-f0-9-]{36}$/);
+});
+test("unauthenticated, forbidden, cross-origin and limited requests cannot execute",async()=>{
+ let writes=0;
+ const execute=async()=>{writes++;return {};};
+ const cases=[
+  [route({authorize:async()=>null,execute}),req(),401,"UNAUTHENTICATED"],
+  [route({authorize:async()=>{throw new RouteError("FORBIDDEN");},execute}),req(),403,"FORBIDDEN"],
+  [route({execute}),req("{}",{origin:"https://other.invalid"}),403,"INVALID_ORIGIN"],
+  [route({execute}),req("{}",{"sec-fetch-site":"cross-site"}),403,"INVALID_ORIGIN"],
+  [route({rateLimit:async()=>false,execute}),req(),429,"RATE_LIMITED"],
+ ];
+ for(const [handler,request,status,code] of cases){const response=await handler(request);assert.equal(response.status,status);const body=await response.json();assert.equal(body.code,code);assert.equal(body.requestId,response.headers.get("x-request-id"));}
+ assert.equal(writes,0);
+});
+test("body bounds, content type and unknown fields fail closed",async()=>{
+ for(const [request,status] of [[req('{"name":"too long"}'),413],[req("{}",{"content-type":"text/plain"}),415],[req("{"),400],[req('{"name":"a","extra":1}'),400]]){
+  const handler=route();
+  const response=await (status===413?route({maxBytes:8}):handler)(request);
+  assert.equal(response.status,status);
+ }
+ await assert.rejects(readBoundedJson(req("{}",{"content-length":"99"}),8),e=>e.code==="BODY_TOO_LARGE");
+});
+test("method mismatch and unexpected exceptions expose no internal details",async()=>{
+ const wrong=await route()(req("",{},"GET"));
+ assert.equal(wrong.status,405);assert.equal(wrong.headers.get("allow"),"POST");
+ const failure=await route({execute:async()=>{throw new Error("private database details");}})(req('{"name":"ok"}'));
+ assert.equal(failure.status,500);
+ const body=await failure.json();
+ assert.equal(body.code,"INTERNAL");
+ assert.ok(!JSON.stringify(body).includes("private database details"));
+});
+test("private mutations cannot omit schema, authorization or rate limit",()=>{
+ for(const overrides of [{schema:null},{authorize:null},{rateLimit:null},{maxBytes:0}])assert.throws(()=>route(overrides),TypeError);
+});
