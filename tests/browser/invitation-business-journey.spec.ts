@@ -142,19 +142,20 @@ test("draft, approved credit, publication, RSVP updates, unpublish and republish
     expect((await publish()).status()).toBe(200);
     expect(await consumed()).toBe(cost * 2);
     expect((await publicInvitation()).status()).toBe(200);
-    expect((await owner.patch(path, { data: { published: false } })).status()).toBe(200);
+    // Expired invitation: retain its title only, and reject further RSVP updates.
+    // Direct fixture transition avoids waiting for wall time; no financial operation.
+    await db.collection("eventdbs").updateOne({ _id: eventId }, { $set: { rsvpDeadline: new Date("2000-01-01T00:00:00Z") } });
+    const closed = await publicInvitation();
+    expect(closed.status()).toBe(200);
+    expect(await closed.json()).toEqual({ _id: String(eventId), eventName, deadlinePassed: true });
+    expect((await guest.patch(rsvp, { data: { status: "confirmed" } })).status()).toBe(410);
+    await db.collection("eventdbs").updateOne({ _id: eventId }, { $set: { rsvpDeadline: null } });
+    expect((await owner.patch(path, { headers, data: { published: false } })).status()).toBe(200);
     const exhausted = await publish();
     expect(exhausted.status()).toBe(409);
     expect((await exhausted.json()).code).toBe("NO_PUBLICATION_CREDITS");
     expect(await consumed()).toBe(cost * 2);
     expect((await publicInvitation()).status()).toBe(404);
-    // Expired invitation: retain its title only, and reject further RSVP updates.
-    // Direct fixture transition avoids waiting for wall time; no financial operation.
-    await db.collection("eventdbs").updateOne({ _id: eventId }, { $set: { published: true, rsvpDeadline: new Date("2000-01-01T00:00:00Z") } });
-    const closed = await publicInvitation();
-    expect(closed.status()).toBe(200);
-    expect(await closed.json()).toEqual({ _id: String(eventId), eventName, deadlinePassed: true });
-    expect((await guest.patch(rsvp, { data: { status: "confirmed" } })).status()).toBe(410);
   } finally {
     try {
       const db = client.db();
