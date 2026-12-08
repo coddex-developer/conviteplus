@@ -26,7 +26,7 @@ jobs:
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "Sandbox workers not configured; no requests sent."
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.configuration.outputs.configured == 'true'
         with:
           persist-credentials: false
