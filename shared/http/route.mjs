@@ -58,9 +58,15 @@ export async function readBoundedJson(request,maxBytes){
 export function isSameOriginMutation(request){
  try{
   const raw=request.headers.get("origin");
-  const expected=new URL(request.url).origin;
+  const expected=request.nextUrl?.origin??new URL(request.url).origin;
   const site=request.headers.get("sec-fetch-site");
-  return raw===expected&&(site===null||site==="same-origin");
+  if(site!==null&&site!=="same-origin")return false;
+  if(raw===expected)return true;
+  // Match the existing ticketing guard only in disposable local CI.
+  if(process.env.TICKETING_ISOLATED_TEST_DATABASE!=="true"||process.env.VERCEL==="1"||!raw)return false;
+  const a=new URL(raw),b=new URL(expected);
+  const local=h=>["localhost","127.0.0.1","[::1]"].includes(h);
+  return raw===a.origin&&a.protocol==="http:"&&b.protocol==="http:"&&local(a.hostname)&&local(b.hostname)&&a.port===b.port;
  }catch{return false;}
 }
 
