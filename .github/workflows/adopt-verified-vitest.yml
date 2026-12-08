@@ -19,6 +19,7 @@ jobs:
     steps:
       # Consume only the fixed, previously approved artifact. No npm install,
       # tests, application scripts, or repo-provided actions run with write access.
+      # Workflow files are updated separately by the authorized connector.
       - name: Verify approved artifact and commit narrow migration
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,16 +78,11 @@ jobs:
               converted = re.sub(r'import\s+test\s+from\s+["\']node:test["\'];', 'import { test } from "vitest";', converted)
               converted = re.sub(r'\bt\.after\(', 't.onTestFinished(', converted)
               assert pathlib.Path(p).read_text() == converted, p
-          ci = pathlib.Path(".github/workflows/ticketing-validation.yml")
-          text = ci.read_text()
-          old = "      - run: node --test tests/*.test.mjs"
-          assert text.count(old) == 1
-          ci.write_text(text.replace(old, "      - run: npm test"))
           config = pathlib.Path("vitest.candidate.config.mjs").read_text()
           pathlib.Path("vitest.config.mjs").write_text(config.replace("Candidate conversion runs only in the disposable migration job.", "Unit tests only. MongoDB integration and Playwright retain their runners.").replace("vitest-candidate.json", "vitest-unit.json"))
           PY
-          git rm -- .github/workflows/vitest-pilot.yml vitest.pilot.config.mjs vitest.candidate.config.mjs scripts/prepare-vitest-candidate.mjs scripts/verify-vitest-parity.mjs tests/vitest/foundation.test.mjs
-          git add -- package.json package-lock.json vitest.config.mjs .github/workflows/ticketing-validation.yml
+          git rm -- vitest.pilot.config.mjs vitest.candidate.config.mjs scripts/prepare-vitest-candidate.mjs scripts/verify-vitest-parity.mjs tests/vitest/foundation.test.mjs
+          git add -- package.json package-lock.json vitest.config.mjs
           git diff --cached --stat
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'test: migrate 145 verified unit cases to Vitest with approved dependency lock'
           git push origin HEAD:refs/heads/refactor/phase-0-audit
