@@ -5,9 +5,9 @@ import styles from "./foundation-styles";
 
 type AppDialogProps={
  trigger:string; title:string; description:string; children?:ReactNode;
- confirmLabel:string; onConfirm:()=>void; onOpen?:()=>void; destructive?:boolean;
+ confirmLabel:string; onConfirm:()=>void; onOpen?:()=>void; destructive?:boolean; presentation?:"dialog"|"sheet";
 };
-export function AppDialog({trigger,title,description,children,confirmLabel,onConfirm,onOpen,destructive=false}:AppDialogProps){
+export function AppDialog({trigger,title,description,children,confirmLabel,onConfirm,onOpen,destructive=false,presentation="dialog"}:AppDialogProps){
  const id=useId();
  const dialog=useRef<HTMLDialogElement>(null);
  const cancel=useRef<HTMLButtonElement>(null);
@@ -22,7 +22,7 @@ export function AppDialog({trigger,title,description,children,confirmLabel,onCon
  const close=()=>dialog.current?.close();
  return <>
   <AppButton ref={opener} variant={destructive?"destructive":"secondary"} onClick={open}>{trigger}</AppButton>
-  <dialog ref={dialog} className={styles.dialog} aria-labelledby={id+"-title"} aria-describedby={id+"-description"} onClose={()=>opener.current?.focus()}>
+  <dialog ref={dialog} className={styles.dialog} data-presentation={presentation} aria-labelledby={id+"-title"} aria-describedby={id+"-description"} onClose={()=>opener.current?.focus()}>
    <div className={styles.dialogBody}>
     <header className={styles.header}>
      <h2 id={id+"-title"} className={styles.dialogTitle}>{title}</h2>
