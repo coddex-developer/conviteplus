@@ -1,13 +1,16 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {useTicketTextDraft} from "./use-ticket-text-draft";
+import {RichTextEditor} from "@/components/ui/rich-text/rich-text-editor";
+import {type RichDocument,validateRichDocument} from "@/lib/rich-text/document";
+import type {TicketTextDraft} from "@/lib/ticketing/text-draft";
 import { StudioImageCrop } from "@/components/organizer/studio-image-crop";
 import { uploadCover } from "@/lib/studio-local-cover";
 import { parseEventDateTime } from "@/lib/timezone";
 import { localDateTimeValue } from "@/lib/event-schedule";
-type Initial = { id: string; published?:boolean; eventName: string; dateOfEvent: string; timeOfEvent: string; addressOfEvent: string; city: string; state: string; image: string; locationUrl: string; ticketDescription: string; ticketCategory: string; ticketAgeRating: string; ticketEndsAt: string | null };
+type Initial = { id: string; published?:boolean; eventName: string; dateOfEvent: string; timeOfEvent: string; addressOfEvent: string; city: string; state: string; image: string; locationUrl: string; ticketDescription: string; ticketDescriptionRich?:unknown; ticketCategory: string; ticketAgeRating: string; ticketEndsAt: string | null };
 const field = "mt-1 block w-full rounded-xl border border-app-line bg-app-surface p-3";
 const states = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 const categories=["Festas e baladas","Shows e música","Cursos e workshops","Conferências","Esportes","Cultura e arte","Gastronomia","Beneficentes","Outros"];
@@ -15,7 +18,9 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
   const router = useRouter();
   const lock = useRef(false);
   const formRef=useRef<HTMLFormElement>(null);
-  const draft=useTicketTextDraft(!initial&&Boolean(draftScope),formRef);
+  const [description,setDescription]=useState(initial?.ticketDescription??""),[descriptionRich,setDescriptionRich]=useState<RichDocument|undefined>(()=>validateRichDocument(initial?.ticketDescriptionRich)??undefined);
+  const restore=useCallback((fields:TicketTextDraft)=>{setDescription(fields.ticketDescription);setDescriptionRich(fields.ticketDescriptionRich);},[]);
+  const draft=useTicketTextDraft(!initial&&Boolean(draftScope),formRef,restore);
   const [cropping,setCropping]=useState(false);
 
   const [file,setFile] = useState<File|null>(null), [preview,setPreview] = useState(initial?.image ?? ""), [uploaded,setUploaded] = useState<string|null>(null);
@@ -32,7 +37,7 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
       if(!start || (get("endsAt")&&(!end||end<=start)))throw new Error("Confira o início e o encerramento do evento.");
       let image=uploaded??initial?.image??"/images/logo.png";
       if(file&&!uploaded){setProgress(0);image=await uploadCover(file,setProgress);setUploaded(image);}
-      const fields={eventName:get("eventName"),dateOfEvent:get("dateOfEvent"),timeOfEvent:get("timeOfEvent"),addressOfEvent:get("addressOfEvent"),city:get("city"),state:get("state"),locationUrl:get("locationUrl"),image,ticketDescription:get("ticketDescription"),ticketCategory:get("ticketCategory"),ticketAgeRating:get("ticketAgeRating"),ticketEndsAt:end?.toISOString()??null};
+      const fields={eventName:get("eventName"),dateOfEvent:get("dateOfEvent"),timeOfEvent:get("timeOfEvent"),addressOfEvent:get("addressOfEvent"),city:get("city"),state:get("state"),locationUrl:get("locationUrl"),image,ticketDescription:description,...(descriptionRich?{ticketDescriptionRich:descriptionRich}:{}),ticketCategory:get("ticketCategory"),ticketAgeRating:get("ticketAgeRating"),ticketEndsAt:end?.toISOString()??null};
       const payload=initial?{...fields,...(initial.published?{confirmTicketChange:true}:{})}:{...fields,ticketingMode:true,allowOpenList:false,allowCompanions:false,allowRsvpChanges:false,companionPolicy:"none",rsvpDeadline:null};
       const response=await fetch(initial?"/api/organizador/eventos/"+encodeURIComponent(initial.id):"/api/organizador/eventos",{method:initial?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       const data=await response.json();
@@ -44,7 +49,7 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
   return <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
     <Link href={initial?"/organizador/eventos/"+initial.id+"/ingressos":"/organizador/eventos/novo"} className="text-sm font-semibold text-app-brand-ink">← Voltar</Link>
     {!initial&&<ol className="studio-stepper" aria-label="Etapas de criação de ingressos">{["Informações","Ingressos","Lotes","Revisão","Publicação"].map((label,index)=><li key={label}><button type="button" disabled={index!==0} aria-current={index===0?"step":undefined} className={index===0?"is-current":""}><span className="studio-stepper__number">{index+1}</span><span>{label}</span></button></li>)}</ol>}
-    <form ref={formRef} onChange={draft.remember} onSubmit={save} className="space-y-5 rounded-2xl border border-app-line bg-app-surface p-4 sm:p-7">
+    <form ref={formRef} onChange={()=>draft.remember({ticketDescription:description,ticketDescriptionRich:descriptionRich})} onSubmit={save} className="space-y-5 rounded-2xl border border-app-line bg-app-surface p-4 sm:p-7">
       <div className="studio-heading"><p>{initial?"Editar evento":"Etapa 1 de 5 · Informações"}</p><h1>{initial?"Editar informações":"Informações do evento"}</h1><span>Adicione os dados e o banner de divulgação. A página de vendas terá o visual padrão ConvitePlus.</span></div>
       <fieldset disabled={busy||!draft.ready} className="grid gap-4 sm:grid-cols-2">
         <label className="sm:col-span-2">Nome do evento<input required name="eventName" defaultValue={initial?.eventName} maxLength={150} className={field}/></label>
@@ -59,7 +64,7 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
         <label>Cidade<input required name="city" defaultValue={initial?.city} className={field}/></label>
         <label>Estado<select required name="state" defaultValue={initial?.state??""} className={field}><option value="">Selecione</option>{states.map(s=><option key={s}>{s}</option>)}</select></label>
         <label className="sm:col-span-2">Link do Google Maps (opcional)<input type="url" name="locationUrl" defaultValue={initial?.locationUrl} className={field}/></label>
-        <label className="sm:col-span-2">Sobre o evento<textarea name="ticketDescription" rows={6} maxLength={4000} defaultValue={initial?.ticketDescription} className={field} placeholder="Descreva as atrações e o que o público pode esperar."/></label>
+        <div className="sm:col-span-2"><input type="hidden" name="ticketDescription" value={description}/><RichTextEditor id="ticket-description" label="Sobre o evento" disabled={busy||!draft.ready} value={descriptionRich} fallback={description} saveState={draft.message||undefined} placeholder="Descreva as atrações e o que o público pode esperar." onChange={(doc,text)=>{setDescription(text);setDescriptionRich(doc);draft.remember({ticketDescription:text,ticketDescriptionRich:doc});}}/></div>
       </fieldset>
       {!initial&&draftScope&&<p role="status" className="text-sm text-app-ink-muted">{draft.message||"O texto é salvo automaticamente na sua conta. O banner é enviado ao salvar o evento."}</p>}
       {cropping&&file&&<StudioImageCrop file={file} onClose={()=>setCropping(false)} onApply={async dataUrl=>{const blob=await (await fetch(dataUrl)).blob();setFile(new File([blob],"banner.jpg",{type:"image/jpeg"}));setUploaded(null);}}/>}
