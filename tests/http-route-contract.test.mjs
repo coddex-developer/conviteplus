@@ -49,3 +49,22 @@ test("method mismatch and unexpected exceptions expose no internal details",asyn
 test("private mutations cannot omit schema, authorization or rate limit",()=>{
  for(const overrides of [{schema:null},{authorize:null},{rateLimit:null},{maxBytes:0}])assert.throws(()=>route(overrides),TypeError);
 });
+
+test("loopback origin normalization is restricted to isolated CI",async()=>{
+ const {isSameOriginMutation}=await import("../shared/http/route.mjs");
+ const saved={isolated:process.env.TICKETING_ISOLATED_TEST_DATABASE,vercel:process.env.VERCEL};
+ const request=(origin,extra={})=>new Request("http://localhost:3100/api/example",{method:"POST",headers:{origin,...extra}});
+ try{
+  delete process.env.TICKETING_ISOLATED_TEST_DATABASE;delete process.env.VERCEL;
+  assert.equal(isSameOriginMutation(request("http://127.0.0.1:3100")),false);
+  process.env.TICKETING_ISOLATED_TEST_DATABASE="true";
+  assert.equal(isSameOriginMutation(request("http://127.0.0.1:3100")),true);
+  assert.equal(isSameOriginMutation(request("http://127.0.0.1:3101")),false);
+  assert.equal(isSameOriginMutation(request("https://evil.invalid",{"x-forwarded-host":"evil.invalid"})),false);
+  assert.equal(isSameOriginMutation(request("http://127.0.0.1:3100",{"sec-fetch-site":"cross-site"})),false);
+  process.env.VERCEL="1";
+  assert.equal(isSameOriginMutation(request("http://127.0.0.1:3100")),false);
+ }finally{
+  for(const [key,value] of [["TICKETING_ISOLATED_TEST_DATABASE",saved.isolated],["VERCEL",saved.vercel]]){if(value===undefined)delete process.env[key];else process.env[key]=value;}
+ }
+});
