@@ -1,10 +1,12 @@
 import {readFileSync} from "node:fs";
 import {MongoClient,ObjectId} from "mongodb";
+import {selectedMatrix} from "../tests/fixtures/invitation-matrix.mjs";
 const uri=process.env.MONGODB_URI;
 if(!uri||process.env.TICKETING_ISOLATED_TEST_DATABASE!=="true") throw Error("Isolated CI database required");
 const target=new URL(uri);
 if(target.protocol!=="mongodb:"||target.hostname!=="127.0.0.1"||target.port!=="27017"||target.pathname!=="/conviteplus_ci_browser"||target.username||target.password) throw Error("Refusing non-local database");
 const fixtures=JSON.parse(readFileSync(new URL("../tests/fixtures/invitation-visual.json",import.meta.url),"utf8"));
+fixtures.push(...selectedMatrix());
 const client=new MongoClient(uri);
 try {
  await client.connect();

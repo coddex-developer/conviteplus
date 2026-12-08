@@ -204,6 +204,16 @@ jobs:
             test-results/**/route-audit.json
           if-no-files-found: warn
           retention-days: 14
+      - name: Save invitation matrix pilot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-invitation-matrix-pilot
+          path: |
+            test-results/**/matrix-*.png
+            test-results/**/matrix.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Remove test database container
         if: always()
         run: docker rm -f ticketing-mongo || true
