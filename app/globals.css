@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -2872,3 +2873,19 @@ body:has(.app-scope) {
   .invitation-view--public { min-height:0; }
   .invitation-page__footer--support { padding-inline:1rem; min-height:0; }
 }
+
+/* Shared WYSIWYG content: inherits the invitation or app theme. */
+.cp-rich-content { --tw-prose-body: currentColor; --tw-prose-headings: currentColor; --tw-prose-bold: currentColor; --tw-prose-links: currentColor; --tw-prose-quotes: currentColor; --tw-prose-counters: currentColor; --tw-prose-bullets: currentColor; --tw-prose-code: currentColor; --tw-prose-th-borders: currentColor; color: inherit; overflow-wrap:anywhere; min-width:0; font-size:inherit; line-height:1.65; }
+.cp-rich-content :where(h1,h2,h3) { color:inherit; font-family:inherit; line-height:1.3; }
+.cp-rich-content :where(p,ul,ol,blockquote,table,aside) { margin-block:.65em; }
+.cp-rich-content > :first-child { margin-top:0; }
+.cp-rich-content > :last-child { margin-bottom:0; }
+.cp-rich-content :where(img) { max-width:100%; height:auto; border-radius:.75rem; }
+.cp-rich-content :where(table) { display:block; max-width:100%; overflow-x:auto; border-collapse:collapse; }
+.cp-rich-content :where(th,td) { border:1px solid color-mix(in srgb,currentColor 25%,transparent); padding:.5rem; }
+.cp-rich-content :where(aside[data-cp-block]) { border:1px solid color-mix(in srgb,currentColor 25%,transparent); border-inline-start:4px solid currentColor; border-radius:.75rem; padding:.75rem 1rem; background:color-mix(in srgb,currentColor 6%,transparent); }
+.cp-rich-content :where(a[data-cp-action]) { display:inline-flex; padding:.6em 1em; border-radius:.75rem; background:var(--app-brand,#6750a4); color:white; text-decoration:none; font-weight:600; }
+.cp-rich-content .is-editor-empty:first-child::before { content:attr(data-placeholder); float:left; height:0; pointer-events:none; opacity:.55; }
+.cp-rich-content .ProseMirror-selectednode { outline:2px solid var(--app-brand,#6750a4); }
+.invitation-appearance__rich-message { width:min(100%,31rem); text-align:start; }
+.invitation-appearance--compact .invitation-appearance__rich-message { max-height:12rem; overflow:hidden; }
