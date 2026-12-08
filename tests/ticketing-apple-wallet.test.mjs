@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync,mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {execFileSync} from "node:child_process";
-import ts from "typescript";
+import { appleWalletSettings, appleWalletPass } from "@/lib/ticketing/apple-wallet";
 test("signed Apple informational pass contains no admission token or raw holder id",async()=>{
  const dir=mkdtempSync(join(tmpdir(),"cp-wallet-"));
  try{
@@ -13,9 +13,6 @@ test("signed Apple informational pass contains no admission token or raw holder 
   run(["req","-x509","-newkey","rsa:2048","-nodes","-keyout",rootKey,"-out",root,"-days","2","-subj","/CN=CI Root","-addext","basicConstraints=critical,CA:TRUE"]);
   run(["req","-new","-newkey","rsa:2048","-nodes","-keyout",key,"-out",csr,"-subj","/CN=CI Wallet/OU=ABCDE12345/UID=pass.invalid.ci"]);
   run(["x509","-req","-in",csr,"-CA",root,"-CAkey",rootKey,"-CAcreateserial","-out",cert,"-days","2"]);
-  const src=readFileSync(new URL("../lib/ticketing/apple-wallet.ts",import.meta.url),"utf8");
-  const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace('from "passkit-generator"','from '+JSON.stringify(import.meta.resolve("passkit-generator")));
-  const {appleWalletSettings,appleWalletPass}=await import("data:text/javascript;base64,"+Buffer.from(js).toString("base64"));
   const env={VERCEL_ENV:"production",APPLE_WALLET_ENABLED:"true",APPLE_WALLET_PASS_TYPE_ID:"pass.invalid.ci",APPLE_WALLET_TEAM_ID:"ABCDE12345",APPLE_WALLET_SIGNER_CERT:readFileSync(cert,"utf8"),APPLE_WALLET_SIGNER_KEY:readFileSync(key,"utf8"),APPLE_WALLET_WWDR_CERT:readFileSync(root,"utf8"),APPLE_WALLET_PUBLIC_ORIGIN:"https://example.invalid"};
   assert.equal(appleWalletSettings({...env,VERCEL_ENV:"preview"}),null);
   assert.equal(appleWalletSettings({...env,APPLE_WALLET_TEAM_ID:"XXXXX12345"}),null);
