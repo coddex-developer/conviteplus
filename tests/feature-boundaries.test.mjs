@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {auditBoundaries,boundaryViolation,importSpecifiers} from "../scripts/audit-feature-boundaries.mjs";
+
+test("domain rejects framework, persistence and UI dependencies",()=>{
+ const file="features/events/domain/navigation.ts";
+ for(const spec of ["next/navigation","mongoose","mongodb","react","@/models/EventDB","@/lib/organizer-page","../server/queries","../ui/menu"])assert.ok(boundaryViolation(file,spec),spec);
+ for(const spec of ["./types","@/shared/lib/format","zod"])assert.equal(boundaryViolation(file,spec),null,spec);
+});
+test("feature boundaries require public entry points and reject shared-to-feature dependencies",()=>{
+ assert.ok(boundaryViolation("features/events/ui/menu.tsx","@/features/billing/server/private"));
+ assert.ok(boundaryViolation("features/events/ui/menu.tsx","../server/private"));
+ assert.ok(boundaryViolation("features/events/ui/menu.tsx","@/models/EventDB"));
+ assert.ok(boundaryViolation("shared/lib/format.ts","@/features/events"));
+ assert.equal(boundaryViolation("features/events/ui/menu.tsx","@/features/billing"),null);
+ assert.equal(boundaryViolation("features/events/ui/menu.tsx","@/features/billing/index.ts"),null);
+});
+test("scanner sees imports, exports and literal dynamic imports",()=>{
+ assert.deepEqual(importSpecifiers("sample.ts",`
+ import type {A} from "./a";
+ export {B} from "./b";
+ const c=import("./c");
+ const d=require("./d");
+ // import "./comment";
+ `),["./a","./b","./c","./d"]);
+});
+test("new feature and shared modules obey incremental boundaries",async()=>{
+ assert.deepEqual(await auditBoundaries(),[]);
+});
