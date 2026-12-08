@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { richDocumentSchema, richTextToPlain } from "@/lib/rich-text/document";
 
 export const INVITATION_BLOCKS = ["message", "schedule", "venue"] as const;
 export const INVITATION_OCCASIONS = [
@@ -166,7 +167,9 @@ export const invitationDesignSchema = z.object({
   occasion: z.enum(INVITATION_OCCASIONS).default("casamento"),
   accent: z.enum(["classic", "celebration", "garden"]).optional(),
   subtitle: z.string().trim().max(120).default(""),
-  message: z.string().trim().max(1200).default(""),
+  message: z.string().trim().max(10000).default(""),
+  messageRich: richDocumentSchema.optional(),
+  descriptionRich: richDocumentSchema.optional(),
   attentionMessage: z.string().trim().max(500).default(""),
   blocks: z.array(z.enum(INVITATION_BLOCKS)).min(1).max(3).default([...INVITATION_BLOCKS]).refine(
     (items) => new Set(items).size === items.length, { message: "Cada bloco pode aparecer uma vez." },
@@ -185,7 +188,7 @@ export const invitationDesignSchema = z.object({
   fireworksColor: z.enum(["multi", "gold", "palette"]).default("multi"),
   giftsEnabled: z.boolean().default(false),
   questions: z.array(questionSchema).max(5).default([]),
-}).strict();
+}).strict().transform(design=>({...design,...(design.messageRich?{message:richTextToPlain(design.messageRich).slice(0,10000)}:{})}));
 
 export type InvitationDesign = z.infer<typeof invitationDesignSchema>;
 
