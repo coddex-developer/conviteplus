@@ -41,10 +41,10 @@ for(const path of manifests.sort()){
    if(bytes.length<33||bytes.subarray(0,8).toString("hex")!=="89504e470d0a1a0a")throw Error("Invalid PNG: "+key+"/"+name);
    captures.push({name,bytes:bytes.length,width:bytes.readUInt32BE(16),height:bytes.readUInt32BE(20),sha256:createHash("sha256").update(bytes).digest("hex")});
   }
-  cases.push({key,path:relative(root,dirname(path)).split(sep).join("/"),...row,captures});
+  cases.push({...row,caseKey:key,path:relative(root,dirname(path)).split(sep).join("/"),captures});
  }catch(error){errors.push({path:relative(root,path),error:String(error.message??error)});}
 }
-const approved=new Set(cases.map(c=>c.key));
+const approved=new Set(cases.map(c=>c.caseKey));
 const missing=[...expected.keys()].filter(key=>!approved.has(key));
 const summary={schemaVersion:1,scope,expected:expected.size,complete:cases.length,missing,errors,totalCaptures:cases.reduce((n,c)=>n+c.captures.length,0),totalBytes:cases.reduce((n,c)=>n+c.captures.reduce((sum,x)=>sum+x.bytes,0),0),cases};
 await mkdir(dirname(output),{recursive:true});
