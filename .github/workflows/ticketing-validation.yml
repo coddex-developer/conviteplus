@@ -59,6 +59,14 @@ jobs:
         run: node --test tests/integration/ticketing.mongo.mjs
         env:
           TICKETING_CI_MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
+      - name: Save contention baseline
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-ticketing-load
+          path: test-results/load/ticketing-gate.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Production bundle (ticketing flags off)
         run: npm run build
         env:
