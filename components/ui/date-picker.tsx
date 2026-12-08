@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { cn } from "cn";
 import { dateStringInTimeZone } from "@/lib/timezone";
@@ -134,15 +134,16 @@ export function DatePicker({
   const canGoPrevious = !min || previousEnd >= min;
   const canGoNext = !max || nextStart <= max;
 
-  function changeOpen(next: boolean) {
+  const changeOpen = useCallback((next: boolean) => {
+    if (next && disabled) return;
     if (next) {
       const today = dateStringInTimeZone();
       const preferred = value || (min && today < min ? min : max && today > max ? max : today);
       const target = monthStart(preferred);
-      if (target) setViewMonth(target);
+      if (target) setViewMonth(current => current.getTime() === target.getTime() ? current : target);
     }
-    setOpen(next);
-  }
+    setOpen(current => current === next ? current : next);
+  }, [disabled, value, min, max]);
 
   function select(day: string) {
     onChange(day);
@@ -158,18 +159,14 @@ export function DatePicker({
       {name && <input name={name} type="hidden" value={value} disabled={disabled} />}
       <Dialog onOpenChange={changeOpen} open={open}>
         <DialogTrigger
-          render={
-            <button
-              aria-controls={`${id}-calendar`}
-              aria-haspopup="dialog"
-              data-invalid={invalid ? "true" : undefined}
-              className={cn("professional-date-picker__trigger", compact && "professional-date-picker__trigger--compact", className)}
-              disabled={disabled}
-              id={id}
-              aria-label={label + (value ? ": " + displayDate(value) : "")}
-              type="button"
-            />
-          }
+          aria-controls={`${id}-calendar`}
+          aria-haspopup="dialog"
+          data-invalid={invalid ? "true" : undefined}
+          className={cn("professional-date-picker__trigger", compact && "professional-date-picker__trigger--compact", className)}
+          disabled={disabled}
+          id={id}
+          aria-label={label + (value ? ": " + displayDate(value) : "")}
+          type="button"
         >
           <span className={selectedLabel ? "" : "professional-date-picker__placeholder"}>
             {selectedLabel || placeholder}
