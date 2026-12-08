@@ -9,7 +9,7 @@ const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const field = "block w-full rounded-lg border border-app-line bg-app-surface p-2";
 const button = "min-h-11 rounded-xl border border-app-line px-3 py-2 text-sm font-semibold disabled:opacity-50";
-export default function TicketLotManagement({ eventId, eventCapacity, registrationClosesAt, published=false }: { eventId: string; eventCapacity?: number; registrationClosesAt?: string; published?: boolean }) {
+export default function TicketLotManagement({ eventId, eventCapacity, registrationClosesAt, published=false, onBusyChange }: { eventId: string; eventCapacity?: number; registrationClosesAt?: string; published?: boolean; onBusyChange?: (busy: boolean) => void }) {
   const dialogRef=useRef<HTMLDialogElement>(null), lock=useRef(false);
   const [formError,setFormError]=useState("");
   const [lots, setLots] = useState<Lot[]>([]);
@@ -40,7 +40,7 @@ export default function TicketLotManagement({ eventId, eventCapacity, registrati
   }
   function fill(lot:Lot,edit:boolean){setFormError("");setEditId(edit?lot._id:"");setName(edit?lot.name:(lot.name+" - cópia").slice(0,80));setPrice((lot.priceCents/100).toFixed(2).replace(".",","));setKind(lot.priceCents?"paid":lot.entryClosesAt?"courtesy":"free");setCapacity(String(lot.capacity));setMaxPerBuyer(String(lot.maxPerBuyer??10));setStart(localDateTimeValue(lot.startsAt));setEnd(localDateTimeValue(lot.endsAt));setEntryEnd(lot.entryClosesAt?localDateTimeValue(lot.entryClosesAt):"");setPredecessor(lot.predecessorLotId??"");setShowForm(true);}
   async function run(action: "load" | "create" | "delete" | "close", id?: string) {
-    if(lock.current)return;lock.current=true;setBusy(true); setMessage("");setFormError("");
+    if(lock.current)return;lock.current=true;setBusy(true);onBusyChange?.(true); setMessage("");setFormError("");
     try {
       if (action !== "load") {
         const priceCents = kind === "paid" ? parseBrlCents(price) : 0;
@@ -55,7 +55,7 @@ export default function TicketLotManagement({ eventId, eventCapacity, registrati
       await load();
       setMessage(action === "create" ? "Lote salvo." : action === "delete" ? "Lote removido." : "Consulta concluída.");
     } catch (error) { const detail=error instanceof Error ? error.message : "Operação indisponível.";setMessage(detail);if(action==="create")setFormError(detail); }
-    finally { lock.current=false;setBusy(false); }
+    finally { lock.current=false;setBusy(false);onBusyChange?.(false); }
   }
   const total=lots.reduce((sum,l)=>sum+l.capacity,0), revenue=lots.filter(l=>l.status!=="closed").reduce((sum,l)=>sum+l.capacity*l.priceCents,0);
   return <section className="space-y-4">
@@ -75,7 +75,7 @@ export default function TicketLotManagement({ eventId, eventCapacity, registrati
       {dependent&&editable&&<p className="text-xs text-app-ink-muted">Este lote possui um sucessor e não pode ser excluído enquanto houver dependência.</p>}
       {deleteId===lot._id&&<div className="space-y-2 rounded-xl border border-app-line p-3"><p className="text-sm">Excluir o lote {lot.name}? Esta ação não pode ser desfeita.</p><div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={button+" text-app-danger-ink"} onClick={()=>void run("delete",lot._id)}>Confirmar exclusão</button><button type="button" disabled={busy} className={button} onClick={()=>setDeleteId("")}>Cancelar</button></div></div>}
     </li>;})}</ul>:<div className="rounded-2xl border border-dashed border-app-line p-6 text-center"><h3 className="font-semibold">Nenhum lote criado</h3><p className="mt-1 text-sm text-app-ink-muted">Comece criando seu primeiro lote de ingressos.</p></div>)}
-    <dialog ref={dialogRef} aria-labelledby="ticket-lot-dialog-title" className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-app-line bg-app-surface p-0 text-inherit shadow-2xl backdrop:bg-black/50" onCancel={e=>{e.preventDefault();if(!busy)setShowForm(false);}}>
+    <dialog ref={dialogRef} aria-labelledby="ticket-lot-dialog-title" className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto rounded-2xl border border-app-line bg-app-surface p-0 text-inherit shadow-2xl backdrop:bg-black/50" onCancel={e=>{e.preventDefault();if(!busy)setShowForm(false);}}>
       <form className="space-y-4 p-4 sm:p-6" onSubmit={e=>{e.preventDefault();void run("create");}}>
         <div className="flex items-start justify-between gap-3"><div><h2 id="ticket-lot-dialog-title" className="font-heading text-xl font-bold">{editId?"Editar lote":"Criar novo lote"}</h2><p className="text-sm text-app-ink-muted">Preencha as condições de venda. Horários de Brasília.</p></div><button type="button" aria-label="Fechar formulário" disabled={busy} className={button} onClick={()=>setShowForm(false)}>×</button></div>
         <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
