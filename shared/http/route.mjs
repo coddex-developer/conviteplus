@@ -74,11 +74,12 @@ export function isSameOriginMutation(request){
 // authorization are explicitly injected; cookie mutations always check Origin.
 // Public OTP, webhooks, cron, redirects, uploads and streaming need separate
 // adapters and must not be migrated by simply bypassing this contract.
-export function defineRoute({method,authorize,rateLimit,schema,maxBytes=2048,retryAfterSeconds=60,execute}){
+export function defineRoute({method,authorize,rateLimit,schema,bodyMode="json",maxBytes=2048,retryAfterSeconds=60,execute}){
  if(!methods.has(method)||typeof authorize!=="function"||typeof rateLimit!=="function"||typeof execute!=="function")throw new TypeError("Incomplete private route contract");
  if(!Number.isSafeInteger(retryAfterSeconds)||retryAfterSeconds<1||retryAfterSeconds>86400)throw new TypeError("Invalid retry interval");
  const mutation=mutations.has(method);
- if(mutation&&(!schema||typeof schema.safeParse!=="function"||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>196608))throw new TypeError("Mutation requires a bounded JSON schema");
+ if(bodyMode!=="json"&&(bodyMode!=="none"||method!=="DELETE"||schema))throw new TypeError("Invalid body mode");
+ if(mutation&&bodyMode==="json"&&(!schema||typeof schema.safeParse!=="function"||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>196608))throw new TypeError("Mutation requires a bounded JSON schema");
  return async function handle(request,context){
   const requestId=randomUUID();
   const headers={"Cache-Control":"private, no-store","X-Request-Id":requestId,"X-Content-Type-Options":"nosniff"};
@@ -89,7 +90,10 @@ export function defineRoute({method,authorize,rateLimit,schema,maxBytes=2048,ret
    if(mutation&&!isSameOriginMutation(request))fail("INVALID_ORIGIN");
    if(await rateLimit({subject:principal.subject,method,requestId})!==true)fail("RATE_LIMITED");
    let input;
-   if(mutation){
+   if(mutation&&bodyMode==="none"){
+    if(request.body!==null||!["0",null].includes(request.headers.get("content-length")))fail("INVALID_BODY");
+   }
+   if(mutation&&bodyMode==="json"){
     const parsed=schema.safeParse(await readBoundedJson(request,maxBytes));
     if(!parsed.success)fail("INVALID_BODY");
     input=parsed.data;
