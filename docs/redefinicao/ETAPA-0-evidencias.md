@@ -1,9 +1,9 @@
-# Etapa 0 — evidências e próxima caracterização
+# Etapa 0 — registro de evidências
 
-PR #39, commit 961116446d8d86842b8a7400ebb22fba91ef0133: Vercel, Security Review, CodeQL e Ticketing validation aprovados. Workflow de ingressos run 47990583086: npm ci, typecheck, node --test, integração MongoDB replica set, build flags off e Playwright concluíram com sucesso. Não inclui lint obrigatório, screenshots completos ou desempenho.
+Base master 72f3fa0. CI principal 48066371627, commit 330e1d3: 145 testes unitários aprovados, integração MongoDB 1/1, Playwright 100/100, lint 0 erros e 7 avisos, typecheck e build aprovados. SHA-256 da referência conferido, 70/70 capturas idênticas pixel a pixel. Security Review e CodeQL aprovados.
 
-Este incremento adiciona auditorias ao CI, artefato com saídas reais, lint diagnóstico e testes de round-trip de todas as combinações do catálogo, paletas, efeitos e aberturas, incluindo IDs legados. Adiciona descoberta A1 documental. Sem mudanças de runtime ou novas permissões.
+Preservação da referência: tag audit-visual-reference-2781c3f, commit 1dfb534044d5d3a8ae333f873d2dfab484df8445, run 48068437045. Migração Vitest: 145/145 casos aprovados em 22 arquivos, run 48068452777, lock e patch validados e gravados no commit 191e94604115dc5824964e9b781323a65b04a6a7. CI principal atualizado para npm test, aguardando validação integral desta versão.
 
-A validação do incremento depende dos novos checks. Os testes de schema não provam equivalência de pixels. B1 completo requer revisar as rotas delegadas a componentes filhos e layouts. A0 permanece aberto: capturas de convites e painéis, caracterização de fluxos/estados, migração do runner, lint obrigatório, performance, validação de concorrência e baseline versionada. Não realizar merge ou avançar em runtime antes do gate.
+Auditoria e inventário automatizados, domínio e estados documentados; captura dos três painéis, medidas iniciais de carregamento e concorrência de ingresso já executadas em ambiente sintético. A revisão das evidências dos painéis é diagnóstica; o tema escuro de teste não é preferência implementada. A comparação visual dos convites não cobre toda a jornada do estúdio.
 
-Rollback: reverter apenas o incremento. A lintagem é diagnóstica para não interromper as verificações existentes durante a medição da dívida. Não significa aprovação obrigatória.
+Gate restante: aprovar o CI integrado com a migração, confirmar recuperação da tag no CI, revisar jornada ponta a ponta de RSVP/publicação/créditos/pagamentos e autorização. Não declarar homologação financeira real ou capacidade de produção a partir dos testes isolados. Master preservada, PR em rascunho.

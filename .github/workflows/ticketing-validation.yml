@@ -55,12 +55,20 @@ jobs:
       - name: Check integration test syntax
         run: node --check tests/integration/ticketing.mongo.mjs
       - run: npm run typecheck
-      - run: node --test tests/*.test.mjs
+      - run: npm test
         env:
           TICKETING_EXPERIMENTAL: 'false'
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'false'
 
+      - name: Save Vitest unit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-vitest-unit
+          path: test-results/vitest-unit.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Start disposable MongoDB replica set
         run: |
           docker run -d --name ticketing-mongo -p 127.0.0.1:27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all
