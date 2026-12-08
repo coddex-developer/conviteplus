@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { parseBrlCents } from "@/lib/ticketing/lot-rules";
 import {localDateTimeValue} from "@/lib/event-schedule";
 import { parseEventDateTime } from "@/lib/timezone";
-const iso = (value: string) => { const result = parseEventDateTime(value.slice(0, 10), value.slice(11, 16)); if (!result) throw new Error("Horário inválido."); return result.toISOString(); };
+const iso = (value: string) => { if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))throw new Error("Selecione a data e informe o horário."); const result = parseEventDateTime(value.slice(0, 10), value.slice(11, 16)); if (!result) throw new Error("Horário inválido."); return result.toISOString(); };
 type Lot = { _id: string; name: string; priceCents: number; capacity: number;maxPerBuyer?:number; startsAt: string; endsAt: string; entryClosesAt?: string | null; status: "draft" | "active" | "closed"; allocated?: number; predecessorLotId?: string|null };
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
