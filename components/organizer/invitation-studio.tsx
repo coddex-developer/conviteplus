@@ -50,6 +50,7 @@ import {
   type InvitationTemplateId,
 } from "@/lib/invitation-design";
 import { DatePicker } from "@/components/ui/date-picker";
+import { RichTextEditor } from "@/components/ui/rich-text/rich-text-editor";
 import { validateEventSchedule } from "@/lib/event-schedule";
 import { dateStringInTimeZone, parseEventDateTime } from "@/lib/timezone";
 
@@ -293,7 +294,7 @@ export function InvitationStudio({
     invitationDesign: {
       ...draft.design,
       subtitle: draft.design.subtitle || occasion.label.toUpperCase(),
-      message: draft.design.message || occasion.example.message,
+      message: draft.design.messageRich ? draft.design.message : draft.design.message || occasion.example.message,
       attentionMessage: draft.attentionMessage,
     },
     allowCompanions: draft.allowCompanions,
@@ -904,9 +905,8 @@ export function InvitationStudio({
                   </Field>
 
                   <h2>Textos e orientações</h2>
-                  <Field htmlFor={inputId("message")} label="Mensagem aos convidados (opcional)">
-                    <Textarea id={inputId("message")} rows={2} className="min-h-20" placeholder={occasion.example.message} maxLength={1200} value={draft.design.message} onChange={(event) => update({ design: { ...draft.design, message: event.target.value } })} />
-                  </Field>
+                  <RichTextEditor id={inputId("message")} label="Mensagem aos convidados (opcional)" value={draft.design.messageRich} fallback={draft.design.message} placeholder={occasion.example.message} onChange={(messageRich,message)=>update({design:{...draft.design,messageRich,message:message.slice(0,10000)}})} />
+                  <RichTextEditor id={inputId("description")} label="Descrição do evento (opcional)" value={draft.design.descriptionRich} onChange={descriptionRich=>update({design:{...draft.design,descriptionRich}})} />
 
                     <Field htmlFor={inputId("attentionMessage")} label="Orientações adicionais (opcional)" hint="Traje, entrada, estacionamento ou outra orientação.">
                       <Textarea id={inputId("attentionMessage")} rows={2} className="min-h-20" placeholder="Ex.: Traje social, estacionamento disponível." maxLength={500} value={draft.attentionMessage} onChange={(event) => update({ attentionMessage: event.target.value })} />
