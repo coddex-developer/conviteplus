@@ -1,7 +1,7 @@
 name: Invitation visual matrix batch
 on:
   push:
-    branches: ['audit/visual-matrix-*']
+    branches: [audit/visual-matrix-none, audit/visual-matrix-confetti, audit/visual-matrix-hearts, audit/visual-matrix-petals, audit/visual-matrix-stars, audit/visual-matrix-fireworks, audit/visual-matrix-reveal, audit/visual-matrix-magic, audit/visual-matrix-premium-confetti, audit/visual-matrix-rising-hearts, audit/visual-matrix-rising-petals]
 permissions:
   contents: read
 concurrency:
