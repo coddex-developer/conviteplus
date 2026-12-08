@@ -39,4 +39,4 @@ await writeFile("test-results/api-inventory/inventory.md","# Inventário API ger
 console.log(JSON.stringify({total:report.total,candidateWrapper:report.candidateWrapper,unknownMethods:report.unknownMethods}));
 if(report.total!==129)throw Error("API route count changed; review and update inventory baseline");
 if(report.unknownMethods.length)console.warn("Manual method review required:",report.unknownMethods);
-if(report.candidateWrapper<4)throw Error("Expected four candidate migrations; investigate inventory");
+if(report.candidateWrapper<9)throw Error("Expected nine candidate migrations; investigate inventory");
