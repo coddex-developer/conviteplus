@@ -18,6 +18,14 @@ const schema = new mongoose.Schema({
     }],
     default: [],
   },
+  priorCreditAllocations: {
+    type: [{
+      _id: false,
+      creditChargeId: { type: mongoose.Schema.Types.ObjectId, required: true },
+      credits: { type: Number, min: 1, required: true },
+    }],
+    default: [],
+  },
   status: { type: String, enum: ["active", "suspended", "expired", "revoked"], default: "active" },
   activatedAt: { type: Date, default: () => new Date() },
   validUntil: { type: Date, default: null },
@@ -32,7 +40,8 @@ type EventPublication = InferSchemaType<typeof schema>;
 const cachedModel = mongoose.models.EventPublicationDB as Model<EventPublication> | undefined;
 if (cachedModel && (
   !cachedModel.schema.path("creditsConsumed") ||
-  !cachedModel.schema.path("creditAllocations")
+  !cachedModel.schema.path("creditAllocations") ||
+  !cachedModel.schema.path("priorCreditAllocations")
 )) {
   mongoose.deleteModel("EventPublicationDB");
 }

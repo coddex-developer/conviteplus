@@ -63,10 +63,11 @@ export async function POST(request: NextRequest, context: Context) {
   if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
   const auth = await authorize(request, (await context.params).id);
   if (!auth) return new NextResponse(null, { status: 404 });
-  const parsed=z.object({action:z.enum(["close_sales","enable"])}).strict().safeParse(await readSmallJson(request,256));
+  const parsed=z.object({action:z.enum(["close_sales","enable"]),image:z.string().max(2048).url().refine(value=>{try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="res.cloudinary.com"&&!u.username&&!u.password&&u.pathname.includes("/image/upload/");}catch{return false;}}).optional()}).strict().safeParse(await readSmallJson(request,4096));
   if(!parsed.success)return new NextResponse(null,{status:400});
   const body=parsed.data;
   if(body.action==="close_sales"){
+    if(body.image)return new NextResponse(null,{status:400});
     const closed=await withDbTransaction(async session=>{
       const event=await EventDB.updateOne({_id:auth.eventId,organizationId:auth.scope.organizationId,ticketingMode:true,archivedAt:null,published:true},{$inc:{guestQuotaGuard:1}},{session});
       if(event.matchedCount!==1||!await OrganizationMemberDB.exists({organizationId:auth.scope.organizationId,userId:auth.scope.userId,role:"owner",active:true}).session(session))return false;
@@ -82,14 +83,14 @@ export async function POST(request: NextRequest, context: Context) {
   const result = await withDbTransaction(async session => {
     const now = new Date();
     const event = await EventDB.findOneAndUpdate({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null, ticketingMode: true }, { $inc: { guestQuotaGuard: 1 } }, { new: true, session });
-    if (!event || event.localCoverPending || !event.eventName || !event.dateOfEvent || !event.timeOfEvent || !event.addressOfEvent || !event.city || !event.state || !await OrganizationMemberDB.exists({organizationId:auth.scope.organizationId,userId:auth.scope.userId,role:"owner",active:true}).session(session) || event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session) || await ParticipationRequestDB.exists({ eventId: auth.eventId }).session(session)) return false;
+    if (!event || (event.localCoverPending&&!body.image) || (body.image&&(!event.localCoverPending||event.published)) || !event.eventName || !event.dateOfEvent || !event.timeOfEvent || !event.addressOfEvent || !event.city || !event.state || !await OrganizationMemberDB.exists({organizationId:auth.scope.organizationId,userId:auth.scope.userId,role:"owner",active:true}).session(session) || event.guests?.length || await RSVPDB.exists({ eventId: auth.eventId }).session(session) || await ParticipationRequestDB.exists({ eventId: auth.eventId }).session(session)) return false;
     const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId, registrationClosesAt: { $gt: now } }).session(session);
     if (!config || config.cancelledAt || config.salesClosedAt || (!config.enabled && (!config.reviewedAt || config.reviewVersion !== 1)) || (event.ticketEndsAt && config.registrationClosesAt.getTime()>new Date(event.ticketEndsAt).getTime()) || (event.rsvpDeadline && config.registrationClosesAt > event.rsvpDeadline)) return false;
     const liveLots = await EventTicketLotDB.find({ eventId: auth.eventId, organizationId: auth.scope.organizationId, status: { $in: ["draft","active"] }, endsAt: { $gt: now } }).select("capacity priceCents endsAt").session(session).lean();
     if (!liveLots.length || liveLots.reduce((sum: number, lot: { capacity: number }) => sum + lot.capacity, 0) > config.capacity || liveLots.some((lot: { priceCents: number; endsAt: Date }) => (lot.priceCents>0?!paidEnabled:!freeEnabled) || lot.endsAt > config.registrationClosesAt)) return false;
     const filter = { eventId: auth.eventId, organizationId: auth.scope.organizationId, status: "draft", endsAt: { $gt: now } };
     if (!await EventTicketLotDB.exists({ ...filter, status: { $in: ["draft", "active"] } }).session(session)) return false;
-    await EventDB.updateOne({ _id: auth.eventId,organizationId:auth.scope.organizationId,ticketingMode:true }, { $set: { published:true, allowOpenList: false } }, { session });
+    await EventDB.updateOne({ _id: auth.eventId,organizationId:auth.scope.organizationId,ticketingMode:true }, { $set: { published:true, allowOpenList: false,...(body.image?{image:body.image,localCoverPending:false}:{}) } }, { session });
     await EventTicketConfigDB.updateOne({ eventId: auth.eventId }, { $set: { enabled: true } }, { session });
     await EventTicketLotDB.updateMany(filter, { $set: { status: "active" } }, { session });
     if (!config.enabled || !event.published) await recordAudit({actorId:auth.scope.userId,organizationId:auth.scope.organizationId,role:"organizer",resourceId:auth.eventId,action:"ticket.event.publish_free"},session);

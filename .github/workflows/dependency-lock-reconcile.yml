@@ -1,0 +1,21 @@
+name: Reconcile dependency lock
+on:
+  push:
+    branches: [dependabot/npm_and_yarn/next-16.5.0]
+    paths: [".github/workflows/dependency-lock-reconcile.yml"]
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Print lock delta
+        run: node -e 'const fs=require("fs");const cp=require("child_process");const a=JSON.parse(cp.execSync("git show HEAD:package-lock.json",{maxBuffer:10000000}));const b=JSON.parse(fs.readFileSync("package-lock.json"));const delta=Object.fromEntries(Object.entries(b.packages).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(a.packages[k])));const removed=Object.keys(a.packages).filter(k=>!(k in b.packages));console.log(JSON.stringify({delta,removed,manifest:JSON.parse(fs.readFileSync("package.json"))}))'
+      - run: npm audit --audit-level=high

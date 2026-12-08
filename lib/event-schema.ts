@@ -18,6 +18,7 @@ export const EventSchema = z.object({
     })
     .optional()
     .default(""),
+  localCoverPending: z.boolean().optional(),
   ticketDescription: z.string().trim().max(4000).optional(),
   ticketCategory: z.string().trim().max(80).optional(),
   ticketAgeRating: z.string().trim().max(40).optional(),
