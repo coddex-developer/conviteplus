@@ -455,15 +455,15 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
               </label>
             )}
             <div className="space-y-2 text-sm font-medium"><label htmlFor="dashboard-event-date">Data</label><SchedulePicker id="dashboard-event-date" label="Data do evento" required value={form.dateOfEvent} onChange={value=>update("dateOfEvent",value)} /></div>
-            <label className="space-y-2 text-sm font-medium">
-              Horário
+            <div className="space-y-2 text-sm font-medium">
+              <label htmlFor="dashboard-event-time">Horário</label>
               <TimePicker id="dashboard-event-time" aria-label="Horário"
                 className={inputClass}
                 onValueChange={value => update("timeOfEvent",value)}
                 required
                 value={form.timeOfEvent}
               />
-            </label>
+            </div>
             <fieldset className="space-y-4 sm:col-span-2">
               <legend className="text-sm font-semibold">Localização</legend>
               <div className="grid gap-3 sm:grid-cols-2">
