@@ -23,7 +23,8 @@ const EventDBModelSchema = new mongoose.Schema(
       default: undefined,
     },
     ticketingMode: { type: Boolean, default: false },
-    ticketDescription: { type: String, maxlength: 4000 },
+    ticketDescription: { type: String, maxlength: 10000 },
+    ticketDescriptionRich: { type: mongoose.Schema.Types.Mixed },
     ticketCategory: { type: String, maxlength: 80 },
     ticketAgeRating: { type: String, maxlength: 40 },
     ticketEndsAt: { type: String, default: null },
@@ -190,6 +191,7 @@ if (
     !cachedModel.schema.path("billingGrant") ||
     !cachedModel.schema.path("ticketingMode") ||
     !cachedModel.schema.path("ticketDescription") ||
+    !cachedModel.schema.path("ticketDescriptionRich") ||
     !cachedModel.schema.path("ticketEndsAt") ||
     !cachedModel.schema.path("locationUrl") ||
     !cachedPolicyPath ||

@@ -1,4 +1,5 @@
 "use client";
+import { RichTextRenderer } from "@/components/ui/rich-text/rich-text-renderer";
 
 import { useEffect, useState } from "react";
 import { CalendarPlus, Gift, MapPin } from "lucide-react";
@@ -208,9 +209,10 @@ export function InvitationAppearance({
           <InvitationTitle title={event.eventName} />
         </h2>
 
-        {design.blocks.includes("message") && design.message && (
-          <p className="invitation-appearance__message">{design.message}</p>
+        {design.blocks.includes("message") && (design.messageRich || design.message) && (
+          design.messageRich ? <RichTextRenderer value={design.messageRich} fallback={design.message} className="invitation-appearance__rich-message"/> : <p className="invitation-appearance__message">{design.message}</p>
         )}
+        {design.blocks.includes("message") && design.descriptionRich && <RichTextRenderer value={design.descriptionRich} className="invitation-appearance__rich-message"/>}
 
         {!compact && <span aria-hidden="true" className="invitation-appearance__rule" />}
 

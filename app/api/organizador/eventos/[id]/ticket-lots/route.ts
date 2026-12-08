@@ -27,14 +27,14 @@ async function authorize(request: NextRequest, context: Context) {
 export async function GET(request: NextRequest, context: Context) {
   const auth = await authorize(request, context);
   if (!auth || !await EventDB.exists({ _id: auth.eventId, organizationId: auth.organizationId, archivedAt: null, ticketingMode: true })) return result({ code: "NOT_FOUND" }, 404);
-  const lots = await EventTicketLotDB.find({eventId:auth.eventId,organizationId:auth.organizationId}).select("_id name priceCents capacity maxPerBuyer allocated startsAt endsAt entryClosesAt status predecessorLotId").sort({ startsAt: 1, _id: 1 }).limit(100).lean();
+  const lots = await EventTicketLotDB.find({eventId:auth.eventId,organizationId:auth.organizationId}).select("_id name description descriptionRich priceCents capacity maxPerBuyer allocated startsAt endsAt entryClosesAt status predecessorLotId").sort({ startsAt: 1, _id: 1 }).limit(100).lean();
   return result({ lots });
 }
 export async function POST(request: NextRequest, context: Context) {
   if (request.headers.get("origin") !== request.nextUrl.origin) return result({ code: "FORBIDDEN" }, 403);
   const auth = await authorize(request, context);
   if (!auth) return result({ code: "NOT_FOUND" }, 404);
-  const draft = validateLotDraft(await readSmallJson(request,4096));
+  const draft = validateLotDraft(await readSmallJson(request,196608));
   if (!draft) return result({ code: "INVALID_LOT" }, 400);
   const paidEnabled = draft.priceCents > 0 && (await ticketValue("TICKETING_SALES_PAUSED")) !== "true" && Boolean(await sellerCredentials(auth.organizationId));
   const created = await withDbTransaction(async session => {
@@ -74,7 +74,7 @@ export async function DELETE(request: NextRequest, context: Context) {
 export async function PATCH(request:NextRequest,context:Context){
  if(request.headers.get("origin")!==request.nextUrl.origin)return result({code:"FORBIDDEN"},403);
  const auth=await authorize(request,context);if(!auth)return result({code:"NOT_FOUND"},404);
- const raw=await readSmallJson(request,4096);if(!raw||typeof raw!=="object"||Array.isArray(raw))return result({code:"INVALID_LOT"},400);
+ const raw=await readSmallJson(request,196608);if(!raw||typeof raw!=="object"||Array.isArray(raw))return result({code:"INVALID_LOT"},400);
  const {id,action,...fields}=raw as Record<string,unknown>;
  if(typeof id!=="string"||!/^[a-f0-9]{24}$/i.test(id)||(action!=="edit"&&action!=="close"))return result({code:"INVALID_LOT"},400);
  const draft=action==="edit"?validateLotDraft(fields):null;if(action==="edit"&&!draft)return result({code:"INVALID_LOT"},400);

@@ -1,3 +1,4 @@
+import {richTextToPlain} from "@/lib/rich-text/document";
 import { EventPlanLimitError, publicationGrant, requireEventCapacity } from "@/lib/billing";
 import type { Types } from "mongoose";
 import { eventSlug } from "@/lib/event-slug";
@@ -16,7 +17,7 @@ import InvitationRevisionDB from "@/models/InvitationRevisionDB";
 type OrganizerScope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
 
 export const ORGANIZER_EVENT_FIELDS =
-  "organizationId billingGrant guests slug image localCoverPending eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt invitationVersion ticketingMode ticketDescription ticketCategory ticketAgeRating ticketEndsAt";
+  "organizationId billingGrant guests slug image localCoverPending eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList published rsvpDeadline archivedAt invitationVersion ticketingMode ticketDescription ticketDescriptionRich ticketCategory ticketAgeRating ticketEndsAt";
 
 export class MissingCompanionNoticeError extends Error {}
 export class InvalidEventScheduleError extends Error {
@@ -112,6 +113,7 @@ export async function createOrganizerEvent(
   design?: InvitationDesign,
   gifts: OrganizerStudioGift[] = [],
 ) {
+  if(fields.ticketDescriptionRich)fields={...fields,ticketDescription:richTextToPlain(fields.ticketDescriptionRich).slice(0,10000)};
   validateCompanionNotice(fields);
   validateSchedule(fields);
   if (fields.ticketingMode && fields.ticketEndsAt && new Date(fields.ticketEndsAt).getTime() <= (parseEventDateTime(fields.dateOfEvent, fields.timeOfEvent)?.getTime() ?? Infinity)) {
@@ -340,7 +342,7 @@ export async function updateOrganizerEvent(
       await EventDB.updateOne(filter,{$inc:{guestQuotaGuard:1}},{session});
       const { default: Config } = await import("@/models/EventTicketConfigDB");
       const config = await Config.findOne({ eventId: event._id }).session(session);
-      const detailsChanged = (fields.localCoverPending!==undefined&&fields.localCoverPending!==event.localCoverPending)||(["eventName","dateOfEvent","timeOfEvent","addressOfEvent","city","state","locationUrl","image","ticketDescription","ticketCategory","ticketAgeRating","ticketEndsAt"] as const).some(key => fields[key] !== undefined && fields[key] !== event[key]);
+      const detailsChanged = (fields.localCoverPending!==undefined&&fields.localCoverPending!==event.localCoverPending)||(["eventName","dateOfEvent","timeOfEvent","addressOfEvent","city","state","locationUrl","image","ticketDescription","ticketDescriptionRich","ticketCategory","ticketAgeRating","ticketEndsAt"] as const).some(key => fields[key] !== undefined && (key==="ticketDescriptionRich"?JSON.stringify(fields[key])!==JSON.stringify(event[key]):fields[key] !== event[key]));
       if(config?.cancelledAt&&detailsChanged)throw new EventPlanLimitError("Evento cancelado não pode ter seus dados alterados.","EVENT_NOT_READY",409);
       if (config?.enabled && detailsChanged) {
         const now=new Date(),before=parseEventDateTime(event.dateOfEvent,event.timeOfEvent),after=parseEventDateTime(fields.dateOfEvent??event.dateOfEvent,fields.timeOfEvent??event.timeOfEvent);
@@ -367,7 +369,7 @@ export async function updateOrganizerEvent(
       }
       if (config && !config.enabled && detailsChanged) await Config.updateOne({ eventId: event._id }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     }
-    if (!event.ticketingMode && [fields.ticketDescription,fields.ticketCategory,fields.ticketAgeRating,fields.ticketEndsAt].some(value=>value!==undefined)) throw new EventPlanLimitError("Campos exclusivos de eventos com ingressos.", "EVENT_NOT_READY", 409);
+    if (!event.ticketingMode && [fields.ticketDescription,fields.ticketDescriptionRich,fields.ticketCategory,fields.ticketAgeRating,fields.ticketEndsAt].some(value=>value!==undefined)) throw new EventPlanLimitError("Campos exclusivos de eventos com ingressos.", "EVENT_NOT_READY", 409);
     const previousPublished = event.published === true;
     const previousSchedule = {
       dateOfEvent: event.dateOfEvent,
