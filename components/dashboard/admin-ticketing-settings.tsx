@@ -1,0 +1,49 @@
+"use client";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Ticket, WalletCards, ShieldCheck, Mail, KeyRound } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
+import { Badge } from "@/components/ui/badge";
+import { ticketFlags } from "@/lib/ticketing/settings-fields";
+type Settings={flags:Record<string,boolean>;fields:Record<string,string>;secrets:Record<string,boolean>;environment:string;isolated:boolean;encryptionReady:boolean;cronConfigured:boolean};
+export function AdminTicketingSettings({settings}:{settings:Settings}){
+ const router=useRouter();const [busy,setBusy]=useState(false);
+ const [flags,setFlags]=useState(settings.flags);
+ async function save(values:Record<string,string>){
+  setBusy(true);
+  try{const response=await fetch("/api/admin/ticketing-settings",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});const result=await response.json().catch(()=>null);if(!response.ok)throw new Error(result?.message??"Não foi possível salvar.");toast.success("Configurações salvas.");router.refresh();return true;}catch(e){toast.error(e instanceof Error?e.message:"Não foi possível salvar.");return false;}finally{setBusy(false);}
+ }
+ async function credentials(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();const form=event.currentTarget;const fields=Object.fromEntries(Array.from(new FormData(form).entries()).map(([key,value])=>[key,String(value).trim()]).filter(([key,value])=>value||key==="TICKETING_EMAIL_TEST_RECIPIENTS"));
+  if(await save(fields)){for(const el of Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]')))el.value="";}
+ }
+ return <div className="space-y-5">
+  <section className="premium-surface space-y-3 p-4 sm:p-5">
+   <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink"><ShieldCheck className="size-5"/></span><div><h2 className="font-heading text-lg font-semibold">Ambiente e segurança</h2><p className="text-sm text-app-ink-muted">{settings.environment==="production"?"A abertura real exige liberação técnica, credenciais e worker configurado.":"Ambiente de teste; pagamentos reais bloqueados."}</p></div></div>
+   <div className="flex flex-wrap gap-2"><Badge tone="info">{settings.environment}</Badge><Badge tone={settings.isolated?"success":"warning"}>{settings.isolated?"Banco de teste isolado declarado":"Banco isolado pendente"}</Badge><Badge tone={settings.encryptionReady?"success":"warning"}>{settings.encryptionReady?"Criptografia pronta":"Chave de criptografia pendente"}</Badge><Badge tone={settings.cronConfigured?"success":"warning"}>{settings.cronConfigured?"Segredo de filas configurado":"Segredo de filas pendente"}</Badge></div>
+   <p className="text-sm text-app-ink-muted">A chave de criptografia, a confirmação de isolamento do banco e o segredo das rotinas continuam nas configurações do servidor.</p>
+  </section>
+  <section className="premium-surface divide-y divide-app-line">
+   <header className="flex gap-3 p-4 sm:p-5"><span className="grid size-10 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink"><Ticket className="size-5"/></span><div><h2 className="font-heading text-lg font-semibold">Funcionalidades</h2><p className="text-sm text-app-ink-muted">Controle a disponibilidade sem novo deploy.</p></div></header>
+   {ticketFlags.map(([key,title,description])=><div key={key} className="flex items-center justify-between gap-4 p-4 sm:px-5"><div className="min-w-0"><h3 className="font-medium text-app-ink">{title}</h3><p className="text-xs leading-5 text-app-ink-muted">{description}</p></div><button type="button" role="switch" aria-checked={Boolean(flags[key])} aria-label={title} disabled={busy} onClick={async()=>{const next=!flags[key];if(await save({[key]:String(next)}))setFlags(old=>({...old,[key]:next}));}} className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-50 ${flags[key]?"bg-app-brand":"bg-app-ink/20"}`}><span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-all ${flags[key]?"left-7":"left-1"}`}/></button></div>)}
+  </section>
+  <form onSubmit={credentials} className="premium-surface space-y-4 p-4 sm:p-5">
+    <div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink"><WalletCards className="size-5"/></span><div><h2 className="font-heading text-lg font-semibold">Mercado Pago Marketplace</h2><p className="text-sm text-app-ink-muted">Credenciais separadas de planos e créditos. Salvar não equivale a homologar.</p></div></div>
+    <div className="grid gap-4 sm:grid-cols-2">
+     <Field label="Client ID" htmlFor="mp-client"><Input id="mp-client" name="TICKETING_MP_CLIENT_ID" defaultValue={settings.fields.TICKETING_MP_CLIENT_ID} inputMode="numeric" disabled={busy}/></Field>
+     <Field label="Comissão em pontos-base" htmlFor="mp-fee" hint="500 = 5%; 100 = 1%."><Input id="mp-fee" name="TICKETING_MP_FEE_BPS" type="number" min={0} max={10000} step={1} defaultValue={settings.fields.TICKETING_MP_FEE_BPS} disabled={busy}/></Field>
+     <Field label="Taxa mínima por ingresso pago (centavos)" htmlFor="mp-minimum"><Input id="mp-minimum" name="TICKETING_MP_MIN_FEE_CENTS" type="number" min={0} max={99999999} defaultValue={settings.fields.TICKETING_MP_MIN_FEE_CENTS||"0"} disabled={busy}/></Field>
+     <Field label="Máximo de eventos por organização" htmlFor="ticket-limit"><Input id="ticket-limit" name="TICKETING_MAX_EVENTS_PER_ORGANIZER" type="number" min={1} max={1000} defaultValue={settings.fields.TICKETING_MAX_EVENTS_PER_ORGANIZER||"30"} disabled={busy}/></Field>
+     <Field label="Capacidade máxima por evento" htmlFor="ticket-capacity"><Input id="ticket-capacity" name="TICKETING_MAX_CAPACITY" type="number" min={1} max={100000} defaultValue={settings.fields.TICKETING_MAX_CAPACITY||"10000"} disabled={busy}/></Field>
+     <Field label="Client Secret" htmlFor="mp-secret" hint={settings.secrets.TICKETING_MP_CLIENT_SECRET?"Configurado; deixe em branco para manter.":"Não configurado."}><Input id="mp-secret" name="TICKETING_MP_CLIENT_SECRET" type="password" minLength={16} maxLength={500} autoComplete="new-password" disabled={busy}/></Field>
+     <Field label="Assinatura secreta do webhook" htmlFor="mp-webhook" hint={settings.secrets.TICKETING_MP_WEBHOOK_SECRET?"Configurada; deixe em branco para manter.":"Não configurada."}><Input id="mp-webhook" name="TICKETING_MP_WEBHOOK_SECRET" type="password" minLength={16} maxLength={500} autoComplete="new-password" disabled={busy}/></Field>
+    </div>
+    <Field label="Origem HTTPS deste ambiente" htmlFor="mp-origin"><Input id="mp-origin" name="TICKETING_MP_ORIGIN" type="url" defaultValue={settings.fields.TICKETING_MP_ORIGIN} disabled={busy}/></Field>
+    {settings.fields.TICKETING_MP_ORIGIN&&<p className="break-all text-xs text-app-ink-muted">Callback OAuth: {settings.fields.TICKETING_MP_ORIGIN}/api/organizador/ticket-marketplace/callback</p>}
+    <div className="border-t border-app-line pt-4"><h3 className="mb-3 flex items-center gap-2 font-heading font-semibold"><Mail className="size-4"/>Notificações de teste</h3><Field label="Destinatários autorizados" htmlFor="ticket-mails" hint="Até cinco e-mails separados por vírgulas."><Input id="ticket-mails" name="TICKETING_EMAIL_TEST_RECIPIENTS" defaultValue={settings.fields.TICKETING_EMAIL_TEST_RECIPIENTS} disabled={busy}/></Field></div>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-app-line pt-4"><p className="flex items-center gap-2 text-xs text-app-ink-muted"><KeyRound className="size-4"/>Segredos nunca são exibidos após salvar.</p><Button type="submit" disabled={busy}>{busy?"Salvando…":"Salvar configurações"}</Button></div>
+  </form>
+ </div>;
+}

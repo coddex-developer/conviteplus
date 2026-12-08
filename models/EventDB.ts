@@ -22,6 +22,11 @@ const EventDBModelSchema = new mongoose.Schema(
       }, { _id: false }),
       default: undefined,
     },
+    ticketingMode: { type: Boolean, default: false },
+    ticketDescription: { type: String, maxlength: 4000 },
+    ticketCategory: { type: String, maxlength: 80 },
+    ticketAgeRating: { type: String, maxlength: 40 },
+    ticketEndsAt: { type: String, default: null },
     guestQuotaGuard: { type: Number, default: 0 },
     localCoverPending: { type: Boolean, default: false },
     image: {
@@ -183,6 +188,9 @@ if (
     !cachedModel.schema.path("invitationVersion") ||
     !cachedModel.schema.path("localCoverPending") ||
     !cachedModel.schema.path("billingGrant") ||
+    !cachedModel.schema.path("ticketingMode") ||
+    !cachedModel.schema.path("ticketDescription") ||
+    !cachedModel.schema.path("ticketEndsAt") ||
     !cachedModel.schema.path("locationUrl") ||
     !cachedPolicyPath ||
     !Array.isArray(cachedPolicyEnumValues) ||

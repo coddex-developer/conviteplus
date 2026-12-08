@@ -1,23 +1,16 @@
-"use client";
-
 import { Suspense } from "react";
-import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { InvitationView } from "@/components/invitation-view";
+import { redirect } from "next/navigation";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { publicTicketDestination } from "@/lib/ticketing/public-destination";
+import InvitationClient from "./invitation-client";
 
-function InvitationContent() {
-  const { id } = useParams<{ id: string }>();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const query = searchParams.toString();
-  return <InvitationView id={id} invitationToken={searchParams.get("token") ?? ""}
-    loginReturnTo={query ? pathname + "?" + query : pathname} />;
+async function Content({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const destination = await publicTicketDestination(id);
+  if (destination) redirect(destination);
+  return <InvitationClient />;
 }
 
-export default function InvitationPage() {
-  return (
-    <Suspense fallback={<PageSpinner label="Carregando convite" />}>
-      <InvitationContent />
-    </Suspense>
-  );
+export default function InvitationPage(props: { params: Promise<{ id: string }> }) {
+  return <Suspense fallback={<PageSpinner label="Carregando convite" />}><Content {...props} /></Suspense>;
 }

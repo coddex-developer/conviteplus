@@ -66,6 +66,7 @@ export async function requireEventCapacity(organizationId: Types.ObjectId, sessi
   const draftCount = await EventDB.countDocuments({
     organizationId,
     archivedAt: null,
+    ticketingMode: { $ne: true },
     published: false,
   }).session(session);
   if (draftCount >= draftLimit) {
@@ -77,20 +78,28 @@ export async function requireEventCapacity(organizationId: Types.ObjectId, sessi
 }
 
 export async function countEventPeople(eventId: Types.ObjectId | string, session?: ClientSession, excluding?: Types.ObjectId) {
-  const eventQuery = EventDB.findById(eventId).select("guests");
+  const eventQuery = EventDB.findById(eventId).select("guests ticketingMode");
   const event = session ? await eventQuery.session(session).lean() : await eventQuery.lean();
   const aggregation = RSVPDB.aggregate<{ count: number }>([
       { $match: { eventId: new MongoTypes.ObjectId(String(eventId)), status: { $ne: "declined" }, ...(excluding ? { _id: { $ne: excluding } } : {}) } },
       { $group: { _id: null, count: { $sum: { $add: [1, { $cond: [{ $eq: ["$status", "confirmed"] }, { $ifNull: ["$companionCount", 0] }, 0] }] } } } },
     ]);
   const totals = session ? await aggregation.session(session) : await aggregation;
-  return (event?.guests?.length ?? 0) + (totals[0]?.count ?? 0);
+  let ticketSeats = 0;
+  if (event?.ticketingMode) {
+    const { default: Config } = await import("@/models/EventTicketConfigDB");
+    const query = Config.findOne({ eventId }).select("allocated");
+    const config = session ? await query.session(session).lean() : await query.lean();
+    ticketSeats = config?.allocated ?? 0;
+  }
+  return (event?.guests?.length ?? 0) + (totals[0]?.count ?? 0) + ticketSeats;
 }
 
 export async function requireGuestCapacity(eventId: Types.ObjectId | string, session: ClientSession, seats: number, excluding?: Types.ObjectId) {
   const event = await EventDB.findOneAndUpdate({ _id: eventId, archivedAt: null, published: true }, { $inc: { guestQuotaGuard: 1 } }, { session })
-    .select("organizationId billingGrant published");
+    .select("organizationId billingGrant published ticketingMode");
   if (!event) throw new EventPlanLimitError("Evento indisponível.");
+  if (event.ticketingMode) throw new EventPlanLimitError("Este evento usa ingressos. A lista tradicional está desativada.");
   if (!(await isEventPublicationActive(event))) {
     throw new EventPlanLimitError(
       "A publicação deste evento está indisponível.",
@@ -227,10 +236,15 @@ export async function getBillingEntitlements(
   let currentPeopleCapacity = 0;
   let event = null;
   if (eventId) {
-    event = await EventDB.findById(eventId).select("organizationId guests published archivedAt billingGrant").lean();
+    event = await EventDB.findById(eventId).select("organizationId guests published archivedAt billingGrant ticketingMode").lean();
   }
   if (event && String(event.organizationId) === String(organizationId)) {
     currentPeopleCapacity = await countEventPeople(eventId!);
+    if (event.ticketingMode) {
+      const { default: Config } = await import("@/models/EventTicketConfigDB");
+      const config = await Config.findOne({ eventId }).select("capacity").lean();
+      currentPeopleCapacity = Math.max(currentPeopleCapacity, config?.capacity ?? 0);
+    }
   }
   const people = currentPeopleCapacity;
   const credit = await getAvailablePublicationCredits(organizationId, people);
@@ -239,6 +253,7 @@ export async function getBillingEntitlements(
     organizationId,
     archivedAt: null,
     published: true,
+    ticketingMode: { $ne: true },
     "billingGrant.kind": "monthly",
   });
   const monthlyLimit = subscriptionStatus === "active" || subscriptionStatus === "cancellation_scheduled"
@@ -398,6 +413,7 @@ export async function activateEventPublication(
   const now = new Date();
   const event = await EventDB.findOne({ _id: eventId, organizationId, archivedAt: null }).session(session);
   if (!event) throw new EventPlanLimitError("Evento não encontrado.", "EVENT_NOT_READY", 404);
+  if (event.ticketingMode) throw new EventPlanLimitError("Publique pelo gerenciamento de ingressos.", "EVENT_NOT_READY", 409);
   if (event.localCoverPending) throw new EventPlanLimitError("Finalize a imagem local no estúdio antes de publicar.", "EVENT_NOT_READY", 409);
   if (!event.eventName || !event.dateOfEvent || !event.timeOfEvent || !event.addressOfEvent || !event.city || !event.state) {
     throw new EventPlanLimitError("Complete as informações do evento antes de publicar.", "EVENT_NOT_READY", 400);
@@ -488,7 +504,8 @@ export async function activateEventPublication(
       organizationId,
       archivedAt: null,
       published: true,
-      "billingGrant.kind": "monthly",
+      ticketingMode: { $ne: true },
+    "billingGrant.kind": "monthly",
       _id: { $ne: eventId },
     }).session(session);
     if (subscription.maxActiveEvents === null || publishedMonthly < (subscription.maxActiveEvents ?? 0)) {

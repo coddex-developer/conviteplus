@@ -7,6 +7,7 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarDays,
+  Ticket,
   ChevronRight,
   LogOut,
   House,
@@ -18,7 +19,7 @@ import {
 import { toast } from "sonner";
 import { GuestNotificationBell } from "@/components/guest/guest-notification-bell";
 
-export function GuestDashboardNavigation() {
+export function GuestDashboardNavigation({ ticketingEnabled = false }: { ticketingEnabled?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -121,6 +122,7 @@ export function GuestDashboardNavigation() {
               Minha conta
             </Link>
 
+            {ticketingEnabled && <Link className="flex min-h-11 items-center gap-3 rounded-full px-3 text-sm font-semibold text-app-ink-muted hover:bg-app-surface-muted" href="/convidado/ingressos" onClick={closeMenu}><Ticket className="size-[18px]" /> Meus ingressos</Link>}
             <Link
               className="flex min-h-11 items-center gap-3 rounded-full px-3 text-sm font-medium text-app-ink-muted transition hover:bg-app-surface-muted hover:text-app-ink"
               href="/convidado/ajuda"

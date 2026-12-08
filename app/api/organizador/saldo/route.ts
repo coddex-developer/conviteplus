@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { Types } from "mongoose";
 import dbConnect from "@/lib/mongodb";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
@@ -6,6 +6,7 @@ import { getBillingEntitlements } from "@/lib/billing";
 import { organizerBillingVersion } from "@/lib/organizer-billing-version";
 
 export async function GET(request: NextRequest) {
+  await connection();
   try {
     await dbConnect();
     const scope = await getOrganizerScope(request);

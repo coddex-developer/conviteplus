@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { BillingError } from "@/lib/billing";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { featureEnabled } from "@/lib/feature-flags";
@@ -71,6 +72,7 @@ export async function PATCH(
       ? NextResponse.json(result)
       : NextResponse.json({ message: "Evento não encontrado." }, { status: 404 });
   } catch (error) {
+    if (error instanceof BillingError) return NextResponse.json({ message: error.message, code: error.code }, { status: error.status });
     if (error instanceof InvalidEventScheduleError) {
       return NextResponse.json({
         message: error.message,

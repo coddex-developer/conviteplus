@@ -1,3 +1,6 @@
+import {readSmallJson} from "@/lib/ticketing/request-body";
+import {allowEmailAuth} from "@/lib/auth-request-guard";
+import {sameOrigin} from "@/lib/ticketing/same-origin";
 import {
   accountNeedsMigration,
 } from "@/lib/guest-auth";
@@ -34,12 +37,8 @@ function accountForClient(account: {
 }
 
 export async function POST(request: NextRequest) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ message: "Corpo JSON inválido" }, { status: 400 });
-  }
+  if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
+  const body=await readSmallJson(request,2048);
 
   const result = VerifyOtpSchema.safeParse(body);
   if (!result.success) {
@@ -49,6 +48,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  try{if(!await allowEmailAuth(request,result.data.email,"verify"))return NextResponse.json({message:"Muitas tentativas. Aguarde antes de continuar."},{status:429,headers:{"Retry-After":"60","Cache-Control":"no-store"}});}catch{return NextResponse.json({message:"Autenticação temporariamente indisponível."},{status:503});}
   const normalized = normalizeOtpEmail(result.data.email);
   const verification = await verifyOtp(normalized, "login", result.data.code);
   if (!verification.ok) {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import RevokeSessions from "@/components/auth/revoke-sessions";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
@@ -33,6 +34,7 @@ async function Security() {
       <OrganizerContactPrivacy key={String(enabled) + "|" + String(user.phone ?? "")} enabled={enabled} canEnable={Boolean(owner && user.phone && isValidBrazilianMobile(user.phone))} anotherOwner={anotherOwner} />
       <Link href="/organizador/conta/dados" className="text-sm font-medium text-app-brand-ink">Editar celular / WhatsApp</Link>
     </section>
+  <RevokeSessions role="organizer"/>
   </main>;
 }
 export default function Page() { return <Suspense fallback={<PageSpinner label="Carregando segurança" />}><Security /></Suspense>; }

@@ -1086,11 +1086,11 @@ export function InvitationStudio({
                       <Input id={inputId("subtitle")} maxLength={120} placeholder="Você está convidado" value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
                     </Field>
                     <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
-                    <StudioExperienceSelectors design={draft.design} onChange={design => {
+                    {<StudioExperienceSelectors design={draft.design} onChange={design => {
                       update({ design });
                       if (design.opening !== draft.design.opening) replayOpening();
-                    }} />
-                    <div className="grid min-w-0 gap-3">
+                    }} />}
+                    {<div className="grid min-w-0 gap-3">
                       <Field htmlFor={inputId("effect")} label="Efeito de confirmação">
                         <Select id={inputId("effect")} value={draft.design.effect} onChange={(event) => update({ design: { ...draft.design, effect: event.target.value as InvitationEffect } })}>
                           {INVITATION_EFFECTS.map((value) => <option key={value} value={value}>{effectLabels[value]}</option>)}
@@ -1110,11 +1110,11 @@ export function InvitationStudio({
                         testEffect();
                         window.scrollTo({ top: 0, behavior: "instant" });
                       }}><Sparkles aria-hidden="true" />Testar efeito</Button>
-                    </div>
+                    </div>}
                     <p className={`studio-contrast ${contrast >= 4.5 ? "is-good" : "is-low"}`}>
                       {contrast >= 4.5 ? <Check /> : <CircleAlert />} Contraste {contrast.toFixed(1)}:1 · {contrast >= 4.5 ? "adequado" : "aumente o contraste"}
                     </p>
-                    <p className="text-xs text-app-ink-muted">Teste o efeito na prévia, sem enviar nenhuma confirmação real.</p>
+                    {<p className="text-xs text-app-ink-muted">Teste o efeito na prévia, sem enviar nenhuma confirmação real.</p>}
                   </div>
                 )}
 
@@ -1266,7 +1266,7 @@ export function InvitationStudio({
             </div>
             <div className="flex flex-wrap justify-center gap-2"><Button type="button" size="sm" variant="outline" disabled={draft.design.effect === "none"} onClick={testEffect}><Sparkles aria-hidden="true" />Experimentar efeito</Button>{draft.design.opening !== "none" && <Button type="button" size="sm" variant="outline" onClick={replayOpening}>Repetir abertura</Button>}</div>
             <div className="studio-preview__frame" data-device={previewDevice}>
-              <InvitationView key={openingRun} effectRun={previewAction === "effect" ? effectRun : 0} previewEvent={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />
+              {<InvitationView key={openingRun} effectRun={previewAction === "effect" ? effectRun : 0} previewEvent={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />}
             </div>
 
             <small>Interações simuladas. Nenhuma autenticação ou RSVP é enviado nesta prévia.</small>
@@ -1293,14 +1293,14 @@ export function InvitationStudio({
               <span>Salvar como rascunho</span>
               <small>Guarda o evento para continuar depois, sem consumir créditos.</small>
             </button>}
-            <button disabled={saving} onClick={() => void createEventDraft(true)} type="button">
+            {<button disabled={saving} onClick={() => void createEventDraft(true)} type="button">
               <span>{initialEvent?.published ? "Salvar e atualizar convite" : "Publicar convite"}</span>
               <small>
                 {initialEvent?.published
                   ? "Aplica dados, design e presentes de uma vez ao convite no ar, mantendo respostas e link."
                   : "Use seu plano ou créditos. Se não tiver saldo disponível, escolha uma opção de publicação."}
               </small>
-            </button>
+            </button>}
           </div>
           {uploading && <p role="status" className="text-sm">Enviando imagem · {uploadProgress}%</p>}
           {error && <p className="text-sm text-app-danger-ink" role="alert">{error}</p>}

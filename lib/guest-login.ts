@@ -31,6 +31,7 @@ export function safeGuestReturnTo(value: string | string[] | undefined) {
 export function safeOrganizerReturnTo(value: string | string[] | undefined) {
   const next = safeGuestReturnTo(value);
   const [path, query] = next.split("?", 2);
+  if(/^\/portaria\/[a-f0-9]{24}$/i.test(path))return path;
   const match = /^\/organizador\/checkout\/([^/]+)$/.exec(path);
   if (match && checkoutOrderId.test(match[1])) {
     return checkoutPath(match[1], new URLSearchParams(query).get("payment_id"));

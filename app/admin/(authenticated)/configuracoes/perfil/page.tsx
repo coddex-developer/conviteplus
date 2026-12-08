@@ -1,4 +1,5 @@
 import Link from "next/link";
+import RevokeSessions from "@/components/auth/revoke-sessions";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AdminSettingsClient } from "@/components/dashboard/admin-settings-client";
@@ -13,5 +14,6 @@ export default async function Page() {
     </Link>
     <PageHeader eyebrow="Conta" title="Perfil administrativo" description="Atualize as informações de contato e identificação da administração." />
     <AdminSettingsClient />
+  <RevokeSessions role="admin"/>
   </main>;
 }

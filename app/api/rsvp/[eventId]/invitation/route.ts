@@ -18,7 +18,7 @@ export async function GET(
       return NextResponse.json({ message: "Link de convite inválido" }, { status: 404, headers });
     }
     await dbConnect();
-    const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true })
+    const event = await EventDB.findOne({ _id: eventId, archivedAt: null, published: true, ticketingMode: { $ne: true } })
       .select("organizationId billingGrant published image eventName dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice allowOpenList allowCompanions maxCompanionsPerGuest rsvpDeadline invitationPublished invitationDraft invitationVersion allowRsvpChanges")
       .lean();
     if (!event || !(await isEventPublicationActive(event))) {

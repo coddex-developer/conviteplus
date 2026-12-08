@@ -94,3 +94,21 @@ export async function uploadStoredCover(key: string, onProgress: (value: number)
   await saveLocalCover(key, { ...cover, uploadedUrl: url });
   return url;
 }
+
+/** Ticket banners stay in IndexedDB until explicit publication. */
+export const ticketDraftCoverKey=(scope:string)=>"ticket-draft:"+scope;
+export async function saveTicketCover(key:string,file:File){
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<=0||file.size>5*1024*1024)throw Error("Escolha JPG, PNG ou WebP de até 5 MB.");
+  const dataUrl=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(Error("Imagem inválida."));reader.onerror=()=>reject(Error("Não foi possível ler a imagem."));reader.readAsDataURL(file);});
+  await saveLocalCover(key,{dataUrl});
+  return dataUrl;
+}
+export async function uploadTicketCover(key:string,onProgress:(value:number)=>void=()=>{}){
+ const cover=await readLocalCover(key);
+ if(!cover||!/^data:image\/(jpeg|png|webp);base64,/.test(cover.dataUrl))throw Error("O banner está salvo em outro navegador. Volte às informações e selecione a imagem novamente.");
+ if(cover.uploadedUrl)return cover.uploadedUrl;
+ const blob=await (await fetch(cover.dataUrl)).blob();
+ const url=await uploadCover(new File([blob],"banner."+ (blob.type==="image/jpeg"?"jpg":blob.type.split("/")[1]),{type:blob.type}),onProgress);
+ await saveLocalCover(key,{...cover,uploadedUrl:url});
+ return url;
+}

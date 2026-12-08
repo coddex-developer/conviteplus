@@ -146,7 +146,9 @@ export async function PATCH(request: NextRequest, { params }: Context) {
     const { id } = await params;
     if (!mongoose.isObjectIdOrHexString(id)) return notFound();
 
+    if(request.headers.get("origin")!==request.nextUrl.origin)return NextResponse.json({message:"Origem não autorizada"},{status:403});
     const rawBody = await request.json().catch(() => null);
+    const confirmTicketChange=Boolean(rawBody&&typeof rawBody==="object"&&rawBody.confirmTicketChange===true);
     const preferredKind = typeof rawBody === "object" && rawBody !== null && "benefitKind" in rawBody &&
       (rawBody.benefitKind === "monthly" || rawBody.benefitKind === "package")
       ? rawBody.benefitKind
@@ -155,6 +157,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
       ? (() => {
           const copy = { ...rawBody } as Record<string, unknown>;
           delete copy.benefitKind;
+          delete copy.confirmTicketChange;
           return copy;
         })()
       : rawBody;
@@ -167,7 +170,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
         message: "Confira a imagem de capa.", issues: [{ path: ["image"], message: "Informe um link HTTPS de imagem." }],
       }, { status: 400 });
     }
-    const event = await updateOrganizerEvent(scope, id, body.data, preferredKind);
+    const event = await updateOrganizerEvent(scope, id, body.data, preferredKind,confirmTicketChange);
     return event ? NextResponse.json({ event }) : notFound();
   } catch (error) {
     if (error instanceof BillingError) {

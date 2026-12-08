@@ -1,0 +1,53 @@
+name: Resolve ticketing dependencies
+on:
+  push:
+    branches: [internal-ticketing-integration]
+    paths: [.github/workflows/ticketing-dependency-resolution.yml]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve dependencies without running package scripts
+        run: |
+          cp package-lock.json /tmp/ticketing-lock-before.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const p=JSON.parse(fs.readFileSync('package.json','utf8'));
+          p.overrides={...p.overrides,"passkit-generator":{"joi":"17.13.9"}};
+          fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
+          NODE
+          npm install --package-lock-only --ignore-scripts --save-exact passkit-generator@3.7.0
+
+      - name: Report lock delta
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const before=JSON.parse(fs.readFileSync('/tmp/ticketing-lock-before.json','utf8'));
+          const after=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          const changed=Object.fromEntries(Object.entries(after.packages).filter(([key,value])=>JSON.stringify(before.packages[key])!==JSON.stringify(value)));
+          const removed=Object.keys(before.packages).filter(key=>!(key in after.packages));
+          const delta={changed,removed,root:JSON.parse(fs.readFileSync('package.json','utf8'))};
+          const encoded=Buffer.from(JSON.stringify(delta)).toString('base64');
+          for(let i=0;i<encoded.length;i+=20000)console.log('TICKETING_LOCK_PART_'+String(i/20000).padStart(4,'0')+'='+encoded.slice(i,i+20000));
+          NODE
+      - name: Audit resolved dependencies
+        run: npm audit --audit-level=high
+      - name: Generate static Wallet icon assets from the existing ConvitePlus logo
+        run: |
+          npm ci --ignore-scripts
+          node --input-type=module <<'NODE'
+          import sharp from 'sharp';
+          for(const [label,size] of [['1x',29],['2x',58],['3x',87]]){
+            const icon=await sharp('public/images/logoIcon.png').resize(size,size,{fit:'contain',background:'#ffffff00'}).png().toBuffer();
+            console.log('WALLET_ICON_'+label+'='+icon.toString('base64'));
+          }
+          NODE

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { CalendarDays, MapPin } from "lucide-react";
 import { InvitationAppearance } from "@/components/invitation-appearance";
 import { invitationDesignForClient } from "@/lib/invitation-design";
@@ -9,6 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const event = await getOrganizerPageEvent(id);
+  if (event.ticketingMode) redirect(event.published ? `/ingressos/${encodeURIComponent(id)}` : `/organizador/eventos/${encodeURIComponent(id)}/ingressos`);
   // Convite no ar: a prévia mostra a versão que o convidado realmente recebe.
   const design = invitationDesignForClient(event.published !== false
     ? event.invitationPublished ?? event.invitationDraft

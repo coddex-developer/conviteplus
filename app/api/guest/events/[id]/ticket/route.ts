@@ -1,0 +1,31 @@
+import { ticketValue } from "@/lib/ticketing/settings";
+import { NextRequest, NextResponse } from "next/server";
+import dbConnect from "@/lib/mongodb";
+import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
+import { issueFreeTicket, recoverTicket, cancelFreeTicket, TicketError } from "@/lib/ticketing/service";
+export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") return new NextResponse(null, { status: 404 });
+  if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
+  await dbConnect();
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
+  const { id } = await context.params;
+  try {
+    const {readSmallJson}=await import("@/lib/ticketing/request-body");
+    const {allowFinancialAction}=await import("@/lib/ticketing/financial-rate");
+    const raw=await readSmallJson(request,512);
+    if(!raw||typeof raw!=="object"||Array.isArray(raw)||!/^[a-f0-9]{24}$/i.test(id))return NextResponse.json({code:"INVALID_ACTION"},{status:400});
+    const body=raw as Record<string,unknown>;
+    if(!["issue","recover","cancel"].includes(String(body.action))||Object.keys(body).some(k=>!["action",body.action==="issue"?"lotId":"ticketId"].includes(k)))return NextResponse.json({code:"INVALID_ACTION"},{status:400});
+    if(!await allowFinancialAction("ticket-"+String(body.action),identity.accountId,body.action==="recover"?12:5))return NextResponse.json({code:"RATE_LIMITED"},{status:429,headers:{"Retry-After":"60","Cache-Control":"private, no-store"}});
+    const result = body?.action === "issue" ? await issueFreeTicket(id, identity.accountId, typeof body.lotId === "string" ? body.lotId : "")
+      : body?.action === "recover" ? await recoverTicket(id, identity.accountId, typeof body.ticketId==="string"?body.ticketId:undefined)
+      : body?.action === "cancel" ? await cancelFreeTicket(id, identity.accountId,typeof body.ticketId==="string"?body.ticketId:undefined)
+      : null;
+    if (!result) return NextResponse.json({ code: "INVALID_ACTION" }, { status: 400, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    if (error instanceof TicketError) return NextResponse.json({ code: error.code }, { status: error.status, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ code: "TICKET_ERROR" }, { status: 500 });
+  }
+}

@@ -7,6 +7,13 @@ import { recordAudit } from "@/lib/audit";
 import { clearSessionCookie, endSession, issueSession, revokeSubjectSessions } from "@/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
+import {ipAddress} from "@vercel/functions";
+import {createHmac} from "node:crypto";
+import {isIP} from "node:net";
+import {readSmallJson} from "@/lib/ticketing/request-body";
+import {allowFinancialAction} from "@/lib/ticketing/financial-rate";
+import dbConnect from "@/lib/mongodb";
+import {sameOrigin} from "@/lib/ticketing/same-origin";
 
 const LoginSchema = z.object({
   username: z.string().trim().min(1).max(150),
@@ -20,12 +27,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ message: "Corpo JSON inválido" }, { status: 400 });
-  }
+  if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
+  const body=await readSmallJson(request,4096);
 
   const result = LoginSchema.safeParse(body);
   if (!result.success) {
@@ -33,6 +36,12 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    // Only trust the managed Vercel client-IP boundary. Else use a shared bucket.
+    await dbConnect();
+    const rawIp=process.env.VERCEL==="1"?ipAddress(request):undefined;
+    const secret=process.env.JWT_SECRET??process.env.SETTINGS_ENCRYPTION_KEY??"";
+    const subject=rawIp&&isIP(rawIp)&&Buffer.byteLength(secret)>=32?createHmac("sha256",secret).update("admin-login:"+rawIp).digest("hex"):"shared";
+    if(!await allowFinancialAction("admin-login-ip",subject,8)||!await allowFinancialAction("admin-login-global","global",60))return NextResponse.json({message:"Muitas tentativas. Aguarde antes de tentar novamente."},{status:429,headers:{"Retry-After":"60","Cache-Control":"no-store"}});
     const actor = await authenticateAdmin(result.data.username, result.data.password);
     if (!actor) {
       return NextResponse.json(
@@ -59,7 +68,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const response = NextResponse.json({ authenticated: false });
+  if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
+  const response = NextResponse.json({ authenticated: false },{headers:{"Cache-Control":"private, no-store"}});
   if (request.nextUrl.searchParams.get("scope") === "all") {
     const actor = await getAdminSession(request);
     if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });

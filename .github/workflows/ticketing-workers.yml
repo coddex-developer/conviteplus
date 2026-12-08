@@ -1,0 +1,38 @@
+name: Ticketing sandbox workers
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: ticketing-sandbox-workers
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TICKETING_WORKER_ORIGIN: ${{ secrets.TICKETING_SANDBOX_ORIGIN }}
+      TICKETING_CRON_SECRET: ${{ secrets.TICKETING_SANDBOX_CRON_SECRET }}
+    steps:
+      - name: Check sandbox configuration
+        id: configuration
+        shell: bash
+        run: |
+          if [[ -n "$TICKETING_WORKER_ORIGIN" && -n "$TICKETING_CRON_SECRET" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Sandbox workers not configured; no requests sent."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.configuration.outputs.configured == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: steps.configuration.outputs.configured == 'true'
+        with:
+          node-version: '22'
+      - run: node scripts/run-ticket-workers.mjs
+        if: steps.configuration.outputs.configured == 'true'

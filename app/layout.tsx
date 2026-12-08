@@ -23,6 +23,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Metadados globais de identidade visual e SEO.
 export const metadata: Metadata = {
   icons: {
     icon: '/api/public/brand-logo?variant=icon',

@@ -131,6 +131,7 @@ export async function reconcileCheckoutPayment(checkoutId: string, payment: z.in
           {
             organizationId: order.organizationId,
             published: true,
+            ticketingMode: { $ne: true },
             $or: [
               { "billingGrant.chargeId": affectedCharge._id },
               { _id: { $in: affectedPublications.map((publication) => publication.eventId) } },

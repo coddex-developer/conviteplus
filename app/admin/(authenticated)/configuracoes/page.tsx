@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
-import { ChevronRight, History, Mail, UserRound, type LucideIcon } from "lucide-react";
+import { ChevronRight, History, Mail, Ticket, UserRound, type LucideIcon } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { providerInfo } from "@/components/dashboard/marketing-provider-info";
 import { hasValidAdminSession } from "@/lib/admin-auth";
@@ -12,6 +12,7 @@ type Setting = { href: string; title: string; subtitle: string; description: str
 
 const groups: { title: string; items: Setting[] }[] = [
   { title: "Plataforma", items: [
+    { href: "/admin/configuracoes/ingressos", title: "Ingressos", subtitle: "Modalidade, pagamentos e homologação", description: "Gerencie a disponibilidade dos ingressos, comissão e credenciais do Marketplace de testes.", action: "Configurar ingressos", mark: { kind: "icon", icon: Ticket } },
     { href: "/admin/configuracoes/identidade-visual", title: "Identidade visual", subtitle: "Marca da plataforma", description: "Personalize a logo exibida nas páginas, nos painéis, nos acessos e nos e-mails do ConvitePlus.", action: "Gerenciar identidade visual", mark: { kind: "platform" } },
   ] },
   { title: "Integrações e pagamentos", items: [
