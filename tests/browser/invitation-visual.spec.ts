@@ -15,13 +15,13 @@ async function screenshot(page:Page,path:string){
  const logos=page.locator("footer img");
  for(const logo of await logos.all()){
   if(!await logo.isVisible())continue;
-  // The logo is lazy-loaded and normally below the viewport. Decode it and
-  // settle its paint before capture, without changing its source or styling.
-  await logo.scrollIntoViewIfNeeded();
+  // Start the existing lazy image request without scrolling the page. Scrolling
+  // a full-page WebKit capture changes gradient rasterization after repaint.
+  // The source, dimensions, styles and decoded content remain unchanged.
+  await logo.evaluate(el=>{(el as HTMLImageElement).loading="eager";});
   await expect.poll(()=>logo.evaluate(el=>{const img=el as HTMLImageElement;return img.complete&&img.naturalWidth>0;})).toBe(true);
   await logo.evaluate(async el=>{await (el as HTMLImageElement).decode();});
  }
- if(await logos.count())await page.evaluate(()=>window.scrollTo(0,0));
  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
  await page.screenshot({path,fullPage:true,animations:"disabled",caret:"hide"});
 }
