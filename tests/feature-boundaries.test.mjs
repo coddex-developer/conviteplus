@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {auditBoundaries,boundaryViolation,importSpecifiers} from "../scripts/audit-feature-boundaries.mjs";
+import { ESLint } from "eslint";
 
 test("domain rejects framework, persistence and UI dependencies",()=>{
  const file="features/events/domain/navigation.ts";
@@ -26,4 +27,15 @@ test("scanner sees imports, exports and literal dynamic imports",()=>{
 });
 test("new feature and shared modules obey incremental boundaries",async()=>{
  assert.deepEqual(await auditBoundaries(),[]);
+});
+test("ESLint enforces the same boundaries for import, export and dynamic import",async()=>{
+ const eslint=new ESLint();
+ for(const [filePath,source] of [
+  ["features/events/domain/example.ts",'import "mongoose";'],
+  ["features/events/ui/example.ts",'export { default } from "../server/queries";'],
+  ["shared/lib/example.ts",'void import("@/features/events");'],
+ ]){
+  const [result]=await eslint.lintText(source,{filePath});
+  assert.ok(result.messages.some(message=>message.ruleId==="architecture/imports"),filePath);
+ }
 });

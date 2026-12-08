@@ -20,6 +20,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - name: Event feature architecture and lint
+        run: |
+          node scripts/audit-feature-boundaries.mjs
+          npx eslint features/events 'app/organizador/(authenticated)/eventos/[id]/layout.tsx' tests/browser/event-hub.spec.ts scripts/seed-event-hub-fixtures.mjs scripts/eslint-feature-boundaries.mjs
       - run: node --test tests/*.test.mjs
         env:
           TICKETING_EXPERIMENTAL: 'false'
@@ -58,6 +62,7 @@ jobs:
       - name: Browser and accessibility regression tests
         run: |
           node scripts/seed-ticket-browser-fixtures.mjs
+          node scripts/seed-event-hub-fixtures.mjs
           npx playwright test
         env:
           MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
@@ -70,6 +75,16 @@ jobs:
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'true'
           TICKETING_SALES_PAUSED: 'true'
+      - name: Save event hub evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-event-hub
+          path: |
+            test-results/**/event-hub-*.png
+            test-results/**/trace.zip
+          if-no-files-found: warn
+          retention-days: 14
       - name: Remove test database container
         if: always()
         run: docker rm -f ticketing-mongo || true

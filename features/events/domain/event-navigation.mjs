@@ -1,4 +1,4 @@
-// Candidate navigation contract only. Not imported by application routes.
+// Pure navigation contract used by the organizer's server capability adapter.
 // Capabilities must be supplied by server-side authorization; hiding a link
 // never authorizes or revokes access to its destination.
 export const eventDestinations = Object.freeze([
@@ -29,11 +29,15 @@ export function eventDestinationHref(eventId,destinationId){
 // event scope. Archived events expose only overview until each read-only
 // capability is characterized. Legacy redirect remains addressable, not a
 // duplicate menu item. Flags/ownership stay in the server capability adapter.
+/** @param {{eventId?:unknown,mode?:unknown,authorized?:unknown,archived?:boolean,capabilities?:Record<string,unknown>}} options */
 export function candidateEventNavigation({eventId,mode,authorized=false,archived=false,capabilities={}}={}){
  if(authorized!==true||!eventDestinationHref(eventId,"overview")||!["rsvp","ticket"].includes(mode))return [];
  return eventDestinations.filter(item=>
   !item.legacy && (item.mode==="both"||item.mode===mode) &&
   (!archived||item.id==="overview") &&
   (!item.capability||Object.hasOwn(capabilities,item.capability)&&capabilities[item.capability]===true)
- ).map(item=>({id:item.id,group:item.group,label:item.label,href:eventDestinationHref(eventId,item.id)}));
+ ).flatMap(item=>{
+  const href=eventDestinationHref(eventId,item.id);
+  return href?[{id:item.id,group:item.group,label:item.label,href}]:[];
+ });
 }
