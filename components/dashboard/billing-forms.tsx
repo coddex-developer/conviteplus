@@ -1,6 +1,5 @@
-import { SchedulePicker } from "@/components/ui/schedule-picker";
-
 "use client";
+import { SchedulePicker } from "@/components/ui/schedule-picker";
 
 import { useRouter } from "next/navigation";
 import { Pencil, Plus } from "lucide-react";
