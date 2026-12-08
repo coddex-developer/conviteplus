@@ -23,6 +23,7 @@ jobs:
       - name: Event feature architecture and lint
         run: |
           node scripts/audit-feature-boundaries.mjs
+          node scripts/audit-component-size.mjs
           npx eslint features/events 'app/organizador/(authenticated)/eventos/[id]/layout.tsx' tests/browser/event-hub.spec.ts scripts/seed-event-hub-fixtures.mjs scripts/eslint-feature-boundaries.mjs
       - run: node --test tests/*.test.mjs
         env:
