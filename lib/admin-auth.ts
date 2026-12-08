@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { connection, NextRequest, NextResponse } from "next/server";
@@ -9,9 +9,10 @@ import UserDB from "@/models/UserDB";
 export class AdminAuthConfigurationError extends Error {}
 
 function sameSecret(left: string, right: string) {
-  const a = Buffer.from(left);
-  const b = Buffer.from(right);
-  return a.length === b.length && timingSafeEqual(a, b);
+  // Hash both inputs to a fixed length before comparing.
+  const a = createHash("sha256").update(left).digest();
+  const b = createHash("sha256").update(right).digest();
+  return timingSafeEqual(a, b);
 }
 
 export async function authenticateAdmin(username: string, password: string) {
@@ -20,7 +21,9 @@ export async function authenticateAdmin(username: string, password: string) {
   if (!expectedUsername || !expectedPassword) {
     throw new AdminAuthConfigurationError("Credenciais de administração ausentes");
   }
-  if (!sameSecret(username, expectedUsername) || !sameSecret(password, expectedPassword)) {
+  const usernameMatches = sameSecret(username, expectedUsername);
+  const passwordMatches = sameSecret(password, expectedPassword);
+  if (!usernameMatches || !passwordMatches) {
     return null;
   }
 

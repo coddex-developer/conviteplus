@@ -3,7 +3,7 @@ on:
   push:
     branches: [feature/event-ticketing, internal-ticketing-integration]
   pull_request:
-    branches: [master]
+    branches: [master, refactor/phase-3-api-foundation]
 permissions:
   contents: read
 jobs:

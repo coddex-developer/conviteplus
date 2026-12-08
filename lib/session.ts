@@ -5,7 +5,7 @@ import dbConnect from "@/lib/mongodb";
 import SessionDB from "@/models/SessionDB";
 
 type SessionRole = "admin" | "organizer" | "guest";
-const SESSION_SECONDS = 60 * 60 * 8;
+const SESSION_SECONDS = { admin: 2 * 60 * 60, organizer: 8 * 60 * 60, guest: 8 * 60 * 60 } as const;
 
 function tokenHash(token: string | undefined) {
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
@@ -22,7 +22,7 @@ function setSessionCookie(response: NextResponse, role: SessionRole, token: stri
     secure: process.env.NODE_ENV === "production",
     sameSite: role === "admin" ? "strict" : "lax",
     path: "/",
-    maxAge: token ? SESSION_SECONDS : 0,
+    maxAge: token ? SESSION_SECONDS[role] : 0,
   });
 }
 
@@ -39,7 +39,7 @@ export async function issueSession(
     role,
     subjectId,
     organizationId,
-    expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000),
+    expiresAt: new Date(Date.now() + SESSION_SECONDS[role] * 1000),
   });
   setSessionCookie(response, role, token);
 }
