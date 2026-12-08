@@ -197,7 +197,8 @@ function activeInvites(now: Date) {
   ]);
 }
 
-function activeSubscriptions(now: Date) {
+export async function activeSubscriptions(now: Date) {
+  await dbConnect();
   return SubscriptionDB.aggregate<{ count: number }>([
     { $match: {
       status: { $in: ["active", "cancellation_scheduled"] }, revokedAt: null, pastDueAt: null,
