@@ -58,6 +58,7 @@ jobs:
       - name: Browser and accessibility regression tests
         run: |
           node scripts/seed-ticket-browser-fixtures.mjs
+          node scripts/seed-admin-pilot-fixtures.mjs
           npx playwright test
         env:
           MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
@@ -65,11 +66,23 @@ jobs:
           SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
           NEXT_TELEMETRY_DISABLED: '1'
           VERCEL_ENV: preview
+          ADMIN_USERNAME: ci-admin@example.invalid
+          ADMIN_PASSWORD: ci-only-admin-fixture-password
           TICKETING_EXPERIMENTAL: 'true'
           TICKETING_FREE_ENABLED: 'true'
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'true'
           TICKETING_SALES_PAUSED: 'true'
+      - name: Save admin pilot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-admin-pilot
+          path: |
+            test-results/**/admin-pilot-*.png
+            test-results/**/trace.zip
+          if-no-files-found: warn
+          retention-days: 14
       - name: Remove test database container
         if: always()
         run: docker rm -f ticketing-mongo || true
