@@ -47,3 +47,12 @@ test("HTML rendering escapes injected text and retains formatting",()=>{
  assert.doesNotMatch(html,/<img\s/);
  assert.equal(renderRichHTML(doc({type:"script"})),"");
 });
+
+test("rich images reject encoded extensions, nonstandard ports, query transformations and non-image URLs",()=>{
+ const base="https://res.cloudinary.com/demo/image/upload/";
+ for(const url of [base+"a.%73vg",base+"a.html",base+"a",base+"a.png?format=svg",base+"a.png#fragment","https://res.cloudinary.com:444/demo/image/upload/a.png",base+"a%2f.png"])assert.equal(safeRichImage(url),null,url);
+ for(const ext of ["jpg","jpeg","png","webp","gif","avif"])assert.equal(safeRichImage(base+"v123/conviteplus/events/rich-text/a."+ext),base+"v123/conviteplus/events/rich-text/a."+ext);
+ const hostile=doc({type:"paragraph",attrs:{textAlign:"left;background:url(javascript:bad)",style:"color:red",onmouseover:"bad"},content:[{type:"text",text:"<svg onload=bad()>"}]});
+ const clean=validateRichDocument(hostile);assert.equal(clean.content[0].attrs,undefined);
+ assert.match(load("lib/rich-text/html.ts").renderRichHTML(hostile),/&lt;svg/);
+});

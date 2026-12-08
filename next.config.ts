@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { globalSecurityHeaders } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
   // Legacy logo URLs, including links already embedded in emails, resolve to the current brand.
@@ -33,6 +34,7 @@ const nextConfig: NextConfig = {
   },
   headers() {
     return [
+      { source: "/:path*", headers: globalSecurityHeaders(process.env.NODE_ENV === "production") },
       {source:"/portaria/:path*",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Content-Security-Policy",value:"frame-ancestors 'none'"},{key:"Permissions-Policy",value:"camera=(self), microphone=(), geolocation=()"}]},
       {source:"/organizador/eventos/:id/portaria",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Content-Security-Policy",value:"frame-ancestors 'none'"},{key:"Permissions-Policy",value:"camera=(self), microphone=(), geolocation=()"}]},
       {source:"/convidado/ingressos/:path*",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Content-Security-Policy",value:"frame-ancestors 'none'"}]},

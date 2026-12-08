@@ -1073,12 +1073,17 @@ test("Mercado Pago rejects altered signatures and duplicate package approvals ne
   const { createHmac } = loadPackage("node:crypto");
   const { validMercadoPagoSignature } = loadSource("lib/mercado-pago.ts", {});
   const secret = "secret-test";
-  const timestamp = "1760000000000";
+  const timestamp = String(Date.now());
   const hash = createHmac("sha256", secret).update("id:abc;request-id:req-1;ts:" + timestamp + ";").digest("hex");
   const signature = "ts=" + timestamp + ",v1=" + hash;
   assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature), true);
   assert.equal(validMercadoPagoSignature(secret, "ABC", "req-2", signature), false);
   assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature + ",v1=" + hash), false);
+  assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature, Number(timestamp) + 600001), false);
+  assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature, Number(timestamp) - 600001), false);
+  const seconds = String(Math.floor(Number(timestamp) / 1000));
+  const secondsHash = createHmac("sha256", secret).update("id:abc;request-id:req-1;ts:" + seconds + ";").digest("hex");
+  assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", "ts=" + seconds + ",v1=" + secondsHash, Number(timestamp)), true);
 
   const order = { _id: ownEventId, organizationId: owner.organizationId, mode: "test", kind: "package", amountCents: 14900,
     periodDays: 30, eventLimit: 3, peoplePerEvent: 100, collectorId: "345", save: async () => {} };

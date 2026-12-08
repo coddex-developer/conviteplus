@@ -27,9 +27,9 @@ async function handleGET(request:NextRequest,context:Context){
  try{
  const auth=await authorize(request,context);if(!auth)return response({code:"FORBIDDEN"},403);
  const members=await OrganizationMemberDB.find({organizationId:auth.scope.organizationId,role:"manager",active:true}).select("userId").limit(200).lean();
- const grants=await TicketGatePermissionDB.find({eventId:auth.id,organizationId:auth.scope.organizationId,active:true}).select("userId standalone").limit(200).lean();
+ const grants=await TicketGatePermissionDB.find({eventId:auth.id,organizationId:auth.scope.organizationId,active:true}).select("userId standalone expiresAt").limit(200).lean();
  const users=await UserDB.find({_id:{$in:[...members.map(m=>m.userId),...grants.map(g=>g.userId)]},role:"organizer",active:true,emailVerifiedAt:{$type:"date"}}).select("_id login").lean();
- const enabled=new Set(grants.map(g=>String(g.userId)));
+ const enabled=new Set(grants.filter(g=>!g.expiresAt||g.expiresAt.getTime()>Date.now()).map(g=>String(g.userId)));
  return response({members:users.map(u=>({id:String(u._id),name:u.login,enabled:enabled.has(String(u._id)),standalone:grants.some(g=>String(g.userId)===String(u._id)&&g.standalone===true)}))});
  }catch{return response({code:"UNAVAILABLE"},503);}
 }
@@ -52,8 +52,8 @@ async function handlePOST(request:NextRequest,context:Context){
   const member=await OrganizationMemberDB.findOne({organizationId:auth.scope.organizationId,userId}).select("role active").session(session);
   if(body.enabled&&(standalone?Boolean(member):!member||member.active!==true||member.role!=="manager"))return false;
   if(body.enabled&&!await UserDB.exists({_id:userId,role:"organizer",active:true,emailVerifiedAt:{$type:"date"}}).session(session))return false;
-  if(body.enabled&&await TicketGatePermissionDB.countDocuments({eventId:auth.id,organizationId:auth.scope.organizationId,active:true,userId:{$ne:userId}}).session(session)>=200)return false;
-  await TicketGatePermissionDB.updateOne({eventId:auth.id,organizationId:auth.scope.organizationId,userId},{$set:{active:body.enabled,grantedBy:auth.scope.userId,...(body.enabled?{standalone}:{})}},{session,upsert:body.enabled,runValidators:true});
+  if(body.enabled&&await TicketGatePermissionDB.countDocuments({eventId:auth.id,organizationId:auth.scope.organizationId,active:true,userId:{$ne:userId},$or:[{expiresAt:null},{expiresAt:{$gt:new Date()}}]}).session(session)>=200)return false;
+  await TicketGatePermissionDB.updateOne({eventId:auth.id,organizationId:auth.scope.organizationId,userId},{$set:{active:body.enabled,grantedBy:auth.scope.userId,...(body.enabled?{standalone,expiresAt:new Date(Date.now()+30*24*60*60*1000)}:{expiresAt:null})}},{session,upsert:body.enabled,runValidators:true});
   await recordAudit({actorId:auth.scope.userId,organizationId:auth.scope.organizationId,role:"organizer",resourceId:auth.id,action:body.enabled?"ticket.gate.grant":"ticket.gate.revoke",reason:userId},session);
   return true;
  });

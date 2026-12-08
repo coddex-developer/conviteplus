@@ -1,5 +1,7 @@
 "use client";
 
+import { eventImageUploadParameters, validatedImageUpload } from "@/lib/cloudinary-upload-policy";
+
 type LocalCover = { dataUrl: string; uploadedUrl?: string };
 const databaseName = "conviteplus-studio";
 const storeName = "covers";
@@ -48,21 +50,22 @@ export async function uploadCover(file: File, onProgress: (value: number) => voi
   });
   const signature = await signatureResponse.json() as {
     cloudName?: string; apiKey?: string; timestamp?: number; folder?: string;
-    publicId?: string; signature?: string; message?: string;
+    publicId?: string; signature?: string; message?: string; parameters?: Record<string, string>;
   };
   if (!signatureResponse.ok || !signature.cloudName || !signature.apiKey ||
-    !signature.timestamp || !signature.folder || !signature.publicId || !signature.signature) {
+    !signature.timestamp || !signature.folder || !signature.publicId || !signature.signature || !signature.parameters) {
     throw new Error(signature.message ?? "Não foi possível preparar o envio.");
   }
   const body = new FormData();
   body.set("file", file);
   body.set("api_key", signature.apiKey);
-  body.set("timestamp", String(signature.timestamp));
-  body.set("folder", signature.folder);
-  body.set("public_id", signature.publicId);
+  for (const [key, value] of Object.entries(eventImageUploadParameters(signature.folder, signature.publicId, signature.timestamp))) {
+    if (signature.parameters[key] !== value) throw new Error("Parâmetros de upload inválidos.");
+    body.set(key, value);
+  }
   body.set("signature", signature.signature);
 
-  const uploaded = await new Promise<{ secure_url?: string; resource_type?: string; error?: { message?: string } }>(
+  const uploaded = await new Promise<{ secure_url?: string; resource_type?: string; public_id?: string; format?: string; bytes?: number; error?: { message?: string } }>(
     (resolve, reject) => {
       const request = new XMLHttpRequest();
       request.open("POST", `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloudName!)}/image/upload`);
@@ -77,11 +80,10 @@ export async function uploadCover(file: File, onProgress: (value: number) => voi
       request.send(body);
     },
   );
-  if (uploaded.resource_type !== "image" || !uploaded.secure_url?.startsWith("https://res.cloudinary.com/")) {
-    throw new Error(uploaded.error?.message ?? "Não foi possível enviar a imagem.");
-  }
+  const url = validatedImageUpload(uploaded, signature.cloudName, signature.folder, signature.publicId);
+  if (!url) throw new Error("Não foi possível enviar a imagem.");
   onProgress(100);
-  return uploaded.secure_url;
+  return url;
 }
 
 export async function uploadStoredCover(key: string, onProgress: (value: number) => void = () => {}): Promise<string> {

@@ -30,3 +30,15 @@ Base: commit a2e114c, PR #45, com CI verde. PR empilhado sobre refactor/phase-3-
 ## Gate de encerramento
 
 Cada linha deve ter mudança ou justificativa, teste e evidência. CSP só será imposta após período observável em Report-Only e validação dos fluxos legítimos. Matriz de autorização autenticada verde, CI completo e compatibilidade de convites são requisitos. Revisar também a integração das fases anteriores antes de deploy. A fase 4 está aberta.
+
+## Segundo lote — cabeçalhos, imagens, portaria e pagamentos
+
+O CI do primeiro lote passou (run 48145658813). Novas mudanças deste lote aguardam CI.
+
+- **Headers:** política global de nosniff, referrer, permissões e HSTS em build de produção; CSP candidata em Report-Only, sem endpoint de coleta externa. Os cabeçalhos específicos existentes continuam após a regra global. Playwright captura somente diretivas de violações, sem URLs. A CSP não foi imposta: Next hydration e estilos legítimos exigem diagnóstico e eventual nonce/hash; conexões de terceiros e imagens históricas precisam de inventário/preview. Não aplicar COOP/COEP globalmente antes de validar OAuth e embeds. A política de imagens ainda admite HTTPS em Report-Only para caracterizar legado.
+- **Uploads:** assinatura passa a incluir allowed_formats e overwrite=false; clientes enviam os parâmetros vinculados. Validação do resultado exige conta, pasta, ID, formato, tipo e bytes; imagens de rich text são verificadas no servidor. Upload direto de capas ainda depende de preset Cloudinary para limite de tamanho no provedor (validação client-side não constitui limite server-side). Metadados EXIF, vínculo de ativos ao proprietário na gravação do evento e política de URLs externas ainda pendentes; não invalidar capas históricas indiscriminadamente. Necessário testar contra Cloudinary isolado antes da implantação.
+- **XSS:** restringe URLs de imagens ricas a formatos raster, sem portas alternativas, query/hash ou caminhos percent-encoded; adiciona regressões. Verificar se imagens ricas legadas fora deste formato precisam de migração. Não altera renderer nem layouts.
+- **Webhook:** rejeita timestamps assinados fora de ±10 minutos, aceita segundos ou milissegundos, rejeita parâmetros duplicados/malformados. Mantém verificação de HMAC e reconciliação do provedor. Janela escolhida como candidata; validar retentativas legítimas do Mercado Pago em sandbox, não habilitar cobranças reais. A conciliação idempotente segue necessária contra duplicatas dentro da janela.
+- **Portaria:** novos grants expiram em 30 dias; guards verificam expiração, UI permite renovação, grants anteriores sem prazo mantidos para evitar bloqueio de eventos contratados. Sem TTL destrutivo, histórico mantido. Pendente migração planejada de legado e teste de revogação/expiração em Mongo real.
+
+Ainda não concluído: MFA, matriz autenticada completa, retenção/exportação/exclusão LGPD, configuração de segurança do GitHub/Vercel, monitoramento de CSP em preview e sandbox de integrações. Não fazer merge ou deploy automático. As decisões de 10 minutos e 30 dias são candidatas documentadas, sujeitas à validação de compatibilidade.

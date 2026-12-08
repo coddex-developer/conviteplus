@@ -8,7 +8,7 @@ export async function mayCheckIn(eventId:string|Types.ObjectId,scope:{organizati
  if(member&&member.active!==true)return false;
  if(member?.role==="owner")return true;
  if(member&&member.role!=="manager")return false;
- const grant=TicketGatePermissionDB.exists({eventId,organizationId:scope.organizationId,userId:scope.userId,active:true,...(!member?{standalone:true}:{})});
+ const grant=TicketGatePermissionDB.exists({eventId,organizationId:scope.organizationId,userId:scope.userId,active:true,$or:[{expiresAt:null},{expiresAt:{$gt:new Date()}}],...(!member?{standalone:true}:{})});
  if(!await(session?grant.session(session):grant))return false;
  if(member)return true;
  const user=UserDB.exists({_id:scope.userId,role:"organizer",active:true,emailVerifiedAt:{$type:"date"}});

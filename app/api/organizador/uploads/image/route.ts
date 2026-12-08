@@ -1,5 +1,6 @@
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { createHash, randomUUID } from "node:crypto";
+import { eventImageUploadParameters } from "@/lib/cloudinary-upload-policy";
 import { NextRequest, NextResponse } from "next/server";
 import { getCloudinaryCredentials } from "@/lib/admin-settings";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
@@ -19,7 +20,8 @@ async function handlePOST(request: NextRequest) {
     }
     const timestamp = Math.floor(Date.now() / 1000);
     const publicId = randomUUID();
-    const signaturePayload = `folder=${uploadFolder}&public_id=${publicId}&timestamp=${timestamp}${credentials.apiSecret}`;
+    const parameters = eventImageUploadParameters(uploadFolder, publicId, timestamp);
+    const signaturePayload = Object.entries(parameters).map(([key, value]) => key + "=" + value).join("&") + credentials.apiSecret;
     const signature = createHash("sha1").update(signaturePayload).digest("hex");
     return NextResponse.json({
       cloudName: credentials.cloudName,
@@ -28,6 +30,7 @@ async function handlePOST(request: NextRequest) {
       folder: uploadFolder,
       publicId,
       signature,
+      parameters,
     });
   } catch {
     logApiError("Erro ao preparar upload do organizador:");

@@ -19,7 +19,7 @@ export function safeRichLink(value:unknown):string|null{
 }
 export function safeRichImage(value:unknown):string|null{
  if(typeof value!=="string"||value.length>2048)return null;
- try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="res.cloudinary.com"&&!u.username&&!u.password&&/\/image\/upload\//.test(u.pathname)&&!u.pathname.toLowerCase().endsWith(".svg")?u.href:null;}catch{return null;}
+ try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="res.cloudinary.com"&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&!u.pathname.includes("%")&&/^\/[a-zA-Z0-9_-]+\/image\/upload\/.+\.(?:jpe?g|png|webp|gif|avif)$/i.test(u.pathname)?u.href:null;}catch{return null;}
 }
 export function emptyRichDocument():RichDocument{return {type:"doc",content:[{type:"paragraph"}]};}
 export function plainToRichText(value:string):RichDocument{return {type:"doc",content:value.slice(0,RICH_TEXT_LIMIT).split(/\r?\n/).map(text=>({type:"paragraph",...(text?{content:[{type:"text",text}]}:{})}))};}

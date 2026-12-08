@@ -1,4 +1,6 @@
 "use client";
+
+import { eventImageUploadParameters, validatedImageUpload } from "@/lib/cloudinary-upload-policy";
 import { SchedulePicker } from "@/components/ui/schedule-picker";
 
 
@@ -210,6 +212,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
       folder?: string;
       publicId?: string;
       signature?: string;
+      parameters?: Record<string, string>;
       message?: string;
     };
     if (
@@ -219,7 +222,8 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
       !signatureData.timestamp ||
       !signatureData.folder ||
       !signatureData.publicId ||
-      !signatureData.signature
+      !signatureData.signature ||
+      !signatureData.parameters
     ) {
       throw new Error(
         signatureData.message ?? "Não foi possível preparar o envio.",
@@ -229,9 +233,10 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
     const uploadData = new FormData();
     uploadData.set("file", file);
     uploadData.set("api_key", signatureData.apiKey);
-    uploadData.set("timestamp", String(signatureData.timestamp));
-    uploadData.set("folder", signatureData.folder);
-    uploadData.set("public_id", signatureData.publicId);
+    for (const [key, value] of Object.entries(eventImageUploadParameters(signatureData.folder, signatureData.publicId, signatureData.timestamp))) {
+      if (signatureData.parameters[key] !== value) throw new Error("Parâmetros de upload inválidos.");
+      uploadData.set(key, value);
+    }
     uploadData.set("signature", signatureData.signature);
     const uploadResponse = await fetch(
       `https://api.cloudinary.com/v1_1/${encodeURIComponent(signatureData.cloudName)}/image/upload`,
@@ -240,15 +245,13 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
     const uploadResult = (await uploadResponse.json()) as {
       secure_url?: string;
       resource_type?: string;
+      public_id?: string;
+      format?: string;
+      bytes?: number;
       error?: { message?: string };
     };
-    const imageUrl = uploadResult.secure_url;
-    if (
-      !uploadResponse.ok ||
-      uploadResult.resource_type !== "image" ||
-      typeof imageUrl !== "string" ||
-      !imageUrl.startsWith("https://res.cloudinary.com/")
-    ) {
+    const imageUrl = validatedImageUpload(uploadResult, signatureData.cloudName, signatureData.folder, signatureData.publicId);
+    if (!uploadResponse.ok || !imageUrl) {
       const cloudinaryError = uploadResult.error?.message;
       if (
         cloudinaryError &&
@@ -261,7 +264,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
         );
       }
       throw new Error(
-        cloudinaryError ?? "O Cloudinary não conseguiu armazenar a imagem.",
+        "O Cloudinary não conseguiu armazenar a imagem.",
       );
     }
 
