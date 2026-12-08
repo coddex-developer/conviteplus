@@ -55,6 +55,22 @@ export async function readBoundedJson(request,maxBytes){
  }finally{reader.releaseLock();}
 }
 
+// Next may expose a stream even when the incoming request contains no bytes.
+async function requireEmptyBody(request){
+ if(!["0",null].includes(request.headers.get("content-length")))fail("INVALID_BODY");
+ const reader=request.body?.getReader();
+ if(!reader)return;
+ try{
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)return;
+   if(value.byteLength!==0)fail("INVALID_BODY");
+  }
+ }catch{
+  void reader.cancel().catch(()=>{});
+  fail("INVALID_BODY");
+ }finally{reader.releaseLock();}
+}
 export function isSameOriginMutation(request){
  try{
   const raw=request.headers.get("origin");
@@ -90,9 +106,7 @@ export function defineRoute({method,authorize,rateLimit,schema,bodyMode="json",m
    if(mutation&&!isSameOriginMutation(request))fail("INVALID_ORIGIN");
    if(await rateLimit({subject:principal.subject,method,requestId})!==true)fail("RATE_LIMITED");
    let input;
-   if(mutation&&bodyMode==="none"){
-    if(request.body!==null||!["0",null].includes(request.headers.get("content-length")))fail("INVALID_BODY");
-   }
+   if(mutation&&bodyMode==="none")await requireEmptyBody(request);
    if(mutation&&bodyMode==="json"){
     const parsed=schema.safeParse(await readBoundedJson(request,maxBytes));
     if(!parsed.success)fail("INVALID_BODY");
