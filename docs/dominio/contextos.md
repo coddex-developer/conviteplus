@@ -1,10 +1,10 @@
 # A1 — Contextos delimitados (proposta, sem migração)
 
-Referência: master 72f3fa0. Os modelos citados existem; fronteiras e interfaces são propostas, não garantias sobre as dependências atuais.
+Referência estrutural: master 72f3fa0; nomes de arquivos e autenticação administrativa conferidos na árvore c0d11b6. Fronteiras e interfaces são propostas, não garantias sobre as dependências atuais. O arquivo models/AdminDB.ts está vazio: não representa um modelo ativo. O administrador é autenticado em lib/admin-auth.ts via UserDB com role admin e sessão admin.
 
 | Contexto | Modelos / código atuais | Invariante de fronteira |
 |---|---|---|
-| Identidade e acesso | AdminDB, UserDB, GuestAccountDB, SessionDB, GuestOtpDB, GoogleOAuthFlowDB | Autenticação, ator e escopo; não decide cobrança |
+| Identidade e acesso | UserDB (admin/organizador), GuestAccountDB, SessionDB, GuestOtpDB, GoogleOAuthFlowDB | Autenticação, ator e escopo; não decide cobrança |
 | Organização | OrganizationDB, OrganizationMemberDB | Vínculo e perfil; não decide limites |
 | Eventos | EventDB, event-publication-status | Ciclo de vida e modalidade; não altera direitos diretamente |
 | Convite e personalização | InvitationTemplateDB, InvitationRevisionDB, invitation-design, EventDB.invitationPublished | Preservar schema, aparência e dados antigos |

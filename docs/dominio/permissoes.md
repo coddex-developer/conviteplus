@@ -1,6 +1,6 @@
 # A1 — Matriz de permissões (proposta para revisão)
 
-Confirmado no schema atual: OrganizationMemberDB.role aceita owner e manager; TicketGatePermissionDB é separado. Admin e convidado possuem sessões próprias. Não se pode deduzir autorização de um nome de papel; as guardas de cada rota devem ser revisadas.
+Confirmado no schema atual: OrganizationMemberDB.role aceita owner e manager; TicketGatePermissionDB é separado. Admin e convidado possuem sessões próprias. Verificado em c0d11b6: lib/admin-auth.ts exige sessão admin, configuração administrativa presente e UserDB com role admin, login configurado e active true. TicketGatePermissionDB vincula eventId, organizationId e userId, com active e standalone; isso é evidência do schema, não uma autorização isolada. Não se pode deduzir autorização de um nome de papel; as guardas de cada rota devem ser revisadas.
 
 | Papel | Escopo proposto | Ações esperadas, sujeitas à regra existente |
 |---|---|---|
