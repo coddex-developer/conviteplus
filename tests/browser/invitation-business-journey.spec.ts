@@ -23,11 +23,10 @@ function isolatedDatabase() {
 test("draft, approved credit, publication, RSVP updates, unpublish and republish", async ({ playwright }) => {
   test.setTimeout(90000);
   const client = isolatedDatabase();
-  const eventId = new ObjectId();
+  let eventId = new ObjectId();
+  const eventName = "Jornada sintética CI " + eventId;
   const chargeId = new ObjectId();
-  const path = "/api/organizador/eventos/" + eventId;
-  const rsvp = "/api/rsvp/" + eventId;
-  const token = createHmac("sha256", ciSecret).update("conviteplus:event-invitation:" + eventId).digest("base64url");
+  const eventsPath = "/api/organizador/eventos";
   const makeApi = (role?: string, letter?: string) => playwright.request.newContext({
     baseURL: origin,
     extraHTTPHeaders: {
@@ -52,22 +51,55 @@ test("draft, approved credit, publication, RSVP updates, unpublish and republish
       providerUpdatedAt: new Date(), packageCreditGrant: cost * 2,
       packageCreditConsumed: 0, peoplePerEvent: 20, refundedAmountCents: 0,
     });
-    await db.collection("eventdbs").insertOne({
-      _id: eventId, organizationId, ticketingMode: false, published: false, archivedAt: null,
-      eventName: "Jornada sintética CI", image: "/images/logo.png", dateOfEvent: "2030-06-12",
+    const consumedCredits = async () => (await db.collection("checkoutchargedbs").findOne({ _id: chargeId }))?.packageCreditConsumed;
+    const fields = {
+      eventName, image: "/images/logo.png", dateOfEvent: "2030-06-12",
       timeOfEvent: "16:00", addressOfEvent: "Local de teste", city: "Brasília", state: "DF",
       locationUrl: "", companionPolicy: "anyone", allowCompanions: true,
-      maxCompanionsPerGuest: 2, allowOpenList: true, allowRsvpChanges: true,
-      emailNotificationsEnabled: false, invitationVersion: 1,
-      invitationDraft: { template: "onda-de-seda", message: "Convite sintético." },
-      rsvpDeadline: null,
-    });
-    const publish = () => owner.patch(path, { data: { published: true, benefitKind: "package" } });
+      maxCompanionsPerGuest: 2, allowOpenList: true, allowRsvpChanges: true, rsvpDeadline: null,
+    };
+    const created = await owner.post(eventsPath, { data: { ...fields, design: { template: "onda-de-seda", message: "Convite sintético." } } });
+    expect(created.status(), await created.text()).toBe(201);
+    const draft = (await created.json()).event;
+    eventId = new ObjectId(draft._id);
+    expect(draft.published).toBe(false);
+    const path = eventsPath + "/" + eventId;
+    const rsvp = "/api/rsvp/" + eventId;
+    const token = createHmac("sha256", ciSecret).update("conviteplus:event-invitation:" + eventId).digest("base64url");
+
+    // Next can canonicalize loopback hostnames in nextUrl. Probe only with invalid
+    // payloads (no write), then use the exact accepted Origin for all mutations.
+    // Never relax the application's origin check, and reject a non-local origin.
+    let mutationOrigin: string | undefined;
+    for (const candidate of [origin, "http://localhost:3100"]) {
+      const probe = await owner.patch(path, { headers: { Origin: candidate }, data: { invalidField: true } });
+      if (probe.status() === 400) { mutationOrigin = candidate; break; }
+      expect(probe.status(), await probe.text()).toBe(403);
+    }
+    expect(mutationOrigin, "No exact local Origin accepted by Next").toBeTruthy();
+    const headers = { Origin: mutationOrigin! };
+    expect((await owner.patch(path, { headers: { Origin: "https://example.invalid" }, data: { published: true, benefitKind: "package" } })).status()).toBe(403);
+
+    const messageRich = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Mensagem rica CI", marks: [{ type: "bold" }] }] }] };
+    const design = { template: "onda-de-seda", message: "Mensagem rica CI", messageRich, opening: "envelope", photoPositionX: 35, photoPositionY: 65 };
+    const studioPayload = { ...fields, invitationVersion: draft.invitationVersion ?? 0, design, gifts: [], publishDesign: false };
+    expect((await outsider.patch(path + "/studio", { headers, data: studioPayload })).status()).toBe(404);
+    const saved = await owner.patch(path + "/studio", { headers, data: studioPayload });
+    expect(saved.status(), await saved.text()).toBe(200);
+    expect((await saved.json()).version).toBe(studioPayload.invitationVersion + 1);
+    expect((await owner.patch(path + "/studio", { headers, data: studioPayload })).status()).toBe(409);
+    const savedDraft = await db.collection("eventdbs").findOne({ _id: eventId });
+    expect(savedDraft).toMatchObject({ published: false, invitationDraft: { ...design } });
+    expect(savedDraft?.invitationPublished).toBeUndefined();
+    expect(await consumedCredits()).toBe(0);
+
+    const publish = () => owner.patch(path, { headers, data: { published: true, benefitKind: "package" } });
     const publicInvitation = () => anonymous.get(rsvp + "/invitation", { headers: { "X-Invitation-Token": token } });
-    const consumed = async () => (await db.collection("checkoutchargedbs").findOne({ _id: chargeId }))?.packageCreditConsumed;
+    const consumed = consumedCredits;
 
     expect((await publicInvitation()).status()).toBe(404);
-    expect((await outsider.patch(path, { data: { published: true, benefitKind: "package" } })).status()).toBe(404);
+    expect((await outsider.get(path)).status()).toBe(404);
+    expect((await outsider.patch(path, { headers, data: { published: true, benefitKind: "package" } })).status()).toBe(404);
     const denied = await publish();
     expect(denied.status()).toBe(409);
     expect((await denied.json()).code).toBe("NO_PUBLICATION_CREDITS");
@@ -75,9 +107,12 @@ test("draft, approved credit, publication, RSVP updates, unpublish and republish
 
     // Characterize application behavior after verified payment state; this is NOT a webhook test.
     await db.collection("checkoutchargedbs").updateOne({ _id: chargeId }, { $set: { status: "approved" } });
-    expect((await publish()).status()).toBe(200);
+    const published = await publish();
+    expect(published.status(), await published.text()).toBe(200);
     expect(await consumed()).toBe(cost);
     expect((await publicInvitation()).status()).toBe(200);
+    const publicData = await (await publicInvitation()).json();
+    expect(publicData.invitationDesign).toMatchObject(design);
     const link = await owner.get(path + "/convite");
     expect(link.status()).toBe(200);
     expect((await link.json()).path).toBe("/convite/" + eventId + "?token=" + encodeURIComponent(token));
@@ -100,7 +135,7 @@ test("draft, approved credit, publication, RSVP updates, unpublish and republish
     expect(await stored()).toMatchObject({ status: "declined", companionCount: 0, childCompanionCount: 0 });
     expect(await db.collection("rsvpdbs").countDocuments({ eventId })).toBe(1);
 
-    expect((await owner.patch(path, { data: { published: false } })).status()).toBe(200);
+    expect((await owner.patch(path, { headers, data: { published: false } })).status()).toBe(200);
     expect((await publicInvitation()).status()).toBe(404);
     expect((await guest.patch(rsvp, { data: { status: "confirmed" } })).status()).toBe(404);
     expect(await consumed()).toBe(cost);
@@ -113,13 +148,21 @@ test("draft, approved credit, publication, RSVP updates, unpublish and republish
     expect((await exhausted.json()).code).toBe("NO_PUBLICATION_CREDITS");
     expect(await consumed()).toBe(cost * 2);
     expect((await publicInvitation()).status()).toBe(404);
+    // Expired invitation: retain its title only, and reject further RSVP updates.
+    // Direct fixture transition avoids waiting for wall time; no financial operation.
+    await db.collection("eventdbs").updateOne({ _id: eventId }, { $set: { published: true, rsvpDeadline: new Date("2000-01-01T00:00:00Z") } });
+    const closed = await publicInvitation();
+    expect(closed.status()).toBe(200);
+    expect(await closed.json()).toEqual({ _id: String(eventId), eventName, deadlinePassed: true });
+    expect((await guest.patch(rsvp, { data: { status: "confirmed" } })).status()).toBe(410);
   } finally {
     try {
       const db = client.db();
-      for (const name of ["rsvpdbs", "rsvpchangeNotificationdbs", "eventpublicationdbs", "billingledgerdbs"]) {
+      for (const name of ["rsvpdbs", "rsvpchangenotificationdbs", "eventpublicationdbs", "billingledgerdbs", "invitationrevisiondbs", "giftitemdbs"]) {
         await db.collection(name).deleteMany({ eventId });
       }
-      await db.collection("eventdbs").deleteOne({ _id: eventId });
+      await db.collection("auditlogdbs").deleteMany({ resourceId: eventId });
+      await db.collection("eventdbs").deleteOne({ _id: eventId, organizationId, eventName });
       await db.collection("checkoutchargedbs").deleteOne({ _id: chargeId });
     } finally {
       await client.close();
