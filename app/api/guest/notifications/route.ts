@@ -1,21 +1,28 @@
 import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import {
   getGuestSessionIdentity,
-  guestAuthorizationError,
 } from "@/lib/guest-auth";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPDB from "@/models/RSVPDB";
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import {defineRoute,RouteError} from "@/shared/http/route";
+import {rateLimit} from "@/shared/http/rate-limit";
 import * as z from "zod";
 
-export async function GET(request: NextRequest) {
-  const identity = await getGuestSessionIdentity(request);
-  if (!identity) return guestAuthorizationError();
-  const lookup = { accountId: identity.accountId };
-
-  try {
+async function authorize(request:NextRequest){
+ try{
+  const identity=await getGuestSessionIdentity(request);
+  return identity?{subject:identity.accountId}:null;
+ }catch{throw new RouteError("UNAVAILABLE");}
+}
+const ReadSchema=z.object({ids:z.array(z.string().regex(/^[a-f0-9]{24}$/i)).min(1).max(100)}).strict();
+const read=defineRoute<NextRequest,{subject:string}>({
+ method:"GET",authorize,
+ rateLimit:({subject})=>rateLimit("guest:notifications:read",subject,120,60),
+ async execute({principal}){
+  const lookup={accountId:principal.subject};
     await dbConnect();
     const responseLookup = { ...lookup, guestResponseAt: { $type: "date" }, guestResponseDismissedAt: null };
     const [notifications, unreadCount, responses, responseUnreadCount] = await Promise.all([
@@ -43,7 +50,7 @@ export async function GET(request: NextRequest) {
       .lean();
     const eventById = new Map(events.map((event) => [String(event._id), event]));
 
-    return NextResponse.json({
+    return {
       notifications: [...notifications.map(notification => ({ ...notification, kind: "participation" as const, noticeAt: notification.updatedAt, noticeReadAt: notification.guestReadAt })), ...responses.map(response => ({ ...response, kind: "rsvp" as const, noticeAt: response.guestResponseAt, noticeReadAt: response.guestResponseReadAt }))].sort((a, b) => new Date(b.noticeAt).getTime() - new Date(a.noticeAt).getTime()).slice(0, 50).flatMap((notification) => {
         const event = eventById.get(String(notification.eventId));
         if (!event) return [];
@@ -64,81 +71,43 @@ export async function GET(request: NextRequest) {
         ];
       }),
       unreadCount: unreadCount + responseUnreadCount,
-    }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch (error) {
-    console.error("Erro ao carregar notificações do convidado:", error);
-    return NextResponse.json(
-      { message: "Não foi possível carregar suas notificações" },
-      { status: 500 },
-    );
-  }
-}
-
-export async function PATCH(request: NextRequest) {
-  const identity = await getGuestSessionIdentity(request);
-  if (!identity) return guestAuthorizationError();
-  const lookup = { accountId: identity.accountId };
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ message: "Corpo JSON inválido" }, { status: 400 });
-  }
-  const result = z
-    .object({
-      ids: z.array(z.string().regex(/^[a-f\d]{24}$/i)).min(1).max(100),
-    })
-    .strict()
-    .safeParse(body);
-  if (!result.success) {
-    return NextResponse.json(
-      { message: "Informe notificações válidas" },
-      { status: 400 },
-    );
-  }
-
-  try {
+    };
+ }
+});
+const mark=defineRoute<NextRequest,{subject:string},z.infer<typeof ReadSchema>>({
+ method:"PATCH",authorize,
+ rateLimit:({subject})=>rateLimit("guest:notifications:mark",subject,60,60),
+ schema:ReadSchema,maxBytes:4096,
+ async execute({principal,input}){
+  const lookup={accountId:principal.subject};
     await dbConnect();
     const update = await ParticipationRequestDB.updateMany(
       {
-        _id: { $in: result.data.ids },
+        _id: { $in: input.ids },
         ...lookup,
         status: { $in: ["approved", "rejected"] },
         guestReadAt: null,
       },
       { $set: { guestReadAt: new Date() } },
     );
-    const responseUpdate = await RSVPDB.updateMany({ _id: { $in: result.data.ids }, ...lookup, guestResponseAt: { $type: "date" }, guestResponseReadAt: null, guestResponseDismissedAt: null }, { $set: { guestResponseReadAt: new Date() } }, { timestamps: false });
-    return NextResponse.json({ markedRead: update.modifiedCount + responseUpdate.modifiedCount });
-  } catch (error) {
-    console.error("Erro ao marcar notificações do convidado como lidas:", error);
-    return NextResponse.json(
-      { message: "Não foi possível atualizar suas notificações" },
-      { status: 500 },
-    );
-  }
-}
-
-export async function DELETE(request: NextRequest) {
-  const identity = await getGuestSessionIdentity(request);
-  if (!identity) return guestAuthorizationError();
-  const lookup = { accountId: identity.accountId };
-
-  try {
+    const responseUpdate = await RSVPDB.updateMany({ _id: { $in: input.ids }, ...lookup, guestResponseAt: { $type: "date" }, guestResponseReadAt: null, guestResponseDismissedAt: null }, { $set: { guestResponseReadAt: new Date() } }, { timestamps: false });
+    return {markedRead:update.modifiedCount+responseUpdate.modifiedCount};
+ }
+});
+const clear=defineRoute<NextRequest,{subject:string}>({
+ method:"DELETE",bodyMode:"none",authorize,
+ rateLimit:({subject})=>rateLimit("guest:notifications:clear",subject,20,60),
+ async execute({principal}){
+  const lookup={accountId:principal.subject};
     await dbConnect();
     const result = await ParticipationRequestDB.updateMany(
       { ...lookup, guestDismissedAt: null },
       { $set: { guestDismissedAt: new Date() } },
     );
     const responseUpdate = await RSVPDB.updateMany({ ...lookup, guestResponseAt: { $type: "date" }, guestResponseDismissedAt: null }, { $set: { guestResponseDismissedAt: new Date() } }, { timestamps: false });
-    return NextResponse.json({ cleared: result.modifiedCount + responseUpdate.modifiedCount });
-  } catch (error) {
-    console.error("Erro ao limpar notificações do convidado:", error);
-    return NextResponse.json(
-      { message: "Não foi possível limpar suas notificações" },
-      { status: 500 },
-    );
-  }
-}
-
+    return {cleared:result.modifiedCount+responseUpdate.modifiedCount};
+ }
+});
+export async function GET(request:NextRequest){return read(request);}
+export async function PATCH(request:NextRequest){return mark(request);}
+export async function DELETE(request:NextRequest){return clear(request);}
