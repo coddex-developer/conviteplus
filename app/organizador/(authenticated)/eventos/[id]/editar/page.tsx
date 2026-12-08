@@ -21,7 +21,7 @@ async function EditEvent({ params }: { params: Promise<{ id: string }> }) {
   ]);
   if (event.archivedAt) redirect(`/organizador/eventos/${id}`);
 
-  if (event.ticketingMode) return <TicketEventForm initial={{ id, published:event.published===true,eventName: event.eventName, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, image: event.image, locationUrl: event.locationUrl ?? "", ticketDescription: event.ticketDescription ?? invitationDesignForClient(event.invitationDraft ?? event.invitationPublished)?.message ?? "", ticketCategory: event.ticketCategory ?? "", ticketAgeRating: event.ticketAgeRating ?? "", ticketEndsAt: event.ticketEndsAt ?? null }} />;
+  if (event.ticketingMode) return <TicketEventForm initial={{ id, published:event.published===true,localCoverPending:event.localCoverPending===true,eventName: event.eventName, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, addressOfEvent: event.addressOfEvent, city: event.city, state: event.state, image: event.image, locationUrl: event.locationUrl ?? "", ticketDescription: event.ticketDescription ?? invitationDesignForClient(event.invitationDraft ?? event.invitationPublished)?.message ?? "", ticketCategory: event.ticketCategory ?? "", ticketAgeRating: event.ticketAgeRating ?? "", ticketEndsAt: event.ticketEndsAt ?? null }} />;
   if (!inviteEditor) {
     return (
       <section className="mx-auto max-w-3xl space-y-5">
