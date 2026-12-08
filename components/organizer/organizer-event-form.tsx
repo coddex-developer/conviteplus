@@ -1,4 +1,5 @@
 "use client";
+import {TimePicker} from "@/components/ui/time-picker";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -152,14 +153,13 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
           />
         </Field>
         <Field label="Horário" htmlFor="organizer-event-time" required error={errors.timeOfEvent}>
-          <Input
+          <TimePicker
             aria-invalid={Boolean(errors.timeOfEvent)}
             className="h-11"
             id="organizer-event-time"
             min={eventDate === today ? currentTime : undefined}
             name="timeOfEvent"
-            onChange={(event) => {
-              const time = event.target.value;
+            onValueChange={(time) => {
               setEventTime(time);
               const eventAt = parseEventDateTime(eventDate, time);
               const deadlineAt = parseEventDateTime(deadlineDate, deadlineTime);
@@ -170,7 +170,6 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
               }
             }}
             required
-            type="time"
             value={eventTime}
           />
         </Field>
@@ -208,7 +207,7 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
           />
         </Field>
         <Field htmlFor="organizer-event-deadline-time" label="Horário-limite">
-          <Input
+          <TimePicker
             aria-invalid={Boolean(errors.rsvpDeadline)}
             className="h-11"
             disabled={!deadlineDate}
@@ -216,8 +215,7 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
             max={deadlineDate === eventDate ? eventTime || undefined : undefined}
             min={deadlineDate === today ? currentTime : undefined}
             name="rsvpDeadlineTime"
-            onChange={(event) => setDeadlineTime(event.target.value)}
-            type="time"
+            onValueChange={setDeadlineTime}
             value={deadlineTime}
           />
         </Field>

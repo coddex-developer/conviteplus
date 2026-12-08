@@ -1,4 +1,5 @@
 "use client";
+import {TimePicker} from "@/components/ui/time-picker";
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
@@ -870,14 +871,12 @@ export function InvitationStudio({
                       label="Horário"
                       required
                     >
-                      <Input
+                      <TimePicker
                         aria-invalid={scheduleIssue?.field === "timeOfEvent"}
                         id={inputId("timeOfEvent")}
-                        maxLength={160}
                         min={draft.dateOfEvent === today ? currentTime : undefined}
-                        onChange={(event) => updateEventTime(event.target.value)}
+                        onValueChange={updateEventTime}
                         required
-                        type="time"
                         className="min-w-0 px-2 h-11"
                         value={draft.timeOfEvent}
                       />
@@ -942,15 +941,14 @@ export function InvitationStudio({
                         />
                       </Field>
                       <Field htmlFor={inputId("deadline-time")} label="Horário-limite">
-                        <Input
+                        <TimePicker
                           aria-invalid={scheduleIssue?.field === "rsvpDeadline"}
                           disabled={!draft.rsvpDeadline}
                           id={inputId("deadline-time")}
                           min={draft.rsvpDeadline.slice(0, 10) === today ? currentTime : undefined}
                           max={draft.rsvpDeadline.slice(0, 10) === draft.dateOfEvent ? draft.timeOfEvent || undefined : undefined}
-                          onChange={(event) => updateDeadlineTime(event.target.value)}
-                          className="min-w-0 px-2 h-11" type="time"
-                          value={draft.rsvpDeadline.slice(11, 16)}
+                          onValueChange={updateDeadlineTime}
+                          className="min-w-0 px-2 h-11" value={draft.rsvpDeadline.slice(11, 16)}
                         />
                       </Field>
                     </div>)}

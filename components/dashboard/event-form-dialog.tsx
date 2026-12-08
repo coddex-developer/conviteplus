@@ -1,4 +1,5 @@
 "use client";
+import {TimePicker} from "@/components/ui/time-picker";
 import { SchedulePicker } from "@/components/ui/schedule-picker";
 
 
@@ -456,11 +457,10 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
             <div className="space-y-2 text-sm font-medium"><label htmlFor="dashboard-event-date">Data</label><SchedulePicker id="dashboard-event-date" label="Data do evento" required value={form.dateOfEvent} onChange={value=>update("dateOfEvent",value)} /></div>
             <label className="space-y-2 text-sm font-medium">
               Horário
-              <input
+              <TimePicker id="dashboard-event-time" aria-label="Horário"
                 className={inputClass}
-                onChange={(e) => update("timeOfEvent", e.target.value)}
+                onValueChange={value => update("timeOfEvent",value)}
                 required
-                type="time"
                 value={form.timeOfEvent}
               />
             </label>
