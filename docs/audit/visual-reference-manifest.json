@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "repository": "coddex-developer/conviteplus",
+  "referenceCommit": "2781c3fe875d8e9eb2b52c0be7ada4a073ba225c",
+  "runId": 48059018689,
+  "artifactId": 16167356749,
+  "artifactName": "conviteplus-invitation-visual",
+  "archiveBytes": 85181947,
+  "archiveSha256": "2408d74e4a206bc866d04d2917abdefcd577ea69c1552b7c7daf1d9323df2167",
+  "expiresAt": "2026-12-22T12:27:29Z",
+  "files": 132,
+  "captures": {
+    "invitation": 62,
+    "opening": 4,
+    "closed": 2,
+    "darkRoot": 2
+  },
+  "geometryRecords": 62,
+  "archiveIntegrity": "ZIP CRC and SHA-256 verified 2026-12-08; synthetic fixtures only",
+  "reviewStatus": "pending visual review; archival copy retrieved, permanent repository storage not established"
+}
