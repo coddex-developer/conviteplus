@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { validOAuthTestProof } from "@/lib/oauth-test";
 import { consumeGoogleOAuthFlow } from "@/lib/google-oauth-flow";
 import OAuthRevisionDB from "@/models/OAuthRevisionDB";
@@ -105,10 +106,10 @@ function fail(request: NextRequest, code: string, mode: string) {
   );
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const state = request.nextUrl.searchParams.get("state");
   const stateFlow = state ? await consumeGoogleOAuthFlow(state).catch((error) => {
-    console.error("Não foi possível recuperar o fluxo OAuth.", error);
+    logApiError("/api/guest/auth/google/callback");
     return null;
   }) : null;
   const savedMode = request.cookies.get(MODE_COOKIE)?.value;
@@ -166,7 +167,7 @@ export async function GET(request: NextRequest) {
       cache: "no-store",
     });
     if (!tokenResponse.ok) {
-      console.error("Google OAuth recusou a troca do código:", tokenResponse.status);
+      logApiError("/api/guest/auth/google/callback:exchange");
       return fail(request, "exchange", mode);
     }
     const tokenData = (await tokenResponse.json()) as { id_token?: string; access_token?: string };
@@ -317,8 +318,18 @@ export async function GET(request: NextRequest) {
     const response = redirectTo(request, destination, true);
     if (mode !== "link") await issueSession(response, "guest", String(account._id));
     return response;
-  } catch (error) {
-    console.error("Erro no callback de autenticação Google:", error);
+  } catch {
+    logApiError("/api/guest/auth/google/callback");
     return fail(request, "server", mode);
   }
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/guest/auth/google/callback",
+  kind: "callback",
+  body: { type: "none" },
+  origin: "none",
+  rate: { limit: 60, seconds: 60 },
+  response: "preserve"
+}, handleGET);

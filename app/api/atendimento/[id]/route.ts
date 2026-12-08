@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { recordAudit } from "@/lib/audit";
@@ -29,7 +30,7 @@ async function access(request: NextRequest, context: Context) {
   return { viewer, filter: { _id: id, ...viewer.scope } };
 }
 
-export async function GET(request: NextRequest, context: Context) {
+async function handleGET(request: NextRequest, context: Context) {
   const result = await access(request, context);
   if (result.failure) return result.failure;
   const before = request.nextUrl.searchParams.get("before");
@@ -67,7 +68,7 @@ export async function GET(request: NextRequest, context: Context) {
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
-export async function POST(request: NextRequest, context: Context) {
+async function handlePOST(request: NextRequest, context: Context) {
   try {
     const result = await access(request, context);
     if (result.failure) return result.failure;
@@ -113,7 +114,7 @@ export async function POST(request: NextRequest, context: Context) {
   }
 }
 
-export async function PATCH(request: NextRequest, context: Context) {
+async function handlePATCH(request: NextRequest, context: Context) {
   try {
     const result = await access(request, context);
     if (result.failure) return result.failure;
@@ -154,3 +155,33 @@ export async function PATCH(request: NextRequest, context: Context) {
     return error("Não foi possível atualizar o chamado.", 500);
   }
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/atendimento/[id]",
+  kind: "private",
+  authorize: async (request) => { const role = z.enum(supportRoles).safeParse(request.nextUrl.searchParams.get("role")); const actor = role.success ? await getSupportViewer(request, role.data) : null; return actor ? { subject: actor.role + ":" + actor.id } : null; },
+  body: { type: "none" },
+  origin: "none",
+  rate: { limit: 120, seconds: 60 }
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/atendimento/[id]",
+  kind: "private",
+  authorize: async (request) => { const role = z.enum(supportRoles).safeParse(request.nextUrl.searchParams.get("role")); const actor = role.success ? await getSupportViewer(request, role.data) : null; return actor ? { subject: actor.role + ":" + actor.id } : null; },
+  body: { type: "json", maxBytes: 24576 },
+  origin: "same-origin",
+  rate: { limit: 30, seconds: 60 }
+}, handlePOST);
+
+export const PATCH = withApiContract({
+  method: "PATCH",
+  route: "/api/atendimento/[id]",
+  kind: "private",
+  authorize: async (request) => { const role = z.enum(supportRoles).safeParse(request.nextUrl.searchParams.get("role")); const actor = role.success ? await getSupportViewer(request, role.data) : null; return actor ? { subject: actor.role + ":" + actor.id } : null; },
+  body: { type: "json", maxBytes: 1024 },
+  origin: "same-origin",
+  rate: { limit: 30, seconds: 60 }
+}, handlePATCH);

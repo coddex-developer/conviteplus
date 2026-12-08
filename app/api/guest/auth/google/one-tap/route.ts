@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
@@ -13,14 +14,15 @@ const Body = z.object({
   next: z.string().max(2048).optional(),
 }).strict();
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const settings = await getGoogleOAuthSettings();
   if (!settings.enabled) {
     return NextResponse.json({ message: "A autenticação Google está indisponível." }, { status: 503 });
   }
   const origin = request.headers.get("origin");
   const allowedOrigin = settings.publicAppUrl ? new URL(settings.publicAppUrl).origin : request.nextUrl.origin;
-  if (!origin || origin !== allowedOrigin) {
+  const site = request.headers.get("sec-fetch-site");
+  if (!origin || origin !== allowedOrigin || (site !== null && site !== "same-origin")) {
     return NextResponse.json({ message: "Origem inválida." }, { status: 403 });
   }
   const parsed = Body.safeParse(await request.json().catch(() => null));
@@ -100,8 +102,18 @@ export async function POST(request: NextRequest) {
     }, { headers: { "Cache-Control": "no-store" } });
     await issueSession(response, "guest", String(account._id));
     return response;
-  } catch (error) {
-    console.error("Erro ao autenticar Google One Tap:", error);
+  } catch {
+    logApiError("/api/guest/auth/google/one-tap");
     return NextResponse.json({ message: "Não foi possível concluir a autenticação." }, { status: 502 });
   }
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/guest/auth/google/one-tap",
+  kind: "public",
+  body: { type: "json", maxBytes: 32768 },
+  origin: "handler",
+  reason: "The handler validates the configured Google OAuth public origin and Sec-Fetch-Site before token verification; the shared public rate guard runs first.",
+  rate: { limit: 20, seconds: 60 }
+}, handlePOST);

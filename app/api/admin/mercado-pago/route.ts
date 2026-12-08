@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
@@ -67,7 +68,7 @@ async function verifyAccount(mode: MercadoPagoMode, accessToken: string) {
   return { collectorId: String(account.data.id), testSeller };
 }
 
-export async function PUT(request: NextRequest) {
+async function handlePUT(request: NextRequest) {
   try {
     const actor = await getAdminSession(request);
     if (!actor) return problem("Acesso não autorizado. Entre novamente no painel.", 401);
@@ -124,7 +125,7 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     if (!(await getAdminSession(request))) return problem("Acesso não autorizado. Entre novamente no painel.", 401);
 
@@ -151,7 +152,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     const actor = await getAdminSession(request);
     if (!actor) return problem("Acesso não autorizado. Entre novamente no painel.", 401);
@@ -176,8 +177,29 @@ export async function PATCH(request: NextRequest) {
       testModeEnabled: saved.mercadoPagoTestMode === true,
       activeMode: saved.mercadoPagoTestMode === true ? "test" : "production",
     });
-  } catch (error) {
-    console.error("Não foi possível alterar o modo do Mercado Pago.", error);
+  } catch  {
+    logApiError("/api/admin/mercado-pago");
     return problem("Não foi possível alterar o modo do Mercado Pago.", 500);
   }
 }
+
+export const PUT = withApiContract({
+  method: "PUT", route: "/api/admin/mercado-pago", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 10, seconds: 60 },
+}, handlePUT);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/admin/mercado-pago", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 10, seconds: 60 },
+}, handlePOST);
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/admin/mercado-pago", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 10, seconds: 60 },
+}, handlePATCH);

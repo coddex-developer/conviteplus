@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import {allowEmailAuth} from "@/lib/auth-request-guard";
 import {sameOrigin} from "@/lib/ticketing/same-origin";
@@ -16,7 +17,7 @@ const VerifyOtpSchema = z.object({
   email: z.string().trim().max(254),
   code: z.string().trim().regex(/^\d{6}$/),
   purpose: z.literal("login").default("login"),
-});
+}).strict();
 
 function accountForClient(account: {
   _id: unknown;
@@ -36,7 +37,7 @@ function accountForClient(account: {
   };
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
   const body=await readSmallJson(request,2048);
 
@@ -106,10 +107,20 @@ export async function POST(request: NextRequest) {
         { status: 409 },
       );
     }
-    console.error("Erro ao validar acesso por e-mail:", error);
+    logApiError("/api/guest/auth/email/verify");
     return NextResponse.json(
       { message: "Não foi possível concluir o acesso" },
       { status: 500 },
     );
   }
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/guest/auth/email/verify",
+  kind: "public",
+  body: { type: "json", maxBytes: 2048 },
+  origin: "same-origin",
+  rate: "handler",
+  reason: "allowEmailAuth enforces IP, email and global atomic rate limits; guest-otp enforces cooldown, expiry and single-use proof in handler."
+}, handlePOST);

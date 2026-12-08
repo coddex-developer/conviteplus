@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import dbConnect from "@/lib/mongodb";
@@ -53,7 +54,7 @@ function isEmptyProbe(body: unknown, request: NextRequest) {
   return (body === null || emptyObject) && !signature && !requestId && !id;
 }
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ mode: string }> }) {
+async function handleGET(request: NextRequest, { params }: { params: Promise<{ mode: string }> }) {
   const { mode } = await params;
   if (mode !== "test" && mode !== "production") {
     return new NextResponse(null, { status: 404 });
@@ -64,17 +65,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   });
 }
 
-export async function HEAD(request: NextRequest, context: { params: Promise<{ mode: string }> }) {
-  return GET(request, context);
+async function handleHEAD(request: NextRequest, context: { params: Promise<{ mode: string }> }) {
+  return handleGET(request, context);
 }
 
-export async function OPTIONS(request: NextRequest, context: { params: Promise<{ mode: string }> }) {
-  const response = await GET(request, context);
+async function handleOPTIONS(request: NextRequest, context: { params: Promise<{ mode: string }> }) {
+  const response = await handleGET(request, context);
   response.headers.set("Allow", "GET, HEAD, POST, OPTIONS");
   return response;
 }
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ mode: string }> }) {
+async function handlePOST(request: NextRequest, { params }: { params: Promise<{ mode: string }> }) {
   const { mode } = await params;
   if (mode !== "test" && mode !== "production") {
     return new NextResponse(null, { status: 404 });
@@ -260,7 +261,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           await notifyOrganizationOwner("subscription_cancelled",order.organizationId,{mode,dedupeKey:`subscription_cancelled:${cancelledSubscription._id}:${cancelledSubscription.expiresAt.toISOString()}`,payload:{planName:cancelledSubscription.planName,scheduled:cancelledSubscription.expiresAt.getTime()>Date.now(),expiresAt:cancelledSubscription.expiresAt.toISOString()}});
           const {flushOutboxSoon}=await import("@/lib/notifications/flush");flushOutboxSoon(3);
           }
-        }catch(error){console.error("Falha ao agendar aviso de cancelamento",error);}
+        }catch {logApiError("Falha ao agendar aviso de cancelamento");}
       }
     }
 
@@ -280,7 +281,39 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return done();
   } catch (error) {
     await finishWebhookEvent(eventLog, "failed", error);
-    console.error("Erro ao processar webhook do Mercado Pago:", error);
+    logApiError("Erro ao processar webhook do Mercado Pago:");
     return new NextResponse(null, { status: 503 });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/mercado-pago/webhook/[mode]", kind: "public",
+  body: { type: "none" }, origin: "none",
+  rate: "none",
+  reason: "Sonda sem dados nem efeitos; protocolo GET/HEAD/OPTIONS do provedor.",
+  response: "preserve",
+}, handleGET);
+
+export const HEAD = withApiContract({
+  method: "HEAD", route: "/api/mercado-pago/webhook/[mode]", kind: "public",
+  body: { type: "none" }, origin: "none",
+  rate: "none",
+  reason: "Sonda sem dados nem efeitos; protocolo GET/HEAD/OPTIONS do provedor.",
+  response: "preserve",
+}, handleHEAD);
+
+export const OPTIONS = withApiContract({
+  method: "OPTIONS", route: "/api/mercado-pago/webhook/[mode]", kind: "public",
+  body: { type: "none" }, origin: "none",
+  rate: "none",
+  reason: "Sonda sem dados nem efeitos; protocolo GET/HEAD/OPTIONS do provedor.",
+  response: "preserve",
+}, handleOPTIONS);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/mercado-pago/webhook/[mode]", kind: "webhook",
+  body: { type: "raw", maxBytes: 8192 }, origin: "none",
+  rate: "none",
+  reason: "Assinatura Mercado Pago, validação de recebedor e conciliação idempotente; respostas de retry do provedor preservadas.",
+  response: "preserve",
+}, handlePOST);

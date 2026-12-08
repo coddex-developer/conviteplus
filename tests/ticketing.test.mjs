@@ -1,3 +1,4 @@
+import { contractTestDependencies } from "./helpers/api-contract.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -6,7 +7,7 @@ import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 function load(path, deps = {}) {
-  deps = {"@/lib/ticketing/settings": { ticketValue: async key => process.env[key] ?? (key === "TICKETING_SALES_PAUSED" ? "true" : undefined) }, ...deps};
+  deps = {"@/shared/http/contract": contractTestDependencies(), "@/lib/ticketing/settings": { ticketValue: async key => process.env[key] ?? (key === "TICKETING_SALES_PAUSED" ? "true" : undefined) }, ...deps};
   const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
   const mod = { exports: {} };
@@ -41,7 +42,7 @@ test("ticket issuing is unreachable when the experimental environment flag is of
       "@/lib/guest-auth": { getGuestSessionIdentity: unreachable },
       "@/lib/ticketing/service": { issueFreeTicket: unreachable, recoverTicket: unreachable, cancelFreeTicket: unreachable },
     });
-    assert.equal((await POST({}, {})).status, 404);
+    assert.equal((await POST(new Request("https://example.invalid/api/guest/events/507f1f77bcf86cd799439013/ticket", { method: "POST" }), {})).status, 404);
   } finally {
     if (old === undefined) delete process.env.TICKETING_EXPERIMENTAL;
     else process.env.TICKETING_EXPERIMENTAL = old;

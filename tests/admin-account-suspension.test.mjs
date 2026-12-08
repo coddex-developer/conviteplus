@@ -1,3 +1,4 @@
+import { contractTestDependencies } from "./helpers/api-contract.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -8,6 +9,7 @@ import nextServer from "next/server.js";
 const { NextRequest } = nextServer;
 const requirePackage = createRequire(import.meta.url);
 function loadSource(path, dependencies) {
+  dependencies = { "@/shared/http/contract": contractTestDependencies(), ...dependencies };
   const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true,
@@ -46,7 +48,7 @@ for (const kind of ["organizer", "guest"]) {
       "@/models/ParticipationRequestDB": {}, "@/models/RSVPDB": {},
     });
     const send = body => PATCH(new NextRequest("https://example.test/api/admin/account", {
-      method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+      method: "PATCH", headers: { origin: "https://example.test", "content-type": "application/json" }, body: JSON.stringify(body),
     }), { params: Promise.resolve({ id: accountId }) });
     assert.equal((await send({ active: false, reason: "Violação das regras" })).status, 401);
     actor = { id: "admin" };

@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
 import dbConnect from "@/lib/mongodb";
@@ -9,7 +10,7 @@ import { isEventPublicationActive } from "@/lib/billing";
 import { invitationDesignForClient } from "@/lib/invitation-design";
 import { getOrganizerPublicContact } from "@/lib/organizer-public-contact";
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -67,11 +68,21 @@ export async function GET(
         answers: response.answers instanceof Map ? Object.fromEntries(response.answers) : response.answers ?? {},
       },
     }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch (error) {
-    console.error("Erro ao carregar detalhes do evento do convidado:", error);
+  } catch {
+    logApiError("/api/guest/events/[id]");
     return NextResponse.json(
       { message: "Não foi possível carregar os detalhes do evento" },
       { status: 500 },
     );
   }
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/guest/events/[id]",
+  kind: "private",
+  authorize: async (request) => { const actor = await getGuestSessionIdentity(request); return actor ? { subject: actor.accountId } : null; },
+  body: { type: "none" },
+  origin: "none",
+  rate: { limit: 120, seconds: 60 }
+}, handleGET);

@@ -1,9 +1,10 @@
+import { withApiContract } from "@/shared/http/contract";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
 import { issueFreeTicket, recoverTicket, cancelFreeTicket, TicketError } from "@/lib/ticketing/service";
-export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") return new NextResponse(null, { status: 404 });
   if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
   await dbConnect();
@@ -29,3 +30,14 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     return NextResponse.json({ code: "TICKET_ERROR" }, { status: 500 });
   }
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/guest/events/[id]/ticket",
+  kind: "delegated",
+  preflight: async () => { if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") return new NextResponse(null, { status: 404 }); return null; },
+  body: { type: "json", maxBytes: 512 },
+  origin: "handler",
+  rate: "handler",
+  reason: "TICKETING_EXPERIMENTAL precedes getGuestSessionIdentity; ticket action rate and issue/recover/cancel holder-scoped services remain in handler."
+}, handlePOST);

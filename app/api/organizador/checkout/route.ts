@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
@@ -43,7 +44,7 @@ function checkoutConflict(order: { _id: unknown; planName: string; kind: string;
   } }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -101,13 +102,13 @@ export async function GET(request: NextRequest) {
       }, { headers: { "Cache-Control": "private, no-store" } });
     }
     return NextResponse.json(catalog, { headers: { "Cache-Control": "private, no-store" } });
-  } catch (error) {
-    console.error("Não foi possível consultar a elegibilidade financeira.", error);
+  } catch {
+    logApiError("Não foi possível consultar a elegibilidade financeira.");
     return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Não foi possível consultar as ofertas." }, { status: 500 });
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   let openedOrder: string | undefined;
   let conflictScope: Awaited<ReturnType<typeof getOrganizerScope>> = null;
   let conflictMode: "test" | "production" | undefined;
@@ -270,3 +271,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Não foi possível abrir o checkout do Mercado Pago." }, { status: 502 });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/checkout", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/checkout", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 4096 }, origin: "same-origin",
+  rate: { limit: 10, seconds: 60 },
+}, handlePOST);

@@ -1,3 +1,6 @@
+// Initialize the same Node globals as Next before importing its request/test APIs.
+import "next/dist/server/node-environment-baseline.js";
+import { contractTestDependencies } from "./helpers/api-contract.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -11,6 +14,7 @@ const { NextRequest, NextResponse } = nextServer;
 const loadPackage = createRequire(import.meta.url);
 
 function loadSource(filename, dependencies) {
+  dependencies = { "@/shared/http/contract": contractTestDependencies(), ...dependencies };
   const source = readFileSync(new URL(`../${filename}`, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: {
@@ -310,7 +314,7 @@ test("saved invitation templates require an active monthly benefit", async () =>
       }),
     },
   });
-  const request = () => POST(new NextRequest(origin + "/api/organizador/modelos", {
+  const request = () => POST(new NextRequest(origin + "/api/organizador/modelos", { headers: { origin, "Content-Type": "application/json" },
     method: "POST",
     body: JSON.stringify({ name: "Meu modelo", design: loadSource("lib/invitation-design.ts", {}).DEFAULT_INVITATION_DESIGN }),
   }));
@@ -382,7 +386,7 @@ test("gift reservation notifies the event owner only after a successful identifi
     } },
   });
   const reserve = () => POST(new NextRequest(origin, {
-    method: "POST", headers: { "X-Invitation-Token": "legacy", "Content-Type": "application/json" },
+    method: "POST", headers: { origin, "X-Invitation-Token": "legacy", "Content-Type": "application/json" },
     body: JSON.stringify({ id: ownEventId, action: "reserve" }),
   }), { params: Promise.resolve({ eventId: ownEventId }) });
   assert.equal((await reserve()).status, 200);
@@ -975,12 +979,12 @@ test("the OAuth switch updates public login availability and keeps the selected 
       "@/models/FeatureFlagDB": { updateOne: async (_filter, { $set }) => { featureAvailable = $set.enabled; } },
     });
     const { GET } = loadSource("app/api/guest/auth/google/options/route.ts", { "@/lib/admin-settings": settings });
-    const apply = (action, id) => PATCH(new NextRequest(origin + "/api/admin/oauth", {
+    const apply = (action, id) => PATCH(new NextRequest(origin + "/api/admin/oauth", { headers: { origin, "Content-Type": "application/json" },
       method: "PATCH", body: JSON.stringify({ action, id }),
     }));
     const available = async () => {
-      const response = await GET();
-      assert.equal(response.headers.get("cache-control"), "no-store");
+      const response = await GET(new NextRequest(origin));
+      assert.match(response.headers.get("cache-control"), /no-store/);
       return response.json();
     };
 
@@ -1168,7 +1172,7 @@ test("Mercado Pago rotates one credential at a time and revalidates the saved to
       findOneAndUpdate: async () => ({ _id: ownEventId, mercadoPagoTestMode: true }),
     },
   });
-  const request = (method, fields) => new NextRequest(origin + "/api/admin/mercado-pago", {
+  const request = (method, fields) => new NextRequest(origin + "/api/admin/mercado-pago", { headers: { origin, "Content-Type": "application/json" },
     method, body: JSON.stringify({ mode: "test", ...fields }),
   });
 
@@ -1345,7 +1349,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
     "@/models/SubscriptionDB": { findOne: () => ({ lean: async () => activeSubscription }) },
     "@/lib/billing": {},
   });
-  const request = (payerEmail) => POST(new NextRequest(origin + "/api/organizador/checkout", {
+  const request = (payerEmail) => POST(new NextRequest(origin + "/api/organizador/checkout", { headers: { origin, "Content-Type": "application/json" },
     method: "POST",
     body: JSON.stringify({ planId: ownEventId, nonce: "5c4273f0-9ed3-42aa-90c4-9c33aad1359f", payerEmail }),
   }));
@@ -1581,7 +1585,7 @@ test("admin plan edits validate the offer and preserve its current availability"
       },
     },
   });
-  const request = (fields) => POST(new NextRequest(origin + "/api/admin/planos", {
+  const request = (fields) => POST(new NextRequest(origin + "/api/admin/planos", { headers: { origin, "Content-Type": "application/json" },
     method: "POST",
     body: JSON.stringify({
       action: "update", id: String(id), name: "Pacote renovado", description: "Oferta atualizada",
@@ -1602,7 +1606,7 @@ test("admin plan edits validate the offer and preserve its current availability"
   assert.equal(plan.available, false);
 
   assert.equal((await request({ purchaseKind: "manual", peoplePerEvent: undefined, periodDays: 90 })).status, 404);
-  const action = (body) => POST(new NextRequest(origin + "/api/admin/planos", { method: "POST", body: JSON.stringify({ id: String(id), ...body }) }));
+  const action = (body) => POST(new NextRequest(origin + "/api/admin/planos", { headers: { origin, "Content-Type": "application/json" }, method: "POST", body: JSON.stringify({ id: String(id), ...body }) }));
   assert.equal((await action({ action: "delete" })).status, 200);
   assert.ok(plan.deletedAt instanceof Date);
   assert.equal(plan.available, false);
@@ -1668,7 +1672,7 @@ test("support conversations expire after two minutes, preserve history and notif
     },
   });
   const context = { params: Promise.resolve({ id: ownEventId }) };
-  const request = (role, method, body) => new NextRequest(origin + "/api/atendimento/" + ownEventId + "?role=" + role, {
+  const request = (role, method, body) => new NextRequest(origin + "/api/atendimento/" + ownEventId + "?role=" + role, { headers: { origin, "Content-Type": "application/json" },
     method, ...(body && { body: JSON.stringify(body) }),
   });
   const message = { text: "Consegui localizar o chamado.", requestId: "5c4273f0-9ed3-42aa-90c4-9c33aad1359f" };
@@ -2094,7 +2098,10 @@ test("issuing individual links enforces the feature flag on the API", async () =
     "@/models/GuestAccountDB": {},
     "@/models/RSVPDB": {},
   });
-  const result = await issue(new NextRequest(origin + "/convites", { method: "POST" }), { params: Promise.resolve({ id: ownEventId }) });
+  const result = await issue(new NextRequest(origin + "/convites", {
+    headers: { origin, "Content-Type": "application/json" }, method: "POST",
+    body: JSON.stringify({ guestId: otherEventId, email: "guest@example.test", days: 7 }),
+  }), { params: Promise.resolve({ id: ownEventId }) });
   assert.equal(result.status, 403);
 });
 
@@ -2147,7 +2154,7 @@ test("admin payment reprocess requires an admin, queries the provider and is aud
     "@/lib/mercado-pago-payment-sync": { syncMercadoPagoPayment: async () => { synced += 1; order.paymentState = "approved"; return true; } },
     "@/models/CheckoutOrderDB": { findById: () => ({ lean: async () => order, select: () => ({ lean: async () => order }) }) },
   });
-  const call = (body) => POST(new NextRequest(origin + "/api/admin/pagamentos/reprocessar", { method: "POST", body: JSON.stringify(body) }));
+  const call = (body) => POST(new NextRequest(origin + "/api/admin/pagamentos/reprocessar", { headers: { origin, "Content-Type": "application/json" }, method: "POST", body: JSON.stringify(body) }));
   assert.equal((await call({ orderId: ownEventId })).status, 401);
   assert.equal(synced, 0);
   admin = { id: owner.userId };
@@ -2168,7 +2175,7 @@ test("organizer profile stores a validated phone and rejects invalid numbers", a
     "@/models/UserDB": { findOne: () => ({ select: () => ({ session: async () => user }) }) },
     "@/models/OrganizationDB": { updateMany: async () => ({ matchedCount: 1 }) },
   });
-  const send = (body) => PATCH(new NextRequest(origin + "/api/organizador/conta", { method: "PATCH", body: JSON.stringify(body) }));
+  const send = (body) => PATCH(new NextRequest(origin + "/api/organizador/conta", { headers: { origin, "Content-Type": "application/json" }, method: "PATCH", body: JSON.stringify(body) }));
   assert.equal((await send({ name: "Ana", phone: "123" })).status, 400);
   assert.equal((await send({ name: "Ana", phone: "(11) 3456-7890" })).status, 400);
   assert.equal((await send({ name: "Ana", phone: "(00) 9 1234-5678" })).status, 400);
@@ -2243,8 +2250,8 @@ test("organizer notification settings are scoped to the owning organization and 
   scope = owner;
   assert.equal((await GET(new NextRequest(url), ctx)).status, 200);
   assert.deepEqual(filters.at(-1), { _id: ownEventId, organizationId: owner.organizationId, archivedAt: null });
-  assert.equal((await PATCH(new NextRequest(url, { method: "PATCH", body: JSON.stringify({ emailNotificationsEnabled: false, extra: 1 }) }), ctx)).status, 400);
-  assert.equal((await PATCH(new NextRequest(url, { method: "PATCH", body: JSON.stringify({ emailNotificationsEnabled: false }) }), ctx)).status, 200);
+  assert.equal((await PATCH(new NextRequest(url, { headers: { origin, "Content-Type": "application/json" }, method: "PATCH", body: JSON.stringify({ emailNotificationsEnabled: false, extra: 1 }) }), ctx)).status, 400);
+  assert.equal((await PATCH(new NextRequest(url, { headers: { origin, "Content-Type": "application/json" }, method: "PATCH", body: JSON.stringify({ emailNotificationsEnabled: false }) }), ctx)).status, 200);
 });
 
 test("organizer broadcast is scoped to the organization, throttled and delegates recipient selection to the server", async () => {
@@ -2267,7 +2274,7 @@ test("organizer broadcast is scoped to the organization, throttled and delegates
     "@/models/EventDB": { exists: async (filter) => filter.organizationId === owner.organizationId ? { _id: ownEventId } : null },
   });
   const ctx = { params: Promise.resolve({ id: ownEventId }) };
-  const call = () => POST(new NextRequest(origin + "/x", { method: "POST", body: JSON.stringify({ subject: "Aviso", message: "Mensagem longa o bastante", recipientIds: ["r1"] }) }), ctx);
+  const call = () => POST(new NextRequest(origin + "/x", { headers: { origin, "Content-Type": "application/json" }, method: "POST", body: JSON.stringify({ subject: "Aviso", message: "Mensagem longa o bastante", recipientIds: ["r1"] }) }), ctx);
   scope = null;
   assert.equal((await call()).status, 401);
   scope = { userId: owner.userId, organizationId: otherOrganization };
@@ -2339,8 +2346,8 @@ test("organizer RSVP unread count and read mutation are restricted to owned even
   const data = await (await GET(new NextRequest(url))).json();
   assert.equal(data.unread, 1);
   assert.equal(data.billingUnread, 2);
-  assert.equal((await PATCH(new NextRequest(url, { method: "PATCH", body: JSON.stringify({ ids: [otherEventId] }) }))).status, 200);
-  assert.equal((await PATCH(new NextRequest(url, { method: "PATCH", body: JSON.stringify({ ids: [otherEventId], kind: "billing" }) }))).status, 200);
+  assert.equal((await PATCH(new NextRequest(url, { headers: { origin, "Content-Type": "application/json" }, method: "PATCH", body: JSON.stringify({ ids: [otherEventId] }) }))).status, 200);
+  assert.equal((await PATCH(new NextRequest(url, { headers: { origin, "Content-Type": "application/json" }, method: "PATCH", body: JSON.stringify({ ids: [otherEventId], kind: "billing" }) }))).status, 200);
   for (const filter of queries) assert.deepEqual(filter.eventId.$in, [ownEventId]);
   for (const filter of billingQueries) { assert.equal(filter.organizationId, owner.organizationId); assert.equal(filter.kind, "subscription_renewed"); assert.equal(filter.mode, "test"); }
   assert.deepEqual(billingQueries[1]._id.$in, [otherEventId]);
@@ -2349,13 +2356,13 @@ test("organizer RSVP unread count and read mutation are restricted to owned even
 test("global admin notification clearing never mutates organizer events", async () => {
   const filters = [];
   const { DELETE } = loadSource("app/api/dashboard/notifications/route.ts", {
-    "@/lib/admin-auth": { adminAuthorizationError: async () => null },
+    "@/lib/admin-auth": { getAdminSession: async () => ({ id: owner.userId }), adminAuthorizationError: async () => null },
     "@/lib/mongodb": async () => {},
     "@/models/EventDB": { distinct: async (field, filter) => { assert.equal(field, "_id"); assert.equal(filter.organizationId, null); return [legacyEventId]; } },
     "@/models/ParticipationRequestDB": { updateMany: async (filter) => { filters.push(filter); return { modifiedCount: 0 }; } },
     "@/models/RSVPChangeNotificationDB": { updateMany: async (filter) => { filters.push(filter); return { modifiedCount: 0 }; } },
   });
-  assert.equal((await DELETE(new NextRequest(origin))).status, 200);
+  assert.equal((await DELETE(new NextRequest(origin, { method: "DELETE", headers: { origin } }))).status, 200);
   assert.equal(filters.length, 2);
   for (const filter of filters) assert.deepEqual(filter.eventId.$in, [legacyEventId]);
 });
@@ -2415,7 +2422,7 @@ test("checkout cancellation releases locks only after provider confirmation", as
     },
     "@/models/CheckoutChargeDB": { exists: async () => chargeExists },
   });
-  const cancel = (id = ownEventId) => POST(new NextRequest(origin, { method: "POST" }), { params: Promise.resolve({ orderId: id }) });
+  const cancel = (id = ownEventId) => POST(new NextRequest(origin, { headers: { origin }, method: "POST" }), { params: Promise.resolve({ orderId: id }) });
   assert.equal((await cancel(otherEventId)).status, 404);
   failProvider = true;
   assert.equal((await cancel()).status, 409);
@@ -2459,7 +2466,7 @@ test("remarketing admin API rejects unauthenticated settings changes", async () 
     "@/lib/mongodb": async () => {},
   });
   const response = await PATCH(new NextRequest(origin + "/api/admin/marketing", {
-    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ googleEnabled: true }),
+    method: "PATCH", headers: { origin, "Content-Type": "application/json" }, body: JSON.stringify({ googleEnabled: true }),
   }));
   assert.equal(response.status, 401);
 });
@@ -2494,7 +2501,7 @@ test("saving Google Ads does not change Meta settings and changing ID resets onl
     "@/models/MarketingSettingsDB": { init: async () => {}, updateOne: async () => {},
       findOneAndUpdate: async (_filter, update) => { change = update.$set; return { _id: ownEventId }; } },
   });
-  const response = await PATCH(new NextRequest(origin + "/api/admin/marketing", { method: "PATCH", headers: { "Content-Type": "application/json" },
+  const response = await PATCH(new NextRequest(origin + "/api/admin/marketing", { method: "PATCH", headers: { origin, "Content-Type": "application/json" },
     body: JSON.stringify({ action: "save", provider: "google-ads", id: "AW-123456789", expectedId: "AW-987654321", trackInviteClick: true }) }));
   assert.equal(response.status, 200);
   assert.equal(change.googleEnabled, false);
@@ -2545,13 +2552,14 @@ test("expired invitation exposes only event name and closure flag, not private d
 });
 
 test("expired guest gift list cannot be read or mutated", async () => {
+  let authenticated = false;
   const { GET, POST } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
     "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
     "@/lib/rsvp-change-notification": { recordRSVPChanges: async () => assert.fail("must not notify for closed invitation") },
     "@/lib/gift-reservation-email": { sendGiftReservationEmail: async () => assert.fail("must not email for closed invitation") },
     "@/lib/mongodb": async () => {},
     "@/lib/gift-list": { giftIdSchema: loadPackage("zod").string(), readGiftList: async () => assert.fail("must not read gifts"), hasAvailableGift: {} },
-    "@/lib/guest-auth": { getGuestSessionIdentity: async () => null },
+    "@/lib/guest-auth": { getGuestSessionIdentity: async () => authenticated ? { accountId: otherEventId } : null },
     "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }), invitationMayUseEmail: () => true },
     "@/lib/billing": { isEventPublicationActive: async () => true },
     "@/lib/invitation-design": { invitationDesignForClient: () => ({ giftsEnabled: true }) },
@@ -2561,7 +2569,10 @@ test("expired guest gift list cannot be read or mutated", async () => {
   });
   const context = { params: Promise.resolve({ eventId: ownEventId }) };
   assert.equal((await GET(new NextRequest(origin), context)).status, 404);
-  assert.equal((await POST(new NextRequest(origin, { method: "POST", body: JSON.stringify({ id: ownEventId, action: "reserve" }) }), context)).status, 404);
+  const reserve = () => POST(new NextRequest(origin, { headers: { origin, "Content-Type": "application/json" }, method: "POST", body: JSON.stringify({ id: ownEventId, action: "reserve" }) }), context);
+  assert.equal((await reserve()).status, 401);
+  authenticated = true;
+  assert.equal((await reserve()).status, 404);
 });
 
 test("live billing balance is scoped to the authenticated organizer and version changes with credits", async () => {

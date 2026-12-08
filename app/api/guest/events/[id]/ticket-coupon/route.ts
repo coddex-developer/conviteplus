@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
@@ -12,7 +13,7 @@ import EventTicketLotDB from "@/models/EventTicketLotDB";
 import TicketCouponDB from "@/models/TicketCouponDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 const result=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
-export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
+async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
  const settings=await marketplaceSettings();
  if(!settings||(await ticketValue(settings?.mode==="test"?"TICKETING_COUPONS_TEST_ENABLED":"TICKETING_COUPONS_ENABLED"))!=="true"||(await ticketValue("TICKETING_SALES_PAUSED"))==="true")return result({code:"UNAVAILABLE"},404);
  if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result({code:"FORBIDDEN"},403);
@@ -32,3 +33,14 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
  return multi?result({code,lines}):result({code,unitPriceCents:lines[0].unitPriceCents});
  }catch{return result({code:"UNAVAILABLE"},503);}
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/guest/events/[id]/ticket-coupon",
+  kind: "delegated",
+  preflight: async () => { const settings = await marketplaceSettings(); if (!settings || (await ticketValue(settings.mode === "test" ? "TICKETING_COUPONS_TEST_ENABLED" : "TICKETING_COUPONS_ENABLED")) !== "true" || (await ticketValue("TICKETING_SALES_PAUSED")) === "true") return NextResponse.json({ code: "UNAVAILABLE" }, { status: 404 }); return null; },
+  body: { type: "json", maxBytes: 4096 },
+  origin: "handler",
+  rate: "handler",
+  reason: "marketplaceSettings and coupon/sales feature flags precede getGuestSessionIdentity; verified active account, event/organization/lot scopes and coupon-quote rate guard remain in handler."
+}, handlePOST);

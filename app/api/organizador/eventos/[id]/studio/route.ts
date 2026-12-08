@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { BillingError } from "@/lib/billing";
 import { NextRequest, NextResponse } from "next/server";
@@ -26,7 +27,7 @@ const StudioSave = EventSchema.omit({ published: true }).extend({
   gifts: z.array(studioGiftInput).max(100).default([]),
 }).strict();
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -88,10 +89,17 @@ export async function PATCH(
     ) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
-    console.error("Não foi possível salvar o Studio do evento:", error);
+    logApiError("Não foi possível salvar o Studio do evento:");
     return NextResponse.json(
       { message: "Não foi possível salvar as alterações do convite." },
       { status: 500 },
     );
   }
 }
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/organizador/eventos/[id]/studio", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 1048576 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePATCH);

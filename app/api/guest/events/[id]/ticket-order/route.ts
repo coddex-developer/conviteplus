@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
 import { marketplaceSettings } from "@/lib/ticketing/marketplace";
@@ -8,7 +9,7 @@ import { TicketError } from "@/lib/ticketing/service";
 import { allowFinancialAction } from "@/lib/ticketing/financial-rate";
 import dbConnect from "@/lib/mongodb";
 const headers = { "Cache-Control": "private, no-store" };
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await marketplaceSettings())) return new NextResponse(null, { status: 404 });
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json") || request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
   const identity = await getGuestSessionIdentity(request);
@@ -23,3 +24,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   catch (error) { return NextResponse.json({ code: error instanceof TicketError ? error.code : "ORDER_ERROR" }, { status: error instanceof TicketError ? error.status : 500, headers }); }
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/guest/events/[id]/ticket-order",
+  kind: "delegated",
+  preflight: async () => { if (!(await marketplaceSettings())) return new NextResponse(null, { status: 404 }); return null; },
+  body: { type: "json", maxBytes: 4096 },
+  origin: "handler",
+  rate: "handler",
+  reason: "marketplaceSettings precedes getGuestSessionIdentity; guest-order rate guard and startTicketOrder resource/transaction/idempotency checks remain in handler."
+}, handlePOST);

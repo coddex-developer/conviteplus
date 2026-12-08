@@ -1,3 +1,5 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
+import { getAdminSession } from "@/lib/admin-auth";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import { getCloudinaryCredentials } from "@/lib/admin-settings";
 import { createHash, randomUUID } from "node:crypto";
@@ -5,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const uploadFolder = "conviteplus/events";
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -35,11 +37,18 @@ export async function POST(request: NextRequest) {
       publicId,
       signature,
     });
-  } catch (error) {
-    console.error("Erro ao preparar upload para o Cloudinary:", error);
+  } catch  {
+    logApiError("/api/dashboard/uploads/image");
     return NextResponse.json(
       { message: "Não foi possível preparar o envio da imagem" },
       { status: 500 },
     );
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/dashboard/uploads/image", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePOST);

@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -40,7 +41,7 @@ async function giftAccess(request: NextRequest, eventId: string) {
   return response ? { accountId: String(account._id), name: response.name || account.name || "Convidado", organizationId: event.organizationId } : dashboardAccess ? null : {};
 }
 
-export async function GET(request: NextRequest, { params }: Context) {
+async function handleGET(request: NextRequest, { params }: Context) {
   try {
     const { eventId } = await params;
     const access = await giftAccess(request, eventId);
@@ -51,7 +52,7 @@ export async function GET(request: NextRequest, { params }: Context) {
   }
 }
 
-export async function POST(request: NextRequest, { params }: Context) {
+async function handlePOST(request: NextRequest, { params }: Context) {
   try {
     const { eventId } = await params;
     const access = await giftAccess(request, eventId);
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest, { params }: Context) {
           eventId, guestName: access.name, phone: "",
           changes: [{ field: parsed.data.action === "reserve" ? "giftReserved" : "giftReleased", from: "—", to: gift.name }],
         });
-      } catch (error) { console.error("Falha ao registrar aviso de presente:", error); }
+      } catch { logApiError("/api/rsvp/[eventId]/presentes"); }
       await sendGiftReservationEmail({ eventId, guestName: access.name, giftName: gift.name, action: parsed.data.action });
     }
     return NextResponse.json({ items: await readGiftList(eventId, access.accountId), canReserve: true }, { headers });
@@ -79,3 +80,22 @@ export async function POST(request: NextRequest, { params }: Context) {
     return NextResponse.json({ message: "Não foi possível atualizar a reserva." }, { status: 500, headers });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/rsvp/[eventId]/presentes",
+  kind: "capability",
+  body: { type: "none" },
+  origin: "none",
+  rate: { limit: 60, seconds: 60 }
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/rsvp/[eventId]/presentes",
+  kind: "private",
+  authorize: async (request) => { const actor = await getGuestSessionIdentity(request); return actor ? { subject: actor.accountId } : null; },
+  body: { type: "json", maxBytes: 1024 },
+  origin: "same-origin",
+  rate: { limit: 30, seconds: 60 }
+}, handlePOST);

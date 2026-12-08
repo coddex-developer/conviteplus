@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { EventPlanLimitError } from "@/lib/billing";
 import { NextRequest, NextResponse } from "next/server";
@@ -10,7 +11,7 @@ const Decision = z.object({
   decision: z.enum(["approved", "rejected"]),
 }).strict();
 
-export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -33,3 +34,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ message: "Não foi possível analisar o pedido." }, { status: 500 });
   }
 }
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/organizador/eventos/[id]/confirmacoes", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 256 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePATCH);

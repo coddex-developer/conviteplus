@@ -1,7 +1,9 @@
+import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
 import { getAdminSettingsRecord, getSmtpSettings } from "@/lib/admin-settings";
+import { withDbTransaction } from "@/lib/db-transaction";
 import { recordAudit } from "@/lib/audit";
 import { resolveBrandOrigin } from "@/lib/email-brand";
 import dbConnect from "@/lib/mongodb";
@@ -20,7 +22,7 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("test"), type: z.enum(types) }).strict(),
 ]);
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const actor = await getAdminSession(request);
     if (!actor) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401 });
@@ -34,21 +36,28 @@ export async function POST(request: NextRequest) {
       if (def.essential && (body.enabled === false || (body.delayMinutes !== undefined && body.delayMinutes !== 0))) {
         return NextResponse.json({ message: "Mensagens essenciais não podem ser desativadas ou adiadas." }, { status: 400 });
       }
-      const row = await NotificationSettingDB.findOneAndUpdate({ type: body.type }, {
-        $set: { ...(body.enabled !== undefined && { enabled: body.enabled }), ...(body.delayMinutes !== undefined && { delayMinutes: body.delayMinutes }) },
-      }, { upsert: true, new: true });
-      await recordAudit({ actorId: actor.id, role: "admin", resourceId: row._id, action: "automation.settings", reason: body.type });
+      await withDbTransaction(async (session) => {
+        const row = await NotificationSettingDB.findOneAndUpdate({ type: body.type }, {
+          $set: { ...(body.enabled !== undefined && { enabled: body.enabled }), ...(body.delayMinutes !== undefined && { delayMinutes: body.delayMinutes }) },
+        }, { upsert: true, new: true, runValidators: true, session });
+        await recordAudit({ actorId: actor.id, role: "admin", resourceId: row._id, action: "automation.settings", reason: body.type }, session);
+      });
       return NextResponse.json({ ok: true });
     }
 
     if (body.action === "retry") {
       // Só falhas definitivas voltam à fila; estados incertos exigem verificação no provedor antes de qualquer reenvio.
-      const entry = await NotificationOutboxDB.findOneAndUpdate(
-        { _id: body.id, status: "failed", mode: "production", sendStartedAt: null },
-        { $set: { status: "scheduled", nextAttemptAt: new Date(), attempts: 0, error: "", reason: "Reprocessado pelo administrador" } },
-      );
+      const entry = await withDbTransaction(async (session) => {
+        const changed = await NotificationOutboxDB.findOneAndUpdate(
+          { _id: body.id, status: "failed", mode: "production", sendStartedAt: null },
+          { $set: { status: "scheduled", nextAttemptAt: new Date(), attempts: 0, error: "", reason: "Reprocessado pelo administrador" } },
+          { session },
+        );
+        if (!changed) return null;
+        await recordAudit({ actorId: actor.id, role: "admin", resourceId: changed._id, action: "automation.retry", reason: changed.type }, session);
+        return changed;
+      });
       if (!entry) return NextResponse.json({ message: "Somente falhas definitivas podem ser reprocessadas." }, { status: 409 });
-      await recordAudit({ actorId: actor.id, role: "admin", resourceId: entry._id, action: "automation.retry", reason: entry.type });
       await processOutbox({ limit: 1 });
       const current = await NotificationOutboxDB.findById(entry._id).select("status reason").lean();
       return NextResponse.json({ status: current?.status, reason: current?.reason });
@@ -67,3 +76,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "Não foi possível concluir a ação." }, { status: 500 });
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/admin/automacoes", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 10, seconds: 60 },
+}, handlePOST);

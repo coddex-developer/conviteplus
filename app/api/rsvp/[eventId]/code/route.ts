@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import dbConnect from "@/lib/mongodb";
 import { requestRsvpOtp } from "@/lib/guest-otp";
 import { resolveInvitation, invitationMayUseEmail } from "@/lib/individual-invitations";
@@ -17,12 +18,12 @@ const RequestCodeSchema = z.object({
     }),
   invitationToken: z
     .string()
-    .min(1, "Use o link de convite enviado pelo organizador"),
-});
+    .min(1, "Use o link de convite enviado pelo organizador").max(128),
+}).strict();
 
 type RouteContext = { params: Promise<{ eventId: string }> };
 
-export async function POST(request: NextRequest, { params }: RouteContext) {
+async function handlePOST(request: NextRequest, { params }: RouteContext) {
   const { eventId } = await params;
   if (!mongoose.Types.ObjectId.isValid(eventId)) {
     return NextResponse.json({ message: "Evento inválido" }, { status: 400 });
@@ -91,11 +92,20 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       resendAvailableInSec: outcome.resendAvailableInSec,
       remainingResends: outcome.remainingResends,
     });
-  } catch (error) {
-    console.error("Erro ao solicitar código de confirmação:", error);
+  } catch {
+    logApiError("/api/rsvp/[eventId]/code");
     return NextResponse.json(
       { message: "Não foi possível enviar o código" },
       { status: 500 },
     );
   }
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/rsvp/[eventId]/code",
+  kind: "capability",
+  body: { type: "json", maxBytes: 2048 },
+  origin: "same-origin",
+  rate: { limit: 20, seconds: 60 }
+}, handlePOST);

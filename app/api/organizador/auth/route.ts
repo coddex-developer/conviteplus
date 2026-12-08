@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import {allowEmailAuth} from "@/lib/auth-request-guard";
 import {sameOrigin} from "@/lib/ticketing/same-origin";
@@ -20,7 +21,7 @@ const Login = z.object({
   organizationId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
 }).strict();
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const scope = await getOrganizerScope(request);
   if (!scope) return organizerAuthorizationError();
   const user = await UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name login googlePicture profilePicture profilePictureUpdatedAt emailVerifiedAt").lean();
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ authenticated: true, organizationId: String(scope.organizationId), name: user.name, email: user.login, googlePicture: await resolveProfilePicture("organizer",user) }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
   const parsed = Login.safeParse(await readSmallJson(request,2048));
   if (!parsed.success) return NextResponse.json({ message: "Confira o e-mail e o código." }, { status: 400 });
@@ -135,16 +136,16 @@ export async function POST(request: NextRequest) {
         await notifyUser("organizer_welcome", result.user._id, { organizationId: result.organization._id, dedupeKey: `organizer_welcome:${result.user._id}` });
         const { flushOutboxSoon } = await import("@/lib/notifications/flush");
         flushOutboxSoon(3);
-      } catch (error) { console.error("Falha ao agendar boas-vindas", error); }
+      } catch { logApiError("Falha ao agendar boas-vindas"); }
     }
     return response;
-  } catch (error) {
-    console.error("Não foi possível iniciar a sessão de organizador", error);
+  } catch {
+    logApiError("Não foi possível iniciar a sessão de organizador");
     return NextResponse.json({ message: "Não foi possível concluir o acesso." }, { status: 503 });
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
   const response = NextResponse.json({ authenticated: false },{headers:{"Cache-Control":"private, no-store"}});
   if(request.nextUrl.searchParams.get("scope")==="all"){
@@ -155,3 +156,24 @@ export async function DELETE(request: NextRequest) {
   }else await endSession(request,response,"organizer");
   return response;
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/auth", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/auth", kind: "public",
+  body: { type: "json", maxBytes: 2048 }, origin: "same-origin",
+  rate: "handler",
+  reason: "allowEmailAuth aplica limites de IP e endereço, além de prazo e tentativas de OTP.",
+}, handlePOST);
+
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/organizador/auth", kind: "capability",
+  body: { type: "none" }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+  reason: "Logout revoga somente o cookie apresentado; scope=all exige uma sessão de organizador ativa.",
+}, handleDELETE);

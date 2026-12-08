@@ -8,6 +8,7 @@ const schema = new mongoose.Schema(
     resourceId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
     action: { type: String, required: true, immutable: true },
     operationKey: { type: String, immutable: true },
+    operationFingerprint: { type: String, match: /^[a-f0-9]{64}$/, immutable: true },
     reason: { type: String, maxlength: 300, immutable: true },
     createdAt: { type: Date, default: Date.now, required: true, immutable: true },
   }

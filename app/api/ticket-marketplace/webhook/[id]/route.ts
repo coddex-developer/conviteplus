@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import { validMercadoPagoSignature } from "@/lib/mercado-pago";
@@ -5,7 +6,7 @@ import { marketplaceSettings } from "@/lib/ticketing/marketplace";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import {startWebhookEvent,finishWebhookEvent} from "@/lib/mercado-pago-webhook-log";
 import { reconcileTestPayment } from "@/lib/ticketing/orders";
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const settings = (await marketplaceSettings());
   if (!settings) return new NextResponse(null, { status: 404 });
   const { id } = await params;
@@ -24,3 +25,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return new NextResponse(null,{status:ok?200:503});
   }catch{await finishWebhookEvent(logId,"failed","Falha de conciliação.");return new NextResponse(null,{status:503});}
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/ticket-marketplace/webhook/[id]", kind: "webhook",
+  async preflight() { return await marketplaceSettings() ? null : new NextResponse(null, { status: 404 }); },
+  body: { type: "raw", maxBytes: 8192 }, origin: "none",
+  rate: "none",
+  reason: "Assinatura Mercado Pago e correlação exata com data.id antes de conciliação idempotente.",
+  response: "preserve",
+}, handlePOST);

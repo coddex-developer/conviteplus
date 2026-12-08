@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
@@ -12,9 +13,9 @@ import { isEventPublicationActive } from "@/lib/billing";
 type RouteContext = { params: Promise<{ id: string }> };
 const RequestSchema = z.object({
   name: z.string().trim().min(2).max(100),
-});
+}).strict();
 
-export async function POST(request: NextRequest, { params }: RouteContext) {
+async function handlePOST(request: NextRequest, { params }: RouteContext) {
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return guestAuthorizationError();
   const { accountId } = identity;
@@ -126,7 +127,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         { status: 409 },
       );
     }
-    console.error("Erro ao solicitar participação no evento:", error);
+    logApiError("/api/guest/events/[id]/request");
     return NextResponse.json(
       { message: "Não foi possível enviar o pedido de participação" },
       { status: 500 },
@@ -134,7 +135,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: RouteContext) {
+async function handleDELETE(request: NextRequest, { params }: RouteContext) {
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return guestAuthorizationError();
   const { accountId } = identity;
@@ -173,11 +174,31 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
     }
 
     return NextResponse.json({ message: "Pedido de participação cancelado" });
-  } catch (error) {
-    console.error("Erro ao cancelar pedido de participação:", error);
+  } catch {
+    logApiError("/api/guest/events/[id]/request");
     return NextResponse.json(
       { message: "Não foi possível cancelar seu pedido" },
       { status: 500 },
     );
   }
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/guest/events/[id]/request",
+  kind: "private",
+  authorize: async (request) => { const actor = await getGuestSessionIdentity(request); return actor ? { subject: actor.accountId } : null; },
+  body: { type: "json", maxBytes: 2048 },
+  origin: "same-origin",
+  rate: { limit: 30, seconds: 60 }
+}, handlePOST);
+
+export const DELETE = withApiContract({
+  method: "DELETE",
+  route: "/api/guest/events/[id]/request",
+  kind: "private",
+  authorize: async (request) => { const actor = await getGuestSessionIdentity(request); return actor ? { subject: actor.accountId } : null; },
+  body: { type: "none" },
+  origin: "same-origin",
+  rate: { limit: 30, seconds: 60 }
+}, handleDELETE);

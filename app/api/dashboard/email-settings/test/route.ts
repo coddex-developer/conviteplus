@@ -1,3 +1,5 @@
+import { withApiContract } from "@/shared/http/contract";
+import { getAdminSession } from "@/lib/admin-auth";
 import { getSmtpSettings } from "@/lib/admin-settings";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import { isAllowedSmtpDestination, sendTestEmail, type SmtpConfigInput } from "@/lib/smtp";
@@ -19,9 +21,9 @@ const TestSchema = z.object({
     .refine((value) => z.email().safeParse(value).success, {
       message: "Informe um e-mail válido para receber o teste",
     }),
-});
+}).strict();
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -71,3 +73,10 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({ message: testResult.message });
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/dashboard/email-settings/test", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 10, seconds: 60 },
+}, handlePOST);

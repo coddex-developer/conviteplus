@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
@@ -21,7 +22,7 @@ function blocked(message = "O Mercado Pago ainda não confirmou o encerramento. 
   return NextResponse.json({ code: "CHECKOUT_REVIEW_REQUIRED", message }, { status: 409 });
 }
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ orderId: string }> }) {
+async function handlePOST(request: NextRequest, { params }: { params: Promise<{ orderId: string }> }) {
   const scope = await getOrganizerScope(request);
   if (!scope) return organizerAuthorizationError();
   const { orderId } = await params;
@@ -128,3 +129,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return blocked();
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/checkout/[orderId]/cancelar", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "same-origin",
+  rate: { limit: 10, seconds: 60 },
+}, handlePOST);

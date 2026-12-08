@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { createHash, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCloudinaryCredentials } from "@/lib/admin-settings";
@@ -5,7 +6,7 @@ import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-
 
 const uploadFolder = "conviteplus/events";
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const scope = await getOrganizerScope(request);
   if (!scope) return organizerAuthorizationError();
 
@@ -28,8 +29,15 @@ export async function POST(request: NextRequest) {
       publicId,
       signature,
     });
-  } catch (error) {
-    console.error("Erro ao preparar upload do organizador:", error);
+  } catch {
+    logApiError("Erro ao preparar upload do organizador:");
     return NextResponse.json({ message: "Não foi possível preparar o envio da imagem." }, { status: 500 });
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/uploads/image", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePOST);

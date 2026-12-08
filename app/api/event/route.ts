@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { getAdminSession } from "@/lib/admin-auth";
@@ -6,7 +7,7 @@ import { eventSlug } from "@/lib/event-slug";
 import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const actor = await getAdminSession(req);
   if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
 
@@ -14,15 +15,15 @@ export async function POST(req: NextRequest) {
 
   try {
     body = await req.json();
-  } catch (error) {
-    console.error("Corpo JSON inválido:", error);
+  } catch {
+    logApiError("/api/event");
     return NextResponse.json(
       { message: "Corpo JSON inválido" },
       { status: 400 },
     );
   }
 
-  const result = EventSchema.safeParse(body);
+  const result = EventSchema.strict().safeParse(body);
   if (!result.success) {
     return NextResponse.json(
       { message: "Dados inválidos", issues: result.error.issues },
@@ -49,11 +50,21 @@ export async function POST(req: NextRequest) {
       return created;
     });
     return NextResponse.json(event, { status: 201 });
-  } catch (error) {
-    console.error("Erro ao salvar evento:", error);
+  } catch {
+    logApiError("/api/event");
     return NextResponse.json(
       { message: "Erro interno no servidor" },
       { status: 500 },
     );
   }
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/event",
+  kind: "private",
+  authorize: async (request) => { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 196608 },
+  origin: "same-origin",
+  rate: { limit: 30, seconds: 60 }
+}, handlePOST);

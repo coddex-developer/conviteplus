@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -12,7 +13,7 @@ const schema = z.object({
   paymentId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).optional(),
 }).strict();
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const actor = await getAdminSession(request);
     if (!actor) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401 });
@@ -34,3 +35,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "Não foi possível consultar o pagamento." }, { status: 500 });
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/admin/pagamentos/reprocessar", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePOST);

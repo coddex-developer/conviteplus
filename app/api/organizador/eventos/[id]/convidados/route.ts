@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { EventPlanLimitError } from "@/lib/billing";
 import { NextRequest, NextResponse } from "next/server";
@@ -39,15 +40,15 @@ async function save(request: NextRequest, { params }: Context, editing: boolean)
   }
 }
 
-export async function POST(request: NextRequest, context: Context) {
+async function handlePOST(request: NextRequest, context: Context) {
   return save(request, context, false);
 }
 
-export async function PATCH(request: NextRequest, context: Context) {
+async function handlePATCH(request: NextRequest, context: Context) {
   return save(request, context, true);
 }
 
-export async function DELETE(request: NextRequest, { params }: Context) {
+async function handleDELETE(request: NextRequest, { params }: Context) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -62,3 +63,24 @@ export async function DELETE(request: NextRequest, { params }: Context) {
     return NextResponse.json({ message: "Não foi possível remover o convidado." }, { status: 500 });
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos/[id]/convidados", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 4096 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePOST);
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/organizador/eventos/[id]/convidados", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 4096 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePATCH);
+
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/organizador/eventos/[id]/convidados", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handleDELETE);

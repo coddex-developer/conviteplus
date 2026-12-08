@@ -1,3 +1,5 @@
+import { withApiContract } from "@/shared/http/contract";
+import { getOrganizerScope } from "@/lib/organizer-auth";
 import {NextRequest,NextResponse} from "next/server";
 import {z} from "zod";
 import dbConnect from "@/lib/mongodb";
@@ -12,7 +14,7 @@ import EventTicketDB from "@/models/EventTicketDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import EventTicketLotDB from "@/models/EventTicketLotDB";
 const result=(body:object,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
-export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
+async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
  try{const {id}=await params;if(await ticketValue("TICKETING_EXPERIMENTAL")!=="true"||!/^[a-f0-9]{24}$/i.test(id))return result({},404);
  if(request.headers.get("origin")!==request.nextUrl.origin)return result({},403);
  await dbConnect();const scope=await getTicketGateScope(request,id);if(!scope||!await mayCheckIn(id,scope))return result({},403);
@@ -27,3 +29,13 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
  return result({tickets:tickets.map(t=>({id:String(t._id),name:account.name||"Titular",lot:names.get(String(t.lotId))??"Ingresso",status:t.status,checkedInAt:t.checkedInAt??null}))});
  }catch{return result({},503);}
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos/[id]/ticket-gate-lookup", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
+  unauthorizedStatus: 403,
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 512 }, origin: "same-origin",
+  rate: "handler",
+  reason: "allowFinancialAction aplica o limite específico por usuário após verificar papel e recurso.",
+}, handlePOST);

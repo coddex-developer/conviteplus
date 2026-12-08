@@ -18,12 +18,21 @@ const errors=Object.freeze({
  INTERNAL:[500,"Não foi possível concluir a solicitação."],
 });
 export class RouteError extends Error {
- constructor(code){
+ constructor(code,fieldErrors){
   super("Route error");
   this.code=Object.hasOwn(errors,code)?code:"INTERNAL";
+  this.fieldErrors=fieldErrors;
  }
 }
-const fail=code=>{throw new RouteError(code);};
+const fail=(code,fieldErrors)=>{throw new RouteError(code,fieldErrors);};
+function schemaFieldErrors(result){
+ const fields={};
+ for(const issue of (result.error?.issues??[]).slice(0,50)){
+  const path=Array.isArray(issue.path)?issue.path.filter(part=>typeof part==="string"||Number.isSafeInteger(part)).join(".").slice(0,120):"";
+  if(path&&!["__proto__","prototype","constructor"].includes(path))fields[path]=["Confira este campo."];
+ }
+ return Object.keys(fields).length?fields:undefined;
+}
 const mutations=new Set(["POST","PUT","PATCH","DELETE"]);
 const methods=new Set(["GET","HEAD",...mutations]);
 
@@ -47,6 +56,7 @@ export async function readBoundedJson(request,maxBytes){
    if(size>maxBytes)fail("BODY_TOO_LARGE");
    text+=decoder.decode(value,{stream:true});
   }
+  if(length!==null&&Number(length)!==size)fail("INVALID_BODY");
   return JSON.parse(text+decoder.decode());
  }catch(error){
   void reader.cancel().catch(()=>{});
@@ -100,8 +110,10 @@ export function defineRoute({method,authorize,rateLimit,schema,bodyMode="json",m
   const requestId=randomUUID();
   const headers={"Cache-Control":"private, no-store","X-Request-Id":requestId,"X-Content-Type-Options":"nosniff"};
   try{
-   if(request.method!==method)fail("METHOD_NOT_ALLOWED");
-   const principal=await authorize(request,context);
+   if(request.method!==method&&!(method==="GET"&&request.method==="HEAD"))fail("METHOD_NOT_ALLOWED");
+   let principal;
+   try{principal=await authorize(request,context);}
+   catch(error){if(error instanceof RouteError)throw error;fail("UNAVAILABLE");}
    if(!principal||typeof principal.subject!=="string"||!principal.subject)fail("UNAUTHENTICATED");
    if(mutation&&!isSameOriginMutation(request))fail("INVALID_ORIGIN");
    if(await rateLimit({subject:principal.subject,method,requestId})!==true)fail("RATE_LIMITED");
@@ -109,20 +121,20 @@ export function defineRoute({method,authorize,rateLimit,schema,bodyMode="json",m
    if(mutation&&bodyMode==="none")await requireEmptyBody(request);
    if(mutation&&bodyMode==="json"){
     const parsed=schema.safeParse(await readBoundedJson(request,maxBytes));
-    if(!parsed.success)fail("INVALID_BODY");
+    if(!parsed.success)fail("INVALID_BODY",schemaFieldErrors(parsed));
     input=parsed.data;
    }
    // Sensitive writes must record audit atomically in their service transaction.
    // Do not append an independent audit write after committing a mutation.
    const result=await execute({principal,input,requestId,context,request});
-   return method==="HEAD"?new Response(null,{status:200,headers}):Response.json(result,{status:200,headers});
+   return request.method==="HEAD"?new Response(null,{status:200,headers}):Response.json(result,{status:200,headers});
   }catch(error){
    const code=error instanceof RouteError&&Object.hasOwn(errors,error.code)?error.code:"INTERNAL";
    const [status,message]=errors[code];
-   if(code==="METHOD_NOT_ALLOWED")headers.Allow=method;
+   if(code==="METHOD_NOT_ALLOWED")headers.Allow=method==="GET"?"GET, HEAD":method;
    if(code==="RATE_LIMITED")headers["Retry-After"]=String(retryAfterSeconds);
    if(status>=500)console.error("HTTP route failure",{requestId,code});
-   const body={code,message,requestId};
+   const body={code,message,requestId,...(code==="INVALID_BODY"&&error.fieldErrors?{fieldErrors:error.fieldErrors}:{})};
    return request.method==="HEAD"?new Response(null,{status,headers}):Response.json(body,{status,headers});
   }
  };

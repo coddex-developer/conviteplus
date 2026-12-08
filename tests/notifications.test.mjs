@@ -1,3 +1,4 @@
+import { contractTestDependencies } from "./helpers/api-contract.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -7,6 +8,7 @@ import ts from "typescript";
 const loadPackage = createRequire(import.meta.url);
 
 function loadSource(filename, dependencies = {}) {
+  dependencies = { "@/shared/http/contract": contractTestDependencies(), ...dependencies };
   const source = readFileSync(new URL(`../${filename}`, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },

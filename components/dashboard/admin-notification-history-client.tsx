@@ -243,7 +243,19 @@ export function AdminNotificationDetailClient({
               : "Não foi possível carregar esta notificação.",
           );
         }
-        return data.notification;
+        const notification = data.notification;
+        // Reading a detail is side-effect free. Mark it read through the existing
+        // same-origin mutation endpoint after the detail has loaded successfully.
+        if (!notification.readAt && !controller.signal.aborted) {
+          const marked = await fetch("/api/dashboard/notifications", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(type === "request" ? { requestIds: [notificationId] } : { changeIds: [notificationId] }),
+            signal: controller.signal,
+          });
+          if (marked.ok) notification.readAt = new Date().toISOString();
+        }
+        return notification;
       })
       .then((data) => {
         if (!controller.signal.aborted && data) setNotification(data);

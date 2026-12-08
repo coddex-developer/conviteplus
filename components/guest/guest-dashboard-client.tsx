@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
@@ -45,6 +45,7 @@ export type GuestDashboardData = {
   googleOAuthEnabled: boolean;
   responses: GuestResponse[];
   requests: ParticipationRequest[];
+  nextCursor?: string | null;
 };
 
 const responseLabels: Record<GuestStatus, string> = {
@@ -67,30 +68,55 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
   const [now, setNow] = useState(0);
   const [data, setData] = useState<GuestDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadedCount, setLoadedCount] = useState(0);
+  const dashboardRequest = useRef<AbortController | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [cancellingRequestId, setCancellingRequestId] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
 
   const loadDashboard = useCallback(async () => {
-    const response = await fetch("/api/guest/dashboard", { cache: "no-store" });
-    const result = (await response.json()) as
-      | GuestDashboardData
-      | { message?: string };
-    if (response.status === 401) {
-      router.replace("/convidado/entrar");
-      return;
+    dashboardRequest.current?.abort();
+    const controller = new AbortController();
+    dashboardRequest.current = controller;
+    setLoadedCount(0);
+    const responses = new Map<string, GuestResponse>();
+    const requests = new Map<string, ParticipationRequest>();
+    const seen = new Set<string>();
+    let cursor: string | null = null;
+    try {
+      do {
+        const response = await fetch("/api/guest/dashboard" + (cursor ? "?cursor=" + encodeURIComponent(cursor) : ""), {
+          cache: "no-store", signal: controller.signal,
+        });
+        const result = (await response.json()) as GuestDashboardData | { message?: string };
+        if (response.status === 401) {
+          router.replace("/convidado/entrar");
+          return;
+        }
+        if (!response.ok || !("account" in result)) {
+          throw new Error(!("account" in result) && result.message ? result.message : "Não foi possível carregar sua área.");
+        }
+        if (controller.signal.aborted) return;
+        for (const item of result.responses) responses.set(item._id, item);
+        for (const item of result.requests) requests.set(item._id, item);
+        setLoadedCount(responses.size + requests.size);
+        cursor = result.nextCursor ?? null;
+        if (cursor !== null && (typeof cursor !== "string" || !cursor || seen.has(cursor))) {
+          throw new Error("Não foi possível carregar o restante dos convites. Tente novamente.");
+        }
+        if (cursor) seen.add(cursor);
+        else setData({ ...result, responses: [...responses.values()], requests: [...requests.values()], nextCursor: null });
+      } while (cursor);
+      setNow(Date.now());
+    } catch (error) {
+      if (!controller.signal.aborted) throw error;
+    } finally {
+      if (dashboardRequest.current === controller) dashboardRequest.current = null;
     }
-    if (!response.ok || !("account" in result)) {
-      throw new Error(
-        !("account" in result) && result.message
-          ? result.message
-          : "Não foi possível carregar sua área.",
-      );
-    }
-    setData(result);
-    setNow(Date.now());
   }, [router]);
+
+  useEffect(() => () => dashboardRequest.current?.abort(), []);
 
   useEffect(() => {
     if (view === "events" || account.migrationRequired || account.phone) return;
@@ -170,7 +196,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
   }, [data, searchQuery, now]);
 
   if (loading) {
-    return <PageSpinner label="Carregando painel do convidado" />;
+    return <PageSpinner label={loadedCount ? `Carregando seus convites: ${loadedCount} encontrados` : "Carregando painel do convidado"} />;
   }
 
   if (!data) {

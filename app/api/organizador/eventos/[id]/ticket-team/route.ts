@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {z} from "zod";
 import {readSmallJson} from "@/lib/ticketing/request-body";
@@ -22,7 +23,7 @@ async function authorize(request:NextRequest,context:Context){
  if(!scope||!await isSellerOwner(scope)||!await EventDB.exists({_id:id,organizationId:scope.organizationId,ticketingMode:true,archivedAt:null}))return null;
  return {id,scope};
 }
-export async function GET(request:NextRequest,context:Context){
+async function handleGET(request:NextRequest,context:Context){
  try{
  const auth=await authorize(request,context);if(!auth)return response({code:"FORBIDDEN"},403);
  const members=await OrganizationMemberDB.find({organizationId:auth.scope.organizationId,role:"manager",active:true}).select("userId").limit(200).lean();
@@ -32,7 +33,7 @@ export async function GET(request:NextRequest,context:Context){
  return response({members:users.map(u=>({id:String(u._id),name:u.login,enabled:enabled.has(String(u._id)),standalone:grants.some(g=>String(g.userId)===String(u._id)&&g.standalone===true)}))});
  }catch{return response({code:"UNAVAILABLE"},503);}
 }
-export async function POST(request:NextRequest,context:Context){
+async function handlePOST(request:NextRequest,context:Context){
  if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return response({code:"FORBIDDEN"},403);
  try{
  const auth=await authorize(request,context);if(!auth)return response({code:"FORBIDDEN"},403);
@@ -59,3 +60,22 @@ export async function POST(request:NextRequest,context:Context){
  return response({code:ok?"SAVED":"CONFLICT"},ok?200:409);
  }catch{return response({code:"UNAVAILABLE"},503);}
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/eventos/[id]/ticket-team", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 403 }); },
+  unauthorizedStatus: 403,
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos/[id]/ticket-team", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 403 }); },
+  unauthorizedStatus: 403,
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 512 }, origin: "same-origin",
+  rate: "handler",
+  reason: "allowFinancialAction aplica o limite específico por usuário após verificar papel e recurso.",
+}, handlePOST);

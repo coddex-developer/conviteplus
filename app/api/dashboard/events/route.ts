@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import AuditLogDB from "@/models/AuditLogDB";
 import { adminAuthorizationError, getAdminSession } from "@/lib/admin-auth";
 import { deleteManagedCloudinaryImage } from "@/lib/cloudinary-assets";
@@ -18,7 +19,7 @@ function escapeRegex(value: string) {
 
 function parsePage(value: string | null) {
   const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? Math.min(parsed, 1000) : 1;
 }
 
 function transactionsUnavailable(error: unknown) {
@@ -33,7 +34,7 @@ function transactionsUnavailable(error: unknown) {
   );
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -146,8 +147,8 @@ export async function GET(request: NextRequest) {
         confirmedPeople: (summary?.confirmedPeople ?? 0) + legacyConfirmed,
       },
     });
-  } catch (error) {
-    console.error("Erro ao carregar eventos do administrador:", error);
+  } catch  {
+    logApiError("/api/dashboard/events");
     return NextResponse.json(
       { message: "Não foi possível carregar os eventos" },
       { status: 500 },
@@ -161,7 +162,7 @@ const BulkDeleteSchema = z
   })
   .strict();
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const actor = await getAdminSession(request);
   if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
 
@@ -269,10 +270,24 @@ export async function DELETE(request: NextRequest) {
         { status: 503 },
       );
     }
-    console.error("Erro ao excluir eventos em lote:", error);
+    logApiError("/api/dashboard/events");
     return NextResponse.json(
       { message: "Não foi possível excluir os eventos selecionados" },
       { status: 500 },
     );
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/dashboard/events", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/dashboard/events", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handleDELETE);

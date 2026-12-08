@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
@@ -14,7 +15,7 @@ import RSVPDB from "@/models/RSVPDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 const headers = { "Cache-Control": "private, no-store" };
 const result = (code: string, status: number) => NextResponse.json({ code }, { status, headers });
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") return result("NOT_FOUND", 404);
   if (request.headers.get("origin") !== request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return result("FORBIDDEN", 403);
   const { id } = await params;
@@ -44,3 +45,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return result(outcome, outcome === "REVIEW_SAVED" ? 200 : outcome === "NOT_FOUND" ? 404 : 409);
   } catch { return result("UNAVAILABLE", 503); }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos/[id]/ticket-review", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
+  unauthorizedStatus: 403,
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 196608 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePOST);

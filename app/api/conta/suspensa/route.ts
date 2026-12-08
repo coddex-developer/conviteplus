@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import dbConnect from "@/lib/mongodb";
@@ -17,7 +18,7 @@ const Input = z.discriminatedUnion("action", [
 ]);
 const headers = { "Cache-Control": "private, no-store" };
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (origin && origin !== request.nextUrl.origin) return NextResponse.json({ message: "Origem inválida." }, { status: 403, headers });
   const parsed = Input.safeParse(await request.json().catch(() => null));
@@ -57,8 +58,17 @@ export async function POST(request: NextRequest) {
       chatExpiresAt: new Date(now.getTime() + supportIdleMs), adminUnread: true });
     after(() => sendSupportEmail(ticket, "opened"));
     return NextResponse.json({ id: String(ticket._id), message: "Chamado aberto. Você poderá consultar a resposta nesta página." }, { status: 201, headers });
-  } catch (error) {
-    console.error("Falha no atendimento de conta suspensa:", error);
+  } catch {
+    logApiError("/api/conta/suspensa");
     return NextResponse.json({ message: "Atendimento temporariamente indisponível. Tente novamente." }, { status: 503, headers });
   }
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/conta/suspensa",
+  kind: "public",
+  body: { type: "json", maxBytes: 16384 },
+  origin: "same-origin",
+  rate: { limit: 20, seconds: 60 }
+}, handlePOST);

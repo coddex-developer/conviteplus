@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -13,7 +14,7 @@ const ticketSchema = z.object({
   message: z.string().trim().min(10).max(3000),
 }).strict();
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const body = ticketSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) return NextResponse.json({ message: "Confira o assunto e a mensagem." }, { status: 400 });
@@ -43,3 +44,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "Não foi possível abrir o chamado." }, { status: 500 });
   }
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/atendimento",
+  kind: "capability",
+  body: { type: "json", maxBytes: 16384 },
+  origin: "same-origin",
+  rate: { limit: 20, seconds: 60 }
+}, handlePOST);

@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { getAdminSession } from "@/lib/admin-auth";
 import { oauthTestProof } from "@/lib/oauth-test";
 import { getGuestSessionIdentity } from "@/lib/guest-auth";
@@ -30,7 +31,7 @@ function setFlowCookie(
   });
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const requestedMode = request.nextUrl.searchParams.get("mode");
   const mode = requestedMode === "test" || requestedMode === "link" || requestedMode === "organizer" ? requestedMode : "login";
   const nextPath = safeGuestReturnTo(request.nextUrl.searchParams.get("next") ?? undefined);
@@ -106,8 +107,8 @@ export async function GET(request: NextRequest) {
       ? `${startedAt}.${oauthTestProof(settings.revision, state, startedAt)}`
       : "");
     return response;
-  } catch (error) {
-    console.error("Não foi possível iniciar o Google OAuth:", error);
+  } catch {
+    logApiError("/api/guest/auth/google");
     return NextResponse.redirect(
       new URL(
         mode === "test" ? "/admin/configuracoes/oauth?teste=falha"
@@ -120,3 +121,13 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/guest/auth/google",
+  kind: "callback",
+  body: { type: "none" },
+  origin: "none",
+  rate: { limit: 60, seconds: 60 },
+  response: "preserve"
+}, handleGET);

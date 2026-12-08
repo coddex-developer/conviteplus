@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import {
   getGuestSessionIdentity,
@@ -9,7 +10,7 @@ import GuestAccountDB from "@/models/GuestAccountDB";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return guestAuthorizationError();
 
@@ -74,10 +75,20 @@ export async function POST(request: NextRequest) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
       return NextResponse.json({ message: "Este e-mail já está associado a outra conta." }, { status: 409 });
     }
-    console.error("Erro ao verificar e-mail do convidado:", error);
+    logApiError("/api/guest/account/email/verify");
     return NextResponse.json(
       { message: "Não foi possível confirmar seu e-mail" },
       { status: 500 },
     );
   }
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/guest/account/email/verify",
+  kind: "private",
+  authorize: async (request) => { const actor = await getGuestSessionIdentity(request); return actor ? { subject: actor.accountId } : null; },
+  body: { type: "json", maxBytes: 1024 },
+  origin: "same-origin",
+  rate: { limit: 10, seconds: 60 }
+}, handlePOST);

@@ -1,3 +1,5 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
+import { getAdminSession } from "@/lib/admin-auth";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
@@ -6,7 +8,7 @@ import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -18,7 +20,7 @@ export async function GET(request: NextRequest) {
     const requestedPage = Number(request.nextUrl.searchParams.get("page"));
     const page =
       Number.isSafeInteger(requestedPage) && requestedPage > 0
-        ? requestedPage
+        ? Math.min(requestedPage, 1000)
         : 1;
     const pageSize = 10;
     const [total, pending, applications, changes, changesUnread, requestsUnread] = await Promise.all([
@@ -31,13 +33,13 @@ export async function GET(request: NextRequest) {
             statusOrder: { $cond: [{ $eq: ["$status", "pending"] }, 0, 1] },
           },
         },
-        { $sort: { statusOrder: 1, createdAt: -1 } },
+        { $sort: { statusOrder: 1, createdAt: -1, _id: -1 } },
         { $skip: (page - 1) * pageSize },
         { $limit: pageSize },
       ]),
       RSVPChangeNotificationDB.find(adminEventScope)
         .where({ dismissedAt: null })
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: -1, _id: -1 })
         .limit(pageSize)
         .lean(),
       RSVPChangeNotificationDB.countDocuments({
@@ -111,8 +113,8 @@ export async function GET(request: NextRequest) {
       },
       pending,
     });
-  } catch (error) {
-    console.error("Erro ao carregar notificações do dashboard:", error);
+  } catch  {
+    logApiError("/api/dashboard/notifications");
     return NextResponse.json(
       { message: "Não foi possível carregar as notificações" },
       { status: 500 },
@@ -136,7 +138,7 @@ const MarkChangesReadSchema = z
     { message: "Informe ao menos uma notificação" },
   );
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -185,8 +187,8 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({
       markedRead: requests.modifiedCount + changes.modifiedCount,
     });
-  } catch (error) {
-    console.error("Erro ao marcar notificações como lidas:", error);
+  } catch  {
+    logApiError("/api/dashboard/notifications");
     return NextResponse.json(
       { message: "Não foi possível atualizar as notificações" },
       { status: 500 },
@@ -194,7 +196,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -217,11 +219,32 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({
       cleared: requests.modifiedCount + changes.modifiedCount,
     });
-  } catch (error) {
-    console.error("Erro ao limpar notificações administrativas:", error);
+  } catch  {
+    logApiError("/api/dashboard/notifications");
     return NextResponse.json(
       { message: "Não foi possível limpar as notificações" },
       { status: 500 },
     );
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/dashboard/notifications", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/dashboard/notifications", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 12288 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePATCH);
+
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/dashboard/notifications", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handleDELETE);

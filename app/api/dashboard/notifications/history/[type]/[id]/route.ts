@@ -1,3 +1,5 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
+import { getAdminSession } from "@/lib/admin-auth";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
@@ -8,7 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 type RouteContext = { params: Promise<{ type: string; id: string }> };
 
-export async function GET(request: NextRequest, { params }: RouteContext) {
+async function handleGET(request: NextRequest, { params }: RouteContext) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
   const { type, id } = await params;
@@ -34,19 +36,6 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const markedReadAt = new Date();
-    if (type === "request" && !item.adminReadAt) {
-      await ParticipationRequestDB.updateOne(
-        { _id: id, ...adminEventScope, adminReadAt: null },
-        { $set: { adminReadAt: markedReadAt } },
-      );
-    } else if (type === "change" && !item.readAt) {
-      await RSVPChangeNotificationDB.updateOne(
-        { _id: id, ...adminEventScope, readAt: null },
-        { $set: { readAt: markedReadAt } },
-      );
-    }
-
     const event = await EventDB.findById(item.eventId)
       .select("eventName dateOfEvent")
       .lean();
@@ -63,8 +52,8 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
         type,
         readAt:
           type === "request"
-            ? item.adminReadAt ?? markedReadAt
-            : item.readAt ?? markedReadAt,
+            ? item.adminReadAt ?? null
+            : item.readAt ?? null,
         event: {
           _id: String(event._id),
           eventName: event.eventName,
@@ -72,11 +61,18 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
         },
       },
     });
-  } catch (error) {
-    console.error("Erro ao carregar notificação:", error);
+  } catch  {
+    logApiError("/api/dashboard/notifications/history/[type]/[id]");
     return NextResponse.json(
       { message: "Não foi possível carregar a notificação" },
       { status: 500 },
     );
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/dashboard/notifications/history/[type]/[id]", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);

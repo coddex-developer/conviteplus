@@ -1,3 +1,5 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
+import { getAdminSession } from "@/lib/admin-auth";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -18,13 +20,13 @@ const GuestUpdateSchema = z.object({
   phone: PhoneSchema,
   status: z.enum(["pending", "confirmed", "maybe", "declined"]),
   companionCount: z.number().int().min(0).refine(Number.isSafeInteger),
-});
+}).strict();
 
 const LegacyGuestUpdateSchema = z.object({
   name: z.string().trim().min(2).max(100),
-});
+}).strict();
 
-export async function PATCH(request: NextRequest, { params }: RouteContext) {
+async function handlePATCH(request: NextRequest, { params }: RouteContext) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -61,8 +63,8 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       event.guests[index] = result.data.name;
       await event.save();
       return NextResponse.json({ guest: { _id: guestId, name: result.data.name } });
-    } catch (error) {
-      console.error("Erro ao atualizar convidado legado:", error);
+    } catch  {
+      logApiError("/api/dashboard/events/[id]/guests/[guestId]");
       return NextResponse.json(
         { message: "Não foi possível atualizar o convidado" },
         { status: 500 },
@@ -139,7 +141,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    console.error("Erro ao atualizar convidado:", error);
+    logApiError("/api/dashboard/events/[id]/guests/[guestId]");
     return NextResponse.json(
       { message: "Não foi possível atualizar o convidado" },
       { status: 500 },
@@ -147,7 +149,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: RouteContext) {
+async function handleDELETE(request: NextRequest, { params }: RouteContext) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -180,11 +182,25 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ message: "Convidado não encontrado" }, { status: 404 });
     }
     return NextResponse.json({ message: "Convidado removido" });
-  } catch (error) {
-    console.error("Erro ao remover convidado:", error);
+  } catch  {
+    logApiError("/api/dashboard/events/[id]/guests/[guestId]");
     return NextResponse.json(
       { message: "Não foi possível remover o convidado" },
       { status: 500 },
     );
   }
 }
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/dashboard/events/[id]/guests/[guestId]", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePATCH);
+
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/dashboard/events/[id]/guests/[guestId]", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handleDELETE);

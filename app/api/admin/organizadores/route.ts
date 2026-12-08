@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -14,7 +15,7 @@ const ProvisionOrganizer = z.object({
   organizationName: z.string().trim().min(2).max(100),
 }).strict();
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const actor = await getAdminSession(request);
     if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
@@ -56,7 +57,14 @@ export async function POST(request: NextRequest) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
       return NextResponse.json({ message: "Este e-mail já está cadastrado como organizador." }, { status: 409 });
     }
-    console.error("Não foi possível cadastrar o organizador", error);
+    logApiError("/api/admin/organizadores");
     return NextResponse.json({ message: "Não foi possível cadastrar o organizador." }, { status: 500 });
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/admin/organizadores", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePOST);

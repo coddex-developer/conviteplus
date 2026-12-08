@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { recordAudit } from "@/lib/audit";
@@ -14,7 +15,7 @@ const Profile = z.object({
   photo: z.string().max(900000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/).optional(),
 }).strict();
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -53,3 +54,10 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ message: "Não foi possível atualizar a conta." }, { status: 500 });
   }
 }
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/organizador/conta", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 1048576 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePATCH);

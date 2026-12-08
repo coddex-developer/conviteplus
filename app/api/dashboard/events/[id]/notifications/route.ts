@@ -1,3 +1,5 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
+import { getAdminSession } from "@/lib/admin-auth";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import {
   EventNotificationsPatchSchema,
@@ -9,7 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-export async function GET(request: NextRequest, { params }: RouteContext) {
+async function handleGET(request: NextRequest, { params }: RouteContext) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -23,8 +25,8 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     return settings
       ? NextResponse.json(settings)
       : NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
-  } catch (error) {
-    console.error("Erro ao carregar notificações do evento:", error);
+  } catch  {
+    logApiError("/api/dashboard/events/[id]/notifications");
     return NextResponse.json(
       { message: "Não foi possível carregar as notificações do evento" },
       { status: 500 },
@@ -32,7 +34,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: RouteContext) {
+async function handlePATCH(request: NextRequest, { params }: RouteContext) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -68,11 +70,25 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       message: "Notificações do evento atualizadas",
       ...update.settings,
     });
-  } catch (error) {
-    console.error("Erro ao atualizar notificações do evento:", error);
+  } catch  {
+    logApiError("/api/dashboard/events/[id]/notifications");
     return NextResponse.json(
       { message: "Não foi possível atualizar as notificações do evento" },
       { status: 500 },
     );
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/dashboard/events/[id]/notifications", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/dashboard/events/[id]/notifications", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePATCH);

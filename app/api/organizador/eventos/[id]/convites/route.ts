@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -18,7 +19,7 @@ const revokeSchema = z.object({ guestId: idSchema }).strict();
 
 type Context = { params: Promise<{ id: string }> };
 
-export async function POST(request: NextRequest, { params }: Context) {
+async function handlePOST(request: NextRequest, { params }: Context) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest, { params }: Context) {
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: Context) {
+async function handleDELETE(request: NextRequest, { params }: Context) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -73,3 +74,17 @@ export async function DELETE(request: NextRequest, { params }: Context) {
     return revoked ? NextResponse.json({ revoked: true }) : NextResponse.json({ message: "Convite ativo não encontrado." }, { status: 404 });
   } catch { return NextResponse.json({ message: "Não foi possível revogar o convite." }, { status: 500 }); }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos/[id]/convites", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 2048 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePOST);
+
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/organizador/eventos/[id]/convites", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 256 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handleDELETE);

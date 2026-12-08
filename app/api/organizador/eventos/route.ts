@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { BillingError, EventPlanLimitError } from "@/lib/billing";
 import mongoose from "mongoose";
@@ -31,7 +32,7 @@ const CreateEvent = EventSchema.omit({ published: true }).extend({
   gifts: z.array(giftInput).max(100).optional().default([]),
 }).strict();
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -53,12 +54,12 @@ export async function GET(request: NextRequest) {
         ...error.details,
       }, { status: error.status });
     }
-    console.error("Não foi possível listar os eventos do organizador", error);
+    logApiError("Não foi possível listar os eventos do organizador");
     return NextResponse.json({ message: "Não foi possível listar os eventos." }, { status: 500 });
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -84,12 +85,12 @@ export async function POST(request: NextRequest) {
           : undefined,
       }, { status: 400 });
     }
-    console.error("Não foi possível criar o evento do organizador", error);
+    logApiError("Não foi possível criar o evento do organizador");
     return NextResponse.json({ message: "Não foi possível criar o evento." }, { status: 500 });
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -126,8 +127,29 @@ export async function DELETE(request: NextRequest) {
     });
 
     return NextResponse.json({ deletedCount });
-  } catch (error) {
-    console.error("Não foi possível excluir eventos do organizador", error);
+  } catch {
+    logApiError("Não foi possível excluir eventos do organizador");
     return NextResponse.json({ message: "Não foi possível excluir os eventos selecionados." }, { status: 502 });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/eventos", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 1048576 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePOST);
+
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/organizador/eventos", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 4096 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handleDELETE);

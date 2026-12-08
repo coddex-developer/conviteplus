@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { resolveProfilePictures } from "@/lib/shared-profile-picture";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -21,7 +22,7 @@ function escapeRegex(value: string) {
 
 function parsePage(value: string | null) {
   const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? Math.min(parsed, 1000) : 1;
 }
 
 const EventSettingsSchema = z
@@ -35,7 +36,7 @@ const EventSettingsSchema = z
     error: "Selecione ao menos uma configuração para atualizar",
   });
 
-export async function GET(request: NextRequest, { params }: RouteContext) {
+async function handleGET(request: NextRequest, { params }: RouteContext) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -208,7 +209,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
         ...error.details,
       }, { status: error.status });
     }
-    console.error("Erro ao carregar detalhes do evento:", error);
+    logApiError("/api/dashboard/events/[id]");
     return NextResponse.json(
       { message: "Não foi possível carregar os detalhes do evento" },
       { status: 500 },
@@ -216,7 +217,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: RouteContext) {
+async function handlePATCH(request: NextRequest, { params }: RouteContext) {
   const actor = await getAdminSession(request);
   if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
 
@@ -280,10 +281,24 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     });
   } catch (error) {
     if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
-    console.error("Erro ao atualizar configurações do evento:", error);
+    logApiError("/api/dashboard/events/[id]");
     return NextResponse.json(
       { message: "Não foi possível atualizar as configurações" },
       { status: 500 },
     );
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/dashboard/events/[id]", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/dashboard/events/[id]", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePATCH);

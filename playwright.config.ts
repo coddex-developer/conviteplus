@@ -1,6 +1,8 @@
 import {defineConfig,devices} from "@playwright/test";
 export default defineConfig({
  testDir:"./tests/browser",
+ outputDir:"test-results/browser",
+ reporter:[["list"],["html",{open:"never"}]],
  fullyParallel:false,
  workers:1,
  retries:0,

@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import {
   getGuestSessionIdentity,
@@ -39,7 +40,7 @@ function transactionsUnavailable(error: unknown) {
   );
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return guestAuthorizationError();
 
@@ -283,7 +284,7 @@ export async function PATCH(request: NextRequest) {
         { status: 409 },
       );
     }
-    console.error("Erro ao atualizar conta do convidado:", error);
+    logApiError("/api/guest/account");
     return NextResponse.json(
       { message: "Não foi possível atualizar sua conta" },
       { status: 500 },
@@ -291,7 +292,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return guestAuthorizationError();
   const confirmation = z.object({ confirmation: z.literal("EXCLUIR") }).strict().safeParse(await request.json().catch(() => null));
@@ -327,7 +328,7 @@ export async function DELETE(request: NextRequest) {
     // verificado capturado antes da remoção do documento.
     if (deletedEmail) {
       try { await sendGuestAccountDeletedEmail({ email: deletedEmail, name: deletedName }); }
-      catch (error) { console.error("Falha no e-mail após exclusão confirmada:", error); }
+      catch { logApiError("/api/guest/account"); }
     }
 
     const response = NextResponse.json({ deleted: true });
@@ -349,10 +350,30 @@ export async function DELETE(request: NextRequest) {
         { status: 503 },
       );
     }
-    console.error("Erro ao excluir conta do convidado:", error);
+    logApiError("/api/guest/account");
     return NextResponse.json(
       { message: "Não foi possível excluir sua conta" },
       { status: 500 },
     );
   }
 }
+
+export const PATCH = withApiContract({
+  method: "PATCH",
+  route: "/api/guest/account",
+  kind: "private",
+  authorize: async (request) => { const actor = await getGuestSessionIdentity(request); return actor ? { subject: actor.accountId } : null; },
+  body: { type: "json", maxBytes: 4096 },
+  origin: "same-origin",
+  rate: { limit: 30, seconds: 60 }
+}, handlePATCH);
+
+export const DELETE = withApiContract({
+  method: "DELETE",
+  route: "/api/guest/account",
+  kind: "private",
+  authorize: async (request) => { const actor = await getGuestSessionIdentity(request); return actor ? { subject: actor.accountId } : null; },
+  body: { type: "json", maxBytes: 1024 },
+  origin: "same-origin",
+  rate: { limit: 30, seconds: 60 }
+}, handleDELETE);

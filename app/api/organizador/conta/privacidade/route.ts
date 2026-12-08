@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
@@ -7,7 +8,7 @@ import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import UserDB from "@/models/UserDB";
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const scope = await getOrganizerScope(request);
   if (!scope) return organizerAuthorizationError();
   const body = z.object({ sharePhone: z.boolean() }).strict().safeParse(await request.json().catch(() => null));
@@ -32,3 +33,10 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ message: "Não foi possível salvar a preferência." }, { status: 500 });
   }
 }
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/organizador/conta/privacidade", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 256 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePATCH);

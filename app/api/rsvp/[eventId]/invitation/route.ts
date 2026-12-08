@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import dbConnect from "@/lib/mongodb";
 import { resolveInvitation } from "@/lib/individual-invitations";
@@ -7,7 +8,7 @@ import EventDB from "@/models/EventDB";
 import { NextRequest, NextResponse } from "next/server";
 import { isEventPublicationActive } from "@/lib/billing";
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ eventId: string }> },
 ) {
@@ -42,8 +43,17 @@ export async function GET(
       rsvpDeadline: event.rsvpDeadline ?? null,
       deadlinePassed: Boolean(event.rsvpDeadline && event.rsvpDeadline.getTime() <= Date.now()),
     }, { headers });
-  } catch (error) {
-    console.error("Erro ao carregar convite:", error);
+  } catch {
+    logApiError("/api/rsvp/[eventId]/invitation");
     return NextResponse.json({ message: "Não foi possível carregar o convite" }, { status: 500, headers });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/rsvp/[eventId]/invitation",
+  kind: "capability",
+  body: { type: "none" },
+  origin: "none",
+  rate: { limit: 60, seconds: 60 }
+}, handleGET);

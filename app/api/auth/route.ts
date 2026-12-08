@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import {
   AdminAuthConfigurationError,
   authenticateAdmin,
@@ -18,15 +19,15 @@ import {sameOrigin} from "@/lib/ticketing/same-origin";
 const LoginSchema = z.object({
   username: z.string().trim().min(1).max(150),
   password: z.string().min(1).max(512),
-});
+}).strict();
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const actor = await getAdminSession(request);
   if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
   return NextResponse.json({ authenticated: true, actorId: actor.id });
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
   const body=await readSmallJson(request,4096);
 
@@ -56,18 +57,18 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error) {
     if (error instanceof AdminAuthConfigurationError) {
-      console.error("Não foi possível autenticar o administrador:", error);
+      logApiError("/api/auth");
       return NextResponse.json(
         { message: "Autenticação do administrador não configurada" },
         { status: 503 },
       );
     }
-    console.error("Não foi possível iniciar a sessão administrativa", error);
+    logApiError("/api/auth");
     return NextResponse.json({ message: "Autenticação indisponível" }, { status: 503 });
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
   const response = NextResponse.json({ authenticated: false },{headers:{"Cache-Control":"private, no-store"}});
   if (request.nextUrl.searchParams.get("scope") === "all") {
@@ -81,3 +82,32 @@ export async function DELETE(request: NextRequest) {
   }
   return response;
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/auth",
+  kind: "private",
+  authorize: async (request) => { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" },
+  origin: "none",
+  rate: { limit: 120, seconds: 60 }
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/auth",
+  kind: "public",
+  body: { type: "json", maxBytes: 4096 },
+  origin: "same-origin",
+  rate: "handler",
+  reason: "authenticateAdmin validates credentials after admin-login-ip/admin-login-global atomic rate guards; session issue and audit remain in handler."
+}, handlePOST);
+
+export const DELETE = withApiContract({
+  method: "DELETE",
+  route: "/api/auth",
+  kind: "public",
+  body: { type: "none" },
+  origin: "same-origin",
+  rate: { limit: 20, seconds: 60 }
+}, handleDELETE);

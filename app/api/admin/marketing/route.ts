@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
@@ -14,7 +15,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("verify"), provider: z.enum(["google-ads", "meta-pixel"]), id: z.string().max(25), confirmed: z.literal(true) }).strict(),
   z.object({ action: z.literal("toggle"), provider: z.enum(["google-ads", "meta-pixel"]), id: z.string().max(25), enabled: z.boolean() }).strict(),
 ]);
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   try {
     if (!(await getAdminSession(request))) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401, headers });
     const provider = request.nextUrl.searchParams.get("provider") ?? "";
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
   } catch { return NextResponse.json({ message: "Configuração indisponível." }, { status: 503, headers }); }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     const admin = await getAdminSession(request);
     if (!admin) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401, headers });
@@ -71,3 +72,17 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ saved: true, settings: await readProviderSettings(data.provider) }, { headers });
   } catch { return NextResponse.json({ message: "Não foi possível salvar as configurações." }, { status: 503, headers }); }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/admin/marketing", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/admin/marketing", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePATCH);

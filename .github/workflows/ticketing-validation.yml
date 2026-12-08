@@ -49,7 +49,7 @@ jobs:
           done
           exit 1
       - name: Real MongoDB transaction integration
-        run: node --test tests/integration/ticketing.mongo.mjs
+        run: node --test tests/integration/*.mongo.mjs
         env:
           TICKETING_CI_MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
       - name: Production bundle (ticketing flags off)
@@ -81,6 +81,16 @@ jobs:
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'true'
           TICKETING_SALES_PAUSED: 'true'
+      - name: Save browser contract results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-browser-contracts
+          path: |
+            test-results/browser/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Remove test database container
         if: always()
         run: docker rm -f ticketing-mongo || true

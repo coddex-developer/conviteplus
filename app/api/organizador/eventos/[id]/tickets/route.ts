@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import {z} from "zod";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import { recordAudit } from "@/lib/audit";
@@ -24,14 +25,14 @@ async function authorize(request: NextRequest, id: string) {
   return { scope, eventId: new Types.ObjectId(id) };
 }
 type Context = { params: Promise<{ id: string }> };
-export async function GET(request: NextRequest, context: Context) {
+async function handleGET(request: NextRequest, context: Context) {
   const auth = await authorize(request, (await context.params).id);
   if (!auth || !await EventDB.exists({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null, ticketingMode: true })) return new NextResponse(null, { status: 404 });
   const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId }).lean();
   const used = await EventTicketDB.countDocuments({ eventId: auth.eventId, status: "used" });
   return NextResponse.json({ config, used }, { headers: { "Cache-Control": "no-store" } });
 }
-export async function PUT(request: NextRequest, context: Context) {
+async function handlePUT(request: NextRequest, context: Context) {
   if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
   const auth = await authorize(request, (await context.params).id);
   if (!auth) return new NextResponse(null, { status: 404 });
@@ -58,7 +59,7 @@ export async function PUT(request: NextRequest, context: Context) {
   return NextResponse.json({ config: result }, { headers: { "Cache-Control": "no-store" } });
 }
 
-export async function POST(request: NextRequest, context: Context) {
+async function handlePOST(request: NextRequest, context: Context) {
   const freeEnabled=(await ticketValue("TICKETING_FREE_ENABLED"))==="true";
   if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
   const auth = await authorize(request, (await context.params).id);
@@ -98,3 +99,27 @@ export async function POST(request: NextRequest, context: Context) {
   });
   return NextResponse.json({ enabled: result }, { status: result ? 200 : 409, headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/eventos/[id]/tickets", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : new NextResponse(null, { status: 404 }); },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const PUT = withApiContract({
+  method: "PUT", route: "/api/organizador/eventos/[id]/tickets", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : new NextResponse(null, { status: 404 }); },
+  body: { type: "json", maxBytes: 512 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePUT);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos/[id]/tickets", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : new NextResponse(null, { status: 404 }); },
+  body: { type: "json", maxBytes: 4096 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePOST);

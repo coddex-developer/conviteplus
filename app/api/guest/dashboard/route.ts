@@ -1,3 +1,4 @@
+import { readGuestDashboardCursor, encodeGuestCursor, guestCursorFilter, guestPagePosition } from "@/features/guest/server/list-pagination";
 import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import {
   getGuestSessionIdentity,
@@ -21,7 +22,11 @@ const handle=defineRoute<NextRequest,{subject:string}>({
   }catch{throw new RouteError("UNAVAILABLE");}
  },
  rateLimit:({subject})=>rateLimit("guest:dashboard:read",subject,120,60),
- async execute({principal}){
+ async execute({principal,request}){
+    let cursor;
+    try { cursor = readGuestDashboardCursor(request.nextUrl.searchParams.get("cursor")); }
+    catch { throw new RouteError("INVALID_QUERY"); }
+    const pageSize = 50;
     const account = await getGuestAccount(principal.subject);
 
     if (!account) {
@@ -37,17 +42,28 @@ const handle=defineRoute<NextRequest,{subject:string}>({
         googleOAuthEnabled: googleSettings.enabled,
         responses: [],
         requests: [],
+        nextCursor: null,
       };
     }
 
     const lookup = { accountId: principal.subject };
-    const [responses, requests] = await Promise.all([
-      RSVPDB.find(lookup).sort({ createdAt: -1 }).lean(),
-      ParticipationRequestDB.find(lookup)
-        .sort({ updatedAt: -1 })
-        .limit(50)
-        .lean(),
+    const [responseRows, requestRows] = await Promise.all([
+      cursor.responsesDone ? [] : RSVPDB.find({ ...lookup, ...guestCursorFilter("createdAt", cursor.responses) })
+        .sort({ createdAt: -1, _id: -1 }).limit(pageSize + 1).lean(),
+      cursor.requestsDone ? [] : ParticipationRequestDB.find({ ...lookup, ...guestCursorFilter("updatedAt", cursor.requests) })
+        .sort({ updatedAt: -1, _id: -1 }).limit(pageSize + 1).lean(),
     ]);
+    const responses = responseRows.slice(0, pageSize);
+    const requests = requestRows.slice(0, pageSize);
+    const responsesDone = cursor.responsesDone || responseRows.length <= pageSize;
+    const requestsDone = cursor.requestsDone || requestRows.length <= pageSize;
+    const nextCursor = responsesDone && requestsDone ? null : encodeGuestCursor({
+      version: 1,
+      responses: responses.length ? guestPagePosition(responses[responses.length - 1], "createdAt") : cursor.responses,
+      requests: requests.length ? guestPagePosition(requests[requests.length - 1], "updatedAt") : cursor.requests,
+      responsesDone,
+      requestsDone,
+    });
 
     const eventIds = [
       ...new Set([
@@ -69,6 +85,7 @@ const handle=defineRoute<NextRequest,{subject:string}>({
     return {
       account: accountForClient,
       googleOAuthEnabled: googleSettings.enabled,
+      nextCursor,
       responses: responses.flatMap((response) => {
         const event = eventById.get(String(response.eventId));
         if (!event) return [];

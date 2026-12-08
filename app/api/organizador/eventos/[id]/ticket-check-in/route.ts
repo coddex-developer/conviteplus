@@ -1,3 +1,5 @@
+import { withApiContract } from "@/shared/http/contract";
+import { getOrganizerScope } from "@/lib/organizer-auth";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
@@ -13,7 +15,7 @@ const headers = { "Cache-Control": "private, no-store" };
 function denied(code: string, status: number, extra: Record<string, string> = {}) {
   return NextResponse.json({ code }, { status, headers: { ...headers, ...extra } });
 }
-export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") return denied("NOT_FOUND", 404);
   if (request.headers.get("origin") !== request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return denied("FORBIDDEN", 403);
   const { id } = await context.params;
@@ -41,3 +43,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     return denied("CHECK_IN_ERROR", 503);
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos/[id]/ticket-check-in", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 256 }, origin: "same-origin",
+  rate: "handler",
+  reason: "allowTicketScan aplica180leituras/minuto por usuário e organização; permissões são verificadas por evento.",
+}, handlePOST);
