@@ -1,4 +1,5 @@
 import { withApiContract, logApiError } from "@/shared/http/contract";
+import { isSameOriginMutation } from "@/shared/http/route";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import dbConnect from "@/lib/mongodb";
@@ -19,8 +20,7 @@ const Input = z.discriminatedUnion("action", [
 const headers = { "Cache-Control": "private, no-store" };
 
 async function handlePOST(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) return NextResponse.json({ message: "Origem inválida." }, { status: 403, headers });
+  if (!isSameOriginMutation(request)) return NextResponse.json({ message: "Origem inválida." }, { status: 403, headers });
   const parsed = Input.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: "Confira os dados informados." }, { status: 400, headers });
   const input = parsed.data;

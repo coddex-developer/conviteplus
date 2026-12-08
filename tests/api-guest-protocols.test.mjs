@@ -6,6 +6,7 @@ import ts from "typescript";
 import nextServer from "next/server.js";
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
 import { createApiContract } from "../shared/http/contract.mjs";
+import * as routeContract from "../shared/http/route.mjs";
 
 const { NextRequest } = nextServer;
 const require = createRequire(import.meta.url);
@@ -17,7 +18,7 @@ function load(filename, dependencies) {
   const { outputText } = ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true,
   } });
-  const deps = { "@/shared/http/contract": contractTestDependencies(), ...dependencies };
+  const deps = { "@/shared/http/contract": contractTestDependencies(), "@/shared/http/route": routeContract, ...dependencies };
   const mod = { exports: {} };
   Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : require(name), mod, mod.exports);
   return mod.exports;
@@ -62,6 +63,72 @@ test("Google One Tap rejects cross-site and oversized credentials before an exte
   assert.equal((await POST(json(path, "POST", { credential: "A".repeat(30) }, { "sec-fetch-site": "cross-site" }))).status, 403);
   assert.equal((await POST(json(path, "POST", { credential: "A".repeat(33000) }))).status, 413);
   assert.equal((await POST(json(path, "POST", { credential: "A".repeat(30), role: "admin" }))).status, 400);
+});
+
+test("Google One Tap rejects malformed raw bytes before reading OAuth settings", async () => {
+  let settingsReads = 0;
+  const { POST } = load("app/api/guest/auth/google/one-tap/route.ts", {
+    "@/lib/admin-settings": { getGoogleOAuthSettings: async () => { settingsReads++; return { enabled: false }; } },
+    "@/lib/guest-login": {}, "@/lib/google-profile": {}, "@/lib/mongodb": {},
+    "@/lib/session": {}, "@/lib/guest-email": {}, "@/models/GuestAccountDB": {},
+  });
+  const response = await POST(new NextRequest(origin + "/api/guest/auth/google/one-tap", {
+    method: "POST", headers: { origin, "content-type": "application/json" }, body: Buffer.from("{"),
+  }));
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, "INVALID_BODY");
+  assert.equal(settingsReads, 0);
+});
+
+test("legacy guest mutation guards accept loopback aliases only in isolated local tests", async () => {
+  const previous = { isolated: process.env.TICKETING_ISOLATED_TEST_DATABASE, vercel: process.env.VERCEL };
+  const unreachable = () => { throw Error("invalid request must not reach domain writes"); };
+  const common = {
+    "@/lib/mongodb": async () => {},
+    "@/lib/guest-auth": { getGuestSessionIdentity: async () => null, guestAuthorizationError: () => new Response(null, { status: 401 }) },
+    "@/lib/ticketing/settings": { ticketValue: async () => "true" },
+    "@/lib/ticketing/request-body": { readSmallJson: request => request.json() },
+    "@/lib/ticketing/financial-rate": { allowFinancialAction: unreachable },
+    "@/lib/ticketing/service": {}, "@/lib/db-transaction": {}, "@/lib/ticketing/holder": {},
+    "@/lib/ticketing/lot-sequence-rules": {}, "@/lib/ticketing/marketplace": { marketplaceSettings: unreachable },
+    "@/lib/ticketing/marketplace-mode": {}, "@/lib/guest-otp": {}, "@/lib/support-email": {}, "@/lib/support-display": {},
+    ...Object.fromEntries(["EventDB", "EventTicketConfigDB", "EventTicketLotDB", "EventTicketDB", "GuestAccountDB", "TicketWaitlistDB", "EventTicketOrderDB", "TicketTrafficDB", "UserDB", "SupportTicketDB", "SupportMessageDB"].map(name => ["@/models/" + name, {}])),
+  };
+  const cases = [
+    ["conta/suspensa", true, 400],
+    ["guest/events/[id]/ticket-waitlist", true, 400],
+    ["guest/events/[id]/ticket", true, 401],
+    ["guest/ticket-orders/[id]/resume", false, 404],
+    ["public/ingressos/[id]/metrics", true, 400],
+  ].map(([route, body, expected]) => ({ route, body, expected, POST: load("app/api/" + route + "/route.ts", common).POST }));
+  const context = { params: Promise.resolve({ id: "invalid" }) };
+  const request = (entry, requestOrigin = "http://127.0.0.1:3100", extra = {}, urlOrigin = "http://127.0.0.1:3100") => new NextRequest(urlOrigin + "/api/" + entry.route.replace("[id]", "invalid"), {
+    method: "POST", headers: { ...(requestOrigin === null ? {} : { origin: requestOrigin }), ...(entry.body ? { "content-type": "application/json" } : {}), ...extra }, ...(entry.body ? { body: "{}" } : {}),
+  });
+  try {
+    process.env.TICKETING_ISOLATED_TEST_DATABASE = "true";
+    delete process.env.VERCEL;
+    assert.equal(request(cases[0]).nextUrl.origin, "http://localhost:3100", "NextURL normalizes loopback aliases");
+    for (const entry of cases) {
+      assert.equal((await entry.POST(request(entry), context)).status, entry.expected, entry.route);
+      for (const invalidOrigin of [null, "http://127.0.0.1:3200", "http://outside.invalid:3100", "https://localhost:3100", "http://127.0.0.1:3100/path"]) {
+        assert.equal((await entry.POST(request(entry, invalidOrigin), context)).status, 403, entry.route + " rejects " + invalidOrigin);
+      }
+      assert.equal((await entry.POST(request(entry, undefined, { "sec-fetch-site": "cross-site" }), context)).status, 403, entry.route);
+      assert.equal((await entry.POST(request(entry, "http://outside.invalid:3100", { "x-forwarded-host": "outside.invalid:3100" }), context)).status, 403, entry.route);
+    }
+    for (const vercel of ["1", undefined]) {
+      if (vercel) process.env.VERCEL = vercel; else delete process.env.VERCEL;
+      process.env.TICKETING_ISOLATED_TEST_DATABASE = vercel ? "true" : "false";
+      for (const entry of cases) {
+        assert.equal((await entry.POST(request(entry), context)).status, 403, entry.route + " rejects production aliases");
+        assert.equal((await entry.POST(request(entry, origin, {}, origin), context)).status, entry.expected, entry.route + " preserves exact origin");
+      }
+    }
+  } finally {
+    if (previous.isolated === undefined) delete process.env.TICKETING_ISOLATED_TEST_DATABASE; else process.env.TICKETING_ISOLATED_TEST_DATABASE = previous.isolated;
+    if (previous.vercel === undefined) delete process.env.VERCEL; else process.env.VERCEL = previous.vercel;
+  }
 });
 
 test("legacy verification links require expiry and consume a proof atomically for the exact email", async () => {

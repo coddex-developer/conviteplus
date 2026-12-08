@@ -1,4 +1,5 @@
 import { withApiContract } from "@/shared/http/contract";
+import { isSameOriginMutation } from "@/shared/http/route";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
@@ -6,7 +7,7 @@ import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-au
 import { issueFreeTicket, recoverTicket, cancelFreeTicket, TicketError } from "@/lib/ticketing/service";
 async function handlePOST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") return new NextResponse(null, { status: 404 });
-  if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
+  if (!isSameOriginMutation(request)) return new NextResponse(null, { status: 403 });
   await dbConnect();
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return guestAuthorizationError();

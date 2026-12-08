@@ -1,4 +1,5 @@
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
+import * as httpContract from "../shared/http/route.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -7,7 +8,7 @@ import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 function load(path, deps = {}) {
-  deps = {"@/shared/http/contract": contractTestDependencies(), "@/lib/ticketing/settings": { ticketValue: async key => process.env[key] ?? (key === "TICKETING_SALES_PAUSED" ? "true" : undefined) }, ...deps};
+  deps = {"@/shared/http/contract": contractTestDependencies(), "@/shared/http/route": httpContract, "@/lib/ticketing/settings": { ticketValue: async key => process.env[key] ?? (key === "TICKETING_SALES_PAUSED" ? "true" : undefined) }, ...deps};
   const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
   const mod = { exports: {} };

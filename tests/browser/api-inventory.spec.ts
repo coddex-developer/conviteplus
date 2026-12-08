@@ -32,7 +32,9 @@ function expectedStatuses(route: string, operation: Operation): number[] {
   if (route === "/api/public/brand-logo") return [200, 307]; // Bundled PNG or managed-logo redirect, never followed.
   if (route === "/api/public/marketing" || route === "/api/guest/auth/google/options") return [200];
   if (route === "/api/notificacoes/descadastrar") return [200]; // Invalid proof only renders the uniform HTML page.
-  if (route === "/api/ticket-marketplace/export") return [404]; // Marketplace export is disabled in this isolated environment.
+  // Experimental + isolated preview selects test mode even with sales disabled;
+  // export then rejects the missing required role query parameter.
+  if (route === "/api/ticket-marketplace/export") return [400];
   if (kind === "callback") return route === "/api/organizador/ticket-marketplace/callback" ? [404] : [307];
   if (route === "/api/guest/ticket-orders/[id]/resume" || route.includes("/apple-wallet") || route.includes("/google-wallet")) return [404];
   if (kind === "webhook") return [404]; // Marketplace disabled in this isolated browser environment.
@@ -69,8 +71,10 @@ test("all 129 API route files reject anonymous or malformed requests through the
         const label = `${operation.method} ${row.route}`;
         const allowed = expectedStatuses(row.route, operation);
         const headers: Record<string, string> = {};
-        let data: string | undefined;
-        if (operation.body === "json") { headers["Content-Type"] = "application/json"; data = "{"; }
+        let data: string | Buffer | undefined;
+        // Playwright JSON-quotes malformed strings; a Buffer sends the exact
+        // invalid bytes so the contract rejects them before domain execution.
+        if (operation.body === "json") { headers["Content-Type"] = "application/json"; data = Buffer.from("{"); }
         else if (operation.body === "raw") { headers["Content-Type"] = "application/json"; data = "{}"; }
         else if (operation.body === "form") { headers["Content-Type"] = "application/x-www-form-urlencoded"; data = "token=invalid"; }
         declaredCalls++;

@@ -1,4 +1,5 @@
 import { withApiContract } from "@/shared/http/contract";
+import { isSameOriginMutation } from "@/shared/http/route";
 import { getOrganizerScope } from "@/lib/organizer-auth";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
@@ -17,7 +18,7 @@ function denied(code: string, status: number, extra: Record<string, string> = {}
 }
 async function handlePOST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") return denied("NOT_FOUND", 404);
-  if (request.headers.get("origin") !== request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return denied("FORBIDDEN", 403);
+  if (!isSameOriginMutation(request) || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return denied("FORBIDDEN", 403);
   const { id } = await context.params;
   if (!/^[a-f0-9]{24}$/i.test(id)) return denied("INVALID_EVENT", 400);
   try {
