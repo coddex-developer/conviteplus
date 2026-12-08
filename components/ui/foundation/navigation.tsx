@@ -3,7 +3,7 @@ import {useId,useState,useRef,type ReactNode} from "react";
 import {Tabs} from "@base-ui/react/tabs";
 import {ChevronDown} from "lucide-react";
 import {AppButton} from "./app-button";
-import styles from "./foundation.module.css";
+import styles from "./foundation-styles";
 
 export function AppTabs({items}:{items:readonly {id:string;label:string;content:ReactNode}[]}){
  return <Tabs.Root defaultValue={items[0]?.id}>

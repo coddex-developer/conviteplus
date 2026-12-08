@@ -3,7 +3,7 @@ import {useState,type ReactNode} from "react";
 import {AppInput} from "./fields";
 import {AppButton} from "./app-button";
 import {Pagination,InlineMessage} from "./composition";
-import styles from "./foundation.module.css";
+import styles from "./foundation-styles";
 type Column<T>={key:string;label:string;cell:(row:T)=>ReactNode;sortValue?:(row:T)=>string|number};
 type Props<T>={rows:readonly T[];columns:readonly Column<T>[];rowKey:(row:T)=>string;searchText:(row:T)=>string;label:string;loading?:boolean;error?:string;onRetry?:()=>void;onOpen?:(row:T)=>void;pageSize?:number};
 // Client-side bounded collections only. Large datasets must use server cursor

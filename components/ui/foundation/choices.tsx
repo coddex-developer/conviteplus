@@ -1,6 +1,6 @@
 "use client";
 import {useId,type ComponentProps} from "react";
-import styles from "./foundation.module.css";
+import styles from "./foundation-styles";
 export function AppCheckbox({label,...props}:Omit<ComponentProps<"input">,"type">&{label:string}){
  return <label className={styles.choice}><input {...props} type="checkbox"/><span>{label}</span></label>;
 }

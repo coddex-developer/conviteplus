@@ -3,7 +3,7 @@ import {useId,useRef,useEffect,useState} from "react";
 import {ImagePlus,Trash2,UploadCloud} from "lucide-react";
 import {AppButton} from "./app-button";
 import {IMAGE_TYPES,MAX_IMAGE_BYTES,validateImageFile} from "./image-file";
-import styles from "./foundation.module.css";
+import styles from "./foundation-styles";
 
 export function ImageUpload({label,onChange,maxBytes=MAX_IMAGE_BYTES,disabled=false}:{label:string;onChange:(file:File|null)=>void;maxBytes?:number;disabled?:boolean}){
  const id=useId(),input=useRef<HTMLInputElement>(null),generation=useRef(0),url=useRef<string|null>(null);

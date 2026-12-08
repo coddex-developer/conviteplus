@@ -1,7 +1,7 @@
 "use client";
 import {useId,type ComponentProps,type ReactNode} from "react";
 import {Input,Textarea,Select} from "@/components/ui/field";
-import styles from "./foundation.module.css";
+import styles from "./foundation-styles";
 
 type FieldMeta={label:string;hint?:string;error?:string};
 function Field({id,label,hint,error,required,children}:FieldMeta&{id:string;required?:boolean;children:ReactNode}){

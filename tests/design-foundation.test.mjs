@@ -3,10 +3,10 @@ import {test,expect} from "vitest";
 import {formatMoney,formatDate,formatDateTime} from "@/components/ui/foundation/format";
 import {parseTheme,themeCookie} from "@/components/ui/foundation/theme";
 import {statusMap,statusPresentation} from "@/components/ui/foundation/status-map";
-const css=readFileSync("components/ui/foundation/foundation.module.css","utf8");
+const css=readFileSync("components/ui/foundation/foundation.css","utf8");
 const pairs=[["ink","canvas",4.5],["ink","surface",4.5],["ink-muted","canvas",4.5],["ink-muted","surface",4.5],["ink-muted","surface-muted",4.5],["brand-fg","brand",4.5],["brand-fg","brand-strong",4.5],["brand-ink","brand-soft",4.5],["accent-fg","accent",4.5],["accent-ink","accent-soft",4.5],["success-ink","success-soft",4.5],["warning-ink","warning-soft",4.5],["danger-ink","danger-soft",4.5],["info-ink","info-soft",4.5],["ring","canvas",3],["ring","surface",3],["ring","surface-muted",3],["line-strong","canvas",3],["line-strong","surface",3],["line-strong","surface-muted",3],["success","surface",3],["warning","surface",3],["danger","surface",3],["info","surface",3],["brand","surface",3],["accent","surface",3]];
 const lum=h=>{const a=h.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*a[0]+.7152*a[1]+.0722*a[2]};
-for(const [name,selector] of [["light",".scope {"],["dark",'.scope[data-theme="dark"] {']]){
+for(const [name,selector] of [["light",".cp-foundation-scope {"],["dark",'.cp-foundation-scope[data-theme="dark"] {']]){
  test(name+" semantic token contrast meets declared WCAG AA thresholds",()=>{
   const block=css.split(selector)[1].split("}")[0];
   const p=Object.fromEntries([...block.matchAll(/--app-([a-z-]+): (#[0-9a-f]{6});/g)].map(m=>[m[1],m[2]]));

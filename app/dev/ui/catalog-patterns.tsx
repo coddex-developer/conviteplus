@@ -8,7 +8,7 @@ import {AppCalendar} from "@/components/ui/foundation/calendar";
 import {DataTable} from "@/components/ui/foundation/data-table";
 import {Avatar,CopyButton,FormSection,InlineMessage,Money,DateTime,Toolbar} from "@/components/ui/foundation/composition";
 import {StatusPill} from "@/components/ui/foundation/status-pill";
-import styles from "@/components/ui/foundation/foundation.module.css";
+import styles from "@/components/ui/foundation/foundation-styles";
 const rows=[{id:"1",name:"Casamento de exemplo",status:"published",cents:12500},{id:"2",name:"Aniversário de exemplo",status:"draft",cents:0},{id:"3",name:"Formatura de exemplo",status:"unpublished",cents:5400}];
 export function CatalogPatterns(){
  const [choice,setChoice]=useState("online"),[date,setDate]=useState("2030-06-12"),[draftDate,setDraftDate]=useState("2030-06-12"),[note,setNote]=useState("Nenhuma ação selecionada."),[step,setStep]=useState(0);

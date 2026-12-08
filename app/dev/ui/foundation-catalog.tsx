@@ -9,7 +9,7 @@ import {AppDialog} from "@/components/ui/foundation/app-dialog";
 import {themeCookie,type AppTheme} from "@/components/ui/foundation/theme";
 import {CatalogPatterns} from "./catalog-patterns";
 import {StatusPill} from "@/components/ui/foundation/status-pill";
-import styles from "@/components/ui/foundation/foundation.module.css";
+import styles from "@/components/ui/foundation/foundation-styles";
 
 export function FoundationCatalog({initialTheme}:{initialTheme:AppTheme}){
  const [theme,setTheme]=useState<AppTheme>(initialTheme);
@@ -33,7 +33,7 @@ export function FoundationCatalog({initialTheme}:{initialTheme:AppTheme}){
      <AppButton variant="secondary" onClick={()=>setMessage("Alterações descartadas na demonstração.")}>Voltar</AppButton>
      <AppButton variant="destructive" onClick={()=>setMessage("Nenhum registro real foi excluído.")}>Excluir exemplo</AppButton>
      <AppButton disabled>Indisponível</AppButton><AppButton loading>Salvando</AppButton>
-    </div><p role="status" className={styles.subtitle}>{message}</p></section>
+    </div><p role="status" data-foundation-action-status className={styles.subtitle}>{message}</p></section>
     <section className={styles.panel}><h2>Formulários</h2>
      <AppInput label="Nome do evento" placeholder="Ex.: Celebração" required hint="Use um nome fácil de reconhecer."/>
      <AppInput label="E-mail" type="email" defaultValue="exemplo" error="Informe um e-mail válido."/>

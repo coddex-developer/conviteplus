@@ -4,7 +4,7 @@ import {ChevronLeft,ChevronRight,ChevronsLeft,ChevronsRight,CalendarDays,Check} 
 import {AppButton} from "./app-button";
 import {formatDate} from "./format";
 import {validCivilDate,monthDays,moveMonth,moveDay} from "./calendar-date";
-import styles from "./foundation.module.css";
+import styles from "./foundation-styles";
 const weekdays=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
 const fmt=new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric",timeZone:"UTC"});
 const dayLabel=new Intl.DateTimeFormat("pt-BR",{dateStyle:"full",timeZone:"UTC"});

@@ -1,7 +1,7 @@
 "use client";
 import {useId,useRef,type ReactNode} from "react";
 import {AppButton} from "./app-button";
-import styles from "./foundation.module.css";
+import styles from "./foundation-styles";
 
 type AppDialogProps={
  trigger:string; title:string; description:string; children?:ReactNode;

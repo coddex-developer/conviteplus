@@ -6,6 +6,7 @@ test("foundation catalog supports keyboard, form descriptions, local theme and m
  if(info.project.name==="desktop")await page.setViewportSize({width:1440,height:900});
  await page.goto("/dev/ui");
  await expect(page.getByRole("heading",{name:"Fundação visual"})).toBeVisible();
+ await expect(page.locator('[data-cp-app-scope="candidate"]')).toHaveClass(/cp-foundation-scope/);
  const scope=page.locator('[data-cp-app-scope="candidate"]');
  const name=page.getByRole("textbox",{name:"Nome do evento"});
  await name.fill("Evento de demonstração");
@@ -19,10 +20,11 @@ test("foundation catalog supports keyboard, form descriptions, local theme and m
  await expect(page.getByRole("button",{name:"Salvando"})).toBeDisabled();
  await page.getByRole("button",{name:"Continuar"}).focus();
  await page.keyboard.press("Enter");
- await expect(page.getByRole("status").filter({hasText:/demonstração/})).toHaveText("Ação de demonstração concluída.");
+ await expect(page.locator("[data-foundation-action-status]")).toHaveText("Ação de demonstração concluída.");
  for(const theme of ["Claro","Escuro"]){
   await page.getByRole("button",{name:theme,exact:true}).click();
   await expect(scope).toHaveAttribute("data-theme",theme==="Claro"?"light":"dark");
+  await expect(scope).toHaveCSS("background-color",theme==="Claro"?"rgb(247, 248, 252)":"rgb(23, 25, 35)");
   await expect(page.locator("html")).not.toHaveClass(/(^|\s)dark(\s|$)/);
   const geometry=await scope.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,targets:[...el.querySelectorAll("button,input:not([type=checkbox]):not([type=radio]),select,textarea")].filter(c=>c.getClientRects().length>0).map(c=>c.getBoundingClientRect().height)}));
   expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
@@ -44,6 +46,7 @@ test("catalog persists theme and dialogs retain scope, focus and safe cancellati
  await page.goto("/dev/ui");
  const scope=page.locator('[data-cp-app-scope="candidate"]');
  await page.getByRole("button",{name:"Escuro",exact:true}).click();
+ await expect.poll(async()=> (await context.cookies()).find(c=>c.name==="cp_ui_catalog_theme")?.value).toBe("dark");
  await page.reload();
  await expect(scope).toHaveAttribute("data-theme","dark");
  const cookie=(await context.cookies()).find(c=>c.name==="cp_ui_catalog_theme");
@@ -62,9 +65,10 @@ test("catalog persists theme and dialogs retain scope, focus and safe cancellati
  await trigger.click();
  await dialog.getByRole("button",{name:"Confirmar exclusão"}).click();
  await expect(dialog).not.toBeVisible();
- await expect(page.getByRole("status").filter({hasText:/demonstração/})).toHaveText("Exclusão de demonstração confirmada.");
+ await expect(page.locator("[data-foundation-action-status]")).toHaveText("Exclusão de demonstração confirmada.");
  await expect(trigger).toBeFocused();
  await page.getByRole("button",{name:"Sistema",exact:true}).click();
+ await expect.poll(async()=> (await context.cookies()).find(c=>c.name==="cp_ui_catalog_theme")?.value).toBe("system");
  await page.reload();
  await expect(scope).toHaveAttribute("data-theme","system");
 });
@@ -98,8 +102,9 @@ test("catalog table, navigation and calendar operate on sample data",async({page
 test("modern image import previews local files and supports removal and validation",async({page})=>{
  test.skip(process.env.VERCEL_ENV!=="preview","Catalog requires preview environment");
  await page.goto("/dev/ui");
+ await expect(page.getByRole("button",{name:"Selecionar imagem"})).toBeVisible();
  const file=page.locator('input[type="file"]');
- const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII=","base64");
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGM0jN7IQApgIkn1qIZRDUNKAwD8EwFd9XGUFgAAAABJRU5ErkJggg==","base64");
  await file.setInputFiles({name:"exemplo.png",mimeType:"image/png",buffer:png});
  await expect(page.getByAltText("Prévia da imagem selecionada")).toBeVisible();
  await expect(page.getByText("Arquivo pronto para salvar: exemplo.png")).toBeVisible();

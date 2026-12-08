@@ -1,7 +1,7 @@
 "use client";
 import {useState,type ReactNode} from "react";
 import {AppButton} from "./app-button";
-import styles from "./foundation.module.css";
+import styles from "./foundation-styles";
 import {formatMoney,formatDateTime} from "./format";
 export function PageHeader({title,description,actions,breadcrumbs}:{title:string;description?:string;actions?:ReactNode;breadcrumbs?:ReactNode}){
  return <header className={styles.header}>{breadcrumbs}<div className={styles.headerActions}><div><h1 className={styles.title}>{title}</h1>{description&&<p className={styles.subtitle}>{description}</p>}</div>{actions}</div></header>;
