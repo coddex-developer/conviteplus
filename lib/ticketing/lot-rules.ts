@@ -1,5 +1,8 @@
+import {validateRichDocument,richTextToPlain,type RichDocument} from "@/lib/rich-text/document";
 export type TicketLotDraft = {
   name: string;
+  description?:string;
+  descriptionRich?:RichDocument;
   priceCents: number;
   capacity: number;
   maxPerBuyer:number;
@@ -34,5 +37,9 @@ export function validateLotDraft(input: unknown, now = new Date()): TicketLotDra
   if (entryClosesAt && (!Number.isFinite(entryClosesAt.getTime()) || entryClosesAt < endsAt)) return null;
   const predecessorLotId = row.predecessorLotId ?? null;
   if (predecessorLotId !== null && (typeof predecessorLotId !== "string" || !/^[a-f0-9]{24}$/i.test(predecessorLotId))) return null;
-  return { name, priceCents, capacity,maxPerBuyer, startsAt, endsAt, entryClosesAt, predecessorLotId };
+  const descriptionRich=row.descriptionRich===undefined?undefined:validateRichDocument(row.descriptionRich);
+  if(row.descriptionRich!==undefined&&!descriptionRich)return null;
+  if(row.description!==undefined&&(typeof row.description!=="string"||row.description.length>10000))return null;
+  const description=descriptionRich?richTextToPlain(descriptionRich).slice(0,10000):typeof row.description==="string"?row.description.trim():undefined;
+  return { name,...(description!==undefined?{description}:{}),...(descriptionRich?{descriptionRich}:{}), priceCents, capacity,maxPerBuyer, startsAt, endsAt, entryClosesAt, predecessorLotId };
 }

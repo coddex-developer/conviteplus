@@ -10,7 +10,7 @@ function load(path, deps = {}) {
   const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
   const mod = { exports: {} };
-  Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : require(name), mod, mod.exports);
+  Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : name === "@/lib/rich-text/document" ? load("lib/rich-text/document.ts") : require(name), mod, mod.exports);
   return mod.exports;
 }
 test("ticket credentials are unique, canonical and stored only as hashes", () => {

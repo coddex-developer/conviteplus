@@ -19,7 +19,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (request.headers.get("origin") !== request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return result("FORBIDDEN", 403);
   const { id } = await params;
   if (!/^[a-f0-9]{24}$/i.test(id)) return result("NOT_FOUND", 404);
-  const input = validTicketReview(await readSmallJson(request,16384));
+  const input = validTicketReview(await readSmallJson(request,196608));
   if (!input) return result("INVALID_REVIEW", 400);
   try {
     const scope = await getOrganizerScope(request);
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const invalid = checkTicketDraft(config.capacity, config.registrationClosesAt, lots);
       if (invalid) return invalid;
       if (lots.some((lot: { priceCents: number; status: string }) => lot.status !== "closed" && lot.priceCents > 0) && !paidReady) return "SELLER_NOT_READY";
-      const saved = await EventTicketConfigDB.updateOne({ _id: config._id, enabled: false }, { $set: { organizerDisplayName: input.organizerDisplayName, publicRules: input.publicRules, ticketAppearance: input.ticketAppearance, reviewedAt: new Date(), reviewedBy: scope.userId, reviewVersion: TICKET_REVIEW_VERSION } }, { session, runValidators: true });
+      const saved = await EventTicketConfigDB.updateOne({ _id: config._id, enabled: false }, { $set: { organizerDisplayName: input.organizerDisplayName, publicRules: input.publicRules, ...(input.publicRulesRich?{publicRulesRich:input.publicRulesRich}:{}), ticketAppearance: input.ticketAppearance, reviewedAt: new Date(), reviewedBy: scope.userId, reviewVersion: TICKET_REVIEW_VERSION } }, { session, runValidators: true });
       if (saved.matchedCount !== 1) return "REVIEW_CHANGED";
       await EventDB.updateOne({ _id: event._id }, { $set: { ticketingMode: true, allowOpenList: false, allowCompanions: false, allowRsvpChanges: false, maxCompanionsPerGuest: null, companionPolicy: "none" } }, { session });
       await recordAudit({ actorId: scope.userId, role: "organizer", organizationId: scope.organizationId, resourceId: event._id, action: "ticket.studio.review" }, session);
