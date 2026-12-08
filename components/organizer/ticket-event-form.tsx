@@ -43,9 +43,9 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
   }
   return <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
     <Link href={initial?"/organizador/eventos/"+initial.id+"/ingressos":"/organizador/eventos/novo"} className="text-sm font-semibold text-app-brand-ink">← Voltar</Link>
-    {!initial&&<ol className="grid grid-cols-3 gap-2 text-center text-sm font-semibold"><li aria-current="step" className="rounded-xl bg-app-brand-soft p-3">1. Informações</li><li className="rounded-xl border border-app-line p-3">2. Ingressos</li><li className="rounded-xl border border-app-line p-3">3. Publicação</li></ol>}
+    {!initial&&<ol className="studio-stepper" aria-label="Etapas de criação de ingressos">{["Informações","Ingressos","Lotes","Revisão","Publicação"].map((label,index)=><li key={label}><button type="button" disabled={index!==0} aria-current={index===0?"step":undefined} className={index===0?"is-current":""}><span className="studio-stepper__number">{index+1}</span><span>{label}</span></button></li>)}</ol>}
     <form ref={formRef} onChange={draft.remember} onSubmit={save} className="space-y-5 rounded-2xl border border-app-line bg-app-surface p-4 sm:p-7">
-      <h1 className="font-heading text-2xl font-bold">{initial?"Editar informações":"Informações do evento"}</h1><p className="text-sm text-app-ink-muted">Adicione os dados e o banner de divulgação. A página de vendas terá o visual padrão ConvitePlus.</p>
+      <div className="studio-heading"><p>{initial?"Editar evento":"Etapa 1 de 5 · Informações"}</p><h1>{initial?"Editar informações":"Informações do evento"}</h1><span>Adicione os dados e o banner de divulgação. A página de vendas terá o visual padrão ConvitePlus.</span></div>
       <fieldset disabled={busy||!draft.ready} className="grid gap-4 sm:grid-cols-2">
         <label className="sm:col-span-2">Nome do evento<input required name="eventName" defaultValue={initial?.eventName} maxLength={150} className={field}/></label>
         <label>Categoria<input name="ticketCategory" list="ticket-categories" defaultValue={initial?.ticketCategory} maxLength={80} placeholder="Escolha ou digite uma categoria" className={field}/><datalist id="ticket-categories">{categories.map(category=><option key={category} value={category}/>)}</datalist></label>
@@ -64,7 +64,7 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
       {!initial&&draftScope&&<p role="status" className="text-sm text-app-ink-muted">{draft.message||"O texto é salvo automaticamente na sua conta. O banner é enviado ao salvar o evento."}</p>}
       {cropping&&file&&<StudioImageCrop file={file} onClose={()=>setCropping(false)} onApply={async dataUrl=>{const blob=await (await fetch(dataUrl)).blob();setFile(new File([blob],"banner.jpg",{type:"image/jpeg"}));setUploaded(null);}}/>}
       {error&&<p role="alert" className="text-sm text-app-danger-ink">{error}</p>}{progress!==null&&<p role="status">Enviando banner: {progress}%</p>}
-      <button disabled={busy||!draft.ready} className="min-h-11 rounded-xl bg-app-brand px-5 py-3 font-semibold text-white disabled:opacity-50">{busy?"Salvando…":initial?"Salvar informações":"Salvar e configurar ingressos"}</button>
+      <div className="studio-navigation"><Link href={initial?"/organizador/eventos/"+initial.id+"/ingressos":"/organizador/eventos/novo"} className="min-h-11 rounded-xl border border-app-line px-4 py-2 font-semibold">← Voltar</Link><span className="studio-navigation__progress">{initial?"":"1 de 5"}</span><button disabled={busy||!draft.ready} className="min-h-11 rounded-xl bg-app-brand px-5 py-3 font-semibold text-white disabled:opacity-50">{busy?"Salvando…":initial?"Salvar informações":"Continuar →"}</button></div>
     </form>
   </main>;
 }
