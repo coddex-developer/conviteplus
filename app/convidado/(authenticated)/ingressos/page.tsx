@@ -1,4 +1,4 @@
-import {RichTextRenderer} from "@/components/ui/rich-text/rich-text-renderer";
+import {RichTextHtmlRenderer} from "@/components/ui/rich-text/rich-text-html-renderer";
 import {ticketMarketplaceMode} from "@/lib/ticketing/marketplace-mode";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { Suspense } from "react";
@@ -66,7 +66,7 @@ async function Content() {
         return <TicketPass key={String(ticket._id)} appearance={config?.ticketAppearance} title={event?.eventName || "Evento indisponível"} subtitle={subtitle} status={status}>
           {Boolean(ticket.orderId) && <p className="mb-3 text-xs font-medium">Ingresso {ticket.seatNumber??1}</p>}
           {usable ? <><TicketWalletActions eventId={String(ticket.eventId)} ticketId={String(ticket._id)} paid={Boolean(ticket.orderId)} />{googleWalletReady&&<GoogleWalletCard ticketId={String(ticket._id)}/>} {appleWalletReady&&<div className="space-y-2 border-t border-app-line pt-3"><a href={"/api/guest/tickets/"+encodeURIComponent(String(ticket._id))+"/apple-wallet"} className="inline-flex min-h-11 items-center rounded-xl border border-app-line px-3 text-sm font-semibold">Adicionar cartão ao Apple Wallet</a><p className="text-xs text-app-ink-muted">Cartão informativo, sem código de entrada. Consulte a carteira autenticada para validar o ingresso.</p></div>}{transfers&&<TicketTransfer ticketId={String(ticket._id)}/>}</> : <p className="text-sm text-app-ink-muted">Consulte o histórico de pedidos ou o organizador. Nenhum código de entrada disponível.</p>}
-          {usable&&(event?.ticketDescription||config?.publicRules||event?.ticketDescriptionRich||config?.publicRulesRich)?<details className="mt-3 border-t border-app-line pt-3"><summary className="cursor-pointer text-sm font-semibold">Informações e regras do evento</summary><div className="mt-3 space-y-4"><RichTextRenderer value={event?.ticketDescriptionRich} fallback={event?.ticketDescription??""}/><RichTextRenderer value={config?.publicRulesRich} fallback={config?.publicRules??""}/></div></details>:null}
+          {usable&&(event?.ticketDescription||config?.publicRules||event?.ticketDescriptionRich||config?.publicRulesRich)?<details className="mt-3 border-t border-app-line pt-3"><summary className="cursor-pointer text-sm font-semibold">Informações e regras do evento</summary><div className="mt-3 space-y-4"><RichTextHtmlRenderer value={event?.ticketDescriptionRich} fallback={event?.ticketDescription??""}/><RichTextHtmlRenderer value={config?.publicRulesRich} fallback={config?.publicRules??""}/></div></details>:null}
            {support&&<a href={support} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-app-line px-3 text-sm font-semibold">Suporte do organizador via WhatsApp</a>}
         </TicketPass>;
       })}
