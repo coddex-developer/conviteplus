@@ -1,4 +1,4 @@
-import {createElement,Fragment,type ReactNode} from "react";
+import {createElement,Fragment,type ReactNode,type CSSProperties} from "react";
 import {validateRichDocument,type RichNode} from "@/lib/rich-text/document";
 
 /** Safe declarative renderer for public invitations and interactive client previews.
@@ -16,7 +16,7 @@ export function RichTextRenderer({value,fallback="",className=""}:{value?:unknow
    }return <Fragment key={key}>{text}</Fragment>;
   }
   const a=n.attrs??{},align=a.textAlign;
-  const style=align==="left"||align==="right"||align==="center"||align==="justify"?{textAlign:align}:undefined;
+  const style:CSSProperties|undefined=align==="left"||align==="right"||align==="center"||align==="justify"?{textAlign:align}:undefined;
   switch(n.type){
    case "paragraph":return <p key={key} style={style}>{children.length?children:<br/>}</p>;
    case "heading":return createElement("h"+String(a.level??2),{key,style},children);

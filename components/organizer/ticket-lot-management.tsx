@@ -1,4 +1,6 @@
 "use client";
+import { RichTextEditor } from "@/components/ui/rich-text/rich-text-editor";
+import { validateRichDocument,type RichDocument } from "@/lib/rich-text/document";
 import { SchedulePicker } from "@/components/ui/schedule-picker";
 
 import { useEffect, useRef, useState } from "react";
@@ -7,7 +9,7 @@ import { parseBrlCents } from "@/lib/ticketing/lot-rules";
 import {localDateTimeValue} from "@/lib/event-schedule";
 import { parseEventDateTime } from "@/lib/timezone";
 const iso = (value: string) => { if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))throw new Error("Selecione a data e informe o horário."); const result = parseEventDateTime(value.slice(0, 10), value.slice(11, 16)); if (!result) throw new Error("Horário inválido."); return result.toISOString(); };
-type Lot = { _id: string; name: string; priceCents: number; capacity: number;maxPerBuyer?:number; startsAt: string; endsAt: string; entryClosesAt?: string | null; status: "draft" | "active" | "closed"; allocated?: number; predecessorLotId?: string|null };
+type Lot = { _id: string; name: string; description?:string; descriptionRich?:unknown; priceCents: number; capacity: number;maxPerBuyer?:number; startsAt: string; endsAt: string; entryClosesAt?: string | null; status: "draft" | "active" | "closed"; allocated?: number; predecessorLotId?: string|null };
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const field = "block w-full rounded-lg border border-app-line bg-app-surface p-2";
@@ -21,6 +23,8 @@ export default function TicketLotManagement({ eventId, eventCapacity, registrati
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
+  const [description,setDescription]=useState("");
+  const [descriptionRich,setDescriptionRich]=useState<RichDocument|undefined>();
   const [price, setPrice] = useState("0,00");
   const [kind, setKind] = useState<"free" | "paid" | "courtesy">("free");
   const [editId,setEditId]=useState("");
@@ -33,14 +37,14 @@ export default function TicketLotManagement({ eventId, eventCapacity, registrati
   const [predecessor,setPredecessor]=useState("");
   const url = "/api/organizador/eventos/" + encodeURIComponent(eventId) + "/ticket-lots";
   useEffect(() => { let active = true; void fetch(url, { cache: "no-store" }).then(async response => { if (!response.ok) throw new Error(); const data = await response.json(); if (active) { setLots(data.lots); setLoaded(true); } }).catch(() => { if (active) setMessage("Não foi possível carregar os lotes."); }); return () => { active = false; }; }, [url]);
-  function createNew(){setEditId("");setName("");setKind("free");setPrice("0,00");setCapacity(String(Math.max(1,Math.min(10,eventCapacity===undefined?10:eventCapacity-lots.reduce((total,lot)=>total+lot.capacity,0)))));setMaxPerBuyer("10");setStart(localDateTimeValue(new Date().toISOString()));setEnd(registrationClosesAt?localDateTimeValue(registrationClosesAt):"");setEntryEnd("");setPredecessor("");setFormError("");setShowForm(true);}
+  function createNew(){setEditId("");setName("");setDescription("");setDescriptionRich(undefined);setKind("free");setPrice("0,00");setCapacity(String(Math.max(1,Math.min(10,eventCapacity===undefined?10:eventCapacity-lots.reduce((total,lot)=>total+lot.capacity,0)))));setMaxPerBuyer("10");setStart(localDateTimeValue(new Date().toISOString()));setEnd(registrationClosesAt?localDateTimeValue(registrationClosesAt):"");setEntryEnd("");setPredecessor("");setFormError("");setShowForm(true);}
   async function load() {
     const response = await fetch(url, { cache: "no-store" });
     if (!response.ok) throw new Error("Não foi possível consultar os lotes.");
     const data = await response.json();
     setLots(data.lots); setLoaded(true);
   }
-  function fill(lot:Lot,edit:boolean){setFormError("");setEditId(edit?lot._id:"");setName(edit?lot.name:(lot.name+" - cópia").slice(0,80));setPrice((lot.priceCents/100).toFixed(2).replace(".",","));setKind(lot.priceCents?"paid":lot.entryClosesAt?"courtesy":"free");setCapacity(String(lot.capacity));setMaxPerBuyer(String(lot.maxPerBuyer??10));setStart(localDateTimeValue(lot.startsAt));setEnd(localDateTimeValue(lot.endsAt));setEntryEnd(lot.entryClosesAt?localDateTimeValue(lot.entryClosesAt):"");setPredecessor(lot.predecessorLotId??"");setShowForm(true);}
+  function fill(lot:Lot,edit:boolean){setFormError("");setEditId(edit?lot._id:"");setDescription(lot.description??"");setDescriptionRich(validateRichDocument(lot.descriptionRich)??undefined);setName(edit?lot.name:(lot.name+" - cópia").slice(0,80));setPrice((lot.priceCents/100).toFixed(2).replace(".",","));setKind(lot.priceCents?"paid":lot.entryClosesAt?"courtesy":"free");setCapacity(String(lot.capacity));setMaxPerBuyer(String(lot.maxPerBuyer??10));setStart(localDateTimeValue(lot.startsAt));setEnd(localDateTimeValue(lot.endsAt));setEntryEnd(lot.entryClosesAt?localDateTimeValue(lot.entryClosesAt):"");setPredecessor(lot.predecessorLotId??"");setShowForm(true);}
   async function run(action: "load" | "create" | "delete" | "close", id?: string) {
     if(lock.current)return;lock.current=true;setBusy(true);onBusyChange?.(true); setMessage("");setFormError("");
     try {
@@ -48,7 +52,7 @@ export default function TicketLotManagement({ eventId, eventCapacity, registrati
         const priceCents = kind === "paid" ? parseBrlCents(price) : 0;
         if (action === "create" && (priceCents === null || (kind === "paid" && priceCents === 0))) throw new Error("Informe um valor válido em reais.");
         if(action==="create"){if(name.trim().length<2)throw Error("Informe um nome com pelo menos dois caracteres.");if(iso(start)>=iso(end))throw Error("O encerramento deve ser depois do início.");if(registrationClosesAt&&iso(end)>new Date(registrationClosesAt).toISOString())throw Error("O lote não pode terminar após o encerramento geral das vendas.");if(entryEnd&&iso(entryEnd)<iso(end))throw Error("O limite de entrada deve ser igual ou posterior ao encerramento do lote.");if(eventCapacity!==undefined&&lots.filter(l=>l._id!==editId).reduce((total,l)=>total+l.capacity,0)+Number(capacity)>eventCapacity)throw Error("A quantidade ultrapassa a capacidade restante do evento.");}
-        const body = action === "create" ? { ...(editId?{id:editId,action:"edit"}:{}), name, priceCents, capacity: Number(capacity),maxPerBuyer:Number(maxPerBuyer), startsAt: iso(start), endsAt: iso(end), entryClosesAt: entryEnd ? iso(entryEnd) : null, predecessorLotId:predecessor||null } : { id,...(action==="close"?{action:"close"}:{}) };
+        const body = action === "create" ? { ...(editId?{id:editId,action:"edit"}:{}), name, description,...(descriptionRich?{descriptionRich}:{}), priceCents, capacity: Number(capacity),maxPerBuyer:Number(maxPerBuyer), startsAt: iso(start), endsAt: iso(end), entryClosesAt: entryEnd ? iso(entryEnd) : null, predecessorLotId:predecessor||null } : { id,...(action==="close"?{action:"close"}:{}) };
         const response = await fetch(url, { method: action==="close"||action==="create"&&editId?"PATCH":action==="create"?"POST":"DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
         if (!response.ok) throw new Error(action==="delete"?"Não foi possível remover. Verifique se o lote possui reservas, dependências ou vendas.":action==="close"?"Não foi possível encerrar o lote.": "Confira a capacidade, os prazos e as regras do lote. Lotes publicados não podem ter suas condições alteradas.");
         if (action === "create") { setName("");setEditId(""); setShowForm(false); }
@@ -82,6 +86,7 @@ export default function TicketLotManagement({ eventId, eventCapacity, registrati
         <div className="flex items-start justify-between gap-3"><div><DialogTitle>{editId?"Editar lote":"Criar novo lote"}</DialogTitle><DialogDescription>Preencha as condições de venda. Horários de Brasília.</DialogDescription></div><button type="button" aria-label="Fechar formulário" disabled={busy} className={button} onClick={()=>setShowForm(false)}>×</button></div>
         <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
       <label className="sm:col-span-2">Nome do lote<input required minLength={2} maxLength={80} className={field} value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Cortesia até 00h" /></label>
+      <div className="sm:col-span-2"><RichTextEditor id="lot-description" label="Descrição e condições do ingresso (opcional)" value={descriptionRich} fallback={description} disabled={busy} onChange={(doc,text)=>{setDescriptionRich(doc);setDescription(text.slice(0,10000));}}/></div>
       <label>Tipo de ingresso<select className={field} value={kind} onChange={e=>setKind(e.target.value as "free" | "paid" | "courtesy")}><option value="free">Gratuito</option><option value="paid">Pago</option><option value="courtesy">Cortesia com horário limite</option></select></label>
       {kind === "paid" && <label>Preço unitário em reais<input required inputMode="decimal" className={field} value={price} onChange={e => setPrice(e.target.value)} /></label>}
       <label>Quantidade de vagas<input type="number" required min={1} max={100000} className={field} value={capacity} onChange={e => setCapacity(e.target.value)} /></label>
