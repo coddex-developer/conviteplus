@@ -38,6 +38,7 @@ import {
 import { EventDetails } from "@/lib/event-management-types";
 import { formatDateTime } from "@/lib/date-format";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { PublishedEventOverview } from "@/components/organizer/published-event-overview";
 import { PublicationToggle } from "@/components/organizer/publication-toggle";
 import type { EffectivePublicationStatus } from "@/lib/event-publication-status";
 
@@ -249,6 +250,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
   }
 
   const { event, guests, stats } = details;
+  const showPublishedOverview = organizer && publicationStatus === "published" && event.published !== false;
 
   return (
     <main className="min-h-screen bg-app-canvas">
@@ -266,6 +268,16 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
           </Link>
         </nav>
 
+        {showPublishedOverview ? (
+          <PublishedEventOverview
+            details={details}
+            basePath={basePath}
+            onCopy={shareInvitation}
+            onCommunication={() => setEmailNotificationsOpen(true)}
+            onSettings={() => setAdjustmentsOpen(true)}
+            publicationControl={<PublicationToggle eventId={eventId} status={publicationStatus} onChanged={refreshDetails} />}
+          />
+        ) : <>
         <section
           aria-labelledby="event-title"
           className="overflow-hidden rounded-app-2xl border border-app-line bg-app-surface shadow-app-sm"
@@ -460,7 +472,15 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
           </div>
         </section>
 
-        <section aria-label="Gerenciamento dos convidados" className="mt-8">
+        </>}
+
+        <section id="lista-convidados" aria-label="Gerenciamento dos convidados" className="mt-8 scroll-mt-20">
+          {showPublishedOverview && <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <Link href={`${basePath}/imprimir`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-app-brand-ink">
+              <Printer aria-hidden="true" className="size-4" /> Imprimir lista
+            </Link>
+            <Button onClick={() => setGuestOpen(true)} className="min-h-11"><UserPlus aria-hidden="true" />Adicionar convidado</Button>
+          </div>}
           <GuestList
             allowCompanions={event.allowCompanions}
             maxCompanionsPerGuest={event.maxCompanionsPerGuest}
@@ -473,13 +493,13 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
         </section>
       </div>
 
-      <Button
+      {!showPublishedOverview && <Button
         className="fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 h-14 gap-2 rounded-full px-5 shadow-xl shadow-primary/25 sm:right-8 lg:bottom-8"
         onClick={() => setGuestOpen(true)}
       >
         <UserPlus aria-hidden="true" className="size-5" />
         <span>Adicionar convidado</span>
-      </Button>
+      </Button>}
 
       <Dialog onOpenChange={setAdjustmentsOpen} open={adjustmentsOpen}>
         <DialogContent className="max-h-[min(90dvh,36rem)] w-[calc(100%-1.5rem)] max-w-md rounded-2xl p-5 sm:p-6">
