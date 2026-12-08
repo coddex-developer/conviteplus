@@ -1,20 +1,16 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/admin-auth";
-import { getDatabaseHealth } from "@/lib/database-health";
+import type {NextRequest} from "next/server";
+import {getDatabaseHealth} from "@/lib/database-health";
+import {defineRoute,RouteError} from "@/shared/http/route";
+import {rateLimit} from "@/shared/http/rate-limit";
+import {authorizeAdminRoute} from "@/features/platform/server/admin-route-auth";
 
-export async function GET(request: NextRequest) {
-  if (!(await getAdminSession(request))) {
-    return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
-  }
-  try {
-    return NextResponse.json(await getDatabaseHealth(), {
-      headers: { "Cache-Control": "no-store" },
-    });
-  } catch (error) {
-    console.error("Não foi possível medir a saúde do banco de dados", error);
-    return NextResponse.json(
-      { message: "Não foi possível consultar a saúde do banco de dados." },
-      { status: 503 },
-    );
-  }
-}
+const handle=defineRoute<NextRequest,{subject:string}>({
+ method:"GET",
+ authorize:authorizeAdminRoute,
+ rateLimit:({subject})=>rateLimit("admin:health:read",subject,30,60),
+ async execute(){
+  try{return await getDatabaseHealth();}
+  catch{throw new RouteError("UNAVAILABLE");}
+ }
+});
+export async function GET(request:NextRequest){return handle(request);}

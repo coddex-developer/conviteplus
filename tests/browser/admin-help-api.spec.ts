@@ -31,6 +31,30 @@ test("admin help API rejects invalid requests and atomically audits a valid save
   expect(saved.headers()["x-request-id"]).toBeTruthy();
   const row=await db.collection("helparticledbs").findOne({slug});expect(row?.title).toBe(article.title);
   expect(await db.collection("auditlogdbs").countDocuments({actorId:actor,resourceId:row?._id,action:"help.draft"})).toBe(1);
+
+  for(const endpoint of ["/api/admin/logs","/api/admin/saude"]){
+   const noAccess=await anonymous.get(endpoint);expect(noAccess.status()).toBe(401);
+   const response=await admin.get(endpoint);expect(response.status()).toBe(200);
+   expect(response.headers()["cache-control"]).toBe("private, no-store");
+   expect(response.headers()["x-request-id"]).toBeTruthy();
+  }
+  const badFilter=await admin.get("/api/admin/logs?organizationId=bad");
+  expect(badFilter.status()).toBe(400);expect((await badFilter.json()).code).toBe("INVALID_QUERY");
+  const featurePath="/api/admin/funcionalidades";
+  const featureInput={key:"individualInvitations",enabled:false,reason:"Synthetic CI feature test"};
+  const previous=await db.collection("featureflagdbs").findOne({key:featureInput.key});
+  try{
+   expect((await anonymous.patch(featurePath,{data:featureInput})).status()).toBe(401);
+   expect((await admin.patch(featurePath,{headers:{Origin:"https://example.invalid"},data:featureInput})).status()).toBe(403);
+   expect((await admin.patch(featurePath,{data:{...featureInput,extra:true}})).status()).toBe(400);
+   const result=await admin.patch(featurePath,{data:featureInput});expect(result.status()).toBe(200);
+   const data=await result.json();expect(data.features).toEqual(expect.arrayContaining([expect.objectContaining({key:featureInput.key,enabled:false})]));
+   const flag=await db.collection("featureflagdbs").findOne({key:featureInput.key});expect(flag?.enabled).toBe(false);
+   expect(await db.collection("auditlogdbs").countDocuments({actorId:actor,resourceId:flag?._id,action:"feature.update"})).toBe(1);
+  }finally{
+   if(previous)await db.collection("featureflagdbs").replaceOne({key:featureInput.key},previous,{upsert:true});
+   else await db.collection("featureflagdbs").deleteOne({key:featureInput.key});
+  }
  }finally{
   await db.collection("helparticledbs").deleteOne({slug});
   await db.collection("auditlogdbs").deleteMany({actorId:actor});

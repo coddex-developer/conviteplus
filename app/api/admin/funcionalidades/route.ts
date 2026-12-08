@@ -1,6 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { authorizeAdminRoute } from "@/features/platform/server/admin-route-auth";
+import {defineRoute,RouteError} from "@/shared/http/route";
+import {rateLimit} from "@/shared/http/rate-limit";
 import { getGoogleOAuthSettings, getSmtpSettings } from "@/lib/admin-settings";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -18,28 +20,23 @@ function FEATURES_KEYS() {
   return Object.keys(FEATURES) as [keyof typeof FEATURES, ...(keyof typeof FEATURES)[]];
 }
 
-export async function PATCH(request: NextRequest) {
-  try {
-    const admin = await getAdminSession(request);
-    if (!admin) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401 });
-    const parsed = Update.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return NextResponse.json({ message: "Confira a funcionalidade e o motivo." }, { status: 400 });
-    const data = parsed.data;
-    if (data.enabled && data.key === "googleGuest" && !(await getGoogleOAuthSettings(true)).enabled) {
-      return NextResponse.json({ message: "Ative uma configuração válida de Google OAuth primeiro." }, { status: 409 });
-    }
-    if (data.enabled && (data.key === "emailReminders" || data.key === "emailBroadcasts")) {
-      const smtp = await getSmtpSettings();
-      if (!smtp.enabled || !isSmtpConfigured(smtp)) return NextResponse.json({ message: "Valide e ative o transporte SMTP primeiro." }, { status: 409 });
-    }
-    await withDbTransaction(async (session) => {
-      const flag = await FeatureFlagDB.findOneAndUpdate({ key: data.key },
-        { $set: { enabled: data.enabled, reason: data.reason, changedBy: admin.id } },
-        { upsert: true, new: true, session, runValidators: true });
-      await recordAudit({ actorId: admin.id, role: "admin", resourceId: flag._id, action: "feature.update", reason: data.reason }, session);
-    });
-    return NextResponse.json({ features: await listFeatures() });
-  } catch {
-    return NextResponse.json({ message: "Não foi possível atualizar a funcionalidade." }, { status: 500 });
+const handle=defineRoute<NextRequest,{subject:string},z.infer<typeof Update>>({
+ method:"PATCH",
+ authorize:authorizeAdminRoute,
+ rateLimit:({subject})=>rateLimit("admin:feature:write",subject,20,60),
+ schema:Update,
+ maxBytes:4096,
+ async execute({principal,input:data}){
+  if(data.enabled&&data.key==="googleGuest"&&!(await getGoogleOAuthSettings(true)).enabled)throw new RouteError("FEATURE_OAUTH_REQUIRED");
+  if(data.enabled&&(data.key==="emailReminders"||data.key==="emailBroadcasts")){
+   const smtp=await getSmtpSettings();
+   if(!smtp.enabled||!isSmtpConfigured(smtp))throw new RouteError("FEATURE_SMTP_REQUIRED");
   }
-}
+  await withDbTransaction(async session=>{
+   const flag=await FeatureFlagDB.findOneAndUpdate({key:data.key},{$set:{enabled:data.enabled,reason:data.reason,changedBy:principal.subject}},{upsert:true,new:true,session,runValidators:true});
+   await recordAudit({actorId:principal.subject,role:"admin",resourceId:flag._id,action:"feature.update",reason:data.reason},session);
+  });
+  return {features:await listFeatures()};
+ }
+});
+export async function PATCH(request:NextRequest){return handle(request);}

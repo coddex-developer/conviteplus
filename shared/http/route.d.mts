@@ -1,4 +1,4 @@
-export type RouteErrorCode = "METHOD_NOT_ALLOWED"|"UNAUTHENTICATED"|"FORBIDDEN"|"INVALID_ORIGIN"|"RATE_LIMITED"|"UNSUPPORTED_MEDIA_TYPE"|"BODY_TOO_LARGE"|"INVALID_BODY"|"NOT_FOUND"|"CONFLICT"|"UNAVAILABLE"|"INTERNAL";
+export type RouteErrorCode = "METHOD_NOT_ALLOWED"|"UNAUTHENTICATED"|"FORBIDDEN"|"INVALID_ORIGIN"|"RATE_LIMITED"|"UNSUPPORTED_MEDIA_TYPE"|"BODY_TOO_LARGE"|"INVALID_BODY"|"INVALID_QUERY"|"FEATURE_OAUTH_REQUIRED"|"FEATURE_SMTP_REQUIRED"|"NOT_FOUND"|"CONFLICT"|"UNAVAILABLE"|"INTERNAL";
 export class RouteError extends Error { constructor(code:RouteErrorCode); readonly code:RouteErrorCode; }
 export function readBoundedJson(request:Request,maxBytes:number):Promise<unknown>;
 export function isSameOriginMutation(request:Request):boolean;
