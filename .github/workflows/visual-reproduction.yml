@@ -8,7 +8,7 @@ jobs:
   reproduce:
     if: github.repository == 'coddex-developer/conviteplus' && github.ref == 'refs/heads/audit/visual-reproduction'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       JWT_SECRET: ci-only-not-a-real-secret-0123456789
       SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
@@ -23,6 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: 2892c9bcdfa1f771a6240980c19ecc5fef58fbbb
           persist-credentials: false
           path: candidate
       - uses: actions/checkout@v7
@@ -50,10 +51,14 @@ jobs:
             sleep 2
           done
           exit 1
-      - name: Use the same screenshot harness in both checkouts
+      - name: Preserve the original capture contract in both checkouts
         run: |
           cmp original/tests/fixtures/invitation-visual.json candidate/tests/fixtures/invitation-visual.json
-          cp candidate/tests/browser/invitation-visual.spec.ts original/tests/browser/invitation-visual.spec.ts
+          cmp original/playwright.config.ts candidate/playwright.config.ts
+          cp original/tests/browser/invitation-visual.spec.ts candidate/tests/browser/invitation-visual.spec.ts
+          git -C original diff --exit-code
+          mkdir -p candidate/test-results/reproduction
+          { uname -a; cat /etc/os-release; lscpu; } > "$RUNNER_TEMP/visual-runtime.txt"
       - name: Build and capture original
         working-directory: original
         run: |
@@ -61,19 +66,47 @@ jobs:
           npm run build
           npx playwright install --with-deps chromium webkit
           node scripts/seed-invitation-browser-fixtures.mjs
-          npx playwright test tests/browser/invitation-visual.spec.ts --grep 'baseline: (retrato-dividido|aurora-de-cristal)'
+          npx playwright test tests/browser/invitation-visual.spec.ts
       - name: Build and capture candidate
         working-directory: candidate
         run: |
           npm ci
           npm run build
           node scripts/seed-invitation-browser-fixtures.mjs
-          npx playwright test tests/browser/invitation-visual.spec.ts --grep 'baseline: (retrato-dividido|aurora-de-cristal)'
+          npx playwright test tests/browser/invitation-visual.spec.ts
       - name: Compare paired captures without modifying the strict gate
         working-directory: candidate
         run: |
           mkdir -p test-results/reproduction
           node scripts/compare-invitation-visual.mjs ../original/test-results test-results test-results/reproduction/paired.json
+      - name: Download the immutable historical reference
+        working-directory: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/conviteplus-visual-reference.zip"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          git fetch --no-tags --depth=1 origin refs/tags/audit-visual-reference-2781c3f
+          git show FETCH_HEAD:conviteplus-visual-reference-2781c3f.zip > "$archive"
+          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 auth
+          digest=$(node -p 'require("./docs/audit/visual-reference-manifest.json").archiveSha256')
+          printf '%s  %s\n' "$digest" "$archive" | sha256sum --check --strict
+          mkdir -p visual-reference
+          unzip -q "$archive" -d visual-reference
+      - name: Compare the untouched original and candidate with the historical reference
+        working-directory: candidate
+        run: |
+          set +e
+          node scripts/compare-invitation-visual.mjs visual-reference ../original/test-results test-results/reproduction/original-vs-historical.json
+          original_status=$?
+          node scripts/compare-invitation-visual.mjs visual-reference test-results test-results/reproduction/candidate-vs-historical.json
+          candidate_status=$?
+          cp "$RUNNER_TEMP/visual-runtime.txt" test-results/reproduction/runtime.txt
+          printf '{"originalStatus":%s,"candidateStatus":%s}\n' "$original_status" "$candidate_status" > test-results/reproduction/exit-status.json
+          test "$original_status" -eq 0 -a "$candidate_status" -eq 0
       - name: Preserve reproduction evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -81,10 +114,16 @@ jobs:
           name: conviteplus-paired-visual-reproduction
           path: |
             original/test-results/**/invitation.png
+            original/test-results/**/opening.png
+            original/test-results/**/dark-root.png
+            original/test-results/**/closed.png
             original/test-results/**/geometry.json
             candidate/test-results/**/invitation.png
+            candidate/test-results/**/opening.png
+            candidate/test-results/**/dark-root.png
+            candidate/test-results/**/closed.png
             candidate/test-results/**/geometry.json
-            candidate/test-results/reproduction/paired.json
+            candidate/test-results/reproduction/*
           if-no-files-found: warn
           retention-days: 14
       - name: Remove test database
