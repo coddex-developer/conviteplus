@@ -257,7 +257,7 @@ export function GuestResponseDialog({
             </div>
           </section>
 
-          {status === "confirmed" && item.event.allowCompanions && (item.event.maxCompanionsPerGuest === 0 ? <p>Convite individual, sem acompanhantes.</p> : <CompanionCounters total={companionCount} children={childCompanionCount} limit={item.event.maxCompanionsPerGuest} disabled={!canEdit || saving} onChange={(total, kids) => { setCompanionCount(total); setChildCompanionCount(kids); }} />)}
+          {status === "confirmed" && item.event.allowCompanions && (item.event.maxCompanionsPerGuest === 0 ? <p>Convite individual, sem acompanhantes.</p> : <CompanionCounters total={companionCount} childCount={childCompanionCount} limit={item.event.maxCompanionsPerGuest} disabled={!canEdit || saving} onChange={(total, kids) => { setCompanionCount(total); setChildCompanionCount(kids); }} />)}
           {!canEdit && (
             <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-900">
               {closed

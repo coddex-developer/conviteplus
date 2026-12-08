@@ -1,5 +1,5 @@
 "use client";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import {EditorContent,useEditor,type Editor} from "@tiptap/react";
 import {BubbleMenu} from "@tiptap/react/menus";
 import {Extension} from "@tiptap/core";
@@ -22,7 +22,7 @@ export function RichTextEditor({id,label,value,fallback="",onChange,placeholder=
  const [panel,setPanel]=useState<"link"|"image"|"action"|null>(null),[url,setUrl]=useState(""),[actionLabel,setActionLabel]=useState(""),[alt,setAlt]=useState(""),[caption,setCaption]=useState(""),[uploading,setUploading]=useState(false);
  const [preview,setPreview]=useState<"none"|"mobile"|"desktop">("none"),[doc,setDoc]=useState(()=>richDocumentFromLegacy(value,fallback));
  const editorRef=useRef<Editor|null>(null),changeRef=useRef(onChange),last=useRef("");
- changeRef.current=onChange;
+ useLayoutEffect(()=>{changeRef.current=onChange;},[onChange]);
  const upload=useCallback(async(file:File,description="",title="")=>{
   if(!allowImages||!editorRef.current||disabled)return;
   setUploading(true);try{

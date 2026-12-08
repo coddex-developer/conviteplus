@@ -548,7 +548,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                         </p>
                       ) : (
                         <>
-                          <CompanionCounters total={companionCount} children={childCompanionCount} limit={event.maxCompanionsPerGuest} disabled={saving} onChange={(total, kids) => { draftDirty.current = true; setCompanionCount(total); setChildCompanionCount(kids); setWillBringCompanion(total > 0); }} />
+                          <CompanionCounters total={companionCount} childCount={childCompanionCount} limit={event.maxCompanionsPerGuest} disabled={saving} onChange={(total, kids) => { draftDirty.current = true; setCompanionCount(total); setChildCompanionCount(kids); setWillBringCompanion(total > 0); }} />
                         </>
                       )}
                     </fieldset>

@@ -150,7 +150,7 @@ async function deliver(entry: NonNullable<Claimed>, now: Date) {
   try {
     const info = await sendNotificationEmail(smtp, { to: user.login, ...content });
     // A persistence failure after SMTP acceptance is uncertain, never a retryable SMTP error.
-    try { await settle(entry, { status: "accepted", sentAt: new Date(), sendStartedAt: null, messageId: String(info?.messageId ?? "").slice(0, 200), error: "", reason: "" }); } catch (error) { console.error("SMTP aceitou, mas o resultado não foi persistido:",entry.type); }
+    try { await settle(entry, { status: "accepted", sentAt: new Date(), sendStartedAt: null, messageId: String(info?.messageId ?? "").slice(0, 200), error: "", reason: "" }); } catch { console.error("SMTP aceitou, mas o resultado não foi persistido:",entry.type); }
   } catch (error) {
     const smtpError = (typeof error === "object" && error ? error : {}) as { responseCode?: number; command?: string };
     const definite = (typeof smtpError.responseCode === "number" && smtpError.responseCode >= 400)

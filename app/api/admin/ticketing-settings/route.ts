@@ -4,7 +4,7 @@ import {marketplaceSettings} from "@/lib/ticketing/marketplace";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
-import { saveTicketSettings, ticketEncryptionReady, ticketIsolation, ticketValue } from "@/lib/ticketing/settings";
+import { saveTicketSettings, ticketEncryptionReady, ticketIsolation } from "@/lib/ticketing/settings";
 import { ticketFlags, ticketPublicFields, ticketSecretFields, type TicketSettingKey } from "@/lib/ticketing/settings-fields";
 const keys = new Set<string>([...ticketFlags.map(([key])=>key),...ticketPublicFields,...ticketSecretFields]);
 const error=(message:string,status:number)=>NextResponse.json({message},{status});

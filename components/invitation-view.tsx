@@ -588,7 +588,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                       ) : (
                         <>
                           {companionNotice && <MarkdownContent content={companionNotice} />}
-                          <CompanionCounters total={companionCount} children={childCompanionCount} limit={event.maxCompanionsPerGuest} disabled={saving} onChange={(total, kids) => { setCompanionCount(total); setChildCompanionCount(kids); setWillBringCompanion(total > 0); }} />
+                          <CompanionCounters total={companionCount} childCount={childCompanionCount} limit={event.maxCompanionsPerGuest} disabled={saving} onChange={(total, kids) => { setCompanionCount(total); setChildCompanionCount(kids); setWillBringCompanion(total > 0); }} />
                         </>
                       )}
                     </section>

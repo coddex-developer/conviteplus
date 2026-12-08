@@ -15,7 +15,6 @@ import {holderFilter,currentHolder} from "./holder";
 import {ticketMarketplaceMode} from "./marketplace-mode";
 import { TICKET_TOKEN_TTL_MS } from "./token-format";
 import GuestAccountDB from "@/models/GuestAccountDB";
-import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { createTicketToken, hashTicketToken, isTicketToken } from "./token";
 
 export class TicketError extends Error {

@@ -1,10 +1,10 @@
 "use client";
 
-export function CompanionCounters({ total, children, limit, disabled = false, onChange }: {
-  total: number; children: number; limit: number | null | undefined; disabled?: boolean;
+export function CompanionCounters({ total, childCount, limit, disabled = false, onChange }: {
+  total: number; childCount: number; limit: number | null | undefined; disabled?: boolean;
   onChange: (total: number, children: number) => void;
 }) {
-  const kids = Math.min(Math.max(0, children), total);
+  const kids = Math.min(Math.max(0, childCount), total);
   const adults = Math.max(0, total - kids);
   const max = limit ?? Number.MAX_SAFE_INTEGER - 1;
   const full = total >= max;

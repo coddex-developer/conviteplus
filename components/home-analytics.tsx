@@ -81,11 +81,13 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
   const validChoice = choice?.providers === providers ? choice : null;
 
   useEffect(() => {
-    const saved = storedChoice();
-    setChoice(saved);
-    setAnalytics(saved?.analytics ?? false);
-    setMarketing(saved?.marketing ?? false);
-    setReady(true);
+    const timer = window.setTimeout(() => {
+      const saved = storedChoice();
+      setChoice(saved);
+      setAnalytics(saved?.analytics ?? false);
+      setMarketing(saved?.marketing ?? false);
+      setReady(true);
+    }, 0);
     const controller = new AbortController();
     fetch("/api/public/marketing", { cache: "no-store", signal: controller.signal })
       .then(async response => response.ok ? response.json() : disabled)
@@ -96,7 +98,7 @@ export function HomeAnalytics({ measurementId }: { measurementId?: string }) {
         metaTrackInviteClick: data.metaTrackInviteClick === true,
       }); })
       .catch(() => { if (!controller.signal.aborted) setConfig(disabled); });
-    return () => controller.abort();
+    return () => { window.clearTimeout(timer); controller.abort(); };
   }, []);
 
   useEffect(() => {

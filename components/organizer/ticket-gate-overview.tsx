@@ -3,8 +3,11 @@ import {useEffect,useState} from "react";
 import TicketGateLookup from "./ticket-gate-lookup";
 type Overview={total:number;recent:{id:string;checkedInAt:string}[]};
 export default function TicketGateOverview({eventId}:{eventId:string}){
+ return <EventGateOverview key={eventId} eventId={eventId}/>;
+}
+function EventGateOverview({eventId}:{eventId:string}){
  const [data,setData]=useState<Overview|null>(null),[stale,setStale]=useState(true);
- useEffect(()=>{let alive=true,working=false;let c:AbortController|null=null;setData(null);setStale(true);
+ useEffect(()=>{let alive=true,working=false;let c:AbortController|null=null;
  async function refresh(){if(!alive||working||document.hidden)return;working=true;c=new AbortController();const timer=window.setTimeout(()=>c?.abort(),10000);
  try{const r=await fetch("/api/organizador/eventos/"+encodeURIComponent(eventId)+"/ticket-gate-overview",{cache:"no-store",signal:c.signal});if(!r.ok){if(alive&&[401,403,404].includes(r.status))setData(null);throw Error();}const v=await r.json();if(!Number.isSafeInteger(v.total)||v.total<0||!Array.isArray(v.recent)||v.recent.length>20||v.recent.some((x:unknown)=>!x||typeof x!=="object"||!("id" in x)||typeof x.id!=="string"||!("checkedInAt" in x)||typeof x.checkedInAt!=="string"||!Number.isFinite(Date.parse(x.checkedInAt))))throw Error();if(alive){setData(v);setStale(false);}}
  catch{if(alive)setStale(true);}finally{working=false;window.clearTimeout(timer);}}
