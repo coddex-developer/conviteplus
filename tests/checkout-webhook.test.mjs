@@ -29,7 +29,7 @@ const requestId = "synthetic-request";
 const timestamp = "1796730000";
 const body = { type: "payment", data: { id } };
 const signature = "ts=" + timestamp + ",v1=" + createHmac("sha256", secret)
-  .update("id:" + id + ";request-id:" + requestId + ";ts:" + timestamp).digest("hex");
+  .update("id:" + id + ";request-id:" + requestId + ";ts:" + timestamp + ";").digest("hex");
 const payment = {
   id, collector_id: "42", external_reference: checkoutId, live_mode: false,
   currency_id: "BRL", transaction_amount: 10, status: "approved",
@@ -48,6 +48,7 @@ function harness({ provider = payment, known = true, settings = true, lookupOk =
   const calls = { lookup: [], reconcile: [], chargeFilters: [], orderFilters: [], logs: [], finished: [] };
   const unexpected = () => { throw Error("Unexpected dependency invocation"); };
   const paymentUtils = load("lib/mercado-pago.ts");
+  assert.equal(paymentUtils.validMercadoPagoSignature(secret, id, requestId, signature), true, "synthetic signed request must satisfy the real verifier");
   const schemas = load("lib/mercado-pago-reconciliation.ts", {
     "@/lib/db-transaction": { withDbTransaction: unexpected },
     "@/lib/billing": { lockOrganizationBilling: unexpected, activateEventPublication: unexpected },
