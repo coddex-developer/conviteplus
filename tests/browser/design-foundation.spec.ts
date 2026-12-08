@@ -92,7 +92,7 @@ test("catalog table, navigation and calendar operate on sample data",async({page
  await page.getByRole("button",{name:"Editar demonstração"}).click();
  await expect(page.getByText("Editar selecionado.")).toBeVisible();
  await page.getByRole("tab",{name:"Atividade"}).click();
- await expect(page.getByRole("tabpanel")).toContainText("Histórico da demonstração.");
+ await expect(page.getByRole("tabpanel",{name:"Atividade"})).toContainText("Histórico da demonstração.");
  await page.getByRole("button",{name:"Selecionar data"}).click();
  const dialog=page.getByRole("dialog",{name:"Calendário"});
  await expect(dialog).toBeVisible();
@@ -162,7 +162,7 @@ test("responsive sheet stays in scope and restores focus after cancellation",asy
  await expect(sheet).toBeVisible();
  await expect(sheet).toHaveCSS("background-color","rgb(34, 37, 50)");
  await expect(sheet.getByRole("button",{name:"Cancelar",exact:true})).toBeFocused();
- const geometry=await sheet.evaluate(el=>{const r=el.getBoundingClientRect();return {right:r.right,bottom:r.bottom,width:r.width,viewport:innerWidth,height:innerHeight};});
+ const geometry=await sheet.evaluate(el=>{const r=el.getBoundingClientRect();return {right:r.right,bottom:r.bottom,width:r.width,viewport:document.documentElement.clientWidth,height:innerHeight};});
  expect(Math.abs(geometry.right-geometry.viewport)).toBeLessThanOrEqual(2);
  expect(Math.abs(geometry.bottom-geometry.height)).toBeLessThanOrEqual(2);
  if(info.project.name==="desktop")expect(geometry.width).toBeLessThan(geometry.viewport);
