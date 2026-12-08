@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 type Props = { id?: string; name?: string; value?: string; defaultValue?: string; onChange?: (value: string) => void; maxLength?: number; placeholder?: string; disabled?: boolean; rows?: number; className?: string };
 export function VisualMarkdownEditor({id,name,value,defaultValue,onChange,maxLength,placeholder,disabled,rows=4,className}: Props) {
@@ -7,6 +7,17 @@ export function VisualMarkdownEditor({id,name,value,defaultValue,onChange,maxLen
   const [more,setMore]=useState(false);
   const ref=useRef<HTMLTextAreaElement>(null);
   const current=value ?? local;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const resize = () => {
+      el.style.height = "180px";
+      el.style.height = Math.min(360, Math.max(180, el.scrollHeight + el.offsetHeight - el.clientHeight)) + "px";
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, [current]);
   function change(next:string) { if(maxLength !== undefined && next.length>maxLength) return; if(value===undefined) setLocal(next); onChange?.(next); }
   function format(before:string,after="") {
     const el=ref.current; if(!el || disabled) return;
@@ -24,6 +35,6 @@ export function VisualMarkdownEditor({id,name,value,defaultValue,onChange,maxLen
       <button type="button" disabled={disabled} aria-expanded={more} aria-label="Mais opções" onClick={()=>setMore(v=>!v)} className="rounded px-2 py-1">⋯</button>
       {more && <div className="flex w-full flex-wrap gap-1">{button("Título","\n## ")}{button("Lista numerada","\n1. ")}{button("Citação","\n> ")}{button("Link","[","](https://)")}</div>}
     </div>
-    <textarea ref={ref} id={id} name={name} value={current} onChange={e=>change(e.target.value)} rows={rows} maxLength={maxLength} placeholder={placeholder} disabled={disabled} className={className ?? "w-full rounded-b-lg bg-transparent p-3"} />
+    <textarea ref={ref} id={id} name={name} value={current} onChange={e=>change(e.target.value)} rows={rows} maxLength={maxLength} placeholder={placeholder} disabled={disabled} style={{ minHeight: 180, maxHeight: 360, overflowY: "auto", resize: "none", fontSize: 16, boxSizing: "border-box" }} className={"block w-full rounded-b-lg bg-transparent p-3 leading-relaxed " + (className ?? "")} />
   </div>;
 }
