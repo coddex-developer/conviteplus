@@ -286,7 +286,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
 
             {googleErrorMessage && (
               <p
-                className="mt-5 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm leading-5 text-amber-950"
+                className="mt-5 rounded-xl border border-app-warning/25 bg-app-warning/10 p-3 text-sm leading-5 text-app-warning-ink"
                 role="alert"
               >
                 {googleErrorMessage}
@@ -296,7 +296,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
             {!account.phone && (
               <section
                 aria-labelledby="contact-phone-heading"
-                className="mt-6 flex flex-col gap-4 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+                className="mt-6 flex flex-col gap-4 rounded-2xl border border-app-warning/25 bg-app-warning/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
               >
                 <div>
                   <h2
@@ -449,11 +449,11 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
         </section>
 
         {view === "overview" && (
-          <section className="relative mt-9 overflow-hidden rounded-[2rem] bg-[#21173c] px-6 py-8 text-white shadow-app-lg sm:px-9 sm:py-10">
+          <section className="relative mt-9 overflow-hidden rounded-[2rem] bg-app-brand-ink px-6 py-8 text-app-canvas shadow-app-lg sm:px-9 sm:py-10">
             <div aria-hidden="true" className="decorative-background decorative-background-guest" />
             <div className="relative grid items-center gap-8 sm:grid-cols-[1fr_auto]">
               <div className="max-w-xl">
-                <p className="text-[11px] font-bold tracking-[0.18em] text-[#cfb5ff]">
+                <p className="text-[11px] font-bold tracking-[0.18em] text-app-canvas/85">
                   SEU PRÓXIMO MOMENTO ESPECIAL
                 </p>
                 <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -463,7 +463,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
                   Crie convites incríveis, organize seus eventos e surpreenda seus convidados.
                 </p>
                 <Link
-                  className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#b993f4] px-5 text-sm font-bold text-[#21173c] transition hover:bg-[#c9a9ff] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                  className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-app-brand px-5 text-sm font-bold text-app-brand-fg transition hover:bg-app-brand-strong focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                   href={createInvitationHref}
                 >
                   <Sparkles className="size-4" aria-hidden="true" />
@@ -471,9 +471,9 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
                 </Link>
               </div>
               <div aria-hidden="true" className="relative mx-auto hidden h-44 w-52 sm:block">
-                <div className="absolute left-3 top-4 h-36 w-28 rotate-[-10deg] rounded-xl border border-white/20 bg-gradient-to-b from-[#fff9ed] to-[#eadcf4] shadow-2xl" />
-                <div className="absolute right-5 top-0 grid h-40 w-32 rotate-[9deg] place-items-center rounded-xl border-[5px] border-white bg-[#fff8eb] shadow-2xl">
-                  <div className="text-center text-[#9b7441]">
+                <div className="absolute left-3 top-4 h-36 w-28 rotate-[-10deg] rounded-xl border border-white/20 bg-gradient-to-b from-app-surface to-app-accent-soft shadow-2xl" />
+                <div className="absolute right-5 top-0 grid h-40 w-32 rotate-[9deg] place-items-center rounded-xl border-[5px] border-white bg-app-surface shadow-2xl">
+                  <div className="text-center text-app-warning-ink">
                     <Sparkles className="mx-auto size-7" />
                     <p className="mt-3 font-heading text-lg italic">Celebre</p>
                     <p className="mt-1 text-[8px] tracking-[0.18em]">SEU MOMENTO</p>

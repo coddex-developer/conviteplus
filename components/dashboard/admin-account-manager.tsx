@@ -128,11 +128,11 @@ export function AdminAccountManager(props: Props) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h3 id={`access-heading-${props.id}`} className="flex items-center gap-2 font-heading text-lg font-semibold">
-            {active ? <ShieldCheck className="size-5 text-emerald-600" aria-hidden="true" /> : <Ban className="size-5 text-app-danger-ink" aria-hidden="true" />} Controle de acesso
+            {active ? <ShieldCheck className="size-5 text-app-success-ink" aria-hidden="true" /> : <Ban className="size-5 text-app-danger-ink" aria-hidden="true" />} Controle de acesso
           </h3>
           <p className="mt-1 text-sm text-app-ink-muted">Suspenda o acesso sem excluir os dados da conta. A suspensão permanece até uma reativação administrativa.</p>
         </div>
-        <span role="status" className={`rounded-full px-3 py-1 text-xs font-semibold ${active ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200"}`}>{active ? "Ativa" : "Suspensa"}</span>
+        <span role="status" className={`rounded-full px-3 py-1 text-xs font-semibold ${active ? "bg-app-success-soft text-app-success-ink" : "bg-app-danger-soft text-app-danger-ink"}`}>{active ? "Ativa" : "Suspensa"}</span>
       </div>
       <Button type="button" variant={active ? "destructive" : "outline"} disabled={pending} onClick={() => { setAccessReason(""); setAccessOpen(true); }}>
         {active ? <Ban /> : <ShieldCheck />}{active ? "Suspender conta" : "Reativar conta"}

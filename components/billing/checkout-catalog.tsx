@@ -1,3 +1,4 @@
+import { AppSurface } from "@/components/ui/app-surfaces";
 import { ControlButton } from "@/components/ui/controls";
 import { requestTimeMs } from "@/lib/server-request-time";
 import { BillingComingSoon } from "@/components/billing/billing-coming-soon";
@@ -52,7 +53,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
           ];
 
           return (
-            <article key={String(plan._id)} className={`group premium-surface flex min-w-0 flex-col overflow-hidden transition hover:shadow-app-md ${available ? "" : "border-app-line bg-app-surface-muted/50 opacity-55 grayscale"}`}>
+            <AppSurface as="article" key={String(plan._id)} className={`group flex min-w-0 flex-col overflow-hidden transition hover:shadow-app-md ${available ? "" : "border-app-line bg-app-surface-muted/50 opacity-55 grayscale"}`}>
               <div aria-hidden="true" className={`relative flex h-32 items-center justify-between overflow-hidden px-5 sm:px-6 ${monthly ? "bg-app-brand-soft text-app-brand-ink" : "bg-app-accent-soft text-app-accent-ink"}`}>
                 <div className="relative z-10 space-y-2">
                   <p className="text-xs font-semibold uppercase tracking-[0.16em]">{monthly ? "ConvitePlus · Mensal" : "ConvitePlus · Avulso"}</p>
@@ -87,7 +88,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
                   </ControlButton>
                 )}
               </div>
-            </article>
+            </AppSurface>
           );
         })}
       </div>
@@ -128,7 +129,7 @@ export async function CheckoutOrders({ organizationId, orderId }: { organization
   }).sort({ providerUpdatedAt: -1 }).lean() : [];
 
   return (
-    <section aria-labelledby="orders-title" className="premium-surface space-y-3 p-5">
+    <AppSurface as="section" aria-labelledby="orders-title" className="space-y-3 p-5">
       <h2 id="orders-title" className="font-heading text-lg font-semibold">{orderId ? "Acompanhe seu pedido" : "Pedidos recentes"}</h2>
       {orders.length ? (
         <ul className="divide-y divide-app-line text-sm">
@@ -158,6 +159,6 @@ export async function CheckoutOrders({ organizationId, orderId }: { organization
           Voltar para as ofertas
         </Link>
       )}
-    </section>
+    </AppSurface>
   );
 }

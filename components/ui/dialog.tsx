@@ -6,8 +6,8 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { HugeiconsIcon } from "@hugeicons/react"
-import { Cancel01Icon } from "@hugeicons/core-free-icons"
+import { X } from "lucide-react"
+import { InvitationIcon, useInvitationIcons } from "./invitation-icons"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -49,6 +49,7 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
 }) {
+  const preserveInvitationIcon = useInvitationIcons()
   const centered = typeof className === "string" && /(?:^|\s)(?:studio-[\w-]+-dialog|gift-editor-dialog)(?:\s|$)/.test(className)
   const popup = (
       <DialogPrimitive.Popup
@@ -71,7 +72,7 @@ function DialogContent({
               />
             }
           >
-            <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
+            {preserveInvitationIcon ? <InvitationIcon name="close" /> : <X strokeWidth={2} aria-hidden="true" />}
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}

@@ -19,7 +19,7 @@ type Config = {capacity:number;maxPerBuyer?:number;registrationClosesAt:string;u
 type Lot = TicketLotRow;
 const field="mt-1 block w-full rounded-xl border border-app-line bg-app-surface p-3";
 const btn="min-h-11 rounded-xl border border-app-line px-4 py-2 font-semibold disabled:opacity-50";
-const primary=btn+" bg-app-brand text-white";
+const primary=btn+" bg-app-brand text-app-brand-fg";
 const money=(n:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(n/100);
 const errors:Record<string,string>={INVALID_CONFIG:"Configure a capacidade e o prazo de vendas.",NO_LOTS:"Adicione ao menos um ingresso.",INVALID_LOT:"Confira os períodos e horários dos lotes.",CAPACITY_EXCEEDED:"Os lotes excedem a capacidade total.",SELLER_NOT_READY:"Conecte o Mercado Pago para vender ingressos pagos.",REVIEW_CHANGED:"Os dados mudaram. Revise novamente.",RSVP_CONFLICT:"Este evento possui confirmações tradicionais.",INVALID_REVIEW:"Preencha o organizador, as regras e confirme a revisão."};
 export default function TicketCreationStudio({eventId,event,paidReady,feeBps,minimumFeeCents=0,activationEnabled,localCoverPending=false,mode="test"}:{eventId:string;event:TicketEventSummaryData;paidReady:boolean;feeBps:number|null;minimumFeeCents?:number;activationEnabled:boolean;localCoverPending?:boolean;mode?:"test"|"production"}){

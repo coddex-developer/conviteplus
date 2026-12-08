@@ -45,10 +45,10 @@ import type { EffectivePublicationStatus } from "@/lib/event-publication-status"
 type Props = { eventId: string; organizer?: boolean; publicationStatus?: EffectivePublicationStatus };
 
 const statusBadges: Record<EffectivePublicationStatus, { label: string; tone: string; dot: string }> = {
-  published: { label: "Publicado", tone: "bg-emerald-500/10 text-emerald-900", dot: "bg-emerald-600" },
-  draft: { label: "Rascunho", tone: "bg-amber-500/10 text-amber-900", dot: "bg-amber-600" },
-  paused: { label: "Despublicado", tone: "bg-amber-500/10 text-amber-900", dot: "bg-amber-600" },
-  expired: { label: "Cobertura expirada", tone: "bg-red-500/10 text-red-900", dot: "bg-red-600" },
+  published: { label: "Publicado", tone: "bg-app-success/10 text-app-success-ink", dot: "bg-app-success" },
+  draft: { label: "Rascunho", tone: "bg-app-warning/10 text-app-warning-ink", dot: "bg-app-warning" },
+  paused: { label: "Despublicado", tone: "bg-app-warning/10 text-app-warning-ink", dot: "bg-app-warning" },
+  expired: { label: "Cobertura expirada", tone: "bg-app-danger/10 text-app-danger-ink", dot: "bg-app-danger" },
   archived: { label: "Arquivado", tone: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
 };
 
@@ -370,7 +370,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
             </p>
           </div>
           <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-800">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-app-success/10 text-app-success-ink">
               <Check aria-hidden="true" className="size-[18px]" />
             </span>
             <p className="text-sm text-muted-foreground">
@@ -381,7 +381,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
             </p>
           </div>
           <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-800">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-app-brand/10 text-app-brand-ink">
               <UserPlus aria-hidden="true" className="size-[18px]" />
             </span>
             <p className="text-sm text-muted-foreground">

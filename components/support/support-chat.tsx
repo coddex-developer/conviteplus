@@ -1,4 +1,5 @@
 "use client";
+import { AppSurface } from "@/components/ui/app-surfaces";
 
 import { CircleCheck, Clock3, MessageCircle, RotateCcw, Send } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
@@ -139,15 +140,15 @@ export function SupportChat({ ticketId, role }: { ticketId: string; role: Suppor
   }
 
   if (!conversation) return error
-    ? <div data-support-chat className="premium-surface p-6 text-sm text-app-danger-ink" role="alert">{error}</div>
-    : <div data-support-chat className="premium-surface"><PageSpinner mode="section" label="Carregando conversa" /></div>;
+    ? <AppSurface as="div" data-support-chat className="p-6 text-sm text-app-danger-ink" role="alert">{error}</AppSurface>
+    : <AppSurface as="div" data-support-chat ><PageSpinner mode="section" label="Carregando conversa" /></AppSurface>;
 
   const resolved = conversation.status === "resolved";
   const active = !resolved && seconds > 0;
   const cursor = history ? history.before : conversation.before;
   const messages = [...new Map([...(history?.messages ?? []), ...conversation.messages].map((item) => [item.id, item])).values()];
   return (
-    <section data-support-chat aria-label="Conversa do chamado" className="premium-surface flex min-w-0 flex-col overflow-hidden">
+    <AppSurface as="section" data-support-chat aria-label="Conversa do chamado" className="flex min-w-0 flex-col overflow-hidden">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-app-line p-4 sm:p-5">
         <div className="flex min-w-0 items-start gap-3">
           {role === "admin" ? <SupportAvatar name={conversation.name} picture={conversation.picture} size={40} /> :
@@ -221,6 +222,6 @@ export function SupportChat({ ticketId, role }: { ticketId: string; role: Suppor
           </div>
         )}
       </div>
-    </section>
+    </AppSurface>
   );
 }

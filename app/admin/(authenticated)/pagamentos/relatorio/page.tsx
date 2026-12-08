@@ -1,3 +1,4 @@
+import { AppPage } from "@/components/ui/app-surfaces";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -85,7 +86,7 @@ async function FinancialReport() {
   const labels: Record<string, string> = { monthly: "Assinaturas", package: "Compras avulsas", unknown: "Outras ofertas" };
   const statuses: Record<string, string> = { approved: "Aprovado", refunded: "Estornado", charged_back: "Chargeback", in_mediation: "Em disputa", unverified: "Em conciliação" };
   return (
-    <main className="premium-page mx-auto max-w-[100rem] space-y-5 p-4 sm:p-7">
+    <AppPage as="main" className="mx-auto max-w-[100rem] space-y-5 p-4 sm:p-7">
       <PageHeader title="Relatório financeiro" description="Vendas de planos e créditos da plataforma." />
       <section aria-label="Faturamento do mês" className="space-y-3">
         <h2 className="font-heading text-lg font-semibold capitalize">{month} · até agora</h2>
@@ -117,6 +118,6 @@ async function FinancialReport() {
             <div className="sm:text-right"><p className="font-semibold tabular-nums">{formatBrl(sale.gross)}</p><p className="text-xs text-app-ink-muted">{statuses[sale.status] ?? sale.status}{sale.refund > 0 ? " · Estorno " + formatBrl(sale.refund) : ""}</p></div>
           </li>)}</ul>}
       </section>
-    </main>
+    </AppPage>
   );
 }

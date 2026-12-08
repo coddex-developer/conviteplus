@@ -1,5 +1,5 @@
-import { PageSpinner } from "@/components/ui/page-spinner";
+import { AreaLoading } from "@/components/ui/route-status";
 
 export default function Loading() {
-  return <PageSpinner label="Carregando área administrativa" />;
+  return <AreaLoading label="Carregando área administrativa" />;
 }

@@ -144,7 +144,7 @@ export function AdminNotificationHistoryClient() {
                           ? "bg-muted text-muted-foreground"
                           : notification.readAt
                             ? "bg-primary/10 text-primary"
-                            : "bg-amber-500/10 text-amber-800"
+                            : "bg-app-warning/10 text-app-warning-ink"
                       }`}
                     >
                       {notification.readAt || notification.dismissedAt ? (

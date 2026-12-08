@@ -29,6 +29,7 @@ import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
 import { DEFAULT_INVITATION_DESIGN, invitationReadableInk, INVITATION_FONT_OPTIONS, type InvitationDesign } from "@/lib/invitation-design";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { invitationFontVariables } from "@/lib/invitation-fonts";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 export type InvitationViewEvent = {
   invitationDesign?: InvitationDesign | null;
@@ -437,11 +438,10 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     "--app-brand-soft": `color-mix(in srgb, ${giftColors.button} 12%, ${giftColors.card})`,
     "--app-ring": giftColors.button,
   } as React.CSSProperties;
-
   return (
     <PreserveInvitationTheme><Dialog open={giftsOpen && canViewGifts} onOpenChange={setGiftsOpen}>
     <Container
-      className={`app-scope invitation-view ${previewMode ? "invitation-view--preview relative isolate overflow-hidden" : dashboardMode ? "invitation-view--dashboard" : "invitation-view--public"}`}
+      className={`app-scope invitation-view ${previewMode ? "invitation-view--preview relative isolate overflow-hidden" : dashboardMode ? "invitation-view--dashboard" : "invitation-view--public"} ${invitationFontVariables}`}
       style={{ backgroundColor: invitationDesign.colors.background, color: invitationReadableInk(invitationDesign.colors.background) }}
       onClickCapture={previewMode ? (click) => {
         if (click.target instanceof Element && click.target.closest("a")) click.preventDefault();

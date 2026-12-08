@@ -1,3 +1,4 @@
+import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
 import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import Link from "next/link";
 import Image from "next/image";
@@ -30,7 +31,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const eventIds = [...new Set([...responses.map((row) => String(row.eventId)), ...requests.map((row) => String(row.eventId))])];
   const events = eventIds.length ? await EventDB.find({ _id: { $in: eventIds } }).select("eventName dateOfEvent timeOfEvent published archivedAt").lean() : [];
   const eventMap = new Map(events.map((event) => [String(event._id), event]));
-  return <section className="premium-page max-w-5xl space-y-6 p-4 sm:p-7">
+  return <AppPage as="section" className="max-w-5xl space-y-6 p-4 sm:p-7">
     <Link href="/admin/convidados" className="text-sm underline underline-offset-4">Voltar aos convidados</Link>
     <div className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs sm:p-6">
       <div className="flex items-start gap-4">
@@ -44,7 +45,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <div><dt className="flex items-center gap-2 text-app-ink-muted"><CreditCard className="size-4" />Plano e créditos</dt><dd className="mt-1">Não aplicável à conta de convidado</dd></div>
       </dl>
     </div>
-    <section className="premium-surface space-y-4 p-5">
+    <AppSurface as="section" className="space-y-4 p-5">
       <div><h2 className="flex items-center gap-2 font-heading text-xl font-semibold"><CalendarDays className="size-5 text-app-brand-ink" />Eventos e participações</h2><p className="mt-1 text-sm text-app-ink-muted">Histórico completo das respostas e solicitações vinculadas ao perfil.</p></div>
       {responses.length + requests.length === 0 ? <EmptyState title="Nenhum evento vinculado" description="Este convidado ainda não respondeu nem solicitou participação em eventos." /> : <ul className="divide-y divide-app-line">
         {responses.map((response) => {
@@ -56,10 +57,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           return <li key={`request-${request._id}`} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><p className="font-medium">{event?.eventName || "Evento removido"}</p><p className="text-xs text-app-ink-muted">Solicitação de participação</p></div><span className="rounded-full bg-app-surface-muted px-3 py-1 text-xs font-semibold">{requestLabels[request.status]}</span></li>;
         })}
       </ul>}
-    </section>
-    <section className="premium-surface space-y-4 p-5">
+    </AppSurface>
+    <AppSurface as="section" className="space-y-4 p-5">
       <h2 className="font-heading text-xl font-semibold">Gerenciar conta</h2>
       <AdminAccountManager kind="guest" id={id} name={guest.name || ""} email={guest.email || ""} phone={guest.phone || ""} active={guest.active !== false} />
-    </section>
-  </section>;
+    </AppSurface>
+  </AppPage>;
 }

@@ -194,7 +194,7 @@ function TemplateGallery({
                   </span>
                 </div>
                 <span
-                  className={`grid size-6 shrink-0 place-items-center rounded-full border ${active ? "border-app-brand bg-app-brand text-white" : "border-app-line bg-app-surface"}`}
+                  className={`grid size-6 shrink-0 place-items-center rounded-full border ${active ? "border-app-brand bg-app-brand text-app-brand-fg" : "border-app-line bg-app-surface"}`}
                   aria-hidden="true"
                 >
                   {active && <Check className="size-3.5" />}

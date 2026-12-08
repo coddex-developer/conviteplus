@@ -1,8 +1,32 @@
-# Etapa 2 — arquitetura e navegação do evento
+# Etapa 2 — composição dos painéis, carteira e navegação do evento
 
-O hub de evento está integrado ao runtime nesta branch. O layout de `/organizador/eventos/[id]` calcula o contexto no servidor e passa somente nome, ID, estado arquivado e links serializáveis à UI. As URLs existentes, os guards das páginas e a composição dos editores, da prévia e da impressão foram preservados. Esta entrega não altera `master`, produção ou dados de usuários.
+Esta integração reúne o hub do evento, um `AppShell` compartilhado pelos três perfis, a leitura da carteira do convidado separada da página e os estados de rota das áreas autenticadas. As URLs e as autorizações existentes permanecem nos serviços e layouts do servidor. A entrega está em branch/PR de revisão; não altera `master`, produção ou dados de usuários.
 
-## Comportamento entregue
+## Um shell, três configurações de navegação
+
+`components/dashboard/app-shell.tsx` concentra a apresentação dos painéis: menu lateral recolhível, navegação móvel com diálogo e atalhos inferiores, cabeçalho, notificações fornecidas por cada perfil, aparência e menu de conta. Os adaptadores `AdminDashboardShell`, `OrganizerHeader` e `GuestDashboardShell` continuam recebendo apenas os dados já autorizados pelo layout correspondente. Sessões, bloqueio de contas, MFA administrativo, entitlement e consultas de organização não foram movidos para o cliente.
+
+`app-shell-navigation.tsx` mantém as URLs de cada perfil e seleciona o destino ativo mais específico. O administrador possui seis grupos: Visão do negócio, Gestão comercial, Marketing, Usuários e conteúdo, Comunicação e Plataforma. O convidado só vê ingressos quando a flag existente está ativa. O organizador só vê Recebimentos quando a flag está ativa e o membro autenticado é proprietário ativo; a página de destino conserva a própria autorização.
+
+`AppShellSearch` abre por Ctrl+K, Cmd+K ou pelo botão visível. A busca filtra exclusivamente o catálogo do perfil, aceita texto com ou sem acentos, oferece navegação por setas/Enter, anuncia resultados e devolve o foco ao fechar. O menu móvel usa o diálogo compartilhado com foco contido, fechamento por Escape e restauração do foco. Navegar fecha o diálogo; o estado não permanece aberto ao mudar a URL. O seletor de tema reutiliza a persistência em cookie e os contextos de portal da etapa 1.
+
+Os fluxos de logout continuam usando `/api/auth`, `/api/organizador/auth` e `/api/guest/auth/session` conforme o perfil. A busca e os menus não criam permissões: seus links levam às mesmas rotas protegidas.
+
+## Carteira como serviço e modelo de apresentação
+
+`features/guest/server/guest-wallet.ts` expõe `getGuestWallet()` sem receber identificador de conta do chamador. O serviço deriva a identidade da sessão, verifica a flag e a conta ativa/verificada e aplica o `holderFilter` existente. Assim, ingressos transferidos seguem o titular atual, enquanto o histórico financeiro permanece limitado ao comprador autenticado e ao modo de marketplace atual.
+
+As consultas de ingressos, histórico e espera mantêm os limites 100/50/50 e a ordenação. A disponibilidade preserva status do ingresso, evento ativo, configuração habilitada, cancelamento, término e pagamento aprovado sem revisão financeira. Um lote só é associado ao ingresso quando o seu `eventId` coincide, mesmo que ambos os eventos estejam entre os resultados. O modelo público contém strings, números, booleanos e datas ISO; não envia documentos Mongo, dados privados de outro comprador, tokens nem códigos de entrada.
+
+`features/guest/domain/guest-wallet.ts` define esse contrato sem depender de banco, Next ou React. `components/guest/guest-wallet-view.tsx` apresenta o resultado com os componentes existentes de ingresso, carteira, transferência, impressão e histórico. A página de `/convidado/ingressos` apenas compõe serviço, redirect/not-found e apresentação. Os textos e os critérios anteriores de uso do ingresso foram mantidos, incluindo o título separado de impressão.
+
+## Estados de carregamento, indisponibilidade e erro
+
+As três áreas possuem `loading.tsx` com indicador acessível e skeletons, `error.tsx` e `not-found.tsx` apoiados nos componentes compartilhados `AreaLoading`, `AreaNotFound` e `RouteError`. Mensagens de erro não reproduzem exceções, IDs de recursos ou diagnósticos do servidor. O retorno leva ao início do perfil; um recurso de outra organização apresenta a mesma indisponibilidade genérica de um recurso ausente.
+
+`app/global-error.tsx` cobre falhas no layout raiz com seu próprio `html`, `body`, título e estilos de tokens. Não depende das fontes nem dos providers do layout que substitui. Os botões de recuperação usam `retry()`, contrato documentado da versão Next 16.4 instalada, que refaz a requisição e a renderização. Os guards dos layouts continuam anteriores ao conteúdo protegido; um fallback não concede acesso. As áreas não adicionam wrappers ou estados aos renderers públicos de convite.
+
+## Hub do evento
 
 `features/events/domain/event-navigation.mjs` contém o catálogo puro de 14 destinos. `features/events/server/event-hub.ts` consulta o evento no escopo da organização autenticada e calcula as capacidades usando os serviços existentes. `features/events/ui/event-hub.tsx` mostra o contexto, a volta à lista, a seção atual e os links disponíveis; nenhum link concede autorização.
 
@@ -49,16 +73,20 @@ A decisão e o motivo concreto de cada exceção estão em [ADR 0002](../decisio
 
 ## Validação e evidência
 
-Os testes de contrato verificam URLs, modalidades, IDs inválidos, eventos arquivados, capacidades próprias, entradas públicas e imports proibidos. Testes reais do ESLint confirmam que violações são reportadas pelo plugin. Os testes de orçamento cobrem limite, aumento, nomes e normalização de linhas; o inventário desta branch tem 279 componentes TSX e 13 exceções nominais.
+Os testes de contrato verificam URLs, modalidades, IDs inválidos, eventos arquivados, capacidades próprias, entradas públicas e imports proibidos. Testes reais do ESLint confirmam que violações são reportadas pelo plugin. Os testes de orçamento cobrem limite, aumento, nomes e normalização de linhas; a integração mantém as 13 exceções nominais e reconta todos os componentes a cada execução.
 
 A CI usa MongoDB 7 em replica set descartável, produção compilada com flags de ingresso desativadas e navegador contra fixtures sintéticas com flags explícitas. As jornadas do hub cobrem duas organizações, proprietário, gerente com permissão de portaria, acesso anônimo, RSVP, ingresso, arquivamento, URLs diretas, ausência de dados de organização alheia, navegação real, teclado, 1440/320 px, axe claro/escuro, editor e prévia sem cabeçalho.
 
-O run `48149908561` confirmou typecheck, fronteiras, ESLint, unidade, transações MongoDB e build; as jornadas detectaram um nome acessível duplicado entre o hub e a navegação legada na captura móvel (17/18 testes passaram). O nome foi corrigido e os seletores foram escopados ao hub. A CI do commit seguinte e a CI conjunta das etapas são os gates finais; este documento não transforma uma execução anterior vermelha em aprovação.
+O hub isolado em `d389d8491141c044e427a7072409eb948a04d91d` passou no run [48155860128](https://github.com/coddex-developer/conviteplus/actions/runs/48155860128): 143 testes unitários, uma suíte real MongoDB, build e 18 jornadas de navegador, além de lint, tipos e fronteiras. Esse resultado valida o incremento do hub; a composição posterior é validada separadamente no [PR #47](https://github.com/coddex-developer/conviteplus/pull/47).
+
+Na composição, quatro testes nativos verificam a navegação por perfil, flags, preservação das URLs administrativas e seleção do caminho ativo. Os 22 testes nativos de carteira exercitam o serviço real com IO isolado: nenhum acesso a dados antes dos guards; titularidade e transferências; limites e escopos; estados de pagamento/evento; lote de outro evento; serialização e ausência de dados financeiros do comprador original nos cartões transferidos.
+
+As jornadas adicionadas do shell verificam busca por teclado, navegação real, menus, notificações, tema, foco, seis grupos administrativos e ocultação de Recebimentos para gerente. As jornadas de fallback usam rotas reais com IDs ausentes, uma organização alheia e sessões anônimas. A lista completa roda em Chromium e WebKit, com axe nas áreas novas. A publicação não substitui a evidência de execução: os resultados finais e os artefatos ficam vinculados ao head correspondente no PR de integração.
 
 O piloto de evento publicado (#42) e o painel administrativo (#43) possuem fixtures e jornadas próprias, além dos testes do hub. A integração conjunta mantém esses cenários e a preservação visual estrita de convites da etapa 0.
 
 ## Decisões e reversão
 
-A autorização permanece server-side e cada destino conserva seu guard. Os três shells de organizador, admin e convidado não foram fundidos neste incremento: exigem contextos de sessão diferentes e seguem caracterizados separadamente. A migração por feature começa no hub, com fronteiras executáveis, sem mover todas as páginas de uma vez.
+A autorização permanece server-side e cada destino conserva seu guard. A apresentação agora é compartilhada, enquanto os três adaptadores mantêm seus contextos de sessão e dados próprios. A organização por feature começa pelos contratos extraídos e suas fronteiras executáveis; módulos legados não movidos não são contabilizados como migrados.
 
-Reversão: retirar o layout de contexto e os arquivos da feature restitui a navegação anterior. Os auditores e testes podem permanecer; não há migração de banco nem configuração de produção associada.
+Reversão: os incrementos de composição podem ser revertidos em Git sem migração de banco. A extração da carteira não altera seu esquema nem seus endpoints. O hub pode ser retirado do layout de contexto, e os adaptadores de apresentação podem voltar ao commit anterior mantendo os guards. Os auditores e testes podem permanecer; não há configuração de produção associada.

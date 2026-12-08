@@ -117,7 +117,7 @@ export function PaymentStatus({ orderId, paymentId }: { orderId: string; payment
     return (
       <section className="overflow-hidden rounded-[1.75rem] border border-app-line bg-app-surface shadow-app-md">
         <div className="bg-app-success-soft px-6 py-8 text-center">
-          <span className="mx-auto grid size-16 place-items-center rounded-full bg-app-success text-white shadow-app-md">
+          <span className="mx-auto grid size-16 place-items-center rounded-full bg-app-success text-app-canvas shadow-app-md">
             <CheckCircle2 className="size-8" />
           </span>
           <p className="mt-4 text-xs font-semibold tracking-[0.16em] text-app-success-ink uppercase">Pagamento confirmado</p>

@@ -1,3 +1,4 @@
+import { AppPage } from "@/components/ui/app-surfaces";
 import { redirect } from "next/navigation";
 import { hasValidAdminSession } from "@/lib/admin-auth";
 import { formatDateTime } from "@/lib/date-format";
@@ -35,7 +36,7 @@ export default async function Page() {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
   const entries = await AuditLogDB.find().sort({ createdAt: -1, _id: -1 }).limit(100).lean();
   return (
-    <section className="premium-page space-y-5 p-4 sm:p-7">
+    <AppPage as="section" className="space-y-5 p-4 sm:p-7">
       <PageHeader eyebrow="Segurança" title="Auditoria" description="Até 100 ações recentes realizadas na plataforma." />
       {entries.length === 0 ? <EmptyState title="Nenhuma ação registrada" /> : (
         <ul className="divide-y divide-app-line rounded-app-xl border border-app-line bg-app-surface">
@@ -49,6 +50,6 @@ export default async function Page() {
           ))}
         </ul>
       )}
-    </section>
+    </AppPage>
   );
 }

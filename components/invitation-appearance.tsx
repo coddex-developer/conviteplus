@@ -1,5 +1,6 @@
 "use client";
 import { RichTextRenderer } from "@/components/ui/rich-text/rich-text-renderer";
+import { invitationFontVariables } from "@/lib/invitation-fonts";
 
 import { useEffect, useState } from "react";
 import { CalendarPlus, Gift, MapPin } from "lucide-react";
@@ -164,7 +165,7 @@ export function InvitationAppearance({
       data-photo-orientation={orientation}
       data-invitation-family={family}
       data-invitation-layout={template.layout}
-      className={`invitation-appearance ${compact ? "invitation-appearance--compact" : ""}`}
+      className={`invitation-appearance ${compact ? "invitation-appearance--compact" : ""} ${invitationFontVariables}`}
       style={{
         "--invitation-background": design.colors.background,
         "--invitation-card": design.colors.card,

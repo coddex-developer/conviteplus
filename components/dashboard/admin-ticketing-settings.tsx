@@ -1,4 +1,5 @@
 "use client";
+import { AppSurface } from "@/components/ui/app-surfaces";
 import { ControlButton } from "@/components/ui/controls";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -21,16 +22,16 @@ export function AdminTicketingSettings({settings}:{settings:Settings}){
   if(await save(fields)){for(const el of Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]')))el.value="";}
  }
  return <div className="space-y-5">
-  <section className="premium-surface space-y-3 p-4 sm:p-5">
+  <AppSurface as="section" className="space-y-3 p-4 sm:p-5">
    <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink"><ShieldCheck className="size-5"/></span><div><h2 className="font-heading text-lg font-semibold">Ambiente e segurança</h2><p className="text-sm text-app-ink-muted">{settings.environment==="production"?"A abertura real exige liberação técnica, credenciais e worker configurado.":"Ambiente de teste; pagamentos reais bloqueados."}</p></div></div>
    <div className="flex flex-wrap gap-2"><Badge tone="info">{settings.environment}</Badge><Badge tone={settings.isolated?"success":"warning"}>{settings.isolated?"Banco de teste isolado declarado":"Banco isolado pendente"}</Badge><Badge tone={settings.encryptionReady?"success":"warning"}>{settings.encryptionReady?"Criptografia pronta":"Chave de criptografia pendente"}</Badge><Badge tone={settings.cronConfigured?"success":"warning"}>{settings.cronConfigured?"Segredo de filas configurado":"Segredo de filas pendente"}</Badge></div>
    <p className="text-sm text-app-ink-muted">A chave de criptografia, a confirmação de isolamento do banco e o segredo das rotinas continuam nas configurações do servidor.</p>
-  </section>
-  <section className="premium-surface divide-y divide-app-line">
+  </AppSurface>
+  <AppSurface as="section" className="divide-y divide-app-line">
    <header className="flex gap-3 p-4 sm:p-5"><span className="grid size-10 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink"><Ticket className="size-5"/></span><div><h2 className="font-heading text-lg font-semibold">Funcionalidades</h2><p className="text-sm text-app-ink-muted">Controle a disponibilidade sem novo deploy.</p></div></header>
    {ticketFlags.map(([key,title,description])=><div key={key} className="flex items-center justify-between gap-4 p-4 sm:px-5"><div className="min-w-0"><h3 className="font-medium text-app-ink">{title}</h3><p className="text-xs leading-5 text-app-ink-muted">{description}</p></div><ControlButton type="button" role="switch" aria-checked={Boolean(flags[key])} aria-label={title} disabled={busy} onClick={async()=>{const next=!flags[key];if(await save({[key]:String(next)}))setFlags(old=>({...old,[key]:next}));}} className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-50 ${flags[key]?"bg-app-brand":"bg-app-ink/20"}`}><span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-all ${flags[key]?"left-7":"left-1"}`}/></ControlButton></div>)}
-  </section>
-  <form onSubmit={credentials} className="premium-surface space-y-4 p-4 sm:p-5">
+  </AppSurface>
+  <AppSurface as="form" onSubmit={credentials} className="space-y-4 p-4 sm:p-5">
     <div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink"><WalletCards className="size-5"/></span><div><h2 className="font-heading text-lg font-semibold">Mercado Pago Marketplace</h2><p className="text-sm text-app-ink-muted">Credenciais separadas de planos e créditos. Salvar não equivale a homologar.</p></div></div>
     <div className="grid gap-4 sm:grid-cols-2">
      <Field label="Client ID" htmlFor="mp-client"><Input id="mp-client" name="TICKETING_MP_CLIENT_ID" defaultValue={settings.fields.TICKETING_MP_CLIENT_ID} inputMode="numeric" disabled={busy}/></Field>
@@ -45,6 +46,6 @@ export function AdminTicketingSettings({settings}:{settings:Settings}){
     {settings.fields.TICKETING_MP_ORIGIN&&<p className="break-all text-xs text-app-ink-muted">Callback OAuth: {settings.fields.TICKETING_MP_ORIGIN}/api/organizador/ticket-marketplace/callback</p>}
     <div className="border-t border-app-line pt-4"><h3 className="mb-3 flex items-center gap-2 font-heading font-semibold"><Mail className="size-4"/>Notificações de teste</h3><Field label="Destinatários autorizados" htmlFor="ticket-mails" hint="Até cinco e-mails separados por vírgulas."><Input id="ticket-mails" name="TICKETING_EMAIL_TEST_RECIPIENTS" defaultValue={settings.fields.TICKETING_EMAIL_TEST_RECIPIENTS} disabled={busy}/></Field></div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-app-line pt-4"><p className="flex items-center gap-2 text-xs text-app-ink-muted"><KeyRound className="size-4"/>Segredos nunca são exibidos após salvar.</p><Button type="submit" disabled={busy}>{busy?"Salvando…":"Salvar configurações"}</Button></div>
-  </form>
+  </AppSurface>
  </div>;
 }

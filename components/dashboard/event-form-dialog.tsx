@@ -394,7 +394,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     Enviando imagem...
                   </span>
                 ) : selectedImage ? (
-                  <span className="block text-xs text-emerald-700" role="status">
+                  <span className="block text-xs text-app-success-ink" role="status">
                     Imagem selecionada: {selectedImage.name}
                   </span>
                 ) : null}
@@ -518,7 +518,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     </ul>
                   ) : null}
                   {selectedPlace ? (
-                    <p className="text-xs text-emerald-700" role="status">
+                    <p className="text-xs text-app-success-ink" role="status">
                       Local selecionado: {selectedPlace}
                     </p>
                   ) : null}

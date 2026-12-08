@@ -1,3 +1,4 @@
+import { AppPage } from "@/components/ui/app-surfaces";
 import Link from "next/link";
 
 import { AdminSearchFilters } from "@/components/dashboard/admin-search-filters";
@@ -27,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const before = typeof antes === "string" && /^[a-f0-9]{24}$/i.test(antes) ? antes : undefined;
   const rows = await OrganizationDB.find({}).select("name").sort({ name: 1 }).lean();
   const organizations = rows.map((row) => ({ id: String(row._id), name: row.name }));
-  return <section className="premium-page space-y-5 p-4 sm:p-7">
+  return <AppPage as="section" className="space-y-5 p-4 sm:p-7">
     <PageHeader eyebrow="Cobrança" title="Pagamentos" description="Registre recebimentos e consulte o histórico da plataforma." />
     <Link className="inline-flex min-h-11 items-center font-semibold text-app-brand-ink underline" href="/admin/pagamentos/relatorio">Consultar relatório financeiro</Link>
     <BillingNav current="Pagamentos" />
@@ -46,5 +47,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       {name:"metodo",label:"Forma de pagamento",value:method,options:methods},
     ]} /></div>
     <PaymentHistory adminFilters={{query,kind,status:selectedStatus,method}} href={href} organizationId={organizationId} before={before} organizationNames={new Map(organizations.map((row) => [row.id, row.name]))} />
-  </section>;
+  </AppPage>;
 }

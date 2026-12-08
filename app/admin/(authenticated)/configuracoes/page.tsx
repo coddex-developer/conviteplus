@@ -1,3 +1,4 @@
+import { AppPage } from "@/components/ui/app-surfaces";
 import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
@@ -75,7 +76,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
   const { tab } = await searchParams;
   if (tab && Object.hasOwn(targets, tab)) redirect(targets[tab]);
-  return <main className="premium-page mx-auto w-full max-w-4xl space-y-6 px-3 py-4 sm:px-6 sm:py-6">
+  return <AppPage as="main" className="mx-auto w-full max-w-4xl space-y-6 px-3 py-4 sm:px-6 sm:py-6">
     <PageHeader eyebrow="Sistema" title="Configurações" description="Personalize e gerencie a plataforma em um único lugar." />
     <nav aria-label="Categorias de configuração" className="space-y-6">
       {groups.map((group, index) => <section key={group.title} aria-labelledby={`settings-group-${index}`} className="space-y-3">
@@ -85,5 +86,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         </div>
       </section>)}
     </nav>
-  </main>;
+  </AppPage>;
 }

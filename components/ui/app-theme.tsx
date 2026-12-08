@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { ControlButton } from "./controls";
-import { Toaster } from "./sonner";
+import { AppToaster } from "./sonner";
+import { PreserveInvitationIcons } from "./invitation-icons";
 import { parseTheme, type AppTheme } from "./foundation/theme";
 import "./foundation/foundation.css";
 import "./app-theme.css";
@@ -23,12 +24,12 @@ export function AppThemeProvider({ initialTheme, children }: { initialTheme: App
     window.addEventListener("cp-app-theme-change", receive);
     return () => window.removeEventListener("cp-app-theme-change", receive);
   }, []);
-  return <ThemeContext.Provider value={{ theme, changeTheme }}><div className="cp-foundation-scope cp-app-theme" data-cp-theme={theme} data-theme={theme}>{children}<Toaster theme={theme} position="top-right" richColors/></div></ThemeContext.Provider>;
+  return <ThemeContext.Provider value={{ theme, changeTheme }}><div className="cp-foundation-scope cp-app-theme" data-cp-theme={theme} data-theme={theme}>{children}<AppToaster theme={theme} position="top-right" richColors/></div></ThemeContext.Provider>;
 }
 
 /** Preserve the published invitation's portal DOM and root tokens inside an app shell. */
 export function PreserveInvitationTheme({ children }: { children: ReactNode }) {
-  return <ThemeContext.Provider value={null}>{children}</ThemeContext.Provider>;
+  return <ThemeContext.Provider value={null}><PreserveInvitationIcons>{children}</PreserveInvitationIcons></ThemeContext.Provider>;
 }
 
 /** Portal nodes inherit the same tokens through React context, without a body-wide remap. */

@@ -202,7 +202,7 @@ export function GuestResponseDialog({
           )}
 
           {requestStatus === "pending" && (
-            <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-900">
+            <p className="rounded-xl border border-app-warning/20 bg-app-warning/5 px-4 py-3 text-sm text-app-warning-ink">
               Seu pedido está aguardando aprovação do organizador.
             </p>
           )}
@@ -260,7 +260,7 @@ export function GuestResponseDialog({
 
           {status === "confirmed" && item.event.allowCompanions && (item.event.maxCompanionsPerGuest === 0 ? <p>Convite individual, sem acompanhantes.</p> : <CompanionCounters total={companionCount} childCount={childCompanionCount} limit={item.event.maxCompanionsPerGuest} disabled={!canEdit || saving} onChange={(total, kids) => { setCompanionCount(total); setChildCompanionCount(kids); }} />)}
           {!canEdit && (
-            <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-900">
+            <p className="rounded-xl border border-app-warning/20 bg-app-warning/5 px-4 py-3 text-sm text-app-warning-ink">
               {closed
                 ? "O prazo de confirmação deste evento foi encerrado."
                 : "O organizador desativou alterações de resposta para este evento."}

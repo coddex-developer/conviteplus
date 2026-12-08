@@ -20,7 +20,7 @@ export function GuestDashboardSummary({ received, confirmed, pending }: {
               </Link>
             </article>
             <article className="rounded-2xl border border-app-line bg-app-surface p-5 shadow-app-xs">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-app-success/10 text-app-success-ink">
                 <CheckCircle2 className="size-4" aria-hidden="true" />
               </span>
               <p className="mt-4 text-xs font-medium text-app-ink-muted">Presenças confirmadas</p>
@@ -28,7 +28,7 @@ export function GuestDashboardSummary({ received, confirmed, pending }: {
               <p className="mt-2 text-xs text-app-ink-muted">Sua resposta já foi registrada.</p>
             </article>
             <article className="col-span-2 rounded-2xl border border-app-line bg-app-surface p-5 shadow-app-xs lg:col-span-1">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-700">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-app-warning/10 text-app-warning-ink">
                 <Clock3 className="size-4" aria-hidden="true" />
               </span>
               <p className="mt-4 text-xs font-medium text-app-ink-muted">Aguardando resposta</p>

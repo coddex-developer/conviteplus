@@ -1,4 +1,5 @@
 "use client";
+import { AppSurface } from "@/components/ui/app-surfaces";
 
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -38,7 +39,7 @@ export function PublicationCreditCostForm({ initialCost }: { initialCost: number
   }
 
   return (
-    <section aria-labelledby="publication-credit-rule" className="premium-surface space-y-4 p-5">
+    <AppSurface as="section" aria-labelledby="publication-credit-rule" className="space-y-4 p-5">
       <h2 id="publication-credit-rule" className="font-heading text-lg font-semibold">Regra de publicação avulsa</h2>
       <form onSubmit={save} className="flex flex-wrap items-end gap-3">
         <Field label="Créditos consumidos por publicação" htmlFor="publicationCreditCost">
@@ -53,6 +54,6 @@ export function PublicationCreditCostForm({ initialCost }: { initialCost: number
       <p id="publication-credit-hint" className="text-sm text-app-ink-muted">
         De 1 a 100 créditos. A assinatura vigente tem prioridade e preserva o saldo avulso.
       </p>
-    </section>
+    </AppSurface>
   );
 }

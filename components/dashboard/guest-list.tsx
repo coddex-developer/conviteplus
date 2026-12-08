@@ -31,9 +31,9 @@ const labels: Record<GuestStatus, string> = {
 };
 
 const badgeStyles: Record<GuestStatus, string> = {
-  pending: "bg-amber-500/10 text-amber-800",
-  confirmed: "bg-emerald-500/10 text-emerald-800",
-  maybe: "bg-violet-500/10 text-violet-800",
+  pending: "bg-app-warning/10 text-app-warning-ink",
+  confirmed: "bg-app-success/10 text-app-success-ink",
+  maybe: "bg-app-brand/10 text-app-brand-ink",
   declined: "bg-muted text-muted-foreground",
 };
 
@@ -468,11 +468,11 @@ export function GuestList({
                 </span>
               </ControlButton>
               <ControlButton
-                className="flex min-h-16 w-full items-center gap-4 rounded-xl border border-border/70 p-3 text-left transition hover:border-emerald-500/30 hover:bg-muted/60"
+                className="flex min-h-16 w-full items-center gap-4 rounded-xl border border-border/70 p-3 text-left transition hover:border-app-success/30 hover:bg-muted/60"
                 onClick={() => setModalMode("contact")}
                 type="button"
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-app-success/10 text-app-success-ink">
                   <ActionIcon kind="contact" />
                 </span>
                 <span>

@@ -143,13 +143,13 @@ export function EditGuestForm({
                 value={companionCount}
               />
               {maxCompanionsPerGuest === 0 ? (
-                <span className="block rounded-lg bg-amber-500/10 p-2 text-xs text-amber-900" role="alert">
+                <span className="block rounded-lg bg-app-warning/10 p-2 text-xs text-app-warning-ink" role="alert">
                   Este evento não permite acompanhantes.
                 </span>
               ) : maxCompanionsPerGuest != null &&
                 maxCompanionsPerGuest > 0 &&
                 companionCount >= maxCompanionsPerGuest ? (
-                <span className="block rounded-lg bg-amber-500/10 p-2 text-xs text-amber-900" role="alert">
+                <span className="block rounded-lg bg-app-warning/10 p-2 text-xs text-app-warning-ink" role="alert">
                   Limite total de {maxCompanionsPerGuest + 1} pessoa(s) atingido, incluindo o convidado principal.
                 </span>
               ) : null}

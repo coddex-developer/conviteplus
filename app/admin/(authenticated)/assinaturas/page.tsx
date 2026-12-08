@@ -1,3 +1,4 @@
+import { AppPage } from "@/components/ui/app-surfaces";
 
 import Link from "next/link";
 import { Types } from "mongoose";
@@ -37,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   ]);
   const pageLink = (cursor?: string) => `/admin/assinaturas?${new URLSearchParams({ ...(query ? { busca: query } : {}), ...(selectedPlan ? { plano: selectedPlan } : {}), ...(selectedStatus ? { status: selectedStatus } : {}), ...(cursor ? { antes: cursor } : {}) })}`;
   const organizationNames = new Map(organizations.map((row) => [String(row._id), row.name]));
-  return <section className="premium-page space-y-5 p-4 sm:p-7">
+  return <AppPage as="section" className="space-y-5 p-4 sm:p-7">
     <PageHeader eyebrow="Cobrança" title="Assinaturas" description="Ative, renove ou revogue acessos por organização." />
     <BillingNav current="Assinaturas" />
     <BillingFormPanel title="Gerenciar assinatura" floating>
@@ -63,5 +64,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       {before && <Link className="underline" href={pageLink()}>Primeira página</Link>}
       {rows.length > 25 && <Link className="underline" href={pageLink(String(rows[24]._id))}>Próxima página</Link>}
     </nav>
-  </section>;
+  </AppPage>;
 }

@@ -252,11 +252,11 @@ export function GuestAccountSettingsDialog({
                   O endereço precisa ser verificado antes de receber mensagens.
                 </span>
                 {email && !emailVerified && (
-                  <span className="mt-2 block space-y-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2">
-                    <span className="flex flex-wrap items-center gap-2 text-xs text-amber-900">
+                  <span className="mt-2 block space-y-2 rounded-xl border border-app-warning/25 bg-app-warning/10 px-3 py-2">
+                    <span className="flex flex-wrap items-center gap-2 text-xs text-app-warning-ink">
                       E-mail ainda não verificado.
                       <ControlButton
-                        className="font-semibold text-amber-900 underline"
+                        className="font-semibold text-app-warning-ink underline"
                         disabled={resending}
                         onClick={() => void resendVerification()}
                         type="button"
@@ -267,7 +267,7 @@ export function GuestAccountSettingsDialog({
                     <span className="flex gap-2">
                       <ControlInput
                         autoComplete="one-time-code"
-                        className="h-10 flex-1 rounded-lg border border-amber-500/30 bg-background px-3 text-center text-sm tracking-[0.4em] outline-none focus:border-primary"
+                        className="h-10 flex-1 rounded-lg border border-app-warning/30 bg-background px-3 text-center text-sm tracking-[0.4em] outline-none focus:border-primary"
                         inputMode="numeric"
                         maxLength={6}
                         onChange={(event) =>
@@ -279,7 +279,7 @@ export function GuestAccountSettingsDialog({
                         value={verificationCode}
                       />
                       <ControlButton
-                        className="h-10 rounded-lg bg-amber-900 px-3 text-xs font-semibold text-white transition hover:bg-amber-950 disabled:opacity-60"
+                        className="h-10 rounded-lg bg-app-warning px-3 text-xs font-semibold text-app-canvas transition hover:bg-app-warning/90 disabled:opacity-60"
                         disabled={verifyingCode || verificationCode.length !== 6}
                         onClick={() => void confirmEmailCode()}
                         type="button"
@@ -290,7 +290,7 @@ export function GuestAccountSettingsDialog({
                   </span>
                 )}
                 {email && emailVerified && (
-                  <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                  <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-app-success-ink">
                     <BadgeCheck className="size-4" />
                     E-mail verificado
                   </span>

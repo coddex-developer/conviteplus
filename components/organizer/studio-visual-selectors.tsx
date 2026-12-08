@@ -6,6 +6,7 @@ import { Check, ChevronDown, Palette, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { INVITATION_FONTS, INVITATION_FONT_OPTIONS, INVITATION_PALETTES, designForTemplate, invitationContrastRatio, invitationReadableInk, type InvitationColors, type InvitationDesign } from "@/lib/invitation-design";
+import { invitationFontVariables } from "@/lib/invitation-fonts";
 
 const fields = [["background","Fundo"],["card","Card"],["text","Texto"],["button","Botões"]] as const;
 const hex = /^#[0-9a-f]{6}$/i;
@@ -79,14 +80,14 @@ type Font = InvitationDesign["titleFont"];
 function FontSelector({ label, value, onChange }: { label:string; value:Font; onChange:(font:Font)=>void }) {
   const [open,setOpen] = useState(false);
   const [chosen,setChosen] = useState<Font>(value);
-  return <div className="space-y-2">
+  return <div className={`space-y-2 ${invitationFontVariables}`}>
     <p className="text-sm font-semibold">{label}</p>
     <Dialog open={open} onOpenChange={next => { if(next) setChosen(value);setOpen(next); }}>
       <DialogTrigger render={<ControlButton type="button" className="studio-visual-trigger" />}>
         <span className="text-2xl shrink-0" style={{fontFamily:INVITATION_FONT_OPTIONS[value].family}}>Aa</span>
         <span className="flex-1 text-left text-sm font-medium">{INVITATION_FONT_OPTIONS[value].label}</span><ChevronDown className="size-4 shrink-0 text-app-ink-muted" aria-hidden="true"/>
       </DialogTrigger>
-      <DialogContent className="studio-visual-dialog">
+      <DialogContent className={`studio-visual-dialog ${invitationFontVariables}`}>
         <DialogHeader className="pr-9"><DialogTitle>{label}</DialogTitle><DialogDescription>Escolha uma fonte pela sua amostra visual.</DialogDescription></DialogHeader>
         <div className="studio-visual-scroll grid grid-cols-2 gap-2">
           {INVITATION_FONTS.map(font => <ControlButton key={font} type="button" className="invite-font-choice" aria-pressed={chosen === font} onClick={() => setChosen(font)}><span style={{fontFamily:INVITATION_FONT_OPTIONS[font].family}}>Celebre</span><small>{INVITATION_FONT_OPTIONS[font].label}</small>{chosen===font && <Check className="mx-auto size-4 text-app-brand-ink" aria-hidden="true"/>}</ControlButton>)}

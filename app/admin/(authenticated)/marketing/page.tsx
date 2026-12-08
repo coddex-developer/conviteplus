@@ -1,3 +1,4 @@
+import { AppPage } from "@/components/ui/app-surfaces";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -12,7 +13,7 @@ import { PageSpinner } from "@/components/ui/page-spinner";
 async function Settings() {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
   const settings = await Promise.all([readProviderSettings("google-ads"), readProviderSettings("meta-pixel")]).catch(() => null);
-  return <main className="premium-page mx-auto max-w-6xl space-y-5 p-4 sm:p-7">
+  return <AppPage as="main" className="mx-auto max-w-6xl space-y-5 p-4 sm:p-7">
     <PageHeader eyebrow="Marketing" title="Publicidade e remarketing" description="Gerencie os rastreadores de publicidade e a divulgação do ConvitePlus." />
     <Link className="inline-flex min-h-11 items-center font-semibold text-app-brand-ink underline" href="/admin/marketing/audiencia">Consultar audiência e aquisição</Link>
     {settings ? <MarketingSettingsClient google={settings[0]} meta={settings[1]} /> : <p role="alert">Não foi possível carregar as configurações. Atualize a página.</p>}
@@ -21,7 +22,7 @@ async function Settings() {
       <p className="text-sm text-app-ink-muted">Crie públicos de visitantes e configure orçamento e anúncios nas plataformas. Nenhuma campanha é publicada ou cobrada automaticamente por este painel.</p>
       <CampaignLinkBuilder origin={publicSiteOrigin()} />
     </section>
-  </main>;
+  </AppPage>;
 }
 export default function MarketingPage() {
   return <Suspense fallback={<PageSpinner label="Carregando marketing" />}><Settings /></Suspense>;

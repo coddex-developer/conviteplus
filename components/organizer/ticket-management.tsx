@@ -61,7 +61,7 @@ export default function TicketManagement({ eventId, eventName, freeEnabled = fal
       <label className="block">Código do ingresso<ControlInput className="block w-full rounded-lg border p-2" required autoComplete="off" maxLength={43} value={token} onChange={e => { setToken(e.target.value); setCheckResult(null); setMessage(""); }} /></label>
       <ControlButton className="rounded-lg border px-4 py-2" disabled={busy}>Validar entrada</ControlButton>
     </form>
-    <p role="status" className={checkResult === "approved" ? "font-bold text-green-700" : checkResult === "denied" ? "font-bold text-red-700" : ""}>{message}</p>
+    <p role="status" className={checkResult === "approved" ? "font-bold text-app-success-ink" : checkResult === "denied" ? "font-bold text-app-danger-ink" : ""}>{message}</p>
     {confirmationDialog}
   </section>;
 }

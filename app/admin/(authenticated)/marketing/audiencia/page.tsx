@@ -1,3 +1,4 @@
+import { AppPage } from "@/components/ui/app-surfaces";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -48,7 +49,7 @@ async function ExecutiveOverview({ searchParams }: DashboardProps) {
   const { current, previous } = metrics;
   const commonIcon = "size-4.5";
   return (
-    <main className="premium-page mx-auto max-w-6xl space-y-5 p-4 sm:p-7">
+    <AppPage as="main" className="mx-auto max-w-6xl space-y-5 p-4 sm:p-7">
       <PageHeader title="Audiência e aquisição" description="Visitas à página inicial e novos organizadores." />
       <section className="space-y-4" aria-label="Marketing e audiência">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -98,6 +99,6 @@ async function ExecutiveOverview({ searchParams }: DashboardProps) {
           <Link href="/admin/marketing#campanhas" className="inline-flex min-h-11 items-center text-app-brand-ink underline">Criar link de campanha</Link>
         </section>
       </section>
-    </main>
+    </AppPage>
   );
 }

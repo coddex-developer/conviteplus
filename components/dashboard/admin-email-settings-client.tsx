@@ -257,9 +257,9 @@ export function AdminEmailSettingsClient() {
           </div>
 
           {configured ? (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-app-success/20 bg-app-success/[0.04] p-4 sm:p-5">
               <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-app-success/10 text-app-success-ink">
                   <Mail className="size-5" />
                 </span>
                 <div>
@@ -401,13 +401,13 @@ export function AdminEmailSettingsClient() {
               </Button>
             </div>
             {testedAt ? (
-              <div className="mt-3 flex items-center gap-2 text-sm text-emerald-700">
+              <div className="mt-3 flex items-center gap-2 text-sm text-app-success-ink">
                 <CheckCircle2 className="size-4" />
                 Conexão testada com sucesso em{" "}
                 {new Date(testedAt).toLocaleString("pt-BR")}.
               </div>
             ) : (
-              <div className="mt-3 flex items-center gap-2 text-sm text-amber-700">
+              <div className="mt-3 flex items-center gap-2 text-sm text-app-warning-ink">
                 <MailWarning className="size-4" />
                 Nenhum teste bem-sucedido registrado ainda.
               </div>

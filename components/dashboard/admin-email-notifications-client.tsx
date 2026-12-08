@@ -45,9 +45,9 @@ const statusLabels: Record<EmailNotificationItem["status"], string> = {
 };
 
 function statusClass(status: EmailNotificationItem["status"]) {
-  if (status === "sent") return "bg-emerald-500/10 text-emerald-800";
+  if (status === "sent") return "bg-app-success/10 text-app-success-ink";
   if (status === "failed") return "bg-destructive/10 text-destructive";
-  if (status === "skipped") return "bg-amber-500/10 text-amber-800";
+  if (status === "skipped") return "bg-app-warning/10 text-app-warning-ink";
   return "bg-muted text-muted-foreground";
 }
 

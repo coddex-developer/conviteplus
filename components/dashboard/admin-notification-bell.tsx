@@ -356,9 +356,9 @@ export function AdminNotificationBell() {
                       <span
                         className={`w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${
                           notification.status === "pending"
-                            ? "bg-amber-500/10 text-amber-800"
+                            ? "bg-app-warning/10 text-app-warning-ink"
                             : notification.status === "approved"
-                              ? "bg-emerald-500/10 text-emerald-800"
+                              ? "bg-app-success/10 text-app-success-ink"
                               : "bg-muted text-muted-foreground"
                         }`}
                       >

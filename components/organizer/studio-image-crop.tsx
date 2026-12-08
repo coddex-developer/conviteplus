@@ -1,5 +1,6 @@
 "use client";
 
+import "@/components/ui/fixed-surfaces.css";
 import { ControlInput } from "@/components/ui/controls";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -128,7 +129,7 @@ export function StudioImageCrop({ file, onClose, onApply }: {
             <img src={source} alt="" draggable={false} className="pointer-events-none absolute block max-w-none select-none"
               style={{ width: size.width / width * 100 + "%", height: size.height / height * 100 + "%", left: -left / width * 100 + "%", top: -top / height * 100 + "%" }} />
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 border border-white" style={{
-              backgroundImage: "linear-gradient(to right, transparent calc(33.333% - .5px), #ffffff99 33.333%, transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), #ffffff99 66.667%, transparent calc(66.667% + .5px)), linear-gradient(to bottom, transparent calc(33.333% - .5px), #ffffff99 33.333%, transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), #ffffff99 66.667%, transparent calc(66.667% + .5px))",
+              backgroundImage: "linear-gradient(to right, transparent calc(33.333% - .5px), var(--cp-crop-guide) 33.333%, transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), var(--cp-crop-guide) 66.667%, transparent calc(66.667% + .5px)), linear-gradient(to bottom, transparent calc(33.333% - .5px), var(--cp-crop-guide) 33.333%, transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), var(--cp-crop-guide) 66.667%, transparent calc(66.667% + .5px))",
             }} />
           </div>
         ) : <p className="text-sm text-app-ink-muted" role={failed ? "alert" : "status"}>{failed ? "Não foi possível abrir a imagem para recorte. Selecione uma foto da sua galeria." : "Preparando imagem…"}</p>}

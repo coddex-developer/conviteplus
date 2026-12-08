@@ -82,13 +82,13 @@ export function EmailCodePanel({
       <div
         className={`mt-4 flex items-center gap-3 rounded-2xl border p-4 ${
           codeExpired
-            ? "border-rose-500/30 bg-rose-500/10"
+            ? "border-app-danger/30 bg-app-danger/10"
             : "border-primary/20 bg-primary/5"
         }`}
       >
         <Clock3
           className={`size-5 shrink-0 ${
-            codeExpired ? "text-rose-700" : "text-primary"
+            codeExpired ? "text-app-danger-ink" : "text-primary"
           }`}
         />
         <div>
@@ -98,7 +98,7 @@ export function EmailCodePanel({
           <p
             aria-live="polite"
             className={`font-mono text-2xl font-semibold tabular-nums ${
-              codeExpired ? "text-rose-700" : "text-foreground"
+              codeExpired ? "text-app-danger-ink" : "text-foreground"
             }`}
           >
             {formatCountdown(codeExpired ? 0 : expiresInMs)}

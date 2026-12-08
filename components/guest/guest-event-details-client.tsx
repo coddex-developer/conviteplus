@@ -49,19 +49,19 @@ const responseStyles: Record<
   { className: string; icon: typeof Check }
 > = {
   pending: {
-    className: "border-amber-200/80 bg-amber-50 text-amber-950",
+    className: "border-app-warning/80 bg-app-warning-soft text-app-warning-ink",
     icon: Clock3,
   },
   confirmed: {
-    className: "border-emerald-200/80 bg-emerald-50 text-emerald-950",
+    className: "border-app-success/80 bg-app-success-soft text-app-success-ink",
     icon: Check,
   },
   maybe: {
-    className: "border-sky-200/80 bg-sky-50 text-sky-950",
+    className: "border-app-info/80 bg-app-info-soft text-app-info-ink",
     icon: CircleHelp,
   },
   declined: {
-    className: "border-rose-200/80 bg-rose-50 text-rose-950",
+    className: "border-app-danger/80 bg-app-danger-soft text-app-danger-ink",
     icon: X,
   },
 };
@@ -335,7 +335,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-red-500/10 p-4 sm:col-span-2">
+                  <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-app-danger/10 p-4 sm:col-span-2">
                     <ClockExclamationPoint className="mt-0.5 size-5 shrink-0 text-primary" />
                     <div>
                       <p className="text-xs font-medium text-muted-foreground">
@@ -386,7 +386,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                     </div>
                   </div>
                   {event.allowCompanions && (
-                    <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-amber-400/10 p-4 sm:col-span-2">
+                    <div className="flex items-start gap-3 rounded-2xl border border-border/70 bg-app-warning/10 p-4 sm:col-span-2">
                       <UsersRound className="mt-0.5 size-5 shrink-0 text-primary" />
                       <div>
                         <p className="text-xs font-medium text-muted-foreground">
@@ -430,7 +430,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                   </span>
                 </div>
                 {event.invitationDesign?.attentionMessage && (
-                  <p className="mt-4 whitespace-pre-wrap rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4 text-sm leading-6">
+                  <p className="mt-4 whitespace-pre-wrap rounded-2xl border border-app-warning/20 bg-app-warning/10 p-4 text-sm leading-6">
                     {event.invitationDesign.attentionMessage}
                   </p>
                 )}
@@ -543,7 +543,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                         Vai levar acompanhantes?
                       </legend>
                       {event.maxCompanionsPerGuest === 0 ? (
-                        <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-950">
+                        <p className="rounded-xl border border-app-warning/25 bg-app-warning/10 p-3 text-sm text-app-warning-ink">
                           Este evento não permite acompanhantes.
                         </p>
                       ) : (
@@ -563,7 +563,7 @@ export function GuestEventDetailsClient({ eventId }: { eventId: string }) {
                   </Button>
                 </div>
               ) : (
-                <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm leading-6 text-amber-900">
+                <p className="mt-4 rounded-xl border border-app-warning/20 bg-app-warning/5 p-3 text-sm leading-6 text-app-warning-ink">
                   {responseClosed
                     ? "O prazo para responder já terminou."
                     : "O organizador desativou alterações na resposta."}

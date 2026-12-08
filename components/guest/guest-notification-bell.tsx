@@ -210,9 +210,9 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
               <span
                 className={`w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
                   notification.status === "pending"
-                    ? "bg-amber-500/10 text-amber-800"
+                    ? "bg-app-warning/10 text-app-warning-ink"
                     : (notification.status === "approved" || notification.kind === "rsvp")
-                      ? "bg-emerald-500/10 text-emerald-800"
+                      ? "bg-app-success/10 text-app-success-ink"
                       : "bg-muted text-muted-foreground"
                 }`}
               >

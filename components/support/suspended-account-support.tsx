@@ -44,7 +44,7 @@ export function SuspendedAccountSupport({ initialRole }: { initialRole: Role }) 
   }
   return <GuestAuthShell organizer={role === "organizer"}>
     <div className="space-y-3">
-      <span className="grid size-12 place-items-center rounded-app-xl bg-rose-100 text-rose-700"><Ban className="size-6" aria-hidden="true" /></span>
+      <span className="grid size-12 place-items-center rounded-app-xl bg-app-danger-soft text-app-danger-ink"><Ban className="size-6" aria-hidden="true" /></span>
       <h1 className="font-heading text-2xl font-semibold">Acesso suspenso</h1>
       <p className="text-sm leading-6 text-app-ink-muted">Se sua conta foi suspensa, você não poderá acessar o painel até uma revisão administrativa. Seus dados continuam preservados.</p>
       <p className="text-sm font-medium">Você pode solicitar uma revisão ou consultar a resposta do suporte por e-mail verificado.</p>

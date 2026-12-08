@@ -139,8 +139,8 @@ export function AdminCloudinarySettingsClient() {
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-semibold ${
                     configured
-                      ? "bg-emerald-500/10 text-emerald-800"
-                      : "bg-amber-500/10 text-amber-800"
+                      ? "bg-app-success/10 text-app-success-ink"
+                      : "bg-app-warning/10 text-app-warning-ink"
                   }`}
                 >
                   {configured ? "Credenciais encontradas" : "Configuração pendente"}

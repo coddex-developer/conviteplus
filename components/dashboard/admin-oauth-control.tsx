@@ -1,4 +1,5 @@
 "use client";
+import { AppSurface } from "@/components/ui/app-surfaces";
 
 import Link from "next/link";
 import { LogIn, Power } from "lucide-react";
@@ -41,7 +42,7 @@ export function AdminOAuthControl({ revisions, enabled, origin }: { revisions: R
 
   return (
     <div className="space-y-4">
-      <section aria-labelledby="google-login-title" className="premium-surface flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+      <AppSurface as="section" aria-labelledby="google-login-title" className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
         <div className="flex min-w-0 items-start gap-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink">
             <LogIn aria-hidden="true" className="size-5" />
@@ -66,7 +67,7 @@ export function AdminOAuthControl({ revisions, enabled, origin }: { revisions: R
           <Power aria-hidden="true" />
           {enabled ? "Desativar Google" : "Ativar Google"}
         </Button>
-      </section>
+      </AppSurface>
       <Button type="button" onClick={() => setCreateOpen(true)} disabled={busy}>Nova revisão</Button>
       <Dialog open={createOpen} onOpenChange={next => { if (!busy) setCreateOpen(next); }}>
         <DialogContent showCloseButton={!busy}>

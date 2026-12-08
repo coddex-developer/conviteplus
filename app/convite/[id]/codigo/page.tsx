@@ -272,7 +272,7 @@ function ConfirmCodeContent() {
       )}
 
       <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
-        <span className="flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 font-medium text-emerald-900">
+        <span className="flex items-center gap-1.5 rounded-full border border-app-success/25 bg-app-success/10 px-3 py-1.5 font-medium text-app-success-ink">
           <ShieldCheck className="size-4" />
           {responseSummary}
         </span>

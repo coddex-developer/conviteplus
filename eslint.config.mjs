@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import { featureBoundaries } from "./scripts/eslint-feature-boundaries.mjs";
+import { designTokens } from "./scripts/eslint-design-tokens.mjs";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -20,7 +21,9 @@ const eslintConfig = defineConfig([
   {
     files: ["app/**/*.{jsx,tsx}", "components/**/*.{jsx,tsx}", "features/**/*.{jsx,tsx}", "shared/**/*.{jsx,tsx}"],
     ignores: ["components/ui/**"],
+    plugins: { "design-tokens": designTokens },
     rules: {
+      "design-tokens/colors": "error",
       "no-restricted-syntax": ["error", {
         selector: "JSXOpeningElement > JSXIdentifier[name=/^(button|input|select|textarea)$/]",
         message: "Use the shared components/ui control. Protected invitation DOM uses invitation-controls.",

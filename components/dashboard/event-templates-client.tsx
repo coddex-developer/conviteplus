@@ -450,7 +450,7 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
                     {hasChanges && (
                       <span
                         aria-label="Alterações não salvas"
-                        className="ml-auto size-2 shrink-0 rounded-full bg-amber-500"
+                        className="ml-auto size-2 shrink-0 rounded-full bg-app-warning"
                       />
                     )}
                   </ControlButton>

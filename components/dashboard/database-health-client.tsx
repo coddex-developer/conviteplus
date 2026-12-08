@@ -1,4 +1,5 @@
 "use client";
+import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
 
 import { useCallback, useEffect, useState } from "react";
 import { Activity, Database, HardDrive, RefreshCw, Server, Timer } from "lucide-react";
@@ -51,9 +52,9 @@ function BarChart({ rows }: { rows: Health["documentCollections"] }) {
 
 function ActivityChart({ rows }: { rows: Health["activity"] }) {
   const series = [
-    { key: "events" as const, label: "Eventos", color: "#315bb1" },
-    { key: "guests" as const, label: "Convidados", color: "#19a974" },
-    { key: "users" as const, label: "Usuários", color: "#b76acb" },
+    { key: "events" as const, label: "Eventos", color: "var(--app-brand)" },
+    { key: "guests" as const, label: "Convidados", color: "var(--app-success)" },
+    { key: "users" as const, label: "Usuários", color: "var(--app-accent)" },
   ];
   const width = 640;
   const height = 220;
@@ -107,11 +108,11 @@ export function DatabaseHealthClient() {
 
   const capacity = (health?.dataSize ?? 0) + (health?.indexSize ?? 0);
   const dataPercent = capacity ? (health!.dataSize / capacity) * 100 : 0;
-  return <section className="premium-page space-y-6 p-4 sm:p-7">
+  return <AppPage as="section" className="space-y-6 p-4 sm:p-7">
     <PageHeader eyebrow="Infraestrutura" title="Saúde do banco" description="Métricas consultadas ao vivo no MongoDB, atualizadas a cada 30 segundos."
       actions={<Button onClick={() => void load(true)} disabled={loading} variant="outline"><RefreshCw className={loading ? "animate-spin" : ""} />Atualizar</Button>} />
-    <div className={`flex items-center gap-3 rounded-app-xl border p-4 ${health?.status === "healthy" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
-      <span className={`size-2.5 rounded-full ${health?.status === "healthy" ? "bg-emerald-500" : "bg-amber-500"} ${loading ? "animate-pulse" : ""}`} />
+    <div className={`flex items-center gap-3 rounded-app-xl border p-4 ${health?.status === "healthy" ? "border-app-success bg-app-success-soft text-app-success-ink" : "border-app-warning bg-app-warning-soft text-app-warning-ink"}`}>
+      <span className={`size-2.5 rounded-full ${health?.status === "healthy" ? "bg-app-success" : "bg-app-warning"} ${loading ? "animate-pulse" : ""}`} />
       <div><p className="font-semibold">{loading && !health ? "Conectando ao banco…" : health?.status === "healthy" ? "MongoDB operando normalmente" : "Não foi possível confirmar a saúde"}</p>
         {health && <p className="text-xs opacity-75">{health.database} · última leitura {new Date(health.checkedAt).toLocaleTimeString("pt-BR")}</p>}</div>
     </div>
@@ -122,23 +123,23 @@ export function DatabaseHealthClient() {
       <Stat label="Armazenamento" value={health ? bytes(health.storageSize) : "—"} hint={health ? `${bytes(health.dataSize)} de dados + ${bytes(health.indexSize)} de índices` : "Leitura em andamento"} icon={<HardDrive className="size-4" />} />
     </div>
     {health && <div className="grid gap-5 xl:grid-cols-[1.25fr_.75fr]">
-      <section className="premium-surface p-5">
+      <AppSurface as="section" className="p-5">
         <div className="mb-5"><p className="flex items-center gap-2 font-heading text-lg font-semibold"><Activity className="size-4 text-app-brand-ink" />Atividade nos últimos 7 dias</p><p className="mt-1 text-sm text-app-ink-muted">Novos registros reais por data de criação.</p></div>
         <ActivityChart rows={health.activity} />
-      </section>
-      <section className="premium-surface p-5">
+      </AppSurface>
+      <AppSurface as="section" className="p-5">
         <h2 className="font-heading text-lg font-semibold">Uso de armazenamento</h2>
         <div className="my-6 flex items-center justify-center">
-          <div className="grid size-40 place-items-center rounded-full" style={{ background: `conic-gradient(#315bb1 0 ${dataPercent}%, #b8caef ${dataPercent}% 100%)` }}>
+          <div className="grid size-40 place-items-center rounded-full" style={{ background: `conic-gradient(var(--app-brand) 0 ${dataPercent}%, var(--app-brand-soft) ${dataPercent}% 100%)` }}>
             <div className="grid size-28 place-items-center rounded-full bg-app-surface text-center"><span><strong className="block text-xl">{bytes(capacity)}</strong><span className="text-xs text-app-ink-muted">dados + índices</span></span></div>
           </div>
         </div>
         <div className="grid gap-2 text-sm"><p className="flex justify-between"><span className="text-app-ink-muted">Dados</span><strong>{bytes(health.dataSize)}</strong></p><p className="flex justify-between"><span className="text-app-ink-muted">Índices</span><strong>{bytes(health.indexSize)}</strong></p></div>
-      </section>
-      <section className="premium-surface p-5 xl:col-span-2">
+      </AppSurface>
+      <AppSurface as="section" className="p-5 xl:col-span-2">
         <h2 className="mb-5 font-heading text-lg font-semibold">Distribuição de documentos</h2>
         <BarChart rows={health.documentCollections} />
-      </section>
+      </AppSurface>
     </div>}
-  </section>;
+  </AppPage>;
 }

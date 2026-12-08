@@ -52,7 +52,7 @@ async function OrganizerOverview() {
           <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-app-brand-ink">
             <CalendarDays size={14} aria-hidden="true" /> Central do organizador
           </p>
-          <h1 className="max-w-lg font-heading text-4xl font-semibold leading-[1.02] tracking-tight text-[#213964] sm:text-5xl">
+          <h1 className="max-w-lg font-heading text-4xl font-semibold leading-[1.02] tracking-tight text-app-brand-ink sm:text-5xl">
             Momentos incríveis começam aqui.
           </h1>
           <p className="mt-4 max-w-md text-base leading-7 text-app-brand-ink/75">

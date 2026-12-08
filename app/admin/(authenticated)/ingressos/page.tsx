@@ -1,3 +1,4 @@
+import { AppPage } from "@/components/ui/app-surfaces";
 import { requestTimeMs } from "@/lib/server-request-time";
 import {ticketMarketplaceMode} from "@/lib/ticketing/marketplace-mode";
 import { ticketValue } from "@/lib/ticketing/settings";
@@ -58,7 +59,7 @@ async function Content() {
   const total = totals[0] ?? { events: 0, enabled: 0, capacity: 0, allocated: 0 };
   const count = (key: string) => status.find((item: Status) => item._id === key)?.count ?? 0;
   const cards = [["Eventos configurados", total.events], ["Configurações habilitadas", total.enabled], ["Capacidade cadastrada", total.capacity], ["Vagas alocadas", total.allocated], ["Ingressos válidos", count("issued")], ["Check-ins", count("used")], ["Cancelados", count("cancelled")]] as const;
-  return <main className="premium-page mx-auto max-w-[100rem] space-y-5 p-4 sm:p-7">
+  return <AppPage as="main" className="mx-auto max-w-[100rem] space-y-5 p-4 sm:p-7">
     <PageHeader title="ConvitePlus Ingressos" description="Acompanhamento operacional de inscrições e entradas. Não inclui vendas de planos ou créditos." />
     <section className="rounded-xl border border-app-line bg-app-surface p-4">
       <h2 className="font-semibold">Estado do módulo: {(await ticketValue("TICKETING_EXPERIMENTAL")) === "true" ? "Experimental" : "Desativado"}</h2>
@@ -85,7 +86,7 @@ async function Content() {
     <section className="space-y-3 rounded-xl border border-app-line bg-app-surface p-4"><h2 className="font-semibold">Vendas aprovadas nos últimos 30 dias</h2><p className="text-sm">Volume bruto dos organizadores e comissão contratada são indicadores diferentes. A comissão não comprova liquidação.</p>{days.length?days.map(d=><div key={d._id} className="space-y-1"><p className="text-sm">{d._id} · {d.count} pedidos · bruto {brl(d.gross)} · comissão {brl(d.commission)}</p><div className="h-3 overflow-hidden rounded-full bg-app-surface-muted" aria-hidden="true"><div className="h-full bg-app-brand" style={{width:100*d.gross/peak+"%"}}/></div></div>):<p>Nenhum pedido aprovado neste período.</p>}<Link href="/admin/webhooks" className="underline">Consultar webhooks do Marketplace</Link></section>
     <TicketFinancialSummary totals={financial} />
     <TicketOrderHistory rows={history} role="admin" canReconcile={Boolean((await marketplaceSettings()))} />
-  </main>;
+  </AppPage>;
 }
 export default function Page() {
   return <Suspense fallback={<PageSpinner label="Carregando indicadores de ingressos" />}><Content /></Suspense>;
