@@ -1,6 +1,6 @@
 // Only deterministic, synthetic test fixtures. No application imports or writes.
 import {readFileSync} from "node:fs";
-const fixtures=JSON.parse(readFileSync(new URL("./invitation-visual.json",import.meta.url),"utf8"));
+const fixtures=JSON.parse(readFileSync("tests/fixtures/invitation-visual.json","utf8"));
 export const effects=["none","confetti","hearts","petals","stars","fireworks","reveal","magic","premium-confetti","rising-hearts","rising-petals"];
 export const openings=["none","envelope","magic"];
 const models=fixtures.filter(f=>!f.state&&!f.design);
