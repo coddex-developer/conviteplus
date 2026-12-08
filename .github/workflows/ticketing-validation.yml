@@ -204,6 +204,9 @@ jobs:
             test-results/**/route-audit.json
           if-no-files-found: warn
           retention-days: 14
+      - name: Verify invitation matrix pilot completeness
+        if: always()
+        run: node scripts/verify-invitation-matrix.mjs
       - name: Save invitation matrix pilot evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -212,6 +215,7 @@ jobs:
           path: |
             test-results/**/matrix-*.png
             test-results/**/matrix.json
+            test-results/matrix-coverage.json
           if-no-files-found: warn
           retention-days: 14
       - name: Remove test database container
