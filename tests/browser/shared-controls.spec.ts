@@ -8,17 +8,23 @@ test("select preserves validation, labels, keyboard, controlled state, submissio
   await page.getByRole("button", { name: "Salvar demonstração" }).click();
   await expect(required).toBeFocused();
   await expect(required).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByRole("alert")).toHaveText("Escolha uma opção para continuar.");
+  await expect(page.locator("[data-control-contracts]").getByRole("alert")).toHaveText("Escolha uma opção para continuar.");
   await required.press("ArrowDown");
-  // Keyboard navigation must skip both disabled entries.
+  // Base UI exposes disabled options to keyboard users, but never commits them.
   await expect(page.getByRole("option", { name: "Indisponível" })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("End");
+  await expect(page.getByRole("option", { name: "Indisponível" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(required).toContainText("Escolha uma categoria");
+  await expect(required).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("option", { name: "Casamento", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(required).toContainText("Casamento");
   await expect(required).not.toHaveAttribute("aria-invalid", "true");
   const free = page.getByRole("combobox", { name: "Opção livre", exact: true });
   await free.click();
-  await page.getByRole("option", { name: "Segunda opção", exact: true }).click();
+  await page.getByRole("option", { name: "Primeira opção", exact: true }).click();
   const controlled = page.getByRole("combobox", { name: "Opção controlada" });
   await controlled.click();
   await page.getByRole("option", { name: "Beta", exact: true }).click();
@@ -29,13 +35,13 @@ test("select preserves validation, labels, keyboard, controlled state, submissio
   await page.getByRole("button", { name: "Salvar demonstração" }).click();
   const entries = JSON.parse(await page.getByTestId("submitted").innerText()) as [string,string][];
   expect(entries.filter(([key]) => key === "kind")).toEqual([["kind", "wedding"]]);
-  expect(Object.fromEntries(entries)).toMatchObject({ name: "Novo convite", kind: "wedding", uncontrolled: "two", controlled: "beta", visibility: "public", metadata: "preserved", intent: "save" });
+  expect(Object.fromEntries(entries)).toMatchObject({ name: "Novo convite", kind: "wedding", uncontrolled: "one", controlled: "beta", visibility: "public", metadata: "preserved", intent: "save" });
   expect(Object.fromEntries(entries)).not.toHaveProperty("notify");
   expect(Object.fromEntries(entries)).not.toHaveProperty("disabled-field");
   await expect(page.getByTestId("blurred")).toHaveText("kind");
   await page.getByRole("button", { name: "Restaurar formulário" }).click();
   await expect(page.getByRole("textbox", { name: "Nome", exact: true })).toHaveValue("Convite");
-  await expect(free).toContainText("Primeira opção");
+  await expect(free).toContainText("Segunda opção");
   await expect(required).toContainText("Escolha uma categoria");
   await expect(controlled).toContainText("Beta");
   expect(await page.locator('select[name="controlled"]').inputValue()).toBe("beta");

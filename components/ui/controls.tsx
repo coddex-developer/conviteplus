@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
+import { Children, Fragment, isValidElement, useCallback, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
 import { Button as BaseButton } from "@base-ui/react/button";
 import { Input as BaseInput } from "@base-ui/react/input";
 import { Select as BaseSelect } from "@base-ui/react/select";
@@ -63,6 +63,19 @@ function SingleSelect({ ref, children, className, value, defaultValue, onChange,
   const [invalid, setInvalid] = useState(false);
   const actual = value === undefined ? selected : String(value);
   const [portal, setPortal] = useState<HTMLElement | null>(null);
+  const captureTrigger = useCallback((node: HTMLButtonElement | null) => {
+    trigger.current = node;
+    if (node) setPortal(node.closest<HTMLElement>("[data-cp-theme],.cp-foundation-scope,dialog"));
+  }, []);
+  useEffect(() => {
+    const control = native.current;
+    if (!control) return;
+    // Native reset runs after its event. Keep its option defaults aligned with
+    // uncontrolled defaults or the current controlled value before that action.
+    const resetValue = value === undefined ? initial : String(value);
+    for (const option of control.options) option.defaultSelected = option.value === resetValue;
+    control.value = actual;
+  }, [actual, initial, value, children]);
   useEffect(() => {
     const ownerForm = native.current?.form;
     const reset = (event: Event) => queueMicrotask(() => {
@@ -76,12 +89,12 @@ function SingleSelect({ ref, children, className, value, defaultValue, onChange,
   }, [initial, value]);
   return <>
 
-    <BaseSelect.Root value={actual} disabled={disabled} items={options} modal={false} onOpenChange={open => { if (open) setPortal(trigger.current?.closest<HTMLElement>("[data-cp-theme],.cp-foundation-scope,dialog") ?? null); }} onValueChange={next => {
+    <BaseSelect.Root value={actual} disabled={disabled} items={options} modal={false} onValueChange={next => {
       if (next === null || !native.current || next === actual) return;
       native.current.value = next;
       native.current.dispatchEvent(new Event("change", { bubbles: true }));
     }}>
-      <BaseSelect.Trigger id={id} ref={trigger} autoFocus={autoFocus} title={title} style={style} className={classes("cp-control-input cp-control-select", className)} aria-label={props["aria-label"]} aria-labelledby={props["aria-labelledby"]} aria-describedby={props["aria-describedby"]} aria-invalid={invalid || props["aria-invalid"]} aria-required={required || undefined} onBlur={() => { if (native.current && onBlur) { const event = new FocusEvent("focusout", { bubbles: true }); native.current.dispatchEvent(event); } }}>
+      <BaseSelect.Trigger id={id} ref={captureTrigger} autoFocus={autoFocus} title={title} style={style} className={classes("cp-control-input cp-control-select", className)} aria-label={props["aria-label"]} aria-labelledby={props["aria-labelledby"]} aria-describedby={[props["aria-describedby"], invalid && id + "-error"].filter(Boolean).join(" ") || undefined} aria-invalid={invalid || props["aria-invalid"]} aria-required={required || undefined} onBlur={() => { if (native.current && onBlur) { const event = new FocusEvent("focusout", { bubbles: true }); native.current.dispatchEvent(event); } }}>
         <BaseSelect.Value /> <BaseSelect.Icon><ChevronDown size={16} aria-hidden="true" /></BaseSelect.Icon>
       </BaseSelect.Trigger>
       <BaseSelect.Portal container={portal}><BaseSelect.Positioner className="cp-control-select-positioner" sideOffset={6} align="start" alignItemWithTrigger={false} positionMethod="fixed"><BaseSelect.Popup className="cp-control-select-popup"><BaseSelect.List>
@@ -89,7 +102,7 @@ function SingleSelect({ ref, children, className, value, defaultValue, onChange,
       </BaseSelect.List></BaseSelect.Popup></BaseSelect.Positioner></BaseSelect.Portal>
     </BaseSelect.Root>
     <select {...props} ref={node => { native.current = node; assignRef(ref, node); }} id={id + "-native"} name={name} form={form} required={required} disabled={disabled} autoComplete={autoComplete} value={actual} className="cp-control-proxy" tabIndex={-1} aria-hidden="true" onBlur={onBlur} onChange={event => { setInvalid(false); if (value === undefined) setSelected(event.currentTarget.value); onChange?.(event); }} onInvalid={event => { event.preventDefault(); setInvalid(true); onInvalid?.(event); trigger.current?.focus(); }}>{children}</select>
-    {invalid && <span className="cp-control-error" role="alert">Escolha uma opção para continuar.</span>}
+    {invalid && <span id={id + "-error"} className="cp-control-error" role="alert">Escolha uma opção para continuar.</span>}
   </>;
 }
 export function ControlSelect(props: ComponentProps<"select">) {

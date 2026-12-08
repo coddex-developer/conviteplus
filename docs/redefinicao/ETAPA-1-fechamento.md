@@ -24,7 +24,7 @@ Cada painel oferece o seletor de aparência; diálogos, confirmações, select e
 
 ## Verificação
 
-Gates locais: typecheck com geração de tipos Next, ESLint completo de app/components (zero erros), inventário AST (zero controles crus fora de UI, zero alertas ou tipos nativos de data/hora), hash do CSS original. A execução local não contém o binário Chromium nem o pacote Vitest; a execução nativa desses testes ocorre no CI da branch.
+Gates locais: typecheck com geração de tipos Next, ESLint completo de app/components (zero erros), inventário AST (zero controles crus fora de UI, zero alertas ou tipos nativos de data/hora), hash do CSS original. Vitest nativo executado em runtime isolado: 17/17 testes aprovados em seis arquivos. Chromium 158 local validou os seis cenários do catálogo e oito cenários de controles/tema em desktop e mobile; não substitui a referência visual do Chromium 159 nem o WebKit executados no CI.
 
 O workflow `Phase 1 design foundation` executa lint, testes unitários de contraste/formatadores/calendário/horário/inventário/preservação CSS, typecheck, build de produção e Playwright em Chromium e WebKit. A suíte adicional testa submissão real de FormData, botão submit padrão, required, opções disabled, teclado, estado controlado, reset, escolha de arquivo, persistência SSR de tema, portais, paleta protegida e axe em claro/escuro. O piloto autenticado mantém o teste de PATCH real em Mongo descartável. A suíte visual estrita integrada mantém referências imutáveis e tolerância zero; o hash de CSS complementa, sem substituir, essa verificação de pixels.
 
@@ -33,3 +33,9 @@ O ajuste do teste de sheet mede a borda do conteúdo do documento quando `scroll
 ## Revisão e reversão
 
 Entrega em branch/PR dependente, sem merge para master ou deploy. Não há migração de dados. Reverter o commit restaura controles, composição de CSS e tema anteriores. A remoção do cookie de preferência é opcional; valores desconhecidos sempre viram `system`.
+
+### Correção verificada do reset de formulário
+
+O ensaio real de FormData identificou um descompasso após reset: o select controlado ainda exibia o valor atual, mas o proxy nativo voltava à opção inicial. Agora os defaults das options acompanham o valor controlado; no modo não controlado, preservam o default original, inclusive quando ele não é a primeira opção. A suíte verifica o valor exibido e o valor efetivamente serializado. Opções disabled podem receber foco conforme a navegação do Base UI, mas Enter não as seleciona; o teste também navega até a próxima opção válida pelo teclado.
+
+O fixture de aparência recebeu o mesmo canvas de uma área autenticada e uma cor explícita de RSVP, exigida pelo componente protegido. O gate axe continua sem exclusões ou tolerâncias novas. A mensagem de validação está ligada ao campo por aria-describedby, e seu teste usa o escopo do formulário para não confundir o anunciador de navegação do Next.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { ControlButton, ControlInput, ControlSelect, ControlTextarea } from "@/components/ui/controls";
 import { InvitationButton } from "@/components/ui/invitation-controls";
 import { ThemePicker } from "@/components/ui/app-theme";
@@ -18,7 +18,7 @@ export function ControlContracts() {
     const data = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
     setSubmitted(JSON.stringify(Array.from(data, ([key, value]) => [key, typeof value === "string" ? value : value.name])));
   }
-  return <main className="cp-foundation-shell" data-control-contracts>
+  return <main className="cp-foundation-shell min-h-dvh bg-app-canvas text-app-ink" data-control-contracts>
     <h1 className="cp-foundation-title">Controles compartilhados</h1>
     <ThemePicker/>
     <section className="cp-foundation-panel" data-testid="app-colors"><h2>Formulário de demonstração</h2>
@@ -29,7 +29,7 @@ export function ControlContracts() {
         <ControlSelect id="required-kind" name="kind" defaultValue="" required onBlur={event => setBlurred(event.currentTarget.name)}>
           <option value="" disabled>Escolha uma categoria</option><option value="birthday">Aniversário</option><option value="wedding">Casamento</option><option value="blocked" disabled>Indisponível</option>
         </ControlSelect>
-        <label className="grid gap-2">Opção livre<ControlSelect name="uncontrolled" defaultValue="one"><option value="one">Primeira opção</option><option value="two">Segunda opção</option></ControlSelect></label>
+        <label className="grid gap-2">Opção livre<ControlSelect name="uncontrolled" defaultValue="two"><option value="one">Primeira opção</option><option value="two">Segunda opção</option></ControlSelect></label>
         <label className="grid gap-2">Opção controlada<ControlSelect name="controlled" value={controlled} onChange={event => setControlled(event.currentTarget.value)}><option value="alpha">Alfa</option><option value="beta">Beta</option></ControlSelect></label>
         <label className="flex items-center gap-2"><ControlInput type="checkbox" name="notify" defaultChecked value="yes"/>Receber avisos</label>
         <fieldset><legend>Visibilidade</legend><label className="flex items-center gap-2"><ControlInput type="radio" name="visibility" defaultChecked value="private"/>Privado</label><label className="flex items-center gap-2"><ControlInput type="radio" name="visibility" value="public"/>Público</label></fieldset>
@@ -40,7 +40,7 @@ export function ControlContracts() {
       </form>
       <output data-testid="submitted">{submitted}</output><output data-testid="blurred">{blurred}</output><output data-testid="file">{file}</output>
     </section>
-    <section className="invitation-view" data-testid="protected-invitation"><h2>Prévia preservada</h2><InvitationButton type="button" className="invitation-rsvp-panel__primary">Responder convite</InvitationButton></section>
+    <section className="invitation-view" data-testid="protected-invitation" style={{ "--rsvp-accent": "#315bb1" } as CSSProperties}><h2>Prévia preservada</h2><InvitationButton type="button" className="invitation-rsvp-panel__primary">Responder convite</InvitationButton></section>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent><DialogTitle>Preferências no diálogo</DialogTitle><DialogDescription>Os controles mantêm o tema e o foco.</DialogDescription><label className="grid gap-2">Seleção no diálogo<ControlSelect defaultValue="light"><option value="light">Opção clara</option><option value="dark">Opção escura</option></ControlSelect></label></DialogContent></Dialog>
   </main>;
 }
