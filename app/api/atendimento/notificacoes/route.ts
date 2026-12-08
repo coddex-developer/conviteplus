@@ -1,13 +1,25 @@
-import { NextRequest, NextResponse } from "next/server";
+import type {NextRequest} from "next/server";
+import {defineRoute,RouteError} from "@/shared/http/route";
+import {rateLimit} from "@/shared/http/rate-limit";
 import { z } from "zod";
 import { getSupportViewer } from "@/lib/support-auth";
 import { supportRoles, type SupportNotice } from "@/lib/support-display";
 import SupportTicketDB from "@/models/SupportTicketDB";
 
-export async function GET(request: NextRequest) {
-  const role = z.enum(supportRoles).safeParse(request.nextUrl.searchParams.get("role"));
-  const viewer = role.success ? await getSupportViewer(request, role.data) : null;
-  if (!viewer) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401 });
+type Viewer=NonNullable<Awaited<ReturnType<typeof getSupportViewer>>>;
+const handle=defineRoute<NextRequest,{subject:string;viewer:Viewer}>({
+ method:"GET",
+ async authorize(request){
+  const role=z.enum(supportRoles).safeParse(request.nextUrl.searchParams.get("role"));
+  if(!role.success)return null;
+  try{
+   const viewer=await getSupportViewer(request,role.data);
+   return viewer?{subject:viewer.role+":"+viewer.id,viewer}:null;
+  }catch{throw new RouteError("UNAVAILABLE");}
+ },
+ rateLimit:({subject})=>rateLimit("support:notifications:read",subject,120,60),
+ async execute({principal}){
+ const {viewer}=principal;
   const admin = viewer.role === "admin";
   const dateField = admin ? "lastRequesterMessageAt" : "lastAdminMessageAt";
   const filter = { ...viewer.scope, [admin ? "adminUnread" : "requesterUnread"]: true };
@@ -28,5 +40,7 @@ export async function GET(request: NextRequest) {
       at: at.toISOString(),
     };
   });
-  return NextResponse.json({ count, notices }, { headers: { "Cache-Control": "private, no-store" } });
-}
+  return {count,notices};
+ }
+});
+export async function GET(request:NextRequest){return handle(request);}
