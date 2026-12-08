@@ -69,9 +69,9 @@ test("Mongo privacy: own export, cross-account denial, guarded deletion, obligat
     const membershipExport = await (await organizer.GET(request("/api/organizador/conta/privacidade?section=memberships", organizerCookieA))).json();
     assert.equal(membershipExport.rows.length, 1); assert.equal(membershipExport.rows[0].organizationId, String(orgA));
     const otherProfile = await (await organizer.GET(request("/api/organizador/conta/privacidade?section=profile", organizerCookieB))).json(); assert.equal(otherProfile.rows[0].login, "organizer-b@example.invalid");
-    await Session.collection.updateMany({ subjectId: a }, { $set: { createdAt: new Date(Date.now() - 16 * 60000) } });
+    await Session.collection.updateMany({ subjectId: a }, { $set: { authenticatedAt: new Date(Date.now() - 16 * 60000) } });
     const stale = await guest.GET(request("/api/guest/account", guestCookieA)); assert.equal(stale.status, 401); assert.equal((await stale.json()).code, "REAUTHENTICATION_REQUIRED");
-    await Session.collection.updateMany({ subjectId: a }, { $set: { createdAt: now() } });
+    await Session.collection.updateMany({ subjectId: a }, { $set: { authenticatedAt: now() } });
 
     await model("GuestOtpDB").create([{ email: "guest-b@example.invalid", purpose: "login", codeHash: "private-hash", expiresAt: new Date(Date.now()+600000) }, { email: "guest-b@example.invalid", purpose: "organizer_login", codeHash: "other-role", expiresAt: new Date(Date.now()+600000) }]);
     await model("EmailNotificationDB").create({ eventId: eventA, guestName: "Guest B", email: "guest-b@example.invalid", type: "broadcast", status: "sent", dedupeKey: "b-notice" });
@@ -140,14 +140,21 @@ test("Mongo privacy: own export, cross-account denial, guarded deletion, obligat
     assert.equal((await deleteGuestPersonalData(String(newHolder._id))).deleted, false, "the transferred ticket still protects the actual holder");
 
     // Configuration and SMTP are synthetic; notification models, locks, claims and transactions are real.
-    let smtpCalls = 0, beforeSettings = null;
+    let smtpCalls = 0, beforeSettings = null, afterBroadcastAccepted = null;
     const notificationLoad = securityModuleLoader({
       "lib/mongodb.ts": { default: async () => mongoose, __esModule: true },
       "lib/admin-settings.ts": {
         getSmtpSettings: async () => ({ enabled: true, host: "smtp.example.invalid", port: 465, encryption: "ssl", fromEmail: "noreply@example.invalid", fromName: "Synthetic", username: "synthetic", password: "synthetic" }),
         getAdminSettingsRecord: async () => { if (beforeSettings) await beforeSettings(); return { publicAppUrl: origin }; },
       },
-      "lib/smtp.ts": { isSmtpConfigured: () => true, sendNotificationEmail: async () => { smtpCalls++; return { messageId: "synthetic-only" }; } },
+      "lib/smtp.ts": {
+        isSmtpConfigured: () => true, sendNotificationEmail: async () => { smtpCalls++; return { messageId: "synthetic-only" }; },
+        sendNotificationEmailBatch: async (_config, payloads, beforeSend) => {
+          const result = [];
+          for (const payload of payloads) if (await beforeSend(payload)) { smtpCalls++; if (afterBroadcastAccepted) await afterBroadcastAccepted(); result.push({ to: payload.to, status: "sent" }); }
+          return result;
+        },
+      },
       "lib/ticketing/settings.ts": { ticketValue: async key => key === "TICKETING_EMAIL_TEST_RECIPIENTS" ? "never-sent@example.invalid" : "true" },
       "lib/ticketing/marketplace-mode.ts": { ticketMarketplaceMode: () => "test" },
     });
@@ -243,6 +250,22 @@ test("Mongo privacy: own export, cross-account denial, guarded deletion, obligat
     const restoredCookie = "conviteplus_organizer_session=" + restoredResponse.cookies.get("conviteplus_organizer_session").value;
     const restoredExport = await organizer.GET(request("/api/organizador/conta/privacidade", restoredCookie));
     assert.equal(restoredExport.status, 401); assert.equal((await restoredExport.json()).code, "REAUTHENTICATION_REQUIRED");
+
+    const { sendEventBroadcast } = notificationLoad("lib/event-broadcast.ts");
+    const broadcastGuest = await Guest.create({ name: "Broadcast before deletion", email: "broadcast-before@example.invalid", emailVerified: true });
+    const broadcastResponse = await ResponseModel.create({ eventId: notificationEvent, accountId: broadcastGuest._id, name: broadcastGuest.name, status: "confirmed" });
+    beforeSettings = async () => { beforeSettings = null; await deleteGuestPersonalData(String(broadcastGuest._id)); };
+    const broadcast = await sendEventBroadcast({ eventId: String(notificationEvent), recipientIds: [String(broadcastResponse._id)], subject: "Synthetic message", message: "Synthetic message", button: { enabled: false, label: "", url: "" } });
+    assert.equal(broadcast.status, "completed"); assert.equal(broadcast.result.sent, 0); assert.equal(smtpCalls, 0);
+    assert.equal(await Email.countDocuments({ accountId: broadcastGuest._id }), 0);
+    const acceptedGuest = await Guest.create({ name: "Broadcast accepted", email: "broadcast-accepted@example.invalid", emailVerified: true });
+    const acceptedResponse = await ResponseModel.create({ eventId: notificationEvent, accountId: acceptedGuest._id, name: acceptedGuest.name, status: "confirmed" });
+    afterBroadcastAccepted = async () => { assert.equal((await deleteGuestPersonalData(String(acceptedGuest._id))).deleted, true); };
+    const acceptedBroadcast = await sendEventBroadcast({ eventId: String(notificationEvent), recipientIds: [String(acceptedResponse._id)], subject: "Synthetic message", message: "Synthetic message", button: { enabled: false, label: "", url: "" } });
+    assert.equal(acceptedBroadcast.result.sent, 1); assert.equal(smtpCalls, 1, "only the synthetic pre-deletion acceptance counts as sent");
+    const scrubbedBroadcast = await Email.findOne({ accountId: acceptedGuest._id }).lean();
+    assert.equal(scrubbedBroadcast.status, "skipped"); assert.equal(scrubbedBroadcast.email, ""); assert.equal(scrubbedBroadcast.guestName, "");
+    assert.equal(await Email.countDocuments({ accountId: acceptedGuest._id }), 1, "post-send settlement never inserts the erased personal data again");
   } finally {
     await mongoose.connection.dropDatabase(); await mongoose.disconnect();
     if (previousJwt === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = previousJwt;

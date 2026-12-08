@@ -41,7 +41,7 @@ export async function issueSession(
     subjectId,
     organizationId,
     expiresAt: new Date(Date.now() + SESSION_SECONDS[role] * 1000),
-    ...(security ? { authenticatedAt: security.authenticatedAt } : {}),
+    authenticatedAt: security?.authenticatedAt ?? new Date(),
     ...(role === "admin" && security ? { credentialVersion: security.credentialVersion, mfaVersion: security.mfaVersion } : {}),
   };
   if (security?.session) await new SessionDB(row).save({ session: security.session });

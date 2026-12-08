@@ -24,6 +24,8 @@ import type {
   GuestStatus,
 } from "@/lib/event-management-types";
 import dbConnect from "@/lib/mongodb";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { lockGuestForWrite } from "@/lib/privacy/guard";
 import { isSmtpConfigured, sendNotificationEmailBatch } from "@/lib/smtp";
 import { isEventPublicationActive } from "@/lib/billing";
 import EventDB from "@/models/EventDB";
@@ -57,7 +59,7 @@ export type EventBroadcastOutcome =
 
 type CollectedRecipients = {
   event: EventEmailSource;
-  recipients: BroadcastRecipient[];
+  recipients: Array<BroadcastRecipient & { accountId: string }>;
   excluded: BroadcastExcluded;
   active: boolean;
 };
@@ -101,8 +103,8 @@ async function readOrganizerContext(): Promise<OrganizerContext> {
       organizerName: organizer.name,
       organizerContact: organizer.contact,
     };
-  } catch (error) {
-    console.error("Erro ao carregar as configurações do organizador:", error);
+  } catch {
+    console.error("BROADCAST_ORGANIZER_CONFIG_FAILED");
     const organizer = resolveOrganizerIdentity(null);
     return {
       publicAppUrl: resolvePublicAppUrl(null),
@@ -117,8 +119,8 @@ async function readSmtpStatus() {
   try {
     const smtp = await getSmtpSettings();
     return { configured: isSmtpConfigured(smtp), enabled: smtp.enabled && await featureEnabled("emailBroadcasts") };
-  } catch (error) {
-    console.error("Erro ao carregar as configurações de SMTP:", error);
+  } catch {
+    console.error("BROADCAST_SMTP_CONFIG_FAILED");
     return { configured: false, enabled: false };
   }
 }
@@ -172,7 +174,7 @@ async function collectRecipients(
     .map((rsvp) => rsvp.accountId)
     .filter((value): value is mongoose.Types.ObjectId => Boolean(value));
   const accounts = accountIds.length
-    ? await GuestAccountDB.find({ _id: { $in: accountIds } })
+    ? await GuestAccountDB.find({ _id: { $in: accountIds }, active: { $ne: false } })
         .select("name email emailVerified emailNotificationsEnabled")
         .lean()
     : [];
@@ -184,7 +186,7 @@ async function collectRecipients(
     optedOut: 0,
   };
   const seenEmails = new Set<string>();
-  const recipients: BroadcastRecipient[] = [];
+  const recipients: CollectedRecipients["recipients"] = [];
 
   for (const rsvp of rsvps) {
     const account = rsvp.accountId ? accountById.get(String(rsvp.accountId)) : undefined;
@@ -207,6 +209,7 @@ async function collectRecipients(
     seenEmails.add(email);
     recipients.push({
       id: String(rsvp._id),
+      accountId: String(rsvp.accountId),
       name: (account?.name || rsvp.name || "").trim(),
       email,
       phone: rsvp.phone ?? "",
@@ -234,7 +237,7 @@ export async function getEventBroadcastOverview(
   return {
     eventName: collected.event.eventName,
     smtp,
-    recipients: collected.recipients,
+    recipients: collected.recipients.map(({ id, name, email, phone, status }) => ({ id, name, email, phone, status })),
     excluded: collected.excluded,
     maxRecipients: MAX_BROADCAST_RECIPIENTS,
     preview: buildPreview(collected.event, collected.recipients[0], organizer),
@@ -265,8 +268,8 @@ export async function sendEventBroadcast(input: {
   let smtp: Awaited<ReturnType<typeof getSmtpSettings>>;
   try {
     smtp = await getSmtpSettings();
-  } catch (error) {
-    console.error("Erro ao carregar as configurações de SMTP:", error);
+  } catch {
+    console.error("BROADCAST_SMTP_CONFIG_FAILED");
     return { status: "unavailable", reason: "smtp_unavailable" };
   }
   if (!isSmtpConfigured(smtp)) {
@@ -322,28 +325,43 @@ export async function sendEventBroadcast(input: {
     });
   }
 
-  const results = await sendNotificationEmailBatch(smtp, payloads);
   const recipientByEmail = new Map(selected.map((recipient) => [recipient.email, recipient]));
   const batchId = randomUUID();
-  const attemptedAt = new Date();
-  // Resultado persistido por destinatário; "sent" significa aceito pelo SMTP, não entregue.
-  await EmailNotificationDB.insertMany(results.flatMap((result) => {
-    const recipient = recipientByEmail.get(result.to);
-    if (!recipient) return [];
-    return [{
-      eventId: collected.event._id,
-      guestName: recipient.name,
-      guestPhone: recipient.phone,
-      email: recipient.email,
-      type: "broadcast",
-      status: result.status === "failed" ? "failed" : "sent",
-      accepted: result.status !== "failed",
-      error: result.status === "failed" ? (result.error ?? "Não foi possível enviar o e-mail.").slice(0, 300) : "",
-      attemptedAt,
-      attemptCount: 1,
-      dedupeKey: `${String(collected.event._id)}:broadcast:${batchId}:${recipient.id}`,
-    }];
-  }), { ordered: false }).catch((error) => console.error("Não foi possível registrar o histórico do aviso:", error));
+  const claims = new Map<string, unknown>();
+  await EmailNotificationDB.init();
+  const results = await sendNotificationEmailBatch(smtp, payloads, async payload => {
+    const recipient = recipientByEmail.get(payload.to);
+    if (!recipient) return false;
+    const row = await withDbTransaction(async session => {
+      if (!await lockGuestForWrite(recipient.accountId, session)) return null;
+      if (!await GuestAccountDB.exists({ _id: recipient.accountId, email: recipient.email, emailNotificationsEnabled: { $ne: false } }).session(session)) return null;
+      if (!await RSVPDB.exists({ _id: recipient.id, eventId: collected.event._id, accountId: recipient.accountId }).session(session)) return null;
+      return new EmailNotificationDB({
+        eventId: collected.event._id, accountId: recipient.accountId,
+        guestName: recipient.name, guestPhone: recipient.phone, email: recipient.email,
+        type: "broadcast", status: "processing", attemptedAt: new Date(), attemptCount: 1,
+        dedupeKey: `${String(collected.event._id)}:broadcast:${batchId}:${recipient.id}`,
+      }).save({ session });
+    });
+    if (!row) return false;
+    claims.set(payload.to, row._id);
+    const recipientCurrent = await GuestAccountDB.exists({ _id: recipient.accountId, active: { $ne: false }, emailVerified: true, email: recipient.email, emailNotificationsEnabled: { $ne: false } });
+    const claimCurrent = await EmailNotificationDB.exists({ _id: row._id, status: "processing", accountId: recipient.accountId, email: recipient.email });
+    if (recipientCurrent && claimCurrent) return true;
+    await EmailNotificationDB.updateOne({ _id: row._id, status: "processing" }, { $set: { status: "skipped", email: "", guestName: "", guestPhone: "", error: "" } });
+    return false;
+  });
+  // Complete an existing claim only. A deletion that scrubbed the claim cannot recreate personal data after SMTP.
+  for (const result of results) {
+    const claim = claims.get(result.to);
+    if (!claim) continue;
+    try {
+      await EmailNotificationDB.updateOne({ _id: claim, status: "processing" }, { $set: {
+        status: result.status === "failed" ? "failed" : "sent", accepted: result.status !== "failed",
+        error: result.status === "failed" ? "SMTP_DELIVERY_FAILED" : "",
+      } });
+    } catch { console.error("BROADCAST_RESULT_PERSISTENCE_FAILED"); }
+  }
   const failures = results
     .filter((result) => result.status === "failed")
     .map((result) => ({

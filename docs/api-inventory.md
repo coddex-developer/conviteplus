@@ -11,11 +11,11 @@ O número de métodos declarados não inclui os métodos `HEAD` e `OPTIONS` impl
 | Grupo | Arquivos | Métodos declarados |
 |---|---:|---:|
 | Administração e dashboard | 36 | 53 |
-| Convidado, RSVP, público, atendimento e autenticação comum | 43 | 58 |
-| Organizador, cron e integrações de pagamento | 50 | 78 |
-| **Total** | **129** | **189** |
+| Convidado, RSVP, público, atendimento e autenticação comum | 43 | 59 |
+| Organizador, cron e integrações de pagamento | 50 | 80 |
+| **Total** | **129** | **192** |
 
-Esses números medem cobertura de contrato. Não representam 189 testes de negócio independentes nem garantem ausência de defeitos. Testes de transporte, domínio, concorrência e HTTP real verificam riscos diferentes.
+Esses números medem cobertura de contrato. Não representam 192 testes de negócio independentes nem garantem ausência de defeitos. Testes de transporte, domínio, concorrência e HTTP real verificam riscos diferentes.
 
 ## Contrato de transporte
 

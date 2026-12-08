@@ -50,14 +50,36 @@ Provas de exclusão e auditoria são gravadas na mesma transação. Falha em sua
 
 Workers de e-mail revalidam titular e estado antes de enviar. Lembretes, outbox e avisos de ingresso fazem a gravação sob bloqueio do titular; avisos assíncronos de suporte revalidam a conta e a existência do chamado antes do SMTP. Mensagens novas são associadas ao accountId; registros legados por endereço só entram na limpeza quando esse endereço foi verificado. Uma mensagem já aceita pelo SMTP não pode ser recolhida. Não se testa essa situação enviando e-mails reais; os testes substituem somente o transporte externo.
 
+Avisos manuais em lote também registram uma intenção por destinatário sob bloqueio da conta, imediatamente antes de cada envio. A conclusão atualiza somente essa intenção ainda em processamento; ela não insere novamente nomes ou e-mails depois da exclusão. Se a conta ou a resposta do evento deixou de existir, o destinatário é removido do envio. Falha em registrar o resultado após aceitação SMTP deixa um estado incerto para revisão, sem reenvio automático.
+
+Recibos de imagens de evento ainda não vinculadas (`ManagedImage.eventIds` vazio) pertencem à organização ou à administração, não ao perfil pessoal. Não há remoção automática desses ativos no encerramento do último organizador. Eles integram a revisão de retenção da organização no provedor: a equipe deve conferir titularidade, estado e referências antes de excluir os ativos autorizados. Imagens referenciadas por eventos, compartilhadas ou pertencentes a outra organização são preservadas. O worker de fotos pessoais não é usado para apagar esses ativos organizacionais.
+
 ## Política de retenção
 
 Os TTLs de provas técnicas permanecem explícitos: desafio MFA de cinco minutos; OAuth e OTP com sua validade existente; sessões administrativas de duas horas e demais sessões de oito horas. Validade é conferida na consulta, sem esperar pelo coletor assíncrono do Mongo. Dados terminais de notificações com mais de 90 dias são minimizados pelo worker, preservando os recibos de deduplicação e as entregas incertas. O prazo de 90 dias é uma decisão operacional do produto, não uma afirmação de prazo legal obrigatório.
 
 Registros financeiros, conciliação, auditoria e conteúdo histórico da organização não recebem um TTL universal. A aplicação conserva os vínculos mínimos necessários, restringe o acesso e permite análise do pedido. A definição de bases legais e prazos por finalidade, atendimento a exceções de retenção, cópias de segurança e exclusão nas contas contratadas de provedores exige a política do controlador. O código não certifica conformidade jurídica nem transforma manutenção de integridade financeira em autorização para retenção indiscriminada. As ferramentas de exclusão/minimização implementadas oferecem a execução técnica dessa política; nenhuma rotina destrutiva foi executada em produção nesta entrega.
 
+## Inventário fechado dos produtores de notificações e atendimento
+
+A revisão abrangeu todas as referências e operações de criação dos seis modelos abaixo em `app`, `lib` e `features`, incluindo construtores, `create`, `insertMany` e upserts. Não foram alteradas as regras de registros financeiros.
+
+| Modelo | Produtor efetivo | Proteção contra gravação após exclusão |
+|---|---|---|
+| EmailNotificationDB | `lib/email-scheduler.ts`: `attemptSend` e `recordSkip` | Transação com bloqueio da conta; criação vinculada a accountId. Sem conta, o recibo técnico de skip não contém nome, telefone ou e-mail |
+| EmailNotificationDB | `lib/event-broadcast.ts`: `sendEventBroadcast` | Intenção transacional por conta/RSVP antes do SMTP; conclusão por atualização condicional, sem insert de PII após envio |
+| NotificationOutboxDB | `lib/notifications/outbox.ts`: `enqueueNotification` | Bloqueio transacional do usuário organizador, compartilhado pelos gatilhos e pelo funil. Retry administrativo só altera um registro existente ainda elegível |
+| TicketMailDB | `lib/ticketing/notices.ts`: `queueTicketNotice` / `queueOrderNotice` | Bloqueio da conta convidada ou da organização. Todos os emissores de ingresso, pagamento, transferência, cancelamento, espera e varreduras passam por esse produtor |
+| RSVPChangeNotificationDB | `lib/rsvp-change-notification.ts`: `recordRSVPChanges` | accountId obrigatório; bloqueio da conta tanto com transação própria quanto com sessão fornecida. Callers: perfil, RSVP e presentes |
+| SupportTicketDB | `lib/support-write.ts`: `createSupportTicketForAccount` | Criação e bloqueio do titular na mesma transação, usada pelo atendimento autenticado e pelo acesso de conta suspensa |
+| SupportMessageDB | `app/api/atendimento/[id]/route.ts`: POST | Atualização do chamado existente e criação da mensagem na mesma transação; exclusão disputa o mesmo chamado |
+
+Demais operações sobre esses modelos apenas consultam, minimizam, removem, marcam leitura, alteram estado ou concluem uma tentativa existente. Nenhuma delas faz upsert de dados pessoais fora dos produtores inventariados. Callbacks de e-mail ainda verificam titularidade e existência imediatamente antes do transporte; um aceite SMTP já ocorrido permanece fora do alcance da exclusão local.
+
 ## Verificação
 
 `tests/integration/privacy.mongo.mjs` executa contra um replica set local descartável, com dois convidados e duas organizações, além de titulares descartáveis para concorrência. Verifica isolamento de exportação, limites/cursors, suporte e presentes, exclusão de dados próprios, preservação do outro papel, retenção de valores financeiros, bloqueio de obrigações, registro de solicitações, reautenticação e rollback por falha de comprovante/auditoria. Exercita emissão, outbox e abertura de suporte concorrentes com exclusão usando os bloqueios reais. Verifica que uma leitura antiga do destinatário não recria lembretes, que uma conta excluída não volta às filas, que e-mail não verificado não seleciona registros legados de outra pessoa e que retorno de checkout não autoriza exportação sensível.
 
 O relatório da etapa 4 deve apontar o commit e a execução de CI em que esses testes passaram. O teste exige Mongo isolado e falha se o ambiente estiver ausente; não há sucesso obtido por ignorar cenários de banco. Casos de domínio e contratos das etapas anteriores continuam preservados.
+
+A criação normal de sessão registra `authenticatedAt` explicitamente. Sessões legadas sem essa prova precisam de novo login para os novos recursos de privacidade; `createdAt` sozinho não é aceito, pois historicamente também podia representar restauração por retorno de checkout. O retorno de checkout continua marcado com epoch para impedir elevação de autenticação.

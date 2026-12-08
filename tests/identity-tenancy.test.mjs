@@ -2243,6 +2243,7 @@ test("event broadcasts are blocked while the invitation is unpublished or expire
     "@/lib/email-notifications": { DEFAULT_EMAIL_BUTTON_LABEL: "Abrir", DEFAULT_EMAIL_BUTTON_URL: "{{link_convite}}", VARIABLE_NAMES: [], buildEmailHtml: () => "", emailBodyToHtml: () => "", isValidEmailButtonUrl: () => true },
     "@/lib/email-variables": { buildEventEmailVariables: () => ({}), resolveOrganizerIdentity: () => ({ name: "", contact: "" }), resolvePublicAppUrl: () => origin },
     "@/lib/mongodb": async () => {},
+    "@/lib/db-transaction": { withDbTransaction: async work => work({}) },
     "@/lib/smtp": { isSmtpConfigured: () => true, sendNotificationEmailBatch: async () => { sent += 1; return []; } },
     "@/lib/billing": { isEventPublicationActive: async () => active },
     "@/models/EventDB": { findOne: () => chain({ _id: ownEventId, published: true }) },

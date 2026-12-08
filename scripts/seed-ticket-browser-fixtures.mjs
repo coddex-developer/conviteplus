@@ -16,7 +16,7 @@ try{
   const userId=new ObjectId("65000000000000000000000"+index);
   await db.collection("userdbs").insertOne({_id:userId,name:"CI "+index,login:"ci-"+index+"@example.invalid",role:"organizer",active:true,emailVerifiedAt:new Date(now)});
   await db.collection("organizationmemberdbs").insertOne({organizationId:org,userId,role,active:true});
-  await db.collection("sessiondbs").insertOne({role:"organizer",subjectId:userId,organizationId:org,tokenHash:createHash("sha256").update(token.repeat(43)).digest("hex"),createdAt:new Date(now),expiresAt:new Date(now+3600000)});
+  await db.collection("sessiondbs").insertOne({role:"organizer",subjectId:userId,organizationId:org,tokenHash:createHash("sha256").update(token.repeat(43)).digest("hex"),createdAt:new Date(now),authenticatedAt:new Date(now),expiresAt:new Date(now+3600000)});
  }
  const adminId=new ObjectId("650000000000000000000020");
  const credentialVersion=createHmac("sha256",process.env.SETTINGS_ENCRYPTION_KEY).update("conviteplus:admin-credentials:v1\0").update(process.env.ADMIN_USERNAME).update("\0").update(process.env.ADMIN_PASSWORD).digest("hex");
@@ -26,7 +26,7 @@ try{
  for(const [index,token] of [[21,"E"],[22,"F"]]){
   const accountId=new ObjectId("6500000000000000000000"+index);
   await db.collection("guestaccountdbs").insertOne({_id:accountId,name:"CI private guest "+index,email:"ci-guest-"+index+"@example.invalid",emailVerified:true,active:true});
-  await db.collection("sessiondbs").insertOne({role:"guest",subjectId:accountId,tokenHash:createHash("sha256").update(token.repeat(43)).digest("hex"),expiresAt:new Date(now+3600000),createdAt:new Date(now)});
+  await db.collection("sessiondbs").insertOne({role:"guest",subjectId:accountId,tokenHash:createHash("sha256").update(token.repeat(43)).digest("hex"),expiresAt:new Date(now+3600000),createdAt:new Date(now),authenticatedAt:new Date(now)});
  }
  await db.collection("eventdbs").insertOne({_id:eventId,organizationId,eventName:"Evento CI ConvitePlus",ticketingMode:true,published:true,archivedAt:null,dateOfEvent:"2030-01-01",timeOfEvent:"18:00",addressOfEvent:"Local de teste",city:"Brasília",state:"DF",image:"/images/logo.png",ticketDescription:"Evento sem transações reais.",ticketCategory:"Cursos",rsvpDeadline:null});
  await db.collection("eventticketconfigdbs").insertOne({eventId,enabled:true,publicListing:true,capacity:3,allocated:1,registrationClosesAt:deadline,cancelledAt:null,organizerDisplayName:"Organização CI",publicRules:"Consulte as regras do evento."});

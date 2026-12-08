@@ -10,7 +10,7 @@ export type RSVPChange = {
 };
 
 type RecordRSVPChangesInput = {
-  accountId?: Types.ObjectId | string;
+  accountId: Types.ObjectId | string;
   eventId: Types.ObjectId | string;
   guestName: string;
   phone: string;
@@ -27,12 +27,12 @@ export async function recordRSVPChanges({
   session,
 }: RecordRSVPChangesInput) {
   if (changes.length === 0) return;
-  if (accountId && !session) {
+  if (!session) {
     return withDbTransaction(async transaction => {
-      if (!await lockGuestForWrite(accountId, transaction, false)) return;
       await recordRSVPChanges({ accountId, eventId, guestName, phone, changes, session: transaction });
     });
   }
+  if (!await lockGuestForWrite(accountId, session, false)) return;
   const notification = new RSVPChangeNotificationDB({
     accountId,
     eventId,
@@ -40,9 +40,5 @@ export async function recordRSVPChanges({
     phone,
     changes,
   });
-  if (session) {
-    await notification.save({ session });
-    return;
-  }
-  await notification.save();
+  await notification.save({ session });
 }
