@@ -1,5 +1,6 @@
 import {readFileSync} from "node:fs";
 import {test,expect} from "vitest";
+import {parseTheme,themeCookie} from "@/components/ui/foundation/theme";
 import {statusMap,statusPresentation} from "@/components/ui/foundation/status-map";
 const css=readFileSync("components/ui/foundation/foundation.module.css","utf8");
 const pairs=[["ink","canvas",4.5],["ink","surface",4.5],["ink-muted","canvas",4.5],["ink-muted","surface",4.5],["ink-muted","surface-muted",4.5],["brand-fg","brand",4.5],["brand-fg","brand-strong",4.5],["brand-ink","brand-soft",4.5],["accent-fg","accent",4.5],["accent-ink","accent-soft",4.5],["success-ink","success-soft",4.5],["warning-ink","warning-soft",4.5],["danger-ink","danger-soft",4.5],["info-ink","info-soft",4.5],["ring","canvas",3],["ring","surface",3],["ring","surface-muted",3],["line-strong","canvas",3],["line-strong","surface",3],["line-strong","surface-muted",3],["success","surface",3],["warning","surface",3],["danger","surface",3],["info","surface",3],["brand","surface",3],["accent","surface",3]];
@@ -22,4 +23,11 @@ test("status map has explicit unknown fallback and non-color text",()=>{
  }
  expect(statusPresentation("order","future_state")).toEqual(["neutral","Estado desconhecido"]);
  expect(statusPresentation("order","__proto__")).toEqual(["neutral","Estado desconhecido"]);
+});
+
+test("theme preference validates untrusted values and limits its cookie to catalog",()=>{
+ for(const v of ["light","dark","system"])expect(parseTheme(v)).toBe(v);
+ for(const v of [null,undefined,"dark; Path=/","unknown",{},42])expect(parseTheme(v)).toBe("system");
+ expect(themeCookie("dark",true)).toBe("cp_ui_catalog_theme=dark; Path=/dev/ui; Max-Age=31536000; SameSite=Lax; Secure");
+ expect(themeCookie("system",false)).not.toContain("Secure");
 });

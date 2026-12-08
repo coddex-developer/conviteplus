@@ -38,3 +38,33 @@ test("foundation catalog supports keyboard, form descriptions, local theme and m
  await page.emulateMedia({colorScheme:"light"});
  await expect(scope).toHaveCSS("color-scheme","light");
 });
+
+test("catalog persists theme and dialogs retain scope, focus and safe cancellation",async({page,context})=>{
+ test.skip(process.env.VERCEL_ENV!=="preview","Catalog requires preview environment");
+ await page.goto("/dev/ui");
+ const scope=page.locator('[data-cp-app-scope="candidate"]');
+ await page.getByRole("button",{name:"Escuro",exact:true}).click();
+ await page.reload();
+ await expect(scope).toHaveAttribute("data-theme","dark");
+ const cookie=(await context.cookies()).find(c=>c.name==="cp_ui_catalog_theme");
+ expect(cookie?.path).toBe("/dev/ui");
+ const trigger=page.getByRole("button",{name:"Abrir confirmação",exact:true});
+ await trigger.click();
+ const dialog=page.getByRole("dialog",{name:"Excluir exemplo?"});
+ await expect(dialog).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"Cancelar",exact:true})).toBeFocused();
+ await expect(dialog).toHaveCSS("background-color","rgb(34, 37, 50)");
+ const axe=await new AxeBuilder({page}).include("dialog[open]").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+ expect(axe.violations.map(v=>v.id)).toEqual([]);
+ await page.keyboard.press("Escape");
+ await expect(dialog).not.toBeVisible();
+ await expect(trigger).toBeFocused();
+ await trigger.click();
+ await dialog.getByRole("button",{name:"Confirmar exclusão"}).click();
+ await expect(dialog).not.toBeVisible();
+ await expect(page.getByRole("status")).toHaveText("Exclusão de demonstração confirmada.");
+ await expect(trigger).toBeFocused();
+ await page.getByRole("button",{name:"Sistema",exact:true}).click();
+ await page.reload();
+ await expect(scope).toHaveAttribute("data-theme","system");
+});

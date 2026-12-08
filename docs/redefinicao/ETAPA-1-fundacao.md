@@ -13,3 +13,11 @@ Autorização do proprietário para iniciar a próxima etapa. O gate da Etapa 0 
 
 ## Validação
 O teste unitário lê tokens realmente definidos no CSS e verifica contraste, e testa fallback de status. CI da branch deve validar typecheck, build, teste focal e browser; ainda sem aprovação registrada. A referência visual anterior continua intacta. Rollback: descartar branch/PR de fundação, sem mudança de dados.
+
+## Incremento 2
+
+CI inicial 48094678773: falha no build de /dev/ui por dados runtime sem Suspense (cacheComponents ativo). A leitura de ambiente/cookie agora está em componente de requisição sob Suspense; o conteúdo do catálogo não deve aparecer em produção. A página pode servir fallback de streaming antes da decisão runtime; ainda falta verificar resposta/404 e ausência do catálogo em produção. Não alterar a configuração global do Next para contornar o erro.
+
+Tema do catálogo persistido em cookie cp_ui_catalog_theme (Path=/dev/ui, SameSite=Lax, Secure em HTTPS), valor validado no servidor e passado como estado inicial. Sem classe em html/body e sem alteração da preferência dos convites. Sistema acompanha media query. A preferência não se estende a outros painéis; o fallback de carregamento é neutro. O primeiro paint do conteúdo usa a preferência do servidor.
+
+AppDialog usa dialog.showModal, camada nativa, foco inicial no Cancelar, Escape, foco devolvido ao acionador, confirmação explícita e conteúdo rolável. Sem portal global; mantém os tokens do escopo original. O callback é síncrono neste protótipo; ações assíncronas reais precisarão de tratamento de erro e pending. Testes de persistência, foco, confirmação e axe preparados em Chromium/WebKit. Ainda não há aprovação CI deste incremento.

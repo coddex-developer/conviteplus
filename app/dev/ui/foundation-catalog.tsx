@@ -2,11 +2,17 @@
 import {useState} from "react";
 import {AppButton} from "@/components/ui/foundation/app-button";
 import {AppInput,AppSelect,AppTextarea} from "@/components/ui/foundation/fields";
+import {AppDialog} from "@/components/ui/foundation/app-dialog";
+import {themeCookie,type AppTheme} from "@/components/ui/foundation/theme";
 import {StatusPill} from "@/components/ui/foundation/status-pill";
 import styles from "@/components/ui/foundation/foundation.module.css";
 
-export function FoundationCatalog(){
- const [theme,setTheme]=useState<"system"|"light"|"dark">("system");
+export function FoundationCatalog({initialTheme}:{initialTheme:AppTheme}){
+ const [theme,setTheme]=useState<AppTheme>(initialTheme);
+ function changeTheme(value:AppTheme){
+  setTheme(value);
+  document.cookie=themeCookie(value,window.location.protocol==="https:");
+ }
  const [message,setMessage]=useState("");
  return <div className={styles.scope} data-cp-app-scope="candidate" data-theme={theme}>
   <main className={styles.shell}>
@@ -15,7 +21,7 @@ export function FoundationCatalog(){
     <h1 className={styles.title}>Fundação visual</h1>
     <p className={styles.subtitle}>Catálogo isolado de componentes. Nenhum dado real é alterado.</p>
     <div className={styles.row} role="group" aria-label="Tema do catálogo">
-     {(["system","light","dark"] as const).map(value=><AppButton key={value} variant={theme===value?"primary":"secondary"} aria-pressed={theme===value} onClick={()=>setTheme(value)}>{({system:"Sistema",light:"Claro",dark:"Escuro"})[value]}</AppButton>)}
+     {(["system","light","dark"] as const).map(value=><AppButton key={value} variant={theme===value?"primary":"secondary"} aria-pressed={theme===value} onClick={()=>changeTheme(value)}>{({system:"Sistema",light:"Claro",dark:"Escuro"})[value]}</AppButton>)}
     </div>
    </header>
    <div className={styles.grid}>
@@ -30,6 +36,13 @@ export function FoundationCatalog(){
      <AppInput label="E-mail" type="email" defaultValue="exemplo" error="Informe um e-mail válido."/>
      <AppSelect label="Ocasião" defaultValue="birthday"><option value="birthday">Aniversário</option><option value="wedding">Casamento</option></AppSelect>
      <AppTextarea label="Descrição" placeholder="Conte mais sobre o evento." hint="Mensagem de demonstração."/>
+    </section>
+    <section className={styles.panel}><h2>Modais e confirmações</h2>
+     <p className={styles.subtitle}>Foco inicial seguro, navegação por teclado e fechamento por Escape.</p>
+     <AppDialog trigger="Editar exemplo" title="Editar evento" description="Alterações apenas na demonstração." confirmLabel="Confirmar edição" onConfirm={()=>setMessage("Edição de demonstração confirmada.")}>
+      <AppInput label="Título de exemplo" defaultValue="Celebração"/>
+     </AppDialog>
+     <AppDialog trigger="Abrir confirmação" title="Excluir exemplo?" description="Esta ação não exclui nenhum dado real." confirmLabel="Confirmar exclusão" destructive onConfirm={()=>setMessage("Exclusão de demonstração confirmada.")}/>
     </section>
     <section className={styles.panel}><h2>Estados do sistema</h2>
      <div className={styles.row}><StatusPill domain="event" status="draft"/><StatusPill domain="event" status="published"/><StatusPill domain="order" status="pending"/><StatusPill domain="ticket" status="used"/><StatusPill domain="subscription" status="past_due"/><StatusPill domain="invitation" status="confirmed"/></div>

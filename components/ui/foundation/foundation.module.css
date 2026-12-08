@@ -182,3 +182,11 @@ textarea.control { min-height:96px; resize:vertical; }
 .danger { color:var(--app-danger-ink); background:var(--app-danger-soft); }
 .info { color:var(--app-info-ink); background:var(--app-info-soft); }
 @media (prefers-reduced-motion: reduce) { .button,.control { transition:none; } }
+
+/* Native top-layer dialog remains a DOM descendant of the local token scope. */
+.dialog { position:fixed; inset:0; margin:auto; width:min(calc(100% - 2rem),32rem); max-height:calc(100dvh - 2rem); padding:0; border:1px solid var(--app-line); border-radius:var(--app-radius-card); background:var(--app-surface); color:var(--app-ink); box-shadow:var(--app-shadow-high); overflow:auto; overscroll-behavior:contain; }
+.dialog::backdrop { background:rgb(12 17 30 / 55%); }
+.dialogBody { display:grid; gap:var(--app-space-6); padding:clamp(1rem,4vw,1.5rem); }
+.dialogTitle { font-size:var(--app-text-lg); font-weight:var(--app-weight-bold); line-height:var(--app-leading-heading); }
+.dialogActions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--app-space-2); }
+@media(max-width:480px){.dialogActions > .button { flex:1 1 100%; }}
