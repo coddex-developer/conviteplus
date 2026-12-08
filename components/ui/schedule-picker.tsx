@@ -18,11 +18,11 @@ type Props = {
   className?: string;
   compact?: boolean;
   withTime?: boolean;
-  inlineCalendar?: boolean;
+  topLayerCalendar?: boolean;
 };
 
 /** Uses the invitation studio calendar; retains the original ISO form payload. */
-export function SchedulePicker({id: suppliedId, name, label, value, defaultValue="", onChange, min, max, required=false, disabled=false, className, compact=false, withTime=false, inlineCalendar=false}: Props) {
+export function SchedulePicker({id: suppliedId, name, label, value, defaultValue="", onChange, min, max, required=false, disabled=false, className, compact=false, withTime=false, topLayerCalendar=false}: Props) {
   const generatedId=useId();
   const id=suppliedId??generatedId;
   const [internal,setInternal]=useState(defaultValue);
@@ -45,7 +45,7 @@ export function SchedulePicker({id: suppliedId, name, label, value, defaultValue
   }
   return <div className={className}>
     <div className={withTime?"grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)] items-start gap-2":"min-w-0"}>
-      <DatePicker id={id} label={label} value={day} onChange={selectDay} min={minDay} max={maxDay} required={required} disabled={disabled} invalid={invalid} compact={compact||withTime} inline={inlineCalendar} placeholder="dd/mm/aaaa"/>
+      <DatePicker id={id} label={label} value={day} onChange={selectDay} min={minDay} max={maxDay} required={required} disabled={disabled} invalid={invalid} compact={compact||withTime} topLayer={topLayerCalendar} placeholder="dd/mm/aaaa"/>
       {withTime&&<div className="min-w-0 col-start-2 row-start-1"><label htmlFor={id+"-time"} className="sr-only">Horário</label><Input id={id+"-time"} aria-label={label+" — horário"} type="time" className="h-11 min-w-0 px-2" value={time} min={minTime} max={maxTime} required={Boolean(day)||required} disabled={disabled||!day} onChange={e=>{e.stopPropagation();change(day+"T"+e.target.value);}}/></div>}
     </div>
     <input type="text" className="sr-only" tabIndex={-1} aria-hidden="true" name={name} value={current} required={required} disabled={disabled} pattern={withTime?"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}":"[0-9]{4}-[0-9]{2}-[0-9]{2}"} onChange={()=>{}} onInvalid={e=>{e.preventDefault();setInvalid(true);document.getElementById(id)?.focus();}}/>

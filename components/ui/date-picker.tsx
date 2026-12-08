@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { cn } from "cn";
 import { dateStringInTimeZone } from "@/lib/timezone";
@@ -83,7 +83,7 @@ export function DatePicker({
   invalid = false,
   allowClear = true,
   compact = false,
-  inline = false,
+  topLayer = false,
   className,
 }: {
   id: string;
@@ -99,10 +99,18 @@ export function DatePicker({
   invalid?: boolean;
   allowClear?: boolean;
   compact?: boolean;
-  inline?: boolean;
+  topLayer?: boolean;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const nativeDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!topLayer) return;
+    const dialog = nativeDialog.current;
+    if (!dialog) return;
+    if (open && !disabled && !dialog.open) dialog.showModal();
+    else if ((!open || disabled) && dialog.open) dialog.close();
+  }, [topLayer, open, disabled]);
   const [viewMonth, setViewMonth] = useState(
     () => monthStart(value) ?? monthStart(min ?? "") ?? monthStart(dateStringInTimeZone()) ?? new Date(),
   );
@@ -150,7 +158,7 @@ export function DatePicker({
   function select(day: string) {
     onChange(day);
     setOpen(false);
-    if(inline)document.getElementById(id)?.focus();
+
   }
 
   const selectedLabel = value ? (compact && parseIsoDate(value) ? value.split("-").reverse().join("/") : displayDate(value)) : "";
@@ -240,12 +248,22 @@ export function DatePicker({
   </>;
   return <>
     {name&&<input name={name} type="hidden" value={value} disabled={disabled}/>}
-    {inline ? <>
-      <button {...triggerProps} aria-expanded={open} onClick={()=>changeOpen(!open)}>{triggerContent}</button>
-      {open&&!disabled&&<section id={id+"-calendar"} aria-label={label+" — calendário"} className="professional-date-picker-inline" onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();changeOpen(false);document.getElementById(id)?.focus();}}}>
-        <div className="flex items-center justify-between gap-2"><strong className="text-sm">{label}</strong><button type="button" aria-label="Fechar calendário" className="grid size-9 place-items-center rounded-lg border border-app-line" onClick={()=>{changeOpen(false);document.getElementById(id)?.focus();}}><X className="size-4"/></button></div>
-        {calendar}
-      </section>}
+    {topLayer ? <>
+      <button {...triggerProps} aria-haspopup="dialog" aria-expanded={open&&!disabled} onClick={()=>changeOpen(true)}>{triggerContent}</button>
+      <dialog ref={nativeDialog} id={id+"-calendar"} className="professional-date-picker professional-date-picker-top-layer" aria-labelledby={id+"-calendar-title"} aria-describedby={id+"-calendar-description"}
+        onCancel={e=>{e.preventDefault();e.stopPropagation();changeOpen(false);}}
+        onClose={()=>{setOpen(false);}}
+        onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();changeOpen(false);}}}
+        onClick={e=>{if(e.target===e.currentTarget)changeOpen(false);}}>
+        <div className="professional-date-picker-top-layer__body">
+          <div className="professional-date-picker__header">
+            <h2 id={id+"-calendar-title"} className="font-heading text-lg font-semibold">{label}</h2>
+            <p id={id+"-calendar-description"} className="text-sm text-app-ink-muted">Escolha um dia disponível. Dias indisponíveis ficam desativados.</p>
+            <button type="button" aria-label="Fechar calendário" className="professional-date-picker-top-layer__close" onClick={()=>changeOpen(false)}><X className="size-4" aria-hidden="true"/></button>
+          </div>
+          {calendar}
+        </div>
+      </dialog>
     </>:<Dialog onOpenChange={changeOpen} open={open}>
       <DialogTrigger {...triggerProps} aria-haspopup="dialog">{triggerContent}</DialogTrigger>
       <DialogContent className="professional-date-picker" id={id+"-calendar"} showCloseButton>
