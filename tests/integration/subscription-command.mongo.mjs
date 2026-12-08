@@ -83,14 +83,18 @@ test("Mongo replica set: subscription nonce concurrency and ledger rollback are 
       method: "PATCH", headers: { origin, "Content-Type": "application/json", Cookie: actor.cookie }, body: JSON.stringify(body),
     }));
 
+    // Keep the two authorization probes on B: A's concurrency/conflict/rollback
+    // scenario already uses all ten requests in the real per-actor rate window.
+    actor = actorB;
     const unverified = await call(input);
     assert.equal(unverified.status, 403); assert.equal((await unverified.json()).code, "MFA_ENROLLMENT_REQUIRED");
-    assert.equal(await Ledger.countDocuments({}), 0); assert.equal((await Subscription.findOne({ organizationId: organizationA }).lean()).__v, 0);
+    assert.equal(await Ledger.countDocuments({}), 0); assert.equal((await Subscription.findOne({ organizationId: organizationB }).lean()).__v, 0);
     await enroll(actorA); await enroll(actorB);
-    await Member.updateOne({ userId: actorA.userId, organizationId: organizationA }, { $set: { role: "manager" } });
+    await Member.updateOne({ userId: actorB.userId, organizationId: organizationB }, { $set: { role: "manager" } });
     assert.equal((await call(input)).status, 403, "recent MFA never grants an owner operation to a manager");
-    assert.equal(await Ledger.countDocuments({}), 0); assert.equal((await Subscription.findOne({ organizationId: organizationA }).lean()).__v, 0);
-    await Member.updateOne({ userId: actorA.userId, organizationId: organizationA }, { $set: { role: "owner" } });
+    assert.equal(await Ledger.countDocuments({}), 0); assert.equal((await Subscription.findOne({ organizationId: organizationB }).lean()).__v, 0);
+    await Member.updateOne({ userId: actorB.userId, organizationId: organizationB }, { $set: { role: "owner" } });
+    actor = actorA;
 
     const concurrent = await Promise.all(Array.from({ length: 6 }, () => call(input)));
     assert.ok(concurrent.every(response => response.status === 200), concurrent.map(response => response.status).join(","));
