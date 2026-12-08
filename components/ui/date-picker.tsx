@@ -83,6 +83,7 @@ export function DatePicker({
   invalid = false,
   allowClear = true,
   compact = false,
+  inline = false,
   className,
 }: {
   id: string;
@@ -98,6 +99,7 @@ export function DatePicker({
   invalid?: boolean;
   allowClear?: boolean;
   compact?: boolean;
+  inline?: boolean;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -154,37 +156,15 @@ export function DatePicker({
   const today = dateStringInTimeZone();
   const todayAllowed = (!min || today >= min) && (!max || today <= max);
 
-  return (
-    <>
-      {name && <input name={name} type="hidden" value={value} disabled={disabled} />}
-      <Dialog onOpenChange={changeOpen} open={open}>
-        <DialogTrigger
-          aria-controls={`${id}-calendar`}
-          aria-haspopup="dialog"
-          data-invalid={invalid ? "true" : undefined}
-          className={cn("professional-date-picker__trigger", compact && "professional-date-picker__trigger--compact", className)}
-          disabled={disabled}
-          id={id}
-          aria-label={label + (value ? ": " + displayDate(value) : "")}
-          type="button"
-        >
-          <span className={selectedLabel ? "" : "professional-date-picker__placeholder"}>
-            {selectedLabel || placeholder}
-          </span>
-          <CalendarDays aria-hidden="true" />
-        </DialogTrigger>
-        <DialogContent
-          className="professional-date-picker"
-          id={`${id}-calendar`}
-          showCloseButton
-        >
-          <DialogHeader className="professional-date-picker__header">
-            <DialogTitle>{label}</DialogTitle>
-            <DialogDescription>
-              Escolha um dia disponível. Dias indisponíveis ficam desativados.
-            </DialogDescription>
-          </DialogHeader>
-
+  const triggerProps = {
+    id, type: "button" as const, disabled,
+    "aria-controls": id+"-calendar",
+    "aria-label": label+(value?": "+displayDate(value):""),
+    "data-invalid": invalid?"true":undefined,
+    className:cn("professional-date-picker__trigger",compact&&"professional-date-picker__trigger--compact",className),
+  };
+  const triggerContent=<><span className={selectedLabel?"":"professional-date-picker__placeholder"}>{selectedLabel||placeholder}</span><CalendarDays aria-hidden="true"/></>;
+  const calendar=<>
           <div className="professional-date-picker__month-nav">
             <button
               aria-label="Mês anterior"
@@ -255,8 +235,22 @@ export function DatePicker({
               </button>
             )}
           </div>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
+
+  </>;
+  return <>
+    {name&&<input name={name} type="hidden" value={value} disabled={disabled}/>}
+    {inline ? <>
+      <button {...triggerProps} aria-expanded={open} onClick={()=>changeOpen(!open)}>{triggerContent}</button>
+      {open&&!disabled&&<section id={id+"-calendar"} aria-label={label+" — calendário"} className="professional-date-picker-inline" onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();changeOpen(false);document.getElementById(id)?.focus();}}}>
+        <div className="flex items-center justify-between gap-2"><strong className="text-sm">{label}</strong><button type="button" aria-label="Fechar calendário" className="grid size-9 place-items-center rounded-lg border border-app-line" onClick={()=>{changeOpen(false);document.getElementById(id)?.focus();}}><X className="size-4"/></button></div>
+        {calendar}
+      </section>}
+    </>:<Dialog onOpenChange={changeOpen} open={open}>
+      <DialogTrigger {...triggerProps} aria-haspopup="dialog">{triggerContent}</DialogTrigger>
+      <DialogContent className="professional-date-picker" id={id+"-calendar"} showCloseButton>
+        <DialogHeader className="professional-date-picker__header"><DialogTitle>{label}</DialogTitle><DialogDescription>Escolha um dia disponível. Dias indisponíveis ficam desativados.</DialogDescription></DialogHeader>
+        {calendar}
+      </DialogContent>
+    </Dialog>}
+  </>;
 }

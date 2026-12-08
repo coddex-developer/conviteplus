@@ -46,10 +46,10 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
       router.replace("/organizador/eventos/"+encodeURIComponent(data.event._id)+"/ingressos");router.refresh();
     }catch(e){setError(e instanceof Error?e.message:"Não foi possível salvar.");}finally{lock.current=false;setBusy(false);setProgress(null);}
   }
-  return <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
-    <Link href={initial?"/organizador/eventos/"+initial.id+"/ingressos":"/organizador/eventos/novo"} className="text-sm font-semibold text-app-brand-ink">← Voltar</Link>
-    {!initial&&<ol className="studio-stepper" aria-label="Etapas de criação de ingressos">{["Informações","Ingressos","Lotes","Revisão","Publicação"].map((label,index)=><li key={label}><button type="button" disabled={index!==0} aria-current={index===0?"step":undefined} className={index===0?"is-current":""}><span className="studio-stepper__number">{index+1}</span><span>{label}</span></button></li>)}</ol>}
-    <form ref={formRef} onChange={()=>draft.remember()} onSubmit={save} className="space-y-5 rounded-2xl border border-app-line bg-app-surface p-4 sm:p-7">
+  return <section className="studio-shell ticket-studio-shell">
+    
+    {!initial&&<ol className="studio-stepper ticket-studio-stepper" aria-label="Etapas de criação de ingressos">{["Informações","Ingressos","Lotes","Revisão","Publicação"].map((label,index)=><li key={label}><button type="button" disabled={index!==0} aria-current={index===0?"step":undefined} className={index===0?"is-current":""}><span className="studio-stepper__number">{index+1}</span><span>{label}</span></button></li>)}</ol>}
+    <div className="studio-workspace"><form ref={formRef} onChange={()=>draft.remember()} onSubmit={save} className="studio-panel">
       <div className="studio-heading"><p>{initial?"Editar evento":"Etapa 1 de 5 · Informações"}</p><h1>{initial?"Editar informações":"Informações do evento"}</h1><span>Adicione os dados e o banner de divulgação. A página de vendas terá o visual padrão ConvitePlus.</span></div>
       <fieldset disabled={busy||!draft.ready} className="grid gap-4 sm:grid-cols-2">
         <label className="sm:col-span-2">Nome do evento<input required name="eventName" defaultValue={initial?.eventName} maxLength={150} className={field}/></label>
@@ -70,6 +70,6 @@ export default function TicketEventForm({ initial, draftScope }: { initial?: Ini
       {cropping&&file&&<StudioImageCrop file={file} onClose={()=>setCropping(false)} onApply={async dataUrl=>{const blob=await (await fetch(dataUrl)).blob();setFile(new File([blob],"banner.jpg",{type:"image/jpeg"}));setUploaded(null);}}/>}
       {error&&<p role="alert" className="text-sm text-app-danger-ink">{error}</p>}{progress!==null&&<p role="status">Enviando banner: {progress}%</p>}
       <div className="studio-navigation"><Link href={initial?"/organizador/eventos/"+initial.id+"/ingressos":"/organizador/eventos/novo"} className="min-h-11 rounded-xl border border-app-line px-4 py-2 font-semibold">← Voltar</Link><span className="studio-navigation__progress">{initial?"":"1 de 5"}</span><button disabled={busy||!draft.ready} className="min-h-11 rounded-xl bg-app-brand px-5 py-3 font-semibold text-white disabled:opacity-50">{busy?"Salvando…":initial?"Salvar informações":"Continuar →"}</button></div>
-    </form>
-  </main>;
+    </form></div>
+  </section>;
 }
