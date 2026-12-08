@@ -21,16 +21,16 @@ jobs:
       TICKETING_SALES_PAUSED: 'true'
       MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
           path: candidate
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: 2781c3fe875d8e9eb2b52c0be7ada4a073ba225c
           persist-credentials: false
           path: original
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
           cache: npm
@@ -76,7 +76,7 @@ jobs:
           node scripts/compare-invitation-visual.mjs ../original/test-results test-results test-results/reproduction/paired.json
       - name: Preserve reproduction evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: conviteplus-paired-visual-reproduction
           path: |

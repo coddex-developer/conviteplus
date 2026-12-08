@@ -8,7 +8,11 @@ export async function authorizeOrganizerEventRoute(request: NextRequest, context
   const scope = await getOrganizerScope(request);
   if (!scope) return null;
   const { id } = await context.params;
-  if (!/^[a-f0-9]{24}$/i.test(id) || !await EventDB.exists({ _id: id, organizationId: scope.organizationId })) return null;
+  if (!/^[a-f0-9]{24}$/i.test(id) || !await EventDB.exists({ _id: id, organizationId: scope.organizationId })) {
+    // An authenticated organizer must not learn whether another tenant owns
+    // this ID. Keep the same 404 as a missing event, before reading the body.
+    return Response.json({ message: "Evento não encontrado." }, { status: 404 });
+  }
   return { subject: String(scope.organizationId) + ":" + String(scope.userId) };
 }
 /** Standalone gate operators have explicit per-event grants, never organization membership. */

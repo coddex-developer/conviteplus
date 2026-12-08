@@ -1,13 +1,43 @@
 import { test, expect } from "@playwright/test";
 const observing = process.env.SECURITY_CSP_REPORT_ONLY === "true";
 
+type CspViolation = {
+  directive: string;
+  disposition: string;
+  blockedURI: string;
+  documentURI: string;
+  sourceFile: string;
+  line: number;
+  column: number;
+  originalPolicy: string;
+  trusted: boolean;
+};
+
 test("compatible CSP permits public hydration and navigation without policy violations", async ({ page }, info) => {
-  const violations: string[] = [];
-  await page.exposeFunction("recordCspDirective", (directive: string, disposition: string) => {
-    if (/^[a-z-]{1,60}$/.test(directive) && (observing || disposition === "enforce")) violations.push(directive);
+  const violations: CspViolation[] = [];
+  const observations: CspViolation[] = [];
+  await page.exposeFunction("recordCspDirective", (violation: CspViolation) => {
+    observations.push(violation);
+    if (/^[a-z-]{1,60}$/.test(violation.directive) && (observing || violation.disposition === "enforce")) violations.push(violation);
   });
   await page.addInitScript(() => document.addEventListener("securitypolicyviolation", event => {
-    void (window as unknown as { recordCspDirective: (s: string, d: string) => Promise<void> }).recordCspDirective(event.effectiveDirective, event.disposition);
+    const resource = (value: string) => {
+      try {
+        const url = new URL(value);
+        return `${url.origin}${url.pathname}`;
+      } catch { return value.slice(0,300); }
+    };
+    void (window as unknown as { recordCspDirective: (violation: CspViolation) => Promise<void> }).recordCspDirective({
+      directive: event.effectiveDirective,
+      disposition: event.disposition,
+      blockedURI: resource(event.blockedURI),
+      documentURI: resource(event.documentURI),
+      sourceFile: resource(event.sourceFile),
+      line: event.lineNumber,
+      column: event.columnNumber,
+      originalPolicy: event.originalPolicy,
+      trusted: event.isTrusted,
+    });
   }));
   for (const path of ["/", "/ingressos", "/admin/entrar", "/entrar", "/ajuda"]) {
     const response = await page.goto(path);
@@ -23,6 +53,7 @@ test("compatible CSP permits public hydration and navigation without policy viol
   await page.goto("/ingressos");
   await page.getByRole("link", { name: /Evento CI ConvitePlus/ }).click();
   await expect(page.getByRole("heading", { name: "Evento CI ConvitePlus" })).toBeVisible();
+  await info.attach("csp-policy-observations.json", { body: JSON.stringify(observations), contentType: "application/json" });
   await info.attach("csp-compatible-policy-violations.json", { body: JSON.stringify(violations), contentType: "application/json" });
   expect(violations, "The compatible policy must not break legitimate flows").toEqual([]);
 });

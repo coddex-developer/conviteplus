@@ -16,6 +16,16 @@ async function screenshot(page:Page,path:string){
  // a full-page capture. Keep the original WebKit protocol: its archived pixels
  // reproduce exactly before the extra eager-image/paint synchronization.
  if(page.context().browser()?.browserType().name()==="chromium"){
+  // The same PNG is used at two sizes. Chromium can derive the smaller decode
+  // from the first cached raster, so finish the visible navbar raster first.
+  // Discard this preparation capture; the final full-page comparison is exact.
+  let navbarVisible=false;
+  for(const logo of await page.locator("header img").all()){
+   if(!await logo.isVisible())continue;
+   await logo.evaluate(async el=>{await (el as HTMLImageElement).decode();});
+   navbarVisible=true;
+  }
+  if(navbarVisible)await page.screenshot({fullPage:false,animations:"disabled",caret:"hide"});
   const logos=page.locator("footer img");
   for(const logo of await logos.all()){
    if(!await logo.isVisible())continue;

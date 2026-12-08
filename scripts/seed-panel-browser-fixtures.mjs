@@ -11,7 +11,9 @@ try{
  const admin=new ObjectId("650000000000000000000020"),guest=new ObjectId("650000000000000000000021");
  // Share the security suite's identities; do not overwrite its E guest with a second account.
  await db.collection("userdbs").updateOne({_id:admin},{$setOnInsert:{role:"admin",login:"ci-help@example.invalid",name:"CI administrator",active:true,createdAt:now,updatedAt:now}},{upsert:true});
- await db.collection("guestaccountdbs").updateOne({_id:guest},{$setOnInsert:{name:"CI private guest 21",email:"ci-guest-21@example.invalid",emailVerified:true,active:true,emailNotificationsEnabled:false,createdAt:now,updatedAt:now}},{upsert:true});
+ // E represents a completed profile; F remains incomplete for the onboarding case.
+ // Set these fields even after the ticket seed, without replacing either identity.
+ await db.collection("guestaccountdbs").updateOne({_id:guest},{$set:{phone:"61999990021",emailNotificationsEnabled:false},$setOnInsert:{name:"CI private guest 21",email:"ci-guest-21@example.invalid",emailVerified:true,active:true,createdAt:now,updatedAt:now}},{upsert:true});
  const mfaVersion="ci-fixture-mfa-version";
  await db.collection("adminmfadbs").updateOne({subjectId:admin},{$setOnInsert:{secretEncrypted:"isolated-fixture-not-used-for-authentication",recoveryHashes:[],version:mfaVersion,lastAcceptedStep:0,enrolledAt:now,lastVerifiedAt:now}},{upsert:true});
  const credentialVersion=createHmac("sha256",process.env.SETTINGS_ENCRYPTION_KEY).update("conviteplus:admin-credentials:v1\0").update(process.env.ADMIN_USERNAME).update("\0").update(process.env.ADMIN_PASSWORD).digest("hex");

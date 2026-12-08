@@ -38,6 +38,21 @@ for(const r of roles){
   await capture(page,info.outputPath("panel-dark.png"));
  });
 }
+test("incomplete guest profile keeps onboarding while completed guest can reach the panel",async({context,page})=>{
+ await session(context,"guest","F");
+ await page.goto("/convidado");
+ const onboarding=page.getByRole("dialog",{name:"Complete seu perfil"});
+ await expect(onboarding).toBeVisible();
+ await expect(onboarding.getByRole("textbox",{name:"Nome",exact:true})).toHaveValue("CI private guest 22");
+ await page.keyboard.press("Escape");
+ await expect(onboarding).toHaveCount(0);
+ await expect(page.getByRole("heading",{name:"Olá, CI private guest 22!",exact:true})).toBeVisible();
+ await context.clearCookies();
+ await session(context,"guest","E");
+ await page.goto("/convidado");
+ await expect(page.getByRole("heading",{name:"Olá, CI private guest 21!",exact:true})).toBeVisible();
+ await expect(page.getByRole("dialog")).toHaveCount(0);
+});
 test("organizer event API isolates tenants and rejects other session roles",async({playwright})=>{
  const endpoint="/api/organizador/eventos/"+eventId;
  const checks=[{role:"organizer",letter:"A",status:200},{role:"organizer",letter:"B",status:404},{role:"guest",letter:"E",status:401},{role:"admin",letter:"D",status:401}];

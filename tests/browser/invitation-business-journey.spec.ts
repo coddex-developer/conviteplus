@@ -1,11 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { MongoClient, ObjectId } from "mongodb";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 
 const origin = "http://127.0.0.1:3100";
 const ciSecret = "ci-only-not-a-real-secret-0123456789";
-const organizationId = new ObjectId("650000000000000000000004");
-const guestId = new ObjectId("650000000000000000000021");
 
 function isolatedDatabase() {
   const uri = process.env.MONGODB_URI;
@@ -23,23 +21,41 @@ function isolatedDatabase() {
 test("draft, approved credit, publication, RSVP updates, unpublish and republish", async ({ playwright }) => {
   test.setTimeout(90000);
   const client = isolatedDatabase();
+  const organizationId = new ObjectId(), foreignOrganizationId = new ObjectId();
+  const ownerId = new ObjectId(), outsiderId = new ObjectId(), guestId = new ObjectId();
+  const ownerToken = randomBytes(32).toString("base64url"), outsiderToken = randomBytes(32).toString("base64url"), guestToken = randomBytes(32).toString("base64url");
   let eventId = new ObjectId();
   const eventName = "Jornada sintética CI " + eventId;
   const chargeId = new ObjectId();
   const eventsPath = "/api/organizador/eventos";
-  const makeApi = (role?: string, letter?: string) => playwright.request.newContext({
+  const makeApi = (role?: string, token?: string) => playwright.request.newContext({
     baseURL: origin,
     extraHTTPHeaders: {
       Origin: origin,
-      ...(role && letter ? { Cookie: "conviteplus_" + role + "_session=" + letter.repeat(43) } : {}),
+      ...(role && token ? { Cookie: "conviteplus_" + role + "_session=" + token } : {}),
     },
   });
   const [owner, outsider, guest, anonymous] = await Promise.all([
-    makeApi("organizer", "A"), makeApi("organizer", "B"), makeApi("guest", "E"), makeApi(),
+    makeApi("organizer", ownerToken), makeApi("organizer", outsiderToken), makeApi("guest", guestToken), makeApi(),
   ]);
   try {
     await client.connect();
     const db = client.db();
+    // The hub deliberately owns an unpublished draft in organization A. This
+    // lifecycle owns separate identities and organizations so the real free-draft
+    // quota, credits and RSVP state cannot depend on another suite's fixtures.
+    const now = new Date(), expiresAt = new Date(now.getTime() + 3600000);
+    await db.collection("organizationdbs").insertMany([
+      { _id: organizationId, name: "CI journey owner", active: true, createdAt: now },
+      { _id: foreignOrganizationId, name: "CI journey outsider", active: true, createdAt: now },
+    ]);
+    for (const [userId, org, token] of [[ownerId, organizationId, ownerToken], [outsiderId, foreignOrganizationId, outsiderToken]] as const) {
+      await db.collection("userdbs").insertOne({ _id: userId, name: "CI journey organizer", login: `ci-journey-${userId}@example.invalid`, role: "organizer", active: true, emailVerifiedAt: now, emailNotificationsEnabled: false, createdAt: now });
+      await db.collection("organizationmemberdbs").insertOne({ organizationId: org, userId, role: "owner", active: true });
+      await db.collection("sessiondbs").insertOne({ role: "organizer", subjectId: userId, organizationId: org, tokenHash: createHash("sha256").update(token).digest("hex"), createdAt: now, authenticatedAt: now, expiresAt });
+    }
+    await db.collection("guestaccountdbs").insertOne({ _id: guestId, name: "CI journey guest", email: `ci-journey-${guestId}@example.invalid`, emailVerified: true, active: true, emailNotificationsEnabled: false, createdAt: now });
+    await db.collection("sessiondbs").insertOne({ role: "guest", subjectId: guestId, tokenHash: createHash("sha256").update(guestToken).digest("hex"), createdAt: now, authenticatedAt: now, expiresAt });
     const settings = await db.collection("adminsettingsdbs").findOne({ key: "primary" });
     const mode = settings?.mercadoPagoTestMode === true ? "test" : "production";
     const configuredCost = settings?.publicationCreditCost;
@@ -63,6 +79,10 @@ test("draft, approved credit, publication, RSVP updates, unpublish and republish
     const draft = (await created.json()).event;
     eventId = new ObjectId(draft._id);
     expect(draft.published).toBe(false);
+    const anotherDraft = await owner.post(eventsPath, { data: { ...fields, eventName: eventName + " second draft" } });
+    expect(anotherDraft.status()).toBe(409);
+    expect((await anotherDraft.json()).message).toContain("Publique o rascunho atual");
+    expect(await db.collection("eventdbs").countDocuments({ organizationId, published: false, archivedAt: null })).toBe(1);
     const path = eventsPath + "/" + eventId;
     const rsvp = "/api/rsvp/" + eventId;
     const token = createHmac("sha256", ciSecret).update("conviteplus:event-invitation:" + eventId).digest("base64url");
@@ -159,12 +179,18 @@ test("draft, approved credit, publication, RSVP updates, unpublish and republish
   } finally {
     try {
       const db = client.db();
-      for (const name of ["rsvpdbs", "rsvpchangenotificationdbs", "eventpublicationdbs", "billingledgerdbs", "invitationrevisiondbs", "giftitemdbs"]) {
+      for (const name of ["rsvpdbs", "rsvpchangenotificationdbs", "eventpublicationdbs", "billingledgerdbs", "invitationrevisiondbs", "giftitemdbs", "emailnotificationdbs"]) {
         await db.collection(name).deleteMany({ eventId });
       }
       await db.collection("auditlogdbs").deleteMany({ resourceId: eventId });
       await db.collection("eventdbs").deleteOne({ _id: eventId, organizationId, eventName });
       await db.collection("checkoutchargedbs").deleteOne({ _id: chargeId });
+      await db.collection("notificationoutboxdbs").deleteMany({ organizationId });
+      await db.collection("sessiondbs").deleteMany({ subjectId: { $in: [ownerId, outsiderId, guestId] } });
+      await db.collection("guestaccountdbs").deleteOne({ _id: guestId });
+      await db.collection("organizationmemberdbs").deleteMany({ organizationId: { $in: [organizationId, foreignOrganizationId] } });
+      await db.collection("userdbs").deleteMany({ _id: { $in: [ownerId, outsiderId] } });
+      await db.collection("organizationdbs").deleteMany({ _id: { $in: [organizationId, foreignOrganizationId] } });
     } finally {
       await client.close();
       await Promise.all([owner.dispose(), outsider.dispose(), guest.dispose(), anonymous.dispose()]);

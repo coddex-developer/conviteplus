@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { memoryWebhookReplay } from "./helpers/security-protocols-vitest.mjs";
 import { importSecurityModule as loadImageSource } from "./helpers/security-module-vitest.mjs";
+import { createApiContract } from "../shared/http/contract.mjs";
 
 test("webhook delivery replay executes once, retries failures and isolates environments", async () => {
   const { withWebhookReplayProtection: run } = await memoryWebhookReplay();
@@ -36,12 +37,43 @@ test("resource boundary rejects foreign organizations, invalid IDs and absent ga
   const context = { params: Promise.resolve({ id: event }) };
   assert.equal(await authorizeOrganizerEventRoute({}, context), null); assert.equal(queries, 0);
   current = { ...owner, organizationId: "650000000000000000000005" };
-  assert.equal(await authorizeOrganizerEventRoute({}, context), null);
+  const foreign = await authorizeOrganizerEventRoute({}, context);
+  assert.equal(foreign.status, 404);
+  assert.deepEqual(await foreign.json(), { message: "Evento não encontrado." });
   current = owner;
-  assert.ok(await authorizeOrganizerEventRoute({}, context));
-  assert.equal(await authorizeOrganizerEventRoute({}, { params: Promise.resolve({ id: "bad-id" }) }), null);
+  assert.deepEqual(await authorizeOrganizerEventRoute({}, context), { subject: owner.organizationId + ":" + owner.userId });
+  const invalid = await authorizeOrganizerEventRoute({}, { params: Promise.resolve({ id: "bad-id" }) });
+  const missing = await authorizeOrganizerEventRoute({}, { params: Promise.resolve({ id: "650000000000000000009999" }) });
+  assert.equal(invalid.status, 404); assert.equal(missing.status, 404);
+  assert.deepEqual(await invalid.json(), await missing.json());
   assert.equal(await authorizeGateEventRoute({}, context), null);
   gate = owner; assert.ok(await authorizeGateEventRoute({}, context));
+
+  // The real contract must preserve resource denial, rather than conflate it
+  // with an absent session, and must not parse an attacker's malformed body.
+  let handlers = 0, rateChecks = 0;
+  const route = createApiContract({ consumeRate: () => { rateChecks++; return true; } })({
+    method: "PATCH", route: "/api/organizador/eventos/[id]", kind: "private",
+    authorize: authorizeOrganizerEventRoute, origin: "same-origin",
+    body: { type: "json", maxBytes: 1024 }, rate: { limit: 10, seconds: 60 },
+  }, () => { handlers++; return Response.json({ ok: true }); });
+  for (const [scope, status, code] of [[null, 401, "UNAUTHENTICATED"], [{ ...owner, organizationId: "650000000000000000000005" }, 404, "NOT_FOUND"]]) {
+    current = scope;
+    const request = new Request("https://example.invalid/api/organizador/eventos/" + event, {
+      method: "PATCH", headers: { Origin: "https://example.invalid", "Content-Type": "application/json" }, body: "{",
+    });
+    const response = await route(request, context);
+    assert.equal(response.status, status); assert.equal((await response.json()).code, code);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.ok(response.headers.get("x-request-id"));
+    assert.equal(request.bodyUsed, false);
+  }
+  assert.equal(handlers, 0); assert.equal(rateChecks, 0);
+  current = owner;
+  const allowed = await route(new Request("https://example.invalid/api/organizador/eventos/" + event, {
+    method: "PATCH", headers: { Origin: "https://example.invalid", "Content-Type": "application/json" }, body: "{}",
+  }), context);
+  assert.equal(allowed.status, 200); assert.equal(handlers, 1); assert.equal(rateChecks, 1);
 });
 
 test("retention minimizes only terminal deliveries and never expires financial records or uncertain sends", async () => {
