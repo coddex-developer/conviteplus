@@ -8,7 +8,11 @@ jobs:
   pilot:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'refactor/phase-0-audit'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      TICKETING_EXPERIMENTAL: 'false'
+      TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
+      TICKETING_ISOLATED_TEST_DATABASE: 'false'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -17,18 +21,29 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Generate candidate dependency lock in disposable checkout
-        run: npm install --save-dev --save-exact --package-lock-only --ignore-scripts vitest@5.1.2
+      - name: Generate compatible candidate dependency lock
+        run: npm install --save-dev --save-exact --package-lock-only --ignore-scripts vitest@5.1.2 @types/node@22
       - name: Verify candidate installation
         run: npm ci
       - name: Audit candidate dependency graph
         run: npm audit --audit-level=high
+      - name: Typecheck with candidate Node 22 types
+        run: npm run typecheck
       - name: Execute equivalent unit tests with Vitest
         run: |
           mkdir -p test-results
           ./node_modules/.bin/vitest run --config vitest.pilot.config.mjs
           node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; const r=JSON.parse(fs.readFileSync("test-results/vitest-pilot.json","utf8")); assert.equal(r.numTotalTests,4); assert.equal(r.numPassedTests,4); assert.equal(r.numFailedTests,0);'
-      - name: Save verified candidate lock and pilot report
+      - name: Run original unit suite before conversion
+        run: node --test --test-reporter=tap tests/*.test.mjs > test-results/node-test-baseline.tap
+      - name: Convert candidate suite in disposable checkout
+        run: node scripts/prepare-vitest-candidate.mjs
+      - name: Validate full candidate suite and case count
+        run: |
+          ./node_modules/.bin/vitest run --config vitest.candidate.config.mjs
+          node scripts/verify-vitest-parity.mjs
+      - name: Save candidate dependency and migration evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: conviteplus-vitest-pilot
@@ -36,5 +51,8 @@ jobs:
             package.json
             package-lock.json
             test-results/vitest-pilot.json
+            test-results/node-test-baseline.tap
+            test-results/vitest-candidate.json
+            test-results/vitest-migration.patch
           if-no-files-found: error
           retention-days: 14

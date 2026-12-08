@@ -126,10 +126,18 @@ jobs:
           artifact_id=$(node -p 'require("./docs/audit/visual-reference-manifest.json").artifactId')
           digest=$(node -p 'require("./docs/audit/visual-reference-manifest.json").archiveSha256')
           archive="$RUNNER_TEMP/conviteplus-visual-reference.zip"
-          curl --fail --silent --show-error --location --retry 2 \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "Accept: application/vnd.github+json" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" -o "$archive"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          if git fetch --no-tags --depth=1 origin refs/tags/audit-visual-reference-2781c3f; then
+            git show FETCH_HEAD:conviteplus-visual-reference-2781c3f.zip > "$archive"
+          else
+            curl --fail --silent --show-error --location --retry 2 \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              --header "Accept: application/vnd.github+json" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" -o "$archive"
+          fi
+          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 auth
           printf '%s  %s\n' "$digest" "$archive" | sha256sum --check --strict
           mkdir -p visual-reference
           unzip -q "$archive" -d visual-reference
