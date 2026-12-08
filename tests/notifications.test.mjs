@@ -1,27 +1,19 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { test } from "vitest";
-import ts from "typescript";
+import { test, vi, beforeEach, afterEach } from "vitest";
+import * as shared from "@/lib/email-brand-shared";
+import * as layout from "@/lib/notifications/layout";
+import * as tokens from "@/lib/notifications/unsubscribe";
+import { SAMPLE_PAYLOAD as samples } from "@/lib/notifications/samples";
 
-const loadPackage = createRequire(import.meta.url);
-
-function loadSource(filename, dependencies = {}) {
-  const source = readFileSync(new URL(`../${filename}`, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  });
-  const mod = { exports: {} };
-  const resolve = (name) => Object.hasOwn(dependencies, name) ? dependencies[name] : loadPackage(name);
-  Function("require", "module", "exports", outputText)(resolve, mod, mod.exports);
-  return mod.exports;
+const mocks=["@/lib/admin-settings","@/lib/email-brand","@/lib/mercado-pago","@/lib/mongodb","@/lib/notifications/catalog","@/lib/smtp","@/models/NotificationOutboxDB","@/models/NotificationSettingDB","@/models/UserDB","@/models/OrganizationDB","@/models/OrganizationMemberDB","@/models/CheckoutChargeDB","@/models/CheckoutOrderDB","@/models/EventDB","@/models/SubscriptionDB"];
+function resetMocks(){
+ for(const name of mocks)vi.doUnmock(name);
+ vi.resetModules();
 }
-
-process.env.JWT_SECRET = "x".repeat(40);
+beforeEach(()=>{resetMocks();vi.stubEnv("JWT_SECRET","x".repeat(40));});
+afterEach(()=>{resetMocks();vi.unstubAllEnvs();});
 const origin = "https://conviteplus.test";
 const user = "507f1f77bcf86cd799439010";
-const shared = loadSource("lib/email-brand-shared.ts");
-const layout = loadSource("lib/notifications/layout.ts", { "@/lib/email-brand-shared": shared });
 
 function memoryOutbox(rows) {
   let counter = 0;
@@ -65,7 +57,7 @@ function memoryOutbox(rows) {
   };
 }
 
-function engine({ rows = [], revalidate, user: userDoc = { login: "org@example.com", marketingOptOutAt: null }, smtp, sendError } = {}) {
+async function engine({ rows = [], revalidate, user: userDoc = { login: "org@example.com", marketingOptOutAt: null }, smtp, sendError } = {}) {
   const outbox = memoryOutbox(rows);
   const sent = [];
   const catalog = {
@@ -75,14 +67,12 @@ function engine({ rows = [], revalidate, user: userDoc = { login: "org@example.c
       money: { label: "z", category: "transactional", essential: true, defaultEnabled: true, defaultDelayMinutes: 0, render: () => ({ subject: "Pago", heading: "Pago", paragraphs: ["Texto"] }) },
     },
   };
-  const lib = loadSource("lib/notifications/outbox.ts", {
+  const deps = {
     "@/lib/admin-settings": { getSmtpSettings: async () => smtp ?? { host: "h", port: 465, username: "u", password: "p", enabled: true } },
     "@/lib/email-brand": { resolveBrandOrigin: async () => origin },
     "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "production" },
     "@/lib/mongodb": async () => {},
     "@/lib/notifications/catalog": catalog,
-    "@/lib/notifications/layout": layout,
-    "@/lib/notifications/unsubscribe": loadSource("lib/notifications/unsubscribe.ts"),
     "@/lib/smtp": {
       describeSmtpError: () => "falha",
       isSmtpConfigured: (config) => Boolean(config.host),
@@ -96,14 +86,19 @@ function engine({ rows = [], revalidate, user: userDoc = { login: "org@example.c
     "@/models/NotificationSettingDB": { find: () => ({ lean: async () => [] }) },
     "@/models/UserDB": { findOne: () => ({ select: () => ({ lean: async () => userDoc }) }), updateOne:async()=>({matchedCount:1}) },
     "@/models/OrganizationDB":{exists:async()=>true}, "@/models/OrganizationMemberDB":{exists:async()=>true},
-  });
+  };
+  resetMocks();
+  for(const [name,dependency] of Object.entries(deps)){
+    vi.doMock(name,()=>name.startsWith("@/models/")||name==="@/lib/mongodb"?{default:dependency}:dependency);
+  }
+  const lib=await import("@/lib/notifications/outbox");
   return { lib, rows: outbox.rows, sent };
 }
 
 const due = (extra = {}) => ({ _id: "r1", type: "welcome", category: "transactional", mode:"production", status: "scheduled", recipientUserId: user, nextAttemptAt: new Date(0), attempts: 0, sendStartedAt: null, payload: {}, ...extra });
 
 test("enqueue is idempotent per business event and skips disabled automations", async () => {
-  const { lib, rows } = engine();
+  const { lib, rows } = await engine();
   const input = { type: "welcome", recipientUserId: user, dedupeKey: "welcome:1", mode: "production" };
   assert.equal(await lib.enqueueNotification(input), true);
   assert.equal(await lib.enqueueNotification(input), false);
@@ -114,7 +109,7 @@ test("enqueue is idempotent per business event and skips disabled automations", 
 });
 
 test("worker sends accepted mail with the shared layout and records the SMTP message id", async () => {
-  const { lib, rows, sent } = engine({ rows: [due()] });
+  const { lib, rows, sent } = await engine({ rows: [due()] });
   await lib.processOutbox({ now: new Date(10_000) });
   assert.equal(rows[0].status, "accepted");
   assert.equal(rows[0].messageId, "<id@test>");
@@ -124,7 +119,7 @@ test("worker sends accepted mail with the shared layout and records the SMTP mes
 });
 
 test("revalidation cancels stale automations before sending", async () => {
-  const { lib, rows, sent } = engine({ rows: [due()], revalidate: async () => ({ action: "cancel", reason: "Convite já criado" }) });
+  const { lib, rows, sent } = await engine({ rows: [due()], revalidate: async () => ({ action: "cancel", reason: "Convite já criado" }) });
   await lib.processOutbox();
   assert.equal(rows[0].status, "cancelled");
   assert.equal(rows[0].reason, "Convite já criado");
@@ -132,52 +127,52 @@ test("revalidation cancels stale automations before sending", async () => {
 });
 
 test("commercial mail respects opt-out, includes unsubscribe and honors the frequency gap", async () => {
-  const optedOut = engine({ rows: [due({ type: "promo", category: "commercial" })], user: { login: "a@b.co", marketingOptOutAt: new Date() } });
+  const optedOut = await engine({ rows: [due({ type: "promo", category: "commercial" })], user: { login: "a@b.co", marketingOptOutAt: new Date() } });
   await optedOut.lib.processOutbox();
   assert.equal(optedOut.rows[0].status, "suppressed");
   assert.equal(optedOut.sent.length, 0);
 
-  const ok = engine({ rows: [due({ type: "promo", category: "commercial" })] });
+  const ok = await engine({ rows: [due({ type: "promo", category: "commercial" })] });
   await ok.lib.processOutbox();
   assert.equal(ok.rows[0].status, "accepted");
   assert.match(ok.sent[0].html, /api\/notificacoes\/descadastrar\?token=/);
 
-  const recent = engine({ rows: [due({ type: "promo", category: "commercial" }), due({ _id: "old", status: "accepted", category: "commercial", sentAt: new Date(Date.now() - 3600_000), nextAttemptAt: new Date(Date.now() + 1e9) })] });
+  const recent = await engine({ rows: [due({ type: "promo", category: "commercial" }), due({ _id: "old", status: "accepted", category: "commercial", sentAt: new Date(Date.now() - 3600_000), nextAttemptAt: new Date(Date.now() + 1e9) })] });
   await recent.lib.processOutbox({ now: new Date() });
   assert.equal(recent.rows[0].status, "scheduled");
   assert.equal(recent.sent.length, 0);
 });
 
 test("SMTP failures retry with backoff and never drop the record; unknown outcomes are not resent", async () => {
-  const temporary = engine({ rows: [due()], sendError: Object.assign(new Error("x"), { responseCode: 421, command: "RCPT TO" }) });
+  const temporary = await engine({ rows: [due()], sendError: Object.assign(new Error("x"), { responseCode: 421, command: "RCPT TO" }) });
   await temporary.lib.processOutbox({ now: new Date(0) });
   assert.equal(temporary.rows[0].status, "scheduled");
   assert.ok(temporary.rows[0].nextAttemptAt.getTime() > 0);
 
-  const permanent = engine({ rows: [due()], sendError: Object.assign(new Error("x"), { responseCode: 550, command: "RCPT TO" }) });
+  const permanent = await engine({ rows: [due()], sendError: Object.assign(new Error("x"), { responseCode: 550, command: "RCPT TO" }) });
   await permanent.lib.processOutbox();
   assert.equal(permanent.rows[0].status, "failed");
 
-  const unknown = engine({ rows: [due()], sendError: Object.assign(new Error("x"), { code: "ETIMEDOUT", command: "DATA" }) });
+  const unknown = await engine({ rows: [due()], sendError: Object.assign(new Error("x"), { code: "ETIMEDOUT", command: "DATA" }) });
   await unknown.lib.processOutbox();
   assert.equal(unknown.rows[0].status, "uncertain");
 
-  const crashed = engine({ rows: [due({ status: "processing", leaseUntil: new Date(0), sendStartedAt: new Date(0) })] });
+  const crashed = await engine({ rows: [due({ status: "processing", leaseUntil: new Date(0), sendStartedAt: new Date(0) })] });
   await crashed.lib.processOutbox();
   assert.equal(crashed.rows[0].status, "uncertain");
   assert.equal(crashed.sent.length, 0);
 });
 
 test("SMTP not configured postpones instead of failing and all automated mail respects the global SMTP switch", async () => {
-  const off = engine({ rows: [due()], smtp: { host: "", enabled: false } });
+  const off = await engine({ rows: [due()], smtp: { host: "", enabled: false } });
   await off.lib.processOutbox({ now: new Date(0) });
   assert.equal(off.rows[0].status, "scheduled");
 
   const disabled = { host: "h", port: 1, username: "u", password: "p", enabled: false };
-  const essential = engine({ rows: [due({ type: "money" })], smtp: disabled });
+  const essential = await engine({ rows: [due({ type: "money" })], smtp: disabled });
   await essential.lib.processOutbox();
   assert.equal(essential.rows[0].status, "scheduled");
-  const optional = engine({ rows: [due()], smtp: disabled });
+  const optional = await engine({ rows: [due()], smtp: disabled });
   await optional.lib.processOutbox({ now: new Date(0) });
   assert.equal(optional.rows[0].status, "scheduled");
 });
@@ -193,38 +188,33 @@ test("layout escapes content, builds absolute CTA links and only shows unsubscri
   assert.ok(layout.renderNotificationEmail({ subject: "s", heading: "h", paragraphs: [] }, origin, `${origin}/u`).html.includes("Deixar de receber"));
 });
 
-test("official logo is applied to template slots, injected when missing and falls back to text without a domain", () => {
+test("official logo is applied to template slots, injected when missing and falls back to text without a domain", async () => {
   const logo = shared.brandLogoHtml(origin);
   assert.ok(logo.includes(`${origin}/api/public/brand-logo?variant=full`));
   assert.ok(logo.includes('alt="ConvitePlus"'));
   assert.ok(shared.brandLogoHtml(null).includes("Convite"));
   assert.ok(shared.previewWithBrandLogo("<p><!--conviteplus-logo--></p>", origin).includes("brand-logo"));
-  const brand = loadSource("lib/email-brand.ts", { "@/lib/email-brand-shared": shared });
-  process.env.PUBLIC_APP_URL = origin;
+  vi.stubEnv("PUBLIC_APP_URL",origin);
+  const brand=await import("@/lib/email-brand");
   return brand.applyBrandLogo("<html><body><p>Oi</p></body></html>").then(async (html) => {
     assert.ok(html.includes("<body><div") && html.includes("brand-logo"));
     assert.ok((await brand.applyBrandLogo("<p><!--conviteplus-logo--></p>")).includes("brand-logo"));
-    delete process.env.PUBLIC_APP_URL;
   });
 });
 
 test("unsubscribe tokens are bound to the user and reject tampering", () => {
-  const tokens = loadSource("lib/notifications/unsubscribe.ts");
   const token = tokens.createUnsubscribeToken(user);
   assert.equal(tokens.readUnsubscribeToken(token), user);
   assert.equal(tokens.readUnsubscribeToken(token.replace(user, "507f1f77bcf86cd799439011")), null);
   assert.equal(tokens.readUnsubscribeToken("lixo"), null);
 });
 
-test("every catalog notification renders with sample data and essential financial mail cannot be disabled", () => {
+test("every catalog notification renders with sample data and essential financial mail cannot be disabled", async () => {
   const stub = new Proxy({}, { get: () => ({ exists: async () => null, find: () => ({ select: () => ({ lean: async () => [] }) }), findOne: () => ({ select: () => ({ lean: async () => null }) }) }) });
-  const catalog = loadSource("lib/notifications/catalog.ts", {
-    "@/lib/billing-display": loadSource("lib/billing-display.ts"),
-    "@/lib/timezone": loadSource("lib/timezone.ts"),
-    "@/models/CheckoutChargeDB": stub, "@/models/CheckoutOrderDB": stub, "@/models/EventDB": stub,
-    "@/models/OrganizationMemberDB": stub, "@/models/UserDB": stub, "@/models/OrganizationDB":stub, "@/models/SubscriptionDB":stub,
-  });
-  const samples = loadSource("lib/notifications/samples.ts").SAMPLE_PAYLOAD;
+  for(const name of ["CheckoutChargeDB","CheckoutOrderDB","EventDB","OrganizationMemberDB","UserDB","OrganizationDB","SubscriptionDB"]){
+    vi.doMock("@/models/"+name,()=>({default:stub}));
+  }
+  const catalog=await import("@/lib/notifications/catalog");
   for (const [type, def] of Object.entries(catalog.NOTIFICATION_CATALOG)) {
     const email = layout.renderNotificationEmail(def.render(samples), origin);
     assert.ok(email.subject && email.html.includes("<!--conviteplus-logo-->"), type);
