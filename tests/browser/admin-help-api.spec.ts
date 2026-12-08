@@ -32,12 +32,19 @@ test("admin help API rejects invalid requests and atomically audits a valid save
   const row=await db.collection("helparticledbs").findOne({slug});expect(row?.title).toBe(article.title);
   expect(await db.collection("auditlogdbs").countDocuments({actorId:actor,resourceId:row?._id,action:"help.draft"})).toBe(1);
 
-  for(const endpoint of ["/api/admin/logs","/api/admin/saude"]){
+  for(const endpoint of ["/api/admin/logs","/api/admin/saude","/api/dashboard/notifications/history","/api/dashboard/email-notifications","/api/atendimento/notificacoes?role=admin"]){
    const noAccess=await anonymous.get(endpoint);expect(noAccess.status()).toBe(401);
    const response=await admin.get(endpoint);expect(response.status()).toBe(200);
    expect(response.headers()["cache-control"]).toBe("private, no-store");
    expect(response.headers()["x-request-id"]).toBeTruthy();
   }
+  const history=await admin.get("/api/dashboard/notifications/history?page=0");
+  expect((await history.json()).pagination).toEqual(expect.objectContaining({page:1,pageSize:20}));
+  const emails=await admin.get("/api/dashboard/email-notifications?page=1001");
+  expect((await emails.json()).pagination).toEqual(expect.objectContaining({page:1000,pageSize:20}));
+  expect((await admin.get("/api/atendimento/notificacoes?role=organizer")).status()).toBe(401);
+  const notices=await admin.get("/api/atendimento/notificacoes?role=admin");
+  expect(await notices.json()).toEqual(expect.objectContaining({count:expect.any(Number),notices:expect.any(Array)}));
   const badFilter=await admin.get("/api/admin/logs?organizationId=bad");
   expect(badFilter.status()).toBe(400);expect((await badFilter.json()).code).toBe("INVALID_QUERY");
   const featurePath="/api/admin/funcionalidades";
