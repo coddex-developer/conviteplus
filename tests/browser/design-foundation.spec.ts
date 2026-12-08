@@ -148,3 +148,35 @@ test("custom time picker confirms exact minutes, enforces bounds and retains the
  await expect(page.getByText("Horário enviado: 18:37")).toBeVisible();
  await expect(page.locator('input[type="time"],input[type="date"]')).toHaveCount(0);
 });
+
+
+test("responsive sheet stays in scope and restores focus after cancellation",async({page},info)=>{
+ test.skip(process.env.VERCEL_ENV!=="preview","Catalog requires preview");
+ await page.setViewportSize(info.project.name==="desktop"?{width:1440,height:900}:{width:390,height:844});
+ await page.goto("/dev/ui");
+ await expect(page.locator('[data-foundation-ready="true"]')).toBeVisible();
+ await page.getByRole("button",{name:"Escuro",exact:true}).click();
+ const trigger=page.getByRole("button",{name:"Abrir filtros de exemplo"});
+ await trigger.click();
+ const sheet=page.getByRole("dialog",{name:"Filtros de exemplo"});
+ await expect(sheet).toBeVisible();
+ await expect(sheet).toHaveCSS("background-color","rgb(34, 37, 50)");
+ await expect(sheet.getByRole("button",{name:"Cancelar",exact:true})).toBeFocused();
+ const geometry=await sheet.evaluate(el=>{const r=el.getBoundingClientRect();return {right:r.right,bottom:r.bottom,width:r.width,viewport:innerWidth,height:innerHeight};});
+ expect(Math.abs(geometry.right-geometry.viewport)).toBeLessThanOrEqual(2);
+ expect(Math.abs(geometry.bottom-geometry.height)).toBeLessThanOrEqual(2);
+ if(info.project.name==="desktop")expect(geometry.width).toBeLessThan(geometry.viewport);
+ else expect(geometry.width).toBeCloseTo(geometry.viewport,0);
+ const axe=await new AxeBuilder({page}).include('dialog[open]').withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+ expect(axe.violations.map(v=>v.id)).toEqual([]);
+ await page.screenshot({path:info.outputPath("foundation-sheet-dark.png"),animations:"disabled"});
+ await page.keyboard.press("Escape");
+ await expect(sheet).not.toBeVisible();
+ await expect(trigger).toBeFocused();
+ await expect(page.getByText("Filtros de demonstração aplicados.")).toHaveCount(0);
+ await trigger.click();
+ await sheet.getByRole("button",{name:"Aplicar filtros"}).click();
+ await expect(sheet).not.toBeVisible();
+ await expect(trigger).toBeFocused();
+ await expect(page.getByText("Filtros de demonstração aplicados.")).toBeVisible();
+});
