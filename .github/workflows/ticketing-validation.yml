@@ -9,7 +9,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with:
@@ -75,6 +75,7 @@ jobs:
         run: |
           node scripts/seed-ticket-browser-fixtures.mjs
           node scripts/seed-invitation-browser-fixtures.mjs
+          node scripts/seed-panel-browser-fixtures.mjs
           npx playwright test
         env:
           MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
@@ -82,6 +83,8 @@ jobs:
           SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
           NEXT_TELEMETRY_DISABLED: '1'
           VERCEL_ENV: preview
+          ADMIN_USERNAME: ci-admin@example.invalid
+          ADMIN_PASSWORD: ci-only-admin-fixture-password
           TICKETING_EXPERIMENTAL: 'true'
           TICKETING_FREE_ENABLED: 'true'
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
@@ -98,6 +101,17 @@ jobs:
             test-results/**/closed.png
             test-results/**/dark-root.png
             test-results/**/geometry.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save panel and performance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-panel-performance
+          path: |
+            test-results/**/panel-*.png
+            test-results/**/panel-audit.json
+            test-results/**/performance.json
           if-no-files-found: warn
           retention-days: 14
       - name: Remove test database container
