@@ -104,6 +104,15 @@ jobs:
           TICKETING_EXPERIMENTAL: 'false'
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'false'
+      - name: Measure emitted client bundles by route
+        run: node scripts/audit-bundle.mjs
+      - name: Save route bundle evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-route-bundles
+          path: test-results/bundle/routes.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Install test browsers
         run: npx playwright install --with-deps chromium webkit
       - name: Browser and accessibility regression tests
