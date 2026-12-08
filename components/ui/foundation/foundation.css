@@ -253,3 +253,6 @@ textarea.cp-foundation-control { min-height:100px; max-height:240px; overflow-y:
 .cp-foundation-scope [hidden] { display:none !important; }
 
 .cp-foundation-profilePilot { padding:clamp(1rem,3vw,1.5rem); border:1px solid var(--app-line); border-radius:var(--app-radius-card); background:var(--app-surface); }
+
+/* Only actual interactive controls are targets; hidden form proxies are not. */
+.cp-foundation-scope button:not([aria-hidden="true"]), .cp-foundation-scope [role="tab"], .cp-foundation-scope select, .cp-foundation-scope textarea, .cp-foundation-scope input:not([type="checkbox"]):not([type="radio"]):not([aria-hidden="true"]):not([type="hidden"]):not([type="file"]) { min-height:44px; }

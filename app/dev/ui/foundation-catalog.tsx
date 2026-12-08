@@ -13,10 +13,12 @@ import styles from "@/components/ui/foundation/foundation-styles";
 
 export function FoundationCatalog({initialTheme}:{initialTheme:AppTheme}){
  const [theme,setTheme]=useState<AppTheme>(initialTheme);
+ const [ready,setReady]=useState(false);
+ useEffect(()=>{const id=requestAnimationFrame(()=>setReady(true));return()=>cancelAnimationFrame(id);},[]);
  useEffect(()=>{document.cookie=themeCookie(theme,window.location.protocol==="https:");},[theme]);
  const [message,setMessage]=useState("");
  const [image,setImage]=useState<File|null>(null);
- return <div className={styles.scope} data-cp-app-scope="candidate" data-theme={theme}>
+ return <div className={styles.scope} data-cp-app-scope="candidate" data-foundation-ready={ready?"true":"false"} data-theme={theme}>
   <Toaster id="cp-catalog" theme={theme} position="bottom-right" richColors closeButton/>
   <main className={styles.shell}>
    <header className={styles.header}>

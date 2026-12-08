@@ -61,10 +61,10 @@ function TimeSegment({label,value,onChange,max}:{label:string;value:string;onCha
     onChange={e=>onChange(e.currentTarget.value.replace(/\D/g,"").slice(0,2))}
     onBlur={()=>{if(value.length===1)onChange(value.padStart(2,"0"));}}
     onKeyDown={e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();step(e.key==="ArrowUp"?1:-1);}}}
-    className="h-[4.75rem] min-w-0 flex-1 border-0 bg-transparent px-1 text-center text-2xl font-semibold tabular-nums shadow-none"/>
+    className="h-[5.75rem] min-w-0 flex-1 border-0 bg-transparent px-1 text-center text-2xl font-semibold tabular-nums shadow-none"/>
    <div className="flex shrink-0 flex-col gap-0.5">
-    <Button type="button" variant="ghost" size="sm" aria-label={"Aumentar "+label.toLowerCase()} className="h-9 w-8 px-0" onClick={()=>step(1)}><ChevronUp aria-hidden="true" className="size-4"/></Button>
-    <Button type="button" variant="ghost" size="sm" aria-label={"Diminuir "+label.toLowerCase()} className="h-9 w-8 px-0" onClick={()=>step(-1)}><ChevronDown aria-hidden="true" className="size-4"/></Button>
+    <Button type="button" variant="ghost" size="sm" aria-label={"Aumentar "+label.toLowerCase()} className="min-h-11 min-w-11 px-0" onClick={()=>step(1)}><ChevronUp aria-hidden="true" className="size-4"/></Button>
+    <Button type="button" variant="ghost" size="sm" aria-label={"Diminuir "+label.toLowerCase()} className="min-h-11 min-w-11 px-0" onClick={()=>step(-1)}><ChevronDown aria-hidden="true" className="size-4"/></Button>
    </div>
   </div>
  </div>;
