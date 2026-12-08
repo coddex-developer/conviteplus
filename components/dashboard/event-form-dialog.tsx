@@ -1,6 +1,7 @@
 "use client";
 
-import { eventImageUploadParameters, validatedImageUpload } from "@/lib/cloudinary-upload-policy";
+import { prepareImageForUpload } from "@/lib/client-image-upload";
+
 import { SchedulePicker } from "@/components/ui/schedule-picker";
 
 
@@ -84,7 +85,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
   const [saving, setSaving] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
-  const [imageSource, setImageSource] = useState<ImageSource>("url");
+  const [imageSource, setImageSource] = useState<ImageSource>(event ? "url" : "upload");
   const [locationSource, setLocationSource] =
     useState<LocationSource>("manual");
   const [locationQuery, setLocationQuery] = useState("");
@@ -201,74 +202,14 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
       throw new Error("A imagem deve ter no máximo 5 MB.");
     }
 
-    const signatureResponse = await fetch("/api/dashboard/uploads/image", {
-      method: "POST",
-      cache: "no-store",
+    const body = new FormData();
+    body.set("file", await prepareImageForUpload(file));
+    const response = await fetch("/api/dashboard/uploads/image", {
+      method: "POST", body, cache: "no-store", signal: AbortSignal.timeout(60_000),
     });
-    const signatureData = (await signatureResponse.json()) as {
-      cloudName?: string;
-      apiKey?: string;
-      timestamp?: number;
-      folder?: string;
-      publicId?: string;
-      signature?: string;
-      parameters?: Record<string, string>;
-      message?: string;
-    };
-    if (
-      !signatureResponse.ok ||
-      !signatureData.cloudName ||
-      !signatureData.apiKey ||
-      !signatureData.timestamp ||
-      !signatureData.folder ||
-      !signatureData.publicId ||
-      !signatureData.signature ||
-      !signatureData.parameters
-    ) {
-      throw new Error(
-        signatureData.message ?? "Não foi possível preparar o envio.",
-      );
-    }
-
-    const uploadData = new FormData();
-    uploadData.set("file", file);
-    uploadData.set("api_key", signatureData.apiKey);
-    for (const [key, value] of Object.entries(eventImageUploadParameters(signatureData.folder, signatureData.publicId, signatureData.timestamp))) {
-      if (signatureData.parameters[key] !== value) throw new Error("Parâmetros de upload inválidos.");
-      uploadData.set(key, value);
-    }
-    uploadData.set("signature", signatureData.signature);
-    const uploadResponse = await fetch(
-      `https://api.cloudinary.com/v1_1/${encodeURIComponent(signatureData.cloudName)}/image/upload`,
-      { method: "POST", body: uploadData },
-    );
-    const uploadResult = (await uploadResponse.json()) as {
-      secure_url?: string;
-      resource_type?: string;
-      public_id?: string;
-      format?: string;
-      bytes?: number;
-      error?: { message?: string };
-    };
-    const imageUrl = validatedImageUpload(uploadResult, signatureData.cloudName, signatureData.folder, signatureData.publicId);
-    if (!uploadResponse.ok || !imageUrl) {
-      const cloudinaryError = uploadResult.error?.message;
-      if (
-        cloudinaryError &&
-        /forbidden|missing permissions|actions\s*=\s*\["?create/i.test(
-          cloudinaryError,
-        )
-      ) {
-        throw new Error(
-          "O Cloudinary bloqueou a criação do upload por falta de permissão. Peça ao administrador da conta para liberar a permissão de upload/criação para esta API Key ou configure uma chave com esse acesso.",
-        );
-      }
-      throw new Error(
-        "O Cloudinary não conseguiu armazenar a imagem.",
-      );
-    }
-
-    return imageUrl;
+    const result = await response.json() as { url?: string; message?: string };
+    if (!response.ok || typeof result.url !== "string") throw new Error(result.message ?? "Não foi possível enviar a imagem.");
+    return result.url;
   }
 
   async function submit(formEvent: FormEvent<HTMLFormElement>) {
@@ -411,6 +352,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                   type="url"
                   value={form.image}
                 />
+                <span className="block text-xs font-normal text-muted-foreground">Use uma imagem do Cloudinary ou Unsplash. Para outros arquivos, escolha importar do dispositivo. A imagem atual pode ser mantida.</span>
               </label>
             ) : (
               <label className="space-y-2 text-sm font-medium sm:col-span-2">

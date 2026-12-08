@@ -19,5 +19,9 @@ schema.index({ organizationId: 1, createdAt: -1 });
 schema.index({ resourceId: 1, createdAt: -1 });
 schema.index({ operationKey: 1 }, { unique: true, sparse: true });
 
+// Critical audit receipts are append-only through the application model.
+schema.pre(/^(update|replace|delete|findOneAnd)/, function () { throw new Error("AUDIT_APPEND_ONLY"); });
+schema.pre("save", function () { if (!this.isNew && this.isModified()) throw new Error("AUDIT_APPEND_ONLY"); });
+
 const AuditLogDB = mongoose.models.AuditLogDB || mongoose.model("AuditLogDB", schema);
 export default AuditLogDB;

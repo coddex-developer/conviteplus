@@ -215,7 +215,9 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
 
   const googleError = searchParams.get("googleError");
   const googleErrorMessage =
-    googleError === "already_linked"
+    googleError === "verify_email"
+      ? "Confirme este endereço por código de e-mail antes de vincular o Google."
+      : googleError === "already_linked"
       ? "Esta conta Google já está vinculada a outra conta de convidado."
       : googleError === "email_in_use"
         ? "O e-mail Google já está associado a outra conta."

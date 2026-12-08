@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated dependencies, build output and redacted scanner reports are not project source"
+paths = ['''(^|/)(node_modules|\.next|test-results|playwright-report)/''']
+
+[[allowlists]]
+description = "Explicitly synthetic isolated-test key values; never a real credential"
+regexTarget = "secret"
+regexes = ['''^ci-only-not-a-real-(secret|key)-[0-9]+$''', '''^synthetic-test-only-secret-[0-9]+$''', '''^ci-only-help-fixture-password$''']

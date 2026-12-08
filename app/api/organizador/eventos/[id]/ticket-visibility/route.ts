@@ -1,3 +1,5 @@
+import { isSameOriginMutation } from "@/shared/http/route";
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
 import { withApiContract } from "@/shared/http/contract";
 import {z} from "zod";
 import {readSmallJson} from "@/lib/ticketing/request-body";
@@ -14,7 +16,7 @@ import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
  const result=(code:string,status=200)=>NextResponse.json({code},{status,headers:{"Cache-Control":"private,no-store"}});
  if((await ticketValue("TICKETING_EXPERIMENTAL"))!=="true")return result("NOT_FOUND",404);
- if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result("FORBIDDEN",403);
+ if(!isSameOriginMutation(request)||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result("FORBIDDEN",403);
  const {id}=await params;const parsed=z.object({publicListing:z.boolean(),waitlistEnabled:z.boolean()}).strict().safeParse(await readSmallJson(request,256));
  if(!/^[a-f0-9]{24}$/i.test(id)||!parsed.success)return result("INVALID",400);const b=parsed.data;
  try{
@@ -35,7 +37,7 @@ export const POST = withApiContract({
   method: "POST", route: "/api/organizador/eventos/[id]/ticket-visibility", kind: "private",
   async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
   unauthorizedStatus: 403,
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeOrganizerEventRoute,
   body: { type: "json", maxBytes: 256 }, origin: "same-origin",
   rate: { limit: 60, seconds: 60 },
 }, handlePOST);

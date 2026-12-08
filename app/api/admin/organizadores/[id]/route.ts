@@ -2,7 +2,7 @@ import { withApiContract, logApiError } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
 import { sendAccountAccessEmail } from "@/lib/account-access-email";
 import { recordAudit } from "@/lib/audit";
 import { revokeSubjectSessions } from "@/lib/session";
@@ -123,14 +123,14 @@ async function handleDELETE(request: NextRequest, { params }: { params: Promise<
 
 export const PATCH = withApiContract({
   method: "PATCH", route: "/api/admin/organizadores/[id]", kind: "private",
-  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
   body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
   rate: { limit: 20, seconds: 60 },
 }, handlePATCH);
 
 export const DELETE = withApiContract({
   method: "DELETE", route: "/api/admin/organizadores/[id]", kind: "private",
-  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
   body: { type: "none" }, origin: "same-origin",
   rate: { limit: 20, seconds: 60 },
 }, handleDELETE);

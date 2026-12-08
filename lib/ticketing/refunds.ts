@@ -1,3 +1,4 @@
+import { lockGuestForWrite } from "@/lib/privacy/guard";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {queueOrderNotice} from "./notices";
 import { randomUUID } from "node:crypto";
@@ -10,7 +11,6 @@ import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import { marketplaceSettings, sellerCredentials, isSellerOwner, type Scope } from "./marketplace";
 import { verifyPayment } from "./payment-verification";
 import { reconcileTestPayment } from "./orders";
-import GuestAccountDB from "@/models/GuestAccountDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import {orderSeatIds} from "./order-seats";
 const unused = { status: "issued" };
@@ -19,7 +19,7 @@ export async function requestRefund(id: string, accountId: string, reason: strin
   return withDbTransaction(async session => {
     const order = await EventTicketOrderDB.findOne({ _id: id, accountId, mode: settings.mode, status: "approved", financialReview: { $ne: true }, refundState: { $in: [null,"none"] } }).session(session);
     if (!order) return false;
-    if (!await GuestAccountDB.exists({ _id: accountId, active: { $ne: false }, emailVerified: true }).session(session)) return false;
+    if (!await lockGuestForWrite(accountId, session)) return false;
     await EventDB.updateOne({ _id: order.eventId, organizationId: order.organizationId }, { $inc: { guestQuotaGuard: 1 } }, { session });
     if (await EventTicketDB.countDocuments({_id:{$in:orderSeatIds(order)},orderId:order._id,accountId,$or:[{holderAccountId:null},{holderAccountId:accountId}],...unused}).session(session)!==orderSeatIds(order).length) return false;
     const saved = await EventTicketOrderDB.updateOne({ _id: order._id, refundState: { $in: [null,"none"] }, status: "approved" }, { $set: { refundState: "requested", refundRequestedAt: new Date(), refundReason: reason } }, { session });

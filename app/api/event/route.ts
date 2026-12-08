@@ -1,3 +1,5 @@
+import { allowedNewEventCover } from "@/lib/cloudinary-upload-policy";
+import { claimEventImages, ImageOwnershipError } from "@/lib/managed-event-images";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -41,16 +43,19 @@ async function handlePOST(req: NextRequest) {
     );
   }
 
+  if (!allowedNewEventCover(result.data.image)) return NextResponse.json({ message: "Envie a imagem pelo dispositivo ou use uma imagem do catálogo." }, { status: 400 });
   try {
     const event = await withDbTransaction(async (session) => {
       const created = new EventDB(result.data);
       created.slug = eventSlug(created.eventName, String(created._id));
+      await claimEventImages(result.data, { type: "admin", id: actor.id }, String(created._id), session);
       await created.save({ session });
       await recordAudit({ actorId: actor.id, role: "admin", resourceId: created._id, action: "event.create" }, session);
       return created;
     });
     return NextResponse.json(event, { status: 201 });
-  } catch {
+  } catch (error) {
+    if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
     logApiError("/api/event");
     return NextResponse.json(
       { message: "Erro interno no servidor" },

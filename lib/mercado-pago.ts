@@ -49,9 +49,11 @@ export function validMercadoPagoSignature(secret: string, id: string, requestId:
   const timestamp = timestamps[0][1];
   const hash = hashes[0][1];
   if (!/^(?:\d{10}|\d{13})$/.test(timestamp ?? "") || !/^[a-f0-9]{64}$/i.test(hash ?? "") || pieces.some(part => part.length !== 2)) return false;
-  // Accept seconds or milliseconds. A fresh signature never replaces provider-side reconciliation.
+  // Accept seconds or milliseconds. Provider retries may retain the original timestamp.
+  // Future clock skew is bounded; durable delivery receipts and financial reconciliation
+  // handle old/replayed signatures without discarding legitimate delayed notifications.
   const signedAt = Number(timestamp) * (timestamp.length === 10 ? 1000 : 1);
-  if (Math.abs(now - signedAt) > 10 * 60 * 1000) return false;
+  if (signedAt - now > 10 * 60 * 1000) return false;
   const message = `id:${id.toLowerCase()};request-id:${requestId};ts:${timestamp};`;
   return timingSafeEqual(createHmac("sha256", secret).update(message).digest(), Buffer.from(hash, "hex"));
 }

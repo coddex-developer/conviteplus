@@ -1,3 +1,6 @@
+import { isSameOriginMutation } from "@/shared/http/route";
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
+import { ImageOwnershipError } from "@/lib/managed-event-images";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { resolveProfilePictures } from "@/lib/shared-profile-picture";
 import mongoose from "mongoose";
@@ -129,6 +132,7 @@ async function handleGET(request: NextRequest, { params }: Context) {
       },
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
     if (error instanceof BillingError) {
       return NextResponse.json({
         code: error.code,
@@ -148,7 +152,7 @@ async function handlePATCH(request: NextRequest, { params }: Context) {
     const { id } = await params;
     if (!mongoose.isObjectIdOrHexString(id)) return notFound();
 
-    if(request.headers.get("origin")!==request.nextUrl.origin)return NextResponse.json({message:"Origem não autorizada"},{status:403});
+    if(!isSameOriginMutation(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
     const rawBody = await request.json().catch(() => null);
     const confirmTicketChange=Boolean(rawBody&&typeof rawBody==="object"&&rawBody.confirmTicketChange===true);
     const preferredKind = typeof rawBody === "object" && rawBody !== null && "benefitKind" in rawBody &&
@@ -175,6 +179,7 @@ async function handlePATCH(request: NextRequest, { params }: Context) {
     const event = await updateOrganizerEvent(scope, id, body.data, preferredKind,confirmTicketChange);
     return event ? NextResponse.json({ event }) : notFound();
   } catch (error) {
+    if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
     if (error instanceof BillingError) {
       return NextResponse.json({
         code: error.code,
@@ -212,21 +217,21 @@ async function handleDELETE(request: NextRequest, { params }: Context) {
 
 export const GET = withApiContract({
   method: "GET", route: "/api/organizador/eventos/[id]", kind: "private",
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeOrganizerEventRoute,
   body: { type: "none" }, origin: "none",
   rate: { limit: 120, seconds: 60 },
 }, handleGET);
 
 export const PATCH = withApiContract({
   method: "PATCH", route: "/api/organizador/eventos/[id]", kind: "private",
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeOrganizerEventRoute,
   body: { type: "json", maxBytes: 196608 }, origin: "same-origin",
   rate: { limit: 60, seconds: 60 },
 }, handlePATCH);
 
 export const DELETE = withApiContract({
   method: "DELETE", route: "/api/organizador/eventos/[id]", kind: "private",
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeOrganizerEventRoute,
   body: { type: "none" }, origin: "same-origin",
   rate: { limit: 60, seconds: 60 },
 }, handleDELETE);

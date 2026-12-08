@@ -5,7 +5,7 @@ import {
   getAdminSession,
 } from "@/lib/admin-auth";
 import { recordAudit } from "@/lib/audit";
-import { clearSessionCookie, endSession, issueSession, revokeSubjectSessions } from "@/lib/session";
+import { clearSessionCookie, endSession, revokeSubjectSessions } from "@/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 import {ipAddress} from "@vercel/functions";
@@ -15,11 +15,20 @@ import {readSmallJson} from "@/lib/ticketing/request-body";
 import {allowFinancialAction} from "@/lib/ticketing/financial-rate";
 import dbConnect from "@/lib/mongodb";
 import {sameOrigin} from "@/lib/ticketing/same-origin";
+import { adminLoginRetryAfter, clearAdminLoginFailures, recordAdminLoginFailure } from "@/lib/admin-login-throttle";
+import { AdminMfaChallengeError, beginAdminMfa, completeAdminMfa, clearAdminMfaChallenge } from "@/lib/admin-mfa";
 
 const LoginSchema = z.object({
+  action: z.literal("login").optional(),
   username: z.string().trim().min(1).max(150),
   password: z.string().min(1).max(512),
 }).strict();
+const VerificationSchema = z.object({
+  action: z.literal("verify"),
+  code: z.string().trim().min(6).max(35),
+  recoverySaved: z.boolean().optional(),
+}).strict();
+const AuthenticationSchema = z.union([LoginSchema, VerificationSchema]);
 
 async function handleGET(request: NextRequest) {
   const actor = await getAdminSession(request);
@@ -31,7 +40,7 @@ async function handlePOST(request: NextRequest) {
   if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
   const body=await readSmallJson(request,4096);
 
-  const result = LoginSchema.safeParse(body);
+  const result = AuthenticationSchema.safeParse(body);
   if (!result.success) {
     return NextResponse.json({ message: "Informe usuário e senha" }, { status: 400 });
   }
@@ -43,19 +52,24 @@ async function handlePOST(request: NextRequest) {
     const secret=process.env.JWT_SECRET??process.env.SETTINGS_ENCRYPTION_KEY??"";
     const subject=rawIp&&isIP(rawIp)&&Buffer.byteLength(secret)>=32?createHmac("sha256",secret).update("admin-login:"+rawIp).digest("hex"):"shared";
     if(!await allowFinancialAction("admin-login-ip",subject,8)||!await allowFinancialAction("admin-login-global","global",60))return NextResponse.json({message:"Muitas tentativas. Aguarde antes de tentar novamente."},{status:429,headers:{"Retry-After":"60","Cache-Control":"no-store"}});
+    const retryAfter = await adminLoginRetryAfter(subject);
+    if (retryAfter) return NextResponse.json({ message: "Muitas tentativas. Aguarde antes de tentar novamente." }, { status: 429, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" } });
+    if (result.data.action === "verify") return await completeAdminMfa(request, result.data.code, result.data.recoverySaved === true);
     const actor = await authenticateAdmin(result.data.username, result.data.password);
     if (!actor) {
+      await recordAdminLoginFailure(subject);
       return NextResponse.json(
         { message: "Usuário ou senha inválidos" },
         { status: 401 },
       );
     }
 
-    const response = NextResponse.json({ authenticated: true });
-    await recordAudit({ actorId: actor.id, role: "admin", resourceId: actor.id, action: "session.login" });
-    await issueSession(response, "admin", actor.id);
-    return response;
+    await clearAdminLoginFailures(subject);
+    return await beginAdminMfa(actor.id);
   } catch (error) {
+    if (error instanceof AdminMfaChallengeError) {
+      return NextResponse.json({ message: "Código inválido, já utilizado ou sessão de verificação expirada. Tente um novo código ou entre novamente." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+    }
     if (error instanceof AdminAuthConfigurationError) {
       logApiError("/api/auth");
       return NextResponse.json(
@@ -80,6 +94,7 @@ async function handleDELETE(request: NextRequest) {
   } else {
     await endSession(request, response, "admin");
   }
+  clearAdminMfaChallenge(response);
   return response;
 }
 
@@ -100,7 +115,7 @@ export const POST = withApiContract({
   body: { type: "json", maxBytes: 4096 },
   origin: "same-origin",
   rate: "handler",
-  reason: "authenticateAdmin validates credentials after admin-login-ip/admin-login-global atomic rate guards; session issue and audit remain in handler."
+  reason: "authenticateAdmin validates credentials after admin-login-ip/admin-login-global atomic rate guards; password-bound MFA challenges require a one-time TOTP or recovery rotation before transactional session issue and audit."
 }, handlePOST);
 
 export const DELETE = withApiContract({

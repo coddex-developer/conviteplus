@@ -1,5 +1,6 @@
+import AuditLogDB from "@/models/AuditLogDB";
+import { authorizeGateEventRoute } from "@/features/accounts/server/organizer-event-authorization";
 import { withApiContract } from "@/shared/http/contract";
-import { getOrganizerScope } from "@/lib/organizer-auth";
 import {NextRequest,NextResponse} from "next/server";
 import {Types} from "mongoose";
 import dbConnect from "@/lib/mongodb";
@@ -17,7 +18,8 @@ async function handleGET(request:NextRequest,{params}:{params:Promise<{id:string
  if(!await EventDB.exists({_id:id,organizationId:scope.organizationId,ticketingMode:true,archivedAt:null}))return result({},404);
  const filter={eventId:new Types.ObjectId(id),status:"used",checkedInAt:{$type:"date"}};
  const [total,recent]=await Promise.all([EventTicketDB.countDocuments(filter),EventTicketDB.find(filter).select("_id checkedInAt").sort({checkedInAt:-1,_id:-1}).limit(20).lean<{_id:Types.ObjectId;checkedInAt:Date}[]>()]);
- return result({total,recent:recent.map(row=>({id:String(row._id),checkedInAt:row.checkedInAt.toISOString()}))});
+ const denials=await AuditLogDB.countDocuments({resourceId:new Types.ObjectId(id),organizationId:scope.organizationId,action:"ticket.gate.denied",createdAt:{$gte:new Date(Date.now()-15*60_000)}});
+ return result({suspiciousActivity:denials>=10,total,recent:recent.map(row=>({id:String(row._id),checkedInAt:row.checkedInAt.toISOString()}))});
  }catch{return result({},503);}
 }
 
@@ -25,7 +27,7 @@ export const GET = withApiContract({
   method: "GET", route: "/api/organizador/eventos/[id]/ticket-gate-overview", kind: "private",
   async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
   unauthorizedStatus: 403,
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeGateEventRoute,
   body: { type: "none" }, origin: "none",
   rate: "handler",
   reason: "allowFinancialAction aplica o limite específico por usuário após verificar papel e recurso.",

@@ -2368,11 +2368,7 @@
         ],
         "summary": "PATCH /api/admin/funcionalidades",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "adminSession": []
-          }
-        ],
+        "security": [],
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -9763,7 +9759,7 @@
           "auth"
         ],
         "summary": "POST /api/auth",
-        "description": "authenticateAdmin validates credentials after admin-login-ip/admin-login-global atomic rate guards; session issue and audit remain in handler.",
+        "description": "authenticateAdmin validates credentials after admin-login-ip/admin-login-global atomic rate guards; password-bound MFA challenges require a one-time TOTP or recovery rotation before transactional session issue and audit.",
         "security": [],
         "parameters": [],
         "requestBody": {
@@ -9771,24 +9767,54 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "username": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 150
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "login",
+                        "type": "string"
+                      },
+                      "username": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 150
+                      },
+                      "password": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512
+                      }
+                    },
+                    "required": [
+                      "username",
+                      "password"
+                    ],
+                    "additionalProperties": false
                   },
-                  "password": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 512
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "verify",
+                        "type": "string"
+                      },
+                      "code": {
+                        "type": "string",
+                        "minLength": 6,
+                        "maxLength": 35
+                      },
+                      "recoverySaved": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "code"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "username",
-                  "password"
-                ],
-                "additionalProperties": false
+                ]
               },
               "x-max-bytes": 4096
             }
@@ -9977,7 +10003,7 @@
         },
         "x-source": "app/api/auth/route.ts",
         "x-validation-source": [
-          "LoginSchema"
+          "AuthenticationSchema"
         ],
         "x-access-policy": "public",
         "x-authorization": "handler-protocol",
@@ -16249,6 +16275,24 @@
               }
             }
           },
+          "409": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "413": {
             "description": "Error with stable code, safe message and request ID; domain fields preserved.",
             "headers": {
@@ -16310,24 +16354,6 @@
             }
           },
           "500": {
-            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "502": {
             "description": "Error with stable code, safe message and request ID; domain fields preserved.",
             "headers": {
               "X-Request-Id": {
@@ -19315,6 +19341,27 @@
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "x-runtime-validation": [
+                  "Raw protocol or manual input; consult x-validation-source and x-source."
+                ]
+              },
+              "x-max-bytes": 4259840
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "x-runtime-validation": [
+                  "Raw protocol or manual input; consult x-validation-source and x-source."
+                ]
+              },
+              "x-max-bytes": 4259840
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Existing success representation, status and cookies are preserved.",
@@ -19382,6 +19429,42 @@
             }
           },
           "405": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
             "description": "Error with stable code, safe message and request ID; domain fields preserved.",
             "headers": {
               "X-Request-Id": {
@@ -19470,7 +19553,7 @@
           "seconds": 60,
           "subject": "authenticated-subject"
         },
-        "x-body-limit-bytes": null,
+        "x-body-limit-bytes": 4259840,
         "x-response-preservation": "json"
       },
       "options": {
@@ -19660,24 +19743,6 @@
             }
           },
           "500": {
-            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "502": {
             "description": "Error with stable code, safe message and request ID; domain fields preserved.",
             "headers": {
               "X-Request-Id": {
@@ -21820,7 +21885,7 @@
           }
         },
         "responses": {
-          "200": {
+          "202": {
             "description": "Existing success representation, status and cookies are preserved.",
             "headers": {
               "X-Request-Id": {
@@ -22031,6 +22096,159 @@
           "subject": "authenticated-subject"
         },
         "x-body-limit-bytes": 1024,
+        "x-response-preservation": "json"
+      },
+      "get": {
+        "operationId": "get_guest_account",
+        "tags": [
+          "guest"
+        ],
+        "summary": "GET /api/guest/account",
+        "description": "Session and resource checks are enforced by the route and domain services.",
+        "security": [
+          {
+            "guestSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Existing success representation, status and cookies are preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "x-source": "app/api/guest/account/route.ts",
+        "x-validation-source": [],
+        "x-access-policy": "private",
+        "x-authorization": "before-body",
+        "x-origin-policy": "none",
+        "x-rate-limit": {
+          "limit": 120,
+          "seconds": 60,
+          "subject": "authenticated-subject"
+        },
+        "x-body-limit-bytes": null,
         "x-response-preservation": "json"
       },
       "patch": {
@@ -22313,6 +22531,118 @@
         },
         "x-body-limit-bytes": 4096,
         "x-response-preservation": "json"
+      },
+      "head": {
+        "operationId": "head_guest_account",
+        "tags": [
+          "guest"
+        ],
+        "summary": "HEAD /api/guest/account",
+        "description": "GET authorization and domain checks, with no response body.",
+        "security": [
+          {
+            "guestSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Existing success representation, status and cookies are preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "x-source": "app/api/guest/account/route.ts",
+        "x-validation-source": [],
+        "x-access-policy": "private",
+        "x-authorization": "before-body",
+        "x-origin-policy": "none",
+        "x-rate-limit": {
+          "limit": 120,
+          "seconds": 60,
+          "subject": "authenticated-subject"
+        },
+        "x-body-limit-bytes": null,
+        "x-response-preservation": "json",
+        "x-implicit-next-method": true
       },
       "options": {
         "operationId": "options_guest_account",
@@ -31925,6 +32255,389 @@
       }
     },
     "/api/organizador/conta/privacidade": {
+      "delete": {
+        "operationId": "delete_organizador_conta_privacidade",
+        "tags": [
+          "organizador"
+        ],
+        "summary": "DELETE /api/organizador/conta/privacidade",
+        "description": "Session and resource checks are enforced by the route and domain services.",
+        "security": [
+          {
+            "organizerSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmation": {
+                    "const": "EXCLUIR",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "confirmation"
+                ],
+                "additionalProperties": false
+              },
+              "x-max-bytes": 1024
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Existing success representation, status and cookies are preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "x-source": "app/api/organizador/conta/privacidade/route.ts",
+        "x-validation-source": [
+          "z.object({ confirmation: z.literal(\"EXCLUIR\") }).strict()"
+        ],
+        "x-access-policy": "private",
+        "x-authorization": "before-body",
+        "x-origin-policy": "same-origin",
+        "x-rate-limit": {
+          "limit": 5,
+          "seconds": 60,
+          "subject": "authenticated-subject"
+        },
+        "x-body-limit-bytes": 1024,
+        "x-response-preservation": "json"
+      },
+      "get": {
+        "operationId": "get_organizador_conta_privacidade",
+        "tags": [
+          "organizador"
+        ],
+        "summary": "GET /api/organizador/conta/privacidade",
+        "description": "Session and resource checks are enforced by the route and domain services.",
+        "security": [
+          {
+            "organizerSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Existing success representation, status and cookies are preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "x-source": "app/api/organizador/conta/privacidade/route.ts",
+        "x-validation-source": [],
+        "x-access-policy": "private",
+        "x-authorization": "before-body",
+        "x-origin-policy": "none",
+        "x-rate-limit": {
+          "limit": 120,
+          "seconds": 60,
+          "subject": "authenticated-subject"
+        },
+        "x-body-limit-bytes": null,
+        "x-response-preservation": "json"
+      },
       "patch": {
         "operationId": "patch_organizador_conta_privacidade",
         "tags": [
@@ -32153,6 +32866,118 @@
         },
         "x-body-limit-bytes": 256,
         "x-response-preservation": "json"
+      },
+      "head": {
+        "operationId": "head_organizador_conta_privacidade",
+        "tags": [
+          "organizador"
+        ],
+        "summary": "HEAD /api/organizador/conta/privacidade",
+        "description": "GET authorization and domain checks, with no response body.",
+        "security": [
+          {
+            "organizerSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Existing success representation, status and cookies are preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "x-source": "app/api/organizador/conta/privacidade/route.ts",
+        "x-validation-source": [],
+        "x-access-policy": "private",
+        "x-authorization": "before-body",
+        "x-origin-policy": "none",
+        "x-rate-limit": {
+          "limit": 120,
+          "seconds": 60,
+          "subject": "authenticated-subject"
+        },
+        "x-body-limit-bytes": null,
+        "x-response-preservation": "json",
+        "x-implicit-next-method": true
       },
       "options": {
         "operationId": "options_organizador_conta_privacidade",
@@ -33564,11 +34389,7 @@
         ],
         "summary": "PATCH /api/organizador/eventos/[id]/convidados",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -33827,11 +34648,7 @@
         ],
         "summary": "POST /api/organizador/eventos/[id]/convidados",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -35035,11 +35852,7 @@
         ],
         "summary": "GET /api/organizador/eventos/[id]/notificacoes",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -35197,11 +36010,7 @@
         ],
         "summary": "PATCH /api/organizador/eventos/[id]/notificacoes",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -35525,11 +36334,7 @@
         ],
         "summary": "HEAD /api/organizador/eventos/[id]/notificacoes",
         "description": "GET authorization and domain checks, with no response body.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -36744,6 +37549,24 @@
               }
             }
           },
+          "403": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "405": {
             "description": "Error with stable code, safe message and request ID; domain fields preserved.",
             "headers": {
@@ -37276,6 +38099,17 @@
             }
           },
           "401": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Error with stable code, safe message and request ID; domain fields preserved.",
             "headers": {
               "X-Request-Id": {
@@ -38474,11 +39308,7 @@
         ],
         "summary": "POST /api/organizador/eventos/[id]/ticket-check-in",
         "description": "allowTicketScan aplica180leituras/minuto por usuário e organização; permissões são verificadas por evento.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -38709,11 +39539,7 @@
         ],
         "summary": "GET /api/organizador/eventos/[id]/ticket-coupons",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -38871,11 +39697,7 @@
         ],
         "summary": "POST /api/organizador/eventos/[id]/ticket-coupons",
         "description": "allowFinancialAction aplica o limite específico por usuário após verificar papel e recurso.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -39121,11 +39943,7 @@
         ],
         "summary": "HEAD /api/organizador/eventos/[id]/ticket-coupons",
         "description": "GET authorization and domain checks, with no response body.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -39262,11 +40080,7 @@
         ],
         "summary": "POST /api/organizador/eventos/[id]/ticket-gate-lookup",
         "description": "allowFinancialAction aplica o limite específico por usuário após verificar papel e recurso.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -39494,11 +40308,7 @@
         ],
         "summary": "GET /api/organizador/eventos/[id]/ticket-gate-overview",
         "description": "allowFinancialAction aplica o limite específico por usuário após verificar papel e recurso.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -39628,11 +40438,7 @@
         ],
         "summary": "HEAD /api/organizador/eventos/[id]/ticket-gate-overview",
         "description": "GET authorization and domain checks, with no response body.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -39748,11 +40554,7 @@
         ],
         "summary": "DELETE /api/organizador/eventos/[id]/ticket-lots",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -39987,11 +40789,7 @@
         ],
         "summary": "GET /api/organizador/eventos/[id]/ticket-lots",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -40149,11 +40947,7 @@
         ],
         "summary": "PATCH /api/organizador/eventos/[id]/ticket-lots",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -40474,11 +41268,7 @@
         ],
         "summary": "POST /api/organizador/eventos/[id]/ticket-lots",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -40769,11 +41559,7 @@
         ],
         "summary": "HEAD /api/organizador/eventos/[id]/ticket-lots",
         "description": "GET authorization and domain checks, with no response body.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -41199,11 +41985,7 @@
         ],
         "summary": "GET /api/organizador/eventos/[id]/ticket-team",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -41361,11 +42143,7 @@
         ],
         "summary": "POST /api/organizador/eventos/[id]/ticket-team",
         "description": "allowFinancialAction aplica o limite específico por usuário após verificar papel e recurso.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -41599,11 +42377,7 @@
         ],
         "summary": "HEAD /api/organizador/eventos/[id]/ticket-team",
         "description": "GET authorization and domain checks, with no response body.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -42002,11 +42776,7 @@
         ],
         "summary": "GET /api/organizador/eventos/[id]/tickets",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -42182,11 +42952,7 @@
         ],
         "summary": "POST /api/organizador/eventos/[id]/tickets",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -42450,11 +43216,7 @@
         ],
         "summary": "PUT /api/organizador/eventos/[id]/tickets",
         "description": "Session and resource checks are enforced by the route and domain services.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -42736,11 +43498,7 @@
         ],
         "summary": "HEAD /api/organizador/eventos/[id]/tickets",
         "description": "GET authorization and domain checks, with no response body.",
-        "security": [
-          {
-            "organizerSession": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -43583,6 +44341,24 @@
             }
           },
           "401": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Error with stable code, safe message and request ID; domain fields preserved.",
             "headers": {
               "X-Request-Id": {
@@ -44520,6 +45296,17 @@
             }
           },
           "401": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Error with stable code, safe message and request ID; domain fields preserved.",
             "headers": {
               "X-Request-Id": {
@@ -47524,6 +48311,27 @@
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "x-runtime-validation": [
+                  "Raw protocol or manual input; consult x-validation-source and x-source."
+                ]
+              },
+              "x-max-bytes": 4259840
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "x-runtime-validation": [
+                  "Raw protocol or manual input; consult x-validation-source and x-source."
+                ]
+              },
+              "x-max-bytes": 4259840
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Existing success representation, status and cookies are preserved.",
@@ -47591,6 +48399,42 @@
             }
           },
           "405": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
             "description": "Error with stable code, safe message and request ID; domain fields preserved.",
             "headers": {
               "X-Request-Id": {
@@ -47679,7 +48523,7 @@
           "seconds": 60,
           "subject": "authenticated-subject"
         },
-        "x-body-limit-bytes": null,
+        "x-body-limit-bytes": 4259840,
         "x-response-preservation": "json"
       },
       "options": {
@@ -47708,7 +48552,7 @@
           "organizador"
         ],
         "summary": "POST /api/organizador/uploads/rich-image",
-        "description": "allowFinancialAction limita20envios/minuto por usuário; MIME, assinatura binária e tamanho do arquivo são validados.",
+        "description": "Session and resource checks are enforced by the route and domain services.",
         "security": [
           {
             "organizerSession": []
@@ -47856,6 +48700,30 @@
               }
             }
           },
+          "429": {
+            "description": "Error with stable code, safe message and request ID; domain fields preserved.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Error with stable code, safe message and request ID; domain fields preserved.",
             "headers": {
@@ -47898,7 +48766,11 @@
         "x-access-policy": "private",
         "x-authorization": "before-body",
         "x-origin-policy": "same-origin",
-        "x-rate-limit": "handler",
+        "x-rate-limit": {
+          "limit": 20,
+          "seconds": 60,
+          "subject": "authenticated-subject"
+        },
         "x-body-limit-bytes": 4259840,
         "x-response-preservation": "json"
       },

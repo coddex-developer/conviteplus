@@ -7,17 +7,23 @@ function load(path){
  const {outputText}=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
  const mod={exports:{}};Function("module","exports",outputText)(mod,mod.exports);return mod.exports;
 }
-test("candidate CSP is report-only; no unsafe inline scripts or reporting destination",()=>{
- const {globalSecurityHeaders,reportOnlyCsp}=load("lib/security-headers.ts");
+test("CSP enforces host and attribute boundaries while retaining a stricter PPR diagnostic",()=>{
+ const {globalSecurityHeaders,reportOnlyCsp,contentSecurityPolicy}=load("lib/security-headers.ts");
  const map=Object.fromEntries(globalSecurityHeaders(true).map(h=>[h.key,h.value]));
  assert.equal(map["Content-Security-Policy-Report-Only"],reportOnlyCsp);
- assert.equal(map["Content-Security-Policy"],undefined);
+ assert.equal(map["Content-Security-Policy"],contentSecurityPolicy());
  assert.equal(map["X-Content-Type-Options"],"nosniff");
  assert.equal(map["Strict-Transport-Security"],"max-age=31536000");
  assert.match(map["Permissions-Policy"],/camera=\(\)/);
- assert.doesNotMatch(reportOnlyCsp,/unsafe-inline|unsafe-eval|report-uri|report-to/);
+ assert.match(map["Content-Security-Policy"],/script-src-attr 'none'/);
+ assert.doesNotMatch(reportOnlyCsp.split(";").find(s=>s.trim().startsWith("script-src ")),/unsafe-inline|unsafe-eval/);
+ assert.doesNotMatch(reportOnlyCsp,/report-uri|report-to/);
  assert.match(reportOnlyCsp,/frame-ancestors 'none'/);
+ assert.match(contentSecurityPolicy({allowEmbedding:true}),/frame-ancestors 'self'/);
  assert.ok(!globalSecurityHeaders(false).some(h=>h.key==="Strict-Transport-Security"));
+ const previous=process.env.SECURITY_CSP_REPORT_ONLY;
+ try { process.env.SECURITY_CSP_REPORT_ONLY="true"; const observe=Object.fromEntries(globalSecurityHeaders(true).map(h=>[h.key,h.value])); assert.equal(observe["Content-Security-Policy"],undefined); assert.equal(observe["Content-Security-Policy-Report-Only"],contentSecurityPolicy()); }
+ finally { if(previous===undefined)delete process.env.SECURITY_CSP_REPORT_ONLY;else process.env.SECURITY_CSP_REPORT_ONLY=previous; }
 });
 test("signed image policy binds format and overwrite parameters and verifies the exact asset",()=>{
  const {eventImageUploadParameters,validatedImageUpload}=load("lib/cloudinary-upload-policy.ts");

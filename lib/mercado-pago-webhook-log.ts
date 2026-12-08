@@ -17,11 +17,11 @@ export async function startWebhookEvent(entry: Entry) {
   }
 }
 
-export async function finishWebhookEvent(id: unknown, result: "processed" | "failed", error?: unknown) {
+export async function finishWebhookEvent(id: unknown, result: "processed" | "failed") {
   if (!id) return;
   try {
     await WebhookEventDB.updateOne({ _id: id }, {
-      $set: { result, ...(result === "failed" ? { error: error instanceof Error ? error.message.slice(0, 200) : "Falha no processamento." } : {}) },
+      $set: { result, ...(result === "failed" ? { error: "WEBHOOK_RECONCILIATION_FAILED" } : {}) },
     });
   } catch {
     // diagnóstico é best-effort

@@ -1,3 +1,4 @@
+import { lockGuestForWrite } from "@/lib/privacy/guard";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {queueTicketNotice} from "./notices";
 import { Types } from "mongoose";
@@ -14,8 +15,6 @@ import { lotSequenceAllows } from "./lot-sequence";
 import {holderFilter,currentHolder} from "./holder";
 import {ticketMarketplaceMode} from "./marketplace-mode";
 import { TICKET_TOKEN_TTL_MS } from "./token-format";
-import GuestAccountDB from "@/models/GuestAccountDB";
-import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { createTicketToken, hashTicketToken, isTicketToken } from "./token";
 
 export class TicketError extends Error {
@@ -35,7 +34,7 @@ export async function issueFreeTicket(eventId: string, accountId: string, lotId:
   const eventKey = objectId(eventId);
   const accountKey = objectId(accountId);
   return withDbTransaction(async session => {
-    const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session);
+    const account = await lockGuestForWrite(accountKey, session);
     if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
     const event = await EventDB.findOneAndUpdate(
       { _id: eventKey, published: true, archivedAt: null, ticketingMode: true },
@@ -72,7 +71,7 @@ export async function issueFreeTicket(eventId: string, accountId: string, lotId:
 }
 
 // Every scan is online, scoped to one event and committed atomically. No offline approval.
-export async function checkInTicket(eventId: string, token: unknown, scope: { organizationId: Types.ObjectId; userId: Types.ObjectId }) {
+export async function checkInTicket(eventId: string, token: unknown, scope: { organizationId: Types.ObjectId; userId: Types.ObjectId }, source: "scan" | "manual" = "scan") {
   const eventKey = objectId(eventId);
   if (!isTicketToken(token)) throw new TicketError("INVALID_TICKET", 400);
   const tokenHash = hashTicketToken(token);
@@ -91,7 +90,7 @@ export async function checkInTicket(eventId: string, token: unknown, scope: { or
     const now = new Date();
     if(event.ticketEndsAt&&Date.parse(event.ticketEndsAt)<=now.getTime())throw new TicketError("ENTRY_DEADLINE_PASSED",410);
     if (!ticket.tokenExpiresAt || ticket.tokenExpiresAt <= now) throw new TicketError("TICKET_CODE_EXPIRED", 410);
-    if (!await GuestAccountDB.exists({ _id: currentHolder(ticket), active: { $ne: false }, emailVerified: true }).session(session)) throw new TicketError("TICKET_NOT_APPROVED", 409);
+    if (!await lockGuestForWrite(String(currentHolder(ticket)), session)) throw new TicketError("TICKET_NOT_APPROVED", 409);
     if (!ticket.lotId) throw new TicketError("INVALID_TICKET", 409);
     const lot = await EventTicketLotDB.findOne({ _id: ticket.lotId, eventId: eventKey, organizationId: scope.organizationId }).select("entryClosesAt priceCents").session(session);
     if (!lot) throw new TicketError("INVALID_TICKET", 409);
@@ -101,7 +100,7 @@ export async function checkInTicket(eventId: string, token: unknown, scope: { or
     }
     const used = await EventTicketDB.findOneAndUpdate({ _id: ticket._id, eventId: eventKey, tokenHash, status: "issued", tokenExpiresAt: { $gt: now } }, { $set: { status: "used", checkedInAt: now, checkedInBy: scope.userId } }, { session, new: true });
     if (!used) throw new TicketError("TICKET_INVALID_OR_USED", 409);
-    await recordAudit({ actorId: scope.userId, role: "organizer", organizationId: scope.organizationId, resourceId: used._id, action: "ticket.check_in" }, session);
+    await recordAudit({ actorId: scope.userId, role: "organizer", organizationId: scope.organizationId, resourceId: used._id, action: source === "manual" ? "ticket.check_in.manual" : "ticket.check_in" }, session);
     return { id: String(used._id), checkedInAt: used.checkedInAt };
   });
 }
@@ -111,7 +110,7 @@ export async function recoverTicket(eventId: string, accountId: string, ticketId
   const eventKey = objectId(eventId);
   const accountKey = objectId(accountId);
   return withDbTransaction(async session => {
-    const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session);
+    const account = await lockGuestForWrite(accountKey, session);
     if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
     const event = await EventDB.findOneAndUpdate({_id:eventKey,archivedAt:null,ticketingMode:true},{$inc:{guestQuotaGuard:1}},{session,new:true});
     if (!event || !await EventTicketConfigDB.exists({eventId:eventKey,enabled:true,cancelledAt:null}).session(session)) throw new TicketError("EVENT_UNAVAILABLE", 404);
@@ -134,7 +133,7 @@ export async function cancelFreeTicket(eventId: string, accountId: string, ticke
   const eventKey = objectId(eventId);
   const accountKey = objectId(accountId);
   return withDbTransaction(async session => {
-    const account = await GuestAccountDB.exists({ _id: accountKey, active: { $ne: false }, emailVerified: true }).session(session);
+    const account = await lockGuestForWrite(accountKey, session);
     if (!account) throw new TicketError("ACCOUNT_NOT_VERIFIED", 403);
     if(!ticketId&&await EventTicketDB.countDocuments({eventId:eventKey,...holderFilter(accountKey),status:"issued",orderId:null}).session(session)>1)throw new TicketError("SELECT_TICKET",400);
     const event = await EventDB.findOneAndUpdate(

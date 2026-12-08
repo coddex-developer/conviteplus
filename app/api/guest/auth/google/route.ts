@@ -64,6 +64,14 @@ async function handleGET(request: NextRequest) {
     ) {
       throw new Error("PUBLIC_APP_URL deve usar HTTPS");
     }
+    // The flow cookie and callback must share an origin. Start there before issuing state.
+    if (request.nextUrl.origin !== publicOrigin.origin) {
+      const canonicalStart = new URL("/api/guest/auth/google", publicOrigin);
+      canonicalStart.searchParams.set("mode", mode);
+      canonicalStart.searchParams.set("next", nextPath);
+      if (revision) canonicalStart.searchParams.set("revision", revision);
+      return NextResponse.redirect(canonicalStart);
+    }
     const redirectUri = new URL(
       "/api/guest/auth/google/callback",
       publicOrigin,

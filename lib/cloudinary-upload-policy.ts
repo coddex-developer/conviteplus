@@ -1,15 +1,14 @@
 export const EVENT_IMAGE_FORMATS = "jpg,jpeg,png,webp";
 export const EVENT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
-// Same canonical parameters on both sides of the direct upload.
-// Cloudinary must additionally enforce its signed-preset file-size limit.
+// Canonical server-only upload parameters. Decoding and byte limits run before signing.
 export function eventImageUploadParameters(folder: string, publicId: string, timestamp: number) {
  return { allowed_formats: EVENT_IMAGE_FORMATS, folder, overwrite: "false", public_id: publicId, timestamp: String(timestamp) };
 }
 
 type UploadResult = { secure_url?: unknown; resource_type?: unknown; public_id?: unknown; format?: unknown; bytes?: unknown };
 export function validatedImageUpload(result: UploadResult, cloudName: string, folder: string, publicId: string, maxBytes = EVENT_IMAGE_MAX_BYTES): string | null {
- if (result.resource_type !== "image" || result.public_id !== folder + "/" + publicId ||
+ if (!result || typeof result !== "object" || result.resource_type !== "image" || result.public_id !== folder + "/" + publicId ||
      typeof result.format !== "string" || !EVENT_IMAGE_FORMATS.split(",").includes(result.format) ||
      typeof result.bytes !== "number" || !Number.isSafeInteger(result.bytes) || result.bytes <= 0 || result.bytes > maxBytes ||
      typeof result.secure_url !== "string") return null;
@@ -22,4 +21,30 @@ export function validatedImageUpload(result: UploadResult, cloudName: string, fo
   const asset = url.pathname.slice(expected.length).replace(/^v\d+\//, "");
   return asset === folder + "/" + publicId + "." + result.format ? url.href : null;
  } catch { return null; }
+}
+
+
+/** New uploads have an immutable, server-chosen account/organization namespace. */
+export function managedEventImage(value: unknown) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.hostname !== "res.cloudinary.com" || url.port || url.username || url.password || url.search || url.hash) return null;
+    const match = /^\/([a-zA-Z0-9_-]+)\/image\/upload\/(?:v\d+\/)?(conviteplus\/events\/(organization|admin)\/([a-f0-9]{24})\/(cover|rich-text)\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.(jpg|jpeg|png|webp)$/.exec(url.pathname);
+    return match ? { cloudName: match[1], publicId: match[2], ownerType: match[3], ownerId: match[4], kind: match[5], url: url.href } : null;
+  } catch { return null; }
+}
+
+/** Existing images stay displayable; new covers use uploads or the existing template hosts. */
+export function allowedNewEventCover(value: unknown, previous?: unknown) {
+  if (typeof value !== "string") return false;
+  if (value === previous) return true;
+  if (value === "/images/logo.png" || /^\/invite-assets\/[a-z0-9-]+\.(jpg|png|webp)$/i.test(value)) return true;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.port || url.username || url.password) return false;
+    if (url.hostname === "images.unsplash.com") return true;
+    if (url.hostname !== "res.cloudinary.com" || url.hash || url.pathname.includes("%") || /(?:\/|,)(?:f_(?:svg|svgz|html|pdf|eps|ps|raw)|[lu]_fetch:)/i.test(url.pathname)) return false;
+    return /^\/[a-zA-Z0-9_-]+\/image\/upload\/.+\.(jpg|jpeg|png|webp|gif|avif)$/i.test(url.pathname);
+  } catch { return false; }
 }

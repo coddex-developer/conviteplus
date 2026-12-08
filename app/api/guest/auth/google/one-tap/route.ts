@@ -1,3 +1,4 @@
+import { googleEmailIsAuthoritative } from "@/lib/google-email-authority";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -32,13 +33,13 @@ async function handlePOST(request: NextRequest) {
   try {
     const tokenResponse = await fetch(
       `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(parsed.data.credential)}`,
-      { cache: "no-store" },
+      { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000) },
     );
     if (!tokenResponse.ok) {
       return NextResponse.json({ message: "Não foi possível validar a credencial Google." }, { status: 401 });
     }
     const identity = await tokenResponse.json() as {
-      aud?: string; iss?: string; exp?: string; sub?: string; email?: string;
+      aud?: string; iss?: string; exp?: string; sub?: string; email?: string; hd?: string;
       email_verified?: string | boolean; name?: string; picture?: string;
     };
     const email = z.email().safeParse(identity.email?.trim().toLowerCase());
@@ -61,6 +62,9 @@ async function handlePOST(request: NextRequest) {
     }
     let created = false;
     if (!account) {
+      if (!googleEmailIsAuthoritative(email.data, identity.hd)) {
+        return NextResponse.json({ code: "EMAIL_VERIFICATION_REQUIRED", message: "Entre primeiro com um código enviado ao seu e-mail. Depois, vincule o Google nas configurações da conta." }, { status: 401 });
+      }
       const emailAccount = await GuestAccountDB.findOne({ email: email.data, emailVerified: true })
         .select("+googleSub active");
       if (emailAccount?.active === false) {

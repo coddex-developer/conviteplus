@@ -11,11 +11,37 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
           cache: npm
       - run: npm audit --audit-level=high
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Gitleaks source
+        env:
+          GOTOOLCHAIN: go1.25.4
+        run: go install github.com/zricethezav/gitleaks/v8@6eaad039603a4de39fddd1cf5f727391efe9974e
+      - name: Scan tracked tree and Git history without exposing secret values
+        run: |
+          mkdir -p test-results/security
+          "$(go env GOPATH)/bin/gitleaks" git . --redact=100 --report-format json --report-path test-results/security/gitleaks-history.json
+          "$(go env GOPATH)/bin/gitleaks" dir . --redact=100 --report-format json --report-path test-results/security/gitleaks-tree.json
+      - name: Save redacted scan evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-redacted-secret-scan
+          path: test-results/security/gitleaks-*.json
+          if-no-files-found: ignore
+          retention-days: 7

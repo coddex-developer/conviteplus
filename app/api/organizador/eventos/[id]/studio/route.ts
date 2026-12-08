@@ -1,3 +1,5 @@
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
+import { ImageOwnershipError } from "@/lib/managed-event-images";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { BillingError } from "@/lib/billing";
@@ -73,6 +75,7 @@ async function handlePATCH(
       ? NextResponse.json(result)
       : NextResponse.json({ message: "Evento não encontrado." }, { status: 404 });
   } catch (error) {
+    if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
     if (error instanceof BillingError) return NextResponse.json({ message: error.message, code: error.code }, { status: error.status });
     if (error instanceof InvalidEventScheduleError) {
       return NextResponse.json({
@@ -99,7 +102,7 @@ async function handlePATCH(
 
 export const PATCH = withApiContract({
   method: "PATCH", route: "/api/organizador/eventos/[id]/studio", kind: "private",
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeOrganizerEventRoute,
   body: { type: "json", maxBytes: 1048576 }, origin: "same-origin",
   rate: { limit: 60, seconds: 60 },
 }, handlePATCH);

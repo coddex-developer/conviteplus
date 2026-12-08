@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { authorizeAdminRoute } from "@/features/platform/server/admin-route-auth";
+import { authorizeFreshAdminRoute } from "@/features/platform/server/admin-route-auth";
 import {defineRoute,RouteError} from "@/shared/http/route";
 import {rateLimit} from "@/shared/http/rate-limit";
 import { getGoogleOAuthSettings, getSmtpSettings } from "@/lib/admin-settings";
@@ -22,7 +22,7 @@ function FEATURES_KEYS() {
 
 const handle=defineRoute<NextRequest,{subject:string},z.infer<typeof Update>>({
  method:"PATCH",
- authorize:authorizeAdminRoute,
+ authorize:authorizeFreshAdminRoute,
  rateLimit:({subject})=>rateLimit("admin:feature:write",subject,20,60),
  schema:Update,
  maxBytes:4096,

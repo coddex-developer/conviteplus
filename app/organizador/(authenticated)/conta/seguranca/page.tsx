@@ -1,3 +1,4 @@
+import { PersonalDataControls } from "@/components/privacy/personal-data-controls";
 import Link from "next/link";
 import RevokeSessions from "@/components/auth/revoke-sessions";
 import { Suspense } from "react";
@@ -34,6 +35,7 @@ async function Security() {
       <OrganizerContactPrivacy key={String(enabled) + "|" + String(user.phone ?? "")} enabled={enabled} canEnable={Boolean(owner && user.phone && isValidBrazilianMobile(user.phone))} anotherOwner={anotherOwner} />
       <Link href="/organizador/conta/dados" className="text-sm font-medium text-app-brand-ink">Editar celular / WhatsApp</Link>
     </section>
+  <PersonalDataControls role="organizer"/>
   <RevokeSessions role="organizer"/>
   </main>;
 }

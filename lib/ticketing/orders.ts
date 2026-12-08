@@ -1,3 +1,4 @@
+import { lockGuestForWrite } from "@/lib/privacy/guard";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {queueOrderNotice} from "./notices";
 import { Types } from "mongoose";
@@ -46,7 +47,7 @@ export async function startTicketOrder(eventId:string,accountId:string,rawLines:
   const now=new Date();
   const event=await EventDB.findOneAndUpdate({_id:eventKey,organizationId:eventScope.organizationId,ticketingMode:true,published:true,archivedAt:null},{$inc:{guestQuotaGuard:1}},{session,new:true});
   if(!event||(event.rsvpDeadline&&event.rsvpDeadline<=now)||event.guests?.length||await RSVPDB.exists({eventId:eventKey}).session(session))throw new TicketError("EVENT_UNAVAILABLE",409);
-  if(!await GuestAccountDB.exists({_id:accountKey,active:{$ne:false},emailVerified:true}).session(session))throw new TicketError("ACCOUNT_NOT_VERIFIED",403);
+  if(!await lockGuestForWrite(accountKey, session))throw new TicketError("ACCOUNT_NOT_VERIFIED",403);
   const config=await EventTicketConfigDB.findOne({eventId:eventKey,enabled:true,cancelledAt:null,registrationClosesAt:{$gt:now}}).session(session);
   if(!config)throw new TicketError("EVENT_UNAVAILABLE",409);
   if(v2)await EventTicketOrderDB.updateMany({eventId:eventKey,accountId:accountKey,mode:settings.mode,status:"approved",financialReview:{$ne:true},checkoutSlot:true},{$set:{checkoutSlot:false}},{session});

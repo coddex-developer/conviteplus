@@ -1,3 +1,4 @@
+import { lockGuestForWrite } from "@/lib/privacy/guard";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import dbConnect from "@/lib/mongodb";
 import {
@@ -224,6 +225,7 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
     const changed = !existing || existing.status !== result.data.status || existing.companionCount !== companionCount || (existing.childCompanionCount ?? 0) !== childCompanionCount || existing.name !== name || JSON.stringify(Object.entries(existing.answers instanceof Map ? Object.fromEntries(existing.answers) : existing.answers ?? {}).sort()) !== JSON.stringify(Object.entries(answers).sort());
     const fields = { name, accountId, phone, status: result.data.status, companionCount, childCompanionCount, answers, ...(changed ? { guestResponseAt: new Date(), guestResponseReadAt: null, guestResponseDismissedAt: null } : {}) };
     const response = await withDbTransaction(async (session) => {
+      if (!await lockGuestForWrite(accountId, session)) return null;
       await requireGuestCapacity(event._id, session, fields.status === "declined" ? 0 : 1 + companionCount, existing?._id);
       if (invitation.kind === "individual" && existing) {
           const valid = await IndividualInvitationDB.updateOne({
@@ -265,7 +267,7 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
     if (changed) {
       try {
         await recordRSVPChanges({
-          eventId: event._id, guestName: name, phone: phone ?? "",
+          accountId, eventId: event._id, guestName: name, phone: phone ?? "",
           changes: [
             ...(!existing || existing.status !== response.status ? [{ field: "status" as const, from: existing?.status ?? "pending", to: response.status }] : []),
             ...(existing && existing.name !== name ? [{ field: "name" as const, from: existing.name, to: name }] : []),
@@ -383,6 +385,7 @@ async function handlePATCH(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ message: "O número de crianças não pode superar o total de acompanhantes." }, { status: 400 });
     }
     const response = await withDbTransaction(async (session) => {
+      if (!await lockGuestForWrite(accountId, session)) return null;
       await requireGuestCapacity(event._id, session, update.status === "declined" ? 0 : 1 + count, existing._id);
       return RSVPDB.findOneAndUpdate(
       {
@@ -404,7 +407,7 @@ async function handlePATCH(request: NextRequest, { params }: RouteContext) {
     if (existing.status !== response.status || existing.companionCount !== count || (existing.childCompanionCount ?? 0) !== childCompanionCount) {
       try {
         await recordRSVPChanges({
-          eventId: event._id, guestName: response.name, phone,
+          accountId, eventId: event._id, guestName: response.name, phone,
           changes: [
             ...(existing.status !== response.status ? [{ field: "status" as const, from: existing.status, to: response.status }] : []),
             ...(existing.companionCount !== count ? [{ field: "companionCount" as const, from: existing.companionCount, to: count }] : []),

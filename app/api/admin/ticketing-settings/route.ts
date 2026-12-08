@@ -4,7 +4,7 @@ import {ticketMarketplaceMode} from "@/lib/ticketing/marketplace-mode";
 import {marketplaceSettings} from "@/lib/ticketing/marketplace";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
 import { saveTicketSettings, ticketEncryptionReady, ticketIsolation } from "@/lib/ticketing/settings";
 import { ticketFlags, ticketPublicFields, ticketSecretFields, type TicketSettingKey } from "@/lib/ticketing/settings-fields";
 const keys = new Set<string>([...ticketFlags.map(([key])=>key),...ticketPublicFields,...ticketSecretFields]);
@@ -45,7 +45,7 @@ async function handlePATCH(request:NextRequest) {
 
 export const PATCH = withApiContract({
   method: "PATCH", route: "/api/admin/ticketing-settings", kind: "private",
-  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
   body: { type: "json", maxBytes: 32768 }, origin: "same-origin",
   rate: { limit: 20, seconds: 60 },
 }, handlePATCH);

@@ -48,7 +48,7 @@ test("new sessions enforce role-specific expiry and safe cookie flags",async()=>
 });
 test("admin authentication rejects either wrong credential and inactive users",async()=>{
  let queries=0,active=true;
- const api=load("lib/admin-auth.ts",{"next/headers":{},"next/server":{},"react":{cache:fn=>fn},"@/lib/mongodb":async()=>{},"@/lib/session":{},"@/models/UserDB":{
+ const api=load("lib/admin-auth.ts",{"next/headers":{},"next/server":{},"react":{cache:fn=>fn},"@/lib/mongodb":async()=>{},"@/lib/session":{},"@/models/AdminMfaDB":{},"@/lib/admin-credentials":load("lib/admin-credentials.ts",{}),"@/models/UserDB":{
   init:async()=>{},findOneAndUpdate:()=>{queries++;return {select:async()=>({_id:"actor",active})};}
  }});
  const previous={ADMIN_USERNAME:process.env.ADMIN_USERNAME,ADMIN_PASSWORD:process.env.ADMIN_PASSWORD};

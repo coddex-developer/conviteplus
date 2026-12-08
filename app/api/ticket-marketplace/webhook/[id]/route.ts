@@ -1,3 +1,4 @@
+import { withWebhookReplayProtection } from "@/lib/webhook-replay";
 import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
@@ -20,10 +21,12 @@ async function handlePOST(request: NextRequest, { params }: { params: Promise<{ 
   if (body?.type !== "payment" || String(body?.data?.id) !== paymentId) return new NextResponse(null, { status: 400 });
   let logId:unknown=null;
   try { await dbConnect();
+    return await withWebhookReplayProtection("marketplace:"+settings.mode+":"+id+":"+paymentId,requestId,signature,async()=>{
     if(/^[A-Za-z0-9_.:-]{1,150}$/.test(requestId))logId=await startWebhookEvent({mode:settings.mode,type:"ticket-marketplace.payment",resourceId:id+":"+paymentId,requestId});
-    const ok=await reconcileTestPayment(id,paymentId);await finishWebhookEvent(logId,ok?"processed":"failed",ok?undefined:"Revisão ou conciliação pendente.");
+    const ok=await reconcileTestPayment(id,paymentId);await finishWebhookEvent(logId,ok?"processed":"failed");
     return new NextResponse(null,{status:ok?200:503});
-  }catch{await finishWebhookEvent(logId,"failed","Falha de conciliação.");return new NextResponse(null,{status:503});}
+    });
+  }catch{await finishWebhookEvent(logId,"failed");return new NextResponse(null,{status:503});}
 }
 
 export const POST = withApiContract({

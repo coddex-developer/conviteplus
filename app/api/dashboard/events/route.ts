@@ -184,7 +184,7 @@ async function handleDELETE(request: NextRequest) {
     await dbConnect();
     const ids = [...new Set(result.data.ids)];
     const eventsToDelete = await EventDB.find({ _id: { $in: ids } })
-      .select("_id image")
+      .select("_id image ticketingMode")
       .lean();
     if (eventsToDelete.length === 0) {
       return NextResponse.json(
@@ -193,34 +193,17 @@ async function handleDELETE(request: NextRequest) {
       );
     }
 
-    for (const event of eventsToDelete) {
-      try {
-        await deleteManagedCloudinaryImage(event.image);
-      } catch (error) {
-        console.error(
-          `Erro ao excluir imagem do Cloudinary para o evento ${event._id}:`,
-          error,
-        );
-        return NextResponse.json(
-          {
-            message:
-              error instanceof Error
-                ? error.message
-                : "Não foi possível excluir uma imagem do Cloudinary. Os eventos não foram removidos.",
-          },
-          { status: 502 },
-        );
-      }
-    }
+    if (eventsToDelete.some(event => event.ticketingMode)) return NextResponse.json({ message: "Eventos com ingressos devem ser arquivados para preservar o histórico." }, { status: 409 });
 
     const session = await mongoose.startSession();
     let deletedCount = 0;
     try {
       await session.withTransaction(async () => {
         const events = await EventDB.find({ _id: { $in: ids } })
-          .select("_id organizationId")
+          .select("_id organizationId ticketingMode")
           .session(session)
           .lean();
+        if (events.some(event => event.ticketingMode)) throw new Error("EVENT_MODE_CHANGED");
         const eventIds = events.map((event) => event._id);
         if (eventIds.length === 0) return;
 
@@ -258,6 +241,10 @@ async function handleDELETE(request: NextRequest) {
         { message: "Nenhum dos eventos selecionados foi encontrado" },
         { status: 404 },
       );
+    }
+    for (const event of eventsToDelete) {
+      try { await deleteManagedCloudinaryImage(event.image, eventsToDelete.map(row => String(row._id))); }
+      catch { logApiError("ADMIN_IMAGE_CLEANUP_FAILED"); }
     }
     return NextResponse.json({ deletedCount });
   } catch (error) {

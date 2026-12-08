@@ -9,12 +9,12 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
           cache: npm
@@ -22,7 +22,7 @@ jobs:
       - name: Generate API route inventory
         run: node scripts/audit-api-routes.mjs
       - name: Save API inventory
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: conviteplus-api-inventory
           path: test-results/api-inventory/
@@ -52,26 +52,55 @@ jobs:
         run: node --test tests/integration/*.mongo.mjs
         env:
           TICKETING_CI_MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
-      - name: Production bundle (ticketing flags off)
+      - name: Production bundle for CSP observation (ticketing flags off)
         run: npm run build
         env:
           MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_build?replicaSet=rs0&directConnection=true
           JWT_SECRET: ci-only-not-a-real-secret-0123456789
           SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
+          SECURITY_CSP_REPORT_ONLY: 'true'
           NEXT_TELEMETRY_DISABLED: '1'
           TICKETING_EXPERIMENTAL: 'false'
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'false'
       - name: Install test browsers
         run: npx playwright install --with-deps chromium webkit
-      - name: Browser and accessibility regression tests
+      - name: Observe compatible CSP before enforcing it
         run: |
           node scripts/seed-ticket-browser-fixtures.mjs
-          npx playwright test
+          npx playwright test tests/browser/security-headers.spec.ts --grep 'compatible CSP' --output=test-results/csp-observation
         env:
           MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
           JWT_SECRET: ci-only-not-a-real-secret-0123456789
           SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
+          SECURITY_CSP_REPORT_ONLY: 'true'
+          NEXT_TELEMETRY_DISABLED: '1'
+          VERCEL_ENV: preview
+          ADMIN_USERNAME: ci-help@example.invalid
+          ADMIN_PASSWORD: ci-only-help-fixture-password
+          TICKETING_EXPERIMENTAL: 'true'
+          TICKETING_FREE_ENABLED: 'true'
+          TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
+          TICKETING_ISOLATED_TEST_DATABASE: 'true'
+          TICKETING_SALES_PAUSED: 'true'
+      - name: Production bundle with CSP enforcement (ticketing flags off)
+        run: npm run build
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_build?replicaSet=rs0&directConnection=true
+          JWT_SECRET: ci-only-not-a-real-secret-0123456789
+          SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
+          SECURITY_CSP_REPORT_ONLY: 'false'
+          NEXT_TELEMETRY_DISABLED: '1'
+          TICKETING_EXPERIMENTAL: 'false'
+          TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
+          TICKETING_ISOLATED_TEST_DATABASE: 'false'
+      - name: Browser and accessibility regression tests with enforced CSP
+        run: npx playwright test
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
+          JWT_SECRET: ci-only-not-a-real-secret-0123456789
+          SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
+          SECURITY_CSP_REPORT_ONLY: 'false'
           NEXT_TELEMETRY_DISABLED: '1'
           VERCEL_ENV: preview
           ADMIN_USERNAME: ci-help@example.invalid
@@ -83,10 +112,11 @@ jobs:
           TICKETING_SALES_PAUSED: 'true'
       - name: Save browser contract results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: conviteplus-browser-contracts
           path: |
+            test-results/csp-observation/
             test-results/browser/
             playwright-report/
           if-no-files-found: ignore

@@ -17,7 +17,7 @@ const adminId = new mongoose.Types.ObjectId();
 const cache = new Map();
 const stubs = new Map([
   ["lib/mongodb.ts", { default: async () => mongoose, __esModule: true }],
-  ["lib/admin-auth.ts", { getAdminSession: async () => ({ id: String(adminId) }) }],
+  ["lib/admin-auth.ts", { getAdminSession: async () => ({ id: String(adminId) }), getFreshAdminSession: async () => ({ id: String(adminId) }) }],
   ["lib/admin-settings.ts", { getPublicationCreditCost: async () => 1 }],
   ["lib/mercado-pago.ts", { mercadoPagoActiveMode: async () => "test" }],
   ["shared/http/contract.ts", contractTestDependencies()],

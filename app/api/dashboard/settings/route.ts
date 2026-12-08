@@ -1,5 +1,5 @@
 import { withApiContract, logApiError } from "@/shared/http/contract";
-import { adminAuthorizationError, getAdminSession } from "@/lib/admin-auth";
+import { adminAuthorizationError, getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
 import {
   encryptAdminSecret,
   getCloudinaryCredentials,
@@ -279,7 +279,7 @@ export const GET = withApiContract({
 
 export const PATCH = withApiContract({
   method: "PATCH", route: "/api/dashboard/settings", kind: "private",
-  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
   body: { type: "json", maxBytes: 16384 }, origin: "same-origin",
   rate: { limit: 20, seconds: 60 },
 }, handlePATCH);

@@ -1,3 +1,4 @@
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
 import { withApiContract } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
@@ -39,7 +40,7 @@ async function handleGET(request: NextRequest, { params }: { params: Promise<{ i
 
 export const GET = withApiContract({
   method: "GET", route: "/api/organizador/eventos/[id]/convite", kind: "private",
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeOrganizerEventRoute,
   body: { type: "none" }, origin: "none",
   rate: { limit: 120, seconds: 60 },
 }, handleGET);

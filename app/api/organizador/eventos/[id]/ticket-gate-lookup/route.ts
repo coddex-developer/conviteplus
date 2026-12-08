@@ -1,5 +1,6 @@
+import { isSameOriginMutation } from "@/shared/http/route";
+import { authorizeGateEventRoute } from "@/features/accounts/server/organizer-event-authorization";
 import { withApiContract } from "@/shared/http/contract";
-import { getOrganizerScope } from "@/lib/organizer-auth";
 import {NextRequest,NextResponse} from "next/server";
 import {z} from "zod";
 import dbConnect from "@/lib/mongodb";
@@ -16,7 +17,7 @@ import EventTicketLotDB from "@/models/EventTicketLotDB";
 const result=(body:object,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
 async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
  try{const {id}=await params;if(await ticketValue("TICKETING_EXPERIMENTAL")!=="true"||!/^[a-f0-9]{24}$/i.test(id))return result({},404);
- if(request.headers.get("origin")!==request.nextUrl.origin)return result({},403);
+ if(!isSameOriginMutation(request))return result({},403);
  await dbConnect();const scope=await getTicketGateScope(request,id);if(!scope||!await mayCheckIn(id,scope))return result({},403);
  if(!await allowFinancialAction("gate-lookup",String(scope.userId),10))return result({},429);
  if(!await EventDB.exists({_id:id,organizationId:scope.organizationId,ticketingMode:true,archivedAt:null}))return result({},404);
@@ -34,7 +35,7 @@ export const POST = withApiContract({
   method: "POST", route: "/api/organizador/eventos/[id]/ticket-gate-lookup", kind: "private",
   async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
   unauthorizedStatus: 403,
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeGateEventRoute,
   body: { type: "json", maxBytes: 512 }, origin: "same-origin",
   rate: "handler",
   reason: "allowFinancialAction aplica o limite específico por usuário após verificar papel e recurso.",

@@ -12,7 +12,7 @@ function load(path, deps = {}) {
   const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
   const mod = { exports: {} };
-  Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : name === "@/lib/rich-text/document" ? load("lib/rich-text/document.ts") : require(name), mod, mod.exports);
+  Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : name === "@/lib/rich-text/document" ? load("lib/rich-text/document.ts") : name === "@/lib/privacy/guard" ? load("lib/privacy/guard.ts", deps) : require(name), mod, mod.exports);
   return mod.exports;
 }
 test("ticket credentials are unique, canonical and stored only as hashes", () => {
@@ -95,19 +95,23 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
   const original = { _id: ticketId, accountId, lotId, eventId, status: "issued", tokenExpiresAt: new Date(Date.now() + 60000), orderId: null };
   let ticket = { ...original }, owner = true, paid = false, orderApproved = false, enabled = true, entryClosesAt = null, audits = 0, mutations = 0;
   const scope = { organizationId, userId };
+  const auditActions = [];
   const chain = value => ({ session: async () => value, select() { return this; } });
   const same = (a, b) => String(a) === String(b);
   const service = load("lib/ticketing/service.ts", {
     "mongoose": { Types: { ObjectId } },
     "@/lib/db-transaction": { withDbTransaction: async work => work({}) },
     "@/lib/billing": { isEventPublicationActive: async () => true },
-    "@/lib/audit": { recordAudit: async () => { audits++; } },
+    "@/lib/audit": { recordAudit: async entry => { audits++; auditActions.push(entry.action); } },
     "@/models/EventDB": { findOneAndUpdate: async filter => same(filter.organizationId, organizationId) && filter.ticketingMode === true ? { _id: filter._id } : null },
     "@/models/EventTicketConfigDB": { exists: () => chain(enabled) },
     "@/models/EventTicketLotDB": { findOne: filter => chain(same(filter._id, lotId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) ? { priceCents: paid ? 5000 : 0, entryClosesAt } : null) },
     "@/models/EventTicketOrderDB": { exists: filter => chain(orderApproved && filter.status === "approved" && filter.mode === "test" && same(filter._id, orderId) && filter.$or?.some(row=>same(row.ticketId??row.ticketIds,ticketId)) && same(filter.accountId, accountId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) && filter.$or?.some(row=>same(row.lotId,lotId)&&row.grossCents===5000)) },
     "@/models/OrganizationMemberDB": { exists: () => chain(owner) },
-    "@/models/GuestAccountDB": { exists: () => chain(true) },
+    "@/models/GuestAccountDB": { updateOne: async (filter, update, options) => {
+      assert.equal(String(filter._id), String(accountId)); assert.equal(filter.emailVerified, true); assert.deepEqual(filter.active, { $ne: false });
+      assert.deepEqual(update, { $inc: { privacyGuard: 1 } }); assert.ok(options.session); return { matchedCount: 1 };
+    } },
     "@/models/RSVPDB": {},
     "@/models/EventTicketDB": {
       findOne: filter => chain(same(filter.eventId, ticket.eventId) && filter.tokenHash === tokenModule.hashTicketToken(token) ? ticket : null),
@@ -144,6 +148,10 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
   assert.equal(result.id, String(ticketId)); assert.ok(result.checkedInAt instanceof Date);
   await rejects(scan(), "TICKET_ALREADY_USED");
   assert.equal(mutations, 1); assert.equal(audits, 1);
+  assert.deepEqual(auditActions, ["ticket.check_in"]);
+  ticket = { ...original, orderId };
+  await service.checkInTicket(String(eventId), token, scope, "manual");
+  assert.deepEqual(auditActions, ["ticket.check_in", "ticket.check_in.manual"]);
 });
 test("scanner rate bucket is shared across events and denies excess attempts", async () => {
   const buckets = new Map();

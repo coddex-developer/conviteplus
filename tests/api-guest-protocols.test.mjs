@@ -20,7 +20,7 @@ function load(filename, dependencies) {
   } });
   const deps = { "@/shared/http/contract": contractTestDependencies(), "@/shared/http/route": routeContract, ...dependencies };
   const mod = { exports: {} };
-  Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : require(name), mod, mod.exports);
+  Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : name === "@/lib/google-email-authority" ? load("lib/google-email-authority.ts", {}) : require(name), mod, mod.exports);
   return mod.exports;
 }
 function json(path, method, data, headers = {}) {

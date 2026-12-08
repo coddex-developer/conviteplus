@@ -33,7 +33,9 @@ export function GuestLoginForm({
   const [sending, setSending] = useState(false);
 
   const errorMessage =
-    googleError === "organizer_account"
+    googleError === "verify_email"
+      ? "Entre primeiro com um código enviado ao seu e-mail. Depois, vincule o Google nas configurações da conta."
+      : googleError === "organizer_account"
       ? "Use uma conta Gmail ou Google Workspace elegível, ou entre por código com o e-mail cadastrado."
       : googleError === "unavailable"
       ? "O acesso com Google não está ativo no momento."

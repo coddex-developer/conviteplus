@@ -1,3 +1,5 @@
+import { minimizeExpiredNotificationData } from "@/lib/privacy-retention";
+import { processPrivacyAssetCleanup } from "@/lib/privacy-asset-cleanup";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { timingSafeEqual } from "node:crypto";
 import { processOutbox } from "@/lib/notifications/outbox";
@@ -31,6 +33,8 @@ async function handleGET(request: NextRequest) {
     } catch { logApiError("Falha no ciclo de comprovantes:"); }
     let automations = {processed:0};
     try { automations = await processOutbox({limit:15}); } catch { logApiError("Falha ao processar automações"); }
+    await minimizeExpiredNotificationData();
+    await processPrivacyAssetCleanup(3);
     return NextResponse.json({
       ran: result.ran,
       automations,

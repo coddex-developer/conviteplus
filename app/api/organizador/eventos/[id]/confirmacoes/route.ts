@@ -1,3 +1,4 @@
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
 import { withApiContract } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { EventPlanLimitError } from "@/lib/billing";
@@ -37,7 +38,7 @@ async function handlePATCH(request: NextRequest, { params }: { params: Promise<{
 
 export const PATCH = withApiContract({
   method: "PATCH", route: "/api/organizador/eventos/[id]/confirmacoes", kind: "private",
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeOrganizerEventRoute,
   body: { type: "json", maxBytes: 256 }, origin: "same-origin",
   rate: { limit: 60, seconds: 60 },
 }, handlePATCH);

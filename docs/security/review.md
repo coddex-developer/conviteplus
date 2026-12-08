@@ -1,44 +1,37 @@
-# Etapa 4 — revisão defensiva de segurança
+# Etapa 4 — revisão de segurança
 
-Base: commit a2e114c, PR #45, com CI verde. PR empilhado sobre refactor/phase-3-api-foundation para evitar repetir as 129 migrações e não alterar master. Quando #45 for integrada, reavaliar base, conflitos e todos os gates. Escopo: sistema próprio, fixtures sintéticas e serviços isolados. Não testar produção sem ambiente autorizado.
+## Escopo e integração
 
-## Registro dos 12 requisitos do roteiro
+PR #46 sobre `refactor/phase-3-api-foundation` (PR #45). Os 129 arquivos de rota permanecem cobertos pelo contrato HTTP; os recursos de privacidade ampliam a API para 192 métodos exportados e 96 entradas JSON. Os schemas e o OpenAPI são gerados e conferidos contra o código. As etapas anteriores têm PRs próprios e uma validação conjunta antes de qualquer conclusão de compatibilidade.
 
-| Requisito | Evidência inicial | Situação / aceite |
+As verificações usam fixtures sintéticas, serviços simulados e replica set MongoDB descartável. Não houve merge em `master`, deploy, execução de cobrança/e-mail real, alteração de firewall, secret ou banco de produção.
+
+## Matriz dos doze requisitos
+
+| Requisito | Implementação e decisão | Evidência reproduzível |
 |---|---|---|
-| 1. Headers/CSP | next.config.ts já define políticas pontuais de portaria, convites e ingressos | Pendente: inventariar origens reais e embeds, consultar docs locais Next, CSP Report-Only em preview, verificar violações legítimas e só depois impor; preservar câmera na portaria e renderização de convites |
-| 2. CSRF/sessões | shared/http/contract, lib/session.ts | Novas sessões admin de 2h em vez de 8h; organizer/guest 8h mantidas, cookie HttpOnly/Secure em produção/SameSite Strict admin e Lax demais; tokens hash e logout por papel preservados. Teste adicionado. Ainda revisar rotação, revogação de sessões anteriores, prefixo __Host- com migração e reautenticação |
-| 3. Autenticação | lib/admin-auth.ts, lib/guest-otp.ts, app/api/auth/route.ts | Comparação de credenciais com digests de tamanho fixo e avaliação dos dois campos; OTP não expõe mais detalhes SMTP ao usuário/log. Testes adicionados. MFA TOTP, PKCE, enumeração e avisos de login ainda a verificar/implementar; sem habilitar MFA sem recuperação e implantação segura |
-| 4. Autorização | inventário PR #45 e testes de duas contas | Pendente: matriz autenticada papel × recurso × ação, incluindo duas organizações; probes anônimos da fase 3 não equivalem a isso |
-| 5. Upload | lib/profile-photo.ts valida conta, caminho, tipo e host do retorno; lib/cloudinary-assets.ts | Pendente: assinatura/preset, metadados, vínculo de ativo ao proprietário, URLs externas e compatibilidade de convites históricos |
-| 6. XSS | lib/rich-text/html.ts e tests/rich-text.test.mjs têm allowlist e casos de XSS | Pendente: ampliar regressões de HTML, SVG, atributos e InvitationDesign, sem remover personalização |
-| 7. Pagamentos | PR #45 tem testes de idempotência e rollback | Pendente: revisão de webhook, replay, rotação de segredos, logs, reembolsos e conferência do provedor em sandbox |
-| 8. Portaria | lib/ticketing/gate-permission.ts e testes de check-in da fase 3 | Pendente: padrões suspeitos, auditoria manual, expiração e revogação de equipe |
-| 9. Privacidade/LGPD | sentry.server.config.ts usa allowlist de eventos e descarta payloads/PII; OTP agora emite somente categoria fixa de falha | Pendente: inventário de dados, retenção, exclusão/exportação e revisão de logs restantes; revisão jurídica fora do escopo técnico inicial |
-| 10. Supply chain | .github/dependabot.yml, Security review e CodeQL | Pendente: secret scanning, pinagem, revisão lockfile, política de pacotes recentes e configuração do repositório |
-| 11. Admin | lib/admin-auth.ts valida conta ativa e credenciais configuradas | Pendente: IP/firewall, trilha de auditoria crítica, break glass e prontidão somente leitura |
-| 12. CI | Testes de sessão, autenticação e falha OTP adicionados; workflows preparados para base empilhada | Pendente: CI deste head, testes de headers e matriz completa de autorização e demais itens |
+| 1. CSP e cabeçalhos | Política compatível primeiro observada, depois aplicada; scripts/frames/conexões enumerados; handlers inline bloqueados; PPR e imagens históricas têm exceções explícitas; câmera somente na portaria | Dois builds no workflow; testes de cabeçalhos e navegação em Chromium/WebKit; [headers.md](headers.md) |
+| 2. CSRF e sessões | Contrato autentica antes do corpo, origem validada nas mutações, cookies HttpOnly/Secure/Strict admin, sessão admin 2h, rotação por login, versão de credencial/fator e reautenticação de 15min | Testes de sessão e contratos; matriz HTTP com sessões reais e origem estrangeira; Mongo de MFA |
+| 3. Autenticação | TOTP obrigatório, desafios de uso único, recuperação sem bypass, limite progressivo durável, auditoria de login, OTP preservado, OAuth state vinculado ao navegador e PKCE, autoridade de e-mail Google | Vetores RFC6238; concorrência/replay/rollback/suspensão reais; regressões de tomada de conta; [authentication.md](authentication.md) |
+| 4. Autorização | Conferência de organização e evento antes do processamento; fluxo separado para grant de portaria; isolamento por papel, conta e recurso | Inventário de todas as operações privadas; duas organizações e duas contas convidadas; permissões de owner/manager/externo, grants revogados/expirados |
+| 5. Uploads | Limite server-side, decode de formato/pixels/frames, regravação sem metadados, pasta/conta/tipo/bytes/recibo, propriedade transacional e exclusão comprovada | Sharp real em fixtures; falhas do provedor simuladas; Mongo de posse/rollback; [uploads.md](uploads.md) |
+| 6. XSS | Allowlist existente mantida e ampliada, imagens ricas raster e URLs restritas, campos de design validados, handler HTML bloqueado pelo navegador | Regressões HTML/SVG/URL e design; testes de injeção no navegador; convites históricos preservados |
+| 7. Pagamentos e webhooks | HMAC canônico, correlação assinada, recibo durável de replay/lease, conciliação de domínio idempotente, logs sem mensagem arbitrária e novos segredos com chave independente | Mongo de concorrência e retry; testes de collector/ambiente/valor/rollback e criptografia; [payments-and-gate.md](payments-and-gate.md) |
+| 8. Portaria | Conferência online e consumo atômico preservados; entrada manual auditada, alertas de recusas repetidas, novas permissões de 30 dias e revogação imediata | Check-in unitário/Mongo; matriz real de grant/expiração/revogação; contador não autoriza entrada |
+| 9. Privacidade | Exportação paginada com projeções e sessão recente; encerramento elegível atômico; pendência fundamentada quando há obrigação; fila de foto e retenção minimizada; serialização contra novos compromissos/notificações | Mongo com duas contas, exclusão/rollback/concorrência, retenção e não envio; [privacy.md](privacy.md) |
+| 10. Supply chain | Dependências diretas exatas, lock consistente, ações por SHA, Dependabot/cooldown, audit, CodeQL e Gitleaks de árvore/histórico com saída redigida | Workflows `Security review` e `CodeQL`; [operations.md](operations.md) |
+| 11. Administração | Auditoria append-only no modelo, prontidão somente leitura, instruções de firewall/privilégio mínimo e recuperação excepcional, sem rota que contorne MFA | Mongo tenta alterar/apagar auditoria; sessão MFA protege `/admin/prontidao`; [operations.md](operations.md) |
+| 12. CI | Unitários, tipos, inventário, Mongo real, observação CSP, enforcement, browser e acessibilidade; validação conjunta com etapas anteriores | Resultados do commit publicado; artefatos de inventário, matriz HTTP, CSP e secret scan |
 
-## Decisões deste primeiro lote
+## Decisões que preservam contratos existentes
 
-- Prazo administrativo de 2h para sessões novas, escolhido como redução conservadora. Sessões antigas mantêm sua expiração até revogação/expiração; não derrubar usuários em produção nesta entrega. Sem alterar TTL do banco ou cookie name.
-- Digest fixo para comparação de credenciais reduz diferença de tamanho e curto-circuito; não significa que todo fluxo de login é constante em tempo. Rate limit legado preservado.
-- Falhas SMTP retornam mensagem genérica e categoria fixa nos logs, ainda com status 502 e invalidação do OTP pendente; configuração detalhada permanece no diagnóstico administrativo autorizado.
-- Nenhum teste novo foi executado localmente neste incremento; CI é a evidência de validação. Não alterar Next config antes de consultar documentação instalada e caracterizar CSP.
-- Não aplicar flags, alterações de conta, índices, cobrança, e-mails reais, regras de firewall ou segredos em produção.
+- O nome dos cookies permanece compatível; a prova MFA adicional invalida sessões administrativas legadas após implantação. Não existe migração silenciosa de todos os papéis para `__Host-`.
+- PPR continua habilitado. A CSP aplicada permite os scripts inline de bootstrap e estilos necessários, com a candidata sem scripts inline em observação. Não se declara CSP estrita com nonce.
+- URLs HTTPS históricas de imagens e grants legados sem prazo não são apagados nem invalidados em massa. Novas gravações usam as regras reforçadas, e renovar grant estabelece prazo.
+- Não há janela curta para timestamps antigos de webhook, porque o provedor reentrega notificações por horas/dias. O recibo durável e a idempotência financeira protegem repetição.
+- Encerrar conta não cancela ingresso, assinatura, crédito ou pagamento para tornar a exclusão possível. A solicitação permanece registrada quando uma obrigação impede conclusão e explica o motivo.
+- Dados financeiros e a auditoria preservam o período operacional/jurídico aplicável. O código não inventa um prazo legal universal; os dados transitórios de comunicação têm minimização técnica documentada.
 
-## Gate de encerramento
+## Registro de verificação
 
-Cada linha deve ter mudança ou justificativa, teste e evidência. CSP só será imposta após período observável em Report-Only e validação dos fluxos legítimos. Matriz de autorização autenticada verde, CI completo e compatibilidade de convites são requisitos. Revisar também a integração das fases anteriores antes de deploy. A fase 4 está aberta.
-
-## Segundo lote — cabeçalhos, imagens, portaria e pagamentos
-
-O CI do primeiro lote passou (run 48145658813). Novas mudanças deste lote aguardam CI.
-
-- **Headers:** política global de nosniff, referrer, permissões e HSTS em build de produção; CSP candidata em Report-Only, sem endpoint de coleta externa. Os cabeçalhos específicos existentes continuam após a regra global. Playwright captura somente diretivas de violações, sem URLs. A CSP não foi imposta: Next hydration e estilos legítimos exigem diagnóstico e eventual nonce/hash; conexões de terceiros e imagens históricas precisam de inventário/preview. Não aplicar COOP/COEP globalmente antes de validar OAuth e embeds. A política de imagens ainda admite HTTPS em Report-Only para caracterizar legado.
-- **Uploads:** assinatura passa a incluir allowed_formats e overwrite=false; clientes enviam os parâmetros vinculados. Validação do resultado exige conta, pasta, ID, formato, tipo e bytes; imagens de rich text são verificadas no servidor. Upload direto de capas ainda depende de preset Cloudinary para limite de tamanho no provedor (validação client-side não constitui limite server-side). Metadados EXIF, vínculo de ativos ao proprietário na gravação do evento e política de URLs externas ainda pendentes; não invalidar capas históricas indiscriminadamente. Necessário testar contra Cloudinary isolado antes da implantação.
-- **XSS:** restringe URLs de imagens ricas a formatos raster, sem portas alternativas, query/hash ou caminhos percent-encoded; adiciona regressões. Verificar se imagens ricas legadas fora deste formato precisam de migração. Não altera renderer nem layouts.
-- **Webhook:** rejeita timestamps assinados fora de ±10 minutos, aceita segundos ou milissegundos, rejeita parâmetros duplicados/malformados. Mantém verificação de HMAC e reconciliação do provedor. Janela escolhida como candidata; validar retentativas legítimas do Mercado Pago em sandbox, não habilitar cobranças reais. A conciliação idempotente segue necessária contra duplicatas dentro da janela.
-- **Portaria:** novos grants expiram em 30 dias; guards verificam expiração, UI permite renovação, grants anteriores sem prazo mantidos para evitar bloqueio de eventos contratados. Sem TTL destrutivo, histórico mantido. Pendente migração planejada de legado e teste de revogação/expiração em Mongo real.
-
-Ainda não concluído: MFA, matriz autenticada completa, retenção/exportação/exclusão LGPD, configuração de segurança do GitHub/Vercel, monitoramento de CSP em preview e sandbox de integrações. Não fazer merge ou deploy automático. As decisões de 10 minutos e 30 dias são candidatas documentadas, sujeitas à validação de compatibilidade.
+A execução local desta implementação confirma tipos, lint dos arquivos alterados e testes unitários. Mongo real, navegador e scanner são gates executados no CI; resultados devem ser registrados pelo SHA efetivamente validado, sem confundir runs de commits anteriores. A conclusão conjunta também exige os gates das etapas 0–3 e a preservação dos convites. Resultados e links finais serão anexados após os workflows deste lote terminarem.

@@ -1,3 +1,5 @@
+import { allowedNewEventCover } from "@/lib/cloudinary-upload-policy";
+import { claimEventImages } from "@/lib/managed-event-images";
 import {richTextToPlain} from "@/lib/rich-text/document";
 import { EventPlanLimitError, publicationGrant, requireEventCapacity } from "@/lib/billing";
 import type { Types } from "mongoose";
@@ -114,6 +116,7 @@ export async function createOrganizerEvent(
   gifts: OrganizerStudioGift[] = [],
 ) {
   if(fields.ticketDescriptionRich)fields={...fields,ticketDescription:richTextToPlain(fields.ticketDescriptionRich).slice(0,10000)};
+  if (!allowedNewEventCover(fields.image)) throw new EventPlanLimitError("Envie a imagem pelo estúdio ou escolha uma imagem do catálogo.", "EVENT_NOT_READY", 400);
   validateCompanionNotice(fields);
   validateSchedule(fields);
   if (fields.ticketingMode && fields.ticketEndsAt && new Date(fields.ticketEndsAt).getTime() <= (parseEventDateTime(fields.dateOfEvent, fields.timeOfEvent)?.getTime() ?? Infinity)) {
@@ -129,6 +132,7 @@ export async function createOrganizerEvent(
       ...(design ? { invitationDraft: design } : {}),
     });
     event.slug = eventSlug(event.eventName, String(event._id));
+    await claimEventImages({ fields, design, gifts }, { type: "organization", id: String(scope.organizationId) }, String(event._id), session);
     await event.save({ session });
     if (gifts.length) {
       await GiftItemDB.insertMany(
@@ -184,6 +188,8 @@ export async function updateOrganizerStudioEvent(
     const filter = { _id: id, organizationId: scope.organizationId, archivedAt: null };
     const event = await EventDB.findOne(filter).session(session);
     if (!event) return null;
+    if (!allowedNewEventCover(fields.image, event.image)) throw new EventPlanLimitError("Envie a imagem pelo estúdio ou escolha uma imagem do catálogo.", "EVENT_NOT_READY", 400);
+    await claimEventImages({ fields, design, gifts }, { type: "organization", id: String(scope.organizationId) }, String(event._id), session);
     if ((event.invitationVersion ?? 0) !== invitationVersion) {
       throw new StudioEventConflictError(
         "O convite foi alterado em outra sessão. Atualize a página antes de salvar.",
@@ -331,6 +337,8 @@ export async function updateOrganizerEvent(
     const filter = { _id: id, organizationId: scope.organizationId, archivedAt: null };
     const event = await EventDB.findOne(filter).session(session);
     if (!event) return null;
+    if (fields.image !== undefined && !allowedNewEventCover(fields.image, event.image)) throw new EventPlanLimitError("Envie a imagem pelo estúdio ou escolha uma imagem do catálogo.", "EVENT_NOT_READY", 400);
+    await claimEventImages(fields, { type: "organization", id: String(scope.organizationId) }, String(event._id), session);
 
     if (fields.localCoverPending!==undefined&&!event.ticketingMode) throw new EventPlanLimitError("Use o estúdio de convites para alterar imagens locais.","EVENT_NOT_READY",409);
     if (event.ticketingMode) {

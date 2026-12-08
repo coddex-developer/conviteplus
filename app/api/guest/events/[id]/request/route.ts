@@ -1,3 +1,5 @@
+import { lockGuestForWrite } from "@/lib/privacy/guard";
+import { withDbTransaction } from "@/lib/db-transaction";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { getGuestSessionIdentity, guestAuthorizationError } from "@/lib/guest-auth";
 import dbConnect from "@/lib/mongodb";
@@ -83,7 +85,9 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const application = priorRequest
+    const application = await withDbTransaction(async session => {
+      if (!await lockGuestForWrite(accountId, session)) return null;
+      return priorRequest
       ? await ParticipationRequestDB.findOneAndUpdate(
           { _id: priorRequest._id, accountId, status: "rejected" },
           {
@@ -94,15 +98,16 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
             guestReadAt: null,
             guestDismissedAt: null,
           },
-          { new: true },
+          { new: true, session },
         )
-      : await ParticipationRequestDB.create({
+      : await new ParticipationRequestDB({
           eventId: id,
           accountId,
           phone: account.phone ?? null,
           guestName: result.data.name,
           status: "pending",
-        });
+        }).save({ session });
+    });
     if (!application) {
       return NextResponse.json({ message: "Seu pedido já foi atualizado. Recarregue a página." }, { status: 409 });
     }

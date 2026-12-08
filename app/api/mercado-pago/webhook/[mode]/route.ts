@@ -1,3 +1,4 @@
+import { withWebhookReplayProtection } from "@/lib/webhook-replay";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -31,17 +32,10 @@ const notificationSchema = z.object({
 const objectId = /^[a-f0-9]{24}$/i;
 
 function getNotificationId(body: unknown, request: NextRequest) {
-  const queryId = request.nextUrl.searchParams.get("data.id") ?? request.nextUrl.searchParams.get("data_id");
-  if (queryId) return queryId;
-  if (typeof body === "object" && body !== null) {
-    const record = body as {
-      id?: string | number;
-      data?: { id?: string | number };
-    };
-    if (record.data?.id !== undefined) return String(record.data.id);
-    if (record.id !== undefined) return String(record.id);
-  }
-  return request.nextUrl.searchParams.get("id") ?? "";
+  const query = request.nextUrl.searchParams;
+  const supplied = ["data.id", "data_id", "id"].flatMap(key => query.getAll(key));
+  // The manifest's resource comes from the URL. Never substitute unsigned body data.
+  return supplied.length === 1 && /^[a-zA-Z0-9_-]{1,100}$/.test(supplied[0]) ? supplied[0] : "";
 }
 
 function isEmptyProbe(body: unknown, request: NextRequest) {
@@ -131,6 +125,7 @@ async function handlePOST(request: NextRequest, { params }: { params: Promise<{ 
     if (!["payment", "subscription_preapproval", "subscription_authorized_payment"].includes(type ?? "")) {
       return new NextResponse(null, { status: 204 });
     }
+    return await withWebhookReplayProtection("subscription:" + mode + ":" + type + ":" + id, requestId, signature, async () => {
     eventLog = await startWebhookEvent({ mode, type: type!, resourceId: id, requestId });
     const done = async () => {
       await finishWebhookEvent(eventLog, "processed");
@@ -279,8 +274,9 @@ async function handlePOST(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     return done();
-  } catch (error) {
-    await finishWebhookEvent(eventLog, "failed", error);
+    });
+  } catch {
+    await finishWebhookEvent(eventLog, "failed");
     logApiError("Erro ao processar webhook do Mercado Pago:");
     return new NextResponse(null, { status: 503 });
   }

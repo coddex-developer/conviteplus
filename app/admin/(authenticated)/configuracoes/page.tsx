@@ -12,6 +12,7 @@ type Setting = { href: string; title: string; subtitle: string; description: str
 
 const groups: { title: string; items: Setting[] }[] = [
   { title: "Plataforma", items: [
+    { href: "/admin/prontidao", title: "Prontidão para produção", subtitle: "Segurança e operação", description: "Consulte verificações, acessos administrativos e alertas da portaria.", action: "Conferir prontidão", mark: { kind: "icon", icon: History } },
     { href: "/admin/configuracoes/ingressos", title: "Ingressos", subtitle: "Modalidade, pagamentos e homologação", description: "Gerencie a disponibilidade dos ingressos, comissão e credenciais do Marketplace de testes.", action: "Configurar ingressos", mark: { kind: "icon", icon: Ticket } },
     { href: "/admin/configuracoes/identidade-visual", title: "Identidade visual", subtitle: "Marca da plataforma", description: "Personalize a logo exibida nas páginas, nos painéis, nos acessos e nos e-mails do ConvitePlus.", action: "Gerenciar identidade visual", mark: { kind: "platform" } },
   ] },

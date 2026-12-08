@@ -1,3 +1,5 @@
+import { withDbTransaction } from "@/lib/db-transaction";
+import { lockGuestForWrite } from "@/lib/privacy/guard";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import { NextRequest, NextResponse } from "next/server";
@@ -61,15 +63,18 @@ async function handlePOST(request: NextRequest, { params }: Context) {
     const parsed = bodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ message: "Presente inválido." }, { status: 400, headers });
     const target = { eventId, _id: parsed.data.id, kind: { $ne: "pix" as const } };
-    const gift = parsed.data.action === "reserve"
+    const gift = await withDbTransaction(async session => {
+      if (!await lockGuestForWrite(access.accountId!, session)) return null;
+      return parsed.data.action === "reserve"
       ? await GiftItemDB.findOneAndUpdate({ ...target, "reservations.accountId": { $ne: access.accountId }, $expr: hasAvailableGift },
-        { $push: { reservations: { accountId: access.accountId, guestName: access.name } } })
-      : await GiftItemDB.findOneAndUpdate({ ...target, "reservations.accountId": access.accountId }, { $pull: { reservations: { accountId: access.accountId } } });
+        { $push: { reservations: { accountId: access.accountId, guestName: access.name } } }, { session })
+      : await GiftItemDB.findOneAndUpdate({ ...target, "reservations.accountId": access.accountId }, { $pull: { reservations: { accountId: access.accountId } } }, { session });
+    });
     if (!gift) return NextResponse.json({ message: "O presente já mudou de disponibilidade. Consulte a lista atualizada." }, { status: 409, headers });
     if (access.organizationId) {
       try {
         await recordRSVPChanges({
-          eventId, guestName: access.name, phone: "",
+          accountId: access.accountId, eventId, guestName: access.name, phone: "",
           changes: [{ field: parsed.data.action === "reserve" ? "giftReserved" : "giftReleased", from: "—", to: gift.name }],
         });
       } catch { logApiError("/api/rsvp/[eventId]/presentes"); }

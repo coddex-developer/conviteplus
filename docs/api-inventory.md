@@ -2,7 +2,7 @@
 
 ## Cobertura e verificação
 
-A API contém **129 arquivos de rota e 189 métodos HTTP explicitamente exportados**. Cada exportação tem uma política resolvida pelo inventário: `defineRoute` para as primeiras rotas JSON privadas e `withApiContract` para os demais contratos. O inventário verifica o método e o caminho de cada exportação, inclusive aliases e chamadas genéricas TypeScript. Uma chamada de wrapper em outro método do mesmo arquivo não satisfaz a verificação.
+A API contém **129 arquivos de rota e 192 métodos HTTP explicitamente exportados**. Cada exportação tem uma política resolvida pelo inventário: `defineRoute` para as primeiras rotas JSON privadas e `withApiContract` para os demais contratos. O inventário verifica o método e o caminho de cada exportação, inclusive aliases e chamadas genéricas TypeScript. Uma chamada de wrapper em outro método do mesmo arquivo não satisfaz a verificação.
 
 `node scripts/audit-api-routes.mjs` falha se houver arquivo/método sem contrato ou se o OpenAPI estiver desatualizado. O CI publica `inventory.json`, `inventory.md` e `openapi.json` no artefato `conviteplus-api-inventory`. A descrição versionada está em [openapi.json](openapi.json). Ela documenta políticas de transporte, autenticação, tamanhos, frequência, parâmetros e representações especiais; refinamentos de negócio e decisões de autorização permanecem nos validadores/serviços identificados na especificação.
 

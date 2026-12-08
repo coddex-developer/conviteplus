@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import AuditLogDB from "@/models/AuditLogDB";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
 import { recordAudit } from "@/lib/audit";
 import { lockOrganizationBilling } from "@/lib/billing";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -85,7 +85,7 @@ async function handlePOST(request: NextRequest) {
 
 export const POST = withApiContract({
   method: "POST", route: "/api/admin/assinaturas", kind: "private",
-  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
   body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
   rate: { limit: 20, seconds: 60 },
 }, handlePOST);

@@ -1,7 +1,7 @@
 import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
 import { isMarketingProvider, providerFields, validProviderId, readProviderSettings, testWindowMs } from "@/lib/marketing-settings";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { recordAudit } from "@/lib/audit";
@@ -82,7 +82,7 @@ export const GET = withApiContract({
 
 export const PATCH = withApiContract({
   method: "PATCH", route: "/api/admin/marketing", kind: "private",
-  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
   body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
   rate: { limit: 20, seconds: 60 },
 }, handlePATCH);

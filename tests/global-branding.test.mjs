@@ -9,6 +9,7 @@ import nextServer from "next/server.js";
 const { NextRequest } = nextServer;
 const loadPackage = createRequire(import.meta.url);
 function loadSource(filename, dependencies) {
+  if (dependencies["@/lib/admin-auth"]?.getAdminSession && !dependencies["@/lib/admin-auth"].getFreshAdminSession) { dependencies = { ...dependencies, "@/lib/admin-auth": { ...dependencies["@/lib/admin-auth"], getFreshAdminSession: dependencies["@/lib/admin-auth"].getAdminSession } }; }
   dependencies = { "@/shared/http/contract": contractTestDependencies(), ...dependencies };
   const source = readFileSync(new URL(`../${filename}`, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, {

@@ -1,3 +1,5 @@
+import { withDbTransaction } from "@/lib/db-transaction";
+import OrganizationDB from "@/models/OrganizationDB";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -216,7 +218,11 @@ async function handlePOST(request: NextRequest) {
     const open = await CheckoutOrderDB.findOne(pendingCheckoutFilter(scope.organizationId, mode)).lean();
     if (open) return checkoutConflict(open);
     const returnCredential = createCheckoutReturnToken();
-    const order = await CheckoutOrderDB.create({
+    const order = await withDbTransaction(async session => {
+      const buyerLock = await UserDB.updateOne({ _id: scope.userId, role: "organizer", active: true }, { $inc: { privacyGuard: 1 } }, { session });
+      const organizationLock = await OrganizationDB.updateOne({ _id: scope.organizationId, active: true }, { $inc: { eventQuotaGuard: 1 } }, { session });
+      if (buyerLock.matchedCount !== 1 || organizationLock.matchedCount !== 1) throw new Error("Checkout identity changed");
+      return new CheckoutOrderDB({
       organizationId: scope.organizationId, buyerId: scope.userId, planId, nonce, mode, kind: plan.purchaseKind,
       planName: plan.name, amountCents: plan.priceCents, eventLimit: plan.maxActiveEvents, peoplePerEvent: plan.peoplePerEvent,
       periodDays: plan.periodDays, creditValidityDays, publicationPeriodDays,
@@ -232,6 +238,7 @@ async function handlePOST(request: NextRequest) {
       paymentState: "awaiting_payment",
       collectorId: connection.collectorId, checkoutState: "opening",
       ...(plan.purchaseKind === "monthly" ? { monthlySlot: true } : {}),
+      }).save({ session });
     });
     openedOrder = String(order._id);
     const backUrl = connection.origin + `/api/organizador/checkout/${openedOrder}/retorno?return_token=${returnCredential.token}`;

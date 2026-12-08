@@ -1,6 +1,6 @@
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/admin-auth";
+import { getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
 import { MAX_BRAND_LOGO_DATA_LENGTH, readBrandLogo, uploadBrandLogo, validBrandLogoData } from "@/lib/brand-logo";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { recordAudit } from "@/lib/audit";
@@ -66,7 +66,7 @@ export const GET = withApiContract({
 
 export const PATCH = withApiContract({
   method: "PATCH", route: "/api/admin/branding", kind: "private",
-  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
   body: { type: "json", maxBytes: 900100 }, origin: "same-origin",
   rate: { limit: 20, seconds: 60 },
 }, handlePATCH);

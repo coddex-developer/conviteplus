@@ -1,6 +1,6 @@
+import { authorizeGateEventRoute } from "@/features/accounts/server/organizer-event-authorization";
 import { withApiContract } from "@/shared/http/contract";
 import { isSameOriginMutation } from "@/shared/http/route";
-import { getOrganizerScope } from "@/lib/organizer-auth";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
@@ -30,9 +30,9 @@ async function handlePOST(request: NextRequest, context: { params: Promise<{ id:
     const {readSmallJson}=await import("@/lib/ticketing/request-body");
     const {isTicketTokenFormat}=await import("@/lib/ticketing/token-format");
     const body=await readSmallJson(request,256);
-    if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).length!==1||!("token" in body)||!isTicketTokenFormat(body.token))return denied("INVALID_TICKET",400);
+    if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(key=>!["token","source"].includes(key))||!("token" in body)||!isTicketTokenFormat(body.token)||("source" in body && !["scan","manual"].includes(String(body.source))))return denied("INVALID_TICKET",400);
     try{
-      const result=await checkInTicket(id,body.token,scope);
+      const result=await checkInTicket(id,body.token,scope,"source" in body && body.source==="manual"?"manual":"scan");
       return NextResponse.json({...result,code:"CHECK_IN_APPROVED"},{headers});
     }catch(error){
       if(error instanceof TicketError&&["INVALID_TICKET","TICKET_ALREADY_USED","TICKET_CANCELLED","TICKET_NOT_APPROVED"].includes(error.code)){
@@ -48,7 +48,7 @@ async function handlePOST(request: NextRequest, context: { params: Promise<{ id:
 export const POST = withApiContract({
   method: "POST", route: "/api/organizador/eventos/[id]/ticket-check-in", kind: "private",
   async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeGateEventRoute,
   body: { type: "json", maxBytes: 256 }, origin: "same-origin",
   rate: "handler",
   reason: "allowTicketScan aplica180leituras/minuto por usuário e organização; permissões são verificadas por evento.",

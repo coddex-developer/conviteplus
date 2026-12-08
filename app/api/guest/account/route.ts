@@ -1,14 +1,16 @@
+import { exportPersonalData } from "@/lib/privacy/export";
+import { deleteGuestPersonalData, PrivacyAccountMissingError } from "@/lib/privacy/delete";
+import { hasRecentPrivacySession, privacyReauthenticationResponse } from "@/lib/privacy/session";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import {
   getGuestSessionIdentity,
   guestAuthorizationError,
 } from "@/lib/guest-auth";
-import { clearSessionCookie, revokeSubjectSessions } from "@/lib/session";
+import { clearSessionCookie } from "@/lib/session";
 import { normalizePhone, PhoneSchema } from "@/lib/phone";
 import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
-import GiftItemDB from "@/models/GiftItemDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -170,6 +172,7 @@ async function handlePATCH(request: NextRequest) {
         );
         for (const response of existingResponses) {
           await recordRSVPChanges({
+            accountId: identity.accountId,
             eventId: response.eventId,
             guestName: result.data.name,
             phone: nextPhone,
@@ -200,6 +203,7 @@ async function handlePATCH(request: NextRequest) {
             continue;
           }
           await recordRSVPChanges({
+            accountId: identity.accountId,
             eventId: participationRequest.eventId,
             guestName: result.data.name,
             phone: nextPhone,
@@ -292,71 +296,40 @@ async function handlePATCH(request: NextRequest) {
   }
 }
 
+async function handleGET(request: NextRequest) {
+  const identity = await getGuestSessionIdentity(request);
+  if (!identity) return guestAuthorizationError();
+  if (!await hasRecentPrivacySession(request, "guest", identity.accountId)) return privacyReauthenticationResponse();
+  return exportPersonalData(request, "guest", identity.accountId);
+}
+
 async function handleDELETE(request: NextRequest) {
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return guestAuthorizationError();
+  if (!await hasRecentPrivacySession(request, "guest", identity.accountId)) return privacyReauthenticationResponse();
   const confirmation = z.object({ confirmation: z.literal("EXCLUIR") }).strict().safeParse(await request.json().catch(() => null));
   if (!confirmation.success) return NextResponse.json({ message: "Confirme a exclusão definitiva da conta." }, { status: 400 });
-
   try {
-    await dbConnect();
-    const session = await mongoose.startSession();
-    let deletedEmail: string | null = null;
-    let deletedName = "";
-    try {
-      await session.withTransaction(async () => {
-        const account = await GuestAccountDB.findById(identity.accountId)
-          .select("phone name email emailVerified")
-          .session(session);
-        if (!account) throw new AccountNotFoundError();
-
-        deletedName = account.name ?? "";
-        deletedEmail =
-          account.email && account.emailVerified === true ? account.email : null;
-
-        await GiftItemDB.updateMany({ "reservations.accountId": account._id }, { $pull: { reservations: { accountId: account._id } } }, { session });
-        await RSVPDB.deleteMany({ accountId: account._id }, { session });
-        await ParticipationRequestDB.deleteMany({ accountId: account._id }, { session });
-        await revokeSubjectSessions("guest", account._id, session);
-        await GuestAccountDB.deleteOne({ _id: account._id }, { session });
-      });
-    } finally {
-      await session.endSession();
+    const { notice, ...result } = await deleteGuestPersonalData(identity.accountId);
+    if (!result.deleted) return NextResponse.json({ ...result, code: "PRIVACY_REQUEST_PENDING", message: "Solicitação registrada. Resolva as operações indicadas e confirme a exclusão novamente." }, { status: 202 });
+    if (notice) {
+      try { await sendGuestAccountDeletedEmail(notice); } catch { logApiError("/api/guest/account:deletion-notice"); }
     }
-
-    // O e-mail só é enviado após a exclusão ser confirmada. Usamos o endereço
-    // verificado capturado antes da remoção do documento.
-    if (deletedEmail) {
-      try { await sendGuestAccountDeletedEmail({ email: deletedEmail, name: deletedName }); }
-      catch { logApiError("/api/guest/account"); }
-    }
-
-    const response = NextResponse.json({ deleted: true });
+    const response = NextResponse.json(result);
     clearSessionCookie(response, "guest");
     return response;
   } catch (error) {
-    if (error instanceof AccountNotFoundError) {
-      return NextResponse.json(
-        { message: "Conta de convidado não encontrada" },
-        { status: 404 },
-      );
-    }
-    if (transactionsUnavailable(error)) {
-      return NextResponse.json(
-        {
-          message:
-            "Esta operação exige um MongoDB configurado como replica set ou cluster Atlas.",
-        },
-        { status: 503 },
-      );
-    }
+    if (error instanceof PrivacyAccountMissingError) return NextResponse.json({ message: "Conta de convidado não encontrada" }, { status: 404 });
     logApiError("/api/guest/account");
-    return NextResponse.json(
-      { message: "Não foi possível excluir sua conta" },
-      { status: 500 },
-    );
+    return NextResponse.json({ message: "Não foi possível excluir sua conta" }, { status: 500 });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/guest/account", kind: "private",
+  authorize: async request => { const actor = await getGuestSessionIdentity(request); return actor ? { subject: actor.accountId } : null; },
+  body: { type: "none" }, origin: "none", rate: { limit: 120, seconds: 60 },
+}, handleGET);
 
 export const PATCH = withApiContract({
   method: "PATCH",

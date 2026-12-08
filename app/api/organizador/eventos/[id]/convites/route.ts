@@ -1,3 +1,4 @@
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
 import { withApiContract } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
@@ -77,14 +78,14 @@ async function handleDELETE(request: NextRequest, { params }: Context) {
 
 export const POST = withApiContract({
   method: "POST", route: "/api/organizador/eventos/[id]/convites", kind: "private",
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeOrganizerEventRoute,
   body: { type: "json", maxBytes: 2048 }, origin: "same-origin",
   rate: { limit: 60, seconds: 60 },
 }, handlePOST);
 
 export const DELETE = withApiContract({
   method: "DELETE", route: "/api/organizador/eventos/[id]/convites", kind: "private",
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeOrganizerEventRoute,
   body: { type: "json", maxBytes: 256 }, origin: "same-origin",
   rate: { limit: 60, seconds: 60 },
 }, handleDELETE);

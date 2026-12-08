@@ -1,7 +1,7 @@
 import { withApiContract } from "@/shared/http/contract";
 import {NextRequest,NextResponse} from "next/server";
 import {z} from "zod";
-import {getAdminSession} from "@/lib/admin-auth";
+import {getAdminSession, getFreshAdminSession } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
 import {recordAudit} from "@/lib/audit";
 import {withDbTransaction} from "@/lib/db-transaction";
@@ -34,7 +34,7 @@ export const GET = withApiContract({
 
 export const PATCH = withApiContract({
   method: "PATCH", route: "/api/admin/ticket-commission", kind: "private",
-  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
   body: { type: "json", maxBytes: 512 }, origin: "same-origin",
   rate: "handler",
   unauthorizedStatus: 403, reason: "Financial service applies subject-specific search/update limits before access.",

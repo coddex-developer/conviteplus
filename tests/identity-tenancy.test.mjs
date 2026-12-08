@@ -1,3 +1,5 @@
+import { loadImageSource } from "./helpers/security-images.mjs";
+import { memoryWebhookReplay, domainEventBoundary } from "./helpers/security-protocols.mjs";
 // Initialize the same Node globals as Next before importing its request/test APIs.
 import "next/dist/server/node-environment-baseline.js";
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
@@ -14,7 +16,10 @@ const { NextRequest, NextResponse } = nextServer;
 const loadPackage = createRequire(import.meta.url);
 
 function loadSource(filename, dependencies) {
-  dependencies = { "@/shared/http/contract": contractTestDependencies(), ...dependencies };
+  if (dependencies["@/lib/admin-auth"]?.getAdminSession && !dependencies["@/lib/admin-auth"].getFreshAdminSession) {
+    dependencies = { ...dependencies, "@/lib/admin-auth": { ...dependencies["@/lib/admin-auth"], getFreshAdminSession: dependencies["@/lib/admin-auth"].getAdminSession } };
+  }
+  dependencies = { "@/shared/http/contract": contractTestDependencies(), "@/features/accounts/server/organizer-event-authorization": domainEventBoundary(dependencies), "@/lib/webhook-replay": memoryWebhookReplay(), ...dependencies };
   const source = readFileSync(new URL(`../${filename}`, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: {
@@ -24,7 +29,7 @@ function loadSource(filename, dependencies) {
     },
   });
   const mod = { exports: {} };
-  const resolve = (name) => Object.hasOwn(dependencies, name) ? dependencies[name] : name === "@/lib/rich-text/document" ? loadSource("lib/rich-text/document.ts", {}) : loadPackage(name);
+  const resolve = (name) => Object.hasOwn(dependencies, name) ? dependencies[name] : ["@/lib/cloudinary-upload-policy", "@/lib/managed-event-images", "@/lib/privacy-retention", "@/lib/privacy-asset-cleanup"].includes(name) ? loadImageSource(name.slice(2)+".ts", { ...dependencies, mongoose: loadPackage("mongoose") }) : name === "@/lib/rich-text/document" ? loadSource("lib/rich-text/document.ts", {}) : name === "./lib/security-headers" ? loadSource("lib/security-headers.ts", {}) : name === "@/lib/privacy/guard" ? loadSource("lib/privacy/guard.ts", dependencies) : name === "@/lib/google-email-authority" ? loadSource("lib/google-email-authority.ts", {}) : loadPackage(name);
   Function("require", "module", "exports", outputText)(resolve, mod, mod.exports);
   return mod.exports;
 }
@@ -329,6 +334,7 @@ test("gift endpoints reject a valid invitation when the organizer disabled gifts
   let listed = false;
   const designModule = loadSource("lib/invitation-design.ts", {});
   const { GET } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+    "@/lib/db-transaction": { withDbTransaction: async work => work({ fixtureTransaction: true }) },
     "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
     "@/lib/mongodb": async () => {},
     "@/lib/gift-list": { giftIdSchema: loadPackage("zod").string(), hasAvailableGift: {}, readGiftList: async () => { listed = true; return []; } },
@@ -364,6 +370,7 @@ test("gift reservation notifies the event owner only after a successful identifi
   const accountId = new ObjectId(owner.userId);
   const designModule = loadSource("lib/invitation-design.ts", {});
   const { POST } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+    "@/lib/db-transaction": { withDbTransaction: async work => work({ fixtureTransaction: true }) },
     "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
     "@/lib/mongodb": async () => {},
     "@/lib/gift-list": { giftIdSchema: loadPackage("zod").z.string(), hasAvailableGift: {}, readGiftList: async () => [] },
@@ -377,7 +384,10 @@ test("gift reservation notifies the event owner only after a successful identifi
       organizationId: new ObjectId(owner.organizationId), rsvpDeadline: deadline,
       invitationPublished: { ...designModule.DEFAULT_INVITATION_DESIGN, giftsEnabled: true },
     }) }) }) },
-    "@/models/GuestAccountDB": { findOne: () => ({ select: () => ({ lean: async () => ({ _id: accountId, email: "guest@example.com", name: "Conta" }) }) }) },
+    "@/models/GuestAccountDB": { updateOne: async (filter, update, options) => {
+      assert.equal(filter._id, String(accountId)); assert.equal(filter.emailVerified, true); assert.deepEqual(filter.active, { $ne: false });
+      assert.deepEqual(update, { $inc: { privacyGuard: 1 } }); assert.equal(options.session.fixtureTransaction, true); return { matchedCount: 1 };
+    }, findOne: () => ({ select: () => ({ lean: async () => ({ _id: accountId, email: "guest@example.com", name: "Conta" }) }) }) },
     "@/models/RSVPDB": { findOne: () => ({ select: () => ({ lean: async () => ({ name: "Convidado identificado" }) }) }) },
     "@/models/GiftItemDB": { findOneAndUpdate: async (filter, update) => {
       assert.equal(filter.eventId, ownEventId);
@@ -1079,7 +1089,7 @@ test("Mercado Pago rejects altered signatures and duplicate package approvals ne
   assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature), true);
   assert.equal(validMercadoPagoSignature(secret, "ABC", "req-2", signature), false);
   assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature + ",v1=" + hash), false);
-  assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature, Number(timestamp) + 600001), false);
+  assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature, Number(timestamp) + 600001), true);
   assert.equal(validMercadoPagoSignature(secret, "ABC", "req-1", signature, Number(timestamp) - 600001), false);
   const seconds = String(Math.floor(Number(timestamp) / 1000));
   const secondsHash = createHmac("sha256", secret).update("id:abc;request-id:req-1;ts:" + seconds + ";").digest("hex");
@@ -1242,9 +1252,9 @@ test("Mercado Pago records a signed webhook once, tied to the signing credential
     "@/models/SubscriptionDB": {},
   });
   const { createHmac } = loadPackage("node:crypto");
-  const ts = "1760000000000";
+  const ts = String(Date.now());
   const hash = createHmac("sha256", secret).update(`id:123;request-id:req-1;ts:${ts};`).digest("hex");
-  const send = (headers = {}) => POST(new NextRequest(origin + "/api/mercado-pago/webhook/test", {
+  const send = (headers = {}) => POST(new NextRequest(origin + "/api/mercado-pago/webhook/test?data.id=123", {
     method: "POST",
     headers,
     body: JSON.stringify({ type: "payment", data: { id: "123" } }),
@@ -1260,7 +1270,7 @@ test("Mercado Pago records a signed webhook once, tied to the signing credential
   await queued.shift()();
   assert.ok(settings.firstSignedWebhookAt instanceof Date);
   assert.deepEqual(recorded, [{ _id: ownEventId, collectorId: "345", webhookSecretEncrypted: secret, firstSignedWebhookAt: null }]);
-  assert.equal((await send(headers)).status, 204);
+  assert.equal((await send(headers)).status, 200);
   assert.equal(queued.length, 0);
 });
 
@@ -1318,7 +1328,16 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   let provider;
   let activeSubscription = null;
   let existingCheckout = null;
+  class CheckoutFixture {
+    constructor(data) { Object.assign(this, { _id: ownEventId }, data); }
+    async save(options) { assert.equal(options.session.fixtureTransaction, true); return this; }
+    static async init() {}
+    static findOne(filter) { return { lean: async () => filter.nonce ? null : existingCheckout }; }
+    static async updateOne() {}
+  }
   const { POST } = loadSource("app/api/organizador/checkout/route.ts", {
+    "@/lib/db-transaction": { withDbTransaction: async work => work({ fixtureTransaction: true }) },
+    "@/models/OrganizationDB": { updateOne: async (filter, update, options) => { assert.deepEqual(filter, { _id: owner.organizationId, active: true }); assert.deepEqual(update, { $inc: { eventQuotaGuard: 1 } }); assert.equal(options.session.fixtureTransaction, true); return { matchedCount: 1 }; } },
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner },
     "@/lib/mercado-pago": {
       ...loadSource("lib/mercado-pago.ts", {}),
@@ -1342,14 +1361,9 @@ test("monthly and package orders use the checkout origin resolved for the saved 
     "@/lib/checkout-return": {
       createCheckoutReturnToken: () => ({ token: "return-token-fixture", hash: "return-token-hash" }),
     },
-    "@/models/CheckoutOrderDB": {
-      init: async () => {},
-      findOne: (filter) => ({ lean: async () => filter.nonce ? null : existingCheckout }),
-      create: async (data) => ({ _id: ownEventId, ...data }),
-      updateOne: async () => {},
-    },
+    "@/models/CheckoutOrderDB": CheckoutFixture,
     "@/models/PlanDB": { findOne: () => ({ lean: async () => ({ ...plan, purchaseKind: kind }) }) },
-    "@/models/UserDB": { findById: () => ({ select: () => ({ lean: async () => ({ role: "organizer", active: true }) }) }) },
+    "@/models/UserDB": { updateOne: async (filter, update, options) => { assert.deepEqual(filter, { _id: owner.userId, role: "organizer", active: true }); assert.deepEqual(update, { $inc: { privacyGuard: 1 } }); assert.equal(options.session.fixtureTransaction, true); return { matchedCount: 1 }; }, findById: () => ({ select: () => ({ lean: async () => ({ role: "organizer", active: true }) }) }) },
     "@/models/EventDB": {},
     "@/models/SubscriptionDB": { findOne: () => ({ lean: async () => activeSubscription }) },
     "@/lib/billing": {},
@@ -2559,6 +2573,7 @@ test("expired invitation exposes only event name and closure flag, not private d
 test("expired guest gift list cannot be read or mutated", async () => {
   let authenticated = false;
   const { GET, POST } = loadSource("app/api/rsvp/[eventId]/presentes/route.ts", {
+    "@/lib/db-transaction": { withDbTransaction: async work => work({ fixtureTransaction: true }) },
     "@/lib/invitation-visibility": loadSource("lib/invitation-visibility.ts", {}),
     "@/lib/rsvp-change-notification": { recordRSVPChanges: async () => assert.fail("must not notify for closed invitation") },
     "@/lib/gift-reservation-email": { sendGiftReservationEmail: async () => assert.fail("must not email for closed invitation") },

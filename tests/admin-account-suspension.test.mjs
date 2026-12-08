@@ -38,7 +38,7 @@ for (const kind of ["organizer", "guest"]) {
     const route = "app/api/admin/" + (kind === "guest" ? "convidados" : "organizadores") + "/[id]/route.ts";
     const { PATCH } = loadSource(route, {
       mongoose,
-      "@/lib/admin-auth": { getAdminSession: async () => actor },
+      "@/lib/admin-auth": { getAdminSession: async () => actor, getFreshAdminSession: async () => actor },
       "@/lib/account-access-email": { sendAccountAccessEmail: async input => { notices.push(input); return "sent"; } },
       "@/lib/audit": { recordAudit: async (entry, tx) => { assert.equal(tx, session); audits.push(entry); } },
       "@/lib/session": { revokeSubjectSessions: async (role, subject, tx) => { assert.equal(tx, session); revocations.push({ role, subject }); } },

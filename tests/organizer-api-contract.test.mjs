@@ -1,3 +1,4 @@
+import { memoryWebhookReplay, domainEventBoundary } from "./helpers/security-protocols.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
@@ -7,6 +8,7 @@ import { SignJWT } from "jose";
 import ts from "typescript";
 import nextServer from "next/server.js";
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
+import { imageFixture, uploadDependencies, successfulImageProvider } from "./helpers/security-images.mjs";
 
 const require = createRequire(import.meta.url);
 const { NextRequest, NextResponse } = nextServer;
@@ -16,7 +18,7 @@ function load(filename, dependencies = {}) {
   const source = readFileSync(new URL("../" + filename, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
   const mod = { exports: {} };
-  const deps = { "@/shared/http/contract": contractTestDependencies(), ...dependencies };
+  const deps = { "@/shared/http/contract": contractTestDependencies(), "@/features/accounts/server/organizer-event-authorization": domainEventBoundary(dependencies), "@/lib/webhook-replay": memoryWebhookReplay(), ...dependencies };
   Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : require(name), mod, mod.exports);
   return mod.exports;
 }
@@ -45,39 +47,43 @@ test("organizer notification mutation rejects unknown fields and only updates ow
   assert.ok(valid.headers.get("x-request-id"));
 });
 
-test("upload signing is same-origin, bodyless and rate limited before issuing credentials", async () => {
+test("multipart image upload is same-origin and rate limited before decoding or contacting the provider", async () => {
   let reads = 0;
-  const { POST } = load("app/api/organizador/uploads/image/route.ts", {
-    "@/lib/organizer-auth": auth,
-    "@/lib/admin-settings": { getCloudinaryCredentials: async () => { reads++; return { cloudName: "fixture", apiKey: "public-fixture", apiSecret: "synthetic-fixture-secret" }; } },
-  });
+  const helpers = uploadDependencies({ credentials: async () => { reads++; return { cloudName: "fixture", apiKey: "public-fixture", apiSecret: "synthetic-fixture-secret" }; } });
+  const { POST } = load("app/api/organizador/uploads/image/route.ts", { "@/lib/organizer-auth": auth, ...helpers.dependencies });
   const url = origin + "/api/organizador/uploads/image";
   assert.equal((await POST(new NextRequest(url, { method: "POST", headers: { origin: "https://foreign.invalid" } }))).status, 403);
   assert.equal(reads, 0);
-  assert.equal((await POST(jsonRequest("/api/organizador/uploads/image", "POST", {}))).status, 400);
+  assert.equal((await POST(jsonRequest("/api/organizador/uploads/image", "POST", {}))).status, 415);
   assert.equal(reads, 0);
-  for (let i = 0; i < 19; i++) {
-    const result = await POST(new NextRequest(url, { method: "POST", headers: { origin } }));
-    assert.equal(result.status, 200); const body = await result.json(); assert.match(body.signature, /^[a-f0-9]{40}$/); assert.equal(body.apiSecret, undefined);
-  }
-  const limited = await POST(new NextRequest(url, { method: "POST", headers: { origin } }));
-  assert.equal(limited.status, 429); assert.equal(limited.headers.get("retry-after"), "60"); assert.equal(reads, 19);
+  const bytes = await imageFixture(), calls = [], originalFetch = globalThis.fetch;
+  const request = () => { const form = new FormData(); form.set("file", new File([bytes], "photo.png", { type: "image/png" })); return new NextRequest(url, { method: "POST", headers: { origin }, body: form }); };
+  globalThis.fetch = successfulImageProvider(calls);
+  try {
+    for (let i = 0; i < 19; i++) {
+      const result = await POST(request());
+      assert.equal(result.status, 200); const body = await result.json(); assert.match(body.url, /\/organization\/507f1f77bcf86cd799439011\/cover\//);
+      for (const key of ["signature", "apiKey", "apiSecret"]) assert.equal(body[key], undefined);
+    }
+    const limited = await POST(request());
+    assert.equal(limited.status, 429); assert.equal(limited.headers.get("retry-after"), "60"); assert.equal(reads, 19); assert.equal(calls.length, 19); assert.equal(helpers.receipts.length, 19);
+  } finally { globalThis.fetch = originalFetch; }
 });
 
-test("rich-image multipart validates one file and bounds bytes before parsing or external upload", async () => {
+test("rich-image multipart validates one file, decoded pixels and transport bytes before external upload", async () => {
   let credentials = 0;
-  const { POST } = load("app/api/organizador/uploads/rich-image/route.ts", {
-    "@/lib/organizer-auth": auth,
-    "@/lib/ticketing/financial-rate": { allowFinancialAction: async () => true },
-    "@/lib/admin-settings": { getCloudinaryCredentials: async () => { credentials++; return {}; } },
-  });
-  const form = new FormData(); form.append("file", new File([new Uint8Array([255, 216, 255, 0])], "test.jpg", { type: "image/jpeg" })); form.append("ignored", "not-allowed");
+  const helpers = uploadDependencies({ credentials: async () => { credentials++; return {}; } });
+  const { POST } = load("app/api/organizador/uploads/rich-image/route.ts", { "@/lib/organizer-auth": auth, ...helpers.dependencies });
+  const form = new FormData(); form.append("file", new File([await imageFixture()], "test.png", { type: "image/png" })); form.append("ignored", "not-allowed");
   const url = origin + "/api/organizador/uploads/rich-image";
   assert.equal((await POST(new NextRequest(url, { method: "POST", headers: { origin }, body: form }))).status, 400);
   assert.equal(credentials, 0);
   form.delete("ignored");
-  // Valid multipart reaches the configuration check; this fixture never calls an external service.
+  // Actual PNG pixels reach the configuration check; no external service is contacted.
   assert.equal((await POST(new NextRequest(url, { method: "POST", headers: { origin }, body: form }))).status, 503);
+  assert.equal(credentials, 1);
+  form.set("file", new File([new Uint8Array([255, 216, 255, 0])], "spoof.jpg", { type: "image/jpeg" }));
+  assert.equal((await POST(new NextRequest(url, { method: "POST", headers: { origin }, body: form }))).status, 400);
   assert.equal(credentials, 1);
   assert.equal((await POST(new NextRequest(url, { method: "POST", headers: { origin, "Content-Type": "multipart/form-data; boundary=fixture" }, body: "x".repeat(4259841) }))).status, 413);
   assert.equal(credentials, 1);

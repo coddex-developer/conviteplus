@@ -67,7 +67,7 @@ function memoryOutbox(rows) {
   };
 }
 
-function engine({ rows = [], revalidate, user: userDoc = { login: "org@example.com", marketingOptOutAt: null }, smtp, sendError } = {}) {
+function engine({ rows = [], revalidate, user: userDoc = { login: "org@example.com", marketingOptOutAt: null }, smtp, sendError, recipientStillActive = true } = {}) {
   const outbox = memoryOutbox(rows);
   const sent = [];
   const catalog = {
@@ -82,6 +82,7 @@ function engine({ rows = [], revalidate, user: userDoc = { login: "org@example.c
     "@/lib/email-brand": { resolveBrandOrigin: async () => origin },
     "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "production" },
     "@/lib/mongodb": async () => {},
+    "@/lib/db-transaction": { withDbTransaction: async work => work({ fixtureTransaction: true }) },
     "@/lib/notifications/catalog": catalog,
     "@/lib/notifications/layout": layout,
     "@/lib/notifications/unsubscribe": loadSource("lib/notifications/unsubscribe.ts"),
@@ -96,7 +97,7 @@ function engine({ rows = [], revalidate, user: userDoc = { login: "org@example.c
     },
     "@/models/NotificationOutboxDB": outbox.model,
     "@/models/NotificationSettingDB": { find: () => ({ lean: async () => [] }) },
-    "@/models/UserDB": { findOne: () => ({ select: () => ({ lean: async () => userDoc }) }), updateOne:async()=>({matchedCount:1}) },
+    "@/models/UserDB": { findOne: () => ({ select: () => ({ lean: async () => userDoc }) }), exists: async () => Boolean(userDoc) && recipientStillActive, updateOne:async()=>({matchedCount:userDoc ? 1 : 0}) },
     "@/models/OrganizationDB":{exists:async()=>true}, "@/models/OrganizationMemberDB":{exists:async()=>true},
   });
   return { lib, rows: outbox.rows, sent };
@@ -113,6 +114,17 @@ test("enqueue is idempotent per business event and skips disabled automations", 
   assert.equal(rows[0].dedupeKey, `production:${user}:welcome:1`);
   assert.equal(await lib.enqueueNotification({...input,mode:"test"}),false);
   await assert.rejects(lib.enqueueNotification({ ...input, type: "unknown", dedupeKey: "x" }), /desconhecida/);
+});
+
+test("deleted recipients cannot enqueue new personal payloads and revoked recipients cannot send", async () => {
+  const deleted = engine({ user: null });
+  assert.equal(await deleted.lib.enqueueNotification({ type: "welcome", recipientUserId: user, dedupeKey: "deleted", payload: { name: "Private" } }), false);
+  assert.equal(deleted.rows.length, 0);
+  const revoked = engine({ rows: [due({ payload: { name: "Private" } })], recipientStillActive: false });
+  await revoked.lib.processOutbox();
+  assert.equal(revoked.sent.length, 0);
+  assert.equal(revoked.rows[0].status, "suppressed");
+  assert.deepEqual(revoked.rows[0].payload, {});
 });
 
 test("worker sends accepted mail with the shared layout and records the SMTP message id", async () => {

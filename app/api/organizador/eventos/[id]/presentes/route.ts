@@ -1,3 +1,4 @@
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
 import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -78,7 +79,7 @@ async function handlePOST(request: NextRequest, { params }: { params: Promise<{ 
 
 export const POST = withApiContract({
   method: "POST", route: "/api/organizador/eventos/[id]/presentes", kind: "private",
-  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  authorize: authorizeOrganizerEventRoute,
   body: { type: "json", maxBytes: 32768 }, origin: "same-origin",
   rate: { limit: 60, seconds: 60 },
 }, handlePOST);

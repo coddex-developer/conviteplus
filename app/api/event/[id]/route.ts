@@ -1,3 +1,5 @@
+import { allowedNewEventCover } from "@/lib/cloudinary-upload-policy";
+import { claimEventImages, ImageOwnershipError } from "@/lib/managed-event-images";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import dbConnect from "@/lib/mongodb";
@@ -112,12 +114,18 @@ async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id:
 
     try {
         const event = await withDbTransaction(async (session) => {
+            if (result.data.image !== undefined) {
+                const previous = await EventDB.findOne({ _id: id }).select("image").session(session).lean();
+                if (!previous) return null;
+                if (!allowedNewEventCover(result.data.image, previous.image)) throw new ImageOwnershipError();
+            }
             const updated = await EventDB.findOneAndUpdate(
                 { _id: id, ...(result.data.published === true ? { archivedAt: null } : {}) },
                 result.data,
                 { new: true, runValidators: true, session },
             );
             if (!updated) return null;
+            await claimEventImages(result.data, { type: "admin", id: actor.id }, String(updated._id), session);
             await recordAudit({
                 actorId: actor.id,
                 role: "admin",
@@ -136,7 +144,8 @@ async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id:
         }
 
         return NextResponse.json(event);
-    } catch {
+    } catch (error) {
+        if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
         logApiError("/api/event/[id]");
         return NextResponse.json(
             { message: "Erro interno no servidor" },
@@ -161,18 +170,6 @@ async function handleDELETE(_req: NextRequest, { params }: { params: Promise<{ i
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
         if (event.ticketingMode) return NextResponse.json({ message: "Eventos com ingressos exigem preservação do histórico financeiro. Não é permitido excluir definitivamente." }, { status: 409 });
-        try {
-            await deleteManagedCloudinaryImage(event.image);
-        } catch {
-            logApiError("/api/event/[id]");
-            return NextResponse.json(
-                {
-                    message: "Não foi possível excluir a imagem do evento.",
-                },
-                { status: 502 },
-            );
-        }
-
         const deletion = await withDbTransaction(async (session) => {
             const deleted = await EventDB.findOneAndDelete({ _id: id, ticketingMode: { $ne: true } }, { session });
             if (!deleted) return null;
@@ -192,6 +189,9 @@ async function handleDELETE(_req: NextRequest, { params }: { params: Promise<{ i
         if (!deletion) {
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
+
+        try { await deleteManagedCloudinaryImage(event.image, [String(event._id)]); }
+        catch { logApiError("ADMIN_IMAGE_CLEANUP_FAILED"); }
 
         return NextResponse.json(
             {

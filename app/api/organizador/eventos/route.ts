@@ -1,3 +1,4 @@
+import { ImageOwnershipError } from "@/lib/managed-event-images";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { BillingError, EventPlanLimitError } from "@/lib/billing";
@@ -47,6 +48,7 @@ async function handleGET(request: NextRequest) {
     });
     return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
     if (error instanceof BillingError) {
       return NextResponse.json({
         code: error.code,
@@ -76,6 +78,7 @@ async function handlePOST(request: NextRequest) {
     const event = await createOrganizerEvent(scope, ticketingMode ? { ...fields, ticketingMode: true, allowOpenList: false, allowCompanions: false, allowRsvpChanges: false, maxCompanionsPerGuest: null, companionPolicy: "none", companionNotice: "", rsvpDeadline: null } : fields, ticketingMode && design ? { ...design, giftsEnabled: false } : design, ticketingMode ? [] : gifts);
     return NextResponse.json({ event }, { status: 201 });
   } catch (error) {
+    if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
     if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
     if (error instanceof MissingCompanionNoticeError || error instanceof InvalidEventScheduleError) {
       return NextResponse.json({
@@ -102,10 +105,6 @@ async function handleDELETE(request: NextRequest) {
     if (events.some(event => event.ticketingMode === true)) return NextResponse.json({ message: "Eventos com ingressos devem ser arquivados para preservar o histórico." }, { status: 409 });
     if (!events.length) return NextResponse.json({ message: "Nenhum dos eventos selecionados foi encontrado." }, { status: 404 });
 
-    for (const event of events) {
-      await deleteManagedCloudinaryImage(event.image);
-    }
-
     const deletedCount = await withDbTransaction(async (session) => {
       const eventIds = events.map((event) => event._id);
       await RSVPDB.deleteMany({ eventId: { $in: eventIds } }, { session });
@@ -126,6 +125,10 @@ async function handleDELETE(request: NextRequest) {
       return deletion.deletedCount;
     });
 
+    for (const event of events) {
+      try { await deleteManagedCloudinaryImage(event.image, events.map(row => String(row._id))); }
+      catch { logApiError("EVENT_IMAGE_CLEANUP_FAILED"); }
+    }
     return NextResponse.json({ deletedCount });
   } catch {
     logApiError("Não foi possível excluir eventos do organizador");

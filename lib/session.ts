@@ -31,16 +31,20 @@ export async function issueSession(
   role: SessionRole,
   subjectId: string | Types.ObjectId,
   organizationId?: string | Types.ObjectId,
+  security?: { session?: ClientSession; credentialVersion: string; mfaVersion: string; authenticatedAt: Date },
 ) {
   await dbConnect();
   const token = randomBytes(32).toString("base64url");
-  await SessionDB.create({
+  const row = {
     tokenHash: tokenHash(token),
     role,
     subjectId,
     organizationId,
     expiresAt: new Date(Date.now() + SESSION_SECONDS[role] * 1000),
-  });
+    ...(role === "admin" && security ? { credentialVersion: security.credentialVersion, mfaVersion: security.mfaVersion, authenticatedAt: security.authenticatedAt } : {}),
+  };
+  if (security?.session) await new SessionDB(row).save({ session: security.session });
+  else await SessionDB.create(row);
   setSessionCookie(response, role, token);
 }
 
@@ -52,19 +56,20 @@ export async function readSession(
   if (!hash) return null;
   await dbConnect();
   return SessionDB.findOne({ tokenHash: hash, role, expiresAt: { $gt: new Date() } })
-    .select("_id subjectId organizationId")
-    .lean<{ _id: Types.ObjectId; subjectId: Types.ObjectId; organizationId?: Types.ObjectId }>();
+    .select("_id subjectId organizationId +credentialVersion +mfaVersion authenticatedAt createdAt")
+    .lean<{ _id: Types.ObjectId; subjectId: Types.ObjectId; organizationId?: Types.ObjectId; credentialVersion?: string; mfaVersion?: string; authenticatedAt?: Date; createdAt?: Date }>();
 }
 
 export function clearSessionCookie(response: NextResponse, role: SessionRole) {
   setSessionCookie(response, role, "");
 }
 
-export async function endSession(request: NextRequest, response: NextResponse, role: SessionRole) {
+export async function endSession(request: NextRequest, response: NextResponse, role: SessionRole, session?: ClientSession) {
   const hash = tokenHash(request.cookies.get(cookieName(role))?.value);
   if (hash) {
     await dbConnect();
-    await SessionDB.deleteOne({ tokenHash: hash, role });
+    if (session) await SessionDB.deleteOne({ tokenHash: hash, role }, { session });
+    else await SessionDB.deleteOne({ tokenHash: hash, role });
   }
   clearSessionCookie(response, role);
 }
