@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "commit": "72f3fa00a120d49341ac2e613907062b2eefb6f8",
+  "status": "partial",
+  "method": "GitHub tree and selected source files; not full checkout audit",
+  "metrics": {
+    "tsxFiles": 277,
+    "apiRoutes": 129,
+    "globalCssLines": 2936,
+    "darkBlocks": [
+      87,
+      1472,
+      1528
+    ],
+    "pages": 86,
+    "pagesByArea": {
+      "admin": 34,
+      "organizador": 27,
+      "convidado": 10,
+      "publico": 15
+    },
+    "models": 55,
+    "playwrightSpecs": 2,
+    "invitationTemplateCount": 26,
+    "loadingFiles": 3,
+    "errorFiles": 1,
+    "layouts": 6,
+    "manifestFiles": [],
+    "proxyFiles": [],
+    "selectedSourceLines": {
+      "lib/billing.ts": 748,
+      "models/EventDB.ts": 213,
+      "components/organizer/invitation-studio.tsx": 1352,
+      "components/invitation-view.tsx": 704
+    }
+  },
+  "existingCommitChecks": {
+    "vercel": "success",
+    "codeql": "success"
+  },
+  "notVerified": [
+    "full lexical scan",
+    "runtime accessibility",
+    "visual baseline",
+    "integration",
+    "performance",
+    "live payment"
+  ]
+}
