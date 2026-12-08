@@ -3,10 +3,9 @@ import { withApiContract } from "@/shared/http/contract";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSupportViewer } from "@/lib/support-auth";
-import { supportIdleMs } from "@/lib/support-display";
+import { createSupportTicketForAccount } from "@/lib/support-write";
 import { sendSupportEmail } from "@/lib/support-email";
 import { getSupportOrganizerProfiles } from "@/lib/support-organizer-profile";
-import SupportTicketDB from "@/models/SupportTicketDB";
 
 const ticketSchema = z.object({
   role: z.enum(["guest", "organizer"]),
@@ -26,18 +25,13 @@ async function handlePOST(request: NextRequest) {
 
     const requesterName = viewer.role === "guest" ? viewer.guestName :
       (await getSupportOrganizerProfiles([viewer.id])).get(viewer.id)?.name;
-    const now = new Date();
-    const ticket = await SupportTicketDB.create({
+    const ticket = await createSupportTicketForAccount({
       ...viewer.scope,
       requesterName: requesterName?.trim().slice(0, 150),
       subject,
       message,
-      createdAt: now,
-      lastActivityAt: now,
-      lastRequesterMessageAt: now,
-      chatExpiresAt: new Date(now.getTime() + supportIdleMs),
-      adminUnread: true,
     });
+    if (!ticket) return NextResponse.json({ message: "A conta não está mais disponível para abrir um chamado." }, { status: 401 });
     after(() => sendSupportEmail(ticket, "opened"));
     return NextResponse.json({ id: String(ticket._id) }, { status: 201 });
   } catch {

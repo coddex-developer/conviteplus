@@ -1780,6 +1780,7 @@ test("support WebSockets authorize the viewer and only signal ticket changes for
 
 test("support emails go to the appropriate recipient and link to the signed-in conversation", async () => {
   const sent = [];
+  let requesterPresent = true, ticketPresent = true;
   const support = loadSource("lib/support-display.ts", {});
   const { sendSupportEmail } = loadSource("lib/support-email.ts", {
     "@/lib/admin-settings": {
@@ -1789,7 +1790,9 @@ test("support emails go to the appropriate recipient and link to the signed-in c
     "@/lib/smtp": { isSmtpConfigured: () => true, sendNotificationEmail: async (_smtp, payload) => sent.push(payload) },
     "@/lib/support-display": support,
     "@/models/GuestAccountDB": {},
+    "@/models/SupportTicketDB": { exists: async filter => { assert.equal(filter._id, ownEventId); assert.equal(filter.requesterId, owner.userId); assert.equal(filter.requesterRole, "organizer"); return ticketPresent; } },
     "@/models/UserDB": {
+      exists: async filter => { assert.equal(filter._id, owner.userId); assert.equal(filter.role, "organizer"); assert.deepEqual(filter.emailVerifiedAt, { $type: "date" }); return requesterPresent; },
       findOne: () => ({ select: () => ({ lean: async () => ({ login: "john@example.com" }) }) }),
     },
   });
@@ -1807,6 +1810,11 @@ test("support emails go to the appropriate recipient and link to the signed-in c
     assert.match(sent[0].html, /John &lt;Doe&gt; abriu um novo chamado/);
     assert.ok(sent[0].text.includes(origin + support.supportEmailPath("admin", ownEventId)));
     assert.ok(sent[1].text.includes(origin + support.supportEmailPath("organizer", ownEventId)));
+    requesterPresent = false;
+    await sendSupportEmail(ticket, "opened");
+    requesterPresent = true; ticketPresent = false;
+    await sendSupportEmail(ticket, "admin_message");
+    assert.equal(sent.length, 2, "a delayed notification cannot disclose a deleted account or ticket");
   } finally {
     for (const [i, key] of ["SUPPORT_ADMIN_EMAIL", "PUBLIC_APP_URL"].entries()) {
       if (old[i] === undefined) delete process.env[key];

@@ -7,6 +7,7 @@ import {NextRequest,NextResponse} from "next/server";
 import dbConnect from "@/lib/mongodb";
 import {getGuestSessionIdentity} from "@/lib/guest-auth";
 import {withDbTransaction} from "@/lib/db-transaction";
+import {lockGuestForWrite} from "@/lib/privacy/guard";
 import {allowFinancialAction} from "@/lib/ticketing/financial-rate";
 import {holderFilter} from "@/lib/ticketing/holder";
 import {sequenceOpen,type SequenceLot} from "@/lib/ticketing/lot-sequence-rules";
@@ -14,7 +15,6 @@ import EventDB from "@/models/EventDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import EventTicketLotDB from "@/models/EventTicketLotDB";
 import EventTicketDB from "@/models/EventTicketDB";
-import GuestAccountDB from "@/models/GuestAccountDB";
 import TicketWaitlistDB from "@/models/TicketWaitlistDB";
 async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
  const result=(code:string,status=200)=>NextResponse.json({code},{status,headers:{"Cache-Control":"private,no-store"}});
@@ -27,7 +27,7 @@ async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:strin
  if(!await allowFinancialAction("waitlist",actor.accountId,5))return result("RATE_LIMITED",429);
  await TicketWaitlistDB.init();
  const ok=await withDbTransaction(async session=>{
- if(!await GuestAccountDB.exists({_id:actor.accountId,active:{$ne:false},emailVerified:true}).session(session))return false;
+ if(!await lockGuestForWrite(actor.accountId,session))return false;
  if(b.action==="leave"){await TicketWaitlistDB.updateOne({eventId:id,accountId:actor.accountId},{$set:{status:"withdrawn"}},{session});return true;}
  const now=new Date();
  const event=await EventDB.findOneAndUpdate({_id:id,ticketingMode:true,published:true,archivedAt:null},{$inc:{guestQuotaGuard:1}},{session,new:true});

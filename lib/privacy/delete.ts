@@ -5,6 +5,7 @@ import { withDbTransaction } from "@/lib/db-transaction";
 import { revokeSubjectSessions } from "@/lib/session";
 import { recordAudit } from "@/lib/audit";
 import { enqueueProfilePhotoCleanup } from "@/lib/privacy-asset-cleanup";
+import { holderFilter } from "@/lib/ticketing/holder";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import UserDB from "@/models/UserDB";
 import SessionDB from "@/models/SessionDB";
@@ -80,7 +81,7 @@ export async function deleteGuestPersonalData(subject: string): Promise<PrivacyD
       .select("phone name email emailVerified pendingEmail profilePicture");
     if (!account) throw new PrivacyAccountMissingError();
     const reasons: string[] = [];
-    if (await EventTicketDB.exists({ $or: [{ accountId: subjectId }, { holderAccountId: subjectId }], status: { $in: ["reserved", "issued"] } }).session(session)) reasons.push("active_tickets");
+    if (await EventTicketDB.exists({ ...holderFilter(subjectId), status: { $in: ["reserved", "issued"] } }).session(session)) reasons.push("active_tickets");
     if (await EventTicketOrderDB.exists({ accountId: subjectId, $or: [{ status: { $in: ["creating", "pending", "review", "in_mediation"] } }, { financialReview: true }, { refundState: { $in: ["requested", "submitting", "review"] } }] }).session(session)) reasons.push("active_payments");
     if (await TicketTransferDB.exists({ $or: [{ fromAccountId: subjectId }, { toAccountId: subjectId }], state: "pending", expiresAt: { $gt: new Date() } }).session(session)) reasons.push("active_transfers");
     if (reasons.length) return recordRequest("guest", subjectId, reasons, session);

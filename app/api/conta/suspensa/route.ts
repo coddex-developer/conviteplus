@@ -5,7 +5,7 @@ import { z } from "zod";
 import dbConnect from "@/lib/mongodb";
 import { requestOtp, verifyOtp } from "@/lib/guest-otp";
 import { sendSupportEmail } from "@/lib/support-email";
-import { supportIdleMs } from "@/lib/support-display";
+import { createSupportTicketForAccount } from "@/lib/support-write";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import UserDB from "@/models/UserDB";
 import SupportTicketDB from "@/models/SupportTicketDB";
@@ -51,11 +51,10 @@ async function handlePOST(request: NextRequest) {
       }));
       return NextResponse.json({ tickets: result }, { headers });
     }
-    const now = new Date();
-    const ticket = await SupportTicketDB.create({ ...scope, organizationId: null,
+    const ticket = await createSupportTicketForAccount({ ...scope, organizationId: null,
       requesterName: account.name?.trim().slice(0, 150), subject: "Revisão de suspensão de conta",
-      message: input.message, status: "open", lastActivityAt: now, lastRequesterMessageAt: now,
-      chatExpiresAt: new Date(now.getTime() + supportIdleMs), adminUnread: true });
+      message: input.message }, true);
+    if (!ticket) return NextResponse.json({ message: "Atendimento exclusivo indisponível. Entre novamente para conferir a situação da conta." }, { status: 403, headers });
     after(() => sendSupportEmail(ticket, "opened"));
     return NextResponse.json({ id: String(ticket._id), message: "Chamado aberto. Você poderá consultar a resposta nesta página." }, { status: 201, headers });
   } catch {

@@ -1,6 +1,5 @@
 import {test,expect} from "@playwright/test";
 import {MongoClient,ObjectId} from "mongodb";
-import {createHash} from "node:crypto";
 const origin="http://127.0.0.1:3100";
 test("admin help API rejects invalid requests and atomically audits a valid save",async({playwright},info)=>{
  const uri=process.env.MONGODB_URI;
@@ -10,11 +9,10 @@ test("admin help API rejects invalid requests and atomically audits a valid save
  const client=new MongoClient(uri);
  await client.connect();
  const db=client.db();
- const actor=new ObjectId();
- const token=(info.project.name==="desktop"?"H":"I").repeat(43);
+ const actor=new ObjectId("650000000000000000000020");
+ const token="D".repeat(43);
  const slug="ci-help-"+info.project.name;
- await db.collection("userdbs").insertOne({_id:actor,role:"admin",login:"ci-help@example.invalid",name:"CI Help",active:true});
- await db.collection("sessiondbs").insertOne({role:"admin",subjectId:actor,tokenHash:createHash("sha256").update(token).digest("hex"),expiresAt:new Date(Date.now()+3600000)});
+ expect(await db.collection("adminmfadbs").countDocuments({subjectId:actor,version:"ci-fixture-mfa-version"})).toBe(1);
  const anonymous=await playwright.request.newContext({baseURL:origin,extraHTTPHeaders:{Origin:origin}});
  const admin=await playwright.request.newContext({baseURL:origin,extraHTTPHeaders:{Origin:origin,Cookie:"conviteplus_admin_session="+token}});
  const path="/api/admin/documentacao";
@@ -64,9 +62,7 @@ test("admin help API rejects invalid requests and atomically audits a valid save
   }
  }finally{
   await db.collection("helparticledbs").deleteOne({slug});
-  await db.collection("auditlogdbs").deleteMany({actorId:actor});
-  await db.collection("sessiondbs").deleteMany({subjectId:actor});
-  await db.collection("userdbs").deleteOne({_id:actor});
+  await db.collection("auditlogdbs").deleteMany({actorId:actor,action:{$in:["help.draft","feature.update"]}});
   await Promise.all([admin.dispose(),anonymous.dispose(),client.close()]);
  }
 });

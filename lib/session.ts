@@ -31,7 +31,7 @@ export async function issueSession(
   role: SessionRole,
   subjectId: string | Types.ObjectId,
   organizationId?: string | Types.ObjectId,
-  security?: { session?: ClientSession; credentialVersion: string; mfaVersion: string; authenticatedAt: Date },
+  security?: { session?: ClientSession; credentialVersion?: string; mfaVersion?: string; authenticatedAt: Date },
 ) {
   await dbConnect();
   const token = randomBytes(32).toString("base64url");
@@ -41,7 +41,8 @@ export async function issueSession(
     subjectId,
     organizationId,
     expiresAt: new Date(Date.now() + SESSION_SECONDS[role] * 1000),
-    ...(role === "admin" && security ? { credentialVersion: security.credentialVersion, mfaVersion: security.mfaVersion, authenticatedAt: security.authenticatedAt } : {}),
+    ...(security ? { authenticatedAt: security.authenticatedAt } : {}),
+    ...(role === "admin" && security ? { credentialVersion: security.credentialVersion, mfaVersion: security.mfaVersion } : {}),
   };
   if (security?.session) await new SessionDB(row).save({ session: security.session });
   else await SessionDB.create(row);

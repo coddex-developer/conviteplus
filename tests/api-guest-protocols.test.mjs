@@ -20,7 +20,7 @@ function load(filename, dependencies) {
   } });
   const deps = { "@/shared/http/contract": contractTestDependencies(), "@/shared/http/route": routeContract, ...dependencies };
   const mod = { exports: {} };
-  Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : name === "@/lib/google-email-authority" ? load("lib/google-email-authority.ts", {}) : require(name), mod, mod.exports);
+  Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : name === "@/lib/google-email-authority" ? load("lib/google-email-authority.ts", {}) : name === "@/lib/privacy/guard" ? load("lib/privacy/guard.ts", dependencies) : require(name), mod, mod.exports);
   return mod.exports;
 }
 function json(path, method, data, headers = {}) {
@@ -92,6 +92,7 @@ test("legacy guest mutation guards accept loopback aliases only in isolated loca
     "@/lib/ticketing/service": {}, "@/lib/db-transaction": {}, "@/lib/ticketing/holder": {},
     "@/lib/ticketing/lot-sequence-rules": {}, "@/lib/ticketing/marketplace": { marketplaceSettings: unreachable },
     "@/lib/ticketing/marketplace-mode": {}, "@/lib/guest-otp": {}, "@/lib/support-email": {}, "@/lib/support-display": {},
+    "@/lib/support-write": { createSupportTicketForAccount: unreachable },
     ...Object.fromEntries(["EventDB", "EventTicketConfigDB", "EventTicketLotDB", "EventTicketDB", "GuestAccountDB", "TicketWaitlistDB", "EventTicketOrderDB", "TicketTrafficDB", "UserDB", "SupportTicketDB", "SupportMessageDB"].map(name => ["@/models/" + name, {}])),
   };
   const cases = [

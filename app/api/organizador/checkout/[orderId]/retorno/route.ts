@@ -60,7 +60,8 @@ async function handleGET(request: NextRequest, { params }: { params: Promise<{ o
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("Referrer-Policy", "no-referrer");
     if (!scope) {
-      await issueSession(response, "organizer", restoredScope.userId, restoredScope.organizationId);
+      // A payment return proof restores access but is not a fresh account authentication.
+      await issueSession(response, "organizer", restoredScope.userId, restoredScope.organizationId, { authenticatedAt: new Date(0) });
     }
     return response;
   }

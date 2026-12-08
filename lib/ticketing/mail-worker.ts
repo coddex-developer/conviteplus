@@ -8,6 +8,7 @@ import {richTextToPlain} from "@/lib/rich-text/document";
 import {renderNotificationEmail} from "@/lib/notifications/layout";
 import {sendNotificationEmail,isSmtpConfigured} from "@/lib/smtp";
 import {withDbTransaction} from "@/lib/db-transaction";
+import {lockGuestForWrite} from "@/lib/privacy/guard";
 import {queueTicketNotice,ticketMailEnabled,noticeLabels} from "./notices";
 import {sequenceOpen,type SequenceLot} from "./lot-sequence-rules";
 import {marketplaceSettings} from "./marketplace";
@@ -20,6 +21,7 @@ import TicketSellerDB from "@/models/TicketSellerDB";
 import EventDB from "@/models/EventDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
+import OrganizationDB from "@/models/OrganizationDB";
 import UserDB from "@/models/UserDB";
 
 export async function sweepCancellationMail(){
@@ -46,7 +48,7 @@ export async function sweepWaitlist(){
   const event=await EventDB.findOneAndUpdate({_id:row.eventId,published:true,archivedAt:null,ticketingMode:true},{$inc:{guestQuotaGuard:1}},{session,new:true});
   if(!event)return false;
   const config=await EventTicketConfigDB.findOne({eventId:row.eventId,enabled:true,waitlistEnabled:true,cancelledAt:null,registrationClosesAt:{$gt:now}}).session(session);
-  if(!config||config.allocated>=config.capacity||!await GuestAccountDB.exists({_id:row.accountId,active:{$ne:false},emailVerified:true}).session(session))return false;
+  if(!config||config.allocated>=config.capacity||!await lockGuestForWrite(row.accountId,session))return false;
   const lots=await EventTicketLotDB.find({eventId:row.eventId,organizationId:event.organizationId}).select("_id predecessorLotId status startsAt endsAt allocated capacity priceCents").session(session).lean<(SequenceLot&{startsAt:Date;priceCents:number})[]>();
   const byId=new Map<string,SequenceLot>(lots.map(lot=>[String(lot._id),lot]));
   const paid=Boolean((await marketplaceSettings())&&(await ticketValue("TICKETING_SALES_PAUSED"))!=="true"&&await TicketSellerDB.exists({organizationId:event.organizationId,mode:ticketMarketplaceMode(),expiresAt:{$gt:now},refreshNeedsReconnect:{$ne:true}}).session(session));
@@ -66,11 +68,11 @@ export async function deliverTicketMail(){
  const now=new Date(),claimToken=randomUUID();
  const row=await TicketMailDB.findOneAndUpdate({key:{$regex:mode==="test"?"^test:":"^production:"},$or:[{status:"queued",nextAttemptAt:{$lte:now}},{status:"processing",leaseUntil:{$lte:now}}]},{$set:{status:"processing",claimToken,leaseUntil:new Date(now.getTime()+300000)}},{new:true,sort:{nextAttemptAt:1,_id:1}});
  if(!row)return "empty";
- const settle=(status:string)=>TicketMailDB.updateOne({_id:row._id,claimToken,status:"processing"},{$set:{status,leaseUntil:null,claimToken:null,...(status==="accepted"?{sentAt:new Date()}: {})}});
+ const settle=(status:string)=>TicketMailDB.updateOne({_id:row._id,claimToken,status:"processing"},{$set:{status,leaseUntil:null,claimToken:null,...(status==="accepted"?{sentAt:new Date()}: {}),...(status==="suppressed"?{sendStartedAt:null}:{})}});
  if(row.sendStartedAt){await settle("uncertain");return "uncertain";}
- let email:string|undefined;
+ let email:string|undefined,recipientUserId:string|undefined;
  if(row.recipientKind==="guest"){const guest=await GuestAccountDB.findOne({_id:row.recipientId,active:{$ne:false},emailVerified:true}).select("email");email=guest?.email;}
- else{const member=await OrganizationMemberDB.findOne({organizationId:row.recipientId,role:"owner",active:true}).select("userId");const user=member?await UserDB.findOne({_id:member.userId,role:"organizer",active:true,emailVerifiedAt:{$type:"date"}}).select("login"):null;email=user?.login;}
+ else{const member=await OrganizationMemberDB.findOne({organizationId:row.recipientId,role:"owner",active:true}).select("userId");const user=member?await UserDB.findOne({_id:member.userId,role:"organizer",active:true,emailVerifiedAt:{$type:"date"}}).select("login"):null;email=user?.login;recipientUserId=member?String(member.userId):undefined;}
  if(!email||(mode==="test"&&!allow.has(email.toLowerCase()))||!noticeLabels[row.kind]){await settle("suppressed");return "suppressed";}
  const event=await EventDB.findById(row.eventId).select("eventName dateOfEvent timeOfEvent organizationId ticketDescription ticketDescriptionRich");
  if(row.kind==="event_reminder"){const start=event&&parseEventDateTime(event.dateOfEvent,event.timeOfEvent);if(!start||start<=new Date()||start.getTime()>Date.now()+86400000||!await EventTicketConfigDB.exists({eventId:row.eventId,enabled:true,cancelledAt:null})||!await EventTicketDB.exists({eventId:row.eventId,status:"issued", $or:[{holderAccountId:row.recipientId},{holderAccountId:null,accountId:row.recipientId}]})){await settle("suppressed");return "suppressed";}}
@@ -81,6 +83,10 @@ export async function deliverTicketMail(){
  const content=renderNotificationEmail({subject:(mode==="test"?"[TESTE] ":"")+title+" · ConvitePlus",heading:title,paragraphs:[(mode==="test"?"Ambiente de teste · ":"")+(event?.eventName??"Evento"),details,...info],ctaLabel:"Consultar no ConvitePlus",ctaPath:row.recipientKind==="guest"?"/convidado/ingressos":row.kind==="post_event_report"||row.kind==="event_changed"?"/organizador/eventos/"+String(row.eventId)+"/ingressos":"/organizador/ingressos/recebimentos",note:mode==="test"?"Mensagem transacional de teste. Nenhum dinheiro real foi movimentado.":"Mensagem transacional do ConvitePlus. Consulte a situação atual na sua conta."},origin);
  const started=await TicketMailDB.updateOne({_id:row._id,claimToken,status:"processing",sendStartedAt:null},{$set:{sendStartedAt:new Date()}});
  if(started.modifiedCount!==1)return "conflict";
+ const recipientCurrent=row.recipientKind==="guest"
+  ? await GuestAccountDB.exists({_id:row.recipientId,active:{$ne:false},emailVerified:true,email})
+  : recipientUserId&&await UserDB.exists({_id:recipientUserId,role:"organizer",active:true,emailVerifiedAt:{$type:"date"},login:email})&&await OrganizationDB.exists({_id:row.recipientId,active:true})&&await OrganizationMemberDB.exists({organizationId:row.recipientId,userId:recipientUserId,role:"owner",active:true});
+ if(!recipientCurrent||!await TicketMailDB.exists({_id:row._id,claimToken,status:"processing"})){await settle("suppressed");return "suppressed";}
  try{await sendNotificationEmail(smtp,{to:email,...content});await settle("accepted");return "accepted";}catch{await settle("uncertain");return "uncertain";}
 }
 

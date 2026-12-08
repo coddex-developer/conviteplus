@@ -2,7 +2,7 @@ import { getAdminSettingsRecord, getSmtpSettings } from "@/lib/admin-settings";
 import { isSmtpConfigured, sendNotificationEmail } from "@/lib/smtp";
 import { supportEmailPath } from "@/lib/support-display";
 import GuestAccountDB from "@/models/GuestAccountDB";
-import type { SupportTicket } from "@/models/SupportTicketDB";
+import SupportTicketDB, { type SupportTicket } from "@/models/SupportTicketDB";
 import UserDB from "@/models/UserDB";
 
 type TicketForEmail = Pick<SupportTicket, "subject" | "requesterId" | "requesterRole" | "requesterName"> & { _id: unknown };
@@ -47,6 +47,11 @@ export async function sendSupportEmail(ticket: TicketForEmail, event: "opened" |
     const button = suspended ? "Consultar atendimento" : role === "guest" ? "Abrir chat no meu painel" : "Abrir conversa";
     const action = `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#315bb1" style="border-radius:9px"><a href="${escapeHtml(link.href)}" style="display:inline-block;border:12px solid #315bb1;color:#fff;font-size:16px;text-decoration:none;font-weight:bold">${button}</a></td></tr></table>`;
 
+    // The after() callback may execute after deletion committed. Never send its captured PII then.
+    const requesterPresent = ticket.requesterRole === "guest"
+      ? await GuestAccountDB.exists({ _id: ticket.requesterId, emailVerified: true, ...(!toAdmin ? { email: to } : {}) })
+      : await UserDB.exists({ _id: ticket.requesterId, role: "organizer", emailVerifiedAt: { $type: "date" }, ...(!toAdmin ? { login: to } : {}) });
+    if (!requesterPresent || !await SupportTicketDB.exists({ _id: ticket._id, requesterId: ticket.requesterId, requesterRole: ticket.requesterRole })) return;
     await sendNotificationEmail(smtp, {
       to,
       subject: event === "opened" ? "Novo chamado de suporte · ConvitePlus" : "Nova mensagem de suporte · ConvitePlus",

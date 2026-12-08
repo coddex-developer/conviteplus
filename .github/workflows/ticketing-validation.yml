@@ -119,6 +119,7 @@ jobs:
             test-results/csp-observation/
             test-results/browser/
             playwright-report/
+            playwright-report-csp/
           if-no-files-found: ignore
           retention-days: 7
       - name: Remove test database container

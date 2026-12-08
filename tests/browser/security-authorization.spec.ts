@@ -109,7 +109,7 @@ test("gate permissions distinguish owners, managers and external operators and e
     ]);
     await check(clients[1], "manager with active grant", [200]);
     await check(clients[2], "external operator with explicit grant", [200]);
-    const unrelated = await clients[2].get(`/api/organizador/eventos/${eventId}/convidados`);
+    const unrelated = await clients[2].get(`/api/organizador/eventos/${eventId}/tickets`);
     expect([401, 403, 404]).toContain(unrelated.status());
     await grants.updateMany({ eventId: event, userId: { $in: [managerId, externalId] } }, { $set: { expiresAt: new Date(Date.now() - 1) } });
     await check(clients[1], "expired manager grant", [401, 403, 404]);

@@ -30,7 +30,16 @@ test("compatible CSP permits public hydration and navigation without policy viol
 test("enforced CSP blocks injected handlers and foreign scripts", async ({ page }) => {
   test.skip(observing, "Report-only observation precedes the enforced build");
   await page.goto("/ingressos");
-  await page.evaluate(() => {
+  const denied = await page.evaluate(async () => {
+    const foreignScriptDenied = new Promise<boolean>(resolve => {
+      const timer = window.setTimeout(() => { document.removeEventListener("securitypolicyviolation", listener); resolve(false); }, 5000);
+      const listener = (event: SecurityPolicyViolationEvent) => {
+        if (event.disposition === "enforce" && event.effectiveDirective.startsWith("script-src") && event.blockedURI.includes("unapproved-script.example.invalid")) {
+          window.clearTimeout(timer); document.removeEventListener("securitypolicyviolation", listener); resolve(true);
+        }
+      };
+      document.addEventListener("securitypolicyviolation", listener);
+    });
     const marker = document.createElement("button");
     marker.textContent = "Security fixture";
     marker.setAttribute("onclick", "window.__unsafeHandlerExecuted = true");
@@ -39,7 +48,9 @@ test("enforced CSP blocks injected handlers and foreign scripts", async ({ page 
     const script = document.createElement("script");
     script.src = "https://unapproved-script.example.invalid/injected.js";
     document.head.appendChild(script);
+    return foreignScriptDenied;
   });
+  expect(denied, "The browser must identify the enforced CSP as the reason for refusing the script").toBe(true);
   expect(await page.evaluate(() => Boolean((window as unknown as { __unsafeHandlerExecuted?: boolean }).__unsafeHandlerExecuted))).toBe(false);
   await expect(page.getByRole("link", { name: /Evento CI ConvitePlus/ })).toBeVisible();
 });

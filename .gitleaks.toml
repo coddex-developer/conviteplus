@@ -3,9 +3,24 @@ useDefault = true
 
 [[allowlists]]
 description = "Generated dependencies, build output and redacted scanner reports are not project source"
-paths = ['''(^|/)(node_modules|\.next|test-results|playwright-report)/''']
+paths = ['''(^|/)(node_modules|\.next|test-results|playwright-report|playwright-report-csp)/''']
 
 [[allowlists]]
 description = "Explicitly synthetic isolated-test key values; never a real credential"
 regexTarget = "secret"
 regexes = ['''^ci-only-not-a-real-(secret|key)-[0-9]+$''', '''^synthetic-test-only-secret-[0-9]+$''', '''^ci-only-help-fixture-password$''']
+
+[[allowlists]]
+description = "Reviewed synthetic constants in isolated account/worker fixtures, including their historical commits"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^tests/(integration/admin-mfa\.mongo|security-admin-mfa\.test|organizer-api-contract\.test|identity-tenancy\.test)\.mjs$''']
+regexTarget = "secret"
+regexes = [
+  '''^synthetic-jwt-key-at-least-32-bytes$''',
+  '''^synthetic-independent-mfa-key-32-bytes$''',
+  '''^synthetic-jwt-secret-at-least-32-bytes$''',
+  '''^synthetic-ci-signing-key-0123456789$''',
+  '''^synthetic-ci-cron-secret-012345678901$''',
+  '''^cron-secret-0123456789$''',
+]

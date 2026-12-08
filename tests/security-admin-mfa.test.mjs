@@ -144,3 +144,25 @@ test("OAuth callback also blocks external-mailbox takeover without creating or l
     assert.match(response.headers.get("location"), /googleError=verify_email$/); assert.equal(reads, 1);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("a checkout return session does not count as fresh authentication for privacy operations", async () => {
+  const orderId = "507f1f77bcf86cd799439013", userId = "507f1f77bcf86cd799439010", organizationId = "507f1f77bcf86cd799439011";
+  let restored = 0;
+  const loader = securityModuleLoader({
+    "shared/http/contract.ts": contractTestDependencies(),
+    "lib/organizer-auth.ts": { getOrganizerScope: async () => null },
+    "lib/mercado-pago-payment-sync.ts": { syncMercadoPagoPayment: async () => {} },
+    "lib/session.ts": { issueSession: async (_response, role, subject, organization, security) => {
+      assert.equal(role, "organizer"); assert.equal(subject, userId); assert.equal(organization, organizationId);
+      assert.equal(security.authenticatedAt.getTime(), 0); restored++;
+    } },
+    "models/CheckoutOrderDB.ts": { findOneAndUpdate: filter => {
+      assert.equal(filter._id, orderId); assert.match(filter.checkoutReturnTokenHash, /^[a-f0-9]{64}$/); assert.equal(filter.checkoutReturnTokenUsedAt, null);
+      return { select: () => ({ lean: async () => ({ _id: orderId, buyerId: userId, organizationId }) }) };
+    } },
+    "models/UserDB.ts": { exists: async () => true }, "models/OrganizationDB.ts": { exists: async () => true }, "models/OrganizationMemberDB.ts": { exists: async () => true },
+  });
+  const response = await loader("app/api/organizador/checkout/[orderId]/retorno/route.ts").GET(new NextRequest("https://app.example.invalid/api/organizador/checkout/" + orderId + "/retorno?return_token=" + "R".repeat(43)), { params: Promise.resolve({ orderId }) });
+  assert.equal(response.status, 307); assert.equal(restored, 1);
+  assert.equal(new URL(response.headers.get("location")).pathname, "/organizador/checkout/" + orderId);
+});
