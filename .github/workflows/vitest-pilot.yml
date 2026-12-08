@@ -1,0 +1,40 @@
+name: Vitest migration pilot
+on:
+  pull_request:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'refactor/phase-0-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Generate candidate dependency lock in disposable checkout
+        run: npm install --save-dev --save-exact --package-lock-only --ignore-scripts vitest@5.1.2
+      - name: Verify candidate installation
+        run: npm ci
+      - name: Audit candidate dependency graph
+        run: npm audit --audit-level=high
+      - name: Execute equivalent unit tests with Vitest
+        run: |
+          mkdir -p test-results
+          ./node_modules/.bin/vitest run --config vitest.pilot.config.mjs
+          node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; const r=JSON.parse(fs.readFileSync("test-results/vitest-pilot.json","utf8")); assert.equal(r.numTotalTests,4); assert.equal(r.numPassedTests,4); assert.equal(r.numFailedTests,0);'
+      - name: Save verified candidate lock and pilot report
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-vitest-pilot
+          path: |
+            package.json
+            package-lock.json
+            test-results/vitest-pilot.json
+          if-no-files-found: error
+          retention-days: 14
