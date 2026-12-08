@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "vitest";
 const css=readFileSync(new URL("../app/globals.css",import.meta.url),"utf8");
 const view=readFileSync(new URL("../components/invitation-view.tsx",import.meta.url),"utf8");
 test("public invitation navbar stays in document flow without duplicate top offset",()=>{

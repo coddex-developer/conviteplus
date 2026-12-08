@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {test} from "node:test";
+import { test } from "vitest";
 import {percentile,summarize,classifyRejection,measureBurst,conflictDelta} from "./load/ticketing-gate.mjs";
 test("nearest rank percentiles do not reorder input or invent empty results",()=>{
  const input=[100,1,10,5];

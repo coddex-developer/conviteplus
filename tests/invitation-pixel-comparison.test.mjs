@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {test} from "node:test";
+import { test } from "vitest";
 import {mkdir,mkdtemp,rm,writeFile} from "node:fs/promises";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
@@ -14,7 +14,7 @@ test("compares decoded pixels, not compressed file bytes",()=>{
  assert.equal(comparePixels(pixel(),{width:2,height:1,data:Buffer.alloc(8)}).status,"dimensions_changed");
 });
 test("indexes both sets; does not hide missing or added snapshots",async t=>{
- const root=await mkdtemp(join(tmpdir(),"cp-visual-"));t.after(()=>rm(root,{recursive:true,force:true}));
+ const root=await mkdtemp(join(tmpdir(),"cp-visual-"));t.onTestFinished(()=>rm(root,{recursive:true,force:true}));
  async function save(base,folder,r,name="invitation.png"){
   const dir=join(root,base,folder);await mkdir(dir,{recursive:true});await writeFile(join(dir,name),PNG.sync.write(pixel(r)));
  }
@@ -27,7 +27,7 @@ test("indexes both sets; does not hide missing or added snapshots",async t=>{
  assert.match(report.entries[0].referencePixelSha256,/^[a-f0-9]{64}$/);
 });
 test("rejects duplicate names and empty capture sets",async t=>{
- const root=await mkdtemp(join(tmpdir(),"cp-visual-"));t.after(()=>rm(root,{recursive:true,force:true}));
+ const root=await mkdtemp(join(tmpdir(),"cp-visual-"));t.onTestFinished(()=>rm(root,{recursive:true,force:true}));
  for(const base of ["a","b"]){const dir=join(root,base,"same");await mkdir(dir,{recursive:true});await writeFile(join(dir,"invitation.png"),PNG.sync.write(pixel()));}
  await assert.rejects(indexCaptures(root),/Duplicate visual capture/);
  const empty=join(root,"empty");await mkdir(empty);

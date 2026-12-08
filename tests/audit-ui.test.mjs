@@ -1,4 +1,4 @@
-import {test} from 'node:test';
+import { test } from "vitest";
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,rm,symlink} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {audit,walk} from '../scripts/audit-ui.mjs';
 async function fixture(t,files){
  const root=await mkdtemp(join(tmpdir(),'conviteplus-audit-'));
- t.after(()=>rm(root,{recursive:true,force:true}));
+ t.onTestFinished(()=>rm(root,{recursive:true,force:true}));
  for(const [p,s] of Object.entries(files)){const dest=join(root,p);await mkdir(dirname(dest),{recursive:true});await writeFile(dest,s);}
  return root;
 }

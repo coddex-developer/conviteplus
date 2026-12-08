@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "vitest";
 import ts from "typescript";
 const a="123456789012345678901234",b="123456789012345678901235";
 const photo=id=>"https://res.cloudinary.com/demo/image/upload/v1/conviteplus/profiles/"+id+"/12345678-abcd-4321-abcd-123456789012.jpg";
