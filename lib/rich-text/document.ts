@@ -14,7 +14,7 @@ const str=(v:unknown,max:number)=>typeof v==="string"?v.slice(0,max):"";
 const integer=(v:unknown,min:number,max:number,fallback:number)=>typeof v==="number"&&Number.isInteger(v)&&v>=min&&v<=max?v:fallback;
 export function safeRichLink(value:unknown):string|null{
  if(typeof value!=="string"||value.length>2048||/[\u0000-\u0020\u007f]/.test(value))return null;
- if(value==="#invitation-rsvp-title")return value;
+ if(value==="#invitation-rsvp-title"||value==="#ticket-purchase")return value;
  try{const url=new URL(value);return ["https:","http:","mailto:","tel:"].includes(url.protocol)&&!url.username&&!url.password?url.href:null;}catch{return null;}
 }
 export function safeRichImage(value:unknown):string|null{
