@@ -41,7 +41,7 @@ export function validateRichDocument(value:unknown,limit=RICH_TEXT_LIMIT):RichDo
   if(!object(v)||depth>MAX_DEPTH||++nodes>MAX_NODES||typeof v.type!=="string"||!allowed.has(v.type))throw Error("node");
   const type=v.type,a=object(v.attrs)?v.attrs:{},n:RichNode={type};let children:Set<string>|null=null;
   if(type==="text"){if(typeof v.text!=="string"||!v.text)throw Error("text");chars+=v.text.length;n.text=v.text;
-   if(Array.isArray(v.marks))n.marks=v.marks.map(m=>{if(!object(m)||typeof m.type!=="string"||!markTypes.has(m.type))throw Error("mark");if(m.type==="link"){const href=safeRichLink(object(m.attrs)?m.attrs.href:null);if(!href)throw Error("link");return {type:"link",attrs:{href,target:"_blank",rel:"noopener noreferrer"}};}return {type:m.type};});
+   if(Array.isArray(v.marks))n.marks=v.marks.map(m=>{if(!object(m)||typeof m.type!=="string"||!markTypes.has(m.type))throw Error("mark");if(m.type==="link"){const href=safeRichLink(object(m.attrs)?m.attrs.href:null);if(!href)throw Error("link");return {type:"link",attrs:{href,...(href.startsWith("#")?{target:null,rel:null}:{target:"_blank",rel:"noopener noreferrer"})}};}return {type:m.type};});
   }else if(type==="doc"||["blockquote","callout","infoBlock"].includes(type))children=blockTypes;
   else if(["paragraph","heading","codeBlock"].includes(type)){children=inlineTypes;const attrs:Record<string,unknown>={};if(type==="heading")attrs.level=integer(a.level,1,3,2);if(typeof a.textAlign==="string"&&alignments.has(a.textAlign))attrs.textAlign=a.textAlign;if(Object.keys(attrs).length)n.attrs=attrs;}
   else if(type==="bulletList"||type==="orderedList"){children=new Set(["listItem"]);if(type==="orderedList")n.attrs={start:integer(a.start,1,10000,1)};}

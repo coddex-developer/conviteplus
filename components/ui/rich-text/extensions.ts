@@ -15,7 +15,7 @@ const ActionButton=Node.create({
  name:"actionButton",group:"block",atom:true,selectable:true,
  addAttributes(){return {href:{default:"#invitation-rsvp-title",parseHTML:el=>el.getAttribute("href")},label:{default:"Confirmar presença",parseHTML:el=>el.textContent??""}};},
  parseHTML(){return [{tag:"a[data-cp-action]"}];},
- renderHTML({node}){return ["a",{"data-cp-action":"true",href:safeRichLink(node.attrs.href)??"#invitation-rsvp-title",target:"_blank",rel:"noopener noreferrer"},String(node.attrs.label)];}
+ renderHTML({node}){return ["a",{"data-cp-action":"true",href:safeRichLink(node.attrs.href)??"#invitation-rsvp-title",...(String(node.attrs.href).startsWith("#")?{}:{target:"_blank",rel:"noopener noreferrer"})},String(node.attrs.label)];}
 });
 const CaptionImage=Image.extend({
  addAttributes(){return {...this.parent?.(),title:{default:"",parseHTML:el=>el.getAttribute("title")}};}

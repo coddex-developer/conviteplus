@@ -19,7 +19,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (request.headers.get("origin") !== request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return result("FORBIDDEN", 403);
   const { id } = await params;
   if (!/^[a-f0-9]{24}$/i.test(id)) return result("NOT_FOUND", 404);
-  const input = validTicketReview(await readSmallJson(request,65536));
+  const input = validTicketReview(await readSmallJson(request,196608));
   if (!input) return result("INVALID_REVIEW", 400);
   try {
     const scope = await getOrganizerScope(request);

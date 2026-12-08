@@ -4,7 +4,7 @@ import { getCloudinaryCredentials } from "@/lib/admin-settings";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import { allowFinancialAction } from "@/lib/ticketing/financial-rate";
 
-const limit=5*1024*1024;
+const limit=4*1024*1024;
 function matchesType(bytes:Uint8Array,type:string){
  if(type==="image/jpeg")return bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
  if(type==="image/png")return [137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n);
@@ -17,9 +17,9 @@ export async function POST(request:NextRequest){
  try{
   if(!await allowFinancialAction("rich-image",String(scope.userId),20))return error("Limite de envios atingido.",429);
   const length=Number(request.headers.get("content-length")??0);
-  if(length>limit+65536)return error("Imagem acima de 5 MB.",413);
+  if(length>limit+65536)return error("Imagem acima de 4 MB.",413);
   const raw=await request.formData();const file=raw.get("file");
-  if(!(file instanceof File)||file.size<=0||file.size>limit||!matchesType(new Uint8Array(await file.slice(0,12).arrayBuffer()),file.type))return error("Use uma imagem JPG, PNG ou WebP de até 5 MB.",400);
+  if(!(file instanceof File)||file.size<=0||file.size>limit||!matchesType(new Uint8Array(await file.slice(0,12).arrayBuffer()),file.type))return error("Use uma imagem JPG, PNG ou WebP de até 4 MB.",400);
   const c=await getCloudinaryCredentials();if(!c.cloudName||!c.apiKey||!c.apiSecret)return error("Upload de imagens indisponível.",503);
   const folder="conviteplus/events/rich-text",publicId=randomUUID(),timestamp=Math.floor(Date.now()/1000);
   const signature=createHash("sha1").update("folder="+folder+"&public_id="+publicId+"&timestamp="+timestamp+c.apiSecret).digest("hex");
