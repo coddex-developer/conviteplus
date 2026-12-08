@@ -6,6 +6,7 @@ on:
     branches: [master]
 permissions:
   contents: read
+  actions: read
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -116,6 +117,25 @@ jobs:
           TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
           TICKETING_ISOLATED_TEST_DATABASE: 'true'
           TICKETING_SALES_PAUSED: 'true'
+      - name: Download pre-refactor invitation reference
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'refactor/phase-0-audit'
+        uses: actions/download-artifact@v4
+        with:
+          name: conviteplus-invitation-visual
+          run-id: 48059018689
+          github-token: ${{ github.token }}
+          path: visual-reference
+      - name: Compare published invitations against pre-refactor reference
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'refactor/phase-0-audit'
+        run: node scripts/compare-invitation-visual.mjs visual-reference test-results test-results/visual-comparison/report.json
+      - name: Save visual comparison report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conviteplus-invitation-comparison
+          path: test-results/visual-comparison/report.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Save invitation visual evidence
         if: always()
         uses: actions/upload-artifact@v4
