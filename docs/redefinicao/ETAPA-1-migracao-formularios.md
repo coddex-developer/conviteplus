@@ -1,0 +1,7 @@
+# Migração de formulários por rota e componente
+
+Requisito do proprietário: modernizar todos os formulários, priorizar shadcn, sem date/time pickers nativos e sem alert/confirm/prompt do navegador. O script scripts/audit-form-controls.mjs analisa TSX/JSX via AST e registra arquivo/linha de controles crus, datas nativas, upload, formulários e chamadas diretas de alerta; separa admin, organizador, convidado, público, compartilhado e fundação. O CI publica relatório antes do Playwright limpar test-results; falha se novos componentes da fundação introduzirem alertas ou calendário nativo. Não confundir ocorrências estáticas com número de formulários reais: atributos dinâmicos, aliases e componentes delegados precisam revisão.
+
+Ordem de migração: componentes compartilhados e avisos; painel organizador (conta, evento, convites, ingressos/lotes e pagamentos); convidado (conta, respostas e ingressos); admin (cadastros, configurações, assinaturas e integrações); formulários públicos. Aplicar componentes de forma incremental, preservar contratos de API, validação do backend, dados locais de imagens até publicação, crop, permissões e pagamentos. Cada lote deve testar ações reais e acessibilidade. Convites publicados preservam escopo visual próprio.
+
+Neste commit inventário e gate da fundação, ainda não migração das telas reais. O último CI do catálogo falhou em browser e foi corrigido no commit ae85134; verificar nova execução. A Etapa 0 ainda não teve aprovação formal. Não ativar tema global nem alterar comportamento de produção.
