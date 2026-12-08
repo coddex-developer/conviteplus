@@ -8,3 +8,4 @@ type Common<R extends Request,P extends Principal,C>={authorize:(request:R,conte
 type Run<R extends Request,P extends Principal,C,I>=(value:{principal:P;input:I;requestId:string;context:C|undefined;request:R})=>unknown;
 export function defineRoute<R extends Request,P extends Principal,I,C=unknown>(config:Common<R,P,C>&{method:"POST"|"PUT"|"PATCH"|"DELETE";schema:Schema<I>;maxBytes?:number;execute:Run<R,P,C,I>}):(request:R,context?:C)=>Promise<Response>;
 export function defineRoute<R extends Request,P extends Principal,C=unknown>(config:Common<R,P,C>&{method:"GET"|"HEAD";execute:Run<R,P,C,undefined>}):(request:R,context?:C)=>Promise<Response>;
+export function defineRoute<R extends Request,P extends Principal,C=unknown>(config:Common<R,P,C>&{method:"DELETE";bodyMode:"none";execute:Run<R,P,C,undefined>}):(request:R,context?:C)=>Promise<Response>;
