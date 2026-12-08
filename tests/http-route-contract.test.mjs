@@ -78,3 +78,12 @@ test("bodyless delete requires same-origin and refuses supplied content",async()
  assert.equal(response.status,200);assert.deepEqual(await response.json(),{cleared:1});
  assert.throws(()=>route({bodyMode:"none"}),TypeError);
 });
+
+test("bodyless DELETE accepts an empty stream but refuses a nonempty stream",async()=>{
+ let writes=0;
+ const handler=defineRoute({method:"DELETE",bodyMode:"none",authorize:async()=>({subject:"actor"}),rateLimit:async()=>true,execute:async()=>({cleared:++writes})});
+ const make=chunks=>new Request(origin+"/api/example",{method:"DELETE",headers:{origin},duplex:"half",body:new ReadableStream({start(controller){for(const chunk of chunks)controller.enqueue(new Uint8Array(chunk));controller.close();}})});
+ assert.equal((await handler(make([[],[]]))).status,200);
+ assert.equal((await handler(make([[1]]))).status,400);
+ assert.equal(writes,1);
+});
