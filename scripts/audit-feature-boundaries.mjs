@@ -9,7 +9,7 @@ const normalized=p=>p.split(sep).join("/");
 const clean=p=>p.replace(/\.(?:[cm]?[jt]sx?)$/,"");
 function kind(path){
  const parts=path.split("/");
- if(parts[0]==="features"&&parts.length>=3)return {feature:parts[1],layer:parts[2]};
+ if(parts[0]==="features"&&parts.length>=2)return {feature:parts[1],layer:parts[2]??"entrypoint"};
  if(parts[0]==="shared")return {feature:null,layer:parts[1]};
  return null;
 }

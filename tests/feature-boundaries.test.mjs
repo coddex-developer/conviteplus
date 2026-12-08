@@ -11,7 +11,7 @@ test("feature boundaries require public entry points and reject shared-to-featur
  assert.ok(boundaryViolation("features/events/ui/menu.tsx","@/features/billing/server/private"));
  assert.ok(boundaryViolation("features/events/ui/menu.tsx","../server/private"));
  assert.ok(boundaryViolation("features/events/ui/menu.tsx","@/models/EventDB"));
- assert.ok(boundaryViolation("shared/lib/format.ts","@/features/events"));
+ for(const spec of ["@/features/events", "@/features/events/index.ts", "../../features/events"])assert.ok(boundaryViolation("shared/lib/format.ts",spec),spec);
  assert.equal(boundaryViolation("features/events/ui/menu.tsx","@/features/billing"),null);
  assert.equal(boundaryViolation("features/events/ui/menu.tsx","@/features/billing/index.ts"),null);
 });
