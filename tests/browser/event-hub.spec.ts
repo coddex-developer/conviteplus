@@ -14,7 +14,7 @@ test("RSVP hub preserves event context, original URLs and accessible navigation"
   await page.setViewportSize({ width: info.project.name === "desktop" ? 1440 : 320, height: 900 });
   await page.goto(eventUrl(rsvp));
   const hub = page.locator("[data-event-hub]");
-  const nav = page.getByRole("navigation", { name: "Navegação do evento" });
+  const nav = hub.getByRole("navigation", { name: "Seções do evento" });
   await expect(hub).toContainText("Evento RSVP do hub");
   await expect(nav.getByRole("link", { name: "Visão geral" })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "Convidados", exact: true })).toHaveAttribute("href", eventUrl(rsvp) + "/convidados");
@@ -27,15 +27,25 @@ test("RSVP hub preserves event context, original URLs and accessible navigation"
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   const accessibility = await new AxeBuilder({ page }).include("[data-event-hub]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(accessibility.violations.map(v => v.id)).toEqual([]);
+  await nav.getByRole("link", { name: "Visão geral" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(nav.getByRole("link", { name: "Editar evento", exact: true })).toBeFocused();
   await page.screenshot({ path: info.outputPath("event-hub-rsvp.png"), fullPage: true });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  const darkAccessibility = await new AxeBuilder({ page }).include("[data-event-hub]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(darkAccessibility.violations.map(v => v.id)).toEqual([]);
+  await page.screenshot({ path: info.outputPath("event-hub-rsvp-dark.png"), fullPage: true });
   await page.goto(eventUrl(rsvp) + "/editar");
+  await expect(page.locator("[data-event-hub]")).toHaveCount(0);
+  await page.goto(eventUrl(rsvp) + "/visualizar");
+  await expect(page.locator("article[data-invitation-layout]")).toBeVisible();
   await expect(page.locator("[data-event-hub]")).toHaveCount(0);
 });
 
 test("ticket owner, gate manager, archived event and foreign organization keep separate capabilities", async ({ page, context }) => {
   await signIn(context, "A");
   await page.goto(eventUrl(ticket) + "/ingressos");
-  let nav = page.getByRole("navigation", { name: "Navegação do evento" });
+  let nav = page.locator("[data-event-hub]").getByRole("navigation", { name: "Seções do evento" });
   await expect(nav.getByRole("link", { name: "Vendas", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Participantes", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Convidados", exact: true })).toHaveCount(0);
@@ -44,7 +54,7 @@ test("ticket owner, gate manager, archived event and foreign organization keep s
   await expect(nav.getByRole("link")).toHaveCount(1);
   await signIn(context, "C");
   await page.goto(eventUrl(ticket) + "/portaria");
-  nav = page.getByRole("navigation", { name: "Navegação do evento" });
+  nav = page.locator("[data-event-hub]").getByRole("navigation", { name: "Seções do evento" });
   await expect(nav.getByRole("link", { name: "Portaria", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Vendas", exact: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Participantes", exact: true })).toHaveCount(0);

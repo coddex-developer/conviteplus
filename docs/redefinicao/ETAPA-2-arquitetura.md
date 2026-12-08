@@ -1,61 +1,64 @@
-# Etapa 2 — contrato de arquitetura e navegação do evento
+# Etapa 2 — arquitetura e navegação do evento
 
-Status: preparação independente, sem integração com runtime. A base é master; os PRs #39 (rede de segurança), #40 (design system), #42 (evento) e #43 (admin) continuam separados. A autorização do proprietário permite preparar a próxima etapa; não substitui os gates técnicos. Em 08/12/2026, os CIs 48130256456 e 48131315607 ainda estavam em execução.
+O hub de evento está integrado ao runtime nesta branch. O layout de `/organizador/eventos/[id]` calcula o contexto no servidor e passa somente nome, ID, estado arquivado e links serializáveis à UI. As URLs existentes, os guards das páginas e a composição dos editores, da prévia e da impressão foram preservados. Esta entrega não altera `master`, produção ou dados de usuários.
 
-## Plano e limites
+## Comportamento entregue
 
-- Mapear destinos existentes de evento e responsabilidades antes de criar um layout compartilhado.
-- Manter todas as URLs, redirects, sessões, escopos, flags e permissões atuais.
-- Preparar um contrato puro de navegação; nenhum import dele na aplicação nesta entrega.
-- O futuro AppShell deve receber dados serializáveis; consultas e verificações continuam server-side.
-- Não unificar autorização de portaria com proprietário de ingressos; são permissões diferentes.
-- Risco principal: menu revelar destinos indevidos, redirecionamento circular ou interferir no estúdio/impressão. Mitigar com matriz de autorização, testes de links e escopo.
-- Rollback: reverter apenas os arquivos desta preparação; não há dados ou configuração a migrar.
+`features/events/domain/event-navigation.mjs` contém o catálogo puro de 14 destinos. `features/events/server/event-hub.ts` consulta o evento no escopo da organização autenticada e calcula as capacidades usando os serviços existentes. `features/events/ui/event-hub.tsx` mostra o contexto, a volta à lista, a seção atual e os links disponíveis; nenhum link concede autorização.
 
-## Observações verificadas no código
+A navegação tem nome acessível “Seções do evento”, distinto da navegação de retorno existente na página de detalhe. O cabeçalho permite quebra em telas estreitas e foco visível. A UI não é montada nos caminhos `editar`, `personalizar`, `visualizar` e `imprimir`; o CSS de impressão também omite o cabeçalho. Eventos arquivados expõem apenas a visão geral enquanto cada leitura adicional não possui contrato próprio.
 
-O layout autenticado do organizador chama requireOrganizerPage, consulta organização, cobrança, usuário e assinatura, e monta OrganizerHeader e SubscriptionReminder. O admin valida hasValidAdminSession antes de AdminDashboardShell. O convidado valida sessão e conta antes de GuestDashboardShell. Não substituir esses guards por uma checagem client-side.
-
-As 14 páginas no segmento /organizador/eventos/[id] foram conferidas contra os arquivos de página e o inventário da etapa 0. Os destinos a seguir continuam exatamente os mesmos. Agrupamento é de apresentação, não concessão de autorização.
-
-| Sufixo existente | Destino no futuro hub | Condições atuais a preservar |
+| Sufixo existente | Seção | Condições preservadas |
 |---|---|---|
-| (raiz) | Visão geral | Evento escopado; redireciona ingressos quando flag ativa, proprietário ativo e evento não arquivado |
-| editar | Configurações / editar | Evento escopado; arquivado redireciona; estúdio distinto por modalidade |
-| personalizar | Convite | Redirect existente para editar; manter o endereço antigo |
-| visualizar | Convite / prévia | Evento escopado; ingresso publicado abre página pública, caso contrário volta a ingressos |
-| convidados | Convidados | Sessão, ID válido, serviço de presença escopado; ações individuais dependem da flag |
-| confirmacoes | Convidados | Sessão, ID válido e serviço escopado |
-| presentes | Convidados | Evento escopado; arquivado não permite alterações |
-| imprimir | Convidados / imprimir | Sessão, ID válido, escopo, cobertura/entitlement; preservar composição de impressão |
-| emails | Comunicação | Evento escopado, histórico existente |
-| aviso | Comunicação | Evento escopado, autorização das APIs permanece |
-| modelos | Comunicação | Evento escopado; modalidade ingresso redireciona para ingressos |
-| ingressos | Vendas | Flag TICKETING_EXPERIMENTAL, proprietário ativo, ingresso não arquivado |
-| ingressos/participantes | Participantes | Flag, proprietário ativo, ingresso não arquivado; consultas de pedidos e lotes escopadas |
-| portaria | Portaria | Flag, mayCheckIn, evento da organização e não arquivado; não exige proprietário por si só |
+| (raiz) | Visão geral | Evento escopado; redirect de ingresso permanece na página existente |
+| editar | Configurações | Evento não arquivado; estúdio existente por modalidade |
+| personalizar | Convite | Redirect legado preservado, sem link duplicado no menu |
+| visualizar | Convite / prévia | Composição própria; regras existentes de publicação/modalidade |
+| convidados | Convidados | Evento RSVP; serviço de presença continua escopado |
+| confirmacoes | Convidados | Evento RSVP; serviço continua escopado |
+| presentes | Convidados | Evento RSVP não arquivado; APIs preservadas |
+| imprimir | Convidados / imprimir | Entitlement ativo ou cobertura válida do evento, conforme a rota |
+| emails | Comunicação | Evento não arquivado; histórico existente |
+| aviso | Comunicação | Evento não arquivado; autorização das APIs permanece |
+| modelos | Comunicação | RSVP não arquivado; redirect existente para ingressos preservado |
+| ingressos | Vendas | Flag experimental e proprietário ativo; ingresso não arquivado |
+| ingressos/participantes | Participantes | Flag e proprietário ativo; consultas existentes escopadas |
+| portaria | Portaria | Flag e `mayCheckIn`; ingresso não arquivado; permissão separada da propriedade |
 
-## Separação proposta
+Não foi criada uma rota fictícia de financeiro do evento. A área `/organizador/ingressos/recebimentos` é organizacional e permanece sob suas próprias permissões. A portaria avulsa também preserva seu fluxo próprio fora do segmento do organizador.
 
-- features/invitations: schema, renderer e editor; preservar InvitationDesign e invite-scope.
-- features/rsvp: presenças, convidados, acompanhantes e presentes.
-- features/ticketing: domínio puro, consultas/serviços server-side, UI de venda e portaria.
-- features/billing: planos, créditos e cobranças da plataforma; não misturar com recebimentos de ingressos.
-- features/accounts, features/notifications, features/support, features/platform: responsabilidades respectivas.
-- shared/ui e shared/lib: primitivos e utilidades sem dependência de domínio.
-- app: composição e adaptação das rotas existentes; sem migração em massa.
+## Fronteiras executáveis
 
-Antes da integração, usar um contrato de navegação com modalidade e capacidades calculadas no servidor. A UI nunca concede acesso. Oculte destinos sem capacidade, mas preserve guard de cada rota mesmo que ela esteja oculta. A visualização de impressão e o estúdio precisam de layout apropriado, não de cabeçalho obrigatório duplicado. Não criar rota Financeiro do evento fictícia: a área existente /organizador/ingressos/recebimentos é organizacional e só deve aparecer com permissão verificada.
+A estrutura gradual é `features/<feature>/{domain,server,ui}` com entrada pública `features/<feature>/index`. O plugin local do ESLint e o auditor AST verificam imports estáticos, reexports, imports dinâmicos literais e `require`:
 
-## Aceite antes de ativar
+- Domínio não depende de React, Next, banco, UI ou infraestrutura da aplicação.
+- UI não importa modelos nem implementações server-side.
+- Dependências entre features usam a entrada pública; imports internos atravessando outra feature falham.
+- `shared` não depende de uma feature.
+- A classificação inclui a própria entrada pública da feature, além dos subdiretórios, para não permitir escape por `features/events/index`.
 
-1. Etapas 0 e 1 verificadas e conflitos com pilotos aprovados resolvidos.
-2. Testes de contrato de URLs, modo RSVP/ingresso, ID inválido, permissões de proprietário/portaria e estado arquivado.
-3. Testes reais com duas organizações, acesso direto sem autorização, redirects e volta ao contexto.
-4. Desktop 1440 e mobile 320/390, claro/escuro, teclado, axe, impressão e prévia isolada.
-5. Executar lint, typecheck, unidade, MongoDB isolado, Playwright e build. Nenhum desses comandos foi executado nesta preparação.
-6. Integrar primeiro o hub de evento, depois extrair AppShell e serviços por PR pequeno. Consultar documentação local do Next antes de alterar layouts.
+O gate se aplica a `features` e `shared`. A aplicação legada continua atrás dos adaptadores existentes; não houve migração em massa para diretórios novos. `app` faz a composição de rotas. O adaptador server-side da feature pode reutilizar serviços de `lib`, mas seus dados serializados são o único contrato com a UI.
 
-## ADR — fronteira de navegação
+A separação futura permanece: invitations para renderer/editor/schema; RSVP para presenças e presentes; ticketing para venda e portaria; billing para cobranças da plataforma; accounts, notifications, support e platform para suas responsabilidades respectivas. Essa lista não declara módulos ainda não extraídos como migrados.
 
-Decisão: manter rotas e autorização server-side, introduzir inicialmente apenas catálogo de destinos e agrupamentos puros. Alternativas rejeitadas neste incremento: mover páginas de uma vez, transformar o menu em controle de acesso ou substituir os três shells por um componente global imediatamente. Consequência: nenhum impacto na aplicação até integração explícita; algum código de navegação permanece duplicado temporariamente. Não houve alteração em pagamentos, convites publicados, produção ou master.
+## Orçamento de componentes e ADR
+
+`scripts/audit-component-size.mjs` examina arquivos TSX de `app`, `components`, `features` e `shared`. Componentes novos têm limite de 400 linhas. Treze componentes legados possuem exceções nominais, sem curingas e com teto exato que não pode crescer silenciosamente. O gate rejeita arquivos acima do teto, exceções inválidas ou ausentes e caminhos simbólicos.
+
+A decisão e o motivo concreto de cada exceção estão em [ADR 0002](../decisions/0002-component-size-exceptions.md). Renderers de convite e formulários com estados acoplados não foram repartidos apenas para reduzir contagens antes da caracterização de seus contratos. Toda exceção possui escopo finito e condição de retirada. A composição das branches deve reexecutar o orçamento e resolver qualquer aumento; a exceção não é autorização automática para crescimento.
+
+## Validação e evidência
+
+Os testes de contrato verificam URLs, modalidades, IDs inválidos, eventos arquivados, capacidades próprias, entradas públicas e imports proibidos. Testes reais do ESLint confirmam que violações são reportadas pelo plugin. Os testes de orçamento cobrem limite, aumento, nomes e normalização de linhas; o inventário desta branch tem 279 componentes TSX e 13 exceções nominais.
+
+A CI usa MongoDB 7 em replica set descartável, produção compilada com flags de ingresso desativadas e navegador contra fixtures sintéticas com flags explícitas. As jornadas do hub cobrem duas organizações, proprietário, gerente com permissão de portaria, acesso anônimo, RSVP, ingresso, arquivamento, URLs diretas, ausência de dados de organização alheia, navegação real, teclado, 1440/320 px, axe claro/escuro, editor e prévia sem cabeçalho.
+
+O run `48149908561` confirmou typecheck, fronteiras, ESLint, unidade, transações MongoDB e build; as jornadas detectaram um nome acessível duplicado entre o hub e a navegação legada na captura móvel (17/18 testes passaram). O nome foi corrigido e os seletores foram escopados ao hub. A CI do commit seguinte e a CI conjunta das etapas são os gates finais; este documento não transforma uma execução anterior vermelha em aprovação.
+
+O piloto de evento publicado (#42) e o painel administrativo (#43) possuem fixtures e jornadas próprias, além dos testes do hub. A integração conjunta mantém esses cenários e a preservação visual estrita de convites da etapa 0.
+
+## Decisões e reversão
+
+A autorização permanece server-side e cada destino conserva seu guard. Os três shells de organizador, admin e convidado não foram fundidos neste incremento: exigem contextos de sessão diferentes e seguem caracterizados separadamente. A migração por feature começa no hub, com fronteiras executáveis, sem mover todas as páginas de uma vez.
+
+Reversão: retirar o layout de contexto e os arquivos da feature restitui a navegação anterior. Os auditores e testes podem permanecer; não há migração de banco nem configuração de produção associada.

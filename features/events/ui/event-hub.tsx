@@ -27,7 +27,7 @@ export function EventHub({ eventId, eventName, archived, links, children }: {
         <p className={styles.title}>{eventName}</p>
         {archived && <span className={styles.archived}>Arquivado</span>}
       </div>
-      <nav aria-label="Navegação do evento">
+      <nav aria-label="Seções do evento">
         <ul className={styles.links}>
           {links.map(link => <li key={link.id}>
             <Link href={link.href} className={styles.link} aria-current={pathname === link.href ? "page" : undefined}>
