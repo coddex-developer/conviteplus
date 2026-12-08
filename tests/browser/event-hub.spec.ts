@@ -20,6 +20,11 @@ test("RSVP hub preserves event context, original URLs and accessible navigation"
   await expect(nav.getByRole("link", { name: "Convidados", exact: true })).toHaveAttribute("href", eventUrl(rsvp) + "/convidados");
   await expect(nav.getByRole("link", { name: "Vendas", exact: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Imprimir lista" })).toHaveCount(0);
+  await expect(nav.locator("ul")).toHaveCSS("display", "flex");
+  for (const link of await nav.getByRole("link").all()) {
+    const box = await link.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
   await nav.getByRole("link", { name: "Convidados", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${rsvp}/convidados$`));
   await expect(nav.getByRole("link", { name: "Convidados", exact: true })).toHaveAttribute("aria-current", "page");
