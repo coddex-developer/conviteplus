@@ -1,19 +1,7 @@
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
-import {createRequire} from "node:module";
 import { test } from "vitest";
-import ts from "typescript";
-const require=createRequire(import.meta.url);
-const cache=new Map();
-function load(path){
- if(cache.has(path))return cache.get(path).exports;
- const mod={exports:{}};cache.set(path,mod);
- const source=readFileSync(new URL("../"+path,import.meta.url),"utf8");
- const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
- Function("require","module","exports",output)(name=>name==="@/lib/rich-text/document"?load("lib/rich-text/document.ts"):name==="@/components/ui/rich-text/extensions"?load("components/ui/rich-text/extensions.ts"):require(name),mod,mod.exports);
- return mod.exports;
-}
-const {plainToRichText,richTextToPlain,validateRichDocument,safeRichLink,safeRichImage,richDocumentSchema}=load("lib/rich-text/document.ts");
+import { plainToRichText, richTextToPlain, validateRichDocument, safeRichLink, safeRichImage, richDocumentSchema } from "@/lib/rich-text/document";
+import { renderRichHTML } from "@/lib/rich-text/html";
 const paragraph=text=>({type:"paragraph",content:[{type:"text",text}]});
 const doc=(...content)=>({type:"doc",content});
 test("rich documents keep formatting and legacy text",()=>{
@@ -39,7 +27,6 @@ test("unknown attributes are removed, link target and rel are controlled",()=>{
  assert.deepEqual(safe.content[0].content[0].marks[0].attrs,{href:"https://example.org/",target:"_blank",rel:"noopener noreferrer"});
 });
 test("HTML rendering escapes injected text and retains formatting",()=>{
- const {renderRichHTML}=load("lib/rich-text/html.ts");
  const value=doc({type:"paragraph",content:[{type:"text",text:"<img src=x onerror=alert(1)>",marks:[{type:"bold"}]},{type:"text",text:" site",marks:[{type:"link",attrs:{href:"https://example.org/"}}]}]});
  const html=renderRichHTML(value);
  assert.match(html,/<strong>&lt;img/);

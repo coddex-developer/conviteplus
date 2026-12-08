@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import {readFileSync} from "node:fs";
-import ts from "typescript";
-const source=readFileSync(new URL("../lib/deadline-clock.ts",import.meta.url),"utf8");
-const {outputText}=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
-const mod={exports:{}};
-Function("module","exports",outputText)(mod,mod.exports);
-const {deadlinePassed,deadlinePollDelay}=mod.exports;
+import { deadlinePassed, deadlinePollDelay } from "@/lib/deadline-clock";
 test("display expiry boundary is inclusive, including UTC offsets",()=>{
  const deadline="2030-06-12T16:00:00-03:00",target=Date.parse(deadline);
  assert.equal(deadlinePassed(deadline,target-1),false);

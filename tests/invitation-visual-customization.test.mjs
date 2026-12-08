@@ -1,15 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { test } from "vitest";
-import ts from "typescript";
-const require = createRequire(import.meta.url);
-const source = readFileSync(new URL("../lib/invitation-design.ts", import.meta.url), "utf8");
-const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
-const richSource=readFileSync(new URL("../lib/rich-text/document.ts",import.meta.url),"utf8");
-const richModule={exports:{}};Function("require","module","exports",ts.transpileModule(richSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(require,richModule,richModule.exports);
-const mod = { exports: {} }; Function("require","module","exports",outputText)(name=>name==="@/lib/rich-text/document"?richModule.exports:require(name),mod,mod.exports);
-const d = mod.exports;
+import * as d from "@/lib/invitation-design";
 test("old invitations retain defaults and round-trip visual options", () => {
   const legacy = d.invitationDesignForClient({ template:"onda-de-seda" });
   assert.equal(legacy.titleFont,"model"); assert.equal(legacy.dateDisplay,"date"); assert.equal(legacy.opening,"none");
