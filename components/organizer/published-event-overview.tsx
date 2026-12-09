@@ -1,68 +1,72 @@
 import Link from "next/link";
-import { Copy, UsersRound, CircleCheck, Clock3, CircleHelp, CircleX, UserRoundPlus, MoreHorizontal, Eye, Pencil } from "lucide-react";
+import { CalendarDays, MapPin, UsersRound, CircleCheck, Clock3, CircleHelp, CircleX, UserRoundPlus, MoreHorizontal, Eye, Pencil } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatEventDate } from "@/lib/date-format";
 import type { EffectivePublicationStatus } from "@/lib/event-publication-status";
 import type { EventDetails } from "@/lib/event-management-types";
+import { EventOverviewNavigation } from "@/features/events/ui/event-hub";
 
 type Props = {
   details: EventDetails;
   status?: EffectivePublicationStatus;
   nextSteps?: ReactNode;
-  basePath: string;
-  onCopy: () => void;
-  onSettings: () => void;
+  basePath:string;
+  onSettings:()=>void;
+  children?:ReactNode;
 };
 
-export function PublishedEventOverview({
-  details: { event, stats }, basePath, onCopy, onSettings, status = "published", nextSteps,
-}: Props) {
-  const published = status === "published", archived = status === "archived";
-  const labels = { published: "Convite publicado", draft: "Rascunho", paused: "Publicação pausada", expired: "Cobertura encerrada", archived: "Evento arquivado" };
-  const address = [event.addressOfEvent, event.city, event.state].filter(Boolean).join(", ");
-  const secondary = buttonVariants({ variant: "outline", className: "min-h-11" });
-
-  return (
-    <div className="space-y-5 text-app-ink">
-      <section aria-labelledby="event-title" className="relative isolate overflow-hidden rounded-app-2xl border border-violet-300/30 bg-gradient-to-br from-violet-950 via-violet-800 to-violet-600 flex min-h-56 flex-col justify-center p-4 text-white sm:min-h-72 sm:p-8 lg:min-h-80">
-        <svg aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMid slice">
-          <path d="M580 0 C760 140 830 -80 1000 50 V300 H680 C920 170 650 150 580 0Z" fill="#c4b5fd" opacity=".19" />
-          <path d="M760 0 C650 120 1050 100 850 300 H1000 V0Z" fill="#ddd6fe" opacity=".23" />
-          <circle cx="900" cy="70" r="110" fill="none" stroke="#ede9fe" strokeWidth="2" opacity=".25" />
-        </svg>
-        <div className="flex items-center gap-4 sm:gap-6">
-          {event.image && <div role="img" aria-label="Capa do convite" className="size-24 shrink-0 rounded-xl min-[380px]:size-28 border border-white/25 bg-white/10 bg-contain bg-center bg-no-repeat sm:size-40" style={{ backgroundImage: `url(${JSON.stringify(event.image)})` }} />}
-          <div className="min-w-0 space-y-2">
-            <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">{labels[status]}</span>
-            <h1 id="event-title" className="break-words font-heading text-2xl font-semibold tracking-tight sm:text-4xl">{event.eventName}</h1>
-            <p className="text-sm text-violet-100">{[formatEventDate(event.dateOfEvent), event.timeOfEvent].filter(Boolean).join(" · ")}</p>
-            {address && <p className="break-words text-sm text-violet-100">{event.locationUrl ? <a className="underline" href={event.locationUrl} rel="noopener noreferrer" target="_blank">{address}</a> : address}</p>}
-          </div>
+export function PublishedEventOverview({details:{event,stats},basePath,onSettings,status="published",nextSteps,children}:Props) {
+  const published=status==="published",archived=status==="archived";
+  const labels={published:"Publicado",draft:"Rascunho",paused:"Despublicado",expired:"Cobertura encerrada",archived:"Arquivado"};
+  const address=[event.addressOfEvent,event.city,event.state].filter(Boolean).join(", ");
+  const actionBase="min-h-11 min-w-0 justify-center gap-1.5 px-2 text-xs sm:px-4 sm:text-sm";
+  const editClass=buttonVariants({variant:"outline",className:actionBase+" rounded-xl border-white/60 bg-white text-violet-950 hover:bg-violet-100"});
+  const viewClass=buttonVariants({variant:"outline",className:actionBase+" rounded-xl border-white/70 bg-violet-700 text-white hover:bg-violet-600 hover:text-white"});
+  const metrics=[
+    {label:"Convidados",value:stats.total,icon:UsersRound,tone:"bg-app-brand-soft text-app-brand-ink"},
+    {label:"Confirmados",value:stats.confirmed,icon:CircleCheck,tone:"bg-app-success-soft text-app-success-ink"},
+    {label:"Recusaram",value:stats.declined,icon:CircleX,tone:"bg-app-danger-soft text-app-danger-ink"},
+    {label:"Acompanhantes",value:stats.confirmedCompanions??0,icon:UserRoundPlus,tone:"bg-app-accent-soft text-app-accent-ink"},
+    {label:"Aguardando",value:stats.pending,icon:Clock3,tone:"bg-app-warning-soft text-app-warning-ink"},
+    {label:"Talvez",value:stats.maybe,icon:CircleHelp,tone:"bg-app-accent-soft text-app-accent-ink"},
+    {label:"Total de pessoas confirmadas",value:stats.confirmedPeople,icon:UsersRound,tone:"bg-app-brand-soft text-app-brand-ink"},
+  ];
+  return <div className="min-w-0 w-full max-w-full space-y-3 text-app-ink sm:space-y-4" data-rsvp-overview>
+    <section aria-labelledby="event-title" data-event-hero className="relative isolate min-w-0 w-full overflow-hidden rounded-[1.35rem] border border-violet-300/30 bg-gradient-to-br from-violet-950 via-violet-800 to-violet-600 p-3.5 text-white sm:min-h-60 sm:p-7 lg:p-8">
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMid slice">
+        <defs><linearGradient id="eventWave" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#c4b5fd" stopOpacity=".04"/><stop offset="1" stopColor="#f0abfc" stopOpacity=".48"/></linearGradient></defs>
+        <path d="M580 0 C760 140 830 -80 1000 50 V300 H680 C920 170 650 150 580 0Z" fill="url(#eventWave)"/>
+        <path d="M760 0 C650 120 1050 100 850 300 H1000 V0Z" fill="#ddd6fe" opacity=".18"/>
+        <path d="M580 0 C740 18 850 170 1000 35" stroke="#f0abfc" strokeWidth="2" opacity=".55" fill="none"/>
+      </svg>
+      <div className={`grid min-w-0 items-center gap-x-3 gap-y-3 sm:gap-x-6 ${event.image?"grid-cols-[clamp(64px,25vw,108px)_minmax(0,1fr)] sm:grid-cols-[minmax(112px,160px)_minmax(0,1fr)]":"grid-cols-[minmax(0,1fr)]"}`}>
+        {event.image&&<div role="img" aria-label="Capa do convite" className="aspect-square min-w-0 w-full rounded-xl border-2 border-white/85 bg-white/10 bg-contain bg-center bg-no-repeat shadow-md sm:row-span-2 sm:self-start sm:rounded-2xl" style={{backgroundImage:`url(${JSON.stringify(event.image)})`}}/>}
+        <div className="min-w-0 space-y-1.5">
+          <h1 id="event-title" className="min-w-0 font-heading text-[clamp(1rem,4.5vw,1.35rem)] font-bold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-3xl lg:text-4xl">{event.eventName}</h1>
+          <p className="flex min-w-0 items-start gap-1.5 text-xs leading-snug text-violet-50 sm:text-sm"><CalendarDays aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 sm:size-4"/><span className="min-w-0 [overflow-wrap:anywhere]">{[formatEventDate(event.dateOfEvent),event.timeOfEvent].filter(Boolean).join(" · ")}</span></p>
+          {address&&<p className="flex min-w-0 items-start gap-1.5 text-xs leading-snug text-violet-50 sm:text-sm"><MapPin aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 sm:size-4"/><span className="min-w-0 [overflow-wrap:anywhere]">{event.locationUrl?<a className="underline" href={event.locationUrl} rel="noopener noreferrer" target="_blank">{address}</a>:address}</span></p>}
+          <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${published?"bg-emerald-100 text-emerald-900":"bg-white/20 text-white"}`}><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current"/>{labels[status]}</span>
         </div>
-        <div className="mt-5 flex flex-wrap items-center justify-start gap-2">
-          {!archived && <Link className={secondary + " bg-white text-violet-950 hover:bg-violet-100"} href={`${basePath}/editar`}><Pencil aria-hidden="true" className="size-4" />Editar evento</Link>}
-          <Link className={secondary + " bg-white text-violet-950 hover:bg-violet-100"} href={published ? `/convite/${event._id}` : `${basePath}/visualizar`}><Eye aria-hidden="true" className="size-4" />Visualizar convite</Link>
-          {!archived && <Button variant="outline" className="min-h-11 bg-white text-violet-950 hover:bg-violet-100" aria-label="Mais opções" onClick={onSettings}><MoreHorizontal aria-hidden="true" className="size-5" /></Button>}
-          {published && <Button variant="outline" className="min-h-11 bg-white text-violet-950 hover:bg-violet-100" onClick={onCopy}><Copy aria-hidden="true" />Copiar link</Button>}
+        <div data-event-hero-actions className={`col-span-full grid min-w-0 gap-1.5 sm:col-span-1 sm:flex sm:flex-wrap sm:items-center sm:gap-2 ${archived?"grid-cols-1":"grid-cols-[minmax(0,1fr)_minmax(0,1fr)_44px]"}`}>
+          {!archived&&<Link className={editClass} href={`${basePath}/editar`} aria-label="Editar evento"><Pencil aria-hidden="true" className="size-4 shrink-0"/><span>Editar<span className="hidden sm:inline"> evento</span></span></Link>}
+          <Link className={viewClass} href={published?`/convite/${event._id}`:`${basePath}/visualizar`} aria-label="Visualizar convite"><Eye aria-hidden="true" className="size-4 shrink-0"/><span>Visualizar<span className="hidden sm:inline"> convite</span></span></Link>
+          {!archived&&<Button variant="outline" className="size-11 min-w-0 shrink-0 rounded-xl border-white/60 bg-white p-0 text-violet-950 hover:bg-violet-100" aria-label="Mais opções" onClick={onSettings}><MoreHorizontal aria-hidden="true" className="size-5"/></Button>}
         </div>
-      </section>
-      {!published && !archived && nextSteps && <details className="rounded-app-xl border border-app-line bg-app-surface p-3"><summary className="cursor-pointer py-2 text-sm font-semibold">Preparação do evento</summary>{nextSteps}</details>}
-
-      <section aria-labelledby="attendance-heading" className="space-y-3">
-        <h2 id="attendance-heading" className="font-heading text-xl font-semibold">Confirmações</h2>
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          {[
-            {label:"Convidados na lista",value:stats.total,icon:UsersRound,tone:"bg-app-brand-soft text-app-brand-ink"},
-            {label:"Confirmados",value:stats.confirmed,icon:CircleCheck,tone:"bg-app-success-soft text-app-success-ink"},
-            {label:"Aguardando resposta",value:stats.pending,icon:Clock3,tone:"bg-app-warning-soft text-app-warning-ink"},
-            {label:"Talvez",value:stats.maybe,icon:CircleHelp,tone:"bg-app-accent-soft text-app-accent-ink"},
-            {label:"Não vão",value:stats.declined,icon:CircleX,tone:"bg-app-danger-soft text-app-danger-ink"},
-            {label:"Acompanhantes confirmados",value:stats.confirmedCompanions ?? 0,icon:UserRoundPlus,tone:"bg-app-brand-soft text-app-brand-ink"},
-          ].map(({label,value,icon:Icon,tone}) => <div key={label} className={`min-w-0 space-y-2 rounded-app-xl p-3 sm:p-5 ${tone}`}><dt className="flex items-center gap-2 text-xs font-semibold sm:text-sm"><Icon aria-hidden="true" className="size-5 shrink-0" /><span className="break-words">{label}</span></dt><dd className="font-heading text-2xl font-bold tabular-nums sm:text-3xl">{value}</dd></div>)}
-        </dl>
-        <p className="text-sm text-app-ink-muted"><strong className="text-app-ink tabular-nums">{stats.confirmedPeople}</strong> pessoas confirmadas, incluindo acompanhantes.</p>
-      </section>
-    </div>
-  );
+      </div>
+    </section>
+    <EventOverviewNavigation/>
+    {!published&&!archived&&nextSteps&&<details className="min-w-0 rounded-app-xl border border-app-line bg-app-surface p-3"><summary className="cursor-pointer py-2 text-sm font-semibold">Preparação do evento</summary>{nextSteps}</details>}
+    <section aria-labelledby="attendance-heading" className="min-w-0" data-event-metrics>
+      <h2 id="attendance-heading" className="sr-only">Confirmações</h2>
+      <dl className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+        {metrics.map(({label,value,icon:Icon,tone},i)=><div key={label} className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 rounded-xl border border-app-line bg-app-surface p-2.5 shadow-app-sm sm:gap-x-3 sm:p-4 ${i===6?"col-span-2 xl:col-span-2":""}`}>
+          <span aria-hidden="true" className={`row-span-2 grid size-8 shrink-0 place-items-center rounded-full sm:size-11 ${tone}`}><Icon className="size-4 sm:size-5"/></span>
+          <dt className="col-start-2 row-start-2 min-w-0 text-[11px] leading-tight text-app-ink-muted [overflow-wrap:anywhere] sm:text-sm">{label}</dt>
+          <dd className="col-start-2 row-start-1 min-w-0 font-heading text-xl font-bold leading-tight tabular-nums [overflow-wrap:anywhere] sm:text-2xl">{value}</dd>
+        </div>)}
+      </dl>
+    </section>
+    {children}
+  </div>;
 }

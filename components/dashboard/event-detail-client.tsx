@@ -212,10 +212,14 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
 
   const { event, guests, stats } = details;
   const showPublishedOverview = organizer;
+  const guestSection = <section id="lista-convidados" aria-label="Gerenciamento dos convidados" className={`min-w-0 w-full max-w-full scroll-mt-32 ${organizer ? "" : "mt-8"}`}>
+    <GuestList allowCompanions={event.allowCompanions} maxCompanionsPerGuest={event.maxCompanionsPerGuest} eventId={eventId} guests={guests} key={guestListKey} onUpdated={refreshDetails} organizer={organizer}
+      headingActions={organizer && publicationStatus !== "archived" ? <><Link href={`${basePath}/convidados`} className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-app-brand-ink sm:text-sm"><span>Ver lista<span className="hidden sm:inline"> completa</span></span><span aria-hidden="true">→</span></Link><Button onClick={() => setGuestOpen(true)} className="hidden min-h-11 sm:inline-flex"><UserPlus aria-hidden="true" />Adicionar convidado</Button></> : undefined}/>
+  </section>;
 
   return (
-    <main className="min-h-screen bg-app-canvas">
-      <div className="mx-auto w-full max-w-7xl pt-2 pb-24 sm:pb-14">
+    <main className="min-h-screen min-w-0 w-full max-w-full bg-app-canvas">
+      <div className="mx-auto w-full min-w-0 max-w-7xl pb-24 sm:pb-14">
         {!organizer && <nav
           aria-label="Navegação do evento"
           className="mb-4 flex items-center justify-between gap-3"
@@ -235,9 +239,8 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
             status={publicationStatus}
             nextSteps={organizerIntro}
             basePath={basePath}
-            onCopy={shareInvitation}
             onSettings={() => setAdjustmentsOpen(true)}
-          />
+          >{guestSection}</PublishedEventOverview>
         ) : <>
         <section
           aria-labelledby="event-title"
@@ -394,28 +397,11 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
 
         </>}
 
-        <section id="lista-convidados" aria-label="Gerenciamento dos convidados" className="mt-8 scroll-mt-20">
-          {showPublishedOverview && publicationStatus !== "archived" && <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <Link href={`${basePath}/convidados`} className="inline-flex min-h-11 items-center text-sm font-semibold text-app-brand-ink">Lista completa e exportação</Link>
-            <Link href={`${basePath}/imprimir`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-app-brand-ink">
-              <Printer aria-hidden="true" className="size-4" /> Imprimir lista
-            </Link>
-            <Button onClick={() => setGuestOpen(true)} className="hidden min-h-11 sm:inline-flex"><UserPlus aria-hidden="true" />Adicionar convidado</Button>
-          </div>}
-          <GuestList
-            allowCompanions={event.allowCompanions}
-            maxCompanionsPerGuest={event.maxCompanionsPerGuest}
-            eventId={eventId}
-            guests={guests}
-            key={guestListKey}
-            onUpdated={refreshDetails}
-            organizer={organizer}
-          />
-        </section>
+        {!organizer && guestSection}
       </div>
 
       {(!organizer || publicationStatus !== "archived") && <Button
-        className={`fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 h-14 gap-2 rounded-full px-5 shadow-xl shadow-primary/25 sm:right-8 lg:bottom-8 ${showPublishedOverview ? "sm:hidden" : ""}`} aria-label="Adicionar convidado"
+        className={`fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 h-14 gap-2 rounded-full shadow-xl shadow-primary/25 sm:right-8 lg:bottom-8 ${showPublishedOverview ? "w-14 p-0 sm:hidden" : "px-5"}`} aria-label="Adicionar convidado"
         onClick={() => setGuestOpen(true)}
       >
         <UserPlus aria-hidden="true" className="size-5" />
@@ -438,6 +424,8 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
+            {organizer && publicationStatus === "published" && <Button type="button" variant="outline" className="min-h-11 justify-start" onClick={shareInvitation}><Copy aria-hidden="true" className="size-4" />Copiar link do convite</Button>}
+            {organizer && publicationStatus !== "archived" && <Link href={`${basePath}/imprimir`} className="flex min-h-11 items-center gap-2 rounded-xl border border-app-line px-3 text-sm font-semibold"><Printer aria-hidden="true" className="size-4"/>Imprimir lista</Link>}
             {organizer && publicationStatus !== "archived" && <div className="grid gap-2 rounded-xl border border-app-line p-3 text-sm">
               <p className="font-semibold">Publicação e regras de presença</p>
               <p>{event.allowRsvpChanges ? "Alteração de resposta ativa" : "Alteração de resposta desativada"}</p>

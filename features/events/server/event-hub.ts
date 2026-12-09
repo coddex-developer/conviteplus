@@ -39,5 +39,5 @@ export async function eventHubForOrganizer(eventId: string) {
     },
   });
   // Only serializable display data crosses the server/client boundary.
-  return { eventId, eventName: event.eventName, archived, links };
+  return { eventId, eventName: event.eventName, archived, ticket, links };
 }
