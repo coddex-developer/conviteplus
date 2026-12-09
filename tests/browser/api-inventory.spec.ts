@@ -55,7 +55,7 @@ test("all 129 API route files reject anonymous or malformed requests through the
   }
   const inventory: Inventory = JSON.parse(await readFile("test-results/api-inventory/inventory.json", "utf8"));
   expect(inventory.total).toBe(129);
-  expect(inventory.declaredMethods).toBe(193);
+  expect(inventory.declaredMethods).toBe(196);
   expect(inventory.coveredMethods).toBe(inventory.declaredMethods);
   // Resolve every policy before sending requests so a newly added protocol
   // cannot silently inherit a permissive response expectation.

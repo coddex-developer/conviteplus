@@ -19,6 +19,7 @@ import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import IndividualInvitationDB from "@/models/IndividualInvitationDB";
 import InvitationRevisionDB from "@/models/InvitationRevisionDB";
+import InvitationDraftDB from "@/models/InvitationDraftDB";
 import GiftItemDB from "@/models/GiftItemDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { giftInput } from "@/lib/gift-list";
@@ -112,6 +113,7 @@ async function handleDELETE(request: NextRequest) {
       await RSVPChangeNotificationDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await IndividualInvitationDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await InvitationRevisionDB.deleteMany({ eventId: { $in: eventIds } }, { session });
+      await InvitationDraftDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await GiftItemDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       const deletion = await EventDB.deleteMany({ _id: { $in: eventIds }, organizationId: scope.organizationId, ticketingMode: { $ne: true } }, { session });
       if (deletion.deletedCount !== eventIds.length) throw new Error("A modalidade de um evento mudou; exclusão cancelada.");

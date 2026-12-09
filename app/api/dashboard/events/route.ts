@@ -4,6 +4,7 @@ import { adminAuthorizationError, getAdminSession } from "@/lib/admin-auth";
 import { deleteManagedCloudinaryImage } from "@/lib/cloudinary-assets";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
+import InvitationDraftDB from "@/models/InvitationDraftDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -216,6 +217,7 @@ async function handleDELETE(request: NextRequest) {
           { eventId: { $in: eventIds } },
           { session },
         );
+        await InvitationDraftDB.deleteMany({ eventId: { $in: eventIds } }, { session });
         const deletion = await EventDB.deleteMany(
           { _id: { $in: eventIds } },
           { session },

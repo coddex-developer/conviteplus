@@ -28,6 +28,7 @@ import SupportMessageDB from "@/models/SupportMessageDB";
 import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import EventDB from "@/models/EventDB";
+import InvitationDraftDB from "@/models/InvitationDraftDB";
 import SubscriptionDB from "@/models/SubscriptionDB";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
@@ -140,12 +141,14 @@ export async function deleteOrganizerPersonalData(subject: string, currentOrgani
     if (reasons.size) return recordRequest("organizer", subjectId, [...reasons], session, organizationId);
     await OrganizationDB.updateMany({ publicContactUserId: subjectId }, { $set: { publicContactUserId: null } }, { session });
     for (const id of closingOrganizations) {
+      await InvitationDraftDB.deleteMany({ organizationId: id }, { session });
       await OrganizationDB.updateOne({ _id: id }, { $set: { active: false, name: "Organização encerrada", publicContactUserId: null } }, { session });
       // Keep financial identities/records for reconciliation and legal retention; revoke bearer credentials.
       await TicketSellerDB.updateMany({ organizationId: id }, { $unset: { tokenEncrypted: 1, refreshEncrypted: 1 }, $set: { refreshNeedsReconnect: true } }, { session });
       await TicketSellerOAuthDB.deleteMany({ organizationId: id }, { session });
     }
     await OrganizationMemberDB.deleteMany({ userId: subjectId }, { session });
+    await InvitationDraftDB.updateMany({ updatedBy: subjectId }, { $set: { updatedBy: null } }, { session });
     await TicketGatePermissionDB.updateMany({ userId: subjectId }, { $set: { active: false, expiresAt: new Date() } }, { session });
     await NotificationOutboxDB.updateMany({ recipientUserId: subjectId }, { $set: { status: "suppressed", payload: {}, claimToken: null, leaseUntil: null, reason: "Conta encerrada", error: "", messageId: null } }, { session });
     await OrganizerMfaDB.deleteMany({ subjectId }, { session });
