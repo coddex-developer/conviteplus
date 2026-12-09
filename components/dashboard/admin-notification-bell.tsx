@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Trash2 } from "lucide-react";
+import { CheckCheck, Trash2 } from "lucide-react";
+import { NoticeIcon } from "@/components/ui/notification-feed";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -96,6 +97,7 @@ export function AdminNotificationBell() {
   const [open, setOpen] = useState(false);
   const [processingId, setProcessingId] = useState("");
   const [clearing, setClearing] = useState(false);
+  const [marking, setMarking] = useState(false);
   const support = useSupportNotices("admin");
   const unread = requestsUnread + changesUnread + support.count;
 
@@ -178,8 +180,7 @@ export function AdminNotificationBell() {
   async function openNotifications() {
     setOpen(true);
     try {
-      const data = await loadNotifications(page);
-      if (data) await markRead(data.notifications, data.changes);
+      await loadNotifications(page);
     } catch (error) {
       toast.error("Não foi possível carregar as notificações", {
         description:
@@ -218,9 +219,7 @@ export function AdminNotificationBell() {
   useEffect(() => {
     const update = () => {
       void loadNotifications(page)
-        .then((data) => {
-          if (open && data) return markRead(data.notifications, data.changes);
-        })
+
         .catch((error: unknown) => {
           console.error("Falha ao atualizar notificações do admin:", error);
         });
@@ -228,7 +227,7 @@ export function AdminNotificationBell() {
     update();
     const interval = window.setInterval(update, 15_000);
     return () => window.clearInterval(interval);
-  }, [loadNotifications, markRead, open, page]);
+  }, [loadNotifications, page]);
 
   async function decide(notification: AdminNotification, decision: "approved" | "rejected") {
     setProcessingId(notification._id);
@@ -306,9 +305,10 @@ export function AdminNotificationBell() {
             >
               Ver histórico completo
             </Link>
+            <Button size="sm" variant="outline" disabled={marking || ![...notifications, ...changes].some(item => !item.readAt)} onClick={() => { setMarking(true); void markRead(notifications, changes).finally(() => setMarking(false)); }}><CheckCheck aria-hidden="true" className="mr-2 size-4" />{marking ? "Atualizando..." : "Marcar exibidas como lidas"}</Button>
             <Button
               disabled={clearing || (notifications.length === 0 && changes.length === 0)}
-              onClick={() => void clearNotifications()}
+              onClick={() => { if (window.confirm("Limpar os avisos de eventos do sino? O histórico continuará disponível.")) void clearNotifications(); }}
               size="sm"
               variant="outline"
             >
@@ -335,7 +335,7 @@ export function AdminNotificationBell() {
                     key={`request-${notification._id}`}
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0">
+                      <div className="flex min-w-0 items-start gap-3"><NoticeIcon tone={notification.status === "approved" ? "success" : notification.status === "rejected" ? "warning" : "request"} /><div className="min-w-0">
                         <Link
                           className="font-semibold hover:text-primary hover:underline"
                           href={`/admin/notificacoes/historico/request/${notification._id}`}
@@ -352,7 +352,8 @@ export function AdminNotificationBell() {
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {formatEventDate(notification.event.dateOfEvent)}
                         </p>
-                      </div>
+                        {!notification.readAt && <p className="mt-1 text-xs font-medium text-primary">Não lida</p>}
+                      </div></div>
                       <span
                         className={`w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${
                           notification.status === "pending"
@@ -411,7 +412,7 @@ export function AdminNotificationBell() {
                     key={`change-${change._id}`}
                   >
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
+                      <div className="flex min-w-0 items-start gap-3"><NoticeIcon tone="activity" /><div className="min-w-0">
                         <Link
                           className="font-semibold hover:text-primary hover:underline"
                           href={`/admin/notificacoes/historico/change/${change._id}`}
@@ -424,7 +425,8 @@ export function AdminNotificationBell() {
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {formatEventDate(change.event.dateOfEvent)}
                         </p>
-                      </div>
+                        {!change.readAt && <p className="mt-1 text-xs font-medium text-primary">Não lida</p>}
+                      </div></div>
                       <span className="text-xs text-muted-foreground">
                         {new Date(change.createdAt).toLocaleString("pt-BR")}
                       </span>
