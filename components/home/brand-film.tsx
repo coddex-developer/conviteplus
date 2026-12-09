@@ -13,14 +13,15 @@ export function BrandFilm() {
   const [motion, setMotion] = useState(false);
   const [failed,setFailed] = useState(false);
   useEffect(() => {
-    const container=root.current, surface=canvas.current, pinned=stage.current;
-    if(!container || !surface || !pinned) return;
-    let alive=true, cleanup: (()=>void)|undefined;
+    const container=root.current, surface=canvas.current;
+    if(!container || !surface || !stage.current) return;
+    let alive=true, generation=0, cleanup: (()=>void)|undefined;
     const preference=window.matchMedia("(prefers-reduced-motion: reduce)");
     function start(){
       if(preference.matches || !alive) return;
+      const attempt=++generation;
       void Promise.all([import("gsap"),import("gsap/ScrollTrigger"),import("./brand-film-scene.js")]).then(([{gsap},{ScrollTrigger},{createBrandFilm}])=>{
-        if(!alive || preference.matches) return;
+        if(!alive || attempt!==generation || preference.matches) return;
         gsap.registerPlugin(ScrollTrigger);
         let film: ReturnType<typeof createBrandFilm>;
         try { film=createBrandFilm(surface); } catch { setFailed(true); return; }
@@ -41,7 +42,7 @@ export function BrandFilm() {
         if(alive){setMotion(true);setReady(true);requestAnimationFrame(()=>ScrollTrigger.refresh());}
       }).catch(()=>{if(alive)setFailed(true);});
     }
-    function change(){cleanup?.();cleanup=undefined;setReady(false);setMotion(false);setChapter(0);if(!preference.matches)start();}
+    function change(){generation++;cleanup?.();cleanup=undefined;setReady(false);setMotion(false);setChapter(0);if(!preference.matches)start();}
     start();preference.addEventListener("change",change);
     return()=>{alive=false;preference.removeEventListener("change",change);cleanup?.();};
   },[]);

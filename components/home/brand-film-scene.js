@@ -10,13 +10,13 @@ const phase = (p,a,b) => ease((p-a)/(b-a));
 export function envelopePose(progress) {
   const p = clamp(progress);
   const open = phase(p, .10, .43);
-  const rise = phase(p, .46, .77);
+  const rise = phase(p, .46, .80);
   const exit = phase(p, .79, 1);
   return {
-    flap: -Math.PI * 1.055 * open,
-    cardY: -.20 + 2.08 * rise + .3 * exit,
-    cardZ: .365 + .22 * phase(p,.68,.83),
-    cardTilt: -.10 * phase(p,.68,.91),
+    flap: -.30 - (Math.PI - .12 - .30) * open,
+    cardY: -.075 + 1.94 * rise + .22 * exit,
+    cardZ: .345 + .26 * phase(p,.80,.95),
+    cardTilt: -.10 * phase(p,.80,.95),
     badgeX: 1.58 + .63 * phase(p,.08,.35),
     badgeY: .91 + .49 * phase(p,.08,.35),
     badgeZ: .59 + .19 * phase(p,.08,.35),
@@ -83,7 +83,7 @@ export function createBrandFilm(canvas) {
   const fold=new THREE.MeshStandardMaterial({color:0xe5eaf0,roughness:.82});
   const inside=new THREE.MeshStandardMaterial({color:0xb7c3d7,roughness:.92});
   const cardMaterial=new THREE.MeshStandardMaterial({color:0xfffcf4,roughness:.57});
-  const gold=new THREE.MeshStandardMaterial({color:0xd7bd8c,metalness:.65,roughness:.33});
+  
   const whiteBadge=new THREE.MeshPhysicalMaterial({color:0xf5f8ff,roughness:.28,metalness:.15,clearcoat:.6});
 
   function solid(shape,depth,bevel,material,parent,z=0) {
@@ -98,7 +98,7 @@ export function createBrandFilm(canvas) {
   const left=polygon([[-1.45,-.82],[-1.45,.77],[0,-.13]]);
   const right=polygon([[1.45,-.82],[0,-.13],[1.45,.77]]);
   solid(left,.025,.006,fold,sleeve,.445);solid(right,.025,.006,white,sleeve,.45);
-  solid(polygon([[-1.43,-.78],[-1.43,-.60],[0,.02],[1.43,-.60],[1.43,-.78],[1.33,-.85],[-1.33,-.85]]),.022,.015,white,sleeve,.49);
+  solid(polygon([[-1.43,-.78],[-1.43,.68],[0,-.14],[1.43,.68],[1.43,-.78],[1.33,-.85],[-1.33,-.85]]),.022,.015,white,sleeve,.49);
   // Side seams close the pocket at the edges; the central opening remains unobstructed.
   for(const x of [-1.43,1.43]){
     const seam=new THREE.Mesh(new THREE.BoxGeometry(.045,1.51,.22),fold);
@@ -107,7 +107,7 @@ export function createBrandFilm(canvas) {
   const baseSeam=new THREE.Mesh(new THREE.BoxGeometry(2.8,.045,.22),fold);
   baseSeam.position.set(0,-.80,.337);sleeve.add(baseSeam);
   const card=new THREE.Group();sleeve.add(card);
-  solid(rounded(2.56,1.54,.10),.037,.014,cardMaterial,card,-.02);
+  solid(rounded(2.56,1.38,.10),.037,.014,cardMaterial,card,-.02);
   const face=document.createElement("canvas");face.width=1024;face.height=620;
   const ctx=face.getContext("2d");
   if(ctx){
@@ -121,11 +121,11 @@ export function createBrandFilm(canvas) {
     ctx.fillStyle="#485b77";ctx.font="28px Arial";ctx.fillText("O começo de um grande momento",512,330);
     ctx.strokeStyle="#bca574";ctx.beginPath();ctx.moveTo(416,390);ctx.lineTo(608,390);ctx.stroke();
     const map=new THREE.CanvasTexture(face);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-    const print=new THREE.Mesh(new THREE.PlaneGeometry(2.48,1.46),new THREE.MeshStandardMaterial({map,roughness:.77}));
+    const print=new THREE.Mesh(new THREE.PlaneGeometry(2.48,1.30),new THREE.MeshStandardMaterial({map,roughness:.77}));
     print.position.z=.035;card.add(print);print.receiveShadow=true;
   }
   // Hinge is fixed on the upper fold. The flap rotates around that fold, never around its center.
-  const flap=new THREE.Group();flap.position.set(0,.80,.51);sleeve.add(flap);
+  const flap=new THREE.Group();flap.position.set(0,.80,.224);sleeve.add(flap);
   const flapShape=new THREE.Shape();
   flapShape.moveTo(-1.43,0);flapShape.lineTo(1.43,0);flapShape.lineTo(.12,-.91);
   flapShape.quadraticCurveTo(0,-.99,-.12,-.91);flapShape.closePath();

@@ -29,11 +29,12 @@ const paymentLabels: Record<string, string> = {
 
 type Offer = Awaited<ReturnType<typeof getBillingCatalog>>["monthly"][number];
 
-function PlanOptions({ offers, monthly, available, testMode }: {
+function PlanOptions({ offers, monthly, available, testMode, selectedPlan }: {
   offers: Offer[];
   monthly: boolean;
   available: boolean;
   testMode: boolean;
+  selectedPlan?: string;
 }) {
   if (!offers.length) return null;
 
@@ -41,15 +42,16 @@ function PlanOptions({ offers, monthly, available, testMode }: {
     <div className="space-y-3">
       {!available && <p className="rounded-app-xl border border-app-line bg-app-surface px-4 py-3 text-sm text-app-ink-muted">{checkoutUnavailableMessage}</p>}
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-        {offers.map((plan) => {
+        {[...offers].sort((a,b)=>Number(String(b._id)===selectedPlan)-Number(String(a._id)===selectedPlan)).map((plan) => {
           const features = offerBenefits(plan, monthly);
 
           return (
-            <AppSurface as="article" key={String(plan._id)} className={`group flex min-w-0 flex-col overflow-hidden rounded-[1.5rem] border transition hover:shadow-app-md ${monthly ? "cp-plan-gold cp-plan-card" : "cp-plan-violet cp-plan-card"} ${available ? "" : "opacity-60"}`}>
+            <AppSurface as="article" key={String(plan._id)} className={`group flex min-w-0 flex-col overflow-hidden rounded-[1.5rem] border transition hover:shadow-app-md ${monthly ? "cp-plan-gold cp-plan-card" : "cp-plan-violet cp-plan-card"} ${available ? "" : "opacity-60"} ${String(plan._id)===selectedPlan?"ring-2 ring-app-brand":""}`}>
               <div className={`relative isolate flex min-h-40 items-center justify-between gap-3 overflow-hidden px-5 py-5 sm:px-6 cp-plan-banner`}>
                 <svg aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full opacity-20" viewBox="0 0 480 180" preserveAspectRatio="none"><path d="M0 150 C130 70 320 220 480 40 V180 H0Z" fill="currentColor"/><path d="M220 0 C330 90 400 20 480 100 V0Z" fill="currentColor" opacity=".4"/></svg>
                 <div className="min-w-0 space-y-2">
                   <p className="inline-flex rounded-full bg-white/60 px-3 py-1 text-xs font-semibold dark:bg-black/20">{monthly ? "Plano mensal" : "Créditos"}</p>
+                  {String(plan._id)===selectedPlan&&<Badge tone="success">Plano escolhido</Badge>}
                   <h3 className="break-words font-heading text-2xl font-bold leading-tight">{plan.name}</h3>
                   <PlanDescription description={plan.description} rich={plan.descriptionRich} />
                 </div>
@@ -82,7 +84,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
   );
 }
 
-export async function CheckoutCatalog({ monthlyOnly = false, packagesOnly = false, initialType }: { monthlyOnly?: boolean; packagesOnly?: boolean; initialType?: "monthly" | "package" } = {}) {
+export async function CheckoutCatalog({ monthlyOnly = false, packagesOnly = false, initialType, selectedPlan }: { monthlyOnly?: boolean; packagesOnly?: boolean; initialType?: "monthly" | "package"; selectedPlan?: string } = {}) {
   const { mode, monthly, packages } = await getBillingCatalog();
   const showMonthly = !packagesOnly && monthly.length > 0;
   const showPackages = !monthlyOnly && packages.length > 0;
@@ -94,10 +96,10 @@ export async function CheckoutCatalog({ monthlyOnly = false, packagesOnly = fals
   return (
     <section id={showPackages && !showMonthly ? "creditos" : "ofertas"} aria-labelledby="offers-title" className="space-y-4 scroll-mt-24">
       <h2 id="offers-title" className="font-heading text-xl font-semibold text-app-ink">{!showMonthly ? "Créditos avulsos" : !showPackages ? "Assinaturas disponíveis" : "Escolha seu jeito de publicar"}</h2>
-      {!showMonthly ? <PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} /> : !showPackages ? <PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} /> : <PlanTypeTabs
+      {!showMonthly ? <PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} selectedPlan={selectedPlan} /> : !showPackages ? <PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} selectedPlan={selectedPlan} /> : <PlanTypeTabs
         defaultType={defaultType}
-        monthly={<PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} />}
-        packages={<PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} />}
+        monthly={<PlanOptions offers={monthly} monthly available={availability.monthly} testMode={mode === "test"} selectedPlan={selectedPlan} />}
+        packages={<PlanOptions offers={packages} monthly={false} available={availability.package} testMode={mode === "test"} selectedPlan={selectedPlan} />}
       />}
     </section>
   );
