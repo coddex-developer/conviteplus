@@ -10,6 +10,7 @@ type Props = {
   details: EventDetails;
   status?: EffectivePublicationStatus;
   nextSteps?: ReactNode;
+  publicInvitationHref?: string;
   basePath: string;
   onCopy: () => void;
   onCommunication: () => void;
@@ -18,7 +19,7 @@ type Props = {
 };
 
 export function PublishedEventOverview({
-  details: { event, stats }, basePath, onCopy, onCommunication, onSettings, publicationControl, status = "published", nextSteps,
+  details: { event, stats }, basePath, onCopy, onCommunication, onSettings, publicationControl, status = "published", nextSteps, publicInvitationHref,
 }: Props) {
   const published = status === "published", archived = status === "archived";
   const labels = { published: "Convite publicado", draft: "Rascunho", paused: "Publicação pausada", expired: "Cobertura encerrada", archived: "Evento arquivado" };
@@ -40,7 +41,8 @@ export function PublishedEventOverview({
           </p>
           <div className="flex min-w-0 flex-wrap gap-2">
             {published && <Button className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal text-center" onClick={onCopy}><Copy aria-hidden="true" />Copiar link</Button>}
-            <Link className={secondary} href={`${basePath}/visualizar`}>Ver convite</Link>
+            {published && publicInvitationHref && <Link className={secondary} href={publicInvitationHref}>Ver convite</Link>}
+            {!published && !archived && <Link className={secondary} href={`${basePath}/editar`}>Prévia no estúdio</Link>}
           </div>
         </div>
         {event.image && <div aria-hidden="true" className="hidden w-1/3 bg-cover bg-center md:block" style={{ backgroundImage: `url(${JSON.stringify(event.image)})` }} />}
