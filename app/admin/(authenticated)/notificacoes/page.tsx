@@ -4,17 +4,19 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSpinner } from "@/components/ui/page-spinner";
 
-export default function AdminNotificationHistoryPage() {
+type Props = { searchParams: Promise<{ preferencias?: string }> };
+export default function AdminNotificationHistoryPage({ searchParams }: Props) {
   return (
     <Suspense
       fallback={<PageSpinner label="Verificando acesso" />}
     >
-      <AuthenticatedNotificationHistory />
+      <AuthenticatedNotificationHistory searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function AuthenticatedNotificationHistory() {
+async function AuthenticatedNotificationHistory({ searchParams }: Props) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
-  return <AdminNotificationHistoryClient />;
+  const query = await searchParams;
+  return <AdminNotificationHistoryClient initialPreferencesOpen={query.preferencias === "1"} />;
 }

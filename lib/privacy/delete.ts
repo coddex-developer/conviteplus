@@ -24,6 +24,10 @@ import EventTicketDB from "@/models/EventTicketDB";
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import EmailNotificationDB from "@/models/EmailNotificationDB";
 import NotificationOutboxDB from "@/models/NotificationOutboxDB";
+import NotificationPreferenceDB from "@/models/NotificationPreferenceDB";
+import NotificationPushSubscriptionDB from "@/models/NotificationPushSubscriptionDB";
+import NotificationDeliveryReceiptDB from "@/models/NotificationDeliveryReceiptDB";
+import NotificationStateDB from "@/models/NotificationStateDB";
 import SupportTicketDB from "@/models/SupportTicketDB";
 import SupportMessageDB from "@/models/SupportMessageDB";
 import OrganizationDB from "@/models/OrganizationDB";
@@ -73,6 +77,11 @@ async function deleteIdentityTransients(role: "guest" | "organizer", subjectId: 
   const purposes = role === "guest" ? ["login", "verification", "recovery", "rsvp", "suspended_guest_support"] : ["organizer_login", "suspended_organizer_support"];
   if (emails.length) await GuestOtpDB.deleteMany({ email: { $in: emails }, purpose: { $in: purposes } }, { session });
   await revokeSubjectSessions(role, subjectId, session);
+  const recipientKey = role === "guest" ? `guest:${subjectId}` : new RegExp(`^organizer:${subjectId}:`);
+  await NotificationPreferenceDB.deleteMany({ role, subjectId }, { session });
+  await NotificationPushSubscriptionDB.deleteMany({ role, subjectId }, { session });
+  await NotificationDeliveryReceiptDB.deleteMany({ recipientKey }, { session });
+  await NotificationStateDB.deleteMany({ recipientKey }, { session });
   await deleteSupport(role, subjectId, session);
 }
 

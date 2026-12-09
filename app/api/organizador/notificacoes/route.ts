@@ -4,15 +4,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
-import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
-import BillingLedgerDB from "@/models/BillingLedgerDB";
-import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
+import { listNotificationFeed, markLegacyOrganizerNotificationsRead } from "@/lib/notification-center/feed";
+import type { NotificationPrincipal } from "@/lib/notification-center/auth";
 
  const MarkRead = z.object({
   ids: z.array(z.string().regex(/^[a-f\d]{24}$/i)).min(1).max(100),
   kind: z.literal("billing").optional(),
 }).strict();
+
+function principalFor(scope: { userId: unknown; organizationId: unknown }): NotificationPrincipal {
+  return { role: "organizer", subjectId: String(scope.userId), organizationId: String(scope.organizationId), recipientKey: `organizer:${scope.userId}:${scope.organizationId}` };
+}
 
 async function handleGET(request: NextRequest) {
   const scope = await getOrganizerScope(request);
@@ -20,10 +23,13 @@ async function handleGET(request: NextRequest) {
   try {
     await dbConnect();
     const events = await EventDB.find({ organizationId: scope.organizationId, archivedAt: null }).select("_id").lean();
-    const pending = await ParticipationRequestDB.countDocuments({ eventId: { $in: events.map(event => event._id) }, status: "pending" });
-    const unread = await RSVPChangeNotificationDB.countDocuments({ eventId: { $in: events.map(event => event._id) }, organizerReadAt: null });
-    const billingUnread = await BillingLedgerDB.countDocuments({ organizationId: scope.organizationId, kind: "subscription_renewed", mode: await mercadoPagoActiveMode(), state: "active", organizerReadAt: null });
-    return NextResponse.json({ pending, unread, billingUnread }, { headers: { "Cache-Control": "no-store" } });
+    const principal = principalFor(scope);
+    const [pending, activity, billing] = await Promise.all([
+      ParticipationRequestDB.countDocuments({ eventId: { $in: events.map(event => event._id) }, status: "pending" }),
+      listNotificationFeed(principal, { category: "activity", filter: "unread", q: "", page: 1, pageSize: 1 }),
+      listNotificationFeed(principal, { category: "billing", filter: "unread", q: "", page: 1, pageSize: 1 }),
+    ]);
+    return NextResponse.json({ pending, unread: activity.pagination.total, billingUnread: billing.pagination.total }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ message: "Não foi possível carregar os pedidos." }, { status: 500 });
   }
@@ -35,13 +41,7 @@ async function handlePATCH(request: NextRequest) {
   const parsed = MarkRead.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: "Notificações inválidas", issues: parsed.error.issues }, { status: 400 });
   const body = { ...parsed.data, ids: [...new Set(parsed.data.ids)] };
-  await dbConnect();
-  const events = await EventDB.find({ organizationId: scope.organizationId, archivedAt: null }).select("_id").lean();
-  if (body.kind === "billing") {
-    await BillingLedgerDB.updateMany({ _id: { $in: body.ids }, organizationId: scope.organizationId, mode: await mercadoPagoActiveMode(), kind: "subscription_renewed", state: "active", organizerReadAt: null }, { $set: { organizerReadAt: new Date() } });
-    return NextResponse.json({ ok: true });
-  }
-  await RSVPChangeNotificationDB.updateMany({ _id: { $in: body.ids }, eventId: { $in: events.map(event => event._id) }, organizerReadAt: null }, { $set: { organizerReadAt: new Date() } });
+  await markLegacyOrganizerNotificationsRead(principalFor(scope), body.kind === "billing" ? "billing" : "change", body.ids);
   return NextResponse.json({ ok: true });
 }
 

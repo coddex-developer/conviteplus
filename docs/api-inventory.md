@@ -1,8 +1,8 @@
-# Etapa 3 — contratos HTTP das APIs
+# Contratos HTTP das APIs
 
 ## Cobertura e verificação
 
-A API contém **129 arquivos de rota e 193 métodos HTTP explicitamente exportados**. Cada exportação tem uma política resolvida pelo inventário: `defineRoute` para as primeiras rotas JSON privadas e `withApiContract` para os demais contratos. O inventário verifica o método e o caminho de cada exportação, inclusive aliases e chamadas genéricas TypeScript. Uma chamada de wrapper em outro método do mesmo arquivo não satisfaz a verificação.
+Cada arquivo de rota e método HTTP explicitamente exportado tem uma política resolvida pelo inventário: `defineRoute` para rotas JSON privadas e `withApiContract` para os demais contratos. A contagem vem da descoberta dos arquivos atuais e é publicada nos artefatos da verificação; adicionar uma rota não exige substituir totais fixos nos gates. O inventário verifica o método e o caminho de cada exportação, inclusive aliases e chamadas genéricas TypeScript. Uma chamada de wrapper em outro método do mesmo arquivo não satisfaz a verificação.
 
 `node scripts/audit-api-routes.mjs` falha se houver arquivo/método sem contrato ou se o OpenAPI estiver desatualizado. O CI publica `inventory.json`, `inventory.md` e `openapi.json` no artefato `conviteplus-api-inventory`. A descrição versionada está em [openapi.json](openapi.json). Ela documenta políticas de transporte, autenticação, tamanhos, frequência, parâmetros e representações especiais; refinamentos de negócio e decisões de autorização permanecem nos validadores/serviços identificados na especificação.
 
@@ -10,14 +10,9 @@ A descrição versionada usa referências padrão OpenAPI 3.1: o documento princ
 
 O número de métodos declarados não inclui os métodos `HEAD` e `OPTIONS` implementados automaticamente pelo Next. Eles também aparecem na especificação. O `HEAD` implícito executa a autorização e a consulta de GET e devolve os mesmos status/cabeçalhos, sem corpo. O `OPTIONS` automático e o 405 de método inexistente continuam sob responsabilidade do Next.
 
-| Grupo | Arquivos | Métodos declarados |
-|---|---:|---:|
-| Administração e dashboard | 36 | 53 |
-| Convidado, RSVP, público, atendimento e autenticação comum | 43 | 59 |
-| Organizador, cron e integrações de pagamento | 50 | 81 |
-| **Total** | **129** | **193** |
+Os números do inventário medem cobertura de contrato. Não representam uma contagem de testes de negócio independentes nem garantem ausência de defeitos. Testes de transporte, domínio, concorrência e HTTP real verificam riscos diferentes. Todas as operações com corpo JSON precisam de schema estrutural, incluindo `POST /api/organizador/conta`, que reúne as ações de MFA financeiro em um schema discriminado estrito.
 
-Esses números medem cobertura de contrato. Não representam 193 testes de negócio independentes nem garantem ausência de defeitos. Testes de transporte, domínio, concorrência e HTTP real verificam riscos diferentes. O método adicional da integração é `POST /api/organizador/conta`, que reúne as quatro ações de MFA financeiro em um schema discriminado estrito; o inventário contém 97 operações com corpo JSON.
+A [central de notificações](notification-center.md) acrescenta feed, preferências e inscrições push, com alternativas explícitas de sessão de administrador, organizador e convidado no OpenAPI. Seus métodos e schemas são verificados individualmente, incluindo a preparação explícita da chave de push e o cancelamento de inscrição. `GET /api/cron/notification-delivery` usa credencial de cron e não autenticação por cookie. O gerador segue constantes e regex importadas sem avaliar módulos da aplicação; refinamentos que dependem de execução ficam identificados no schema.
 
 ## Contrato de transporte
 
@@ -82,7 +77,7 @@ Listagens administrativas mantêm os formatos existentes, limites e ordenação 
 
 O dashboard do convidado usa cursor de timestamp + `_id`, com até 50 respostas e 50 pedidos por página e cursores independentes para os dois fluxos. `nextCursor` é nulo no fim. O cliente percorre as páginas, deduplica IDs e cancela carregamentos substituídos, preservando a lista completa para pesquisa e contadores. Cursor inválido retorna erro de consulta; o cursor nunca substitui o filtro da conta autenticada.
 
-`POST /api/rsvp/lookup` mantém o array de resposta e limita a consulta a 100 itens. `X-Next-Cursor` indica a próxima página, solicitada pelo parâmetro `cursor`. Suporte e listagem de eventos do organizador mantêm seus cursores existentes. Feeds de notificações continuam intencionalmente limitados.
+`POST /api/rsvp/lookup` mantém o array de resposta e limita a consulta a 100 itens. `X-Next-Cursor` indica a próxima página, solicitada pelo parâmetro `cursor`. Suporte e listagem de eventos do organizador mantêm seus cursores existentes. A nova central de notificações aplica categoria, leitura, pesquisa e paginação no conjunto autorizado em MongoDB, sem limitar silenciosamente a pesquisa à primeira página; cada resposta contém até 50 itens e os contadores globais do destinatário.
 
 Os novos índices compostos de paginação estão declarados nos modelos sem ativar `autoIndex` de produção. O script `scripts/migrate-api-pagination-indexes.mjs` produz uma prévia por padrão, exige o nome explícito do banco e só adiciona índices com `--apply`. Não remove índices nem altera documentos. A instalação em um ambiente real é uma operação posterior de implantação, não foi executada nesta refatoração.
 
@@ -92,7 +87,7 @@ Os novos índices compostos de paginação estão declarados nos modelos sem ati
 npm ci
 node scripts/audit-api-routes.mjs
 npm run typecheck
-node --test tests/*.test.mjs
+npm test
 TICKETING_CI_MONGO_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true' node --test tests/integration/*.mongo.mjs
 npm run build
 ```
@@ -105,4 +100,4 @@ O CI também executa CodeQL e auditoria de dependências. Uma falha em qualquer 
 
 ## Implantação e rollback
 
-O trabalho permanece na PR da etapa 3. Não altera a branch master, não publica site e não ativa pagamentos. Campos novos de auditoria e metadados de recibo são aditivos; os índices de paginação são provisionados separadamente. Rollback de código é a reversão dos commits da etapa, mantendo recibos e registros de auditoria já existentes. Não apagar provas de operações financeiras como parte de rollback.
+Campos novos de auditoria e metadados de recibo são aditivos; os índices de paginação são provisionados separadamente. Rollback de código é a reversão dos commits correspondentes, mantendo recibos e registros de auditoria já existentes. Não apagar provas de operações financeiras como parte de rollback. A configuração de entrega da central e seu procedimento de verificação estão no [guia de entrega de notificações](notification-delivery.md).

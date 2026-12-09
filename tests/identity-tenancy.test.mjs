@@ -1721,6 +1721,7 @@ test("support conversations expire after two minutes, preserve history and notif
     },
     "@/lib/support-display": support,
     "@/lib/support-email": { sendSupportEmail: async (_row, kind) => emails.push(kind) },
+    "@/lib/notification-center/flush": { flushNotificationDeliveriesSoon: () => {} },
     "@/lib/support-organizer-profile": {
       getSupportOrganizerProfiles: async () => new Map([[requester.id, {
         name: "John Doe", picture: "https://lh3.googleusercontent.com/profile",
@@ -2414,17 +2415,18 @@ test("executive dashboard windows use equivalent completed calendar days in São
 });
 
 
-test("organizer RSVP unread count and read mutation are restricted to owned events", async () => {
+test("legacy organizer unread counts and mutations retain the authenticated member scope", async () => {
   const queries = [];
-  const billingQueries = [];
+  const feedCalls = [], mutations = [];
   const { GET, PATCH } = await loadSource("app/api/organizador/notificacoes/route.ts", {
     "@/lib/organizer-auth": { getOrganizerScope: async () => owner, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
     "@/lib/mongodb": async () => {},
-    "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "test" },
-    "@/models/BillingLedgerDB": { countDocuments: async filter => { billingQueries.push(filter); return 2; }, updateMany: async filter => { billingQueries.push(filter); return { modifiedCount: 0 }; } },
     "@/models/EventDB": { find: (filter) => { assert.equal(filter.organizationId, owner.organizationId); return { select: () => ({ lean: async () => [{ _id: ownEventId }] }) }; } },
     "@/models/ParticipationRequestDB": { countDocuments: async (filter) => { queries.push(filter); return 0; } },
-    "@/models/RSVPChangeNotificationDB": { countDocuments: async (filter) => { queries.push(filter); return 1; }, updateMany: async (filter) => { queries.push(filter); return { modifiedCount: 0 }; } },
+    "@/lib/notification-center/feed": {
+      listNotificationFeed: async (principal, query) => { feedCalls.push({ principal, query }); return { pagination: { total: query.category === "billing" ? 2 : 1 } }; },
+      markLegacyOrganizerNotificationsRead: async (principal, source, ids) => { mutations.push({ principal, source, ids }); return { updated: 0 }; },
+    },
   });
   const url = origin + "/api/organizador/notificacoes";
   const data = await (await GET(new NextRequest(url))).json();
@@ -2433,8 +2435,12 @@ test("organizer RSVP unread count and read mutation are restricted to owned even
   assert.equal((await PATCH(new NextRequest(url, { headers: { origin, "Content-Type": "application/json" }, method: "PATCH", body: JSON.stringify({ ids: [otherEventId] }) }))).status, 200);
   assert.equal((await PATCH(new NextRequest(url, { headers: { origin, "Content-Type": "application/json" }, method: "PATCH", body: JSON.stringify({ ids: [otherEventId], kind: "billing" }) }))).status, 200);
   for (const filter of queries) assert.deepEqual(filter.eventId.$in, [ownEventId]);
-  for (const filter of billingQueries) { assert.equal(filter.organizationId, owner.organizationId); assert.equal(filter.kind, "subscription_renewed"); assert.equal(filter.mode, "test"); }
-  assert.deepEqual(billingQueries[1]._id.$in, [otherEventId]);
+  for (const { principal } of [...feedCalls, ...mutations]) {
+    assert.equal(principal.organizationId, String(owner.organizationId)); assert.equal(principal.subjectId, String(owner.userId));
+    assert.equal(principal.recipientKey, `organizer:${owner.userId}:${owner.organizationId}`);
+  }
+  assert.deepEqual(feedCalls.map(({ query }) => [query.category, query.filter]), [["activity", "unread"], ["billing", "unread"]]);
+  assert.deepEqual(mutations.map(({ source, ids }) => [source, ids]), [["change", [otherEventId]], ["billing", [otherEventId]]]);
 });
 
 test("global admin notification clearing never mutates organizer events", async () => {

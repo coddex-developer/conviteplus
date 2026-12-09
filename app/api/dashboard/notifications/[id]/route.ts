@@ -10,6 +10,7 @@ import RSVPDB from "@/models/RSVPDB";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
+import { flushNotificationDeliveriesSoon } from "@/lib/notification-center/flush";
 
 type RouteContext = { params: Promise<{ id: string }> };
 const DecisionSchema = z.object({
@@ -76,6 +77,7 @@ async function handlePATCH(request: NextRequest, { params }: RouteContext) {
       application.guestReadAt = null;
       application.guestDismissedAt = null;
       await application.save({ session });
+      if (application.accountId) flushNotificationDeliveriesSoon({ guestAccountId: String(application.accountId) });
       return NextResponse.json({
         message: result.data.decision === "approved"
           ? "Pedido aprovado; o convidado já pode responder ao evento" : "Pedido recusado",

@@ -1,12 +1,7 @@
-import { GuestNotificationBell } from "@/components/guest/guest-notification-bell";
-import { PageHeader } from "@/components/ui/page-header";
+import { NotificationCenter } from "@/components/notifications/notification-center";
 import { AppPage } from "@/components/ui/app-surfaces";
 
-export default function Page() {
-  return (
-    <AppPage className="space-y-5">
-      <PageHeader eyebrow="Atualizações" title="Notificações" description="Acompanhe respostas, decisões do organizador e mensagens de atendimento. Abra o evento para consultar os detalhes." />
-      <GuestNotificationBell fullPage />
-    </AppPage>
-  );
+export default async function Page({ searchParams }: { searchParams: Promise<{ preferencias?: string }> }) {
+  const query = await searchParams;
+  return <AppPage as="section"><NotificationCenter role="guest" initialPreferencesOpen={query.preferencias === "1"} /></AppPage>;
 }

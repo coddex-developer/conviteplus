@@ -175,12 +175,14 @@ async function handlePATCH(request: NextRequest) {
               adminReadAt: null,
             },
             { $set: { adminReadAt: now } },
+            { timestamps: false },
           )
         : Promise.resolve({ modifiedCount: 0 }),
       changeIds.length
         ? RSVPChangeNotificationDB.updateMany(
             { ...adminEventScope, _id: { $in: changeIds }, readAt: null },
             { $set: { readAt: now } },
+            { timestamps: false },
           )
         : Promise.resolve({ modifiedCount: 0 }),
     ]);
@@ -210,10 +212,12 @@ async function handleDELETE(request: NextRequest) {
       ParticipationRequestDB.updateMany(
         { ...adminEventScope, adminDismissedAt: null },
         { $set: { adminDismissedAt: dismissedAt } },
+        { timestamps: false },
       ),
       RSVPChangeNotificationDB.updateMany(
         { ...adminEventScope, dismissedAt: null },
         { $set: { dismissedAt } },
+        { timestamps: false },
       ),
     ]);
     return NextResponse.json({

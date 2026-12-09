@@ -57,7 +57,7 @@ test("organizer finance, account and task destinations remain readable in both t
     ["recebimentos", "/organizador/ingressos/recebimentos", "Recebimentos"],
     ["relatorio", `/organizador/eventos/${ticket}/relatorio`, "Relatório do evento"],
     ["convidados", `/organizador/eventos/${rsvp}/convidados`, "Convidados"],
-    ["notificacoes", "/organizador/notificacoes?tipo=pedidos&leitura=nao-lidas", "Notificações"],
+    ["notificacoes", "/organizador/notificacoes?tipo=pedidos&leitura=nao-lidas", "Central de notificações"],
     ["ajuda", "/organizador/ajuda?situacao=open", "Ajuda e atendimento"],
     ["conta", "/organizador/conta/seguranca", "Privacidade e segurança"],
   ];
