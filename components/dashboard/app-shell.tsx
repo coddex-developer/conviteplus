@@ -24,6 +24,8 @@ type Props = {
   organization?: string;
   summary?: ReactNode;
   accountSummary?: ReactNode;
+  sidebarAccount?: ReactNode;
+  compactSidebarAccount?: ReactNode;
   footer?: ReactNode;
   contentClassName?: string;
 };
@@ -50,7 +52,7 @@ function Navigation({ navigation, activeHref, compact = false, onNavigate }: {
 }
 
 /** A shared presentation shell; role adapters supply only already-authorized display data. */
-export function AppShell({ role, navigation, children, notifications, profile, organization, summary, accountSummary, footer, contentClassName = "px-4 py-6 sm:px-6 sm:py-9 lg:px-8 print:py-0" }: Props) {
+export function AppShell({ role, navigation, children, notifications, profile, organization, summary, accountSummary, sidebarAccount, compactSidebarAccount, footer, contentClassName = "px-4 py-6 sm:px-6 sm:py-9 lg:px-8 print:py-0" }: Props) {
   const pathname = usePathname(), router = useRouter();
   const [modal, setModal] = useState<{ kind: Modal; path: string } | null>(null);
   const [compact, setCompact] = useState(false);
@@ -120,7 +122,10 @@ export function AppShell({ role, navigation, children, notifications, profile, o
         {!compact && summary ? <div className="space-y-2 px-1">{summary}</div> : null}
         <Navigation navigation={navigation} activeHref={activeHref} compact={compact} />
       </div>
-      <div className="border-t border-app-line p-3 text-center text-xs text-app-ink-muted">{compact ? "CP" : "ConvitePlus · Seu painel"}</div>
+      {role === "organizer" ? <div className="shrink-0 space-y-2 border-t border-app-line p-3">
+        {compact ? compactSidebarAccount : sidebarAccount}
+        <ControlButton type="button" aria-label="Sair da conta" title={compact ? "Sair da conta" : undefined} disabled={loggingOut} onClick={() => void logout()} className={`flex min-h-11 w-full items-center rounded-app-lg text-sm font-medium text-app-ink-muted hover:bg-app-surface-muted disabled:opacity-60 ${compact ? "justify-center" : "gap-3 px-3"}`}><LogOut aria-hidden="true" className="size-5 shrink-0" /><span className={compact ? "sr-only" : ""}>{loggingOut ? "Saindo…" : "Sair da conta"}</span></ControlButton>
+      </div> : <div className="border-t border-app-line p-3 text-center text-xs text-app-ink-muted">{compact ? "CP" : "ConvitePlus · Seu painel"}</div>}
     </aside>
     <div data-dashboard-column className="flex min-w-0 flex-1 flex-col pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-0">
       <header data-shell-topbar className="sticky top-0 z-40 border-b border-app-line bg-app-canvas/95 backdrop-blur-xl print:hidden">
@@ -150,6 +155,7 @@ export function AppShell({ role, navigation, children, notifications, profile, o
         <DialogHeader><div className="flex items-center justify-between gap-2"><DialogTitle>Menu de navegação</DialogTitle><ControlButton type="button" aria-label="Fechar menu" onClick={close} className="inline-flex size-11 shrink-0 items-center justify-center rounded-app-lg hover:bg-app-surface-muted"><X aria-hidden="true" className="size-5" /></ControlButton></div><DialogDescription>{organization || navigation.title}</DialogDescription></DialogHeader>
         {summary}
         <Navigation navigation={navigation} activeHref={activeHref} onNavigate={close} />
+        {role === "organizer" && <div className="space-y-2 border-t border-app-line pt-3">{sidebarAccount}<ControlButton type="button" disabled={loggingOut} onClick={() => void logout()} className="flex min-h-11 w-full items-center gap-3 rounded-app-lg px-3 text-sm font-medium text-app-ink-muted hover:bg-app-surface-muted disabled:opacity-60"><LogOut aria-hidden="true" className="size-5 shrink-0" />{loggingOut ? "Saindo…" : "Sair da conta"}</ControlButton></div>}
       </DialogContent>
     </Dialog>
     <Dialog open={isOpen("account")} onOpenChange={next => !next && close()}>

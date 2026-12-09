@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Crown, Ticket } from "lucide-react";
+import { Ticket } from "lucide-react";
+import { PremiumCrown } from "@/components/ui/premium-crown";
 import { AppShell } from "@/components/dashboard/app-shell";
 import { shellNavigation } from "@/components/dashboard/app-shell-navigation";
 import { CreditOdometer } from "@/components/organizer/credit-odometer";
@@ -14,6 +15,9 @@ type Props = {
   availableCredits: number;
   profile: { name: string; email: string; picture: string | null };
   activePlan: string | null;
+  planValidity: string | null;
+  canBuyPlans: boolean;
+  canBuyCredits: boolean;
   ticketingEnabled: boolean;
   canReceive: boolean;
 };
@@ -25,16 +29,21 @@ function CreditBalance({ count }: { count: number }) {
   </Link>;
 }
 
-export function OrganizerDashboardShell({ children, organization, availableCredits, profile, activePlan, ticketingEnabled, canReceive }: Props) {
-  const summary = <div className="flex min-w-0 flex-wrap items-center gap-2">
-    {activePlan && <Link href="/organizador/assinatura" title={activePlan + " · plano em uso"} className="inline-flex max-w-full items-center gap-1 rounded-full bg-app-success-soft px-2 py-1 text-xs font-semibold text-app-success-ink"><Crown aria-hidden="true" className="size-4 shrink-0" /><span className="truncate">{activePlan}</span></Link>}
-    {!activePlan && availableCredits > 0 && <CreditBalance count={availableCredits} />}
-  </div>;
-  const accountSummary = (activePlan || availableCredits > 0) ? <div className="grid gap-2 sm:grid-cols-2">
-    {activePlan && <Link href="/organizador/assinatura" className="space-y-1 rounded-app-xl border border-app-line p-3"><Crown aria-hidden="true" className="size-5 text-app-success-ink" /><span className="block text-xs text-app-ink-muted">Plano mensal</span><strong className="block break-words text-sm">{activePlan}</strong><span className="block text-xs text-app-success-ink">Ativo · em uso</span></Link>}
-    {availableCredits > 0 && <Link href="/organizador/assinatura" className="space-y-1 rounded-app-xl border border-app-line p-3"><Ticket aria-hidden="true" className="size-5 text-app-brand-ink" /><span className="block text-xs text-app-ink-muted">Créditos avulsos</span><strong className="block text-xl"><CreditOdometer value={availableCredits} /></strong><span className="block text-xs text-app-ink-muted">{activePlan ? "Preservados" : "Disponíveis"}</span></Link>}
+export function OrganizerDashboardShell({ children, organization, availableCredits, profile, activePlan, planValidity, canBuyPlans, canBuyCredits, ticketingEnabled, canReceive }: Props) {
+  const planCard = activePlan ? <div className="flex min-w-0 items-center gap-2.5 rounded-app-xl border border-amber-300 bg-gradient-to-br from-amber-50 via-amber-100 to-yellow-200 p-3 text-amber-950 dark:border-amber-600/70 dark:from-amber-950 dark:via-amber-900 dark:to-yellow-900 dark:text-amber-50">
+    <PremiumCrown size={36} className="shrink-0" />
+    <div className="min-w-0"><strong className="block break-words text-sm">{activePlan}</strong>{planValidity && <p className="mt-1 text-xs leading-snug">Válido até {planValidity}</p>}</div>
   </div> : null;
-  return <AppShell role="organizer" navigation={shellNavigation("organizer", { ticketingEnabled, canReceive })} organization={organization} profile={profile} notifications={<OrganizerRequestBell />} summary={summary} accountSummary={accountSummary} contentClassName="px-4 py-6 sm:px-6 sm:py-9 lg:px-8 print:py-0">
+  const creditCard = !activePlan && availableCredits > 0 ? <div className="space-y-2 rounded-app-xl border border-app-line bg-app-brand-soft p-3 text-app-brand-ink">
+    <div className="flex items-center gap-2"><Ticket aria-hidden="true" className="size-5 shrink-0" /><div><p className="text-xs font-semibold">Créditos disponíveis</p><strong className="text-lg tabular-nums"><CreditOdometer value={availableCredits} /></strong></div></div>
+    {canBuyCredits && <Link href="/organizador/assinatura/ofertas?tipo=creditos" className="block text-xs font-semibold underline underline-offset-2">Comprar créditos</Link>}
+  </div> : null;
+  const offerCard = !activePlan && availableCredits === 0 && (canBuyPlans || canBuyCredits) ? <Link href={canBuyPlans ? "/organizador/assinatura/ofertas?tipo=mensal" : "/organizador/assinatura/ofertas?tipo=creditos"} className="flex items-center gap-2.5 rounded-app-xl border border-app-line bg-app-surface-muted p-3 text-sm font-semibold text-app-ink hover:bg-app-brand-soft">
+    {canBuyPlans ? <PremiumCrown size={30} className="shrink-0" /> : <Ticket aria-hidden="true" className="size-5 shrink-0" />}<span>{canBuyPlans ? "Conhecer planos Premium" : "Conhecer créditos"}</span>
+  </Link> : null;
+  const sidebarAccount = planCard ?? creditCard ?? offerCard;
+  const accountSummary = <div className="space-y-2">{planCard}{availableCredits > 0 && <CreditBalance count={availableCredits} />}{offerCard}</div>;
+  return <AppShell role="organizer" navigation={shellNavigation("organizer", { ticketingEnabled, canReceive })} organization={organization} profile={profile} notifications={<OrganizerRequestBell />} accountSummary={accountSummary} sidebarAccount={sidebarAccount} compactSidebarAccount={activePlan ? <PremiumCrown size={28} className="mx-auto" label={activePlan} /> : availableCredits > 0 ? <span className="block text-center text-xs font-semibold tabular-nums"><CreditOdometer value={availableCredits} /></span> : null} contentClassName="px-4 py-6 sm:px-6 sm:py-9 lg:px-8 print:py-0">
     {children}
   </AppShell>;
 }
