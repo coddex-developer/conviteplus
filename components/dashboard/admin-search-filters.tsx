@@ -46,5 +46,5 @@ export function AdminSearchFilters({ action, query, placeholder = "Pesquisar", f
         </form>
       </DialogContent>
     </Dialog>
-  </div>{count > 0 && <div aria-label="Filtros aplicados" className="flex flex-wrap gap-2">{filters.filter(filter => filter.value).map(filter => <Button key={filter.name} type="button" variant="outline" size="sm" aria-label={`Remover filtro ${filter.label}`} onClick={() => navigate({ ...applied, [filter.name]: "" })}>{filter.label}: {filter.options.find(option => option.value === filter.value)?.label ?? filter.value} ×</Button>)}</div>}</div>;
+  </div>{count > 0 && <div aria-label="Filtros aplicados" className="flex flex-wrap gap-2">{filters.filter(filter => filter.value).map(filter => <Button key={filter.name} type="button" variant="outline" size="sm" onClick={() => navigate({ ...applied, [filter.name]: "" })}><span className="sr-only">Remover filtro </span>{filter.label}: {filter.options.find(option => option.value === filter.value)?.label ?? filter.value}<span aria-hidden="true">×</span></Button>)}</div>}</div>;
 }

@@ -75,6 +75,12 @@ Na coluna de composição, **lista** significa resumo e ação por linha no celu
 - Quatro capturas Chromium de renderização isolada dos componentes reais, a 320 e 1440 pixels, claro e escuro: nenhuma violação axe e nenhum transbordamento horizontal. Os dados dessa prévia são sintéticos, exclusivamente para apresentação; ela não substitui uma jornada Next com banco. Capturas e relatório estão em `phase-evidence/phase5-admin/` no workspace de evidências.
 - Oito casos Playwright registrados nos projetos desktop e mobile WebKit. Cobrem destinos reais da caixa, filtros persistidos, retorno à busca, saúde com falha e recuperação, e sete páginas operacionais/configurações nos dois temas, com axe e capturas. A suíte usa as fixtures isoladas já existentes.
 
+### Correção de acessibilidade após a CI
+
+A jornada de ingressos com a fila de reembolsos selecionada revelou `label-content-name-mismatch`: o indicador mostrava “Fila: Reembolsos solicitados”, enquanto o nome acessível dizia apenas “Remover filtro Fila”. O botão agora usa o próprio texto visível na composição de seu nome, com o prefixo de ação para leitores de tela e o símbolo de remoção decorativo. A alteração vale para todos os filtros administrativos.
+
+O defeito foi reproduzido no componente real em Chromium, a 320 e 1440 pixels e nos dois temas; depois da correção, as quatro combinações passam no axe e na busca pelo nome acessível completo. TypeScript, ESLint, os 23 testes focados e `git diff --check` passam novamente. A jornada integrada mantém as mesmas páginas, temas, navegadores e regras axe, acrescenta asserções do nome completo dos filtros e informa os seletores e o HTML dos nós quando há uma violação. A confirmação integrada de desktop/WebKit depende da nova execução da CI.
+
 ### Limites da evidência
 
 MongoDB e WebKit locais indisponíveis; a CI com banco descartável e ambos os navegadores será a autoridade para os oito casos integrados. As 37 páginas existentes foram mapeadas e revisadas no código; não se afirma execução visual local de todas elas. Não houve pesquisa com participantes nem validação de infraestrutura de produção.

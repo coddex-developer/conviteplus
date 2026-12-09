@@ -23,8 +23,8 @@ test("admin triage exposes real destinations, retains area filters and supports 
   await expect(page).toHaveURL(/\/admin\/pendencias\?area=comunicacao$/);
   await expect(page.getByRole("heading", { name: "Pagamentos em mediação", exact: true })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Remover filtro Área" })).toBeVisible();
-  await page.getByRole("button", { name: "Remover filtro Área" }).click();
+  await expect(page.getByRole("button", { name: "Remover filtro Área: Comunicação", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Remover filtro Área: Comunicação", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/pendencias$/);
   for (const theme of ["light", "dark"] as const) {
     await context.addCookies([{name:"cp_app_theme",value:theme,url:origin,sameSite:"Lax"}]);
@@ -89,9 +89,14 @@ test("admin operational lists and settings remain accessible in both themes", as
     for (const [path,title] of routes) {
       await page.goto("/admin/"+path);
       await expect(page.getByRole("heading",{name:title,exact:true}).first()).toBeVisible();
+      if (path === "ingressos?fila=reembolsos#pedidos") {
+        const refundFilter = page.getByRole("button", { name: "Remover filtro Fila: Reembolsos solicitados", exact: true });
+        await expect(refundFilter).toBeVisible();
+        await expect(refundFilter).toContainText("Fila: Reembolsos solicitados");
+      }
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       const audit=await new AxeBuilder({page}).include(".premium-page").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
-      expect(audit.violations.map(item=>item.id),path+" "+theme).toEqual([]);
+      expect(audit.violations.map(({id,nodes}) => ({id,nodes:nodes.map(({target,html,failureSummary}) => ({target,html,failureSummary}))})),path+" "+theme).toEqual([]);
       await page.screenshot({path:info.outputPath(`admin-${path.replace(/[^a-z]/g,"-")}-${theme}.png`),fullPage:true,animations:"disabled"});
     }
   }
