@@ -3,8 +3,7 @@ import BillingLedgerDB from "@/models/BillingLedgerDB";
 import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
 import { formatBrl } from "@/lib/billing-display";
 import { MarkRsvpNoticesRead } from "@/components/organizer/mark-rsvp-notices-read";
-import { EmptyState } from "@/components/ui/empty-state";
-import { formatDateTime } from "@/lib/date-format";
+import { groupNotices, NoticeDay, NoticeEmpty, NoticeRow, type NoticeTone } from "@/components/ui/notification-feed";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import type { RSVPChange } from "@/lib/rsvp-change-notification";
 import EventDB from "@/models/EventDB";
@@ -39,37 +38,41 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const responses = await RSVPChangeNotificationDB.find({ eventId: { $in: ownedEvents.map(event => event._id) }, ...(unread ? { organizerReadAt: null } : {}) }).sort({ organizerReadAt: 1, createdAt: -1 }).limit(50).lean();
   const billingNotices = await BillingLedgerDB.find({organizationId:scope.organizationId, kind:"subscription_renewed", mode:await mercadoPagoActiveMode(), state:"active", ...(unread ? { organizerReadAt: null } : {})}).sort({organizerReadAt:1,createdAt:-1}).limit(30).lean();
   const labels: Record<string, string> = { confirmed: "Vai participar", maybe: "Talvez", declined: "Não vai", pending: "Pendente", companionCount: "Acompanhantes", childCompanionCount: "Crianças", giftReserved: "Presente reservado", giftReleased: "Reserva liberada", name: "Nome", phone: "Telefone" };
+  type Entry = { id: string; category: string; date: Date; tone: NoticeTone; title: string; description: string; href: string; unread: boolean; pending?: boolean };
+  const entries: Entry[] = [
+    ...events.map((event): Entry => ({
+      id: "request-" + String(event.requestId), category: "pedidos", date: event.date, tone: "request",
+      title: "Nova solicitação de participação", description: `${event.guestName || "Convidado"} · ${event.eventName}`,
+      href: `/organizador/eventos/${event._id}/confirmacoes`, unread: false, pending: true,
+    })),
+    ...billingNotices.map((row): Entry => ({
+      id: "billing-" + String(row._id), category: "assinatura", date: row.createdAt, tone: "billing",
+      title: "Pagamento da assinatura confirmado",
+      description: `${typeof row.metadata?.planName === "string" ? row.metadata.planName + " · " : ""}${formatBrl(row.amountCents)}`,
+      href: "/organizador/assinatura", unread: !row.organizerReadAt,
+    })),
+    ...responses.map((row): Entry => ({
+      id: "activity-" + String(row._id), category: "convidados", date: row.createdAt, tone: "activity",
+      title: `${row.guestName} · ${names.get(String(row.eventId)) ?? "Evento"}`,
+      description: row.changes.map((change: RSVPChange) => `${labels[change.field] ?? (change.field === "status" ? "Resposta" : change.field)}: ${change.field === "giftReserved" || change.field === "giftReleased" ? String(change.to) : labels[String(change.to)] ?? String(change.to)}`).join(" · "),
+      href: `/organizador/eventos/${row.eventId}/${row.changes.some((change: RSVPChange) => change.field === "giftReserved" || change.field === "giftReleased") ? "presentes" : "confirmacoes"}`,
+      unread: !row.organizerReadAt,
+    })),
+  ];
+  const visible = entries.filter(entry => (type === "todas" || entry.category === type) && (!unread || entry.unread || entry.pending));
   return (
     <AppPage as="section" className="space-y-5">
-      <PageHeader eyebrow="Atualizações" title="Notificações" description="Acompanhe as atualizações da sua conta e dos seus eventos." />
-      <nav aria-label="Assunto das notificações" className="flex flex-wrap gap-2">{[["todas", "Todas"], ["pedidos", "Pedidos de participação"], ["convidados", "Convidados"], ["assinatura", "Assinatura"]].map(([value, label]) => <Link key={value} href={href(value)} aria-current={type === value ? "page" : undefined} className={buttonVariants({ variant: type === value ? "secondary" : "outline" })}>{label}</Link>)}</nav>
-      <nav aria-label="Leitura das notificações" className="flex flex-wrap gap-3 text-sm"><Link href={href(type, false)} aria-current={!unread ? "page" : undefined} className={!unread ? "font-semibold text-app-brand-ink underline" : "text-app-ink-muted underline"}>Todas as leituras</Link><Link href={href(type, true)} aria-current={unread ? "page" : undefined} className={unread ? "font-semibold text-app-brand-ink underline" : "text-app-ink-muted underline"}>Não lidas</Link></nav>
-      {(type === "todas" || type === "pedidos") && <section className="space-y-3" aria-label="Pedidos pendentes">
-      <h2 className="font-heading text-xl font-semibold">Pedidos de participação</h2><p className="text-sm text-app-ink-muted">Cada pedido precisa de uma decisão na página de confirmações do evento.</p>
-      {events.length === 0 ? <EmptyState title="Nenhum pedido pendente" description="Você está em dia com os pedidos de participação." /> : (
-        <ul className="divide-y divide-app-line rounded-app-xl border border-app-line bg-app-surface">
-          {events.map((event) => (
-            <li key={String(event.requestId)}>
-              <Link href={`/organizador/eventos/${event._id}/confirmacoes`} className="block p-4 hover:bg-app-surface-muted">
-                <p className="font-medium">{event.guestName || "Convidado"} · {event.eventName}</p>
-                <p className="text-sm text-app-ink-muted">{formatDateTime(event.date.toISOString())}</p>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      </section>}
-      {(type === "todas" || type === "assinatura") && <div id="assinatura" className="scroll-mt-24 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Assinatura</h2><MarkRsvpNoticesRead kind="billing" ids={billingNotices.filter(row => !row.organizerReadAt).map(row => String(row._id))} /></div>
-        {billingNotices.length === 0 ? <EmptyState title={unread ? "Nenhuma atualização de assinatura não lida" : "Nenhuma atualização de assinatura"} /> : <ul className="divide-y divide-app-line rounded-app-xl border border-app-line bg-app-surface">{billingNotices.map(row => <li key={String(row._id)} className={row.organizerReadAt ? "" : "bg-app-brand-soft/30"}><Link href="/organizador/assinatura" className="block p-4 hover:bg-app-surface-muted"><p className="font-semibold">Pagamento da assinatura confirmado</p><p className="mt-1 text-sm text-app-ink-muted">{typeof row.metadata?.planName === "string" ? row.metadata.planName + " · " : ""}{formatBrl(row.amountCents)}. Acompanhe a cobertura e os benefícios do seu plano.</p><p className="mt-1 text-xs text-app-ink-muted">{formatDateTime(row.createdAt.toISOString())}</p></Link></li>)}</ul>}
-      </div>}
-      {(type === "todas" || type === "convidados") && <section className="space-y-3" aria-label="Atividades dos convidados"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Atividades dos convidados</h2><MarkRsvpNoticesRead ids={responses.filter(row => !row.organizerReadAt).map(row => String(row._id))} /></div>
-      {responses.length === 0 ? <EmptyState title="Nenhuma atividade recente" /> : <ul className="divide-y divide-app-line rounded-app-xl border border-app-line bg-app-surface">
-        {responses.map(row => <li key={String(row._id)} className={row.organizerReadAt ? "" : "bg-app-brand-soft/30"}><Link href={`/organizador/eventos/${row.eventId}/${row.changes.some((change: RSVPChange) => change.field === "giftReserved" || change.field === "giftReleased") ? "presentes" : "confirmacoes"}`} className="block p-4 hover:bg-app-surface-muted"><p className="font-medium">{row.guestName} · {names.get(String(row.eventId))}</p><p className="text-sm text-app-ink-muted">{row.changes.map((change: RSVPChange) => `${labels[change.field] ?? (change.field === "status" ? "Resposta" : change.field)}: ${change.field === "giftReserved" || change.field === "giftReleased" ? String(change.to) : labels[String(change.to)] ?? String(change.to)}`).join(" · ")}</p><p className="text-xs text-app-ink-muted">{formatDateTime(row.createdAt.toISOString())}</p></Link></li>)}
-      </ul>}
-
-      </section>}
-      <p className="text-xs text-app-ink-muted">Até 30 pedidos pendentes, 50 atividades e 30 atualizações de assinatura. Consulte o evento ou o histórico de pagamentos para ver os demais registros.</p>
+      <PageHeader title="Notificações" description="Acompanhe as atualizações da sua conta e dos seus eventos." />
+      <nav aria-label="Assunto das notificações" className="flex flex-wrap gap-2">{[["todas", "Todas"], ["pedidos", "Pedidos"], ["convidados", "Convidados"], ["assinatura", "Assinatura"]].map(([value, label]) => <Link key={value} href={href(value)} aria-current={type === value ? "page" : undefined} className={buttonVariants({ variant: type === value ? "secondary" : "outline" })}>{label}</Link>)}</nav>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <nav aria-label="Leitura das notificações" className="flex flex-wrap gap-3 text-sm"><Link href={href(type, false)} aria-current={!unread ? "page" : undefined} className={!unread ? "font-semibold text-primary underline" : "text-muted-foreground"}>Todas</Link><Link href={href(type, true)} aria-current={unread ? "page" : undefined} className={unread ? "font-semibold text-primary underline" : "text-muted-foreground"}>Não lidas e pedidos pendentes</Link></nav>
+        <div className="flex flex-wrap gap-2">
+          {(type === "todas" || type === "convidados") && <MarkRsvpNoticesRead ids={responses.filter(row => !row.organizerReadAt).map(row => String(row._id))} />}
+          {(type === "todas" || type === "assinatura") && <MarkRsvpNoticesRead kind="billing" ids={billingNotices.filter(row => !row.organizerReadAt).map(row => String(row._id))} />}
+        </div>
+      </div>
+      {visible.length === 0 ? <NoticeEmpty /> : groupNotices(visible, entry => entry.date).map(group => <NoticeDay key={group.key} date={group.date}>{group.items.map(entry => <Link key={entry.id} href={entry.href} className="block transition hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-primary"><NoticeRow tone={entry.tone} title={entry.title} description={entry.description} date={entry.date} unread={entry.unread} chevron>{entry.pending && <span className="text-xs font-medium text-app-warning-ink">Aguardando decisão</span>}</NoticeRow></Link>)}</NoticeDay>)}
+      <p className="text-xs text-muted-foreground">Até 30 pedidos pendentes, 50 atividades e 30 atualizações de assinatura. Consulte o evento ou o histórico de pagamentos para ver os demais registros.</p>
     </AppPage>
   );
 }
