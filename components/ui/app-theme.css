@@ -372,3 +372,105 @@ html.cp-theme-reveal::view-transition-new(root) { z-index: 2; animation: cp-them
   outline: 2px solid var(--app-ring);
   outline-offset: 2px;
 }
+
+
+/* Semantic product colors: keep the premium and credit artwork consistent across themes.
+   These roles are scoped to the authenticated application and never remap invitation colors. */
+.cp-app-theme .cp-plan-gold {
+  --app-plan-line: #fcd34d;
+  --app-plan-gradient-start: #fef3c7;
+  --app-plan-gradient-middle: #fffbeb;
+  --app-plan-gradient-end: #fef08a;
+  --app-plan-ink: #451a03;
+  --app-plan-price: #92400e;
+  --app-plan-check-bg: #fef3c7;
+  --app-plan-check-ink: #92400e;
+  --app-plan-action: #fbbf24;
+  --app-plan-action-hover: #fcd34d;
+  --app-plan-action-ink: #451a03;
+}
+.cp-app-theme .cp-plan-violet {
+  --app-plan-line: #c4b5fd;
+  --app-plan-gradient-start: #ede9fe;
+  --app-plan-gradient-middle: #faf5ff;
+  --app-plan-gradient-end: #ddd6fe;
+  --app-plan-ink: #2e1065;
+  --app-plan-price: #5b21b6;
+  --app-plan-check-bg: #ede9fe;
+  --app-plan-check-ink: #5b21b6;
+  --app-plan-action: #6d28d9;
+  --app-plan-action-hover: #7c3aed;
+  --app-plan-action-ink: #ffffff;
+}
+.cp-app-theme[data-theme="dark"] .cp-plan-gold {
+  --app-plan-line: #b45309;
+  --app-plan-gradient-start: #451a03;
+  --app-plan-gradient-middle: #78350f;
+  --app-plan-gradient-end: #713f12;
+  --app-plan-ink: #fffbeb;
+  --app-plan-price: #fcd34d;
+  --app-plan-check-bg: #78350f;
+  --app-plan-check-ink: #fde68a;
+}
+.cp-app-theme[data-theme="dark"] .cp-plan-violet {
+  --app-plan-line: #6d28d9;
+  --app-plan-gradient-start: #2e1065;
+  --app-plan-gradient-middle: #581c87;
+  --app-plan-gradient-end: #4c1d95;
+  --app-plan-ink: #f5f3ff;
+  --app-plan-price: #c4b5fd;
+  --app-plan-check-bg: #4c1d95;
+  --app-plan-check-ink: #ddd6fe;
+}
+@media (prefers-color-scheme:dark) {
+  .cp-app-theme[data-theme="system"] .cp-plan-gold {
+    --app-plan-line: #b45309;
+    --app-plan-gradient-start: #451a03;
+    --app-plan-gradient-middle: #78350f;
+    --app-plan-gradient-end: #713f12;
+    --app-plan-ink: #fffbeb;
+    --app-plan-price: #fcd34d;
+    --app-plan-check-bg: #78350f;
+    --app-plan-check-ink: #fde68a;
+  }
+  .cp-app-theme[data-theme="system"] .cp-plan-violet {
+    --app-plan-line: #6d28d9;
+    --app-plan-gradient-start: #2e1065;
+    --app-plan-gradient-middle: #581c87;
+    --app-plan-gradient-end: #4c1d95;
+    --app-plan-ink: #f5f3ff;
+    --app-plan-price: #c4b5fd;
+    --app-plan-check-bg: #4c1d95;
+    --app-plan-check-ink: #ddd6fe;
+  }
+}
+.cp-app-theme .cp-plan-card { border-color:var(--app-plan-line); }
+.cp-app-theme .cp-plan-banner { background:linear-gradient(135deg,var(--app-plan-gradient-start),var(--app-plan-gradient-middle),var(--app-plan-gradient-end));color:var(--app-plan-ink); }
+.cp-app-theme .cp-plan-price { color:var(--app-plan-price); }
+.cp-app-theme .cp-plan-check { background:var(--app-plan-check-bg);color:var(--app-plan-check-ink); }
+.cp-app-theme .cp-plan-purchase { background:var(--app-plan-action);color:var(--app-plan-action-ink); }
+.cp-app-theme .cp-plan-purchase:not(:disabled):hover { background:var(--app-plan-action-hover); }
+.cp-app-theme .cp-event-hero {
+  --app-event-gradient-start:#2e1065;
+  --app-event-gradient-middle:#5b21b6;
+  --app-event-gradient-end:#7c3aed;
+  --app-event-art-light:#c4b5fd;
+  --app-event-art-accent:#f0abfc;
+  --app-event-art-fill:#ddd6fe;
+  --app-event-description:#f5f3ff;
+  --app-event-action-ink:#2e1065;
+  --app-event-action-bg:#ffffff;
+  --app-event-action-hover:#ede9fe;
+  --app-event-primary:#6d28d9;
+  --app-event-primary-hover:#7c3aed;
+  --app-event-published-bg:#d1fae5;
+  --app-event-published-ink:#064e3b;
+  border-color:color-mix(in srgb,var(--app-event-art-light) 30%,transparent);
+  background:linear-gradient(135deg,var(--app-event-gradient-start),var(--app-event-gradient-middle),var(--app-event-gradient-end));
+}
+.cp-app-theme .cp-event-description {color:var(--app-event-description);}
+.cp-app-theme .cp-event-secondary {background:var(--app-event-action-bg);color:var(--app-event-action-ink);border-color:var(--app-event-art-fill);}
+.cp-app-theme .cp-event-secondary:hover {background:var(--app-event-action-hover);color:var(--app-event-action-ink);}
+.cp-app-theme .cp-event-primary {background:var(--app-event-primary);color:var(--app-event-action-bg);border-color:var(--app-event-art-fill);}
+.cp-app-theme .cp-event-primary:hover {background:var(--app-event-primary-hover);color:var(--app-event-action-bg);}
+.cp-app-theme .cp-event-published {background:var(--app-event-published-bg);color:var(--app-event-published-ink);}

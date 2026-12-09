@@ -44,8 +44,8 @@ function PlanOptions({ offers, monthly, available, testMode }: {
           const features = offerBenefits(plan, monthly);
 
           return (
-            <AppSurface as="article" key={String(plan._id)} className={`group flex min-w-0 flex-col overflow-hidden rounded-[1.5rem] border transition hover:shadow-app-md ${monthly ? "border-amber-300 dark:border-amber-700" : "border-violet-300 dark:border-violet-700"} ${available ? "" : "opacity-60"}`}>
-              <div className={`relative isolate flex min-h-40 items-center justify-between gap-3 overflow-hidden px-5 py-5 sm:px-6 ${monthly ? "bg-gradient-to-br from-amber-100 via-amber-50 to-yellow-200 text-amber-950 dark:from-amber-950 dark:via-amber-900 dark:to-yellow-900 dark:text-amber-50" : "bg-gradient-to-br from-violet-100 via-purple-50 to-violet-200 text-violet-950 dark:from-violet-950 dark:via-purple-900 dark:to-violet-900 dark:text-violet-50"}`}>
+            <AppSurface as="article" key={String(plan._id)} className={`group flex min-w-0 flex-col overflow-hidden rounded-[1.5rem] border transition hover:shadow-app-md ${monthly ? "cp-plan-gold cp-plan-card" : "cp-plan-violet cp-plan-card"} ${available ? "" : "opacity-60"}`}>
+              <div className={`relative isolate flex min-h-40 items-center justify-between gap-3 overflow-hidden px-5 py-5 sm:px-6 cp-plan-banner`}>
                 <svg aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full opacity-20" viewBox="0 0 480 180" preserveAspectRatio="none"><path d="M0 150 C130 70 320 220 480 40 V180 H0Z" fill="currentColor"/><path d="M220 0 C330 90 400 20 480 100 V0Z" fill="currentColor" opacity=".4"/></svg>
                 <div className="min-w-0 space-y-2">
                   <p className="inline-flex rounded-full bg-white/60 px-3 py-1 text-xs font-semibold dark:bg-black/20">{monthly ? "Plano mensal" : "Créditos"}</p>
@@ -56,12 +56,12 @@ function PlanOptions({ offers, monthly, available, testMode }: {
               </div>
               <div className="flex-1 space-y-4 p-5 sm:p-6">
                 <p className="flex flex-wrap items-baseline gap-x-2">
-                  <span className={`font-heading text-3xl font-bold tabular-nums ${monthly ? "text-amber-800 dark:text-amber-300" : "text-violet-800 dark:text-violet-300"}`}>{formatBrl(plan.priceCents)}</span>
+                  <span className={`font-heading text-3xl font-bold tabular-nums cp-plan-price`}>{formatBrl(plan.priceCents)}</span>
                   <span className="text-sm text-app-ink-muted">{monthly ? "/mês" : "pagamento único"}</span>
                 </p>
                 <ul className="space-y-2 border-t border-app-line pt-4 text-sm text-app-ink">
                   {[...new Set(features)].map(feature => <li key={feature} className="flex items-start gap-2.5">
-                    <span className={`grid size-5 shrink-0 place-items-center rounded-full ${monthly ? "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200" : "bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200"}`}><Check aria-hidden="true" className="size-3.5" /></span>
+                    <span className={`grid size-5 shrink-0 place-items-center rounded-full cp-plan-check`}><Check aria-hidden="true" className="size-3.5" /></span>
                     <span className="min-w-0 break-words">{feature}</span>
                   </li>)}
                 </ul>

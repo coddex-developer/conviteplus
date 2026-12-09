@@ -30,7 +30,7 @@ function CreditBalance({ count }: { count: number }) {
 }
 
 export function OrganizerDashboardShell({ children, organization, availableCredits, profile, activePlan, planValidity, canBuyPlans, canBuyCredits, ticketingEnabled, canReceive }: Props) {
-  const planCard = activePlan ? <div className="flex min-w-0 items-center gap-2.5 rounded-app-xl border border-amber-300 bg-gradient-to-br from-amber-50 via-amber-100 to-yellow-200 p-3 text-amber-950 dark:border-amber-600/70 dark:from-amber-950 dark:via-amber-900 dark:to-yellow-900 dark:text-amber-50">
+  const planCard = activePlan ? <div className="flex min-w-0 items-center gap-2.5 rounded-app-xl border cp-plan-gold cp-plan-card cp-plan-banner p-3">
     <PremiumCrown size={36} className="shrink-0" />
     <div className="min-w-0"><strong className="block break-words text-sm">{activePlan}</strong>{planValidity && <p className="mt-1 text-xs leading-snug">Válido até {planValidity}</p>}</div>
   </div> : null;

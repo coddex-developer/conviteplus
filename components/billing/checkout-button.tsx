@@ -39,7 +39,7 @@ export function CheckoutButton({ planId, monthly, renewal = false, appearance }:
   return <>
   <form onSubmit={open} className="space-y-3">
     {message && <p role="alert" className="text-sm text-app-danger-ink">{message}</p>}
-    <Button type="submit" disabled={pending} size="lg" className={`w-full ${appearance === "gold" ? "bg-amber-400 text-amber-950 hover:bg-amber-300" : appearance === "violet" ? "bg-violet-700 text-white hover:bg-violet-600" : ""}`}>
+    <Button type="submit" disabled={pending} size="lg" className={`w-full ${appearance === "gold" ? "cp-plan-gold cp-plan-purchase" : appearance === "violet" ? "cp-plan-violet cp-plan-purchase" : ""}`}>
       {pending ? "Abrindo checkout…" : label}
     </Button>
   </form>
