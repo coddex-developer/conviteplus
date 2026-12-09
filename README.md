@@ -479,3 +479,5 @@ Acesse **Admin → Comunicação → Automações** para consultar o catálogo, 
 Os gatilhos registram avisos após a confirmação da operação de origem; falhas de notificação não devem interromper autenticação, publicação ou conciliação. Registros na fila têm chaves idempotentes, lease, tentativas e estado incerto (sem reenvio automático quando não se sabe se o SMTP aceitou). Uma indisponibilidade de banco imediatamente após o commit pode impedir o registro inicial de um aviso; a fila não é atomicamente persistida na mesma transação de negócio. Os lembretes consultam o estado atual antes do envio. Os crons existentes em vercel.json permanecem diários; os atrasos são mínimos, e lembretes podem esperar até o próximo ciclo. Não são necessários novos segredos além do SMTP, PUBLIC_APP_URL, JWT_SECRET e CRON_SECRET já utilizados pela aplicação.
 
 Validação local: `npm run typecheck`, `node --test tests/notifications.test.mjs`, `npm run build`. Verifique SMTP e envio de teste antes de ativar campanhas. A aceitação pelo SMTP não comprova entrega ou leitura.
+
+<!-- Deploy retry: 2026-12-09 -->
