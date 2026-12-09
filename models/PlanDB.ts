@@ -4,6 +4,7 @@ import mongoose, { type InferSchemaType, type Model } from "mongoose";
 const schema = new mongoose.Schema({
   name: { type: String, required: true },
   description: { type: String, default: "" },
+  benefits: { type: [String], default: [] },
   priceCents: { type: Number, required: true },
   periodDays: { type: Number, required: true },
   creditValidityDays: { type: Number, default: null, min: 1, max: 3660 },

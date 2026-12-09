@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Ticket } from "lucide-react";
+import { CreditCoins } from "@/components/ui/credit-coins";
 import { PremiumCrown } from "@/components/ui/premium-crown";
 import { AppShell } from "@/components/dashboard/app-shell";
 import { shellNavigation } from "@/components/dashboard/app-shell-navigation";
@@ -25,7 +25,7 @@ type Props = {
 function CreditBalance({ count }: { count: number }) {
   return <Link href="/organizador/assinatura" aria-label={`${count} ${count === 1 ? "crédito disponível" : "créditos disponíveis"}. Ver planos e pagamentos.`}
     className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-app-brand/15 bg-app-brand-soft px-2.5 py-1.5 text-xs font-semibold text-app-brand-ink tabular-nums hover:border-app-brand/50">
-    <Ticket aria-hidden="true" className="size-4" /><CreditOdometer value={count} /> {count === 1 ? "crédito" : "créditos"}
+    <CreditCoins size={24} className="shrink-0" /><CreditOdometer value={count} /> {count === 1 ? "crédito" : "créditos"}
   </Link>;
 }
 
@@ -35,11 +35,11 @@ export function OrganizerDashboardShell({ children, organization, availableCredi
     <div className="min-w-0"><strong className="block break-words text-sm">{activePlan}</strong>{planValidity && <p className="mt-1 text-xs leading-snug">Válido até {planValidity}</p>}</div>
   </div> : null;
   const creditCard = !activePlan && availableCredits > 0 ? <div className="space-y-2 rounded-app-xl border border-app-line bg-app-brand-soft p-3 text-app-brand-ink">
-    <div className="flex items-center gap-2"><Ticket aria-hidden="true" className="size-5 shrink-0" /><div><p className="text-xs font-semibold">Créditos disponíveis</p><strong className="text-lg tabular-nums"><CreditOdometer value={availableCredits} /></strong></div></div>
+    <div className="flex items-center gap-2"><CreditCoins size={24} className="shrink-0" /><div><p className="text-xs font-semibold">Créditos disponíveis</p><strong className="text-lg tabular-nums"><CreditOdometer value={availableCredits} /></strong></div></div>
     {canBuyCredits && <Link href="/organizador/assinatura/ofertas?tipo=creditos" className="block text-xs font-semibold underline underline-offset-2">Comprar créditos</Link>}
   </div> : null;
   const offerCard = !activePlan && availableCredits === 0 && (canBuyPlans || canBuyCredits) ? <Link href={canBuyPlans ? "/organizador/assinatura/ofertas?tipo=mensal" : "/organizador/assinatura/ofertas?tipo=creditos"} className="flex items-center gap-2.5 rounded-app-xl border border-app-line bg-app-surface-muted p-3 text-sm font-semibold text-app-ink hover:bg-app-brand-soft">
-    {canBuyPlans ? <PremiumCrown size={30} className="shrink-0" /> : <Ticket aria-hidden="true" className="size-5 shrink-0" />}<span>{canBuyPlans ? "Conhecer planos Premium" : "Conhecer créditos"}</span>
+    {canBuyPlans ? <PremiumCrown size={30} className="shrink-0" /> : <CreditCoins size={24} className="shrink-0" />}<span>{canBuyPlans ? "Conhecer planos Premium" : "Conhecer créditos"}</span>
   </Link> : null;
   const sidebarAccount = planCard ?? creditCard ?? offerCard;
   const accountSummary = <div className="space-y-2">{planCard}{availableCredits > 0 && <CreditBalance count={availableCredits} />}{offerCard}</div>;

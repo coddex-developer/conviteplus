@@ -108,9 +108,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                     )}
                   </dl>
 
+                  {!!plan.benefits?.length && <ul className="mx-5 mb-4 list-disc space-y-1 pl-5 text-sm text-app-ink-muted">{plan.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}</ul>}
                   <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-app-line px-5 py-3.5">
                     <PlanEditor plan={{
-                      id, name, description, priceCents, periodDays, maxActiveEvents: maxActiveEvents ?? null, purchaseKind,
+                      id, name, description, benefits: plan.benefits ?? [], priceCents, periodDays, maxActiveEvents: maxActiveEvents ?? null, purchaseKind,
                       peoplePerEvent: peoplePerEvent ?? undefined, creditValidityDays, publicationPeriodDays,
                     }} />
                     <PlanAvailability id={id} available={plan.available} />

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { PendingCheckoutDialog, type PendingCheckout } from "@/components/billing/pending-checkout-dialog";
 
-export function CheckoutButton({ planId, monthly, renewal = false }: { planId: string; monthly: boolean; testMode: boolean; renewal?: boolean }) {
+export function CheckoutButton({ planId, monthly, renewal = false, appearance }: { planId: string; monthly: boolean; testMode: boolean; renewal?: boolean; appearance?: "gold" | "violet" }) {
   const [nonce, setNonce] = useState<string>();
   const [pending, setPending] = useState(false);
   const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(null);
@@ -35,11 +35,11 @@ export function CheckoutButton({ planId, monthly, renewal = false }: { planId: s
       setPending(false);
     }
   }
-  const label = renewal ? "Renovar meu plano" : monthly ? "Assinar plano" : "Comprar pacote";
+  const label = renewal ? "Renovar meu plano" : monthly ? "Assinar plano" : "Comprar créditos";
   return <>
   <form onSubmit={open} className="space-y-3">
     {message && <p role="alert" className="text-sm text-app-danger-ink">{message}</p>}
-    <Button type="submit" disabled={pending} size="lg" className="w-full">
+    <Button type="submit" disabled={pending} size="lg" className={`w-full ${appearance === "gold" ? "bg-amber-400 text-amber-950 hover:bg-amber-300" : appearance === "violet" ? "bg-violet-700 text-white hover:bg-violet-600" : ""}`}>
       {pending ? "Abrindo checkout…" : label}
     </Button>
   </form>
