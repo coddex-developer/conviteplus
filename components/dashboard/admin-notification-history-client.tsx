@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Bell, Check, Clock3, Mail } from "lucide-react";
+import { ArrowLeft, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatEventDate } from "@/lib/date-format";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { groupNotices, NoticeDay, NoticeEmpty, NoticeRow } from "@/components/ui/notification-feed";
 
 type HistoryNotification = {
   _id: string;
@@ -57,6 +58,7 @@ export function AdminNotificationHistoryClient() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<"all" | "unread" | "request" | "change">("all");
 
   const load = useCallback(async () => {
     const response = await fetch(`/api/dashboard/notifications/history?page=${page}`, {
@@ -108,7 +110,7 @@ export function AdminNotificationHistoryClient() {
           Painel administrativo
         </Link>
         <div className="mb-7">
-          <PageHeader eyebrow="Atividade" title="Histórico de notificações" description="Consulte pedidos e alterações enviados pelos convidados, inclusive notificações já limpas do sino." />
+          <PageHeader eyebrow="Atividade" title="Histórico de notificações" description="Consulte pedidos e alterações dos convidados. Os filtros se aplicam à página atual." />
             <Link
               className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
               href="/admin/notificacoes/emails"
@@ -118,70 +120,14 @@ export function AdminNotificationHistoryClient() {
             </Link>
         </div>
 
-        <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
-          {loading ? (
-            <PageSpinner mode="section" label="Carregando histórico" />
-          ) : notifications.length === 0 ? (
-            <div className="p-12 text-center">
-              <Bell className="mx-auto size-8 text-muted-foreground/50" />
-              <p className="mt-3 font-semibold">Nenhuma notificação registrada</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Os próximos pedidos e alterações aparecerão aqui.
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-border/70">
-              {notifications.map((notification) => (
-                <Link
-                  className="flex flex-col gap-3 p-4 transition hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-primary sm:flex-row sm:items-center sm:justify-between sm:p-5"
-                  href={`/admin/notificacoes/historico/${notification.type}/${notification._id}`}
-                  key={`${notification.type}-${notification._id}`}
-                >
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span
-                      className={`mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl ${
-                        notification.dismissedAt
-                          ? "bg-muted text-muted-foreground"
-                          : notification.readAt
-                            ? "bg-primary/10 text-primary"
-                            : "bg-app-warning/10 text-app-warning-ink"
-                      }`}
-                    >
-                      {notification.readAt || notification.dismissedAt ? (
-                        <Check className="size-4" />
-                      ) : (
-                        <Bell className="size-4" />
-                      )}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold">
-                        {notification.guestName} · {notification.event.eventName}
-                      </span>
-                      <span className="mt-1 block text-sm text-muted-foreground">
-                        {notification.type === "request"
-                          ? `Pedido ${notification.status === "pending" ? "pendente" : notification.status === "approved" ? "aprovado" : "recusado"}`
-                          : `${notification.changes.length} alteração(ões) na resposta`}
-                        {" · "}
-                        {formatEventDate(notification.event.dateOfEvent)}
-                      </span>
-                    </span>
-                  </div>
-                  <span className="flex shrink-0 items-center justify-between gap-2 text-xs text-muted-foreground sm:justify-end">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock3 className="size-3.5" />
-                      {new Date(notification.createdAt).toLocaleString("pt-BR")}
-                    </span>
-                    {notification.dismissedAt && (
-                      <span className="rounded-full bg-muted px-2.5 py-1">
-                        Limpa do sino
-                      </span>
-                    )}
-                    <ArrowRight className="hidden size-4 sm:block" />
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
+        <div role="group" aria-label="Filtrar notificações desta página" className="mb-4 flex flex-wrap gap-2">
+          {([["all", "Todas"], ["unread", "Não lidas"], ["request", "Pedidos"], ["change", "Alterações"]] as const).map(([value, label]) => <Button key={value} size="sm" variant={filter === value ? "secondary" : "outline"} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</Button>)}
+        </div>
+        <section className="space-y-4">
+          {loading ? <PageSpinner mode="section" label="Carregando histórico" /> : (() => {
+            const visible = notifications.filter(n => filter === "all" || (filter === "unread" ? !n.readAt && !n.dismissedAt : n.type === filter));
+            return visible.length === 0 ? <NoticeEmpty /> : groupNotices(visible, n => n.createdAt).map(group => <NoticeDay key={group.key} date={group.date}>{group.items.map(n => <Link key={`${n.type}-${n._id}`} href={`/admin/notificacoes/historico/${n.type}/${n._id}`} className="block transition hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-primary"><NoticeRow tone={n.type === "change" ? "activity" : n.status === "approved" ? "success" : n.status === "rejected" ? "warning" : "request"} title={n.type === "request" ? `Pedido ${n.status === "pending" ? "pendente" : n.status === "approved" ? "aprovado" : "recusado"}` : "Alteração de resposta"} description={`${n.guestName} · ${n.event.eventName}`} date={n.createdAt} unread={!n.readAt && !n.dismissedAt} chevron>{n.dismissedAt && <span className="text-xs text-muted-foreground">Limpa do sino</span>}</NoticeRow></Link>)}</NoticeDay>);
+          })()}
           {totalPages > 1 && (
             <div className="flex items-center justify-between border-t border-border/70 p-4">
               <Button
