@@ -65,6 +65,17 @@ test("published organizer pilot reads real scoped attendance and preserves actio
   const audit = await new AxeBuilder({ page }).include("[aria-labelledby='share-heading']").include("[aria-labelledby='attendance-heading']").include("[aria-labelledby='manage-heading']").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(audit.violations.map(v => v.id)).toEqual([]);
   await page.screenshot({ path: info.outputPath("organizer-pilot-published.png"), fullPage: true });
+  const hub = page.locator("[data-event-hub]");
+  if (info.project.name === "desktop") {
+    const link = hub.getByRole("link", { name: "Visualizar convite", exact: true });
+    await expect(link).toHaveAttribute("href", invitationHref!);
+    await link.click();
+  } else {
+    await hub.getByRole("combobox", { name: "Seção do evento" }).click();
+    await page.getByRole("option", { name: "Visualizar convite", exact: true }).click();
+  }
+  await expect(page).toHaveURL(url => url.pathname + url.search === invitationHref);
+  await expect(page.locator("[data-event-hub]")).toHaveCount(0);
   await context.addCookies([{ name: "conviteplus_organizer_session", value: "B".repeat(43), url: "http://127.0.0.1:3100", httpOnly: true, sameSite: "Lax" }]);
   const denied = await page.request.get(`/api/organizador/eventos/${eventId}`);
   expect(denied.status()).toBe(404);
