@@ -87,3 +87,17 @@
 .cp-theme-options { display:flex; flex-wrap:wrap; gap:.375rem; }
 .cp-theme-options button { border:1px solid var(--app-line-strong); border-radius:.65rem; padding:.5rem .65rem; font-size:.875rem; }
 .cp-theme-options button[aria-pressed="true"] { background:var(--app-brand); color:var(--app-brand-fg); border-color:var(--app-brand); }
+
+/* Only the theme selection opts into the viewport reveal; ordinary navigation is unaffected. */
+html.cp-theme-reveal::view-transition-image-pair(root) { isolation: isolate; }
+html.cp-theme-reveal::view-transition-old(root),
+html.cp-theme-reveal::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.cp-theme-reveal::view-transition-old(root) { z-index: 1; }
+html.cp-theme-reveal::view-transition-new(root) { z-index: 2; animation: cp-theme-reveal 420ms cubic-bezier(.2,.75,.25,1) both; }
+@keyframes cp-theme-reveal {
+  from { clip-path: circle(0 at var(--cp-reveal-x) var(--cp-reveal-y)); }
+  to { clip-path: circle(var(--cp-reveal-radius) at var(--cp-reveal-x) var(--cp-reveal-y)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.cp-theme-reveal::view-transition-new(root) { animation: none; }
+}
