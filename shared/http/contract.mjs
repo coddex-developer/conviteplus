@@ -179,8 +179,23 @@ export function createApiContract({ consumeRate, publicSubject = () => "shared" 
           }
           // Read even bodyless DELETE/POST streams: Next may expose an empty one.
           const bytes = await readContractBody(request, policy.body);
+          // Next may proxy the request. Undici's private slots cannot be read
+          // through that proxy, so rebuild from public fields and the bounded bytes.
           const boundedRequest = mutation(policy.method) && policy.body.type !== "none"
-            ? new request.constructor(request, { body: bytes.byteLength ? bytes : null })
+            ? new request.constructor(request.url, {
+              method: request.method,
+              headers: request.headers,
+              body: bytes.byteLength ? bytes : null,
+              signal: request.signal,
+              cache: request.cache,
+              credentials: request.credentials,
+              mode: request.mode,
+              redirect: request.redirect,
+              referrer: request.referrer,
+              referrerPolicy: request.referrerPolicy,
+              integrity: request.integrity,
+              keepalive: request.keepalive,
+            })
             : request;
           response = await handler(boundedRequest, context);
         } catch (error) {

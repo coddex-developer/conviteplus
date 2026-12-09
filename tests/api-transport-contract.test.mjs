@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import nextServer from "next/server.js";
+import nextReflect from "next/dist/server/web/spec-extension/adapters/reflect.js";
 import { createApiContract, apiRequestId } from "../shared/http/contract.mjs";
 
 const { NextRequest, NextResponse } = nextServer;
+const { ReflectAdapter } = nextReflect;
 const origin = "https://example.invalid";
 const request = (body = { value: "test" }, options = {}) => new NextRequest(origin + "/api/test", {
   method: "POST", headers: { origin, "content-type": "application/json", cookie: "session=fixture", ...options.headers },
@@ -13,6 +15,70 @@ const base = {
   route: "/api/test", method: "POST", kind: "private", authorize: () => ({ subject: "user" }),
   body: { type: "json", maxBytes: 64 }, origin: "same-origin", rate: { limit: 3, seconds: 60 },
 };
+
+// App Route's proxyNextRequest uses this installed adapter for its getters,
+// including constructor. A plain NextRequest misses Undici's proxy brand check.
+const nextRequestProxy = input => new Proxy(input, {
+  get: (target, property) => ReflectAdapter.get(target, property, target),
+});
+
+test("proxied NextRequests preserve transport metadata, cookies, JSON and cancellation", async () => {
+  const contract = createApiContract({ consumeRate: async () => true });
+  const metadata = {
+    cache: "no-store", credentials: "include", mode: "same-origin", redirect: "manual",
+    referrer: origin + "/entrar", referrerPolicy: "same-origin", integrity: "sha256-fixture", keepalive: true,
+  };
+  for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+    const controller = new AbortController();
+    const url = origin + "/api/test?next=%2Forganizador&tag=one&tag=two";
+    const payload = { value: "ação sintética" };
+    const input = nextRequestProxy(new NextRequest(url, {
+      ...metadata, method, signal: controller.signal,
+      headers: { origin, "content-type": "application/json", cookie: "session=fixture", "x-signature": "signed-fixture" },
+      body: JSON.stringify(payload),
+    }));
+    let received;
+    const handler = contract({ ...base, method }, async req => {
+      received = req;
+      assert.equal(req.method, method);
+      assert.equal(req.url, url);
+      assert.equal(req.nextUrl.searchParams.get("next"), "/organizador");
+      assert.deepEqual(req.nextUrl.searchParams.getAll("tag"), ["one", "two"]);
+      assert.equal(req.headers.get("origin"), origin);
+      assert.equal(req.headers.get("content-type"), "application/json");
+      assert.equal(req.headers.get("x-signature"), "signed-fixture");
+      assert.equal(req.cookies.get("session").value, "fixture");
+      for (const [key, value] of Object.entries(metadata)) assert.equal(req[key], value, key);
+      assert.deepEqual(await req.json(), payload);
+      const response = NextResponse.json({ saved: true }, { status: 201 });
+      response.cookies.set("session", "rotated", { httpOnly: true, secure: true, sameSite: "strict" });
+      return response;
+    });
+    const response = await handler(input);
+    assert.ok(received, "the proxied request must reach the handler");
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { saved: true });
+    assert.equal(response.cookies.get("session").value, "rotated");
+    assert.equal(received.signal.aborted, false);
+    const reason = new Error("Synthetic client cancellation");
+    controller.abort(reason);
+    assert.equal(received.signal.aborted, true);
+    assert.equal(received.signal.reason, reason);
+  }
+});
+
+test("proxied requests retain origin, byte limits and JSON validation before the handler", async () => {
+  let writes = 0;
+  const handler = createApiContract({ consumeRate: () => true })(base, () => { writes++; return Response.json({ saved: true }); });
+  for (const [input, status] of [
+    [request({}, { headers: { origin: "https://foreign.invalid", "content-type": "application/json" } }), 403],
+    [request({}, { headers: { origin, "content-type": "text/plain" } }), 415],
+    [request("{"), 400],
+    [request({ value: "á".repeat(40) }), 413],
+    [request("{}", { headers: { origin, "content-type": "application/json", "content-length": "1" } }), 400],
+  ]) assert.equal((await handler(nextRequestProxy(input))).status, status);
+  assert.equal(writes, 0);
+});
 
 test("transport authenticates before body, limits before writes, and preserves NextRequest and 201 cookies", async () => {
   const order = [];
@@ -72,7 +138,7 @@ test("raw webhook bytes, signature headers, callbacks and binary responses stay 
     assert.equal(await req.text(), raw);
     return new Response(null, { status: 204 });
   });
-  assert.equal((await handler(request(raw, { headers: { "x-signature": "signed-fixture" } }))).status, 204);
+  assert.equal((await handler(nextRequestProxy(request(raw, { headers: { "x-signature": "signed-fixture" } })))).status, 204);
   const callback = contract({ ...base, method: "GET", kind: "callback", authorize: undefined, origin: "none", body: { type: "none" }, rate: "none", reason: "Callback consumes single-use state and preserves browser cookies" }, () => {
     const response = NextResponse.redirect(origin + "/home");
     response.cookies.set("session", "test", { httpOnly: true });
