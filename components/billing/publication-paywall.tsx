@@ -1,6 +1,7 @@
 "use client";
 
 import { ControlButton, ControlInput } from "@/components/ui/controls";
+import { MarkdownContent } from "@/components/ui/markdown-content";
 import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -306,7 +307,7 @@ export function PublicationPaywall({
                           {offer.purchaseKind === "monthly" ? "Assinatura mensal" : "Compra avulsa"}
                         </p>
                         <h3 className="mt-2 pr-8 font-heading text-xl font-semibold">{offer.name}</h3>
-                        {offer.description && <p className="mt-2 text-sm text-app-ink-muted">{offer.description}</p>}
+                        {offer.description && <MarkdownContent content={offer.description} variant="plan" className="mt-2 text-app-ink-muted" />}
                         <p className="mt-4 font-heading text-2xl font-semibold">{formatBrl(offer.priceCents)}{offer.purchaseKind === "monthly" && <span className="text-sm font-normal text-app-ink-muted"> / mês</span>}</p>
                         <ul className="mt-3 space-y-1 text-sm text-app-ink-muted">
                           <li>{offer.purchaseKind === "package" ? `${offer.maxActiveEvents} crédito(s) de publicação` : offer.maxActiveEvents === null ? "Eventos ativos ilimitados" : `${offer.maxActiveEvents} evento(s) ativo(s)`}</li>

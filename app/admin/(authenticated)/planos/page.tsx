@@ -1,4 +1,5 @@
 import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
+import { MarkdownContent } from "@/components/ui/markdown-content";
 import Link from "next/link";
 import { CalendarDays, Layers3, Package, SlidersHorizontal } from "lucide-react";
 import { redirect } from "next/navigation";
@@ -88,7 +89,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
 
                   <div className="flex-1 px-5 pt-4 pb-5">
                     <h3 className="font-heading text-xl font-semibold break-words text-app-ink">{name}</h3>
-                    {description && <p className="mt-1.5 text-sm leading-6 break-words text-app-ink-muted">{description}</p>}
+                    {description && <MarkdownContent content={description} variant="plan" className="mt-1.5 text-app-ink-muted" />}
                     <p className="mt-4 flex flex-wrap items-baseline gap-x-2">
                       <span className="font-heading text-2xl font-bold text-app-ink tabular-nums">{formatBrl(priceCents)}</span>
                       <span className="text-sm text-app-ink-muted">

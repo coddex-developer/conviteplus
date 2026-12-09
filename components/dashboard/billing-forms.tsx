@@ -7,7 +7,8 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, typ
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
+import { MarkdownTextarea } from "@/components/ui/markdown-textarea";
 
 type Option = { id: string; name: string };
 type Payload = Record<string, string | number | boolean | null>;
@@ -101,16 +102,17 @@ function PlanForm({ plan, modality, pending, onSave, onCancel }: {
 }) {
   const id = useId();
   const kind = plan?.purchaseKind ?? modality ?? "monthly";
+  const [description, setDescription] = useState(plan?.description ?? "");
   const [unlimited, setUnlimited] = useState(plan?.purchaseKind === "monthly" && plan.maxActiveEvents === null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || description.length > 400) return;
     const data = new FormData(event.currentTarget);
     const people = data.get("people");
     await onSave({
       name: String(data.get("name")),
-      description: String(data.get("description")),
+      description,
       priceCents: moneyToCents(data.get("price")),
       periodDays: kind === "manual" ? Number(data.get("days")) : 30,
       maxActiveEvents: kind === "monthly" && unlimited ? null : Number(data.get("limit")),
@@ -124,9 +126,9 @@ function PlanForm({ plan, modality, pending, onSave, onCancel }: {
       <Field label="Nome" htmlFor={`${id}-name`} required className="sm:col-span-2">
         <Input id={`${id}-name`} name="name" defaultValue={plan?.name} required minLength={2} maxLength={100} />
       </Field>
-      <Field label="Descrição" htmlFor={`${id}-description`} className="sm:col-span-2">
-        <Textarea id={`${id}-description`} name="description" defaultValue={plan?.description} maxLength={400} />
-      </Field>
+      <div className="min-w-0 sm:col-span-2">
+        <MarkdownTextarea id={`${id}-description`} label="Descrição" value={description} onChange={setDescription} maxLength={400} variant="plan" disabled={pending} />
+      </div>
       <p className="sm:col-span-2 text-sm font-semibold">{kind === "monthly" ? "Assinatura mensal" : kind === "package" ? "Pacote avulso" : "Ativação administrativa legada"}</p>
       <Field label="Preço (R$)" htmlFor={`${id}-price`} required>
         <Input id={`${id}-price`} name="price" type="number" step="0.01" min={kind === "manual" ? 0 : 0.01} max={100000} defaultValue={plan ? plan.priceCents / 100 : undefined} required />

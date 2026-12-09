@@ -1,4 +1,5 @@
 import ReactMarkdown, { type Components } from "react-markdown";
+import { planInlineFormatting } from "@/lib/billing/plan-markdown";
 
 const markdownComponents: Components = {
   a: ({ children, ...props }) => (
@@ -56,10 +57,21 @@ const markdownComponents: Components = {
   ),
 };
 
-export function MarkdownContent({ content }: { content: string }) {
+const planElements = ["p", "strong", "em", "u", "s", "del", "ul", "ol", "li", "br", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "code", "pre", "hr"];
+
+export function MarkdownContent({ content, variant = "default", className = "" }: { content: string; variant?: "default" | "plan"; className?: string }) {
+  const plan = variant === "plan";
   return (
-    <div className="space-y-2 break-words text-sm leading-6 [&_p+p]:mt-2">
-      <ReactMarkdown components={markdownComponents}>{content}</ReactMarkdown>
+    <div className={`min-w-0 space-y-2 break-words text-sm leading-6 [&_p+p]:mt-2 ${className}`}>
+      <ReactMarkdown
+        components={markdownComponents}
+        {...(plan ? {
+          rehypePlugins: [planInlineFormatting],
+          allowedElements: planElements,
+          unwrapDisallowed: true,
+          skipHtml: true,
+        } : {})}
+      >{content}</ReactMarkdown>
     </div>
   );
 }
