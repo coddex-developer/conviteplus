@@ -1,16 +1,18 @@
-import { adminAuthorizationError } from "@/lib/admin-auth";
+import {authorizeAdminRoute} from "@/features/platform/server/admin-route-auth";
+import {defineRoute} from "@/shared/http/route";
+import {rateLimit} from "@/shared/http/rate-limit";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
-import { NextRequest, NextResponse } from "next/server";
+import type {NextRequest} from "next/server";
 
 const PAGE_SIZE = 20;
 
-export async function GET(request: NextRequest) {
-  const authorizationError = await adminAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-
+const handle=defineRoute<NextRequest,{subject:string}>({
+ method:"GET",authorize:authorizeAdminRoute,
+ rateLimit:({subject})=>rateLimit("admin:notifications:history",subject,60,60),
+ async execute({request}){
   const parsedPage = Number(request.nextUrl.searchParams.get("page") ?? 1);
   const page =
     Number.isSafeInteger(parsedPage) && parsedPage > 0
@@ -18,7 +20,6 @@ export async function GET(request: NextRequest) {
       : 1;
   const take = page * PAGE_SIZE;
 
-  try {
     await dbConnect();
     // O painel administrativo só recebe avisos de eventos legados sem organização.
     const legacyEventIds = await EventDB.distinct("_id", { organizationId: null });
@@ -82,7 +83,7 @@ export async function GET(request: NextRequest) {
         return timeDiff || b._id.localeCompare(a._id);
       });
 
-    return NextResponse.json({
+    return {
       notifications: combined.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
       pagination: {
         page,
@@ -93,12 +94,7 @@ export async function GET(request: NextRequest) {
           Math.ceil((requestCount + changeCount) / PAGE_SIZE),
         ),
       },
-    });
-  } catch (error) {
-    console.error("Erro ao carregar histórico de notificações:", error);
-    return NextResponse.json(
-      { message: "Não foi possível carregar o histórico de notificações" },
-      { status: 500 },
-    );
-  }
-}
+    };
+ }
+});
+export async function GET(request:NextRequest){return handle(request);}

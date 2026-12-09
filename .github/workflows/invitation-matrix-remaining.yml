@@ -1,0 +1,92 @@
+name: Invitation visual matrix remaining effects
+on:
+  push:
+    branches: [audit/visual-matrix-remaining]
+permissions:
+  contents: read
+concurrency:
+  group: invitation-matrix-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  capture:
+    if: github.repository == 'coddex-developer/conviteplus' && github.ref == 'refs/heads/audit/visual-matrix-remaining'
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        effect: [confetti, hearts, petals, stars, fireworks, reveal, magic, premium-confetti, rising-hearts, rising-petals]
+    env:
+      CP_MATRIX_EFFECT: ${{ matrix.effect }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Start disposable MongoDB replica set
+        run: |
+          docker run -d --name ticketing-mongo -p 127.0.0.1:27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec ticketing-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' | grep -qx 1; then break; fi
+            sleep 2
+          done
+          docker exec ticketing-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in $(seq 1 30); do
+            if docker exec ticketing-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -qx true; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Production bundle (ticketing flags off)
+        run: npm run build
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_build?replicaSet=rs0&directConnection=true
+          JWT_SECRET: ci-only-not-a-real-secret-0123456789
+          SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
+          NEXT_TELEMETRY_DISABLED: '1'
+          TICKETING_EXPERIMENTAL: 'false'
+          TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
+          TICKETING_ISOLATED_TEST_DATABASE: 'false'
+      - name: Install test browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Run one effect visual matrix
+        run: |
+          node scripts/seed-ticket-browser-fixtures.mjs
+          node scripts/seed-invitation-browser-fixtures.mjs
+          node scripts/seed-panel-browser-fixtures.mjs
+          npx playwright test tests/browser/invitation-matrix.spec.ts
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
+          JWT_SECRET: ci-only-not-a-real-secret-0123456789
+          SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
+          NEXT_TELEMETRY_DISABLED: '1'
+          VERCEL_ENV: preview
+          ADMIN_USERNAME: ci-help@example.invalid
+          ADMIN_PASSWORD: ci-only-help-fixture-password
+          TICKETING_EXPERIMENTAL: 'true'
+          TICKETING_FREE_ENABLED: 'true'
+          TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
+          TICKETING_ISOLATED_TEST_DATABASE: 'true'
+          TICKETING_SALES_PAUSED: 'true'
+      - name: Verify completeness even on failed execution
+        if: always()
+        run: node scripts/verify-invitation-matrix.mjs
+      - name: Upload batch coverage and original screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-matrix-${{ env.CP_MATRIX_EFFECT }}
+          path: |
+            test-results/**/matrix-*.png
+            test-results/**/matrix.json
+            test-results/matrix-coverage.json
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - name: Remove disposable database
+        if: always()
+        run: docker rm -f ticketing-mongo || true

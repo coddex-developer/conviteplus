@@ -1,8 +1,8 @@
 "use client";
+import {TimePicker} from "@/components/ui/time-picker";
 
 import { useId, useState } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Input } from "@/components/ui/field";
 
 type Props = {
   id?: string;
@@ -46,7 +46,7 @@ export function SchedulePicker({id: suppliedId, name, label, value, defaultValue
   return <div className={className}>
     <div className={withTime?"grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)] items-start gap-2":"min-w-0"}>
       <DatePicker id={id} label={label} value={day} onChange={selectDay} min={minDay} max={maxDay} required={required} disabled={disabled} invalid={invalid} compact={compact||withTime} topLayer={topLayerCalendar} placeholder="dd/mm/aaaa"/>
-      {withTime&&<div className="min-w-0 col-start-2 row-start-1"><label htmlFor={id+"-time"} className="sr-only">Horário</label><Input id={id+"-time"} aria-label={label+" — horário"} type="time" className="h-11 min-w-0 px-2" value={time} min={minTime} max={maxTime} required={Boolean(day)||required} disabled={disabled||!day} onChange={e=>{e.stopPropagation();change(day+"T"+e.target.value);}}/></div>}
+      {withTime&&<div className="min-w-0 col-start-2 row-start-1"><label htmlFor={id+"-time"} className="sr-only">Horário</label><TimePicker id={id+"-time"} aria-label={label+" — horário"} className="h-11 min-w-0 px-2" value={time} min={minTime} max={maxTime} required={Boolean(day)||required} disabled={disabled||!day} onValueChange={value=>change(day+"T"+value)}/></div>}
     </div>
     <input type="text" className="sr-only" tabIndex={-1} aria-hidden="true" name={name} value={current} required={required} disabled={disabled} pattern={withTime?"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}":"[0-9]{4}-[0-9]{2}-[0-9]{2}"} onChange={()=>{}} onInvalid={e=>{e.preventDefault();setInvalid(true);document.getElementById(id)?.focus();}}/>
     {invalid&&<p role="alert" className="mt-1 text-xs text-app-danger-ink">{complete?"Confira a data e o horário.":withTime?"Selecione a data e informe o horário.":"Selecione uma data."}</p>}

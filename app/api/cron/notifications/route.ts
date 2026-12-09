@@ -1,3 +1,6 @@
+import { minimizeExpiredNotificationData } from "@/lib/privacy-retention";
+import { processPrivacyAssetCleanup } from "@/lib/privacy-asset-cleanup";
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { timingSafeEqual } from "node:crypto";
 import { processOutbox } from "@/lib/notifications/outbox";
 import { runEmailNotificationCycle } from "@/lib/email-scheduler";
@@ -16,7 +19,7 @@ function isAuthorized(request: NextRequest) {
   );
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   if (!isAuthorized(request)) {
     return NextResponse.json({ message: "Não autorizado" }, { status: 401 });
   }
@@ -27,9 +30,11 @@ export async function GET(request: NextRequest) {
     try {
       const { sendPendingBillingReceipts } = await import("@/lib/billing-receipt-email");
       billingReceipts = await sendPendingBillingReceipts();
-    } catch (error) { console.error("Falha no ciclo de comprovantes:", error); }
+    } catch { logApiError("Falha no ciclo de comprovantes:"); }
     let automations = {processed:0};
-    try { automations = await processOutbox({limit:15}); } catch (error) { console.error("Falha ao processar automações",error); }
+    try { automations = await processOutbox({limit:15}); } catch { logApiError("Falha ao processar automações"); }
+    await minimizeExpiredNotificationData();
+    await processPrivacyAssetCleanup(3);
     return NextResponse.json({
       ran: result.ran,
       automations,
@@ -41,11 +46,19 @@ export async function GET(request: NextRequest) {
       alreadySent: result.alreadySent,
       warnings: result.warnings,
     });
-  } catch (error) {
-    console.error("Erro ao executar ciclo de notificações por e-mail:", error);
+  } catch {
+    logApiError("Erro ao executar ciclo de notificações por e-mail:");
     return NextResponse.json(
       { message: "Falha ao executar o ciclo de notificações" },
       { status: 500 },
     );
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/cron/notifications", kind: "cron",
+  body: { type: "none" }, origin: "none",
+  rate: "none",
+  reason: "Autenticação de máquina com segredo comparado em tempo constante e repetição controlada pelos workers.",
+  response: "preserve",
+}, handleGET);

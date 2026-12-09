@@ -1,3 +1,8 @@
+import { setTicketPublicationPaused } from "@/lib/ticketing/publication";
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
+import { isSameOriginMutation } from "@/shared/http/route";
+import { claimEventImages, ImageOwnershipError } from "@/lib/managed-event-images";
+import { withApiContract } from "@/shared/http/contract";
 import {z} from "zod";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import { recordAudit } from "@/lib/audit";
@@ -24,15 +29,15 @@ async function authorize(request: NextRequest, id: string) {
   return { scope, eventId: new Types.ObjectId(id) };
 }
 type Context = { params: Promise<{ id: string }> };
-export async function GET(request: NextRequest, context: Context) {
+async function handleGET(request: NextRequest, context: Context) {
   const auth = await authorize(request, (await context.params).id);
   if (!auth || !await EventDB.exists({ _id: auth.eventId, organizationId: auth.scope.organizationId, archivedAt: null, ticketingMode: true })) return new NextResponse(null, { status: 404 });
   const config = await EventTicketConfigDB.findOne({ eventId: auth.eventId }).lean();
   const used = await EventTicketDB.countDocuments({ eventId: auth.eventId, status: "used" });
   return NextResponse.json({ config, used }, { headers: { "Cache-Control": "no-store" } });
 }
-export async function PUT(request: NextRequest, context: Context) {
-  if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
+async function handlePUT(request: NextRequest, context: Context) {
+  if (!isSameOriginMutation(request)) return new NextResponse(null, { status: 403 });
   const auth = await authorize(request, (await context.params).id);
   if (!auth) return new NextResponse(null, { status: 404 });
   const parsed=z.object({capacity:z.number().int().min(1).max(100000),maxPerBuyer:z.number().int().min(1).max(10).optional(),registrationClosesAt:z.string().max(40)}).strict().safeParse(await readSmallJson(request,512));
@@ -58,14 +63,20 @@ export async function PUT(request: NextRequest, context: Context) {
   return NextResponse.json({ config: result }, { headers: { "Cache-Control": "no-store" } });
 }
 
-export async function POST(request: NextRequest, context: Context) {
+async function handlePOST(request: NextRequest, context: Context) {
   const freeEnabled=(await ticketValue("TICKETING_FREE_ENABLED"))==="true";
-  if (request.headers.get("origin") !== request.nextUrl.origin) return new NextResponse(null, { status: 403 });
+  if (!isSameOriginMutation(request)) return new NextResponse(null, { status: 403 });
   const auth = await authorize(request, (await context.params).id);
   if (!auth) return new NextResponse(null, { status: 404 });
-  const parsed=z.object({action:z.enum(["close_sales","enable"]),image:z.string().max(2048).url().refine(value=>{try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="res.cloudinary.com"&&!u.username&&!u.password&&u.pathname.includes("/image/upload/");}catch{return false;}}).optional()}).strict().safeParse(await readSmallJson(request,4096));
+  const parsed=z.object({action:z.enum(["close_sales","enable","unpublish","republish"]),image:z.string().max(2048).url().refine(value=>{try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="res.cloudinary.com"&&!u.username&&!u.password&&u.pathname.includes("/image/upload/");}catch{return false;}}).optional()}).strict().safeParse(await readSmallJson(request,4096));
   if(!parsed.success)return new NextResponse(null,{status:400});
   const body=parsed.data;
+  if (body.action === "unpublish" || body.action === "republish") {
+    if (body.image) return new NextResponse(null, { status: 400 });
+    const paused = body.action === "unpublish";
+    const saved = await setTicketPublicationPaused(auth.eventId, auth.scope, paused);
+    return NextResponse.json({ code: saved ? "SAVED" : "PUBLICATION_CONFLICT", ...(saved ? { paused } : {}) }, { status: saved ? 200 : 409, headers: { "Cache-Control": "no-store" } });
+  }
   if(body.action==="close_sales"){
     if(body.image)return new NextResponse(null,{status:400});
     const closed=await withDbTransaction(async session=>{
@@ -90,11 +101,37 @@ export async function POST(request: NextRequest, context: Context) {
     if (!liveLots.length || liveLots.reduce((sum: number, lot: { capacity: number }) => sum + lot.capacity, 0) > config.capacity || liveLots.some((lot: { priceCents: number; endsAt: Date }) => (lot.priceCents>0?!paidEnabled:!freeEnabled) || lot.endsAt > config.registrationClosesAt)) return false;
     const filter = { eventId: auth.eventId, organizationId: auth.scope.organizationId, status: "draft", endsAt: { $gt: now } };
     if (!await EventTicketLotDB.exists({ ...filter, status: { $in: ["draft", "active"] } }).session(session)) return false;
+    if (body.image) await claimEventImages({ image: body.image }, { type: "organization", id: String(auth.scope.organizationId) }, String(auth.eventId), session);
     await EventDB.updateOne({ _id: auth.eventId,organizationId:auth.scope.organizationId,ticketingMode:true }, { $set: { published:true, allowOpenList: false,...(body.image?{image:body.image,localCoverPending:false}:{}) } }, { session });
     await EventTicketConfigDB.updateOne({ eventId: auth.eventId }, { $set: { enabled: true } }, { session });
     await EventTicketLotDB.updateMany(filter, { $set: { status: "active" } }, { session });
     if (!config.enabled || !event.published) await recordAudit({actorId:auth.scope.userId,organizationId:auth.scope.organizationId,role:"organizer",resourceId:auth.eventId,action:"ticket.event.publish_free"},session);
     return true;
-  });
+  }).catch(error => { if (error instanceof ImageOwnershipError) return null; throw error; });
+  if (result === null) return NextResponse.json({ message: "A imagem não está disponível para esta conta." }, { status: 403 });
   return NextResponse.json({ enabled: result }, { status: result ? 200 : 409, headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/eventos/[id]/tickets", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
+  async authorize(request, context) { return await authorizeOrganizerEventRoute(request, context) ?? new NextResponse(null, { status: 404 }); },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const PUT = withApiContract({
+  method: "PUT", route: "/api/organizador/eventos/[id]/tickets", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
+  async authorize(request, context) { return await authorizeOrganizerEventRoute(request, context) ?? new NextResponse(null, { status: 404 }); },
+  body: { type: "json", maxBytes: 512 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePUT);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos/[id]/tickets", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
+  async authorize(request, context) { return await authorizeOrganizerEventRoute(request, context) ?? new NextResponse(null, { status: 404 }); },
+  body: { type: "json", maxBytes: 4096 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePOST);

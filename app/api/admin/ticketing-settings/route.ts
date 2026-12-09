@@ -1,14 +1,15 @@
+import { withApiContract } from "@/shared/http/contract";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import {ticketMarketplaceMode} from "@/lib/ticketing/marketplace-mode";
 import {marketplaceSettings} from "@/lib/ticketing/marketplace";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
-import { saveTicketSettings, ticketEncryptionReady, ticketIsolation, ticketValue } from "@/lib/ticketing/settings";
+import { getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
+import { saveTicketSettings, ticketEncryptionReady, ticketIsolation } from "@/lib/ticketing/settings";
 import { ticketFlags, ticketPublicFields, ticketSecretFields, type TicketSettingKey } from "@/lib/ticketing/settings-fields";
 const keys = new Set<string>([...ticketFlags.map(([key])=>key),...ticketPublicFields,...ticketSecretFields]);
 const error=(message:string,status:number)=>NextResponse.json({message},{status});
-export async function PATCH(request:NextRequest) {
+async function handlePATCH(request:NextRequest) {
   try {
     const actor=await getAdminSession(request);
     if(!actor) return error("Acesso não autorizado.",401);
@@ -41,3 +42,10 @@ export async function PATCH(request:NextRequest) {
     return NextResponse.json({saved:true});
   }catch{return error("Não foi possível salvar as configurações.",500);}
 }
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/admin/ticketing-settings", kind: "private",
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 32768 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePATCH);

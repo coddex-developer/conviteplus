@@ -1,3 +1,6 @@
+import { authorizeGateEventRoute } from "@/features/accounts/server/organizer-event-authorization";
+import { withApiContract } from "@/shared/http/contract";
+import { isSameOriginMutation } from "@/shared/http/route";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
@@ -13,9 +16,9 @@ const headers = { "Cache-Control": "private, no-store" };
 function denied(code: string, status: number, extra: Record<string, string> = {}) {
   return NextResponse.json({ code }, { status, headers: { ...headers, ...extra } });
 }
-export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true") return denied("NOT_FOUND", 404);
-  if (request.headers.get("origin") !== request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return denied("FORBIDDEN", 403);
+  if (!isSameOriginMutation(request) || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return denied("FORBIDDEN", 403);
   const { id } = await context.params;
   if (!/^[a-f0-9]{24}$/i.test(id)) return denied("INVALID_EVENT", 400);
   try {
@@ -27,9 +30,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     const {readSmallJson}=await import("@/lib/ticketing/request-body");
     const {isTicketTokenFormat}=await import("@/lib/ticketing/token-format");
     const body=await readSmallJson(request,256);
-    if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).length!==1||!("token" in body)||!isTicketTokenFormat(body.token))return denied("INVALID_TICKET",400);
+    if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(key=>!["token","source"].includes(key))||!("token" in body)||!isTicketTokenFormat(body.token)||("source" in body && !["scan","manual"].includes(String(body.source))))return denied("INVALID_TICKET",400);
     try{
-      const result=await checkInTicket(id,body.token,scope);
+      const result=await checkInTicket(id,body.token,scope,"source" in body && body.source==="manual"?"manual":"scan");
       return NextResponse.json({...result,code:"CHECK_IN_APPROVED"},{headers});
     }catch(error){
       if(error instanceof TicketError&&["INVALID_TICKET","TICKET_ALREADY_USED","TICKET_CANCELLED","TICKET_NOT_APPROVED"].includes(error.code)){
@@ -37,7 +40,19 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       }throw error;
     }
   } catch (error) {
-    if (error instanceof TicketError) return denied(error.code, error.status);
+    if (error instanceof TicketError) {
+      if (error.code === "TICKET_ALREADY_USED" && error.admission) return NextResponse.json({ code: error.code, admission: error.admission }, { status: error.status, headers });
+      return denied(error.code, error.status);
+    }
     return denied("CHECK_IN_ERROR", 503);
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos/[id]/ticket-check-in", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 404 }); },
+  authorize: authorizeGateEventRoute,
+  body: { type: "json", maxBytes: 256 }, origin: "same-origin",
+  rate: "handler",
+  reason: "allowTicketScan aplica180leituras/minuto por usuário e organização; permissões são verificadas por evento.",
+}, handlePOST);

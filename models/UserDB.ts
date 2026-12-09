@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 const schema = new mongoose.Schema(
   {
+    privacyGuard: { type: Number, default: 0 },
     role: { type: String, enum: ["admin", "organizer"], required: true },
     login: { type: String, required: true },
     name: { type: String, required: true, trim: true },
@@ -22,6 +23,6 @@ const schema = new mongoose.Schema(
 schema.index({ role: 1, login: 1 }, { unique: true });
 schema.index({ googleSub: 1 }, { unique: true, sparse: true });
 
-if (mongoose.models.UserDB && !mongoose.models.UserDB.schema.path("marketingOptOutAt")) mongoose.deleteModel("UserDB");
+if (mongoose.models.UserDB && (!mongoose.models.UserDB.schema.path("marketingOptOutAt") || !mongoose.models.UserDB.schema.path("privacyGuard"))) mongoose.deleteModel("UserDB");
 const UserDB = mongoose.models.UserDB || mongoose.model("UserDB", schema);
 export default UserDB;

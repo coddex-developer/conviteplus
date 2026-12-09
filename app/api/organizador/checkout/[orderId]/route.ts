@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
@@ -25,7 +26,7 @@ async function checkoutStatus(request: NextRequest, { params }: Context, refresh
       const refreshed = await syncMercadoPagoPayment(order, request.nextUrl.searchParams.get("payment_id") ?? undefined);
       if (refreshed) order = await CheckoutOrderDB.findOne(filter).lean() ?? order;
     } catch {
-      console.error("Não foi possível conferir a cobrança com o Mercado Pago.");
+      logApiError("Não foi possível conferir a cobrança com o Mercado Pago.");
     }
   }
   const charge = await CheckoutChargeDB.findOne({
@@ -98,10 +99,24 @@ async function checkoutStatus(request: NextRequest, { params }: Context, refresh
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
-export async function GET(request: NextRequest, context: Context) {
+async function handleGET(request: NextRequest, context: Context) {
   return checkoutStatus(request, context);
 }
 
-export async function POST(request: NextRequest, context: Context) {
+async function handlePOST(request: NextRequest, context: Context) {
   return checkoutStatus(request, context, true);
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/checkout/[orderId]", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/checkout/[orderId]", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "same-origin",
+  rate: { limit: 10, seconds: 60 },
+}, handlePOST);

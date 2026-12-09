@@ -13,8 +13,7 @@ type Row = { summary: Summary[]; recent: Sale[]; monthly: { _id: string; value: 
 const zero: Summary = { gross: 0, refunds: 0, count: 0, buyers: 0, unverified: 0 };
 const monthFormat = new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" });
 
-export async function getCommercialSales(now = new Date()) {
-  await dbConnect();
+function commercialPipeline(now: Date, summaryOnly: boolean) {
   const today = dateStringInTimeZone(DEFAULT_TIME_ZONE, now);
   const calendar = new Date(today + "T00:00:00Z");
   const year = calendar.getUTCFullYear(), month = calendar.getUTCMonth();
@@ -35,17 +34,21 @@ export async function getCommercialSales(now = new Date()) {
     { $set: { date: { $ifNull: ["$charge.paidAt", "$bookedAt"] },
       refund: { $cond: [{ $in: ["$charge.status", ["refunded", "charged_back"]] }, "$gross",
         { $min: ["$gross", { $max: [0, { $ifNull: ["$charge.refundedAmountCents", 0] }] }] }] } } },
-    { $match: { date: { $gte: first, $lte: now } } },
+    { $match: { date: { $gte: summaryOnly ? currentMonth : first, $lte: now } } },
+  ];
+  const summary: PipelineStage.FacetPipelineStage[] = [
+    { $match: { date: { $gte: currentMonth } } },
+    { $group: { _id: null, gross: { $sum: "$gross" }, refunds: { $sum: "$refund" }, count: { $sum: 1 },
+      buyerIds: { $addToSet: "$organizationId" }, unverified: { $sum: { $cond: [{ $eq: ["$charge.checkoutId", "$orderId"] }, 0, 1] } } } },
+    { $project: { _id: 0, gross: 1, refunds: 1, count: 1, unverified: 1, buyers: { $size: { $setDifference: ["$buyerIds", [null]] } } } },
+  ];
+  if (summaryOnly) return { pipeline: [...pipeline, ...summary], months };
+  pipeline.push(
     { $lookup: { from: CheckoutOrderDB.collection.name, localField: "orderId", foreignField: "_id",
       pipeline: [{ $match: { mode: "production" } }, { $project: { planName: 1, kind: 1, buyerId: 1 } }], as: "order" } },
     { $set: { order: { $first: "$order" } } },
     { $facet: {
-      summary: [
-        { $match: { date: { $gte: currentMonth } } },
-        { $group: { _id: null, gross: { $sum: "$gross" }, refunds: { $sum: "$refund" }, count: { $sum: 1 },
-          buyerIds: { $addToSet: "$organizationId" }, unverified: { $sum: { $cond: [{ $eq: ["$charge.checkoutId", "$orderId"] }, 0, 1] } } } },
-        { $project: { _id: 0, gross: 1, refunds: 1, count: 1, unverified: 1, buyers: { $size: { $setDifference: ["$buyerIds", [null]] } } } },
-      ],
+      summary,
       monthly: [{ $group: { _id: { $dateToString: { format: "%Y-%m", date: "$date", timezone: DEFAULT_TIME_ZONE } }, value: { $sum: "$gross" } } }],
       byKind: [{ $match: { date: { $gte: currentMonth } } }, { $group: { _id: { $ifNull: ["$order.kind", "unknown"] }, count: { $sum: 1 }, gross: { $sum: "$gross" } } }],
       recent: [
@@ -58,7 +61,20 @@ export async function getCommercialSales(now = new Date()) {
           date: 1, gross: 1, refund: 1, status: { $ifNull: ["$charge.status", "unverified"] } } },
       ],
     } },
-  ];
+  );
+  return { pipeline, months };
+}
+
+export async function getCommercialSummary(now = new Date()) {
+  await dbConnect();
+  const { pipeline } = commercialPipeline(now, true);
+  const [summary] = await BillingLedgerDB.aggregate<Summary>(pipeline);
+  return summary ?? zero;
+}
+
+export async function getCommercialSales(now = new Date()) {
+  await dbConnect();
+  const { pipeline, months } = commercialPipeline(now, false);
   const [row] = await BillingLedgerDB.aggregate<Row>(pipeline);
   const values = new Map((row?.monthly ?? []).map(entry => [entry._id, entry.value]));
   return { summary: row?.summary[0] ?? zero, recent: row?.recent ?? [], byKind: row?.byKind ?? [],

@@ -1,4 +1,6 @@
 import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { lockGuestForWrite } from "@/lib/privacy/guard";
 import type { ClientSession, Types } from "mongoose";
 
 export type RSVPChange = {
@@ -8,6 +10,7 @@ export type RSVPChange = {
 };
 
 type RecordRSVPChangesInput = {
+  accountId: Types.ObjectId | string;
   eventId: Types.ObjectId | string;
   guestName: string;
   phone: string;
@@ -16,6 +19,7 @@ type RecordRSVPChangesInput = {
 };
 
 export async function recordRSVPChanges({
+  accountId,
   eventId,
   guestName,
   phone,
@@ -23,15 +27,18 @@ export async function recordRSVPChanges({
   session,
 }: RecordRSVPChangesInput) {
   if (changes.length === 0) return;
+  if (!session) {
+    return withDbTransaction(async transaction => {
+      await recordRSVPChanges({ accountId, eventId, guestName, phone, changes, session: transaction });
+    });
+  }
+  if (!await lockGuestForWrite(accountId, session, false)) return;
   const notification = new RSVPChangeNotificationDB({
+    accountId,
     eventId,
     guestName,
     phone,
     changes,
   });
-  if (session) {
-    await notification.save({ session });
-    return;
-  }
-  await notification.save();
+  await notification.save({ session });
 }

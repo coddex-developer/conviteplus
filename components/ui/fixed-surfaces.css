@@ -1,0 +1,33 @@
+/* Fixed media/brand surfaces are independent of the application theme. */
+:root {
+  --cp-print-paper: #ffffff;
+  --cp-print-brand: #7d3158;
+  --cp-crop-guide: #ffffff99;
+  --cp-whatsapp-green: #25d366;
+  --cp-whatsapp-focus: oklch(59.6% 0.145 163.225);
+  --cp-whatsapp-label: oklch(27.9% 0.041 260.031);
+  --cp-ticket-night: oklch(20.8% 0.042 265.755);
+  --cp-ticket-festival-start: oklch(43.2% 0.232 292.759);
+  --cp-ticket-festival-end: oklch(51.8% 0.253 323.949);
+  --cp-fixed-foreground: #ffffff;
+}
+.cp-print-palette {
+  color-scheme: light;
+  --app-canvas: var(--cp-print-paper);
+  --app-surface: var(--cp-print-paper);
+  --app-surface-muted: #f1f5f9;
+  --app-ink: #0f172a;
+  --app-ink-muted: #64748b;
+  --app-line: #e2e8f0;
+  --app-brand: #315bb1;
+  --app-brand-fg: var(--cp-fixed-foreground);
+  --app-brand-soft: #f5f3ff;
+  --app-brand-ink: #5b21b6;
+  --app-success-soft: #ecfdf5;
+  --app-success-ink: #065f46;
+  --app-warning-soft: #fffbeb;
+  --app-warning-ink: #92400e;
+}
+.cp-whatsapp-mark { background: var(--cp-whatsapp-green); color: var(--cp-fixed-foreground); }
+.cp-ticket-night { background: var(--cp-ticket-night); color: var(--cp-fixed-foreground); }
+.cp-ticket-festival { background: linear-gradient(to bottom right in oklab, var(--cp-ticket-festival-start), var(--cp-ticket-festival-end)); color: var(--cp-fixed-foreground); }

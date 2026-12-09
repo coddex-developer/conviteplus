@@ -1,4 +1,5 @@
-import { validOAuthTestProof } from "@/lib/oauth-test";
+import { googleEmailIsAuthoritative } from "@/lib/google-email-authority";
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { consumeGoogleOAuthFlow } from "@/lib/google-oauth-flow";
 import OAuthRevisionDB from "@/models/OAuthRevisionDB";
 import { getGuestSessionIdentity } from "@/lib/guest-auth";
@@ -24,6 +25,7 @@ const REVISION_COOKIE = "conviteplus_google_oauth_revision";
 const TEST_PROOF_COOKIE = "conviteplus_google_oauth_test_proof";
 
 type GoogleTokenInfo = {
+  exp?: string | number;
   aud?: string;
   iss?: string;
   sub?: string;
@@ -59,7 +61,7 @@ async function readOrganizerProfile(identity: GoogleTokenInfo, accessToken?: str
 }
 
 function stateMatches(expected: string | undefined, actual: string | null) {
-  if (!expected || !actual) return false;
+  if (!expected || !actual || !/^[A-Za-z0-9_-]{43}$/.test(expected) || !/^[A-Za-z0-9_-]{43}$/.test(actual)) return false;
   const expectedBuffer = Buffer.from(expected);
   const actualBuffer = Buffer.from(actual);
   return (
@@ -105,33 +107,31 @@ function fail(request: NextRequest, code: string, mode: string) {
   );
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const state = request.nextUrl.searchParams.get("state");
-  const stateFlow = state ? await consumeGoogleOAuthFlow(state).catch((error) => {
-    console.error("Não foi possível recuperar o fluxo OAuth.", error);
-    return null;
-  }) : null;
   const savedMode = request.cookies.get(MODE_COOKIE)?.value;
-  const mode = stateFlow?.mode ?? (savedMode === "test" || savedMode === "link" || savedMode === "organizer" ? savedMode : "login");
-  const stateCookie = request.cookies.get(STATE_COOKIE)?.value ?? (stateFlow && state ? state : undefined);
-  const verifier = stateFlow?.verifier ?? request.cookies.get(VERIFIER_COOKIE)?.value;
-  const code = request.nextUrl.searchParams.get("code");
-  if (request.nextUrl.searchParams.has("error")) {
-    return fail(request, "cancelled", mode);
+  const fallbackMode = savedMode === "test" || savedMode === "link" || savedMode === "organizer" ? savedMode : "login";
+  const stateCookie = request.cookies.get(STATE_COOKIE)?.value;
+  // Check browser possession before consuming the durable, single-use flow.
+  if (!stateMatches(stateCookie, state) || request.nextUrl.searchParams.getAll("state").length !== 1) {
+    return fail(request, "state", fallbackMode);
   }
-  if (
-    !stateMatches(stateCookie, state) ||
-    !code ||
-    code.length > 4096 ||
-    !verifier ||
-    verifier.length > 128
-  ) {
+  const stateFlow = await consumeGoogleOAuthFlow(state!).catch(() => {
+    logApiError("/api/guest/auth/google/callback");
+    return null;
+  });
+  if (!stateFlow) return fail(request, "state", fallbackMode);
+  const mode = stateFlow.mode;
+  const verifier = stateFlow.verifier;
+  const code = request.nextUrl.searchParams.get("code");
+  if (request.nextUrl.searchParams.has("error")) return fail(request, "cancelled", mode);
+  if (!code || request.nextUrl.searchParams.getAll("code").length !== 1 || code.length > 4096 || !verifier || !/^[A-Za-z0-9_-]{43,128}$/.test(verifier)) {
     return fail(request, "state", mode);
   }
 
   try {
-    const revision = stateFlow?.revision || request.cookies.get(REVISION_COOKIE)?.value;
-    if (mode === "test" && (!revision || !state || (!stateFlow && !validOAuthTestProof(revision, state, request.cookies.get(TEST_PROOF_COOKIE)?.value)))) {
+    const revision = stateFlow.revision;
+    if (mode === "test" && !revision) {
       return fail(request, "state", mode);
     }
     const settings = await getGoogleOAuthSettings(false, revision, mode === "test");
@@ -163,10 +163,10 @@ export async function GET(request: NextRequest) {
         grant_type: "authorization_code",
         code_verifier: verifier,
       }),
-      cache: "no-store",
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000),
     });
     if (!tokenResponse.ok) {
-      console.error("Google OAuth recusou a troca do código:", tokenResponse.status);
+      logApiError("/api/guest/auth/google/callback:exchange");
       return fail(request, "exchange", mode);
     }
     const tokenData = (await tokenResponse.json()) as { id_token?: string; access_token?: string };
@@ -176,13 +176,14 @@ export async function GET(request: NextRequest) {
 
     const infoResponse = await fetch(
       `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(tokenData.id_token)}`,
-      { cache: "no-store" },
+      { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000) },
     );
     if (!infoResponse.ok) return fail(request, "identity", mode);
     const identity = (await infoResponse.json()) as GoogleTokenInfo;
     const profilePicture = googleProfilePicture(identity.picture);
     const email = z.email().safeParse(identity.email?.trim().toLowerCase());
     if (
+      !Number.isFinite(Number(identity.exp)) || Number(identity.exp) * 1000 <= Date.now() ||
       identity.aud !== settings.clientId ||
       (identity.iss !== "accounts.google.com" &&
         identity.iss !== "https://accounts.google.com") ||
@@ -212,7 +213,7 @@ export async function GET(request: NextRequest) {
           $or: [{ googleSub: identity.sub }, ...(authoritative ? [{ googleSub: { $exists: false } }, { googleSub: null }] : [])] });
         return fail(request, suspended ? "account_suspended" : "organizer_account", mode);
       }
-      const response = redirectTo(request, safeOrganizerReturnTo(stateFlow?.nextPath ?? request.cookies.get(NEXT_COOKIE)?.value), true);
+      const response = redirectTo(request, safeOrganizerReturnTo(stateFlow.nextPath), true);
       await issueSession(response, "organizer", scope.userId, scope.organizationId);
       try { const { flushOutboxSoon } = await import("@/lib/notifications/flush"); flushOutboxSoon(3); } catch {}
       return response;
@@ -228,12 +229,13 @@ export async function GET(request: NextRequest) {
 
     if (mode === "link") {
       const sessionIdentity = await getGuestSessionIdentity(request);
-      const expectedLinkSession = stateFlow?.linkSessionId || request.cookies.get(LINK_SESSION_COOKIE)?.value;
+      const expectedLinkSession = stateFlow.linkSessionId;
       if (!sessionIdentity || sessionIdentity.sessionId !== expectedLinkSession) {
         return fail(request, "session", mode);
       }
       account = await GuestAccountDB.findById(sessionIdentity.accountId).select("+googleSub");
       if (!account) return fail(request, "account", mode);
+      if (!googleEmailIsAuthoritative(email.data, identity.hd) && (!account.emailVerified || account.email !== email.data)) return fail(request, "verify_email", mode);
       if (
         existingGoogleAccount &&
         String(existingGoogleAccount._id) !== String(account._id)
@@ -259,6 +261,7 @@ export async function GET(request: NextRequest) {
       if (profilePicture) account.googlePicture = profilePicture;
       await account.save();
     } else if (!account) {
+      if (!googleEmailIsAuthoritative(email.data, identity.hd)) return fail(request, "verify_email", mode);
       const emailAccount = await GuestAccountDB.findOne({
         email: email.data,
         emailVerified: true,
@@ -313,12 +316,22 @@ export async function GET(request: NextRequest) {
     const destination =
       mode === "link"
         ? "/convidado?google=linked"
-        : safeGuestReturnTo(stateFlow?.nextPath ?? request.cookies.get(NEXT_COOKIE)?.value);
+        : safeGuestReturnTo(stateFlow.nextPath);
     const response = redirectTo(request, destination, true);
     if (mode !== "link") await issueSession(response, "guest", String(account._id));
     return response;
-  } catch (error) {
-    console.error("Erro no callback de autenticação Google:", error);
+  } catch {
+    logApiError("/api/guest/auth/google/callback");
     return fail(request, "server", mode);
   }
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/guest/auth/google/callback",
+  kind: "callback",
+  body: { type: "none" },
+  origin: "none",
+  rate: { limit: 60, seconds: 60 },
+  response: "preserve"
+}, handleGET);

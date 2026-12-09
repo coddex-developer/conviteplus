@@ -1,3 +1,4 @@
+import "@/components/ui/fixed-surfaces.css";
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -44,8 +45,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <Link href={`${base}/convidados`} className="text-sm font-medium text-app-ink-muted underline underline-offset-4">← Voltar à lista</Link>
         <PrintButton />
       </div>
-      <article className="mx-auto min-h-[297mm] w-full max-w-[210mm] bg-white text-slate-900 shadow-app-lg print:min-h-0 print:max-w-none print:shadow-none">
-        <header className="bg-app-brand px-8 py-9 text-white print:bg-[#7d3158]">
+      <article className="cp-print-palette mx-auto min-h-[297mm] w-full max-w-[210mm] bg-white text-app-ink shadow-app-lg print:min-h-0 print:max-w-none print:shadow-none">
+        <header className="bg-app-brand px-8 py-9 text-app-brand-fg print:bg-[var(--cp-print-brand)]">
           <div className="flex items-center justify-between gap-4">
             <span className="flex items-center gap-2 font-heading text-lg font-semibold"><BrandLogo width={40} height={40} icon alt="" className="size-10 rounded-lg" />ConvitePlus</span>
             <span className="rounded-full border border-white/25 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em]">Lista do evento</span>
@@ -64,41 +65,41 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             ["Pendentes", pending],
             ["Talvez", maybe],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</p>
+            <div key={label} className="rounded-xl border border-app-line bg-app-surface-muted p-3.5">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-app-ink-muted">{label}</p>
               <p className="mt-1 font-heading text-2xl font-semibold">{value}</p>
             </div>
           ))}
         </section>
 
         <section className="px-8 pb-8">
-          <div className="mb-3 flex items-end justify-between border-b border-slate-200 pb-3">
+          <div className="mb-3 flex items-end justify-between border-b border-app-line pb-3">
             <div>
               <h2 className="font-heading text-lg font-semibold">Convidados</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Lista completa, sem limite da paginação da tela.</p>
+              <p className="mt-0.5 text-xs text-app-ink-muted">Lista completa, sem limite da paginação da tela.</p>
             </div>
-            <p className="text-xs text-slate-500">{guests.length + legacy.length} registro(s)</p>
+            <p className="text-xs text-app-ink-muted">{guests.length + legacy.length} registro(s)</p>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-app-line">
             {guests.map((guest, index) => (
               <div key={guest.id} className="flex items-center justify-between gap-4 py-2.5 print:break-inside-avoid">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="w-7 text-right text-[11px] tabular-nums text-slate-400">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="w-7 text-right text-[11px] tabular-nums text-app-ink-muted">{String(index + 1).padStart(2, "0")}</span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{guest.name}</p>
-                    {guest.phone && <p className="mt-0.5 text-[10px] text-slate-500">{guest.phone}</p>}
+                    {guest.phone && <p className="mt-0.5 text-[10px] text-app-ink-muted">{guest.phone}</p>}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  {guest.status === "confirmed" && guest.companionCount > 0 && <span className="text-[10px] text-slate-500">+{guest.companionCount}</span>}
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold">{labels[guest.status]}</span>
+                  {guest.status === "confirmed" && guest.companionCount > 0 && <span className="text-[10px] text-app-ink-muted">+{guest.companionCount}</span>}
+                  <span className="rounded-full bg-app-surface-muted px-2.5 py-1 text-[10px] font-semibold">{labels[guest.status]}</span>
                 </div>
               </div>
             ))}
             {legacy.map((name, index) => (
               <div key={`legacy-${index}`} className="flex items-center justify-between py-2.5 print:break-inside-avoid">
-                <p className="text-sm font-medium"><span className="mr-3 text-[11px] text-slate-400">{String(guests.length + index + 1).padStart(2, "0")}</span>{name}</p>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold">Confirmado</span>
+                <p className="text-sm font-medium"><span className="mr-3 text-[11px] text-app-ink-muted">{String(guests.length + index + 1).padStart(2, "0")}</span>{name}</p>
+                <span className="rounded-full bg-app-surface-muted px-2.5 py-1 text-[10px] font-semibold">Confirmado</span>
               </div>
             ))}
           </div>
@@ -107,13 +108,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <footer className="mx-8 border-t-2 border-app-brand/20 py-5">
           <p className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-app-brand-ink"><UsersRound className="size-4" /> Resumo final</p>
           <p className="mt-1 font-heading text-lg font-semibold">{confirmed + companions} pessoa(s) confirmada(s)</p>
-          <p className="mt-0.5 text-xs text-slate-500">Inclui {companions} acompanhante(s). {declined} recusa(s).</p>
+          <p className="mt-0.5 text-xs text-app-ink-muted">Inclui {companions} acompanhante(s). {declined} recusa(s).</p>
         </footer>
       </article>
       <style>{`
         @page { size: A4; margin: 14mm; }
         @media print {
-          html, body { background: #fff !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+          html, body { background: var(--cp-print-paper) !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
         }
       `}</style>
     </main>

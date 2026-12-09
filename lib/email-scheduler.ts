@@ -1,9 +1,10 @@
 import dbConnect from "@/lib/mongodb";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { lockGuestForWrite } from "@/lib/privacy/guard";
 import { getAdminSettingsRecord, getSmtpSettings } from "@/lib/admin-settings";
 import {
   isSmtpConfigured,
   sendNotificationEmail,
-  describeSmtpError,
 } from "@/lib/smtp";
 import {
   DEFAULT_EMAIL_TEMPLATES,
@@ -94,6 +95,7 @@ function decideForMaybe(
 }
 
 async function attemptSend(input: {
+  accountId: string;
   eventId: string;
   guestName: string;
   guestPhone: string;
@@ -113,29 +115,42 @@ async function attemptSend(input: {
     username: string;
     password: string;
   };
-}): Promise<"sent" | "failed" | "already_sent" | "exhausted"> {
+}): Promise<"sent" | "failed" | "already_sent" | "exhausted" | "skipped"> {
   const previous = input.previousKey
     ? await EmailNotificationDB.findOne({ dedupeKey: input.previousKey }).select("status").lean()
     : null;
   if (previous?.status === "sent") return "already_sent";
 
   const attemptedAt = new Date();
-  let row = await EmailNotificationDB.findOneAndUpdate({
-    dedupeKey: input.dedupeKey, status: { $in: ["pending", "failed"] }, attemptCount: { $lt: MAX_ATTEMPTS },
-  }, {
-    $set: { status: "processing", attemptedAt }, $inc: { attemptCount: 1 },
-  }, { new: true });
-  if (!row) {
-    try {
-      row = await EmailNotificationDB.create({
-        eventId: input.eventId, guestName: input.guestName, guestPhone: input.guestPhone,
+  let row;
+  try {
+    row = await withDbTransaction(async session => {
+      if (!await lockGuestForWrite(input.accountId, session)) return null;
+      if (!await GuestAccountDB.exists({ _id: input.accountId, email: input.email, emailNotificationsEnabled: { $ne: false } }).session(session)) return null;
+      const claimed = await EmailNotificationDB.findOneAndUpdate({
+        dedupeKey: input.dedupeKey, status: { $in: ["pending", "failed"] }, attemptCount: { $lt: MAX_ATTEMPTS },
+      }, {
+        $set: { status: "processing", attemptedAt, accountId: input.accountId }, $inc: { attemptCount: 1 },
+      }, { new: true, session });
+      if (claimed) return claimed;
+      const [created] = await EmailNotificationDB.create([{
+        eventId: input.eventId, accountId: input.accountId, guestName: input.guestName, guestPhone: input.guestPhone,
         email: input.email, type: input.type, status: "processing", dedupeKey: input.dedupeKey,
         attemptedAt, attemptCount: 1,
-      });
-    } catch (error) {
-      if (isDuplicateKeyError(error)) return "already_sent";
-      throw error;
-    }
+      }], { session });
+      return created;
+    });
+  } catch (error) {
+    if (isDuplicateKeyError(error)) return "already_sent";
+    throw error;
+  }
+  if (!row) return "skipped";
+  // Recheck immediately before external IO. A message already accepted by SMTP cannot be recalled.
+  const recipient = await GuestAccountDB.exists({ _id: input.accountId, active: { $ne: false }, email: input.email, emailVerified: true, emailNotificationsEnabled: { $ne: false } });
+  const stillClaimed = await EmailNotificationDB.exists({ _id: row._id, status: "processing", accountId: input.accountId, email: input.email, attemptedAt });
+  if (!recipient || !stillClaimed) {
+    await EmailNotificationDB.updateOne({ _id: row._id, status: "processing" }, { $set: { status: "skipped", email: "", guestName: "", guestPhone: "", error: "" } });
+    return "skipped";
   }
 
   let status: "sent" | "failed" | "unknown" = "sent";
@@ -149,7 +164,7 @@ async function attemptSend(input: {
     const declined = typeof smtpError.responseCode === "number" && smtpError.responseCode >= 400;
     const beforeDelivery = smtpError.command && ["CONN", "EHLO", "AUTH", "MAIL FROM", "RCPT TO"].includes(smtpError.command);
     status = declined || beforeDelivery ? "failed" : "unknown";
-    message = describeSmtpError(error);
+    message = "SMTP_DELIVERY_FAILED";
   }
   await EmailNotificationDB.updateOne({ _id: row._id, status: "processing" }, {
     $set: { status, accepted: status === "sent", error: message },
@@ -158,6 +173,7 @@ async function attemptSend(input: {
 }
 
 async function recordSkip(input: {
+  accountId?: string;
   eventId: string;
   guestName: string;
   guestPhone: string;
@@ -167,18 +183,18 @@ async function recordSkip(input: {
   recipientId?: string;
 }) {
   const dedupeKey = `${input.eventId}:${input.recipientId ?? input.guestPhone}:${input.type}:skip`;
+  const value = {
+    eventId: input.eventId, accountId: input.accountId ?? null,
+    guestName: input.accountId ? input.guestName : "", guestPhone: input.accountId ? input.guestPhone : "",
+    email: input.accountId ? input.email : "", type: input.type, status: "skipped", error: input.reason,
+    dedupeKey, attemptCount: 0,
+  };
   try {
-    await EmailNotificationDB.create({
-      eventId: input.eventId,
-      guestName: input.guestName,
-      guestPhone: input.guestPhone,
-      email: input.email,
-      type: input.type,
-      status: "skipped",
-      error: input.reason,
-      dedupeKey,
-      attemptCount: 0,
+    if (input.accountId) await withDbTransaction(async session => {
+      if (!await lockGuestForWrite(input.accountId!, session, false)) return;
+      await EmailNotificationDB.create([value], { session });
     });
+    else await EmailNotificationDB.create(value);
   } catch (error) {
     if (!isDuplicateKeyError(error)) throw error;
   }
@@ -287,7 +303,7 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
     if (rsvps.length === 0) continue;
 
     const accountIds = rsvps.flatMap((rsvp) => rsvp.accountId ? [rsvp.accountId] : []);
-    const accounts = await GuestAccountDB.find({ _id: { $in: accountIds } })
+    const accounts = await GuestAccountDB.find({ _id: { $in: accountIds }, active: { $ne: false } })
       .select("phone email emailVerified emailNotificationsEnabled")
       .lean();
     const accountById = new Map<string, GuestEmailInfo>(
@@ -327,6 +343,7 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
 
       if (!email || account?.emailVerified !== true) {
         await recordSkip({
+          accountId: rsvp.accountId ? String(rsvp.accountId) : undefined,
           eventId: String(event._id),
           guestName: rsvp.name,
           guestPhone: rsvp.phone ?? "",
@@ -343,6 +360,7 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
 
       if (account?.emailNotificationsEnabled === false) {
         await recordSkip({
+          accountId: rsvp.accountId ? String(rsvp.accountId) : undefined,
           eventId: String(event._id),
           guestName: rsvp.name,
           guestPhone: rsvp.phone ?? "",
@@ -382,15 +400,16 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
             organizerContact,
           }), link_convite: publicAppUrl + "/convidado" },
         );
-      } catch (error) {
+      } catch {
         await recordSkip({
+          accountId: rsvp.accountId ? String(rsvp.accountId) : undefined,
           eventId: String(event._id),
           guestName: rsvp.name,
           guestPhone: rsvp.phone ?? "",
           recipientId: String(rsvp._id),
           email,
           type: decision.type,
-          reason: error instanceof Error ? error.message : "Modelo inválido",
+          reason: "NOTIFICATION_TEMPLATE_INVALID",
         });
         result.skipped += 1;
         continue;
@@ -398,6 +417,7 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
 
       const dedupeKey = `${String(event._id)}:rsvp:${rsvp._id}:${decision.type}`;
       const outcome = await attemptSend({
+        accountId: String(rsvp.accountId),
         eventId: String(event._id),
         guestName: rsvp.name,
         guestPhone: rsvp.phone ?? "",
@@ -414,6 +434,7 @@ export async function runEmailNotificationCycle(): Promise<EmailCycleResult> {
       if (outcome === "sent") result.sent += 1;
       else if (outcome === "failed") result.failed += 1;
       else if (outcome === "already_sent") result.alreadySent += 1;
+      else if (outcome === "skipped") result.skipped += 1;
     }
   }
 
@@ -446,6 +467,7 @@ export async function sendDeclinedFollowUp(input: {
 
   if (!email || account?.emailVerified !== true) {
     await recordSkip({
+      accountId: input.accountId,
       eventId: input.eventId,
       guestName: input.guestName,
       guestPhone: input.phone,
@@ -460,6 +482,7 @@ export async function sendDeclinedFollowUp(input: {
 
   if (account?.emailNotificationsEnabled === false) {
     await recordSkip({
+      accountId: input.accountId,
       eventId: input.eventId,
       guestName: input.guestName,
       guestPhone: input.phone,
@@ -493,20 +516,22 @@ export async function sendDeclinedFollowUp(input: {
         organizerContact: organizerIdentity.contact,
       }),
     );
-  } catch (error) {
+  } catch {
     await recordSkip({
+      accountId: input.accountId,
       eventId: input.eventId,
       guestName: input.guestName,
       guestPhone: input.phone,
       email,
       type: "declined_followup",
-      reason: error instanceof Error ? error.message : "Modelo inválido",
+      reason: "NOTIFICATION_TEMPLATE_INVALID",
     });
     return "skipped";
   }
 
   const dedupeKey = `${input.eventId}:account:${input.accountId}:declined_followup`;
   return attemptSend({
+    accountId: input.accountId,
     eventId: input.eventId,
     guestName: input.guestName,
     guestPhone: input.phone,

@@ -1,3 +1,5 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
+import { getAdminSession } from "@/lib/admin-auth";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -12,9 +14,9 @@ import * as z from "zod";
 type RouteContext = { params: Promise<{ id: string }> };
 const DecisionSchema = z.object({
   decision: z.enum(["approved", "rejected"]),
-});
+}).strict();
 
-export async function PATCH(request: NextRequest, { params }: RouteContext) {
+async function handlePATCH(request: NextRequest, { params }: RouteContext) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
   const { id } = await params;
@@ -38,67 +40,61 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     // O painel administrativo só recebe avisos de eventos legados sem organização.
     const legacyEventIds = await EventDB.distinct("_id", { organizationId: null });
     const adminEventScope = { eventId: { $in: legacyEventIds } };
-    const application = await ParticipationRequestDB.findOne({ _id: id, ...adminEventScope });
-    if (!application) {
-      return NextResponse.json({ message: "Pedido não encontrado" }, { status: 404 });
-    }
-    if (application.status !== "pending") {
-      return NextResponse.json(
-        { message: "Este pedido já foi analisado" },
-        { status: 409 },
-      );
-    }
-
-    if (result.data.decision === "approved") {
-      const event = await EventDB.findOne({ _id: application.eventId, organizationId: null, archivedAt: null }).select(
-        "allowCompanions rsvpDeadline",
-      );
-      if (!event) {
-        return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
+    return await withDbTransaction(async (session) => {
+      const application = await ParticipationRequestDB.findOne({ _id: id, ...adminEventScope }).session(session);
+      if (!application) {
+        return NextResponse.json({ message: "Pedido não encontrado" }, { status: 404 });
       }
-      if (event.rsvpDeadline && event.rsvpDeadline.getTime() <= Date.now()) {
-        return NextResponse.json(
-          { message: "O prazo de confirmação deste evento foi encerrado" },
-          { status: 410 },
-        );
+      if (application.status !== "pending") {
+        return NextResponse.json({ message: "Este pedido já foi analisado" }, { status: 409 });
       }
 
-      if (!application.accountId && !application.phone) {
-        return NextResponse.json(
-          { message: "O pedido não tem um convidado vinculado." },
-          { status: 409 },
-        );
-      }
-      const guest = { eventId: application.eventId, ...(application.accountId
-        ? { accountId: application.accountId } : { accountId: null, phone: application.phone }) };
-      await withDbTransaction(async (session) => {
+      if (result.data.decision === "approved") {
+        const event = await EventDB.findOne({ _id: application.eventId, organizationId: null, archivedAt: null })
+          .select("allowCompanions rsvpDeadline").session(session);
+        if (!event) return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
+        if (event.rsvpDeadline && event.rsvpDeadline.getTime() <= Date.now()) {
+          return NextResponse.json({ message: "O prazo de confirmação deste evento foi encerrado" }, { status: 410 });
+        }
+        if (!application.accountId && !application.phone) {
+          return NextResponse.json({ message: "O pedido não tem um convidado vinculado." }, { status: 409 });
+        }
+        const guest = { eventId: application.eventId, ...(application.accountId
+          ? { accountId: application.accountId } : { accountId: null, phone: application.phone }) };
         if (!(await RSVPDB.exists(guest).session(session))) await requireGuestCapacity(application.eventId, session, 1);
         await RSVPDB.updateOne(guest, { $setOnInsert: {
           name: application.guestName,
           ...(application.accountId ? { phone: application.phone } : {}),
           status: "pending", companionCount: 0,
         } }, { session, upsert: true, runValidators: true });
-      });
-    }
+      }
 
-    application.status = result.data.decision;
-    application.adminReadAt = new Date();
-    application.guestReadAt = null;
-    application.guestDismissedAt = null;
-    await application.save();
-    return NextResponse.json({
-      message:
-        result.data.decision === "approved"
-          ? "Pedido aprovado; o convidado já pode responder ao evento"
-          : "Pedido recusado",
-      status: application.status,
+      // The request decision and resulting RSVP commit together; a retry sees
+      // the committed decision and cannot approve/reject it a second time.
+      application.status = result.data.decision;
+      application.adminReadAt = new Date();
+      application.guestReadAt = null;
+      application.guestDismissedAt = null;
+      await application.save({ session });
+      return NextResponse.json({
+        message: result.data.decision === "approved"
+          ? "Pedido aprovado; o convidado já pode responder ao evento" : "Pedido recusado",
+        status: application.status,
+      });
     });
   } catch (error) {
     if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
-    console.error("Erro ao decidir pedido de participação:", error);
+    logApiError("/api/dashboard/notifications/[id]");
     return NextResponse.json(
       { message: "Não foi possível atualizar o pedido" },
       { status: 500 },
     );
   }
 }
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/dashboard/notifications/[id]", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePATCH);

@@ -35,15 +35,18 @@ export async function readBrandLogo() {
 
 export async function uploadBrandLogo(data: string) {
   if (!validBrandLogoData(data)) throw new Error("Imagem inválida.");
+  const { sanitizeImage } = await import("@/lib/image-sanitizer");
+  const clean = await sanitizeImage(Buffer.from(data.split(",")[1], "base64"), "image/png", 675_000, "png");
+  const sanitizedData = "data:image/png;base64," + clean.bytes.toString("base64");
   const { cloudName, apiKey, apiSecret } = await getCloudinaryCredentials();
   if (!cloudName || !apiKey || !apiSecret) throw new Error("Configure o Cloudinary antes de enviar uma logo.");
   const publicId = "conviteplus/branding/" + randomUUID();
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const signature = createHash("sha1").update("overwrite=false&public_id=" + publicId + "&timestamp=" + timestamp + apiSecret).digest("hex");
+  const signature = createHash("sha256").update("overwrite=false&public_id=" + publicId + "&timestamp=" + timestamp + apiSecret).digest("hex");
   const response = await fetch("https://api.cloudinary.com/v1_1/" + encodeURIComponent(cloudName) + "/image/upload", {
     method: "POST",
-    body: new URLSearchParams({ file: data, overwrite: "false", public_id: publicId, timestamp, signature, api_key: apiKey }),
-    cache: "no-store", signal: AbortSignal.timeout(20000),
+    body: new URLSearchParams({ file: sanitizedData, overwrite: "false", public_id: publicId, timestamp, signature, api_key: apiKey }),
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20000),
   });
   const result = await response.json() as { secure_url?: string; public_id?: string; resource_type?: string; format?: string };
   const asset = managedBrandLogo(result.secure_url);

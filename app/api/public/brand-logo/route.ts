@@ -1,18 +1,31 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readBrandLogo } from "@/lib/brand-logo";
 
 const headers = { "Cache-Control": "no-store, max-age=0", "X-Content-Type-Options": "nosniff" };
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const icon = new URL(request.url).searchParams.get("variant") === "icon";
   try {
     const logo = await readBrandLogo();
     if (logo) return new Response(null, { status: 307, headers: { ...headers, Location: logo } });
-  } catch (error) {
-    console.error("Não foi possível consultar a identidade visual:", error);
+  } catch {
+    logApiError("/api/public/brand-logo");
   }
   // The original assets remain bundled as the default, even if the database is unavailable.
   const bytes = await readFile(join(process.cwd(), "public", "images", icon ? "logoIcon.png" : "logo.png"));
   return new Response(new Uint8Array(bytes), { headers: { ...headers, "Content-Type": "image/png" } });
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/public/brand-logo",
+  kind: "asset",
+  body: { type: "none" },
+  origin: "none",
+  rate: "none",
+  reason: "Bounded stateless or bundled public response; preserve availability without a database rate dependency.",
+  response: "preserve",
+  cache: "preserve"
+}, handleGET);

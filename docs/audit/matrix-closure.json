@@ -1,0 +1,223 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-12-08",
+  "repository": "coddex-developer/conviteplus",
+  "source": "GitHub Actions completed job logs; Matrix evidence emitted by scripts/verify-invitation-matrix.mjs",
+  "planned": 3828,
+  "complete": 3828,
+  "captures": 10208,
+  "missing": 0,
+  "errors": 0,
+  "manualReviewScope": "Representative sample only; no claim of manual review of all captures",
+  "jobs": [
+    {
+      "effect": "none",
+      "runId": 48088150809,
+      "jobId": 147554201082,
+      "completeness": [
+        {
+          "scope": "none",
+          "expected": 348,
+          "complete": 348,
+          "missing": 0,
+          "errors": 0,
+          "captures": 928,
+          "bytes": 955763026
+        }
+      ],
+      "passes": [
+        "348 passed (15.2m)"
+      ]
+    },
+    {
+      "effect": "reveal",
+      "runId": 48091106341,
+      "jobId": 147624834628,
+      "completeness": [
+        {
+          "scope": "reveal",
+          "expected": 348,
+          "complete": 348,
+          "missing": 0,
+          "errors": 0,
+          "captures": 928,
+          "bytes": 956850186
+        }
+      ],
+      "passes": [
+        "348 passed (15.5m)"
+      ]
+    },
+    {
+      "effect": "fireworks",
+      "runId": 48091106341,
+      "jobId": 147624836840,
+      "completeness": [
+        {
+          "scope": "fireworks",
+          "expected": 348,
+          "complete": 348,
+          "missing": 0,
+          "errors": 0,
+          "captures": 928,
+          "bytes": 961100902
+        }
+      ],
+      "passes": [
+        "348 passed (15.8m)"
+      ]
+    },
+    {
+      "effect": "premium-confetti",
+      "runId": 48091106341,
+      "jobId": 147624837677,
+      "completeness": [
+        {
+          "scope": "premium-confetti",
+          "expected": 348,
+          "complete": 348,
+          "missing": 0,
+          "errors": 0,
+          "captures": 928,
+          "bytes": 963583209
+        }
+      ],
+      "passes": [
+        "348 passed (11.0m)"
+      ]
+    },
+    {
+      "effect": "stars",
+      "runId": 48091106341,
+      "jobId": 147624909506,
+      "completeness": [
+        {
+          "scope": "stars",
+          "expected": 348,
+          "complete": 348,
+          "missing": 0,
+          "errors": 0,
+          "captures": 928,
+          "bytes": 957217631
+        }
+      ],
+      "passes": [
+        "348 passed (15.3m)"
+      ]
+    },
+    {
+      "effect": "magic",
+      "runId": 48091106341,
+      "jobId": 147624935599,
+      "completeness": [
+        {
+          "scope": "magic",
+          "expected": 348,
+          "complete": 348,
+          "missing": 0,
+          "errors": 0,
+          "captures": 928,
+          "bytes": 958088135
+        }
+      ],
+      "passes": [
+        "348 passed (12.6m)"
+      ]
+    },
+    {
+      "effect": "confetti",
+      "runId": 48091106341,
+      "jobId": 147624944798,
+      "completeness": [
+        {
+          "scope": "confetti",
+          "expected": 348,
+          "complete": 348,
+          "missing": 0,
+          "errors": 0,
+          "captures": 928,
+          "bytes": 957993696
+        }
+      ],
+      "passes": [
+        "348 passed (10.4m)"
+      ]
+    },
+    {
+      "effect": "petals",
+      "runId": 48091106341,
+      "jobId": 147624945844,
+      "completeness": [
+        {
+          "scope": "petals",
+          "expected": 348,
+          "complete": 348,
+          "missing": 0,
+          "errors": 0,
+          "captures": 928,
+          "bytes": 957453930
+        }
+      ],
+      "passes": [
+        "348 passed (12.0m)"
+      ]
+    },
+    {
+      "effect": "hearts",
+      "runId": 48091106341,
+      "jobId": 147624956734,
+      "completeness": [
+        {
+          "scope": "hearts",
+          "expected": 348,
+          "complete": 348,
+          "missing": 0,
+          "errors": 0,
+          "captures": 928,
+          "bytes": 957347131
+        }
+      ],
+      "passes": [
+        "348 passed (12.5m)"
+      ]
+    },
+    {
+      "effect": "rising-hearts",
+      "runId": 48091106341,
+      "jobId": 147624958183,
+      "completeness": [
+        {
+          "scope": "rising-hearts",
+          "expected": 348,
+          "complete": 348,
+          "missing": 0,
+          "errors": 0,
+          "captures": 928,
+          "bytes": 962155264
+        }
+      ],
+      "passes": [
+        "348 passed (12.3m)"
+      ]
+    },
+    {
+      "effect": "rising-petals",
+      "runId": 48091106341,
+      "jobId": 147624960576,
+      "completeness": [
+        {
+          "scope": "rising-petals",
+          "expected": 348,
+          "complete": 348,
+          "missing": 0,
+          "errors": 0,
+          "captures": 928,
+          "bytes": 962381361
+        }
+      ],
+      "passes": [
+        "348 passed (15.7m)"
+      ]
+    }
+  ]
+}

@@ -1,5 +1,6 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/admin-auth";
+import { getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
 import { MAX_BRAND_LOGO_DATA_LENGTH, readBrandLogo, uploadBrandLogo, validBrandLogoData } from "@/lib/brand-logo";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { recordAudit } from "@/lib/audit";
@@ -8,7 +9,7 @@ import dbConnect from "@/lib/mongodb";
 
 const headers = { "Cache-Control": "private, no-store" };
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   try {
     if (!await getAdminSession(request)) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401, headers });
     return NextResponse.json({ customized: Boolean(await readBrandLogo()) }, { headers });
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     const actor = await getAdminSession(request);
     if (!actor) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401, headers });
@@ -40,7 +41,7 @@ export async function PATCH(request: NextRequest) {
     let logo = "";
     if (!reset) {
       try { logo = await uploadBrandLogo(input.logo as string); }
-      catch (error) { console.error("Falha no upload da logo:", error); return NextResponse.json({ message: "Não foi possível enviar a logo. Confira a configuração do Cloudinary." }, { status: 502, headers }); }
+      catch  { logApiError("/api/admin/branding"); return NextResponse.json({ message: "Não foi possível enviar a logo. Confira a configuração do Cloudinary." }, { status: 502, headers }); }
     }
     await dbConnect();
     await withDbTransaction(async (session) => {
@@ -50,8 +51,22 @@ export async function PATCH(request: NextRequest) {
       await recordAudit({ actorId: actor.id, role: "admin", resourceId: saved._id, action: reset ? "branding.logo.reset" : "branding.logo.update" }, session);
     });
     return NextResponse.json({ customized: Boolean(logo), message: reset ? "Logo original restaurada." : "Logo atualizada em toda a plataforma." }, { headers });
-  } catch (error) {
-    console.error("Falha ao salvar identidade visual:", error);
+  } catch  {
+    logApiError("/api/admin/branding");
     return NextResponse.json({ message: "Não foi possível salvar a logo." }, { status: 500, headers });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/admin/branding", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/admin/branding", kind: "private",
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 900100 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePATCH);

@@ -1,3 +1,5 @@
+import { withWebhookReplayProtection } from "@/lib/webhook-replay";
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import dbConnect from "@/lib/mongodb";
@@ -30,17 +32,10 @@ const notificationSchema = z.object({
 const objectId = /^[a-f0-9]{24}$/i;
 
 function getNotificationId(body: unknown, request: NextRequest) {
-  const queryId = request.nextUrl.searchParams.get("data.id") ?? request.nextUrl.searchParams.get("data_id");
-  if (queryId) return queryId;
-  if (typeof body === "object" && body !== null) {
-    const record = body as {
-      id?: string | number;
-      data?: { id?: string | number };
-    };
-    if (record.data?.id !== undefined) return String(record.data.id);
-    if (record.id !== undefined) return String(record.id);
-  }
-  return request.nextUrl.searchParams.get("id") ?? "";
+  const query = request.nextUrl.searchParams;
+  const supplied = ["data.id", "data_id", "id"].flatMap(key => query.getAll(key));
+  // The manifest's resource comes from the URL. Never substitute unsigned body data.
+  return supplied.length === 1 && /^[a-zA-Z0-9_-]{1,100}$/.test(supplied[0]) ? supplied[0] : "";
 }
 
 function isEmptyProbe(body: unknown, request: NextRequest) {
@@ -53,7 +48,7 @@ function isEmptyProbe(body: unknown, request: NextRequest) {
   return (body === null || emptyObject) && !signature && !requestId && !id;
 }
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ mode: string }> }) {
+async function handleGET(request: NextRequest, { params }: { params: Promise<{ mode: string }> }) {
   const { mode } = await params;
   if (mode !== "test" && mode !== "production") {
     return new NextResponse(null, { status: 404 });
@@ -64,17 +59,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   });
 }
 
-export async function HEAD(request: NextRequest, context: { params: Promise<{ mode: string }> }) {
-  return GET(request, context);
+async function handleHEAD(request: NextRequest, context: { params: Promise<{ mode: string }> }) {
+  return handleGET(request, context);
 }
 
-export async function OPTIONS(request: NextRequest, context: { params: Promise<{ mode: string }> }) {
-  const response = await GET(request, context);
+async function handleOPTIONS(request: NextRequest, context: { params: Promise<{ mode: string }> }) {
+  const response = await handleGET(request, context);
   response.headers.set("Allow", "GET, HEAD, POST, OPTIONS");
   return response;
 }
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ mode: string }> }) {
+async function handlePOST(request: NextRequest, { params }: { params: Promise<{ mode: string }> }) {
   const { mode } = await params;
   if (mode !== "test" && mode !== "production") {
     return new NextResponse(null, { status: 404 });
@@ -130,6 +125,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!["payment", "subscription_preapproval", "subscription_authorized_payment"].includes(type ?? "")) {
       return new NextResponse(null, { status: 204 });
     }
+    return await withWebhookReplayProtection("subscription:" + mode + ":" + type + ":" + id, requestId, signature, async () => {
     eventLog = await startWebhookEvent({ mode, type: type!, resourceId: id, requestId });
     const done = async () => {
       await finishWebhookEvent(eventLog, "processed");
@@ -260,7 +256,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           await notifyOrganizationOwner("subscription_cancelled",order.organizationId,{mode,dedupeKey:`subscription_cancelled:${cancelledSubscription._id}:${cancelledSubscription.expiresAt.toISOString()}`,payload:{planName:cancelledSubscription.planName,scheduled:cancelledSubscription.expiresAt.getTime()>Date.now(),expiresAt:cancelledSubscription.expiresAt.toISOString()}});
           const {flushOutboxSoon}=await import("@/lib/notifications/flush");flushOutboxSoon(3);
           }
-        }catch(error){console.error("Falha ao agendar aviso de cancelamento",error);}
+        }catch {logApiError("Falha ao agendar aviso de cancelamento");}
       }
     }
 
@@ -278,9 +274,42 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     return done();
-  } catch (error) {
-    await finishWebhookEvent(eventLog, "failed", error);
-    console.error("Erro ao processar webhook do Mercado Pago:", error);
+    });
+  } catch {
+    await finishWebhookEvent(eventLog, "failed");
+    logApiError("Erro ao processar webhook do Mercado Pago:");
     return new NextResponse(null, { status: 503 });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/mercado-pago/webhook/[mode]", kind: "public",
+  body: { type: "none" }, origin: "none",
+  rate: "none",
+  reason: "Sonda sem dados nem efeitos; protocolo GET/HEAD/OPTIONS do provedor.",
+  response: "preserve",
+}, handleGET);
+
+export const HEAD = withApiContract({
+  method: "HEAD", route: "/api/mercado-pago/webhook/[mode]", kind: "public",
+  body: { type: "none" }, origin: "none",
+  rate: "none",
+  reason: "Sonda sem dados nem efeitos; protocolo GET/HEAD/OPTIONS do provedor.",
+  response: "preserve",
+}, handleHEAD);
+
+export const OPTIONS = withApiContract({
+  method: "OPTIONS", route: "/api/mercado-pago/webhook/[mode]", kind: "public",
+  body: { type: "none" }, origin: "none",
+  rate: "none",
+  reason: "Sonda sem dados nem efeitos; protocolo GET/HEAD/OPTIONS do provedor.",
+  response: "preserve",
+}, handleOPTIONS);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/mercado-pago/webhook/[mode]", kind: "webhook",
+  body: { type: "raw", maxBytes: 8192 }, origin: "none",
+  rate: "none",
+  reason: "Assinatura Mercado Pago, validação de recebedor e conciliação idempotente; respostas de retry do provedor preservadas.",
+  response: "preserve",
+}, handlePOST);

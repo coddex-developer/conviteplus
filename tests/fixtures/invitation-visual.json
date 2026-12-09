@@ -1,0 +1,257 @@
+[
+  {
+    "key": "onda-de-seda",
+    "template": "onda-de-seda",
+    "layout": "curva",
+    "image": "/invite-assets/casal.jpg",
+    "id": "65a000000000000000000001"
+  },
+  {
+    "key": "retrato-em-arco",
+    "template": "retrato-em-arco",
+    "layout": "arco",
+    "image": "/invite-assets/casal.jpg",
+    "id": "65a000000000000000000002"
+  },
+  {
+    "key": "votos-editoriais",
+    "template": "votos-editoriais",
+    "layout": "margem",
+    "image": "/invite-assets/buque.jpg",
+    "id": "65a000000000000000000003"
+  },
+  {
+    "key": "jardim-emoldurado",
+    "template": "jardim-emoldurado",
+    "layout": "moldura",
+    "image": "/invite-assets/buque.jpg",
+    "id": "65a000000000000000000004"
+  },
+  {
+    "key": "corte-de-festa",
+    "template": "corte-de-festa",
+    "layout": "festa",
+    "image": "/invite-assets/bolo.jpg",
+    "id": "65a000000000000000000005"
+  },
+  {
+    "key": "ingresso-da-noite",
+    "template": "ingresso-da-noite",
+    "layout": "bilhete",
+    "image": "/invite-assets/festa.jpg",
+    "id": "65a000000000000000000006"
+  },
+  {
+    "key": "varal-de-festa",
+    "template": "varal-de-festa",
+    "layout": "varal",
+    "image": "/invite-assets/ursinho.jpg",
+    "id": "65a000000000000000000007"
+  },
+  {
+    "key": "luar-de-brincar",
+    "template": "luar-de-brincar",
+    "layout": "lua",
+    "image": "/invite-assets/baloes.jpg",
+    "id": "65a000000000000000000008"
+  },
+  {
+    "key": "pista-de-estrelas",
+    "template": "pista-de-estrelas",
+    "layout": "disco",
+    "image": "/invite-assets/festa.jpg",
+    "id": "65a000000000000000000009"
+  },
+  {
+    "key": "album-dos-quinze",
+    "template": "album-dos-quinze",
+    "layout": "polaroid",
+    "image": "/invite-assets/bolo.jpg",
+    "id": "65a00000000000000000000a"
+  },
+  {
+    "key": "colo-de-nuvem",
+    "template": "colo-de-nuvem",
+    "layout": "nuvem",
+    "image": "/invite-assets/ursinho.jpg",
+    "id": "65a00000000000000000000b"
+  },
+  {
+    "key": "janela-do-quarto",
+    "template": "janela-do-quarto",
+    "layout": "janela",
+    "image": "/invite-assets/ursinho.jpg",
+    "id": "65a00000000000000000000c"
+  },
+  {
+    "key": "primeiro-capitulo",
+    "template": "primeiro-capitulo",
+    "layout": "livro",
+    "image": "/invite-assets/ursinho.jpg",
+    "id": "65a00000000000000000000d"
+  },
+  {
+    "key": "dois-palpites",
+    "template": "dois-palpites",
+    "layout": "dueto",
+    "image": "/invite-assets/baloes.jpg",
+    "id": "65a00000000000000000000e"
+  },
+  {
+    "key": "envelope-surpresa",
+    "template": "envelope-surpresa",
+    "layout": "envelope",
+    "image": "/invite-assets/baloes.jpg",
+    "id": "65a00000000000000000000f"
+  },
+  {
+    "key": "dois-lados-da-historia",
+    "template": "dois-lados-da-historia",
+    "layout": "palpite",
+    "image": "/invite-assets/baloes.jpg",
+    "id": "65a000000000000000000010"
+  },
+  {
+    "key": "diploma-de-honra",
+    "template": "diploma-de-honra",
+    "layout": "diploma",
+    "image": "/invite-assets/formatura.jpg",
+    "id": "65a000000000000000000011"
+  },
+  {
+    "key": "cartaz-de-formatura",
+    "template": "cartaz-de-formatura",
+    "layout": "cartaz",
+    "image": "/invite-assets/formatura.jpg",
+    "id": "65a000000000000000000012"
+  },
+  {
+    "key": "lugar-a-mesa",
+    "template": "lugar-a-mesa",
+    "layout": "mesa",
+    "image": "/invite-assets/mesa.jpg",
+    "id": "65a000000000000000000013"
+  },
+  {
+    "key": "agenda-do-encontro",
+    "template": "agenda-do-encontro",
+    "layout": "agenda",
+    "image": "/invite-assets/mesa.jpg",
+    "id": "65a000000000000000000014"
+  },
+  {
+    "key": "aurora-de-cristal",
+    "template": "aurora-de-cristal",
+    "layout": "cristal",
+    "image": "/invite-assets/festa.jpg",
+    "id": "65a000000000000000000015"
+  },
+  {
+    "key": "retrato-dividido",
+    "template": "retrato-dividido",
+    "layout": "dividido",
+    "image": "/invite-assets/casal.jpg",
+    "id": "65a000000000000000000016"
+  },
+  {
+    "key": "poster-neon",
+    "template": "poster-neon",
+    "layout": "neon",
+    "image": "/invite-assets/festa.jpg",
+    "id": "65a000000000000000000017"
+  },
+  {
+    "key": "carta-dourada",
+    "template": "carta-dourada",
+    "layout": "carta",
+    "image": "/invite-assets/formatura.jpg",
+    "id": "65a000000000000000000018"
+  },
+  {
+    "key": "memorias-polaroid",
+    "template": "memorias-polaroid",
+    "layout": "memorias",
+    "image": "/invite-assets/baloes.jpg",
+    "id": "65a000000000000000000019"
+  },
+  {
+    "key": "blocos-contemporaneos",
+    "template": "blocos-contemporaneos",
+    "layout": "blocos",
+    "image": "/invite-assets/mesa.jpg",
+    "id": "65a00000000000000000001a"
+  },
+  {
+    "key": "legacy-classic",
+    "template": "classic",
+    "layout": "margem",
+    "image": "/invite-assets/casal.jpg",
+    "id": "65a00000000000000000001b"
+  },
+  {
+    "key": "legacy-celebration",
+    "template": "celebration",
+    "layout": "festa",
+    "image": "/invite-assets/bolo.jpg",
+    "id": "65a00000000000000000001c"
+  },
+  {
+    "key": "legacy-garden",
+    "template": "garden",
+    "layout": "moldura",
+    "image": "/invite-assets/ursinho.jpg",
+    "id": "65a00000000000000000001d"
+  },
+  {
+    "key": "custom-envelope",
+    "template": "retrato-em-arco",
+    "layout": "arco",
+    "image": "/invite-assets/casal.jpg",
+    "design": {
+      "opening": "envelope",
+      "colors": {
+        "background": "#101010",
+        "card": "#202020",
+        "text": "#eeeeee",
+        "button": "#ffcc00"
+      },
+      "titleFont": "dancing",
+      "bodyFont": "lora",
+      "photoPositionX": 25,
+      "photoPositionY": 70,
+      "effect": "fireworks",
+      "fireworksColor": "gold"
+    },
+    "id": "65a00000000000000000001e"
+  },
+  {
+    "key": "custom-magic",
+    "template": "aurora-de-cristal",
+    "layout": "cristal",
+    "image": "/invite-assets/festa.jpg",
+    "design": {
+      "opening": "magic",
+      "titleFont": "playfair",
+      "bodyFont": "geist",
+      "effect": "magic",
+      "photoWidth": 80
+    },
+    "id": "65a00000000000000000001f"
+  },
+  {
+    "key": "closed",
+    "template": "onda-de-seda",
+    "layout": "curva",
+    "image": "/invite-assets/casal.jpg",
+    "state": "closed",
+    "id": "65a000000000000000000020"
+  },
+  {
+    "key": "unpublished",
+    "template": "onda-de-seda",
+    "layout": "curva",
+    "image": "/invite-assets/casal.jpg",
+    "state": "unpublished",
+    "id": "65a000000000000000000021"
+  }
+]

@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { adminAuthorizationError, getAdminSession } from "@/lib/admin-auth";
 import {
   encryptAdminSecret,
@@ -40,15 +41,15 @@ async function getEmailSettingsForClient() {
   return { email: { ...email, hasPassword: Boolean(password) } };
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   try {
     await dbConnect();
     return NextResponse.json(await getEmailSettingsForClient());
-  } catch (error) {
-    console.error("Erro ao carregar configurações de e-mail:", error);
+  } catch  {
+    logApiError("/api/dashboard/email-settings");
     return NextResponse.json(
       { message: "Não foi possível carregar as configurações de e-mail" },
       { status: 500 },
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
 
   let body: unknown;
   try {
@@ -154,8 +155,8 @@ export async function PATCH(request: NextRequest) {
       message: "Configurações de e-mail salvas",
       settings: await getEmailSettingsForClient(),
     });
-  } catch (error) {
-    console.error("Erro ao salvar configurações de e-mail:", error);
+  } catch  {
+    logApiError("/api/dashboard/email-settings");
     return NextResponse.json(
       {
         message:
@@ -166,3 +167,17 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/dashboard/email-settings", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/dashboard/email-settings", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePATCH);

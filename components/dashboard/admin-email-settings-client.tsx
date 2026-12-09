@@ -1,5 +1,5 @@
 "use client";
-
+import { ControlInput, ControlSelect } from "@/components/ui/controls";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Mail, MailWarning, Send } from "lucide-react";
@@ -244,7 +244,7 @@ export function AdminEmailSettingsClient() {
               </p>
             </div>
             <label className="inline-flex cursor-pointer items-center gap-2">
-              <input
+              <ControlInput
                 checked={enabled}
                 className="size-4 accent-primary"
                 onChange={(event) => setEnabled(event.target.checked)}
@@ -257,9 +257,9 @@ export function AdminEmailSettingsClient() {
           </div>
 
           {configured ? (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-app-success/20 bg-app-success/[0.04] p-4 sm:p-5">
               <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-app-success/10 text-app-success-ink">
                   <Mail className="size-5" />
                 </span>
                 <div>
@@ -283,7 +283,7 @@ export function AdminEmailSettingsClient() {
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="block space-y-2">
               <span className="text-sm font-semibold">E-mail remetente</span>
-              <input
+              <ControlInput
                 autoComplete="email"
                 className={inputClass}
                 onChange={(event) => setFromEmail(event.target.value)}
@@ -294,7 +294,7 @@ export function AdminEmailSettingsClient() {
             </label>
             <label className="block space-y-2">
               <span className="text-sm font-semibold">Nome do remetente</span>
-              <input
+              <ControlInput
                 className={inputClass}
                 onChange={(event) => setFromName(event.target.value)}
                 placeholder="ConvitePlus"
@@ -303,7 +303,7 @@ export function AdminEmailSettingsClient() {
             </label>
             <label className="block space-y-2">
               <span className="text-sm font-semibold">Servidor SMTP</span>
-              <input
+              <ControlInput
                 autoComplete="off"
                 className={inputClass}
                 onChange={(event) => setHost(event.target.value)}
@@ -315,7 +315,7 @@ export function AdminEmailSettingsClient() {
             <div className="grid grid-cols-2 gap-4">
               <label className="block space-y-2">
                 <span className="text-sm font-semibold">Porta</span>
-                <input
+                <ControlInput
                   className={inputClass}
                   max={65535}
                   min={1}
@@ -327,7 +327,7 @@ export function AdminEmailSettingsClient() {
               </label>
               <label className="block space-y-2">
                 <span className="text-sm font-semibold">Criptografia</span>
-                <select
+                <ControlSelect
                   className={inputClass}
                   onChange={(event) =>
                     setEncryption(event.target.value as "ssl" | "starttls")
@@ -336,12 +336,12 @@ export function AdminEmailSettingsClient() {
                 >
                   <option value="ssl">SSL/TLS</option>
                   <option value="starttls">STARTTLS</option>
-                </select>
+                </ControlSelect>
               </label>
             </div>
             <label className="block space-y-2">
               <span className="text-sm font-semibold">Usuário SMTP</span>
-              <input
+              <ControlInput
                 autoComplete="off"
                 className={inputClass}
                 onChange={(event) => setUsername(event.target.value)}
@@ -351,7 +351,7 @@ export function AdminEmailSettingsClient() {
             </label>
             <label className="block space-y-2">
               <span className="text-sm font-semibold">Senha SMTP</span>
-              <input
+              <ControlInput
                 autoComplete="new-password"
                 className={inputClass}
                 onChange={(event) => setPassword(event.target.value)}
@@ -382,7 +382,7 @@ export function AdminEmailSettingsClient() {
                 <span className="text-sm font-semibold">
                   E-mail para receber o teste
                 </span>
-                <input
+                <ControlInput
                   className={inputClass}
                   onChange={(event) => setTestEmail(event.target.value)}
                   placeholder="voce@exemplo.com"
@@ -401,13 +401,13 @@ export function AdminEmailSettingsClient() {
               </Button>
             </div>
             {testedAt ? (
-              <div className="mt-3 flex items-center gap-2 text-sm text-emerald-700">
+              <div className="mt-3 flex items-center gap-2 text-sm text-app-success-ink">
                 <CheckCircle2 className="size-4" />
                 Conexão testada com sucesso em{" "}
                 {new Date(testedAt).toLocaleString("pt-BR")}.
               </div>
             ) : (
-              <div className="mt-3 flex items-center gap-2 text-sm text-amber-700">
+              <div className="mt-3 flex items-center gap-2 text-sm text-app-warning-ink">
                 <MailWarning className="size-4" />
                 Nenhum teste bem-sucedido registrado ainda.
               </div>

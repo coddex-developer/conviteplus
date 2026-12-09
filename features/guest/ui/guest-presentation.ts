@@ -1,0 +1,70 @@
+import { parseEventDateTime } from "@/lib/timezone";
+type DatedEvent = { dateOfEvent?: string; timeOfEvent?: string };
+type Response = { _id: string; status: string; event: DatedEvent & { eventName: string; rsvpDeadline?: string | null; deadlinePassed?: boolean } };
+export const guestEventFilters = ["all", "upcoming", "pending", "confirmed", "past"] as const;
+export type GuestEventFilter = typeof guestEventFilters[number];
+export function guestEventFilter(value: string | null): GuestEventFilter {
+  return guestEventFilters.includes(value as GuestEventFilter) ? value as GuestEventFilter : "all";
+}
+/** Event scheduling is expressed in the product's São Paulo civil time. */
+export function guestEventTime(event: DatedEvent): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(event.dateOfEvent ?? "")) return Number.POSITIVE_INFINITY;
+  const time = /^\d{2}:\d{2}$/.test(event.timeOfEvent ?? "") ? event.timeOfEvent : "23:59";
+  return parseEventDateTime(event.dateOfEvent!, time!)?.getTime() ?? Number.POSITIVE_INFINITY;
+}
+export function needsGuestResponse(row: Response, now: number): boolean {
+  return ["pending", "maybe"].includes(row.status) && !row.event.deadlinePassed &&
+    (!row.event.rsvpDeadline || Date.parse(row.event.rsvpDeadline) > now) && guestEventTime(row.event) >= now;
+}
+export function sortGuestEvents<T extends Response>(rows: T[], now: number): T[] {
+  return [...rows].sort((a, b) => {
+    const first = guestEventTime(a.event), second = guestEventTime(b.event);
+    const firstPast = first < now, secondPast = second < now;
+    if (firstPast !== secondPast) return firstPast ? 1 : -1;
+    const difference = firstPast ? second - first : first - second;
+    return Number.isNaN(difference) || difference === 0 ? a._id.localeCompare(b._id) : difference;
+  });
+}
+export function guestEventMatches(row: Response, filter: GuestEventFilter, now: number): boolean {
+  return filter === "all" || filter === "pending" && needsGuestResponse(row, now) ||
+    filter === "confirmed" && row.status === "confirmed" ||
+    filter === "upcoming" && guestEventTime(row.event) >= now || filter === "past" && guestEventTime(row.event) < now;
+}
+export function guestFilterHref(path: string, query: string, status: GuestEventFilter): string {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim().slice(0, 100));
+  if (status !== "all") params.set("status", status);
+  return path + (params.size ? "?" + params.toString() : "");
+}
+export function guestListReturnTo(value: unknown): string {
+  if (typeof value !== "string" || value.length > 600 || !value.startsWith("/convidado/convites")) return "/convidado/convites";
+  try {
+    const url = new URL(value, "https://return.invalid");
+    return url.origin === "https://return.invalid" && url.pathname === "/convidado/convites"
+      ? guestFilterHref(url.pathname, url.searchParams.get("q") ?? "", guestEventFilter(url.searchParams.get("status"))) : "/convidado/convites";
+  } catch { return "/convidado/convites"; }
+}
+export function ticketCatalogReturnTo(value: unknown): string {
+  if (typeof value !== "string" || value.length > 800 || !value.startsWith("/ingressos")) return "/ingressos";
+  try {
+    const url = new URL(value, "https://return.invalid");
+    if (url.origin !== "https://return.invalid" || url.pathname !== "/ingressos") return "/ingressos";
+    const params = new URLSearchParams();
+    for (const key of ["q", "city", "category"]) { const item = url.searchParams.get(key)?.trim().slice(0, 80); if (item) params.set(key, item); }
+    const date = url.searchParams.get("date"); if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) params.set("date", date);
+    return "/ingressos" + (params.size ? "?" + params.toString() : "");
+  } catch { return "/ingressos"; }
+}
+export function groupWalletTickets<T extends { eventId: string; eventDate?: string; eventTime?: string; id: string; usable: boolean }>(tickets: T[], now: number) {
+  const groups = new Map<string, { eventId: string; date: number; tickets: T[] }>();
+  for (const ticket of tickets) {
+    const group = groups.get(ticket.eventId) ?? { eventId: ticket.eventId, date: guestEventTime({ dateOfEvent: ticket.eventDate, timeOfEvent: ticket.eventTime }), tickets: [] };
+    group.tickets.push(ticket); groups.set(ticket.eventId, group);
+  }
+  return [...groups.values()].sort((a, b) => {
+    const firstPast = a.date < now, secondPast = b.date < now;
+    if (firstPast !== secondPast) return firstPast ? 1 : -1;
+    const difference = firstPast ? b.date - a.date : a.date - b.date;
+    return Number.isNaN(difference) || difference === 0 ? a.eventId.localeCompare(b.eventId) : difference;
+  }).map(group => ({ ...group, tickets: [...group.tickets].sort((a, b) => Number(b.usable) - Number(a.usable) || a.id.localeCompare(b.id)) }));
+}

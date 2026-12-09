@@ -1,4 +1,5 @@
 "use client";
+import { ControlInput } from "@/components/ui/controls";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -67,7 +68,7 @@ export function ProfilePhotoCrop({ file, onClose, onApply }: { file: File; onClo
             </div>
           </div>
         </div>
-        <label className="grid gap-2 text-sm font-medium">Tamanho do recorte<input type="range" min={Math.min(size.w,size.h)*.15} max={Math.min(size.w,size.h)} step={Math.min(size.w,size.h)/100} value={crop.side} onChange={e=>resize(Number(e.target.value))} /></label>
+        <label className="grid gap-2 text-sm font-medium">Tamanho do recorte<ControlInput type="range" min={Math.min(size.w,size.h)*.15} max={Math.min(size.w,size.h)} step={Math.min(size.w,size.h)/100} value={crop.side} onChange={e=>resize(Number(e.target.value))} /></label>
       </> : <p className="text-sm text-app-ink-muted">Abrindo foto…</p>}
       <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="button" disabled={!source} onClick={apply}>Confirmar recorte</Button></div>
     </DialogContent>

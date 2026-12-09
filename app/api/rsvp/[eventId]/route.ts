@@ -1,3 +1,5 @@
+import { lockGuestForWrite } from "@/lib/privacy/guard";
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import dbConnect from "@/lib/mongodb";
 import {
   getGuestSessionIdentity,
@@ -36,13 +38,13 @@ const CreateRSVPSchema = z.object({
   companionCount: CompanionCountSchema.default(0),
   childCompanionCount: CompanionCountSchema.optional(),
   invitationToken: z.string().max(60).optional(),
-  answers: z.record(z.string().max(80), z.string().trim().max(500)).default({}),
-});
+  answers: z.record(z.string().max(80), z.string().trim().max(500)).refine((answers) => Object.keys(answers).length <= 5).default({}),
+}).strict();
 const UpdateRSVPSchema = z.object({
   status: RSVPStatusSchema,
   companionCount: CompanionCountSchema.optional(),
   childCompanionCount: CompanionCountSchema.optional(),
-});
+}).strict();
 
 type RouteContext = { params: Promise<{ eventId: string }> };
 
@@ -70,7 +72,7 @@ function isDuplicateKeyError(error: unknown) {
 }
 
 
-export async function POST(request: NextRequest, { params }: RouteContext) {
+async function handlePOST(request: NextRequest, { params }: RouteContext) {
   const { eventId } = await params;
   if (!mongoose.Types.ObjectId.isValid(eventId)) {
     return NextResponse.json({ message: "Evento inválido" }, { status: 400 });
@@ -223,6 +225,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     const changed = !existing || existing.status !== result.data.status || existing.companionCount !== companionCount || (existing.childCompanionCount ?? 0) !== childCompanionCount || existing.name !== name || JSON.stringify(Object.entries(existing.answers instanceof Map ? Object.fromEntries(existing.answers) : existing.answers ?? {}).sort()) !== JSON.stringify(Object.entries(answers).sort());
     const fields = { name, accountId, phone, status: result.data.status, companionCount, childCompanionCount, answers, ...(changed ? { guestResponseAt: new Date(), guestResponseReadAt: null, guestResponseDismissedAt: null } : {}) };
     const response = await withDbTransaction(async (session) => {
+      if (!await lockGuestForWrite(accountId, session)) return null;
       await requireGuestCapacity(event._id, session, fields.status === "declined" ? 0 : 1 + companionCount, existing?._id);
       if (invitation.kind === "individual" && existing) {
           const valid = await IndividualInvitationDB.updateOne({
@@ -264,7 +267,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     if (changed) {
       try {
         await recordRSVPChanges({
-          eventId: event._id, guestName: name, phone: phone ?? "",
+          accountId, eventId: event._id, guestName: name, phone: phone ?? "",
           changes: [
             ...(!existing || existing.status !== response.status ? [{ field: "status" as const, from: existing?.status ?? "pending", to: response.status }] : []),
             ...(existing && existing.name !== name ? [{ field: "name" as const, from: existing.name, to: name }] : []),
@@ -272,7 +275,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
             ...((existing?.childCompanionCount ?? 0) !== childCompanionCount ? [{ field: "childCompanionCount" as const, from: existing?.childCompanionCount ?? 0, to: childCompanionCount }] : []),
           ],
         });
-      } catch (error) { console.error("Falha ao registrar notificação RSVP:", error); }
+      } catch { logApiError("/api/rsvp/[eventId]"); }
       await sendRsvpResponseEmails({ eventId, accountId, name, status: result.data.status, companionCount, childCompanionCount, updated: Boolean(existing && existing.status !== "pending") });
     }
 
@@ -298,7 +301,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         { status: 409 },
       );
     }
-    console.error("Erro ao salvar confirmação:", error);
+    logApiError("/api/rsvp/[eventId]");
     return NextResponse.json(
       { message: "Não foi possível registrar sua resposta" },
       { status: 500 },
@@ -306,7 +309,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: RouteContext) {
+async function handlePATCH(request: NextRequest, { params }: RouteContext) {
   const { eventId } = await params;
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return guestAuthorizationError();
@@ -382,6 +385,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ message: "O número de crianças não pode superar o total de acompanhantes." }, { status: 400 });
     }
     const response = await withDbTransaction(async (session) => {
+      if (!await lockGuestForWrite(accountId, session)) return null;
       await requireGuestCapacity(event._id, session, update.status === "declined" ? 0 : 1 + count, existing._id);
       return RSVPDB.findOneAndUpdate(
       {
@@ -403,24 +407,43 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     if (existing.status !== response.status || existing.companionCount !== count || (existing.childCompanionCount ?? 0) !== childCompanionCount) {
       try {
         await recordRSVPChanges({
-          eventId: event._id, guestName: response.name, phone,
+          accountId, eventId: event._id, guestName: response.name, phone,
           changes: [
             ...(existing.status !== response.status ? [{ field: "status" as const, from: existing.status, to: response.status }] : []),
             ...(existing.companionCount !== count ? [{ field: "companionCount" as const, from: existing.companionCount, to: count }] : []),
             ...((existing.childCompanionCount ?? 0) !== childCompanionCount ? [{ field: "childCompanionCount" as const, from: existing.childCompanionCount ?? 0, to: childCompanionCount }] : []),
           ],
         });
-      } catch (error) { console.error("Falha ao registrar notificação RSVP:", error); }
+      } catch { logApiError("/api/rsvp/[eventId]"); }
       await sendRsvpResponseEmails({ eventId, accountId, name: response.name, status: result.data.status, companionCount: count, childCompanionCount, updated: existing.status !== "pending" });
     }
 
     return NextResponse.json({ message: "Resposta atualizada" });
   } catch (error) {
     if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
-    console.error("Erro ao atualizar confirmação:", error);
+    logApiError("/api/rsvp/[eventId]");
     return NextResponse.json(
       { message: "Não foi possível atualizar sua resposta" },
       { status: 500 },
     );
   }
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/rsvp/[eventId]",
+  kind: "capability",
+  body: { type: "json", maxBytes: 24576 },
+  origin: "same-origin",
+  rate: { limit: 20, seconds: 60 }
+}, handlePOST);
+
+export const PATCH = withApiContract({
+  method: "PATCH",
+  route: "/api/rsvp/[eventId]",
+  kind: "private",
+  authorize: async (request) => { const actor = await getGuestSessionIdentity(request); return actor ? { subject: actor.accountId } : null; },
+  body: { type: "json", maxBytes: 2048 },
+  origin: "same-origin",
+  rate: { limit: 30, seconds: 60 }
+}, handlePATCH);

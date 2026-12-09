@@ -3,7 +3,7 @@ on:
   push:
     branches: [internal-ticketing-integration, master]
   pull_request:
-    branches: [master]
+    branches: [master, refactor/phase-3-api-foundation, refactor/phases-0-4-integration, 'refactor/phase-5-*']
 permissions:
   contents: read
   security-events: write
@@ -13,12 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: github/codeql-action/init@v4
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: javascript-typescript
           queries: security-extended
           build-mode: none
-      - uses: github/codeql-action/analyze@v4
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4

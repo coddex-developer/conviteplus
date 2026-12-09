@@ -1,4 +1,9 @@
 "use client";
+
+import { prepareImageForUpload } from "@/lib/client-image-upload";
+
+import { ControlButton, ControlInput } from "@/components/ui/controls";
+import {TimePicker} from "@/components/ui/time-picker";
 import { SchedulePicker } from "@/components/ui/schedule-picker";
 
 
@@ -82,7 +87,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
   const [saving, setSaving] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
-  const [imageSource, setImageSource] = useState<ImageSource>("url");
+  const [imageSource, setImageSource] = useState<ImageSource>(event ? "url" : "upload");
   const [locationSource, setLocationSource] =
     useState<LocationSource>("manual");
   const [locationQuery, setLocationQuery] = useState("");
@@ -199,73 +204,14 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
       throw new Error("A imagem deve ter no máximo 5 MB.");
     }
 
-    const signatureResponse = await fetch("/api/dashboard/uploads/image", {
-      method: "POST",
-      cache: "no-store",
+    const body = new FormData();
+    body.set("file", await prepareImageForUpload(file));
+    const response = await fetch("/api/dashboard/uploads/image", {
+      method: "POST", body, cache: "no-store", signal: AbortSignal.timeout(60_000),
     });
-    const signatureData = (await signatureResponse.json()) as {
-      cloudName?: string;
-      apiKey?: string;
-      timestamp?: number;
-      folder?: string;
-      publicId?: string;
-      signature?: string;
-      message?: string;
-    };
-    if (
-      !signatureResponse.ok ||
-      !signatureData.cloudName ||
-      !signatureData.apiKey ||
-      !signatureData.timestamp ||
-      !signatureData.folder ||
-      !signatureData.publicId ||
-      !signatureData.signature
-    ) {
-      throw new Error(
-        signatureData.message ?? "Não foi possível preparar o envio.",
-      );
-    }
-
-    const uploadData = new FormData();
-    uploadData.set("file", file);
-    uploadData.set("api_key", signatureData.apiKey);
-    uploadData.set("timestamp", String(signatureData.timestamp));
-    uploadData.set("folder", signatureData.folder);
-    uploadData.set("public_id", signatureData.publicId);
-    uploadData.set("signature", signatureData.signature);
-    const uploadResponse = await fetch(
-      `https://api.cloudinary.com/v1_1/${encodeURIComponent(signatureData.cloudName)}/image/upload`,
-      { method: "POST", body: uploadData },
-    );
-    const uploadResult = (await uploadResponse.json()) as {
-      secure_url?: string;
-      resource_type?: string;
-      error?: { message?: string };
-    };
-    const imageUrl = uploadResult.secure_url;
-    if (
-      !uploadResponse.ok ||
-      uploadResult.resource_type !== "image" ||
-      typeof imageUrl !== "string" ||
-      !imageUrl.startsWith("https://res.cloudinary.com/")
-    ) {
-      const cloudinaryError = uploadResult.error?.message;
-      if (
-        cloudinaryError &&
-        /forbidden|missing permissions|actions\s*=\s*\["?create/i.test(
-          cloudinaryError,
-        )
-      ) {
-        throw new Error(
-          "O Cloudinary bloqueou a criação do upload por falta de permissão. Peça ao administrador da conta para liberar a permissão de upload/criação para esta API Key ou configure uma chave com esse acesso.",
-        );
-      }
-      throw new Error(
-        cloudinaryError ?? "O Cloudinary não conseguiu armazenar a imagem.",
-      );
-    }
-
-    return imageUrl;
+    const result = await response.json() as { url?: string; message?: string };
+    if (!response.ok || typeof result.url !== "string") throw new Error(result.message ?? "Não foi possível enviar a imagem.");
+    return result.url;
   }
 
   async function submit(formEvent: FormEvent<HTMLFormElement>) {
@@ -350,7 +296,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-2 text-sm font-medium sm:col-span-2">
               Nome do evento
-              <input
+              <ControlInput
                 className={inputClass}
                 onChange={(e) => update("eventName", e.target.value)}
                 required
@@ -374,7 +320,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     }`}
                     key={source}
                   >
-                    <input
+                    <ControlInput
                       checked={imageSource === source}
                       className="mt-1 size-4 accent-primary"
                       disabled={imageUploading || saving}
@@ -400,7 +346,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
             {imageSource === "url" ? (
               <label className="space-y-2 text-sm font-medium sm:col-span-2">
                 URL da imagem
-                <input
+                <ControlInput
                   className={inputClass}
                   onChange={(e) => update("image", e.target.value)}
                   placeholder="https://..."
@@ -408,11 +354,12 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                   type="url"
                   value={form.image}
                 />
+                <span className="block text-xs font-normal text-muted-foreground">Use uma imagem do Cloudinary ou Unsplash. Para outros arquivos, escolha importar do dispositivo. A imagem atual pode ser mantida.</span>
               </label>
             ) : (
               <label className="space-y-2 text-sm font-medium sm:col-span-2">
                 Importar imagem do dispositivo
-                <input
+                <ControlInput
                   accept="image/jpeg,image/png,image/webp"
                   className={`${inputClass} cursor-pointer py-2`}
                   disabled={imageUploading || saving}
@@ -447,23 +394,22 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     Enviando imagem...
                   </span>
                 ) : selectedImage ? (
-                  <span className="block text-xs text-emerald-700" role="status">
+                  <span className="block text-xs text-app-success-ink" role="status">
                     Imagem selecionada: {selectedImage.name}
                   </span>
                 ) : null}
               </label>
             )}
             <div className="space-y-2 text-sm font-medium"><label htmlFor="dashboard-event-date">Data</label><SchedulePicker id="dashboard-event-date" label="Data do evento" required value={form.dateOfEvent} onChange={value=>update("dateOfEvent",value)} /></div>
-            <label className="space-y-2 text-sm font-medium">
-              Horário
-              <input
+            <div className="space-y-2 text-sm font-medium">
+              <label htmlFor="dashboard-event-time">Horário</label>
+              <TimePicker id="dashboard-event-time" aria-label="Horário"
                 className={inputClass}
-                onChange={(e) => update("timeOfEvent", e.target.value)}
+                onValueChange={value => update("timeOfEvent",value)}
                 required
-                type="time"
                 value={form.timeOfEvent}
               />
-            </label>
+            </div>
             <fieldset className="space-y-4 sm:col-span-2">
               <legend className="text-sm font-semibold">Localização</legend>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -481,7 +427,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     }`}
                     key={source}
                   >
-                    <input
+                    <ControlInput
                       checked={locationSource === source}
                       className="size-4 accent-primary"
                       name="locationSource"
@@ -501,7 +447,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
               {locationSource === "manual" ? (
                 <label className="block space-y-2 text-sm font-medium">
                   URL de localização no Google Maps
-                  <input
+                  <ControlInput
                     className={inputClass}
                     onChange={(event) =>
                       update("locationUrl", event.target.value)
@@ -523,7 +469,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     htmlFor="event-place-search"
                   >
                     Buscar endereço ou local
-                    <input
+                    <ControlInput
                       autoComplete="off"
                       className={inputClass}
                       id="event-place-search"
@@ -557,7 +503,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                     >
                       {placeSuggestions.map((place) => (
                         <li key={place.placeId}>
-                          <button
+                          <ControlButton
                             aria-selected={false}
                             className="w-full rounded-lg px-3 py-2.5 text-left text-sm transition hover:bg-muted"
                             disabled={selectingPlace}
@@ -566,13 +512,13 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                             type="button"
                           >
                             {place.description}
-                          </button>
+                          </ControlButton>
                         </li>
                       ))}
                     </ul>
                   ) : null}
                   {selectedPlace ? (
-                    <p className="text-xs text-emerald-700" role="status">
+                    <p className="text-xs text-app-success-ink" role="status">
                       Local selecionado: {selectedPlace}
                     </p>
                   ) : null}
@@ -586,7 +532,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="space-y-2 text-sm font-medium sm:col-span-2">
                   Endereço
-                  <input
+                  <ControlInput
                     className={inputClass}
                     onChange={(e) => update("addressOfEvent", e.target.value)}
                     required
@@ -595,7 +541,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                 </label>
                 <label className="space-y-2 text-sm font-medium">
                   Cidade
-                  <input
+                  <ControlInput
                     className={inputClass}
                     onChange={(e) => update("city", e.target.value)}
                     required
@@ -604,7 +550,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                 </label>
                 <label className="space-y-2 text-sm font-medium">
                   Estado
-                  <input
+                  <ControlInput
                     className={inputClass}
                     maxLength={2}
                     onChange={(e) => update("state", e.target.value.toUpperCase())}
@@ -620,7 +566,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
 
           <div className="space-y-4 rounded-xl border border-border/70 bg-muted/30 p-4">
           <label className="flex cursor-pointer items-start gap-3">
-            <input
+            <ControlInput
               checked={form.allowCompanions}
               className="mt-0.5 size-4 accent-primary"
               onChange={(e) => {
@@ -665,7 +611,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
                       }`}
                       key={policy}
                     >
-                      <input
+                      <ControlInput
                         checked={form.companionPolicy === policy}
                         className="size-4 accent-primary"
                         name="companionPolicy"
@@ -689,7 +635,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
               )}
               <label className="block space-y-2 text-sm font-medium">
                 Limite total de pessoas (incluindo o convidado)
-                <input
+                <ControlInput
                   className={inputClass}
                   min={1}
                   max={101}
@@ -716,7 +662,7 @@ export function EventFormDialog({ open, event, onOpenChange, onSaved }: Props) {
           <div className="space-y-3 rounded-xl border border-border/70 bg-muted/30 p-4">
             <p className="text-sm font-semibold">Visibilidade do evento</p>
             <label className="flex cursor-pointer items-start gap-3">
-              <input
+              <ControlInput
                 checked={form.published}
                 className="mt-0.5 size-4 accent-primary"
                 onChange={(e) => update("published", e.target.checked)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import { FormEvent, useEffect, useState } from "react";
 import { Clock3, MailWarning, RefreshCw } from "lucide-react";
 
@@ -81,13 +82,13 @@ export function EmailCodePanel({
       <div
         className={`mt-4 flex items-center gap-3 rounded-2xl border p-4 ${
           codeExpired
-            ? "border-rose-500/30 bg-rose-500/10"
+            ? "border-app-danger/30 bg-app-danger/10"
             : "border-primary/20 bg-primary/5"
         }`}
       >
         <Clock3
           className={`size-5 shrink-0 ${
-            codeExpired ? "text-rose-700" : "text-primary"
+            codeExpired ? "text-app-danger-ink" : "text-primary"
           }`}
         />
         <div>
@@ -97,7 +98,7 @@ export function EmailCodePanel({
           <p
             aria-live="polite"
             className={`font-mono text-2xl font-semibold tabular-nums ${
-              codeExpired ? "text-rose-700" : "text-foreground"
+              codeExpired ? "text-app-danger-ink" : "text-foreground"
             }`}
           >
             {formatCountdown(codeExpired ? 0 : expiresInMs)}
@@ -108,7 +109,7 @@ export function EmailCodePanel({
       <form className="mt-5 space-y-4" onSubmit={onSubmit}>
         <label className="block space-y-2 text-sm font-medium">
           {codeLabel}
-          <input
+          <ControlInput
             autoComplete="one-time-code"
             autoFocus
             className="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-center text-xl tracking-[0.5em] outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
@@ -123,7 +124,7 @@ export function EmailCodePanel({
           />
         </label>
 
-        <button
+        <ControlButton
           className="h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition hover:opacity-90 disabled:opacity-60"
           disabled={submitting || codeExpired || code.length !== 6}
           type="submit"
@@ -133,7 +134,7 @@ export function EmailCodePanel({
             : codeExpired
               ? expiredLabel
               : submitLabel}
-        </button>
+        </ControlButton>
       </form>
 
       <div className="mt-5 rounded-2xl border border-border/70 bg-muted/30 p-4">
@@ -144,7 +145,7 @@ export function EmailCodePanel({
               {resendSummary}
             </p>
           </div>
-          <button
+          <ControlButton
             className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-semibold transition hover:border-primary/30 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
             disabled={!canResend}
             onClick={onResend}
@@ -156,7 +157,7 @@ export function EmailCodePanel({
               : resendBlocked
                 ? `Reenviar em ${formatCountdown(resendInMs)}`
                 : "Reenviar código"}
-          </button>
+          </ControlButton>
         </div>
         <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
           <MailWarning className="mt-0.5 size-4 shrink-0" />

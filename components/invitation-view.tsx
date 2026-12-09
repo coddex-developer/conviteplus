@@ -1,10 +1,13 @@
 "use client";
-
+import { PreserveInvitationTheme } from "@/components/ui/app-theme";
+import { InvitationButton, InvitationSelect, InvitationTextarea } from "@/components/ui/invitation-controls";
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { formatDateTime } from "@/lib/date-format";
 import { toast } from "sonner";
+import { saveInvitationResponse } from "@/features/guest/ui/invitation-response";
+import { useResponseFeedback } from "@/features/guest/ui/use-response-feedback";
 import {
   Check,
   Clock3,
@@ -28,8 +31,8 @@ import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
 import { DEFAULT_INVITATION_DESIGN, invitationReadableInk, INVITATION_FONT_OPTIONS, type InvitationDesign } from "@/lib/invitation-design";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { invitationFontVariables } from "@/lib/invitation-fonts";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-
 export type InvitationViewEvent = {
   invitationDesign?: InvitationDesign | null;
   _id: string;
@@ -64,10 +67,10 @@ const responseOptions: {
 ];
 
 type Props =
-  | { id: string; invitationToken: string; loginReturnTo: string; dashboardMode?: boolean; previewEvent?: never; effectRun?: never }
-  | { previewEvent: InvitationViewEvent; id?: never; invitationToken?: never; loginReturnTo?: never; dashboardMode?: never; effectRun?: number };
+  | { id: string; invitationToken: string; loginReturnTo: string; dashboardMode?: boolean; dashboardReturnTo?: string; previewEvent?: never; effectRun?: never }
+  | { previewEvent: InvitationViewEvent; id?: never; invitationToken?: never; loginReturnTo?: never; dashboardMode?: never; dashboardReturnTo?: never; effectRun?: number };
 
-export function InvitationView({ id: routeId, invitationToken = "", loginReturnTo = "/", previewEvent, effectRun = 0, dashboardMode = false }: Props) {
+export function InvitationView({ id: routeId, invitationToken = "", loginReturnTo = "/", previewEvent, effectRun = 0, dashboardMode = false, dashboardReturnTo = "/convidado/convites" }: Props) {
   const previewMode = Boolean(previewEvent);
   const id = routeId ?? previewEvent?._id ?? "";
   const [loadedInvite, setLoadedInvite] = useState<{ event: InvitationViewEvent; token: string } | null>(null);
@@ -90,6 +93,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const [giftsOpen, setGiftsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const submittingRef = useRef(false);
+  const { id: responseErrorId, errorRef: responseErrorRef, resultRef: responseResultRef, error: responseError, setError: setResponseError, saved: announceResponseSaved } = useResponseFeedback();
   const [notFound, setNotFound] = useState(false);
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const [googleClientId, setGoogleClientId] = useState("");
@@ -321,6 +325,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     formEvent.preventDefault();
     if (previewMode || !event || closed || submittingRef.current) return;
     if (!status) {
+      setResponseError("Escolha uma resposta antes de continuar.");
       toast.error("Escolha uma resposta antes de continuar");
       return;
     }
@@ -333,31 +338,18 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
 
     if (!loggedIn || checkingGuestSession) {
       submittingRef.current = false;
+      setResponseError("Entre na sua conta antes de enviar uma resposta.");
       toast.error("Entre na sua conta antes de enviar uma resposta.");
       return;
     }
 
     setSaving(true);
+    setResponseError("");
     try {
-      const response = await fetch(`/api/rsvp/${event._id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          status,
-          companionCount: effectiveCompanionCount,
-          childCompanionCount: Math.min(childCompanionCount, effectiveCompanionCount),
-          invitationToken,
-          answers,
-        }),
-      });
-      const data = (await response.json()) as { message?: string };
-      if (!response.ok) {
-        throw new Error(
-          data.message ?? "Não foi possível enviar sua resposta.",
-        );
-      }
+      await saveInvitationResponse(event._id, { name, status, companionCount: effectiveCompanionCount,
+        childCompanionCount: Math.min(childCompanionCount, effectiveCompanionCount), invitationToken, answers });
       setSuccess(true);
+      announceResponseSaved();
       if (status === "confirmed") setCelebrationRun(value => value + 1);
       window.dispatchEvent(new Event("guest-notifications-changed"));
       clearRsvpDraft(event._id);
@@ -369,6 +361,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
             : "Registramos que você não poderá comparecer.",
       });
     } catch (submitError) {
+      setResponseError(submitError instanceof Error ? submitError.message : "Não foi possível enviar sua resposta. Tente novamente.");
       toast.error("Não foi possível enviar sua resposta", {
         description:
           submitError instanceof Error
@@ -437,11 +430,10 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     "--app-brand-soft": `color-mix(in srgb, ${giftColors.button} 12%, ${giftColors.card})`,
     "--app-ring": giftColors.button,
   } as React.CSSProperties;
-
   return (
-    <Dialog open={giftsOpen && canViewGifts} onOpenChange={setGiftsOpen}>
+    <PreserveInvitationTheme><Dialog open={giftsOpen && canViewGifts} onOpenChange={setGiftsOpen}>
     <Container
-      className={`app-scope invitation-view ${previewMode ? "invitation-view--preview relative isolate overflow-hidden" : dashboardMode ? "invitation-view--dashboard" : "invitation-view--public"}`}
+      className={`app-scope invitation-view ${previewMode ? "invitation-view--preview relative isolate overflow-hidden" : dashboardMode ? "invitation-view--dashboard" : "invitation-view--public"} ${invitationFontVariables}`}
       style={{ backgroundColor: invitationDesign.colors.background, color: invitationReadableInk(invitationDesign.colors.background) }}
       onClickCapture={previewMode ? (click) => {
         if (click.target instanceof Element && click.target.closest("a")) click.preventDefault();
@@ -465,7 +457,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         />
       )}
 
-      {dashboardMode && <div className="mx-auto max-w-7xl px-4 pt-4"><Link className="text-sm font-semibold text-app-brand-ink" href="/convidado/convites">Voltar aos meus convites</Link></div>}
+      {dashboardMode && <div className="mx-auto max-w-7xl px-4 pt-4"><Link className="text-sm font-semibold text-app-brand-ink" href={dashboardReturnTo}>Voltar aos meus convites</Link></div>}
       {openingVisible && invitationDesign.opening !== "none" && <InvitationOpening key={openingKey} mode={invitationDesign.opening} colors={invitationDesign.colors} title={event.eventName} compact={previewMode || dashboardMode} onReveal={() => setOpenedKey(openingKey)} />}
       <div className={`invitation-page @container ${openedKey === openingKey ? "invite-revealed" : ""}`} hidden={openingVisible}>
         <div className="invitation-page__grid">
@@ -485,7 +477,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
             } as React.CSSProperties}
           >
             {success ? (
-              <div className="invitation-rsvp-panel__result">
+              <div className="invitation-rsvp-panel__result" ref={responseResultRef} tabIndex={-1} role="status" aria-live="polite">
                 <span className="invitation-rsvp-panel__result-icon">
                   {status === "declined" ? <X aria-hidden="true" /> : <Check aria-hidden="true" />}
                 </span>
@@ -502,7 +494,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                     ? `Sua participação foi registrada${companionCount > 0 ? ` para ${companionCount + 1} pessoas, incluindo você.` : " para você."}`
                     : "Sua resposta ficou salva na sua conta."}
                 </p>
-                {dashboardMode ? (!closed && event.allowRsvpChanges && <button className="invitation-rsvp-panel__primary" type="button" onClick={() => setSuccess(false)}>Alterar minha resposta</button>) : <Link className="invitation-rsvp-panel__primary" href="/convidado">Ir para minha área</Link>}
+                {dashboardMode ? (!closed && event.allowRsvpChanges && <InvitationButton className="invitation-rsvp-panel__primary" type="button" onClick={() => setSuccess(false)}>Alterar minha resposta</InvitationButton>) : <Link className="invitation-rsvp-panel__primary" href="/convidado">Ir para minha área</Link>}
                 {dashboardMode && (closed || !event.allowRsvpChanges) && <p>As alterações de resposta estão encerradas para este evento.</p>}
               </div>
             ) : !invitationToken && !previewMode && !dashboardMode ? (
@@ -548,7 +540,8 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                     </Link>
                   </div>
                 ) : (
-                <form className="invitation-rsvp-form" onSubmit={submitResponse}>
+                <form className="invitation-rsvp-form" onSubmit={submitResponse} aria-busy={saving} aria-describedby={responseError ? responseErrorId : undefined}>
+                  {responseError && <p id={responseErrorId} ref={responseErrorRef} role="alert" tabIndex={-1}>{responseError}</p>}
                   <fieldset>
                     <legend className="sr-only">Escolha sua resposta</legend>
                     <div className="invitation-response-options">
@@ -556,12 +549,13 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                         const selected = status === option.value;
                         const Icon = option.value === "confirmed" ? Check : option.value === "maybe" ? Clock3 : X;
                         return (
-                          <button
+                          <InvitationButton
                             aria-pressed={selected}
                             className="invitation-response-option"
                             data-status={option.value}
                             data-selected={selected ? "true" : undefined}
                             key={option.value}
+                            disabled={saving}
                             onClick={() => {
                               setStatus(option.value);
                               if (option.value !== "confirmed") {
@@ -574,7 +568,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                           >
                             <Icon aria-hidden="true" />
                             <span>{option.label}</span>
-                          </button>
+                          </InvitationButton>
                         );
                       })}
                     </div>
@@ -588,7 +582,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                       ) : (
                         <>
                           {companionNotice && <MarkdownContent content={companionNotice} />}
-                          <CompanionCounters total={companionCount} children={childCompanionCount} limit={event.maxCompanionsPerGuest} disabled={saving} onChange={(total, kids) => { setCompanionCount(total); setChildCompanionCount(kids); setWillBringCompanion(total > 0); }} />
+                          <CompanionCounters total={companionCount} childCount={childCompanionCount} limit={event.maxCompanionsPerGuest} disabled={saving} onChange={(total, kids) => { setCompanionCount(total); setChildCompanionCount(kids); setWillBringCompanion(total > 0); }} />
                         </>
                       )}
                     </section>
@@ -601,16 +595,18 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                         {question.required && <b aria-hidden="true"> *</b>}
                       </span>
                       {question.type === "choice" ? (
-                        <select
+                        <InvitationSelect
+                          disabled={saving}
                           required={question.required}
                           value={answers[question.id] ?? ""}
                           onChange={(change) => setAnswers((current) => ({ ...current, [question.id]: change.target.value }))}
                         >
                           <option value="">Selecione</option>
                           {question.options.map((option) => <option key={option} value={option}>{option}</option>)}
-                        </select>
+                        </InvitationSelect>
                       ) : (
-                        <textarea
+                        <InvitationTextarea
+                          disabled={saving}
                           maxLength={500}
                           required={question.required}
                           value={answers[question.id] ?? ""}
@@ -628,13 +624,13 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                        </p>
                      </div>
                    )}
-                   <button
+                   <InvitationButton
                      className="invitation-rsvp-panel__primary"
                      disabled={saving || checkingGuestSession || !status}
                      type="submit"
                    >
                      {saving ? "Enviando..." : "Enviar minha resposta"}
-                   </button>
+                   </InvitationButton>
 
                   {event.rsvpDeadline && (
                     <p className="invitation-rsvp-panel__deadline">
@@ -688,7 +684,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         />
       )}
     </Container>
-    </Dialog>
+    </Dialog></PreserveInvitationTheme>
   );
 }
 

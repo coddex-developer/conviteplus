@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Clock3, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { formatBrl } from "@/lib/billing-display";
+import { useDeadlinePassed } from "@/components/billing/use-deadline-passed";
+import { useOrganizerFinancialRequest } from "@/components/organizer/use-financial-mfa";
 
 export type PendingCheckout = {
   id: string;
@@ -25,10 +28,13 @@ export function PendingCheckoutDialog({ order, onClose, onCanceled }: {
   onClose: () => void;
   onCanceled: () => void;
 }) {
+  const router = useRouter();
+  const mfa = useOrganizerFinancialRequest();
   const [canceling, setCanceling] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");
-  const expired = order?.expired || Boolean(order?.expiresAt && Date.parse(order.expiresAt) <= Date.now());
+  const localDeadlinePassed = useDeadlinePassed(order?.expiresAt);
+  const expired = order?.expired || localDeadlinePassed === true;
   const canCancel = !!order && ["checkout_created", "awaiting_payment", "reconciliation_required", "expired", "rejected"].includes(order.paymentState);
   function close() {
     if (canceling) return;
@@ -42,9 +48,10 @@ export function PendingCheckoutDialog({ order, onClose, onCanceled }: {
     setCanceling(true);
     setError("");
     try {
-      const response = await fetch(`/api/organizador/checkout/${encodeURIComponent(order.id)}/cancelar`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
-      });
+      const response = await mfa.request(() => fetch(`/api/organizador/checkout/${encodeURIComponent(order.id)}/cancelar`, {
+        method: "POST", cache: "no-store",
+      }));
+      if (!response) return;
       const result = await response.json() as { canceled?: boolean; message?: string };
       if (!response.ok || !result.canceled) throw new Error(result.message ?? "Não foi possível cancelar a compra.");
       toast.success("Checkout cancelado", { description: "Agora você pode iniciar uma nova compra." });
@@ -84,13 +91,14 @@ export function PendingCheckoutDialog({ order, onClose, onCanceled }: {
         {confirm && <p className="text-sm">Deseja cancelar esta tentativa? Se o pagamento já estiver em processamento, o cancelamento não será liberado.</p>}
         {error && <p role="alert" className="text-sm text-app-danger-ink">{error}</p>}
         <div className="grid gap-2">
-          {!confirm && order.resumeUrl && !expired && <Button type="button" disabled={canceling} onClick={() => window.location.assign(order.resumeUrl!)}>Retomar pagamento</Button>}
-          {!confirm && <Button type="button" variant="outline" disabled={canceling} onClick={() => window.location.assign(`/organizador/checkout/${encodeURIComponent(order.id)}`)}>Acompanhar compra</Button>}
+          {!confirm && order.resumeUrl && !expired && localDeadlinePassed !== null && <Button type="button" disabled={canceling} onClick={() => window.location.assign(order.resumeUrl!)}>Retomar pagamento</Button>}
+          {!confirm && <Button type="button" variant="outline" disabled={canceling} onClick={() => router.push(`/organizador/checkout/${encodeURIComponent(order.id)}`)}>Acompanhar compra</Button>}
           {canCancel && <Button type="button" variant={confirm ? "destructive" : "outline"} disabled={canceling} onClick={() => confirm ? void cancel() : setConfirm(true)}>
             {canceling ? "Conferindo cancelamento…" : confirm ? "Confirmar cancelamento" : "Cancelar checkout"}
           </Button>}
           <Button type="button" variant="ghost" disabled={canceling} onClick={() => confirm ? (setConfirm(false), setError("")) : close()}>{confirm ? "Voltar" : "Fechar"}</Button>
         </div>
+        {mfa.dialog}
       </DialogContent>}
     </Dialog>
   );

@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { test } from "node:test";
-import ts from "typescript";
-
-const source = readFileSync(new URL("../lib/fireworks-animation.ts", import.meta.url), "utf8");
-const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
-const mod = { exports: {} };
-Function("module", "exports", outputText)(mod, mod.exports);
-const { FIREWORK_LAUNCHES, FIREWORK_ASCENT_MS, FIREWORK_BURST_MS, FIREWORKS_DURATION_MS, rocketPoint, sparkPoint } = mod.exports;
+import { test } from "vitest";
+import { FIREWORK_LAUNCHES, FIREWORK_ASCENT_MS, FIREWORK_BURST_MS, FIREWORKS_DURATION_MS, rocketPoint, sparkPoint } from "@/lib/fireworks-animation";
 
 test("every rocket rises from below the viewport to its explosion point", () => {
   for (const launch of FIREWORK_LAUNCHES) {

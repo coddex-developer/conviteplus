@@ -1,3 +1,4 @@
+import { lockGuestForWrite } from "@/lib/privacy/guard";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {queueTicketNotice} from "./notices";
 import {createHash,randomBytes} from "node:crypto";
@@ -30,10 +31,10 @@ export async function beginTransfer(ticketId:string,accountId:string,email:strin
  await TicketTransferDB.init();
  const token=randomBytes(32).toString("hex");
  const ok=await withDbTransaction(async session=>{
-  if(!await GuestAccountDB.exists({_id:accountId,emailVerified:true,active:{$ne:false}}).session(session))return false;
+  if(!await lockGuestForWrite(accountId, session))return false;
   const ticket=await EventTicketDB.findOne({_id:ticketId,status:"issued",...holderFilter(accountId)}).session(session);
   if(!ticket||!await eventLock(ticket.eventId,session)||!await mayTransferPaid(ticket,session))return false;
-  if(!await GuestAccountDB.exists({_id:recipient._id,emailVerified:true,active:{$ne:false}}).session(session))return false;
+  if(!await lockGuestForWrite(recipient._id, session))return false;
   await TicketTransferDB.updateOne({ticketId:ticket._id,eventId:ticket.eventId},{$set:{fromAccountId:accountId,toAccountId:recipient._id,tokenHash:hash(token),expiresAt:new Date(Date.now()+15*60000),state:"pending",acceptedAt:null}},{session,upsert:true,runValidators:true});
   return true;
  });
@@ -42,7 +43,7 @@ export async function beginTransfer(ticketId:string,accountId:string,email:strin
 export async function acceptTransfer(accountId:string,token:string){
  if(!await enabled()||!/^[a-f0-9]{64}$/.test(token))return false;
  return withDbTransaction(async session=>{
-  if(!await GuestAccountDB.exists({_id:accountId,emailVerified:true,active:{$ne:false}}).session(session))return false;
+  if(!await lockGuestForWrite(accountId, session))return false;
   const transfer=await TicketTransferDB.findOne({tokenHash:hash(token),toAccountId:accountId,state:"pending",expiresAt:{$gt:new Date()}}).session(session);
   if(!transfer||!await eventLock(transfer.eventId,session))return false;
   const ticket=await EventTicketDB.findOne({_id:transfer.ticketId,eventId:transfer.eventId,status:"issued"}).session(session);

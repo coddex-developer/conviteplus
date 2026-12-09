@@ -1,5 +1,5 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { getAdminSession } from "@/lib/admin-auth";
-import { oauthTestProof } from "@/lib/oauth-test";
 import { getGuestSessionIdentity } from "@/lib/guest-auth";
 import { safeGuestReturnTo } from "@/lib/guest-login";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
@@ -13,7 +13,6 @@ const NEXT_COOKIE = "conviteplus_google_oauth_next";
 const VERIFIER_COOKIE = "conviteplus_google_oauth_verifier";
 const LINK_SESSION_COOKIE = "conviteplus_google_oauth_link_session";
 const REVISION_COOKIE = "conviteplus_google_oauth_revision";
-const TEST_PROOF_COOKIE = "conviteplus_google_oauth_test_proof";
 const STATE_MAX_AGE = 10 * 60;
 
 function setFlowCookie(
@@ -30,7 +29,7 @@ function setFlowCookie(
   });
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const requestedMode = request.nextUrl.searchParams.get("mode");
   const mode = requestedMode === "test" || requestedMode === "link" || requestedMode === "organizer" ? requestedMode : "login";
   const nextPath = safeGuestReturnTo(request.nextUrl.searchParams.get("next") ?? undefined);
@@ -62,6 +61,14 @@ export async function GET(request: NextRequest) {
       publicOrigin.hostname !== "127.0.0.1"
     ) {
       throw new Error("PUBLIC_APP_URL deve usar HTTPS");
+    }
+    // The flow cookie and callback must share an origin. Start there before issuing state.
+    if (request.nextUrl.origin !== publicOrigin.origin) {
+      const canonicalStart = new URL("/api/guest/auth/google", publicOrigin);
+      canonicalStart.searchParams.set("mode", mode);
+      canonicalStart.searchParams.set("next", nextPath);
+      if (revision) canonicalStart.searchParams.set("revision", revision);
+      return NextResponse.redirect(canonicalStart);
     }
     const redirectUri = new URL(
       "/api/guest/auth/google/callback",
@@ -101,13 +108,9 @@ export async function GET(request: NextRequest) {
     setFlowCookie(response, VERIFIER_COOKIE, verifier);
     setFlowCookie(response, LINK_SESSION_COOKIE, linkSession?.sessionId ?? "");
     setFlowCookie(response, REVISION_COOKIE, settings.revision);
-    const startedAt = Date.now();
-    setFlowCookie(response, TEST_PROOF_COOKIE, mode === "test"
-      ? `${startedAt}.${oauthTestProof(settings.revision, state, startedAt)}`
-      : "");
     return response;
-  } catch (error) {
-    console.error("Não foi possível iniciar o Google OAuth:", error);
+  } catch {
+    logApiError("/api/guest/auth/google");
     return NextResponse.redirect(
       new URL(
         mode === "test" ? "/admin/configuracoes/oauth?teste=falha"
@@ -120,3 +123,13 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/guest/auth/google",
+  kind: "callback",
+  body: { type: "none" },
+  origin: "none",
+  rate: { limit: 60, seconds: 60 },
+  response: "preserve"
+}, handleGET);

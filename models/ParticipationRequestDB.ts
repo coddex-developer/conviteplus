@@ -39,6 +39,8 @@ ParticipationRequestSchema.index(
   { name: "event_account_present", unique: true, partialFilterExpression: { accountId: { $type: "objectId" } } },
 );
 
+ParticipationRequestSchema.index({ accountId: 1, updatedAt: -1, _id: -1 }, { name: "account_updatedAt_cursor" });
+
 const cachedModel = mongoose.models.ParticipationRequestDB;
 if (cachedModel && !cachedModel.schema.path("accountId")) {
   mongoose.deleteModel("ParticipationRequestDB");

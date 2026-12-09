@@ -1,18 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { test } from 'node:test';
-import ts from 'typescript';
+import { test, vi } from "vitest";
 import { ObjectId } from 'mongodb';
-
-function loadSource(filename, deps) {
-  const source = readFileSync(new URL(`../${filename}`, import.meta.url), 'utf8');
-  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
-  const mod = { exports: {} };
-  const require = createRequire(import.meta.url);
-  Function('require', 'module', 'exports', outputText)((name) => Object.hasOwn(deps, name) ? deps[name] : require(name), mod, mod.exports);
-  return mod.exports;
-}
 
 test('republicação desconta novamente, preserva consumo anterior e repetição não desconta', async () => {
   const org = new ObjectId(), eventId = new ObjectId(), chargeId = new ObjectId();
@@ -26,7 +14,7 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
     updateOne: async (_filter, update) => { publication = { ...publication, ...update.$set }; },
   };
   const charges = [{ _id: chargeId, packageCreditGrant: 30010, peoplePerEvent: 100 }];
-  const billing = loadSource('lib/billing.ts', {
+  const deps = {
     '@/lib/mercado-pago': { mercadoPagoActiveMode: async () => 'production' },
     '@/lib/admin-settings': { getPublicationCreditCost: async () => 2 },
     '@/models/OrganizationDB': { updateOne: async () => ({ matchedCount: 1 }) },
@@ -44,7 +32,18 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
     },
     '@/models/EventPublicationDB': EventPublication,
     '@/models/BillingLedgerDB': { create: async (rows) => ledger.push(...rows) },
-  });
+  };
+  vi.resetModules();
+  vi.doMock("@/lib/mercado-pago", () => deps["@/lib/mercado-pago"]);
+  vi.doMock("@/lib/admin-settings", () => deps["@/lib/admin-settings"]);
+  vi.doMock("@/models/OrganizationDB", () => ({ default: deps["@/models/OrganizationDB"] }));
+  vi.doMock("@/models/EventDB", () => ({ default: deps["@/models/EventDB"] }));
+  vi.doMock("@/models/RSVPDB", () => ({ default: deps["@/models/RSVPDB"] }));
+  vi.doMock("@/models/SubscriptionDB", () => ({ default: deps["@/models/SubscriptionDB"] }));
+  vi.doMock("@/models/CheckoutChargeDB", () => ({ default: deps["@/models/CheckoutChargeDB"] }));
+  vi.doMock("@/models/EventPublicationDB", () => ({ default: deps["@/models/EventPublicationDB"] }));
+  vi.doMock("@/models/BillingLedgerDB", () => ({ default: deps["@/models/BillingLedgerDB"] }));
+  const billing = await import("@/lib/billing");
   assert.equal((await billing.getAvailablePublicationCredits(org)).available, 30008);
   await billing.activateEventPublication(org, eventId, {}, 'package');
   assert.equal((await billing.getAvailablePublicationCredits(org)).available, 30006);

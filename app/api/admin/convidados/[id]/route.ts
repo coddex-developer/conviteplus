@@ -1,7 +1,8 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
 import { sendAccountAccessEmail } from "@/lib/account-access-email";
 import { recordAudit } from "@/lib/audit";
 import { PhoneSchema } from "@/lib/phone";
@@ -22,7 +23,7 @@ const UpdateGuest = z.object({
   message: "Informe uma alteração.",
 });
 
-export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const actor = await getAdminSession(request);
     if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
@@ -71,12 +72,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
       return NextResponse.json({ message: "Este e-mail ou telefone já está cadastrado." }, { status: 409 });
     }
-    console.error("Não foi possível atualizar o convidado", error);
+    logApiError("/api/admin/convidados/[id]");
     return NextResponse.json({ message: "Não foi possível atualizar o convidado." }, { status: 500 });
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleDELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const actor = await getAdminSession(request);
     if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
@@ -109,8 +110,22 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     } finally {
       await session.endSession();
     }
-  } catch (error) {
-    console.error("Não foi possível excluir o convidado", error);
+  } catch  {
+    logApiError("/api/admin/convidados/[id]");
     return NextResponse.json({ message: "Não foi possível excluir o convidado." }, { status: 500 });
   }
 }
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/admin/convidados/[id]", kind: "private",
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePATCH);
+
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/admin/convidados/[id]", kind: "private",
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handleDELETE);

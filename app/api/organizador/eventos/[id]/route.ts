@@ -1,3 +1,7 @@
+import { isSameOriginMutation } from "@/shared/http/route";
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
+import { ImageOwnershipError } from "@/lib/managed-event-images";
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { resolveProfilePictures } from "@/lib/shared-profile-picture";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
@@ -14,7 +18,7 @@ function notFound() {
   return NextResponse.json({ message: "Evento não encontrado." }, { status: 404 });
 }
 
-export async function GET(request: NextRequest, { params }: Context) {
+async function handleGET(request: NextRequest, { params }: Context) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -24,7 +28,8 @@ export async function GET(request: NextRequest, { params }: Context) {
     const event = await getOrganizerEvent(scope, id);
     if (!event) return notFound();
 
-    const page = Math.max(1, Number(request.nextUrl.searchParams.get("page")) || 1);
+    const parsedPage = Number(request.nextUrl.searchParams.get("page") ?? 1);
+    const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? Math.min(parsedPage, 1000) : 1;
     const pageSize = 10;
     const status = request.nextUrl.searchParams.get("status") || "all";
     const search = request.nextUrl.searchParams.get("search")?.trim().slice(0, 100) ?? "";
@@ -127,6 +132,7 @@ export async function GET(request: NextRequest, { params }: Context) {
       },
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
     if (error instanceof BillingError) {
       return NextResponse.json({
         code: error.code,
@@ -134,19 +140,19 @@ export async function GET(request: NextRequest, { params }: Context) {
         ...error.details,
       }, { status: error.status });
     }
-    console.error("Não foi possível consultar o evento do organizador", error);
+    logApiError("Não foi possível consultar o evento do organizador");
     return NextResponse.json({ message: "Não foi possível consultar o evento." }, { status: 500 });
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: Context) {
+async function handlePATCH(request: NextRequest, { params }: Context) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
     const { id } = await params;
     if (!mongoose.isObjectIdOrHexString(id)) return notFound();
 
-    if(request.headers.get("origin")!==request.nextUrl.origin)return NextResponse.json({message:"Origem não autorizada"},{status:403});
+    if(!isSameOriginMutation(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
     const rawBody = await request.json().catch(() => null);
     const confirmTicketChange=Boolean(rawBody&&typeof rawBody==="object"&&rawBody.confirmTicketChange===true);
     const preferredKind = typeof rawBody === "object" && rawBody !== null && "benefitKind" in rawBody &&
@@ -173,6 +179,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
     const event = await updateOrganizerEvent(scope, id, body.data, preferredKind,confirmTicketChange);
     return event ? NextResponse.json({ event }) : notFound();
   } catch (error) {
+    if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
     if (error instanceof BillingError) {
       return NextResponse.json({
         code: error.code,
@@ -188,12 +195,12 @@ export async function PATCH(request: NextRequest, { params }: Context) {
           : undefined,
       }, { status: 400 });
     }
-    console.error("Não foi possível atualizar o evento do organizador", error);
+    logApiError("Não foi possível atualizar o evento do organizador");
     return NextResponse.json({ message: "Não foi possível atualizar o evento." }, { status: 500 });
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: Context) {
+async function handleDELETE(request: NextRequest, { params }: Context) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -202,8 +209,29 @@ export async function DELETE(request: NextRequest, { params }: Context) {
 
     const event = await archiveOrganizerEvent(scope, id);
     return event ? NextResponse.json({ event }) : notFound();
-  } catch (error) {
-    console.error("Não foi possível arquivar o evento do organizador", error);
+  } catch {
+    logApiError("Não foi possível arquivar o evento do organizador");
     return NextResponse.json({ message: "Não foi possível arquivar o evento." }, { status: 500 });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/eventos/[id]", kind: "private",
+  authorize: authorizeOrganizerEventRoute,
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/organizador/eventos/[id]", kind: "private",
+  authorize: authorizeOrganizerEventRoute,
+  body: { type: "json", maxBytes: 196608 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePATCH);
+
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/organizador/eventos/[id]", kind: "private",
+  authorize: authorizeOrganizerEventRoute,
+  body: { type: "none" }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handleDELETE);

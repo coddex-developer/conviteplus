@@ -1,4 +1,6 @@
-import { BillingComingSoon } from "@/components/billing/billing-coming-soon";
+import { requestTimeMs } from "@/lib/server-request-time";
+import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
+import { PageHeader } from "@/components/ui/page-header";
 import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -24,22 +26,24 @@ async function Billing() {
   const active = billing.subscriptionStatus === "active" || billing.subscriptionStatus === "cancellation_scheduled";
   const scheduled = billing.subscriptionStatus === "cancellation_scheduled";
   const hasCredits = billing.availableCredits > 0;
-  if (!(active && row) && !hasCredits) return <BillingComingSoon />;
+  if (!(active && row) && !hasCredits) return <AppPage as="section" className="space-y-6"><PageHeader eyebrow="Benefícios de publicação" title="Assinatura e créditos" description="Consulte sua cobertura e escolha como publicar seus próximos convites." actions={<Link href="/organizador/assinatura/pagamentos" className={buttonVariants({ variant: "outline" })}>Histórico de pagamentos</Link>} /><AppSurface className="space-y-4 p-5 sm:p-6"><h2 className="font-heading text-xl font-semibold">{row ? "Sua cobertura não está ativa" : "Prepare seu primeiro convite"}</h2><p className="max-w-2xl text-sm leading-6 text-app-ink-muted">{row ? `Consulte os pagamentos e as opções disponíveis para continuar. A última cobertura de ${row.planName} tem data de término em ${formatDateTimeInTimeZone(row.expiresAt)}.` : "Você pode começar por um rascunho e revisar as opções disponíveis antes de publicar."}</p><div className="flex flex-wrap gap-2"><Link href="/organizador/assinatura/ofertas" className={buttonVariants({})}>Ver opções disponíveis</Link><Link href="/organizador/eventos" className={buttonVariants({ variant: "outline" })}>Ver meus eventos</Link></div></AppSurface></AppPage>;
   const limit = billing.monthlyUsage.limit;
-  const manualRenewal = Boolean(active && row && row.status === "active" && !row.providerSubscriptionId && !row.pastDueAt && row.expiresAt.getTime() - Date.now() <= 7 * 86400000);
+  const now = await requestTimeMs();
+  const manualRenewal = Boolean(active && row && row.status === "active" && !row.providerSubscriptionId && !row.pastDueAt && row.expiresAt.getTime() - now <= 7 * 86400000);
   const renewalMode = manualRenewal ? await mercadoPagoActiveMode() : null;
   const canRenew = manualRenewal && row && renewalMode ? Boolean(await PlanDB.exists({_id:row.planId, available:true,purchaseKind:"monthly",priceCents:{$gt:0}})) && (await getMercadoPagoCheckout(renewalMode)).availability.monthly : false;
   return (
-    <section className="mx-auto max-w-6xl space-y-8">
+    <AppPage as="section" className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-app-brand-ink">ConvitePlus</p><h1 className="mt-1 font-heading text-3xl font-semibold sm:text-4xl">{active && row ? (hasCredits ? "Assinatura e créditos" : "Sua assinatura") : "Seus créditos"}</h1></div>
+        <Link href="/organizador/assinatura/pagamentos" className={buttonVariants({ variant: "outline" })}>Histórico de pagamentos</Link>
       </div>
       {active && row ? (
         <section className="overflow-hidden rounded-[2rem] border border-app-brand/15 bg-app-surface shadow-app-sm">
           <div className="relative isolate overflow-hidden bg-app-brand-soft p-6 sm:p-9">
             <span aria-hidden="true" className="absolute -right-10 -top-16 size-64 rounded-full border-[24px] border-app-brand/10" />
             <div className="relative max-w-2xl">
-              <span className="inline-flex items-center gap-2 rounded-full bg-app-surface px-3 py-1.5 text-xs font-semibold text-app-success-ink"><CheckCircle2 className="size-4" /> Plano em uso</span>
+              <span className="inline-flex items-center gap-2 rounded-full bg-app-surface px-3 py-1.5 text-xs font-semibold text-app-success-ink"><CheckCircle2 className="size-4" />{scheduled ? "Cancelamento programado" : "Plano em uso"}</span>
               <h2 className="mt-4 flex flex-wrap items-center gap-3 font-heading text-4xl font-semibold text-app-brand-ink"><Crown className="size-8" /> {row.planName}</h2>
               <p className="mt-3 max-w-lg text-sm leading-6 text-app-brand-ink">Você tem acesso aos benefícios da sua assinatura.{hasCredits && " Seus créditos avulsos ficam guardados enquanto o plano estiver ativo."}</p>
               <p className="mt-5 font-heading text-2xl font-semibold">{formatBrl(row.priceCents)} <span className="text-sm font-normal">/ mês</span></p>
@@ -50,6 +54,7 @@ async function Billing() {
             <div><Ticket className="mb-2 size-5 text-app-brand-ink" /><p className="text-xs text-app-ink-muted">Eventos ativos</p><p className="mt-1 font-semibold">{limit === null ? `${billing.monthlyUsage.used} em uso · ilimitados` : `${billing.monthlyUsage.used} de ${limit}`}</p></div>
             <div><UsersRound className="mb-2 size-5 text-app-brand-ink" /><p className="text-xs text-app-ink-muted">Pessoas por evento</p><p className="mt-1 font-semibold">{row.peoplePerEvent}</p></div>
           </div>
+          {row.pendingPlanName && row.pendingChangeEffectiveAt && <div className="mx-6 mb-4 rounded-app-lg bg-app-warning-soft p-4 text-sm text-app-warning-ink"><strong>Alteração programada: {row.pendingPlanName}</strong><p className="mt-1">Prevista para {formatDateTimeInTimeZone(row.pendingChangeEffectiveAt)}{row.pendingPriceCents != null ? ` · ${formatBrl(row.pendingPriceCents)} por mês` : ""}. Os benefícios e o preço atuais seguem válidos até essa data.</p></div>}
           <div className="flex flex-wrap items-center gap-3 border-t border-app-line px-6 py-4 sm:px-8">
             {canRenew && row && renewalMode && <CheckoutButton planId={String(row.planId)} monthly testMode={renewalMode === "test"} renewal />}
             {!scheduled && <SubscriptionManagementDialog planName={row.planName} coverageUntil={row.expiresAt} />}
@@ -65,7 +70,7 @@ async function Billing() {
         <Link href="/organizador/assinatura/ofertas?tipo=creditos" className={buttonVariants({variant:"outline",className:"min-h-11 w-full justify-center sm:w-auto"})}>Comprar créditos <ArrowRight className="size-4 shrink-0" /></Link>
       </section>}
       {active && row && <Link href="/organizador/assinatura/ofertas?tipo=mensal" className={buttonVariants({variant:"outline"})}>Ver planos disponíveis</Link>}
-    </section>
+    </AppPage>
   );
 }
 

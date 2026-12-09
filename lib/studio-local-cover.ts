@@ -1,5 +1,8 @@
 "use client";
 
+import { prepareImageForUpload } from "@/lib/client-image-upload";
+
+
 type LocalCover = { dataUrl: string; uploadedUrl?: string };
 const databaseName = "conviteplus-studio";
 const storeName = "covers";
@@ -42,46 +45,32 @@ export async function uploadCover(file: File, onProgress: (value: number) => voi
   if (file.size === 0 || file.size > 5 * 1024 * 1024) {
     throw new Error("A imagem deve ter no máximo 5 MB.");
   }
-  const signatureResponse = await fetch("/api/organizador/uploads/image", {
-    method: "POST",
-    cache: "no-store",
-  });
-  const signature = await signatureResponse.json() as {
-    cloudName?: string; apiKey?: string; timestamp?: number; folder?: string;
-    publicId?: string; signature?: string; message?: string;
-  };
-  if (!signatureResponse.ok || !signature.cloudName || !signature.apiKey ||
-    !signature.timestamp || !signature.folder || !signature.publicId || !signature.signature) {
-    throw new Error(signature.message ?? "Não foi possível preparar o envio.");
-  }
   const body = new FormData();
-  body.set("file", file);
-  body.set("api_key", signature.apiKey);
-  body.set("timestamp", String(signature.timestamp));
-  body.set("folder", signature.folder);
-  body.set("public_id", signature.publicId);
-  body.set("signature", signature.signature);
-
-  const uploaded = await new Promise<{ secure_url?: string; resource_type?: string; error?: { message?: string } }>(
-    (resolve, reject) => {
-      const request = new XMLHttpRequest();
-      request.open("POST", `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloudName!)}/image/upload`);
-      request.upload.onprogress = (event) => {
-        if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100));
-      };
-      request.onerror = () => reject(new Error("A conexão caiu durante o envio. Tente novamente."));
-      request.onload = () => {
-        try { resolve(JSON.parse(request.responseText)); }
-        catch { reject(new Error("O serviço de imagens devolveu uma resposta inválida.")); }
-      };
-      request.send(body);
-    },
-  );
-  if (uploaded.resource_type !== "image" || !uploaded.secure_url?.startsWith("https://res.cloudinary.com/")) {
-    throw new Error(uploaded.error?.message ?? "Não foi possível enviar a imagem.");
-  }
+  body.set("file", await prepareImageForUpload(file));
+  const url = await new Promise<string>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", "/api/organizador/uploads/image");
+    request.timeout = 60_000;
+    request.upload.onprogress = event => {
+      // The final 10% covers server image verification and storage.
+      if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 90));
+    };
+    request.onerror = () => reject(new Error("A conexão caiu durante o envio. Tente novamente."));
+    request.ontimeout = () => reject(new Error("O envio demorou demais. Tente novamente."));
+    request.onabort = () => reject(new Error("Envio interrompido."));
+    request.onload = () => {
+      try {
+        const result = JSON.parse(request.responseText) as { url?: string; message?: string };
+        if (request.status < 200 || request.status >= 300 || typeof result.url !== "string") throw new Error(result.message ?? "Não foi possível enviar a imagem.");
+        const image = new URL(result.url);
+        if (image.protocol !== "https:" || image.hostname !== "res.cloudinary.com") throw new Error("O serviço de imagens devolveu uma resposta inválida.");
+        resolve(image.href);
+      } catch (error) { reject(error instanceof Error ? error : new Error("Resposta de imagem inválida.")); }
+    };
+    request.send(body);
+  });
   onProgress(100);
-  return uploaded.secure_url;
+  return url;
 }
 
 export async function uploadStoredCover(key: string, onProgress: (value: number) => void = () => {}): Promise<string> {

@@ -1,0 +1,157 @@
+name: Reproduce visual differences on original and candidate
+on:
+  push:
+    branches: [audit/visual-reproduction]
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    if: github.repository == 'coddex-developer/conviteplus' && github.ref == 'refs/heads/audit/visual-reproduction'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      JWT_SECRET: ci-only-not-a-real-secret-0123456789
+      SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
+      NEXT_TELEMETRY_DISABLED: '1'
+      VERCEL_ENV: preview
+      TICKETING_EXPERIMENTAL: 'true'
+      TICKETING_FREE_ENABLED: 'true'
+      TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
+      TICKETING_ISOLATED_TEST_DATABASE: 'true'
+      TICKETING_SALES_PAUSED: 'true'
+      MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_browser?replicaSet=rs0&directConnection=true
+      VISUAL_REFERENCE_SHA256: 2408d74e4a206bc866d04d2917abdefcd577ea69c1552b7c7daf1d9323df2167
+      VISUAL_COMPARATOR_SHA256: 95e2b4e19496f41121791f427b1e8fd842f76eba5f627583b0c8df77025f7736
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: e4f0cdfa5539cca463dfc5600e86c103d5dc8c7a
+          persist-credentials: false
+          path: candidate
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: 2781c3fe875d8e9eb2b52c0be7ada4a073ba225c
+          persist-credentials: false
+          path: original
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            original/package-lock.json
+            candidate/package-lock.json
+      - name: Start disposable MongoDB replica set
+        run: |
+          docker run -d --name ticketing-mongo -p 127.0.0.1:27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec ticketing-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' | grep -qx 1; then break; fi
+            sleep 2
+          done
+          docker exec ticketing-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in $(seq 1 30); do
+            if docker exec ticketing-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -qx true; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Apply the same capture harness to both application revisions
+        run: |
+          set -euo pipefail
+          cmp original/tests/fixtures/invitation-visual.json candidate/tests/fixtures/invitation-visual.json
+          cp candidate/tests/browser/invitation-visual.spec.ts original/tests/browser/invitation-visual.spec.ts
+          cp original/playwright.config.ts candidate/playwright.config.ts
+          cmp original/tests/browser/invitation-visual.spec.ts candidate/tests/browser/invitation-visual.spec.ts
+          cmp original/playwright.config.ts candidate/playwright.config.ts
+          git -C original diff --exit-code -- . ':(exclude)tests/browser/invitation-visual.spec.ts'
+          git -C candidate diff --exit-code -- . ':(exclude)playwright.config.ts'
+          printf '%s  %s\n' "$VISUAL_COMPARATOR_SHA256" candidate/scripts/compare-invitation-visual.mjs | sha256sum --check --strict
+          {
+            uname -a
+            cat /etc/os-release
+            lscpu
+            git -C original rev-parse HEAD
+            git -C candidate rev-parse HEAD
+            sha256sum original/playwright.config.ts original/tests/browser/invitation-visual.spec.ts original/tests/fixtures/invitation-visual.json
+          } > "$RUNNER_TEMP/visual-runtime.txt"
+      - name: Build and capture original
+        working-directory: original
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium webkit
+          node scripts/seed-invitation-browser-fixtures.mjs
+          npx playwright test tests/browser/invitation-visual.spec.ts
+      - name: Build and capture candidate
+        working-directory: candidate
+        run: |
+          npm ci
+          cmp ../original/node_modules/playwright-core/browsers.json node_modules/playwright-core/browsers.json
+          node -e 'const a=require("../original/node_modules/@playwright/test/package.json"), b=require("./node_modules/@playwright/test/package.json"); if(a.version!==b.version)throw Error("Playwright versions must match"); console.log("Shared Playwright version:",a.version)'
+          npm run build
+          node scripts/seed-invitation-browser-fixtures.mjs
+          npx playwright test tests/browser/invitation-visual.spec.ts
+      - name: Download the immutable historical reference
+        working-directory: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/conviteplus-visual-reference.zip"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          git fetch --no-tags --depth=1 origin refs/tags/audit-visual-reference-2781c3f
+          git show FETCH_HEAD:conviteplus-visual-reference-2781c3f.zip > "$archive"
+          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 auth
+          digest=$(node -p 'require("./docs/audit/visual-reference-manifest.json").archiveSha256')
+          test "$digest" = "$VISUAL_REFERENCE_SHA256"
+          printf '%s  %s\n' "$VISUAL_REFERENCE_SHA256" "$archive" | sha256sum --check --strict
+          mkdir -p visual-reference
+          unzip -q "$archive" -d visual-reference
+      - name: Preserve all three strict comparisons before evaluating the gate
+        id: comparison
+        working-directory: candidate
+        run: |
+          mkdir -p test-results/reproduction
+          set +e
+          node scripts/compare-invitation-visual.mjs ../original/test-results test-results test-results/reproduction/paired.json
+          paired_status=$?
+          node scripts/compare-invitation-visual.mjs visual-reference ../original/test-results test-results/reproduction/original-vs-historical.json
+          original_status=$?
+          node scripts/compare-invitation-visual.mjs visual-reference test-results test-results/reproduction/candidate-vs-historical.json
+          candidate_status=$?
+          set -e
+          cp "$RUNNER_TEMP/visual-runtime.txt" test-results/reproduction/runtime.txt
+          printf '{"pairedStatus":%s,"originalStatus":%s,"candidateStatus":%s}\n' "$paired_status" "$original_status" "$candidate_status" > test-results/reproduction/exit-status.json
+          printf 'paired=%s\noriginal=%s\ncandidate=%s\n' "$paired_status" "$original_status" "$candidate_status" >> "$GITHUB_OUTPUT"
+      - name: Require every strict comparison to pass
+        if: always()
+        env:
+          PAIRED_STATUS: ${{ steps.comparison.outputs.paired }}
+          ORIGINAL_STATUS: ${{ steps.comparison.outputs.original }}
+          CANDIDATE_STATUS: ${{ steps.comparison.outputs.candidate }}
+        run: |
+          test "$PAIRED_STATUS" = '0'
+          test "$ORIGINAL_STATUS" = '0'
+          test "$CANDIDATE_STATUS" = '0'
+      - name: Preserve reproduction evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: conviteplus-paired-visual-reproduction
+          path: |
+            original/test-results/**/invitation.png
+            original/test-results/**/opening.png
+            original/test-results/**/dark-root.png
+            original/test-results/**/closed.png
+            original/test-results/**/geometry.json
+            candidate/test-results/**/invitation.png
+            candidate/test-results/**/opening.png
+            candidate/test-results/**/dark-root.png
+            candidate/test-results/**/closed.png
+            candidate/test-results/**/geometry.json
+            candidate/test-results/reproduction/*
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove test database
+        if: always()
+        run: docker rm -f ticketing-mongo || true

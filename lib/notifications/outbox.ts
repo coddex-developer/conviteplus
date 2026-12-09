@@ -5,10 +5,11 @@ import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { getSmtpSettings } from "@/lib/admin-settings";
 import { resolveBrandOrigin } from "@/lib/email-brand";
 import dbConnect from "@/lib/mongodb";
+import { withDbTransaction } from "@/lib/db-transaction";
 import { NOTIFICATION_CATALOG } from "@/lib/notifications/catalog";
 import { renderNotificationEmail } from "@/lib/notifications/layout";
 import { createUnsubscribeToken } from "@/lib/notifications/unsubscribe";
-import { describeSmtpError, isSmtpConfigured, sendNotificationEmail } from "@/lib/smtp";
+import { isSmtpConfigured, sendNotificationEmail } from "@/lib/smtp";
 import NotificationOutboxDB from "@/models/NotificationOutboxDB";
 import NotificationSettingDB from "@/models/NotificationSettingDB";
 import UserDB from "@/models/UserDB";
@@ -56,7 +57,10 @@ export async function enqueueNotification(input: EnqueueInput, session?: ClientS
   if (mode !== "production") return false; // Test purchases never email real customers.
   const when = new Date(Date.now() + (input.delayMinutes ?? settings.delayMinutes) * 60_000);
   await NotificationOutboxDB.init();
-  const result = await NotificationOutboxDB.updateOne(
+  const persist = async (tx: ClientSession) => {
+    const recipient = await UserDB.updateOne({ _id: input.recipientUserId, role: "organizer", active: true }, { $inc: { privacyGuard: 1 } }, { session: tx });
+    if (!recipient.matchedCount) return false;
+    const result = await NotificationOutboxDB.updateOne(
     { dedupeKey: `${mode}:${String(input.recipientUserId)}:${input.dedupeKey}` },
     {
       $setOnInsert: {
@@ -67,9 +71,11 @@ export async function enqueueNotification(input: EnqueueInput, session?: ClientS
         status: "scheduled", scheduledAt: when, nextAttemptAt: when,
       },
     },
-    { upsert: true, session },
-  );
-  return result.upsertedCount > 0;
+    { upsert: true, session: tx },
+    );
+    return result.upsertedCount > 0;
+  };
+  return session ? persist(session) : withDbTransaction(persist);
 }
 
 function backoffMinutes(attempts: number) {
@@ -147,15 +153,17 @@ async function deliver(entry: NonNullable<Claimed>, now: Date) {
   }
   const started = await NotificationOutboxDB.updateOne({ _id: entry._id, status:"processing", claimToken:entry.claimToken, leaseUntil:{$gt:now} }, { $set: { sendStartedAt: new Date() } });
   if (!started.matchedCount) return;
+  const recipientStillActive = await UserDB.exists({ _id: entry.recipientUserId, role: "organizer", active: true, login: user.login, emailVerifiedAt: { $ne: null }, ...(entry.category === "commercial" ? { marketingOptOutAt: null } : {}) });
+  if (!recipientStillActive) return settle(entry, { status: "suppressed", payload: {}, sendStartedAt: null, reason: "Destinatário indisponível", error: "" });
   try {
     const info = await sendNotificationEmail(smtp, { to: user.login, ...content });
     // A persistence failure after SMTP acceptance is uncertain, never a retryable SMTP error.
-    try { await settle(entry, { status: "accepted", sentAt: new Date(), sendStartedAt: null, messageId: String(info?.messageId ?? "").slice(0, 200), error: "", reason: "" }); } catch (error) { console.error("SMTP aceitou, mas o resultado não foi persistido:",entry.type); }
+    try { await settle(entry, { status: "accepted", sentAt: new Date(), sendStartedAt: null, messageId: String(info?.messageId ?? "").slice(0, 200), error: "", reason: "" }); } catch { console.error("SMTP aceitou, mas o resultado não foi persistido:",entry.type); }
   } catch (error) {
     const smtpError = (typeof error === "object" && error ? error : {}) as { responseCode?: number; command?: string };
     const definite = (typeof smtpError.responseCode === "number" && smtpError.responseCode >= 400)
       || (smtpError.command !== undefined && ["CONN", "EHLO", "AUTH", "MAIL FROM", "RCPT TO"].includes(smtpError.command));
-    const message = describeSmtpError(error).slice(0, 300);
+    const message = "SMTP_DELIVERY_FAILED";
     if (!definite) return settle(entry, { status: "uncertain", error: message, reason: "Resposta do SMTP não confirmou a entrega ao provedor." });
     const permanent = typeof smtpError.responseCode === "number" && smtpError.responseCode >= 500 && smtpError.responseCode !== 535;
     if (permanent || entry.attempts >= MAX_ATTEMPTS) return settle(entry, { status: "failed", sendStartedAt: null, error: message });
@@ -174,14 +182,14 @@ export async function processOutbox(options: { limit?: number; now?: Date } = {}
     if (!entry) break;
     try {
       await deliver(entry, now);
-    } catch (error) {
+    } catch {
       console.error("Falha ao processar notificação:", entry.type);
       const current = await NotificationOutboxDB.findOne({_id:entry._id,claimToken:entry.claimToken,status:"processing"}).select("sendStartedAt").lean();
       if(!current)continue;
       await settle(entry, {
         status: current.sendStartedAt ? "uncertain" : entry.attempts >= MAX_ATTEMPTS ? "failed" : "scheduled",
         nextAttemptAt: new Date(now.getTime() + backoffMinutes(entry.attempts) * 60_000),
-        error: error instanceof Error ? error.message.slice(0, 300) : "Erro interno",
+        error: "NOTIFICATION_PROCESSING_FAILED",
       });
     }
   }

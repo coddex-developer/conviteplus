@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import {NextRequest,NextResponse} from "next/server";
 import {getGuestSessionIdentity} from "@/lib/guest-auth";
 import {ticketValue} from "@/lib/ticketing/settings";
@@ -11,7 +12,7 @@ import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import EventDB from "@/models/EventDB";
 const result=(body:object,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer"}});
-export async function GET(request:NextRequest,{params}:{params:Promise<{id:string}>}){
+async function handleGET(request:NextRequest,{params}:{params:Promise<{id:string}>}){
  try{
   const settings=appleWalletSettings(),{id}=await params;
   if(!settings||!(/^[a-f0-9]{24}$/i.test(id))||await ticketValue("TICKETING_EXPERIMENTAL")!=="true")return result({},404);
@@ -28,3 +29,14 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{id:strin
   return new NextResponse(new Uint8Array(bytes),{headers:{"Content-Type":"application/vnd.apple.pkpass","Content-Disposition":"attachment; filename=conviteplus-evento.pkpass","Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
  }catch{return result({},503);}
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/guest/tickets/[id]/apple-wallet",
+  kind: "delegated",
+  body: { type: "none" },
+  origin: "handler",
+  rate: "handler",
+  reason: "appleWalletSettings and TICKETING_EXPERIMENTAL precede getGuestSessionIdentity; wallet-card rate and active holder/order/event gates remain in handler.",
+  response: "preserve"
+}, handleGET);

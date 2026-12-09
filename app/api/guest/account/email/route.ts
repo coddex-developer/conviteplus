@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import {
   getGuestSessionIdentity,
@@ -32,7 +33,7 @@ function findAccount(accountId: string) {
   );
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return guestAuthorizationError();
 
@@ -124,7 +125,7 @@ export async function PATCH(request: NextRequest) {
         { status: 409 },
       );
     }
-    console.error("Erro ao atualizar e-mail do convidado:", error);
+    logApiError("/api/guest/account/email");
     return NextResponse.json(
       { message: "Não foi possível atualizar seu e-mail" },
       { status: 500 },
@@ -132,7 +133,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const identity = await getGuestSessionIdentity(request);
   if (!identity) return guestAuthorizationError();
 
@@ -156,8 +157,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ account: { ...guestAccountForClient(account), googlePicture: await resolveProfilePicture("guest",account) } });
-  } catch (error) {
-    console.error("Erro ao reenviar verificação de e-mail:", error);
+  } catch {
+    logApiError("/api/guest/account/email");
     return NextResponse.json(
       { message: "Não foi possível reenviar a verificação" },
       { status: 500 },
@@ -165,3 +166,22 @@ export async function POST(request: NextRequest) {
   }
 }
 
+export const PATCH = withApiContract({
+  method: "PATCH",
+  route: "/api/guest/account/email",
+  kind: "private",
+  authorize: async (request) => { const actor = await getGuestSessionIdentity(request); return actor ? { subject: actor.accountId } : null; },
+  body: { type: "json", maxBytes: 2048 },
+  origin: "same-origin",
+  rate: { limit: 10, seconds: 60 }
+}, handlePATCH);
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/guest/account/email",
+  kind: "private",
+  authorize: async (request) => { const actor = await getGuestSessionIdentity(request); return actor ? { subject: actor.accountId } : null; },
+  body: { type: "none" },
+  origin: "same-origin",
+  rate: { limit: 10, seconds: 60 }
+}, handlePOST);

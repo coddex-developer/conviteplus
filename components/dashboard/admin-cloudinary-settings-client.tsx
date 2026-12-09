@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlInput } from "@/components/ui/controls";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -138,8 +139,8 @@ export function AdminCloudinarySettingsClient() {
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-semibold ${
                     configured
-                      ? "bg-emerald-500/10 text-emerald-800"
-                      : "bg-amber-500/10 text-amber-800"
+                      ? "bg-app-success/10 text-app-success-ink"
+                      : "bg-app-warning/10 text-app-warning-ink"
                   }`}
                 >
                   {configured ? "Credenciais encontradas" : "Configuração pendente"}
@@ -152,7 +153,7 @@ export function AdminCloudinarySettingsClient() {
 
               <label className="block space-y-2">
                 <span className="text-sm font-semibold">Cloud name</span>
-                <input
+                <ControlInput
                   autoComplete="off"
                   className={inputClass}
                   onChange={(event) => setCloudName(event.target.value)}
@@ -163,7 +164,7 @@ export function AdminCloudinarySettingsClient() {
               </label>
               <label className="block space-y-2">
                 <span className="text-sm font-semibold">API Key</span>
-                <input
+                <ControlInput
                   autoComplete="off"
                   className={inputClass}
                   onChange={(event) => setApiKey(event.target.value)}
@@ -174,7 +175,7 @@ export function AdminCloudinarySettingsClient() {
               </label>
               <label className="block space-y-2">
                 <span className="text-sm font-semibold">API Secret</span>
-                <input
+                <ControlInput
                   autoComplete="new-password"
                   className={inputClass}
                   onChange={(event) => setApiSecret(event.target.value)}

@@ -1,3 +1,5 @@
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
+import { withApiContract } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
@@ -6,7 +8,7 @@ import EventDB from "@/models/EventDB";
 import InvitationRevisionDB from "@/models/InvitationRevisionDB";
 
 /** Lista as versões do convite; com `?numero=N` devolve o design daquela versão para aplicar no Studio (sem gravar nada). */
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleGET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -39,3 +41,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ message: "Não foi possível consultar as versões." }, { status: 500 });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/eventos/[id]/versoes", kind: "private",
+  authorize: authorizeOrganizerEventRoute,
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);

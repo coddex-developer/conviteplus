@@ -1,50 +1,69 @@
+import { readGuestDashboardCursor, encodeGuestCursor, guestCursorFilter, guestPagePosition } from "@/features/guest/server/list-pagination";
 import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import {
   getGuestSessionIdentity,
-  guestAuthorizationError,
 } from "@/lib/guest-auth";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
 import { getGuestAccount, guestAccountForClient } from "@/lib/guest-account";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPDB from "@/models/RSVPDB";
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { defineRoute, RouteError } from "@/shared/http/route";
+import { rateLimit } from "@/shared/http/rate-limit";
 import { isEventPublicationActive } from "@/lib/billing";
 
-export async function GET(request: NextRequest) {
-  const identity = await getGuestSessionIdentity(request);
-  if (!identity) return guestAuthorizationError();
-
-  try {
-    const account = await getGuestAccount(identity.accountId);
+const handle=defineRoute<NextRequest,{subject:string}>({
+ method:"GET",
+ async authorize(request){
+  try{
+   const identity=await getGuestSessionIdentity(request);
+   return identity?{subject:identity.accountId}:null;
+  }catch{throw new RouteError("UNAVAILABLE");}
+ },
+ rateLimit:({subject})=>rateLimit("guest:dashboard:read",subject,120,60),
+ async execute({principal,request}){
+    let cursor;
+    try { cursor = readGuestDashboardCursor(request.nextUrl.searchParams.get("cursor")); }
+    catch { throw new RouteError("INVALID_QUERY"); }
+    const pageSize = 50;
+    const account = await getGuestAccount(principal.subject);
 
     if (!account) {
-      return NextResponse.json(
-        { message: "Conta de convidado não encontrada" },
-        { status: 404 },
-      );
+      throw new RouteError("NOT_FOUND");
     }
 
     const googleSettings = await getGoogleOAuthSettings();
     const accountForClient = guestAccountForClient(account);
 
     if (accountForClient.migrationRequired) {
-      return NextResponse.json({
+      return {
         account: accountForClient,
         googleOAuthEnabled: googleSettings.enabled,
         responses: [],
         requests: [],
-      });
+        nextCursor: null,
+      };
     }
 
-    const lookup = { accountId: identity.accountId };
-    const [responses, requests] = await Promise.all([
-      RSVPDB.find(lookup).sort({ createdAt: -1 }).lean(),
-      ParticipationRequestDB.find(lookup)
-        .sort({ updatedAt: -1 })
-        .limit(50)
-        .lean(),
+    const lookup = { accountId: principal.subject };
+    const [responseRows, requestRows] = await Promise.all([
+      cursor.responsesDone ? [] : RSVPDB.find({ ...lookup, ...guestCursorFilter("createdAt", cursor.responses) })
+        .sort({ createdAt: -1, _id: -1 }).limit(pageSize + 1).lean(),
+      cursor.requestsDone ? [] : ParticipationRequestDB.find({ ...lookup, ...guestCursorFilter("updatedAt", cursor.requests) })
+        .sort({ updatedAt: -1, _id: -1 }).limit(pageSize + 1).lean(),
     ]);
+    const responses = responseRows.slice(0, pageSize);
+    const requests = requestRows.slice(0, pageSize);
+    const responsesDone = cursor.responsesDone || responseRows.length <= pageSize;
+    const requestsDone = cursor.requestsDone || requestRows.length <= pageSize;
+    const nextCursor = responsesDone && requestsDone ? null : encodeGuestCursor({
+      version: 1,
+      responses: responses.length ? guestPagePosition(responses[responses.length - 1], "createdAt") : cursor.responses,
+      requests: requests.length ? guestPagePosition(requests[requests.length - 1], "updatedAt") : cursor.requests,
+      responsesDone,
+      requestsDone,
+    });
 
     const eventIds = [
       ...new Set([
@@ -63,9 +82,10 @@ export async function GET(request: NextRequest) {
     }
     const eventById = new Map(activeEvents.map((event) => [String(event._id), event]));
 
-    return NextResponse.json({
+    return {
       account: accountForClient,
       googleOAuthEnabled: googleSettings.enabled,
+      nextCursor,
       responses: responses.flatMap((response) => {
         const event = eventById.get(String(response.eventId));
         if (!event) return [];
@@ -94,13 +114,7 @@ export async function GET(request: NextRequest) {
           },
         ];
       }),
-    }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch (error) {
-    console.error("Erro ao carregar dashboard do convidado:", error);
-    return NextResponse.json(
-      { message: "Não foi possível carregar sua área de convidado" },
-      { status: 500 },
-    );
-  }
-}
-
+    };
+ }
+});
+export async function GET(request:NextRequest){return handle(request);}

@@ -1,3 +1,4 @@
+import { AppPage } from "@/components/ui/app-surfaces";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -39,7 +40,7 @@ async function Settings() {
 
 export default function Page() {
   return (
-    <section className="premium-page space-y-6 p-4 sm:p-7">
+    <AppPage as="section" className="space-y-6 p-4 sm:p-7">
       <Link
         href="/admin/configuracoes"
         className="inline-flex items-center gap-2 rounded-app-sm text-sm font-medium text-app-ink-muted outline-none hover:text-app-brand-ink focus-visible:ring-2 focus-visible:ring-app-ring"
@@ -69,6 +70,6 @@ export default function Page() {
       }>
         <Settings />
       </Suspense>
-    </section>
+    </AppPage>
   );
 }

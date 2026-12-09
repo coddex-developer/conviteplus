@@ -1,3 +1,5 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
+import { getAdminSession } from "@/lib/admin-auth";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import {
   getEventBroadcastOverview,
@@ -10,7 +12,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-export async function GET(request: NextRequest, { params }: RouteContext) {
+async function handleGET(request: NextRequest, { params }: RouteContext) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -25,8 +27,8 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
     }
     return NextResponse.json(overview);
-  } catch (error) {
-    console.error("Erro ao carregar os destinatários do aviso:", error);
+  } catch  {
+    logApiError("/api/dashboard/events/[id]/broadcast");
     return NextResponse.json(
       { message: "Não foi possível carregar os destinatários" },
       { status: 500 },
@@ -34,7 +36,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
   }
 }
 
-export async function POST(request: NextRequest, { params }: RouteContext) {
+async function handlePOST(request: NextRequest, { params }: RouteContext) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -85,11 +87,25 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
 
     return NextResponse.json(outcome.result);
-  } catch (error) {
-    console.error("Erro ao enviar o aviso aos convidados:", error);
+  } catch  {
+    logApiError("/api/dashboard/events/[id]/broadcast");
     return NextResponse.json(
       { message: "Não foi possível enviar o aviso aos convidados" },
       { status: 500 },
     );
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/dashboard/events/[id]/broadcast", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 10, seconds: 60 },
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/dashboard/events/[id]/broadcast", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 65536 }, origin: "same-origin",
+  rate: { limit: 10, seconds: 60 },
+}, handlePOST);

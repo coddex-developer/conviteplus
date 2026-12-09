@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import {NextRequest,NextResponse} from "next/server";
 import {getGuestSessionIdentity} from "@/lib/guest-auth";
 import {ticketValue} from "@/lib/ticketing/settings";
@@ -11,7 +12,7 @@ import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import EventTicketConfigDB from "@/models/EventTicketConfigDB";
 import EventDB from "@/models/EventDB";
 const result=(body:object,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer"}});
-export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
+async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
  try{
   const settings=googleWalletSettings(),{id}=await params;
   if(!settings||!(/^[a-f0-9]{24}$/i.test(id))||await ticketValue("TICKETING_EXPERIMENTAL")!=="true")return result({},404);
@@ -28,3 +29,13 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
   return result({url});
  }catch{return result({},503);}
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/guest/tickets/[id]/google-wallet",
+  kind: "delegated",
+  body: { type: "none" },
+  origin: "handler",
+  rate: "handler",
+  reason: "googleWalletSettings and TICKETING_EXPERIMENTAL precede getGuestSessionIdentity; wallet-card rate and active holder/order/event gates remain in handler."
+}, handlePOST);

@@ -1,45 +1,25 @@
-import { adminAuthorizationError } from "@/lib/admin-auth";
-import { getCloudinaryCredentials } from "@/lib/admin-settings";
-import { createHash, randomUUID } from "node:crypto";
+import { withApiContract, logApiError } from "@/shared/http/contract";
+import { getAdminSession } from "@/lib/admin-auth";
 import { NextRequest, NextResponse } from "next/server";
+import { uploadEventImage, ImageServiceUnavailableError } from "@/lib/event-image-upload";
+import { InvalidImageError } from "@/lib/image-sanitizer";
 
-const uploadFolder = "conviteplus/events";
-
-export async function POST(request: NextRequest) {
-  const authorizationError = await adminAuthorizationError(request);
-  if (authorizationError) return authorizationError;
-
+async function handlePOST(request: NextRequest) {
+  const actor = await getAdminSession(request);
+  if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
   try {
-    const credentials = await getCloudinaryCredentials();
-    if (!credentials.cloudName || !credentials.apiKey || !credentials.apiSecret) {
-      return NextResponse.json(
-        {
-          message:
-            "Configure Cloudinary em Dashboard > Configurações > Integrações antes de enviar imagens.",
-        },
-        { status: 503 },
-      );
-    }
-
-    const timestamp = Math.floor(Date.now() / 1000);
-    const publicId = randomUUID();
-    const signaturePayload = `folder=${uploadFolder}&public_id=${publicId}&timestamp=${timestamp}${credentials.apiSecret}`;
-    const signature = createHash("sha1")
-      .update(signaturePayload)
-      .digest("hex");
-    return NextResponse.json({
-      cloudName: credentials.cloudName,
-      apiKey: credentials.apiKey,
-      timestamp,
-      folder: uploadFolder,
-      publicId,
-      signature,
-    });
+    const url = await uploadEventImage(request, { type: "admin", id: actor.id }, "cover", 4 * 1024 * 1024);
+    return NextResponse.json({ url });
   } catch (error) {
-    console.error("Erro ao preparar upload para o Cloudinary:", error);
-    return NextResponse.json(
-      { message: "Não foi possível preparar o envio da imagem" },
-      { status: 500 },
-    );
+    if (error instanceof InvalidImageError) return NextResponse.json({ message: error.message }, { status: 400 });
+    if (error instanceof ImageServiceUnavailableError) return NextResponse.json({ message: error.message }, { status: 503 });
+    logApiError("ADMIN_IMAGE_UPLOAD_FAILED");
+    return NextResponse.json({ message: "Não foi possível enviar a imagem." }, { status: 503 });
   }
 }
+export const POST = withApiContract({
+  method: "POST", route: "/api/dashboard/uploads/image", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "form", maxBytes: 4259840 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePOST);

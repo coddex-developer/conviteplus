@@ -1,0 +1,143 @@
+/* ---------------------------------------------------------------------------
+ * Design system v2 (aditivo)
+ *
+ * Estes tokens são usados apenas pelas áreas redesenhadas (admin, dashboard do
+ * convidado e páginas públicas). Eles convivem com os tokens legados acima, que
+ * continuam intactos para preservar exatamente a aparência de:
+ *   - /convite/[id] e /convite/[id]/codigo (fluxo de confirmação por convite)
+ *   - /guest/events/[id] (detalhe do evento do convidado)
+ * ------------------------------------------------------------------------- */
+
+@theme inline {
+  --color-app-canvas: var(--app-canvas);
+  --color-app-surface: var(--app-surface);
+  --color-app-surface-muted: var(--app-surface-muted);
+  --color-app-ink: var(--app-ink);
+  --color-app-ink-muted: var(--app-ink-muted);
+  --color-app-line: var(--app-line);
+  --color-app-line-strong: var(--app-line-strong);
+  --color-app-ring: var(--app-ring);
+
+  --color-app-brand: var(--app-brand);
+  --color-app-brand-strong: var(--app-brand-strong);
+  --color-app-brand-fg: var(--app-brand-fg);
+  --color-app-brand-soft: var(--app-brand-soft);
+  --color-app-brand-ink: var(--app-brand-ink);
+
+  --color-app-accent: var(--app-accent);
+  --color-app-accent-fg: var(--app-accent-fg);
+  --color-app-accent-soft: var(--app-accent-soft);
+  --color-app-accent-ink: var(--app-accent-ink);
+
+  --color-app-success: var(--app-success);
+  --color-app-success-soft: var(--app-success-soft);
+  --color-app-success-ink: var(--app-success-ink);
+  --color-app-warning: var(--app-warning);
+  --color-app-warning-soft: var(--app-warning-soft);
+  --color-app-warning-ink: var(--app-warning-ink);
+  --color-app-danger: var(--app-danger);
+  --color-app-danger-soft: var(--app-danger-soft);
+  --color-app-danger-ink: var(--app-danger-ink);
+  --color-app-info: var(--app-info);
+  --color-app-info-soft: var(--app-info-soft);
+  --color-app-info-ink: var(--app-info-ink);
+
+  --radius-app-xs: 0.25rem;
+  --radius-app-sm: 0.375rem;
+  --radius-app-md: 0.5rem;
+  --radius-app-lg: 0.625rem;
+  --radius-app-xl: 0.875rem;
+  --radius-app-2xl: 1.125rem;
+
+  --shadow-app-xs: 0 1px 2px 0 oklch(0.2 0.02 290 / 0.06);
+  --shadow-app-sm:
+    0 1px 3px -1px oklch(0.2 0.02 290 / 0.1),
+    0 1px 2px -1px oklch(0.2 0.02 290 / 0.06);
+  --shadow-app-md: 0 12px 28px -16px oklch(0.2 0.02 290 / 0.22);
+  --shadow-app-lg: 0 28px 56px -28px oklch(0.2 0.02 290 / 0.28);
+}
+
+:root {
+  --app-canvas: #f7f8fc;
+  --app-surface: #ffffff;
+  --app-surface-muted: #eaeef8;
+  --app-ink: #30364b;
+  --app-ink-muted: #5b6275; /* readable secondary text on canvas and cards */
+  --app-line: #dde3ef;
+  --app-line-strong: #cbd4e6;
+  --app-ring: #315bb1;
+
+  --app-brand: #315bb1;
+  --app-brand-strong: #25478f;
+  --app-brand-fg: #ffffff;
+  --app-brand-soft: #dce6ff;
+  --app-brand-ink: #213c76;
+
+  --app-accent: #6f72ae;
+  --app-accent-fg: #ffffff;
+  --app-accent-soft: #eee2fa;
+  --app-accent-ink: #5d4a78;
+
+  --app-success: #708c69;
+  --app-success-soft: #e0efdc;
+  --app-success-ink: #4a6545;
+  --app-warning: #bd9256;
+  --app-warning-soft: #faebd4;
+  --app-warning-ink: #725936;
+  --app-danger: oklch(0.56 0.19 25);
+  --app-danger-soft: oklch(0.952 0.04 25);
+  --app-danger-ink: oklch(0.45 0.17 25);
+  --app-info: oklch(0.56 0.13 245);
+  --app-info-soft: oklch(0.952 0.04 245);
+  --app-info-ink: oklch(0.42 0.11 245);
+
+  --app-radius-card: 1.75rem;
+  --app-radius-panel: 1.25rem;
+  --app-radius-control: 1rem;
+  --app-motion-fast: 150ms;
+  --app-motion-base: 220ms;
+  --app-motion-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark {
+  --app-canvas: oklch(0.16 0.012 290);
+  --app-surface: oklch(0.205 0.014 290);
+  --app-surface-muted: oklch(0.245 0.014 290);
+  --app-ink: oklch(0.968 0.004 84);
+  --app-ink-muted: oklch(0.72 0.012 290);
+  --app-line: oklch(1 0 0 / 12%);
+  --app-line-strong: oklch(1 0 0 / 20%);
+  --app-ring: oklch(0.65 0.13 295);
+
+  --app-brand: oklch(0.63 0.16 295);
+  --app-brand-strong: oklch(0.7 0.15 295);
+  --app-brand-fg: oklch(0.17 0.02 295);
+  --app-brand-soft: oklch(0.3 0.06 295);
+  --app-brand-ink: oklch(0.86 0.06 295);
+
+  --app-accent: oklch(0.7 0.14 25);
+  --app-accent-fg: oklch(0.17 0.02 25);
+  --app-accent-soft: oklch(0.32 0.07 25);
+  --app-accent-ink: oklch(0.87 0.06 25);
+
+  --app-success: oklch(0.68 0.12 156);
+  --app-success-soft: oklch(0.3 0.05 156);
+  --app-success-ink: oklch(0.87 0.08 156);
+  --app-warning: oklch(0.78 0.13 78);
+  --app-warning-soft: oklch(0.33 0.06 80);
+  --app-warning-ink: oklch(0.89 0.09 82);
+  --app-danger: oklch(0.68 0.18 25);
+  --app-danger-soft: oklch(0.32 0.07 25);
+  --app-danger-ink: oklch(0.88 0.09 25);
+  --app-info: oklch(0.68 0.12 245);
+  --app-info-soft: oklch(0.3 0.05 245);
+  --app-info-ink: oklch(0.87 0.08 245);
+
+  --shadow-app-xs: 0 1px 2px 0 oklch(0 0 0 / 0.35);
+  --shadow-app-sm:
+    0 1px 3px -1px oklch(0 0 0 / 0.4),
+    0 1px 2px -1px oklch(0 0 0 / 0.3);
+  --shadow-app-md: 0 12px 28px -16px oklch(0 0 0 / 0.55);
+  --shadow-app-lg: 0 28px 56px -28px oklch(0 0 0 / 0.65);
+}
+

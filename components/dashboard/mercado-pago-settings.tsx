@@ -1,5 +1,6 @@
 "use client";
-
+import { AppSurface } from "@/components/ui/app-surfaces";
+import { ControlButton } from "@/components/ui/controls";
 import { Tabs } from "@base-ui/react/tabs";
 import {
   Activity, CheckCircle2, CircleAlert, Copy, FlaskConical, Globe, KeyRound,
@@ -38,8 +39,7 @@ export function MercadoPagoSettings({ activeMode, testModeEnabled, origin, setti
   return (
     <div className="space-y-5">
       <ModeControl enabled={testModeEnabled} settings={settings} />
-
-      <dl className="premium-surface grid divide-y divide-app-line sm:grid-cols-[minmax(14rem,2fr)_3fr] sm:divide-x sm:divide-y-0">
+      <AppSurface as="dl" className="grid divide-y divide-app-line sm:grid-cols-[minmax(14rem,2fr)_3fr] sm:divide-x sm:divide-y-0">
         <div className="flex min-w-0 items-start gap-3 p-4 sm:p-5">
           <IconTile icon={Radio} />
           <div className="min-w-0">
@@ -67,7 +67,7 @@ export function MercadoPagoSettings({ activeMode, testModeEnabled, origin, setti
             )}
           </div>
         </div>
-      </dl>
+      </AppSurface>
 
       <Tabs.Root defaultValue={activeMode} className="space-y-4">
         <Tabs.List aria-label="Ambiente do Mercado Pago" className="grid grid-cols-2 gap-1 rounded-app-xl border border-app-line bg-app-surface-muted/50 p-1.5">
@@ -129,7 +129,7 @@ function ModeControl({ enabled, settings }: {
     }
   }
 
-  return <section className={`premium-surface flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between ${enabled ? "border-amber-300 bg-amber-50/60" : ""}`}>
+  return <AppSurface as="section" className={`flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between ${enabled ? "border-app-warning bg-app-warning-soft/60" : ""}`}>
     <div className="flex items-start gap-3">
       <IconTile icon={Zap} />
       <div>
@@ -144,18 +144,18 @@ function ModeControl({ enabled, settings }: {
         </p>
       </div>
     </div>
-    <button
+    <ControlButton
       type="button"
       role="switch"
       aria-checked={enabled}
       aria-label="Ativar modo de desenvolvimento"
       disabled={pending}
       onClick={() => void toggle()}
-      className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-50 ${enabled ? "bg-amber-500" : "bg-app-ink/20"}`}
+      className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-50 ${enabled ? "bg-app-warning" : "bg-app-ink/20"}`}
     >
       <span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-all ${enabled ? "left-7" : "left-1"}`} />
-    </button>
-  </section>;
+    </ControlButton>
+  </AppSurface>;
 }
 
 function IconTile({ icon: Icon }: { icon: typeof KeyRound }) {
@@ -251,7 +251,7 @@ function Credentials({ mode, status }: { mode: MercadoPagoMode; status?: Credent
   }
 
   return (
-    <section className="premium-surface min-w-0" aria-busy={busy}>
+    <AppSurface as="section" className="min-w-0" aria-busy={busy}>
       <SettingsHeading title="Credenciais" description="Acesso da aplicação à API do Mercado Pago." icon={KeyRound}>
         <Badge tone={status ? "success" : "warning"} size="lg" className="self-center">
           {status ? <LockKeyhole aria-hidden="true" className="size-3.5" /> : <CircleAlert aria-hidden="true" className="size-3.5" />}
@@ -352,7 +352,7 @@ function Credentials({ mode, status }: { mode: MercadoPagoMode; status?: Credent
           </form>
         </DialogContent>
       </Dialog>
-    </section>
+    </AppSurface>
   );
 }
 
@@ -362,7 +362,7 @@ function WebhookSettings({ mode, url, firstSignedAt }: {
   firstSignedAt?: string;
 }) {
   return (
-    <section className="premium-surface min-w-0">
+    <AppSurface as="section" className="min-w-0">
       <SettingsHeading title="Webhook" description="Recebimento de notificações do Mercado Pago." icon={Webhook} />
 
       <div className="space-y-4 p-4 sm:p-5">
@@ -412,6 +412,6 @@ function WebhookSettings({ mode, url, firstSignedAt }: {
           </p>
         </div>
       </footer>
-    </section>
+    </AppSurface>
   );
 }

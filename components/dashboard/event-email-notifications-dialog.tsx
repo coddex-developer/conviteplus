@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -139,7 +140,7 @@ export function EventEmailNotificationsDialog({
           ) : (
             <div className="space-y-5">
               <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border/70 p-4">
-                <input
+                <ControlInput
                   checked={notificationsEnabled}
                   className="mt-1 size-4 accent-primary"
                   onChange={(event) =>
@@ -160,7 +161,7 @@ export function EventEmailNotificationsDialog({
               </label>
 
               <div className="space-y-3">
-                <button
+                <ControlButton
                   className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   onClick={() => setIntervalsOpen(true)}
                   type="button"
@@ -176,7 +177,7 @@ export function EventEmailNotificationsDialog({
                       Lembretes de confirmados e indecisos
                     </span>
                   </span>
-                </button>
+                </ControlButton>
 
                 <Link
                   className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"

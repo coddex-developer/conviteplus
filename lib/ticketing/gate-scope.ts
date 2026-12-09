@@ -10,7 +10,7 @@ async function eventScope(eventId:string,identity:Scope|null){
  const event=await EventDB.findOne({_id:eventId,ticketingMode:true,archivedAt:null}).select("organizationId").lean();
  if(!event?.organizationId||!await OrganizationDB.exists({_id:event.organizationId,active:true}))return null;
  const scope={organizationId:event.organizationId,userId:identity.userId};
- if(String(identity.organizationId)!==String(scope.organizationId)&&!await TicketGatePermissionDB.exists({eventId,organizationId:scope.organizationId,userId:scope.userId,active:true,standalone:true}))return null;
+ if(String(identity.organizationId)!==String(scope.organizationId)&&!await TicketGatePermissionDB.exists({eventId,organizationId:scope.organizationId,userId:scope.userId,active:true,standalone:true,$or:[{expiresAt:null},{expiresAt:{$gt:new Date()}}]}))return null;
  return await mayCheckIn(eventId,scope)?scope:null;
 }
 export async function getTicketGateScope(request:NextRequest,eventId:string){return eventScope(eventId,await getOrganizerScope(request));}

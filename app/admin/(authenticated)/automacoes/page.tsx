@@ -1,3 +1,4 @@
+import { AppPage } from "@/components/ui/app-surfaces";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -66,7 +67,7 @@ async function Automations({ searchParams }: Props) {
   const total = Object.values(overview.totals).reduce((sum, value) => sum + value, 0);
 
   return (
-    <section className="premium-page space-y-6 p-4 sm:p-7">
+    <AppPage as="section" className="space-y-6 p-4 sm:p-7">
       <PageHeader eyebrow="Comunicação" title="Automações" description="Notificações transacionais, de evento e do funil de recuperação. “Aceita pelo SMTP” não significa entregue nem lida." />
       <div className="rounded-2xl border border-app-line bg-app-surface p-4 text-sm text-app-ink-muted">Comprovantes de pagamentos aprovados continuam no fluxo financeiro existente. <Link href="/admin/pagamentos" className="underline">Ver pagamentos</Link>. Os lembretes comerciais começam desativados; ative apenas os que deseja utilizar. Compras de teste não disparam mensagens para clientes.</div>
       <nav aria-label="Filtros" className="flex flex-wrap gap-2 text-sm">
@@ -113,7 +114,7 @@ async function Automations({ searchParams }: Props) {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-heading text-xl font-semibold">Histórico</h2>
+        <h2 id="historico" className="font-heading text-xl font-semibold">Histórico</h2>
         <nav aria-label="Filtrar histórico" className="flex flex-wrap gap-2 text-sm">
           <Link href={link({ estado: "", antes: undefined })} className="rounded-full border border-app-line px-3 py-1.5">Todos os estados</Link>
           {NOTIFICATION_STATUSES.map((value) => <Link key={value} href={link({ estado: value, antes: undefined })} className={`rounded-full border px-3 py-1.5 ${status === value ? "border-app-brand bg-app-brand-soft font-semibold" : "border-app-line"}`}>{statusLabels[value][0]}</Link>)}
@@ -142,7 +143,7 @@ async function Automations({ searchParams }: Props) {
         )}
         {history.length > PAGE && <Link className="text-sm underline" href={link({ antes: String(page[page.length - 1]._id) })}>Mais antigas</Link>}
       </section>
-    </section>
+    </AppPage>
   );
 }
 

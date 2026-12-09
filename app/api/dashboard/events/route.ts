@@ -1,8 +1,10 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import AuditLogDB from "@/models/AuditLogDB";
 import { adminAuthorizationError, getAdminSession } from "@/lib/admin-auth";
 import { deleteManagedCloudinaryImage } from "@/lib/cloudinary-assets";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
+import InvitationDraftDB from "@/models/InvitationDraftDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import RSVPDB from "@/models/RSVPDB";
@@ -18,7 +20,7 @@ function escapeRegex(value: string) {
 
 function parsePage(value: string | null) {
   const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? Math.min(parsed, 1000) : 1;
 }
 
 function transactionsUnavailable(error: unknown) {
@@ -33,7 +35,7 @@ function transactionsUnavailable(error: unknown) {
   );
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -146,8 +148,8 @@ export async function GET(request: NextRequest) {
         confirmedPeople: (summary?.confirmedPeople ?? 0) + legacyConfirmed,
       },
     });
-  } catch (error) {
-    console.error("Erro ao carregar eventos do administrador:", error);
+  } catch  {
+    logApiError("/api/dashboard/events");
     return NextResponse.json(
       { message: "Não foi possível carregar os eventos" },
       { status: 500 },
@@ -161,7 +163,7 @@ const BulkDeleteSchema = z
   })
   .strict();
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const actor = await getAdminSession(request);
   if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
 
@@ -183,7 +185,7 @@ export async function DELETE(request: NextRequest) {
     await dbConnect();
     const ids = [...new Set(result.data.ids)];
     const eventsToDelete = await EventDB.find({ _id: { $in: ids } })
-      .select("_id image")
+      .select("_id image ticketingMode")
       .lean();
     if (eventsToDelete.length === 0) {
       return NextResponse.json(
@@ -192,34 +194,17 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    for (const event of eventsToDelete) {
-      try {
-        await deleteManagedCloudinaryImage(event.image);
-      } catch (error) {
-        console.error(
-          `Erro ao excluir imagem do Cloudinary para o evento ${event._id}:`,
-          error,
-        );
-        return NextResponse.json(
-          {
-            message:
-              error instanceof Error
-                ? error.message
-                : "Não foi possível excluir uma imagem do Cloudinary. Os eventos não foram removidos.",
-          },
-          { status: 502 },
-        );
-      }
-    }
+    if (eventsToDelete.some(event => event.ticketingMode)) return NextResponse.json({ message: "Eventos com ingressos devem ser arquivados para preservar o histórico." }, { status: 409 });
 
     const session = await mongoose.startSession();
     let deletedCount = 0;
     try {
       await session.withTransaction(async () => {
         const events = await EventDB.find({ _id: { $in: ids } })
-          .select("_id organizationId")
+          .select("_id organizationId ticketingMode")
           .session(session)
           .lean();
+        if (events.some(event => event.ticketingMode)) throw new Error("EVENT_MODE_CHANGED");
         const eventIds = events.map((event) => event._id);
         if (eventIds.length === 0) return;
 
@@ -232,6 +217,7 @@ export async function DELETE(request: NextRequest) {
           { eventId: { $in: eventIds } },
           { session },
         );
+        await InvitationDraftDB.deleteMany({ eventId: { $in: eventIds } }, { session });
         const deletion = await EventDB.deleteMany(
           { _id: { $in: eventIds } },
           { session },
@@ -258,6 +244,10 @@ export async function DELETE(request: NextRequest) {
         { status: 404 },
       );
     }
+    for (const event of eventsToDelete) {
+      try { await deleteManagedCloudinaryImage(event.image, eventsToDelete.map(row => String(row._id))); }
+      catch { logApiError("ADMIN_IMAGE_CLEANUP_FAILED"); }
+    }
     return NextResponse.json({ deletedCount });
   } catch (error) {
     if (transactionsUnavailable(error)) {
@@ -269,10 +259,24 @@ export async function DELETE(request: NextRequest) {
         { status: 503 },
       );
     }
-    console.error("Erro ao excluir eventos em lote:", error);
+    logApiError("/api/dashboard/events");
     return NextResponse.json(
       { message: "Não foi possível excluir os eventos selecionados" },
       { status: 500 },
     );
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/dashboard/events", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/dashboard/events", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handleDELETE);

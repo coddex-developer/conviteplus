@@ -14,6 +14,7 @@ export type EmailNotificationType = (typeof EMAIL_NOTIFICATION_TYPES)[number];
 
 const EmailNotificationSchema = new mongoose.Schema(
   {
+    accountId: { type: mongoose.Schema.Types.ObjectId, ref: "GuestAccountDB", default: null, index: true },
     eventId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "EventDB",
@@ -45,6 +46,8 @@ const EmailNotificationSchema = new mongoose.Schema(
 );
 
 EmailNotificationSchema.index({ dedupeKey: 1 }, { unique: true });
+
+if (mongoose.models.EmailNotificationDB && !mongoose.models.EmailNotificationDB.schema.path("accountId")) mongoose.deleteModel("EmailNotificationDB");
 
 const EmailNotificationDB =
   mongoose.models.EmailNotificationDB ||

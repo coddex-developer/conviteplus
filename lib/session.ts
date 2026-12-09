@@ -5,7 +5,7 @@ import dbConnect from "@/lib/mongodb";
 import SessionDB from "@/models/SessionDB";
 
 type SessionRole = "admin" | "organizer" | "guest";
-const SESSION_SECONDS = 60 * 60 * 8;
+const SESSION_SECONDS = { admin: 2 * 60 * 60, organizer: 8 * 60 * 60, guest: 8 * 60 * 60 } as const;
 
 function tokenHash(token: string | undefined) {
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
@@ -16,13 +16,13 @@ function cookieName(role: SessionRole) {
   return `conviteplus_${role}_session`;
 }
 
-function setSessionCookie(response: NextResponse, role: SessionRole, token: string) {
+function setSessionCookie(response: NextResponse, role: SessionRole, token: string, expiresAt?: Date) {
   response.cookies.set(cookieName(role), token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: role === "admin" ? "strict" : "lax",
     path: "/",
-    maxAge: token ? SESSION_SECONDS : 0,
+    maxAge: token ? (expiresAt ? Math.max(0, Math.ceil((expiresAt.getTime() - Date.now()) / 1000)) : SESSION_SECONDS[role]) : 0,
   });
 }
 
@@ -31,17 +31,23 @@ export async function issueSession(
   role: SessionRole,
   subjectId: string | Types.ObjectId,
   organizationId?: string | Types.ObjectId,
+  security?: { session?: ClientSession; credentialVersion?: string; mfaVersion?: string; financialMfaVersion?: string; financialMfaVerifiedAt?: Date; authenticatedAt: Date; expiresAt?: Date },
 ) {
   await dbConnect();
   const token = randomBytes(32).toString("base64url");
-  await SessionDB.create({
+  const row = {
     tokenHash: tokenHash(token),
     role,
     subjectId,
     organizationId,
-    expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000),
-  });
-  setSessionCookie(response, role, token);
+    expiresAt: security?.expiresAt ?? new Date(Date.now() + SESSION_SECONDS[role] * 1000),
+    authenticatedAt: security?.authenticatedAt ?? new Date(),
+    ...(role === "admin" && security ? { credentialVersion: security.credentialVersion, mfaVersion: security.mfaVersion } : {}),
+    ...(role === "organizer" && security ? { financialMfaVersion: security.financialMfaVersion, financialMfaVerifiedAt: security.financialMfaVerifiedAt } : {}),
+  };
+  const created = security?.session ? await new SessionDB(row).save({ session: security.session }) : await SessionDB.create(row);
+  setSessionCookie(response, role, token, security?.expiresAt);
+  return created._id;
 }
 
 export async function readSession(
@@ -52,19 +58,20 @@ export async function readSession(
   if (!hash) return null;
   await dbConnect();
   return SessionDB.findOne({ tokenHash: hash, role, expiresAt: { $gt: new Date() } })
-    .select("_id subjectId organizationId")
-    .lean<{ _id: Types.ObjectId; subjectId: Types.ObjectId; organizationId?: Types.ObjectId }>();
+    .select("_id subjectId organizationId +credentialVersion +mfaVersion +financialMfaVersion financialMfaVerifiedAt authenticatedAt createdAt expiresAt")
+    .lean<{ _id: Types.ObjectId; subjectId: Types.ObjectId; organizationId?: Types.ObjectId; credentialVersion?: string; mfaVersion?: string; financialMfaVersion?: string; financialMfaVerifiedAt?: Date; authenticatedAt?: Date; createdAt?: Date; expiresAt: Date }>();
 }
 
 export function clearSessionCookie(response: NextResponse, role: SessionRole) {
   setSessionCookie(response, role, "");
 }
 
-export async function endSession(request: NextRequest, response: NextResponse, role: SessionRole) {
+export async function endSession(request: NextRequest, response: NextResponse, role: SessionRole, session?: ClientSession) {
   const hash = tokenHash(request.cookies.get(cookieName(role))?.value);
   if (hash) {
     await dbConnect();
-    await SessionDB.deleteOne({ tokenHash: hash, role });
+    if (session) await SessionDB.deleteOne({ tokenHash: hash, role }, { session });
+    else await SessionDB.deleteOne({ tokenHash: hash, role });
   }
   clearSessionCookie(response, role);
 }

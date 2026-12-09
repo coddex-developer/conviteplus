@@ -59,6 +59,8 @@ RSVPDBModelSchema.index(
   { name: "event_account_present", unique: true, partialFilterExpression: { accountId: { $type: "objectId" } } },
 );
 
+RSVPDBModelSchema.index({ accountId: 1, createdAt: -1, _id: -1 }, { name: "account_createdAt_cursor" });
+
 const cachedModel = mongoose.models.RSVPDB;
 if (cachedModel && (!cachedModel.schema.path("accountId") || !cachedModel.schema.path("answers") || !cachedModel.schema.path("childCompanionCount") || !cachedModel.schema.path("guestResponseAt"))) {
   mongoose.deleteModel("RSVPDB");

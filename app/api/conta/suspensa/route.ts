@@ -1,9 +1,11 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
+import { isSameOriginMutation } from "@/shared/http/route";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import dbConnect from "@/lib/mongodb";
 import { requestOtp, verifyOtp } from "@/lib/guest-otp";
 import { sendSupportEmail } from "@/lib/support-email";
-import { supportIdleMs } from "@/lib/support-display";
+import { createSupportTicketForAccount } from "@/lib/support-write";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import UserDB from "@/models/UserDB";
 import SupportTicketDB from "@/models/SupportTicketDB";
@@ -17,9 +19,8 @@ const Input = z.discriminatedUnion("action", [
 ]);
 const headers = { "Cache-Control": "private, no-store" };
 
-export async function POST(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) return NextResponse.json({ message: "Origem inválida." }, { status: 403, headers });
+async function handlePOST(request: NextRequest) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ message: "Origem inválida." }, { status: 403, headers });
   const parsed = Input.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: "Confira os dados informados." }, { status: 400, headers });
   const input = parsed.data;
@@ -50,15 +51,23 @@ export async function POST(request: NextRequest) {
       }));
       return NextResponse.json({ tickets: result }, { headers });
     }
-    const now = new Date();
-    const ticket = await SupportTicketDB.create({ ...scope, organizationId: null,
+    const ticket = await createSupportTicketForAccount({ ...scope, organizationId: null,
       requesterName: account.name?.trim().slice(0, 150), subject: "Revisão de suspensão de conta",
-      message: input.message, status: "open", lastActivityAt: now, lastRequesterMessageAt: now,
-      chatExpiresAt: new Date(now.getTime() + supportIdleMs), adminUnread: true });
+      message: input.message }, true);
+    if (!ticket) return NextResponse.json({ message: "Atendimento exclusivo indisponível. Entre novamente para conferir a situação da conta." }, { status: 403, headers });
     after(() => sendSupportEmail(ticket, "opened"));
     return NextResponse.json({ id: String(ticket._id), message: "Chamado aberto. Você poderá consultar a resposta nesta página." }, { status: 201, headers });
-  } catch (error) {
-    console.error("Falha no atendimento de conta suspensa:", error);
+  } catch {
+    logApiError("/api/conta/suspensa");
     return NextResponse.json({ message: "Atendimento temporariamente indisponível. Tente novamente." }, { status: 503, headers });
   }
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/conta/suspensa",
+  kind: "public",
+  body: { type: "json", maxBytes: 16384 },
+  origin: "same-origin",
+  rate: { limit: 20, seconds: 60 }
+}, handlePOST);

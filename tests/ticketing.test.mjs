@@ -1,21 +1,51 @@
+import { contractTestDependencies } from "./helpers/api-contract.mjs";
+import * as httpContract from "../shared/http/route.mjs";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { test } from "node:test";
-import ts from "typescript";
+import { test, vi, beforeEach, afterEach } from "vitest";
 
 const require = createRequire(import.meta.url);
-function load(path, deps = {}) {
-  deps = {"@/lib/ticketing/settings": { ticketValue: async key => process.env[key] ?? (key === "TICKETING_SALES_PAUSED" ? "true" : undefined) }, ...deps};
-  const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
-  const mod = { exports: {} };
-  Function("require", "module", "exports", outputText)(name => Object.hasOwn(deps, name) ? deps[name] : name === "@/lib/rich-text/document" ? load("lib/rich-text/document.ts") : require(name), mod, mod.exports);
-  return mod.exports;
+const imports = {
+  "lib/ticketing/token-format.ts":()=>import("@/lib/ticketing/token-format"),
+  "lib/ticketing/token.ts":()=>import("@/lib/ticketing/token"),
+  "app/api/guest/events/[id]/ticket/route.ts":()=>import("@/app/api/guest/events/[id]/ticket/route"),
+  "lib/ticketing/lot-rules.ts":()=>import("@/lib/ticketing/lot-rules"),
+  "lib/ticketing/qr.ts":()=>import("@/lib/ticketing/qr"),
+  "lib/ticketing/service.ts":()=>import("@/lib/ticketing/service"),
+  "lib/ticketing/holder.ts":()=>import("@/lib/ticketing/holder"),
+  "lib/ticketing/scan-rate.ts":()=>import("@/lib/ticketing/scan-rate"),
+  "lib/ticketing/payment-verification.ts":()=>import("@/lib/ticketing/payment-verification"),
+  "lib/ticketing/marketplace-mode.ts":()=>import("@/lib/ticketing/marketplace-mode"),
+  "lib/ticketing/creation-rules.ts":()=>import("@/lib/ticketing/creation-rules"),
+  "lib/ticketing/csv.ts":()=>import("@/lib/ticketing/csv"),
+  "lib/ticketing/lot-sequence-rules.ts":()=>import("@/lib/ticketing/lot-sequence-rules"),
+  "lib/ticketing/order-seats.ts":()=>import("@/lib/ticketing/order-seats"),
+  "lib/ticketing/coupon-rules.ts":()=>import("@/lib/ticketing/coupon-rules"),
+  "lib/ticketing/public-destination.ts":()=>import("@/lib/ticketing/public-destination"),
+  "lib/ticketing/reservation-evidence.ts":()=>import("@/lib/ticketing/reservation-evidence"),
+  "lib/ticketing/refund-state.ts":()=>import("@/lib/ticketing/refund-state"),
+  "lib/ticketing/cart-rules.ts":()=>import("@/lib/ticketing/cart-rules"),
+};
+const mockNames=["@/shared/http/contract","@/shared/http/route","@/lib/ticketing/token-format","@/lib/mongodb","@/lib/guest-auth","@/lib/ticketing/service","mongoose","@/lib/db-transaction","@/lib/billing","@/lib/audit","@/models/EventDB","@/models/EventTicketConfigDB","@/models/EventTicketLotDB","@/models/EventTicketOrderDB","@/models/OrganizationMemberDB","@/models/GuestAccountDB","@/models/UserDB","@/models/RSVPDB","@/models/EventTicketDB","@/lib/ticketing/marketplace-mode","@/lib/ticketing/gate-permission","@/lib/ticketing/lot-sequence","@/lib/ticketing/holder","@/lib/ticketing/notices","@/lib/ticketing/token","@/models/TicketScanRateDB","@/lib/ticketing/order-seats","@/lib/ticketing/settings"];
+beforeEach(()=>{
+  vi.doMock("@/shared/http/contract",()=>contractTestDependencies());
+  vi.doMock("@/shared/http/route",()=>httpContract);
+  vi.doMock("@/lib/ticketing/settings",()=>({ticketValue:async key=>process.env[key]??(key==="TICKETING_SALES_PAUSED"?"true":undefined)}));
+});
+afterEach(()=>{
+  for(const name of mockNames)vi.doUnmock(name);
+  vi.resetModules();
+});
+async function load(path,deps={}){
+  for(const [name,value] of Object.entries(deps)){
+    const resolved=name.startsWith("./")?"@/lib/ticketing/"+name.slice(2):name;
+    vi.doMock(resolved,()=>name.startsWith("@/models/")||name==="@/lib/mongodb"?{default:value}:value);
+  }
+  // Native imports of the production module; mocks are confined to each test.
+  return imports[path]();
 }
-test("ticket credentials are unique, canonical and stored only as hashes", () => {
-  const format = load("lib/ticketing/token-format.ts");
-  const { createTicketToken, hashTicketToken, isTicketToken } = load("lib/ticketing/token.ts", { "./token-format": format });
+test("ticket credentials are unique, canonical and stored only as hashes", async()=> {
+  const { createTicketToken, hashTicketToken, isTicketToken } = await load("lib/ticketing/token.ts", {});
   const tokens = Array.from({ length: 100 }, createTicketToken);
   assert.equal(new Set(tokens).size, 100);
   for (const token of tokens) {
@@ -36,27 +66,27 @@ test("ticket issuing is unreachable when the experimental environment flag is of
   delete process.env.TICKETING_EXPERIMENTAL;
   try {
     const unreachable = () => { throw new Error("disabled feature accessed a dependency"); };
-    const { POST } = load("app/api/guest/events/[id]/ticket/route.ts", {
+    const { POST } = await load("app/api/guest/events/[id]/ticket/route.ts", {
       "@/lib/mongodb": unreachable,
-      "@/lib/guest-auth": { getGuestSessionIdentity: unreachable },
-      "@/lib/ticketing/service": { issueFreeTicket: unreachable, recoverTicket: unreachable, cancelFreeTicket: unreachable },
+      "@/lib/guest-auth": { getGuestSessionIdentity: unreachable, guestAuthorizationError: unreachable },
+      "@/lib/ticketing/service": { issueFreeTicket: unreachable, recoverTicket: unreachable, cancelFreeTicket: unreachable, TicketError: class extends Error {} },
     });
-    assert.equal((await POST({}, {})).status, 404);
+    assert.equal((await POST(new Request("https://example.invalid/api/guest/events/507f1f77bcf86cd799439013/ticket", { method: "POST" }), {})).status, 404);
   } finally {
     if (old === undefined) delete process.env.TICKETING_EXPERIMENTAL;
     else process.env.TICKETING_EXPERIMENTAL = old;
   }
 });
 
-test("lot prices use exact BRL cents and reject ambiguous formatting", () => {
-  const { parseBrlCents } = load("lib/ticketing/lot-rules.ts");
+test("lot prices use exact BRL cents and reject ambiguous formatting", async()=> {
+  const { parseBrlCents } = await load("lib/ticketing/lot-rules.ts");
   assert.equal(parseBrlCents("0"), 0);
   assert.equal(parseBrlCents("19,99"), 1999);
   assert.equal(parseBrlCents("12.3"), 1230);
   for (const bad of ["-1", "1.234,56", "1.001", "1e3", "NaN", "1000000"]) assert.equal(parseBrlCents(bad), null);
 });
-test("lot rules enforce whole seat counts and valid sale windows", () => {
-  const { validateLotDraft } = load("lib/ticketing/lot-rules.ts");
+test("lot rules enforce whole seat counts and valid sale windows", async()=> {
+  const { validateLotDraft } = await load("lib/ticketing/lot-rules.ts");
   const now = new Date("2026-12-06T00:00:00Z");
   const base = { name: "Cortesia", priceCents: 0, capacity: 10, startsAt: "2026-12-07T00:00:00Z", endsAt: "2026-12-07T03:00:00Z" };
   assert.equal(validateLotDraft(base, now)?.priceCents, 0);
@@ -66,8 +96,8 @@ test("lot rules enforce whole seat counts and valid sale windows", () => {
   assert.equal(validateLotDraft({ ...base, endsAt: "2026-12-05T00:00:00Z" }, now), null);
 });
 
-test("QR version 3-L matches independent byte-mode mask-zero reference", () => {
-  const { ticketQr } = load("lib/ticketing/qr.ts");
+test("QR version 3-L matches independent byte-mode mask-zero reference", async()=> {
+  const { ticketQr } = await load("lib/ticketing/qr.ts");
   const { createHash } = require("node:crypto");
   const matrix = ticketQr("A".repeat(43));
   assert.equal(matrix.length, 29);
@@ -75,8 +105,8 @@ test("QR version 3-L matches independent byte-mode mask-zero reference", () => {
   assert.equal(createHash("sha256").update(matrix.flat().map(x => x ? "1" : "0").join("")).digest("hex"), "b9c763bc182ca0de6563a186200b1f7b9e02d1becccf39ef41a812d5d8742c4b");
 });
 
-test("courtesy admission cutoff must not precede the end of registration", () => {
-  const { validateLotDraft } = load("lib/ticketing/lot-rules.ts");
+test("courtesy admission cutoff must not precede the end of registration", async()=> {
+  const { validateLotDraft } = await load("lib/ticketing/lot-rules.ts");
   const now = new Date("2026-12-06T00:00:00Z");
   const base = { name: "Cortesia", priceCents: 0, capacity: 10, startsAt: "2026-12-07T00:00:00Z", endsAt: "2026-12-07T03:00:00Z" };
   assert.equal(validateLotDraft(base, now)?.entryClosesAt, null);
@@ -87,25 +117,29 @@ test("courtesy admission cutoff must not precede the end of registration", () =>
 test("check-in only admits a matching, unexpired, approved ticket once", async () => {
   const { ObjectId } = require("mongodb");
   const eventId = new ObjectId(), otherEventId = new ObjectId(), organizationId = new ObjectId(), userId = new ObjectId(), accountId = new ObjectId(), lotId = new ObjectId(), ticketId = new ObjectId(), orderId = new ObjectId();
-  const format = load("lib/ticketing/token-format.ts");
-  const tokenModule = load("lib/ticketing/token.ts", { "./token-format": format });
+  const tokenModule = await load("lib/ticketing/token.ts", {});
   const token = tokenModule.createTicketToken();
-  const original = { _id: ticketId, accountId, lotId, eventId, status: "issued", tokenExpiresAt: new Date(Date.now() + 60000), orderId: null };
+  const original = { _id: ticketId, accountId, lotId, eventId, seatNumber: 2, status: "issued", tokenExpiresAt: new Date(Date.now() + 60000), orderId: null };
   let ticket = { ...original }, owner = true, paid = false, orderApproved = false, enabled = true, entryClosesAt = null, audits = 0, mutations = 0;
   const scope = { organizationId, userId };
+  const auditActions = []; let identityReads = 0;
   const chain = value => ({ session: async () => value, select() { return this; } });
   const same = (a, b) => String(a) === String(b);
-  const service = load("lib/ticketing/service.ts", {
+  const service = await load("lib/ticketing/service.ts", {
     "mongoose": { Types: { ObjectId } },
     "@/lib/db-transaction": { withDbTransaction: async work => work({}) },
     "@/lib/billing": { isEventPublicationActive: async () => true },
-    "@/lib/audit": { recordAudit: async () => { audits++; } },
+    "@/lib/audit": { recordAudit: async entry => { audits++; auditActions.push(entry.action); } },
     "@/models/EventDB": { findOneAndUpdate: async filter => same(filter.organizationId, organizationId) && filter.ticketingMode === true ? { _id: filter._id } : null },
     "@/models/EventTicketConfigDB": { exists: () => chain(enabled) },
-    "@/models/EventTicketLotDB": { findOne: filter => chain(same(filter._id, lotId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) ? { priceCents: paid ? 5000 : 0, entryClosesAt } : null) },
+    "@/models/EventTicketLotDB": { findOne: filter => chain(same(filter._id, lotId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) ? { name: "Lote da tarde", priceCents: paid ? 5000 : 0, entryClosesAt } : null) },
     "@/models/EventTicketOrderDB": { exists: filter => chain(orderApproved && filter.status === "approved" && filter.mode === "test" && same(filter._id, orderId) && filter.$or?.some(row=>same(row.ticketId??row.ticketIds,ticketId)) && same(filter.accountId, accountId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) && filter.$or?.some(row=>same(row.lotId,lotId)&&row.grossCents===5000)) },
     "@/models/OrganizationMemberDB": { exists: () => chain(owner) },
-    "@/models/GuestAccountDB": { exists: () => chain(true) },
+    "@/models/UserDB": { findOne: filter => { assert.equal(String(filter._id), String(userId)); assert.equal(filter.role, "organizer"); return chain({ name: "Equipe da entrada" }); } },
+    "@/models/GuestAccountDB": { findOne: filter => { identityReads++; assert.equal(String(filter._id), String(accountId)); return chain({ name: "Titular confirmado" }); }, updateOne: async (filter, update, options) => {
+      assert.equal(String(filter._id), String(accountId)); assert.equal(filter.emailVerified, true); assert.deepEqual(filter.active, { $ne: false });
+      assert.deepEqual(update, { $inc: { privacyGuard: 1 } }); assert.ok(options.session); return { matchedCount: 1 };
+    } },
     "@/models/RSVPDB": {},
     "@/models/EventTicketDB": {
       findOne: filter => chain(same(filter.eventId, ticket.eventId) && filter.tokenHash === tokenModule.hashTicketToken(token) ? ticket : null),
@@ -118,10 +152,7 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
     "./marketplace-mode": { ticketMarketplaceMode: () => "test" },
     "./gate-permission": {mayCheckIn:async()=>owner},
     "./lot-sequence": {lotSequenceAllows:async()=>true},
-    "./holder":load("lib/ticketing/holder.ts"),
     "./notices":{queueTicketNotice:async()=>{},queueOrderNotice:async()=>{}},
-    "./token-format": format,
-    "./token": tokenModule,
   });
   const scan = (event = eventId, value = token) => service.checkInTicket(String(event), value, scope);
   const rejects = (promise, code) => assert.rejects(promise, error => error.code === code);
@@ -136,12 +167,17 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
   ticket = { ...original, tokenExpiresAt: null }; await rejects(scan(), "TICKET_CODE_EXPIRED");
   ticket = { ...original }; entryClosesAt = new Date(0); await rejects(scan(), "ENTRY_DEADLINE_PASSED"); entryClosesAt = null;
   paid = true; ticket = { ...original, orderId }; await rejects(scan(), "TICKET_NOT_APPROVED");
-  assert.equal(mutations, 0); assert.equal(audits, 0);
+  assert.equal(mutations, 0); assert.equal(audits, 0); assert.equal(identityReads, 0, "refused or foreign tokens never expose holder data");
   orderApproved = true;
   const result = await scan();
   assert.equal(result.id, String(ticketId)); assert.ok(result.checkedInAt instanceof Date);
-  await rejects(scan(), "TICKET_ALREADY_USED");
+  assert.deepEqual(result.admission, { holderName: "Titular confirmado", lotName: "Lote da tarde", ticketNumber: 2, checkedInAt: result.checkedInAt.toISOString(), checkedInBy: "Equipe da entrada" });
+  await assert.rejects(scan(), error => error.code === "TICKET_ALREADY_USED" && assert.deepEqual(error.admission, result.admission) === undefined);
   assert.equal(mutations, 1); assert.equal(audits, 1);
+  assert.deepEqual(auditActions, ["ticket.check_in"]);
+  ticket = { ...original, orderId };
+  await service.checkInTicket(String(eventId), token, scope, "manual");
+  assert.deepEqual(auditActions, ["ticket.check_in", "ticket.check_in.manual"]);
 });
 test("scanner rate bucket is shared across events and denies excess attempts", async () => {
   const buckets = new Map();
@@ -149,21 +185,21 @@ test("scanner rate bucket is shared across events and denies excess attempts", a
     const count = (buckets.get(_id) ?? 0) + update.$inc.count;
     buckets.set(_id, count); return { count };
   } };
-  const { allowTicketScan, CHECK_IN_LIMIT_PER_MINUTE } = load("lib/ticketing/scan-rate.ts", { "@/models/TicketScanRateDB": model });
+  const { allowTicketScan, CHECK_IN_LIMIT_PER_MINUTE } = await load("lib/ticketing/scan-rate.ts", { "@/models/TicketScanRateDB": model });
   for (let i = 0; i < CHECK_IN_LIMIT_PER_MINUTE; i++) assert.equal(await allowTicketScan("org", "owner", 0), true);
   assert.equal(await allowTicketScan("org", "owner", 0), false);
   assert.equal(await allowTicketScan("org", "other", 0), true);
   assert.equal(await allowTicketScan("org", "owner", 60_000), true);
 });
-test("versioned QR format rejects whitespace and links", () => {
-  const format = load("lib/ticketing/token-format.ts");
-  const { createTicketToken } = load("lib/ticketing/token.ts", { "./token-format": format });
+test("versioned QR format rejects whitespace and links", async()=> {
+  const format = await load("lib/ticketing/token-format.ts");
+  const { createTicketToken } = await load("lib/ticketing/token.ts", {});
   const token = createTicketToken();
   for (const bad of [token + "\n", " " + token, token + " ", "https://conviteplus.com/" + token, "A".repeat(43)]) assert.equal(format.isTicketTokenFormat(bad), false);
 });
 
-test("provider payment verification binds exact cents, seller, order, currency and test mode", () => {
-  const { verifyPayment, exactCents } = load("lib/ticketing/payment-verification.ts",{"./marketplace-mode":load("lib/ticketing/marketplace-mode.ts")});
+test("provider payment verification binds exact cents, seller, order, currency and test mode", async()=> {
+  const { verifyPayment, exactCents } = await load("lib/ticketing/payment-verification.ts",{});
   const expected = { orderId: "abc", collectorId: "42", grossCents: 1999, paymentId: "123" };
   const payment = { id: 123, collector_id: 42, external_reference: "abc", live_mode: false, currency_id: "BRL", transaction_amount: 19.99, transaction_amount_refunded: 0, status: "approved", date_last_updated: "2026-12-06T10:00:00Z", date_approved: "2026-12-06T09:59:00Z" };
   assert.equal(exactCents(19.99), 1999);
@@ -176,8 +212,8 @@ test("provider payment verification binds exact cents, seller, order, currency a
 });
 
 
-test("ticket studio enforces capacity, valid sale periods and review acceptance", () => {
-  const { checkTicketDraft, validTicketReview } = load("lib/ticketing/creation-rules.ts");
+test("ticket studio enforces capacity, valid sale periods and review acceptance", async()=> {
+  const { checkTicketDraft, validTicketReview } = await load("lib/ticketing/creation-rules.ts");
   const now = new Date("2026-12-06T12:00:00Z");
   const closes = "2026-12-10T23:00:00Z";
   const lot = { capacity: 50, priceCents: 0, startsAt: "2026-12-06T13:00:00Z", endsAt: "2026-12-10T22:00:00Z", entryClosesAt: "2026-12-11T03:00:00Z", status: "draft" };
@@ -201,8 +237,8 @@ test("ticket studio enforces capacity, valid sale periods and review acceptance"
   assert.equal(validTicketReview({ ...review, configUpdatedAt: "invalid" }), null);
 });
 
-test("settlement fields are not invented and invalid amounts stay unknown", () => {
- const {verifyPayment}=load("lib/ticketing/payment-verification.ts",{"./marketplace-mode":load("lib/ticketing/marketplace-mode.ts")});
+test("settlement fields are not invented and invalid amounts stay unknown", async()=> {
+ const {verifyPayment}=await load("lib/ticketing/payment-verification.ts",{});
  const e={orderId:"abc",collectorId:"42",grossCents:10000,paymentId:"123"};
  const p={id:123,collector_id:42,external_reference:"abc",live_mode:false,currency_id:"BRL",transaction_amount:100,transaction_amount_refunded:0,status:"approved",date_last_updated:"2026-12-06T10:00:00Z"};
  assert.equal(verifyPayment(p,e)?.netCents,null);
@@ -213,29 +249,29 @@ test("settlement fields are not invented and invalid amounts stay unknown", () =
  assert.equal(verifyPayment({...p,money_release_status:"unexpected"},e)?.releaseStatus,"unknown");
 });
 
-test("financial CSV neutralizes formula injection and quotes cells",()=>{
- const {csvCell,csvLine}=load("lib/ticketing/csv.ts");
+test("financial CSV neutralizes formula injection and quotes cells",async()=>{
+ const {csvCell,csvLine}=await load("lib/ticketing/csv.ts");
  assert.equal(csvCell("=1+1"),"\"'=1+1\"");
  assert.equal(csvCell("  @SUM(A1)"),"\"'  @SUM(A1)\"");
  assert.equal(csvCell('a"b'),'"a""b"');
  assert.equal(csvLine([null,123]),'"";"123"\r\n');
 });
 
-test("local QR decoder reads ConvitePlus credentials without a remote service",()=>{
- const format=load("lib/ticketing/token-format.ts");const {createTicketToken}=load("lib/ticketing/token.ts",{"./token-format":format});const {ticketQr}=load("lib/ticketing/qr.ts");const decode=require("jsqr");const token=createTicketToken(),matrix=ticketQr(token),scale=8,margin=4,size=(matrix.length+2*margin)*scale;const rgba=new Uint8ClampedArray(size*size*4).fill(255);
+test("local QR decoder reads ConvitePlus credentials without a remote service",async()=>{
+ const {createTicketToken}=await load("lib/ticketing/token.ts",{});const {ticketQr}=await load("lib/ticketing/qr.ts");const decode=require("jsqr");const token=createTicketToken(),matrix=ticketQr(token),scale=8,margin=4,size=(matrix.length+2*margin)*scale;const rgba=new Uint8ClampedArray(size*size*4).fill(255);
  for(let y=0;y<matrix.length;y++)for(let x=0;x<matrix.length;x++)if(matrix[y][x])for(let dy=0;dy<scale;dy++)for(let dx=0;dx<scale;dx++){const i=(((y+margin)*scale+dy)*size+(x+margin)*scale+dx)*4;rgba[i]=rgba[i+1]=rgba[i+2]=0;}
  assert.equal(decode(rgba,size,size)?.data,token);
 });
 
-test("sequential lots only open after all predecessors are exhausted or ended",()=>{
- const {sequenceOpen}=load("lib/ticketing/lot-sequence-rules.ts");const now=new Date("2026-12-06T12:00:00Z");const previous={_id:"a",status:"active",endsAt:"2026-12-07T12:00:00Z",capacity:10,allocated:9};const next={...previous,_id:"b",predecessorLotId:"a"};const rows=new Map([["a",previous],["b",next]]);assert.equal(sequenceOpen(next,rows,now),false);previous.allocated=10;assert.equal(sequenceOpen(next,rows,now),true);previous.predecessorLotId="b";assert.equal(sequenceOpen(next,rows,now),false);assert.equal(sequenceOpen({...next,predecessorLotId:"missing"},rows,now),false);
+test("sequential lots only open after all predecessors are exhausted or ended",async()=>{
+ const {sequenceOpen}=await load("lib/ticketing/lot-sequence-rules.ts");const now=new Date("2026-12-06T12:00:00Z");const previous={_id:"a",status:"active",endsAt:"2026-12-07T12:00:00Z",capacity:10,allocated:9};const next={...previous,_id:"b",predecessorLotId:"a"};const rows=new Map([["a",previous],["b",next]]);assert.equal(sequenceOpen(next,rows,now),false);previous.allocated=10;assert.equal(sequenceOpen(next,rows,now),true);previous.predecessorLotId="b";assert.equal(sequenceOpen(next,rows,now),false);assert.equal(sequenceOpen({...next,predecessorLotId:"missing"},rows,now),false);
 });
 
-test("multiple tickets enforce integer quantity, exact total and unique order seats",()=>{const {ticketQuantity,ticketTotal,orderSeatIds}=load("lib/ticketing/order-seats.ts");assert.equal(ticketQuantity(10),10);for(const bad of [0,11,1.5,"2",null])assert.equal(ticketQuantity(bad),null);assert.equal(ticketTotal(1999,3),5997);assert.equal(ticketTotal(99999999,2),null);assert.deepEqual(orderSeatIds({ticketId:"a",ticketIds:["a","b"],quantity:2}),["a","b"]);assert.throws(()=>orderSeatIds({ticketId:"a",ticketIds:["a","a"],quantity:2}));assert.deepEqual(orderSeatIds({ticketId:"a"}),["a"]);});
+test("multiple tickets enforce integer quantity, exact total and unique order seats",async()=>{const {ticketQuantity,ticketTotal,orderSeatIds}=await load("lib/ticketing/order-seats.ts");assert.equal(ticketQuantity(10),10);for(const bad of [0,11,1.5,"2",null])assert.equal(ticketQuantity(bad),null);assert.equal(ticketTotal(1999,3),5997);assert.equal(ticketTotal(99999999,2),null);assert.deepEqual(orderSeatIds({ticketId:"a",ticketIds:["a","b"],quantity:2}),["a","b"]);assert.throws(()=>orderSeatIds({ticketId:"a",ticketIds:["a","a"],quantity:2}));assert.deepEqual(orderSeatIds({ticketId:"a"}),["a"]);});
 
-test("coupon normalizes code and calculates discounts in integer cents",()=>{const {couponCode,discountedUnitPrice}=load("lib/ticketing/coupon-rules.ts");assert.equal(couponCode(" verão "),null);assert.equal(couponCode(" vip10 "),"VIP10");assert.equal(discountedUnitPrice(1999,1000),1800);assert.equal(discountedUnitPrice(1,9000),1);assert.equal(discountedUnitPrice(1000,10000),null);});
+test("coupon normalizes code and calculates discounts in integer cents",async()=>{const {couponCode,discountedUnitPrice}=await load("lib/ticketing/coupon-rules.ts");assert.equal(couponCode(" verão "),null);assert.equal(couponCode(" vip10 "),"VIP10");assert.equal(discountedUnitPrice(1999,1000),1800);assert.equal(discountedUnitPrice(1,9000),1);assert.equal(discountedUnitPrice(1000,10000),null);});
 
-test("transferred holder no longer matches the original account",()=>{const {holderFilter,currentHolder}=load("lib/ticketing/holder.ts");assert.equal(currentHolder({accountId:"buyer"}),"buyer");assert.equal(currentHolder({accountId:"buyer",holderAccountId:"recipient"}),"recipient");assert.deepEqual(holderFilter("buyer"),{$or:[{holderAccountId:"buyer"},{holderAccountId:null,accountId:"buyer"}]});});
+test("transferred holder no longer matches the original account",async()=>{const {holderFilter,currentHolder}=await load("lib/ticketing/holder.ts");assert.equal(currentHolder({accountId:"buyer"}),"buyer");assert.equal(currentHolder({accountId:"buyer",holderAccountId:"recipient"}),"recipient");assert.deepEqual(holderFilter("buyer"),{$or:[{holderAccountId:"buyer"},{holderAccountId:null,accountId:"buyer"}]});});
 
 
 test("legacy public links redirect only to active or cancelled ticket events, never to drafts or traditional invites", async () => {
@@ -244,7 +280,7 @@ test("legacy public links redirect only to active or cancelled ticket events, ne
   const id = "507f1f77bcf86cd799439013";
   let event = { published: true }, config = { enabled: true }, active = true, connections = 0;
   const query = value => ({ select: () => ({ lean: async () => value }) });
-  const { publicTicketDestination } = load("lib/ticketing/public-destination.ts", {
+  const { publicTicketDestination } = await load("lib/ticketing/public-destination.ts", {
     "@/lib/mongodb": async () => { connections++; },
     "@/models/EventDB": { findOne: filter => { assert.deepEqual(filter, { _id: id, published: true, archivedAt: null, ticketingMode: true }); return query(event); } },
     "@/models/EventTicketConfigDB": { findOne: filter => { assert.deepEqual(filter, { eventId: id }); return query(config); } },
@@ -273,8 +309,8 @@ test("legacy public links redirect only to active or cancelled ticket events, ne
   }
 });
 
-test("reservation release requires a complete unique search, terminal observations and a verified expired preference", () => {
-  const { completeSearchIds, terminalReservationEvidence, expiredPreference, RELEASE_WAIT_MS } = load("lib/ticketing/reservation-evidence.ts");
+test("reservation release requires a complete unique search, terminal observations and a verified expired preference", async()=> {
+  const { completeSearchIds, terminalReservationEvidence, expiredPreference, RELEASE_WAIT_MS } = await load("lib/ticketing/reservation-evidence.ts");
   const rows = [{id:123,external_reference:"order"},{id:"456",external_reference:"order"}];
   assert.deepEqual(completeSearchIds({results:rows,paging:{total:2}},"order"),["123","456"]);
   assert.equal(completeSearchIds({results:rows,paging:{total:3}},"order"),null);
@@ -296,8 +332,8 @@ test("reservation release requires a complete unique search, terminal observatio
   assert.equal(expiredPreference(preference,"order","pref",expiry,now-2000),false);
 });
 
-test("only full verified refunds are confirmed; disputes and partial refunds remain distinct",()=>{
-  const {refundedPaymentState}=load("lib/ticketing/refund-state.ts");
+test("only full verified refunds are confirmed; disputes and partial refunds remain distinct",async()=>{
+  const {refundedPaymentState}=await load("lib/ticketing/refund-state.ts");
   assert.deepEqual(refundedPaymentState("refunded",100,100),{status:"refunded",fullRefund:true,issue:"none"});
   assert.equal(refundedPaymentState("approved",100,100).fullRefund,true);
   assert.equal(refundedPaymentState("refunded",40,100).status,"review");
@@ -305,5 +341,5 @@ test("only full verified refunds are confirmed; disputes and partial refunds rem
   assert.equal(refundedPaymentState("in_mediation",100,100).status,"in_mediation");
 });
 
-test("cart lines reject duplicate categories, invalid prices and more than ten seats",()=>{const rules=load("lib/ticketing/cart-rules.ts",{"./order-seats":load("lib/ticketing/order-seats.ts")});const a={lotId:"507f1f77bcf86cd799439011",quantity:2,expectedPriceCents:3000};const b={lotId:"507f1f77bcf86cd799439012",quantity:1,expectedPriceCents:0};assert.equal(rules.parseCartLines([a,b]).length,2);assert.equal(rules.parseCartLines([a,a]),null);assert.equal(rules.parseCartLines([{...a,quantity:10},b]),null);assert.equal(rules.parseCartLines([{...a,expectedPriceCents:-1}]),null);});
-test("multi-lot order partitions all reserved seats and checks totals",()=>{const {orderSeatGroups}=load("lib/ticketing/order-seats.ts");const order={lotId:"a",ticketId:"1",ticketIds:["1","2","3"],quantity:3,grossCents:6000,lineItems:[{lotId:"a",ticketIds:["1","2"],quantity:2,unitPriceCents:3000,listPriceCents:3000},{lotId:"b",ticketIds:["3"],quantity:1,unitPriceCents:0,listPriceCents:0}]};assert.equal(orderSeatGroups(order).length,2);assert.throws(()=>orderSeatGroups({...order,grossCents:5999}));assert.throws(()=>orderSeatGroups({...order,lineItems:[order.lineItems[0],{...order.lineItems[1],ticketIds:["2"]}]}));});
+test("cart lines reject duplicate categories, invalid prices and more than ten seats",async()=>{const rules=await load("lib/ticketing/cart-rules.ts",{});const a={lotId:"507f1f77bcf86cd799439011",quantity:2,expectedPriceCents:3000};const b={lotId:"507f1f77bcf86cd799439012",quantity:1,expectedPriceCents:0};assert.equal(rules.parseCartLines([a,b]).length,2);assert.equal(rules.parseCartLines([a,a]),null);assert.equal(rules.parseCartLines([{...a,quantity:10},b]),null);assert.equal(rules.parseCartLines([{...a,expectedPriceCents:-1}]),null);});
+test("multi-lot order partitions all reserved seats and checks totals",async()=>{const {orderSeatGroups}=await load("lib/ticketing/order-seats.ts");const order={lotId:"a",ticketId:"1",ticketIds:["1","2","3"],quantity:3,grossCents:6000,lineItems:[{lotId:"a",ticketIds:["1","2"],quantity:2,unitPriceCents:3000,listPriceCents:3000},{lotId:"b",ticketIds:["3"],quantity:1,unitPriceCents:0,listPriceCents:0}]};assert.equal(orderSeatGroups(order).length,2);assert.throws(()=>orderSeatGroups({...order,grossCents:5999}));assert.throws(()=>orderSeatGroups({...order,lineItems:[order.lineItems[0],{...order.lineItems[1],ticketIds:["2"]}]}));});

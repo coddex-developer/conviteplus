@@ -1,0 +1,215 @@
+/* Studio navigation stays within reach even in long mobile galleries. */
+@media (max-width: 63.999rem) {
+  .studio-shell { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
+  .studio-workspace--split { grid-template-columns: minmax(0, 1fr); }
+  .studio-navigation, .studio-preview-return {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 45;
+    border-radius: 1rem 1rem 0 0;
+    min-height: 4.5rem;
+    padding: .65rem max(1rem, env(safe-area-inset-right, 0px)) calc(.65rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+    background: #fff;
+    box-shadow: 0 -6px 24px rgb(47 37 55 / .12);
+  }
+  .studio-navigation button, .studio-preview-return button { min-height: 44px; }
+  .studio-navigation__progress { display: none; }
+  .studio-desktop-device-switch { display: none; }
+  .studio-preview__frame[data-device] { max-width: 25rem; margin-inline: auto; }
+  .studio-preview-return { display: flex; justify-content: center; }
+  .studio-preview-return button { width: 100%; }
+}
+@media (min-width: 64rem) {
+  .studio-mobile-preview-switch, .studio-preview-return { display: none; }
+}
+
+
+/* Compact studio navigation: the stepper scrolls horizontally on narrow screens. */
+@media (max-width: 767px) {
+  .studio-stepper { grid-template-columns: repeat(8, minmax(5.25rem, 1fr)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+  .studio-panel input[type="time"] { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
+  .studio-panel input[type="time"]::-webkit-date-and-time-value { min-height: 1.25em; text-align: left; }
+}
+
+.professional-date-picker__trigger--compact { gap: 0.35rem; padding-inline: 0.6rem; min-width: 0; }
+.professional-date-picker__trigger--compact > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) {
+  .professional-date-picker__trigger--compact { font-size: 0.8rem; }
+  .professional-date-picker__trigger--compact svg { width: 0.95rem; height: 0.95rem; }
+  .studio-stepper { position: relative; }
+}
+
+/* Preview uses explicit widths because its container-query child has no intrinsic inline size. */
+.studio-preview { width: 100%; min-width: 0; }
+.studio-preview__frame { width: 100%; min-width: 0; box-sizing: border-box; }
+.studio-preview__frame > .invitation-view, .studio-preview__frame .invitation-page { width: 100%; min-width: 0; }
+.studio-workspace--preview { display: block; }
+.studio-workspace--preview .studio-preview { position: static; }
+.studio-preview-return--active { display: flex; justify-content: center; }
+/* The desktop preview uses the same available-width breakpoint as the published page. */
+.invitation-appearance[data-photo-orientation="vertical"]:not(.invitation-appearance--compact) .invitation-appearance__art { height: auto; aspect-ratio: 3/4; max-height: 34rem; }
+.invitation-appearance[data-photo-orientation="horizontal"]:not(.invitation-appearance--compact) .invitation-appearance__art { height: auto; aspect-ratio: 16/9; }
+.invitation-appearance[data-photo-orientation="square"]:not(.invitation-appearance--compact) .invitation-appearance__art { height: auto; aspect-ratio: 1; max-height: 30rem; }
+.studio-template-card .invitation-appearance--compact .invitation-appearance__art { height: 9.5rem; }
+.studio-template-card .invitation-appearance--compact[data-photo-orientation="vertical"] .invitation-appearance__art { height: 11rem; }
+.studio-position-preview { width: 100%; max-width: 24rem; margin-inline: auto; }
+.studio-position-preview .invitation-appearance__paper { display: none; }
+.studio-position-preview .invitation-appearance__art { height: auto; aspect-ratio: 16/9; }
+.studio-position-preview [data-photo-orientation="vertical"] .invitation-appearance__art { aspect-ratio: 3/4; }
+.studio-position-preview [data-photo-orientation="square"] .invitation-appearance__art { aspect-ratio: 1; }
+@media (max-width: 63.999rem) {
+  .studio-workspace--preview { padding-inline: .5rem; }
+  .studio-workspace--preview .studio-preview { padding: .65rem; }
+  .studio-preview__frame[data-device] { width: 100%; max-width: 100%; max-height: none; overflow: visible; padding: 0; }
+
+  .studio-navigation--visual { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .35rem; padding-inline: .5rem; }
+  .studio-navigation--visual button { min-width: 0; padding-inline: .25rem; font-size: .8rem; gap: .25rem; }
+  .studio-navigation--visual button svg { width: .9rem; flex-shrink: 0; }
+}
+
+/* Finalize remains reachable while reviewing the actual invitation. */
+.studio-preview-return--final { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); gap: .6rem; }
+.studio-preview-return--final button { width: 100%; min-width: 0; white-space: normal; }
+.studio-finalize-dialog { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.studio-finalize-options button { min-height: 4.5rem; transition: border-color .15s, background-color .15s; }
+.studio-finalize-options button:hover:not(:disabled) { border-color: #6947b7; background: #f6f2fc; }
+.studio-finalize-options button:focus-visible { outline: 2px solid #6947b7; outline-offset: 2px; }
+
+
+/* Compact outer and inner margins exclusively in the invitation studio. */
+.studio-shell .studio-stepper {
+  max-width: 76rem;
+  padding: .5rem .75rem 0;
+}
+.studio-shell .studio-workspace {
+  max-width: 76rem;
+  padding: .75rem .75rem 1rem;
+}
+.studio-shell .studio-panel {
+  padding: clamp(.75rem, 2vw, 1.15rem);
+}
+@media (max-width: 63.999rem) {
+  .studio-shell .studio-stepper { padding-inline: .5rem; }
+  .studio-shell .studio-workspace { padding: .5rem .5rem .75rem; }
+  .studio-shell .studio-panel { padding: .75rem; }
+  .studio-shell .studio-preview { padding: .5rem; }
+}
+
+
+/* Convite: o efeito da prévia pertence ao cartão, não à janela inteira. */
+.invitation-view--preview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.invitation-view--preview .invitation-effect--scoped {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+@keyframes cp-celebration-reveal-dismiss {
+  0%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.cp-celebration-reveal {
+  animation: cp-celebration-reveal-dismiss 2s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-celebration-reveal { animation: cp-celebration-reveal-dismiss 2s both; }
+}
+.invitation-gift-action {
+  border: 0;
+  background: transparent;
+}
+.invitation-gift-dialog {
+  border-color: var(--app-line);
+  background: var(--app-surface);
+  color: var(--app-ink);
+  box-shadow: 0 16px 60px rgb(0 0 0 / 18%);
+}
+.invitation-gift-dialog [data-slot="button"][data-slot="button"]:focus-visible {
+  outline-color: var(--app-ring);
+}
+
+/* Studio visual customization: scoped to invitations. */
+.invite-font-choice { display:grid; min-width:0; gap:.25rem; padding:.8rem .4rem; border:1px solid var(--app-line); border-radius:.85rem; text-align:center; background:var(--app-surface); color:var(--app-ink); }
+.invite-font-choice[aria-pressed="true"] { border:2px solid var(--app-brand); background:var(--app-brand-soft); }
+.invite-font-choice span { font-size:1.4rem; line-height:1.25; overflow-wrap:anywhere; }
+.invite-font-choice small { font-size:.69rem; color:var(--app-ink-muted); }
+.invitation-appearance[style*="--invite-body-font"] { font-family:var(--invite-body-font); }
+.invitation-appearance[style*="--invite-title-font"] .invitation-appearance__title { font-family:var(--invite-title-font); font-style:normal; letter-spacing:-.025em; text-transform:none; }
+.invitation-rsvp-panel .invitation-rsvp-panel__primary { color:var(--rsvp-on-accent,white); }
+.invitation-rsvp-panel .invitation-rsvp-panel__primary:hover { filter:none; box-shadow:0 0 0 2px var(--rsvp-text); }
+.invitation-rsvp-panel .invitation-response-option[data-status] { background:color-mix(in srgb,var(--rsvp-card) 90%,var(--rsvp-text)); color:var(--rsvp-text); border-color:color-mix(in srgb,var(--rsvp-text) 35%,transparent); }
+.invitation-rsvp-panel .invitation-response-option[data-selected="true"][data-status] { background:var(--rsvp-accent); color:var(--rsvp-on-accent,white); border-color:var(--rsvp-on-accent,white); box-shadow:0 0 0 2px var(--rsvp-accent); }
+.invite-countdown { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.35rem; width:min(100%,25rem); margin:.5rem auto; }
+.invite-countdown span { display:grid; gap:.25rem; align-content:center; padding:.7rem .2rem; border:1px solid color-mix(in srgb,var(--invitation-text) 25%,transparent); border-radius:.65rem; background:color-mix(in srgb,var(--invitation-card) 92%,var(--invitation-accent)); }
+.invite-countdown strong { font-size:clamp(1.05rem,3vw,1.7rem); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.invite-countdown small,.invite-countdown-label { font-size:.72rem; letter-spacing:.04em; }
+.invitation-appearance[data-invitation-layout="cristal"] { border:1px solid color-mix(in srgb,var(--invitation-accent) 50%,transparent); border-radius:2.2rem; padding:.7rem; background:linear-gradient(145deg,var(--invitation-card),var(--invitation-background)); }
+.invitation-appearance[data-invitation-layout="cristal"] .invitation-appearance__art { border-radius:1.7rem 1.7rem .6rem .6rem; }
+.invitation-appearance[data-invitation-layout="cristal"] .invitation-appearance__paper { border-radius:.6rem  .6rem 1.7rem 1.7rem; background:transparent; }
+.invitation-appearance[data-invitation-layout="dividido"] { display:grid; grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr); border-radius:.25rem; }
+.invitation-appearance[data-invitation-layout="dividido"] .invitation-appearance__art { width:100%; height:auto!important; align-self:stretch; min-height:15rem; max-height:none!important; aspect-ratio:auto!important; }
+.invitation-appearance[data-invitation-layout="dividido"] .invitation-appearance__paper { padding:1.25rem .6rem; }
+.invitation-appearance[data-invitation-layout="dividido"] .invitation-appearance__title { font-size:clamp(1.4rem,4vw,3.2rem); }
+.invitation-appearance[data-invitation-layout="neon"] { border:2px solid var(--invitation-accent); border-radius:.4rem; box-shadow:0 0 24px color-mix(in srgb,var(--invitation-accent) 28%,transparent); }
+.invitation-appearance[data-invitation-layout="neon"] .invitation-appearance__paper { border-top:4px solid var(--invitation-accent); }
+.invitation-appearance[data-invitation-layout="neon"] .invitation-appearance__title { font-family:var(--font-heading); font-style:normal; font-weight:800; }
+.invitation-appearance[data-invitation-layout="carta"] { border:5px double var(--invitation-accent); border-radius:.3rem; padding:1rem; }
+.invitation-appearance[data-invitation-layout="carta"] .invitation-appearance__art { width:72%; margin:1rem auto 0; border-radius:50% 50% 8% 8%; aspect-ratio:1!important; height:auto!important; }
+.invitation-appearance[data-invitation-layout="memorias"] { background:var(--invitation-background); padding:1.1rem; border-radius:1rem; }
+.invitation-appearance[data-invitation-layout="memorias"] .invitation-appearance__art { border:.65rem solid var(--invitation-card); border-bottom-width:1.8rem; border-radius:.15rem; transform:rotate(-2deg); box-shadow:0 8px 18px #0002; }
+.invitation-appearance[data-invitation-layout="memorias"] .invitation-appearance__paper { margin-top:.8rem; border-radius:.85rem; }
+.invitation-appearance[data-invitation-layout="blocos"] { border-radius:0; padding:.5rem; background:var(--invitation-background); }
+.invitation-appearance[data-invitation-layout="blocos"] .invitation-appearance__art { border-radius:.7rem; }
+.invitation-appearance[data-invitation-layout="blocos"] .invitation-appearance__paper { margin-top:.5rem; border-radius:.7rem; }
+.invitation-appearance[data-invitation-layout="blocos"] .invitation-appearance__schedule,.invitation-appearance[data-invitation-layout="blocos"] .invitation-appearance__venue { width:100%; padding:.65rem; border:1px solid color-mix(in srgb,var(--invitation-text) 30%,transparent); border-radius:.5rem; }
+.invitation-appearance[style*="--invite-title-font"] .invitation-appearance__title { font-family:var(--invite-title-font); }
+.invite-opening { display:grid; place-items:center; min-height:65vh; padding:1.2rem; }
+.invite-opening-card { width:min(100%,28rem); display:grid; justify-items:center; gap:1rem; text-align:center; border-radius:1.4rem; padding:2.5rem 1rem; box-shadow:0 12px 40px #0002; }
+.invite-opening-symbol { font-size:4rem; line-height:1; animation:invite-opening-glow 1.8s ease-in-out infinite alternate; }
+.invite-opening-card h2 { font-size:clamp(1.5rem,5vw,2.4rem); font-weight:600; }
+.invite-opening-card button { min-height:44px; padding:.75rem 1.4rem; border-radius:999px; font-weight:700; }
+.invite-opening[data-opening="envelope"] .invite-opening-card { border:2px solid currentColor; }
+@keyframes invite-opening-glow { from{transform:translateY(0);opacity:.75} to{transform:translateY(-7px);opacity:1} }
+@keyframes invite-rise { 0%{opacity:0;transform:translateY(0) scale(.5)} 15%{opacity:1} 80%{opacity:.85} 100%{opacity:0;transform:translate3d(var(--cp-drift),-80vh,0) rotate(35deg) scale(1.2)} }
+.invite-particle-rise { bottom:-1.5rem; animation:invite-rise 2.2s ease-out both; text-shadow:0 0 12px currentColor; }
+.invite-particle-premium { text-shadow:0 0 8px currentColor; }
+@media(max-width:40rem){.invitation-appearance[data-invitation-layout="dividido"]{grid-template-columns:minmax(0,1fr)}.invitation-appearance[data-invitation-layout="dividido"] .invitation-appearance__art{height:15.5rem!important;min-height:0;aspect-ratio:16/9!important}}
+@media(prefers-reduced-motion:reduce){.invite-opening-symbol{animation:none}.invite-particle-rise,.invite-particle-premium{display:none}}
+
+.invitation-page[hidden] { display:none!important; }
+.invitation-rsvp-panel { background:linear-gradient(145deg,var(--rsvp-card),color-mix(in srgb,var(--rsvp-card) 97%,var(--rsvp-accent))); }
+.invitation-rsvp-panel :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select) { background:var(--rsvp-card); color:var(--rsvp-text); border-color:color-mix(in srgb,var(--rsvp-text) 40%,transparent); }
+.invitation-rsvp-panel :is(.invitation-companions,.invitation-auth) { background:color-mix(in srgb,var(--rsvp-card) 96%,var(--rsvp-accent)); color:var(--rsvp-text); }
+.invite-opening { padding-top:6rem; }
+.invitation-view--preview .invite-opening { min-height:22rem; padding-top:2rem; }
+.invite-opening-card button:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+.invite-opening[data-opening="magic"] .invite-opening-symbol { text-shadow:0 0 22px currentColor; }
+.invitation-appearance__schedule { max-width:100%; }
+
+/* Compact studio selectors; dialogs remain inside the existing accessible dialog primitive. */
+.studio-visual-trigger { display:flex; align-items:center; gap:.8rem; width:100%; min-height:4rem; padding:.75rem; border:1px solid var(--app-line); border-radius:.85rem; background:var(--app-surface); color:var(--app-ink); }
+.studio-visual-trigger:hover { border-color:var(--app-brand); }
+.studio-visual-trigger:focus-visible,.studio-palette-choice:focus-visible { outline:2px solid var(--app-brand); outline-offset:2px; }
+.studio-visual-swatches { display:flex; overflow:hidden; height:1.15rem; border-radius:.35rem; margin-top:.35rem; border:1px solid var(--app-line); }
+.studio-visual-swatches i { flex:1; min-width:0; }
+.studio-palette-choice { display:grid; gap:.5rem; padding:.65rem; text-align:left; border:1px solid var(--app-line); border-radius:.85rem; color:var(--app-ink); background:var(--app-surface); }
+.studio-palette-choice .studio-visual-swatches { height:2.5rem; margin:0; }
+.studio-palette-choice[aria-pressed="true"] { border-color:var(--app-brand); box-shadow:inset 0 0 0 1px var(--app-brand); background:var(--app-brand-soft); }
+.studio-visual-dialog { gap:.85rem; max-width:36rem; overflow-y:auto; overscroll-behavior:contain; }
+.studio-visual-scroll { min-height:0; max-height:min(34dvh,21rem); overflow-y:auto; overscroll-behavior:contain; padding:2px; }
+
+
+/* A fixed viewport grid centres studio dialogs without position translations. */
+.cp-dialog-center { position:fixed; inset:0; z-index:51; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); place-items:center; padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); pointer-events:none; box-sizing:border-box; }
+.cp-dialog-center > [data-slot="dialog-content"].cp-dialog-panel { position:relative !important; inset:auto !important; margin:0 !important; width:100% !important; min-width:0; height:auto !important; max-height:100% !important; translate:none !important; transform:none !important; scale:none !important; pointer-events:auto; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; animation:none; }
+.cp-dialog-center > .studio-visual-dialog { max-width:36rem; }
+.cp-dialog-center > .studio-crop-dialog,.cp-dialog-center > .studio-pending-checkout-dialog,.cp-dialog-center > .gift-editor-dialog { max-width:32rem; }
+.cp-dialog-center > .studio-publication-dialog { max-width:56rem; }
+@media(prefers-reduced-motion:no-preference){.cp-dialog-center > .cp-dialog-panel[data-open]{animation:cp-studio-dialog-fade-in 160ms ease-out both}}
+@keyframes cp-studio-dialog-fade-in{from{opacity:0}to{opacity:1}}
+

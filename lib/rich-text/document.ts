@@ -18,8 +18,14 @@ export function safeRichLink(value:unknown):string|null{
  try{const url=new URL(value);return ["https:","http:","mailto:","tel:"].includes(url.protocol)&&!url.username&&!url.password?url.href:null;}catch{return null;}
 }
 export function safeRichImage(value:unknown):string|null{
- if(typeof value!=="string"||value.length>2048)return null;
- try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="res.cloudinary.com"&&!u.username&&!u.password&&/\/image\/upload\//.test(u.pathname)&&!u.pathname.toLowerCase().endsWith(".svg")?u.href:null;}catch{return null;}
+ if(typeof value!=="string"||value.length>2048||/[\u0000-\u0020\u007f]/.test(value))return null;
+ try{
+  const u=new URL(value);
+  if(u.protocol!=="https:"||u.hostname!=="res.cloudinary.com"||u.username||u.password||u.port||u.search||u.hash||u.pathname.includes("%"))return null;
+  const path=u.pathname.match(/^\/[a-zA-Z0-9_-]+\/image\/upload\/(.+)\.(?:jpe?g|png|webp|gif|avif)$/i);
+  if(!path||path[1].split("/").some(segment=>!segment||segment==="."||segment===".."||!/^[a-zA-Z0-9_,.:-]+$/.test(segment)||segment.split(",").some(token=>(/^f_/i.test(token)&&!/^f_(?:auto|jpg|jpeg|png|webp|gif|avif)$/i.test(token))||/^(?:l|u)_fetch:/i.test(token))))return null;
+  return u.href;
+ }catch{return null;}
 }
 export function emptyRichDocument():RichDocument{return {type:"doc",content:[{type:"paragraph"}]};}
 export function plainToRichText(value:string):RichDocument{return {type:"doc",content:value.slice(0,RICH_TEXT_LIMIT).split(/\r?\n/).map(text=>({type:"paragraph",...(text?{content:[{type:"text",text}]}:{})}))};}

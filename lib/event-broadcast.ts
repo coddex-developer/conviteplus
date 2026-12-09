@@ -24,6 +24,8 @@ import type {
   GuestStatus,
 } from "@/lib/event-management-types";
 import dbConnect from "@/lib/mongodb";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { lockGuestForWrite } from "@/lib/privacy/guard";
 import { isSmtpConfigured, sendNotificationEmailBatch } from "@/lib/smtp";
 import { isEventPublicationActive } from "@/lib/billing";
 import EventDB from "@/models/EventDB";
@@ -31,6 +33,9 @@ import EmailNotificationDB from "@/models/EmailNotificationDB";
 import { randomUUID } from "node:crypto";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
+import EventTicketDB from "@/models/EventTicketDB";
+import EventTicketConfigDB from "@/models/EventTicketConfigDB";
+import { ticketValue } from "@/lib/ticketing/settings";
 import mongoose from "mongoose";
 
 export const MAX_BROADCAST_RECIPIENTS = 200;
@@ -55,9 +60,10 @@ export type EventBroadcastOutcome =
   | { status: "unavailable"; reason: BroadcastUnavailableReason }
   | { status: "completed"; result: BroadcastResult };
 
+type BroadcastEventSource = EventEmailSource & { ticketingMode?: boolean };
 type CollectedRecipients = {
-  event: EventEmailSource;
-  recipients: BroadcastRecipient[];
+  event: BroadcastEventSource;
+  recipients: Array<BroadcastRecipient & { accountId: string }>;
   excluded: BroadcastExcluded;
   active: boolean;
 };
@@ -101,8 +107,8 @@ async function readOrganizerContext(): Promise<OrganizerContext> {
       organizerName: organizer.name,
       organizerContact: organizer.contact,
     };
-  } catch (error) {
-    console.error("Erro ao carregar as configurações do organizador:", error);
+  } catch {
+    console.error("BROADCAST_ORGANIZER_CONFIG_FAILED");
     const organizer = resolveOrganizerIdentity(null);
     return {
       publicAppUrl: resolvePublicAppUrl(null),
@@ -117,14 +123,26 @@ async function readSmtpStatus() {
   try {
     const smtp = await getSmtpSettings();
     return { configured: isSmtpConfigured(smtp), enabled: smtp.enabled && await featureEnabled("emailBroadcasts") };
-  } catch (error) {
-    console.error("Erro ao carregar as configurações de SMTP:", error);
+  } catch {
+    console.error("BROADCAST_SMTP_CONFIG_FAILED");
     return { configured: false, enabled: false };
   }
 }
 
+function broadcastVariables(event: BroadcastEventSource, guestName: string, organizer: OrganizerContext) {
+  const variables = buildEventEmailVariables({ event, guestName, publicAppUrl: organizer.publicAppUrl, organizerName: organizer.organizerName, organizerContact: organizer.organizerContact });
+  if (event.ticketingMode) variables.link_convite = `${organizer.publicAppUrl}/ingressos/${String(event._id)}`;
+  return variables;
+}
+
+function recipientMembership(event: BroadcastEventSource, recipient: CollectedRecipients["recipients"][number]) {
+  return event.ticketingMode
+    ? EventTicketDB.exists({ _id: recipient.id, eventId: event._id, status: { $in: ["issued", "used"] }, $or: [{ holderAccountId: recipient.accountId }, { holderAccountId: null, accountId: recipient.accountId }] })
+    : RSVPDB.exists({ _id: recipient.id, eventId: event._id, accountId: recipient.accountId });
+}
+
 function buildPreview(
-  event: EventEmailSource,
+  event: BroadcastEventSource,
   recipient: BroadcastRecipient | undefined,
   organizer: OrganizerContext,
 ): BroadcastPreview {
@@ -132,13 +150,7 @@ function buildPreview(
   return {
     guestName,
     guestEmail: recipient?.email ?? null,
-    variables: buildEventEmailVariables({
-      event,
-      guestName,
-      publicAppUrl: organizer.publicAppUrl,
-      organizerName: organizer.organizerName,
-      organizerContact: organizer.organizerContact,
-    }),
+    variables: broadcastVariables(event, guestName, organizer),
   };
 }
 
@@ -158,21 +170,23 @@ async function collectRecipients(
     ...(organizationId ? { organizationId } : {}),
   })
     .select(
-      "_id organizationId billingGrant published eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline",
+      "_id organizationId billingGrant published eventName dateOfEvent timeOfEvent addressOfEvent city state rsvpDeadline ticketingMode",
     )
     .lean();
   if (!event) return null;
-  const active = event.published !== false && await isEventPublicationActive(event);
+  const active = event.published !== false && (event.ticketingMode
+    ? await ticketValue("TICKETING_EXPERIMENTAL") === "true" && Boolean(await EventTicketConfigDB.exists({ eventId: event._id, enabled: true, cancelledAt: null }))
+    : await isEventPublicationActive(event));
 
-  const rsvps = await RSVPDB.find({ eventId: event._id })
-    .select("_id accountId name phone status")
-    .lean();
+  const rsvps = event.ticketingMode
+    ? (await EventTicketDB.find({ eventId: event._id, status: { $in: ["issued", "used"] } }).select("_id accountId holderAccountId").lean()).map(ticket => ({ _id: ticket._id, accountId: ticket.holderAccountId ?? ticket.accountId, name: "", phone: "", status: "confirmed" }))
+    : await RSVPDB.find({ eventId: event._id }).select("_id accountId name phone status").lean();
 
   const accountIds = rsvps
     .map((rsvp) => rsvp.accountId)
     .filter((value): value is mongoose.Types.ObjectId => Boolean(value));
   const accounts = accountIds.length
-    ? await GuestAccountDB.find({ _id: { $in: accountIds } })
+    ? await GuestAccountDB.find({ _id: { $in: accountIds }, active: { $ne: false } })
         .select("name email emailVerified emailNotificationsEnabled")
         .lean()
     : [];
@@ -184,7 +198,7 @@ async function collectRecipients(
     optedOut: 0,
   };
   const seenEmails = new Set<string>();
-  const recipients: BroadcastRecipient[] = [];
+  const recipients: CollectedRecipients["recipients"] = [];
 
   for (const rsvp of rsvps) {
     const account = rsvp.accountId ? accountById.get(String(rsvp.accountId)) : undefined;
@@ -207,6 +221,7 @@ async function collectRecipients(
     seenEmails.add(email);
     recipients.push({
       id: String(rsvp._id),
+      accountId: String(rsvp.accountId),
       name: (account?.name || rsvp.name || "").trim(),
       email,
       phone: rsvp.phone ?? "",
@@ -216,7 +231,7 @@ async function collectRecipients(
 
   recipients.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 
-  return { event: event as EventEmailSource, recipients, excluded, active };
+  return { event: event as BroadcastEventSource, recipients, excluded, active };
 }
 
 export async function getEventBroadcastOverview(
@@ -234,7 +249,7 @@ export async function getEventBroadcastOverview(
   return {
     eventName: collected.event.eventName,
     smtp,
-    recipients: collected.recipients,
+    recipients: collected.recipients.map(({ id, name, email, phone, status }) => ({ id, name, email, phone, status })),
     excluded: collected.excluded,
     maxRecipients: MAX_BROADCAST_RECIPIENTS,
     preview: buildPreview(collected.event, collected.recipients[0], organizer),
@@ -265,8 +280,8 @@ export async function sendEventBroadcast(input: {
   let smtp: Awaited<ReturnType<typeof getSmtpSettings>>;
   try {
     smtp = await getSmtpSettings();
-  } catch (error) {
-    console.error("Erro ao carregar as configurações de SMTP:", error);
+  } catch {
+    console.error("BROADCAST_SMTP_CONFIG_FAILED");
     return { status: "unavailable", reason: "smtp_unavailable" };
   }
   if (!isSmtpConfigured(smtp)) {
@@ -297,13 +312,7 @@ export async function sendEventBroadcast(input: {
     [];
 
   for (const recipient of selected) {
-    const variables = buildEventEmailVariables({
-      event: collected.event,
-      guestName: recipient.name,
-      publicAppUrl: organizer.publicAppUrl,
-      organizerName: organizer.organizerName,
-      organizerContact: organizer.organizerContact,
-    });
+    const variables = broadcastVariables(collected.event, recipient.name, organizer);
     const text = fillVariables(input.message, variables);
     const link = buttonEnabled
       ? fillVariables(buttonUrl, variables).trim()
@@ -322,28 +331,44 @@ export async function sendEventBroadcast(input: {
     });
   }
 
-  const results = await sendNotificationEmailBatch(smtp, payloads);
   const recipientByEmail = new Map(selected.map((recipient) => [recipient.email, recipient]));
   const batchId = randomUUID();
-  const attemptedAt = new Date();
-  // Resultado persistido por destinatário; "sent" significa aceito pelo SMTP, não entregue.
-  await EmailNotificationDB.insertMany(results.flatMap((result) => {
-    const recipient = recipientByEmail.get(result.to);
-    if (!recipient) return [];
-    return [{
-      eventId: collected.event._id,
-      guestName: recipient.name,
-      guestPhone: recipient.phone,
-      email: recipient.email,
-      type: "broadcast",
-      status: result.status === "failed" ? "failed" : "sent",
-      accepted: result.status !== "failed",
-      error: result.status === "failed" ? (result.error ?? "Não foi possível enviar o e-mail.").slice(0, 300) : "",
-      attemptedAt,
-      attemptCount: 1,
-      dedupeKey: `${String(collected.event._id)}:broadcast:${batchId}:${recipient.id}`,
-    }];
-  }), { ordered: false }).catch((error) => console.error("Não foi possível registrar o histórico do aviso:", error));
+  const claims = new Map<string, unknown>();
+  await EmailNotificationDB.init();
+  const results = await sendNotificationEmailBatch(smtp, payloads, async payload => {
+    const recipient = recipientByEmail.get(payload.to);
+    if (!recipient) return false;
+    const row = await withDbTransaction(async session => {
+      if (!await lockGuestForWrite(recipient.accountId, session)) return null;
+      if (!await GuestAccountDB.exists({ _id: recipient.accountId, email: recipient.email, emailNotificationsEnabled: { $ne: false } }).session(session)) return null;
+      if (!await recipientMembership(collected.event, recipient).session(session)) return null;
+      return new EmailNotificationDB({
+        eventId: collected.event._id, accountId: recipient.accountId,
+        guestName: recipient.name, guestPhone: recipient.phone, email: recipient.email,
+        type: "broadcast", status: "processing", attemptedAt: new Date(), attemptCount: 1,
+        dedupeKey: `${String(collected.event._id)}:broadcast:${batchId}:${recipient.id}`,
+      }).save({ session });
+    });
+    if (!row) return false;
+    claims.set(payload.to, row._id);
+    const recipientCurrent = await GuestAccountDB.exists({ _id: recipient.accountId, active: { $ne: false }, emailVerified: true, email: recipient.email, emailNotificationsEnabled: { $ne: false } });
+    const claimCurrent = await EmailNotificationDB.exists({ _id: row._id, status: "processing", accountId: recipient.accountId, email: recipient.email });
+    const membershipCurrent = await recipientMembership(collected.event, recipient);
+    if (recipientCurrent && claimCurrent && membershipCurrent) return true;
+    await EmailNotificationDB.updateOne({ _id: row._id, status: "processing" }, { $set: { status: "skipped", email: "", guestName: "", guestPhone: "", error: "" } });
+    return false;
+  });
+  // Complete an existing claim only. A deletion that scrubbed the claim cannot recreate personal data after SMTP.
+  for (const result of results) {
+    const claim = claims.get(result.to);
+    if (!claim) continue;
+    try {
+      await EmailNotificationDB.updateOne({ _id: claim, status: "processing" }, { $set: {
+        status: result.status === "failed" ? "failed" : "sent", accepted: result.status !== "failed",
+        error: result.status === "failed" ? "SMTP_DELIVERY_FAILED" : "",
+      } });
+    } catch { console.error("BROADCAST_RESULT_PERSISTENCE_FAILED"); }
+  }
   const failures = results
     .filter((result) => result.status === "failed")
     .map((result) => ({

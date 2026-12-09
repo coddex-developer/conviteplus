@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import "@/components/ui/fixed-surfaces.css";
 import { normalizeTicketAppearance, type TicketAppearance } from "@/lib/ticketing/creation-rules";
 
 const styles: Record<TicketAppearance, {header:string; title:string}> = {
   classic: {header:"bg-app-brand-soft text-app-brand-ink",title:"Clássico"},
-  night: {header:"bg-slate-900 text-white",title:"Noite"},
-  festival: {header:"bg-gradient-to-br from-violet-800 to-fuchsia-700 text-white",title:"Festival"},
+  night: {header:"cp-ticket-night",title:"Noite"},
+  festival: {header:"cp-ticket-festival",title:"Festival"},
 };
 export const ticketAppearanceLabels = { classic:"Clássico", night:"Noite", festival:"Festival" } as const;
 export default function TicketPass({ appearance, title, subtitle, status, children }: {

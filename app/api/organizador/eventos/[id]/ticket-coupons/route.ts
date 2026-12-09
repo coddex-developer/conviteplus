@@ -1,3 +1,6 @@
+import { isSameOriginMutation } from "@/shared/http/route";
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
+import { withApiContract } from "@/shared/http/contract";
 import {z} from "zod";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import { ticketValue } from "@/lib/ticketing/settings";
@@ -21,13 +24,13 @@ async function authorize(request:NextRequest,context:Context){
  await dbConnect();const scope=await getOrganizerScope(request);
  return scope&&await isSellerOwner(scope)&&await EventDB.exists({_id:id,organizationId:scope.organizationId,ticketingMode:true,archivedAt:null})?{scope,id}:null;
 }
-export async function GET(request:NextRequest,context:Context){
+async function handleGET(request:NextRequest,context:Context){
  try{const auth=await authorize(request,context);if(!auth)return result({code:"FORBIDDEN"},403);
  const coupons=await TicketCouponDB.find({eventId:auth.id,organizationId:auth.scope.organizationId}).select("code bps maxUses uses expiresAt active").limit(100).lean();
  return result({coupons});}catch{return result({code:"UNAVAILABLE"},503);}
 }
-export async function POST(request:NextRequest,context:Context){
- if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result({code:"FORBIDDEN"},403);
+async function handlePOST(request:NextRequest,context:Context){
+ if(!isSameOriginMutation(request)||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result({code:"FORBIDDEN"},403);
  try{
  const auth=await authorize(request,context);if(!auth)return result({code:"FORBIDDEN"},403);
  if(!await allowFinancialAction("coupon-admin",String(auth.scope.userId),8))return result({code:"RATE_LIMITED"},429);
@@ -49,3 +52,22 @@ export async function POST(request:NextRequest,context:Context){
  return result({code:saved?"SAVED":"CONFLICT"},saved?200:409);
  }catch{return result({code:"UNAVAILABLE"},503);}
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/eventos/[id]/ticket-coupons", kind: "private",
+  async preflight() { const settings = await marketplaceSettings(); return settings && await ticketValue(settings.mode === "test" ? "TICKETING_COUPONS_TEST_ENABLED" : "TICKETING_COUPONS_ENABLED") === "true" ? null : NextResponse.json({ code: "FORBIDDEN" }, { status: 403 }); },
+  unauthorizedStatus: 403,
+  authorize: authorizeOrganizerEventRoute,
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos/[id]/ticket-coupons", kind: "private",
+  async preflight() { const settings = await marketplaceSettings(); return settings && await ticketValue(settings.mode === "test" ? "TICKETING_COUPONS_TEST_ENABLED" : "TICKETING_COUPONS_ENABLED") === "true" ? null : NextResponse.json({ code: "FORBIDDEN" }, { status: 403 }); },
+  unauthorizedStatus: 403,
+  authorize: authorizeOrganizerEventRoute,
+  body: { type: "json", maxBytes: 1024 }, origin: "same-origin",
+  rate: "handler",
+  reason: "allowFinancialAction aplica o limite específico por usuário após verificar papel e recurso.",
+}, handlePOST);

@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 const GuestAccountSchema = new mongoose.Schema(
   {
+    privacyGuard: { type: Number, default: 0 },
     phone: {
       type: String,
     },
@@ -65,7 +66,7 @@ for (const field of ["phone", "email", "googleSub"]) {
 }
 
 const cachedModel = mongoose.models.GuestAccountDB;
-if (cachedModel && (!cachedModel.schema.path("active") || !cachedModel.schema.path("profilePicture"))) {
+if (cachedModel && (!cachedModel.schema.path("active") || !cachedModel.schema.path("profilePicture") || !cachedModel.schema.path("privacyGuard"))) {
   mongoose.deleteModel("GuestAccountDB");
 }
 

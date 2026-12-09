@@ -1,3 +1,8 @@
+import { exportPersonalData } from "@/lib/privacy/export";
+import { deleteOrganizerPersonalData, PrivacyAccountMissingError } from "@/lib/privacy/delete";
+import { hasRecentPrivacySession, privacyReauthenticationResponse } from "@/lib/privacy/session";
+import { clearSessionCookie } from "@/lib/session";
+import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
@@ -7,7 +12,7 @@ import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import UserDB from "@/models/UserDB";
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const scope = await getOrganizerScope(request);
   if (!scope) return organizerAuthorizationError();
   const body = z.object({ sharePhone: z.boolean() }).strict().safeParse(await request.json().catch(() => null));
@@ -32,3 +37,46 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ message: "Não foi possível salvar a preferência." }, { status: 500 });
   }
 }
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/organizador/conta/privacidade", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 256 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePATCH);
+
+async function handleGET(request: NextRequest) {
+  const scope = await getOrganizerScope(request);
+  if (!scope) return organizerAuthorizationError();
+  if (!await hasRecentPrivacySession(request, "organizer", String(scope.userId))) return privacyReauthenticationResponse();
+  return exportPersonalData(request, "organizer", String(scope.userId));
+}
+
+async function handleDELETE(request: NextRequest) {
+  const scope = await getOrganizerScope(request);
+  if (!scope) return organizerAuthorizationError();
+  if (!await hasRecentPrivacySession(request, "organizer", String(scope.userId))) return privacyReauthenticationResponse();
+  const confirmation = z.object({ confirmation: z.literal("EXCLUIR") }).strict().safeParse(await request.json().catch(() => null));
+  if (!confirmation.success) return NextResponse.json({ message: "Confirme a exclusão definitiva da conta." }, { status: 400 });
+  try {
+    const result = await deleteOrganizerPersonalData(String(scope.userId), String(scope.organizationId));
+    if (!result.deleted) return NextResponse.json({ ...result, code: "PRIVACY_REQUEST_PENDING", message: "Solicitação registrada. Resolva as operações indicadas e confirme a exclusão novamente." }, { status: 202 });
+    const response = NextResponse.json(result);
+    clearSessionCookie(response, "organizer");
+    return response;
+  } catch (error) {
+    return NextResponse.json({ message: error instanceof PrivacyAccountMissingError ? "Conta não encontrada." : "Não foi possível excluir sua conta." }, { status: error instanceof PrivacyAccountMissingError ? 404 : 500 });
+  }
+}
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/conta/privacidade", kind: "private",
+  authorize: async request => { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "none", rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/organizador/conta/privacidade", kind: "private",
+  authorize: async request => { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 1024 }, origin: "same-origin", rate: { limit: 5, seconds: 60 },
+}, handleDELETE);

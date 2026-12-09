@@ -1,4 +1,5 @@
-import { adminAuthorizationError, getAdminSession } from "@/lib/admin-auth";
+import { withApiContract, logApiError } from "@/shared/http/contract";
+import { adminAuthorizationError, getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
 import {
   encryptAdminSecret,
   getCloudinaryCredentials,
@@ -62,14 +63,14 @@ const SettingsPatchSchema = z
     message: "Informe ao menos uma configuração",
   });
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
   try {
     return NextResponse.json(await getAdminSettingsForClient());
-  } catch (error) {
-    console.error("Erro ao carregar configurações administrativas:", error);
+  } catch  {
+    logApiError("/api/dashboard/settings");
     return NextResponse.json(
       { message: "Não foi possível carregar as configurações" },
       { status: 500 },
@@ -77,7 +78,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const actor = await getAdminSession(request).catch(() => undefined);
   if (actor === undefined) {
     return NextResponse.json({ message: "Autenticação indisponível" }, { status: 503 });
@@ -233,37 +234,52 @@ export async function PATCH(request: NextRequest) {
       ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}),
     };
     const cost = data.publicationCreditCost;
-    if (cost === undefined) {
-      await AdminSettingsDB.updateOne({ key: "primary" }, update, { upsert: true, runValidators: true });
-    } else {
-      await withDbTransaction(async (session) => {
-        const current = await AdminSettingsDB.findOne({ key: "primary" })
-          .select("publicationCreditCost").session(session).lean();
-        const saved = await AdminSettingsDB.findOneAndUpdate({ key: "primary" }, update, {
-          upsert: true, returnDocument: "after", runValidators: true, session,
-        });
+    await withDbTransaction(async (session) => {
+      const current = cost === undefined ? null : await AdminSettingsDB.findOne({ key: "primary" })
+        .select("publicationCreditCost").session(session).lean();
+      const saved = await AdminSettingsDB.findOneAndUpdate({ key: "primary" }, update, {
+        upsert: true, returnDocument: "after", runValidators: true, session,
+      });
+      // Persist sensitive settings and their audit evidence in one transaction.
+      // Never include credential values in audit data.
+      if (Object.keys(data).some((key) => key !== "publicationCreditCost")) {
+        await recordAudit({ role: "admin", actorId: actor.id, resourceId: saved._id, action: "admin.settings.update" }, session);
+      }
+      if (cost !== undefined) {
         const previous = normalizePublicationCreditCost(current?.publicationCreditCost);
         if (previous !== cost) {
           await recordAudit({
-            role: "admin",
-            actorId: actor.id,
-            resourceId: saved._id,
+            role: "admin", actorId: actor.id, resourceId: saved._id,
             action: "billing.publication_credit_cost.update",
             reason: `${previous} → ${cost} crédito(s) por publicação`,
           }, session);
         }
-      });
-    }
+      }
+    });
 
     return NextResponse.json({
       message: "Configurações salvas",
       settings: await getAdminSettingsForClient(),
     });
-  } catch (error) {
-    console.error("Erro ao salvar configurações administrativas:", error);
+  } catch  {
+    logApiError("/api/dashboard/settings");
     return NextResponse.json(
       { message: "Não foi possível salvar as configurações" },
       { status: 500 },
     );
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/dashboard/settings", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/dashboard/settings", kind: "private",
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 16384 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePATCH);

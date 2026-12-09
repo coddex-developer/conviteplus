@@ -1,4 +1,6 @@
 "use client";
+import { ControlInput } from "@/components/ui/controls";
+import {useConfirmAction} from "@/components/ui/use-confirm-action";
 
 import { useRef, useState } from "react";
 import Image from "next/image";
@@ -32,6 +34,7 @@ async function normalizeLogo(file: File) {
 }
 
 export function BrandLogoSettings() {
+ const {confirmAction,confirmationDialog}=useConfirmAction();
   const input = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,7 +47,7 @@ export function BrandLogoSettings() {
   }
 
   async function save(reset = false) {
-    if (reset && !window.confirm("Restaurar a logo original em toda a plataforma?")) return;
+    if (busy || (reset && !(await confirmAction("Restaurar a logo original em toda a plataforma?",{title:"Restaurar identidade visual?",confirmLabel:"Restaurar logo"})))) return;
     setBusy(true);
     try {
       const response = await fetch("/api/admin/branding", {
@@ -77,7 +80,7 @@ export function BrandLogoSettings() {
         </div>
       </div>
     </div>
-    <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void choose(file); }} />
+    <ControlInput ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void choose(file); }} />
     <p className="text-xs text-app-ink-muted">PNG transparente recomendado. A proporção original será mantida.</p>
     <div className="flex flex-wrap gap-2">
       <Button type="button" variant="outline" disabled={busy} onClick={() => input.current?.click()}>Selecionar logo</Button>
@@ -85,5 +88,6 @@ export function BrandLogoSettings() {
       {selected && <Button type="button" variant="ghost" disabled={busy} onClick={() => setSelected("")}>Cancelar seleção</Button>}
       <Button type="button" variant="ghost" disabled={busy} onClick={() => void save(true)}>Restaurar padrão</Button>
     </div>
+  {confirmationDialog}
   </section>;
 }

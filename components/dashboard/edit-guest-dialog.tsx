@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlInput, ControlSelect } from "@/components/ui/controls";
 import { FormEvent, useState } from "react";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -89,7 +90,7 @@ export function EditGuestForm({
     <form className="space-y-4" onSubmit={submit}>
       <label className="block space-y-2 text-sm font-medium">
         Nome completo
-        <input
+        <ControlInput
           autoComplete="name"
           className={inputClass}
           onChange={(event) => setName(event.target.value)}
@@ -113,7 +114,7 @@ export function EditGuestForm({
 
           <label className="block space-y-2 text-sm font-medium">
             Status da resposta
-            <select
+            <ControlSelect
               className={inputClass}
               onChange={(event) =>
                 setStatus(event.target.value as GuestStatus)
@@ -125,13 +126,13 @@ export function EditGuestForm({
                   {option.label}
                 </option>
               ))}
-            </select>
+            </ControlSelect>
           </label>
 
           {allowCompanions && status === "confirmed" && (
             <label className="block space-y-2 text-sm font-medium">
               Acompanhantes
-              <input
+              <ControlInput
                 className={inputClass}
                 min={0}
                 max={maxCompanionsPerGuest ?? Number.MAX_SAFE_INTEGER}
@@ -142,13 +143,13 @@ export function EditGuestForm({
                 value={companionCount}
               />
               {maxCompanionsPerGuest === 0 ? (
-                <span className="block rounded-lg bg-amber-500/10 p-2 text-xs text-amber-900" role="alert">
+                <span className="block rounded-lg bg-app-warning/10 p-2 text-xs text-app-warning-ink" role="alert">
                   Este evento não permite acompanhantes.
                 </span>
               ) : maxCompanionsPerGuest != null &&
                 maxCompanionsPerGuest > 0 &&
                 companionCount >= maxCompanionsPerGuest ? (
-                <span className="block rounded-lg bg-amber-500/10 p-2 text-xs text-amber-900" role="alert">
+                <span className="block rounded-lg bg-app-warning/10 p-2 text-xs text-app-warning-ink" role="alert">
                   Limite total de {maxCompanionsPerGuest + 1} pessoa(s) atingido, incluindo o convidado principal.
                 </span>
               ) : null}

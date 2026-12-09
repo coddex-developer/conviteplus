@@ -1,4 +1,5 @@
 "use client";
+import { ControlButton } from "@/components/ui/controls";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 export default function TicketOrderReconcile({ orderId, role }: { orderId: string; role: "guest" | "organizer" | "admin" }) {
@@ -16,5 +17,5 @@ export default function TicketOrderReconcile({ orderId, role }: { orderId: strin
     } catch { setMessage("Consulta indisponível. Não realize outro pagamento se já pagou."); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <div className="space-y-1"><button type="button" disabled={busy} onClick={() => void check()} className="min-h-11 rounded-lg border border-app-line px-3 text-sm font-semibold disabled:opacity-50">{busy ? "Consultando..." : "Consultar Mercado Pago"}</button><p className="text-xs text-app-ink-muted" role="status">{message}</p></div>;
+  return <div className="space-y-1"><ControlButton type="button" disabled={busy} onClick={() => void check()} className="min-h-11 rounded-lg border border-app-line px-3 text-sm font-semibold disabled:opacity-50">{busy ? "Consultando..." : "Consultar Mercado Pago"}</ControlButton><p className="text-xs text-app-ink-muted" role="status">{message}</p></div>;
 }

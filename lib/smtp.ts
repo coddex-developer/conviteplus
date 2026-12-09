@@ -198,6 +198,7 @@ export async function sendNotificationEmailBatch(
     "fromEmail" | "fromName" | "host" | "port" | "encryption" | "username" | "password"
   >,
   payloads: BatchEmailPayload[],
+  beforeSend?: (payload: BatchEmailPayload) => Promise<boolean>,
 ): Promise<BatchEmailResult[]> {
   const transporter = createTransporter({
     fromEmail: config.fromEmail,
@@ -214,12 +215,14 @@ export async function sendNotificationEmailBatch(
     for (let index = 0; index < payloads.length; index += 1) {
       const payload = payloads[index];
       try {
+        const html = await applyBrandLogo(payload.html);
+        if (beforeSend && !await beforeSend(payload)) continue;
         await transporter.sendMail({
           from: { name: config.fromName, address: config.fromEmail },
           to: payload.to,
           subject: payload.subject,
           text: payload.text,
-          html: await applyBrandLogo(payload.html),
+          html,
         });
         results.push({ to: payload.to, status: "sent" });
       } catch (error) {

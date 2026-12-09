@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getBillingEntitlements } from "@/lib/billing";
@@ -10,7 +11,7 @@ const Save = z.object({
   design: invitationDesignSchema,
 }).strict();
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const scope = await getOrganizerScope(request);
   if (!scope) return organizerAuthorizationError();
   const rows = await InvitationTemplateDB.find({ organizationId: scope.organizationId })
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const scope = await getOrganizerScope(request);
   if (!scope) return organizerAuthorizationError();
   const entitlements = await getBillingEntitlements(scope.organizationId);
@@ -48,7 +49,21 @@ export async function POST(request: NextRequest) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
       return NextResponse.json({ message: "Já existe um modelo com este nome." }, { status: 409 });
     }
-    console.error("Não foi possível salvar modelo de convite:", error);
+    logApiError("Não foi possível salvar modelo de convite:");
     return NextResponse.json({ message: "Não foi possível salvar o modelo." }, { status: 500 });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/modelos", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/modelos", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 524288 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePOST);

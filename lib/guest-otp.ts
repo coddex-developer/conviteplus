@@ -3,7 +3,6 @@ import dbConnect from "@/lib/mongodb";
 import { getAdminSettingsRecord, getSmtpSettings } from "@/lib/admin-settings";
 import { resolvePublicAppUrl } from "@/lib/email-variables";
 import {
-  describeSmtpError,
   isSmtpConfigured,
   sendNotificationEmail,
 } from "@/lib/smtp";
@@ -159,10 +158,10 @@ export async function requestOtp(
 
   try {
     await sendOtpEmail(normalized, code, purpose);
-  } catch (error) {
+  } catch {
     await GuestOtpDB.updateOne({ _id: pendingOtp._id, consumedAt: null }, { $set: { consumedAt: new Date() } });
-    console.error("Erro ao enviar código OTP:", error);
-    return { ok: false, message: describeSmtpError(error), status: 502 };
+    console.error("OTP_DELIVERY_FAILED");
+    return { ok: false, message: "Não foi possível enviar o código. Tente novamente.", status: 502 };
   }
 
   return { ok: true, retryAfterSec: OTP_RESEND_COOLDOWN_MS / 1000, expiresInSec: OTP_TTL_MS / 1000 };
@@ -270,10 +269,10 @@ export async function requestRsvpOtp(email: string, eventId: string, invitationS
 
   try {
     await sendOtpEmail(normalized, code, "rsvp");
-  } catch (error) {
+  } catch {
     await GuestOtpDB.updateOne({ _id: pendingOtp._id, consumedAt: null }, { $set: { consumedAt: new Date() } });
-    console.error("Erro ao enviar código de confirmação:", error);
-    return { ok: false, message: describeSmtpError(error), status: 502 };
+    console.error("RSVP_OTP_DELIVERY_FAILED");
+    return { ok: false, message: "Não foi possível enviar o código. Tente novamente.", status: 502 };
   }
 
   return {

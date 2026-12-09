@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
@@ -45,7 +46,7 @@ async function reconcilePendingOrders(now: Date) {
   return { ordersChecked: checked, ordersFailed: failed, ordersScanned: orders.length };
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   if (!isAuthorized(request)) {
     return NextResponse.json({ message: "Não autorizado" }, { status: 401 });
   }
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest) {
       subscriptionsExpired++;
       try {
       if (await CheckoutChargeDB.exists({organizationId:subscription.organizationId,mode:"production",paidAt:subscription.startedAt,status:"approved"})) await notifyOrganizationOwner("subscription_expired",subscription.organizationId,{dedupeKey:`subscription_expired:${subscription._id}:${subscription.expiresAt.toISOString()}`,payload:{planName:subscription.planName,expiresAt:subscription.expiresAt.toISOString()},mode:"production"});
-      } catch (error) { console.error("Falha ao agendar vencimento",error); }
+      } catch { logApiError("Falha ao agendar vencimento"); }
     }
 
     const monthlyRights = await EventPublicationDB.find({
@@ -127,8 +128,16 @@ export async function GET(request: NextRequest) {
       packageRightsExpired,
       expiredApprovedChargesDetected: expiredCharges,
     });
-  } catch (error) {
-    console.error("Erro ao executar conciliação financeira:", error);
+  } catch {
+    logApiError("Erro ao executar conciliação financeira:");
     return NextResponse.json({ message: "Falha ao executar conciliação financeira" }, { status: 500 });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/cron/billing", kind: "cron",
+  body: { type: "none" }, origin: "none",
+  rate: "none",
+  reason: "Autenticação de máquina com segredo comparado em tempo constante e repetição controlada pelos workers.",
+  response: "preserve",
+}, handleGET);

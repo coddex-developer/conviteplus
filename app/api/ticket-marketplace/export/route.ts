@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import {ticketMarketplaceMode} from "@/lib/ticketing/marketplace-mode";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
@@ -11,7 +12,7 @@ import {csvLine} from "@/lib/ticketing/csv";
 import EventTicketOrderDB from "@/models/EventTicketOrderDB";
 import EventDB from "@/models/EventDB";
 import {Types} from "mongoose";
-export async function GET(request:NextRequest) {
+async function handleGET(request:NextRequest) {
  if((await ticketValue("TICKETING_EXPERIMENTAL"))!=="true")return new NextResponse(null,{status:404});
  try {
   await dbConnect();
@@ -34,3 +35,12 @@ export async function GET(request:NextRequest) {
   return new NextResponse("\uFEFF"+lines.join(""),{headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":"attachment; filename=conviteplus-ingressos-"+(mode==="test"?"teste":"real")+".csv","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return new NextResponse(null,{status:503});}
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/ticket-marketplace/export", kind: "capability",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" && ticketMarketplaceMode() ? null : new NextResponse(null, { status: 404 }); },
+  body: { type: "none" }, origin: "none",
+  rate: "handler",
+  reason: "O handler autentica o papel real e limita por identidade com allowFinancialAction antes do serviço financeiro.",
+  response: "preserve",
+}, handleGET);

@@ -1,3 +1,5 @@
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
+import { withApiContract } from "@/shared/http/contract";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { createInvitationToken } from "@/lib/invitation-token";
@@ -5,7 +7,7 @@ import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-
 import EventDB from "@/models/EventDB";
 import { isEventPublicationActive } from "@/lib/billing";
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleGET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -35,3 +37,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ message: "Não foi possível gerar o link." }, { status: 500 });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/eventos/[id]/convite", kind: "private",
+  authorize: authorizeOrganizerEventRoute,
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);

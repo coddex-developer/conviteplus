@@ -1,3 +1,4 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { checkoutOrderId, checkoutPath, hashCheckoutReturnToken } from "@/lib/checkout-return";
 import { getOrganizerScope } from "@/lib/organizer-auth";
@@ -8,7 +9,7 @@ import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import UserDB from "@/models/UserDB";
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ orderId: string }> }) {
+async function handleGET(request: NextRequest, { params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = await params;
   if (!checkoutOrderId.test(orderId)) {
     return NextResponse.redirect(new URL("/organizador/assinatura", request.url));
@@ -52,14 +53,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (authorizedOrder && restoredScope) {
     try {
       await syncMercadoPagoPayment(authorizedOrder, paymentId ?? undefined);
-    } catch (error) {
-      console.error("Não foi possível reconciliar o pagamento no retorno do checkout.", error);
+    } catch {
+      logApiError("Não foi possível reconciliar o pagamento no retorno do checkout.");
     }
     const response = NextResponse.redirect(new URL(destinationPath, request.url));
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("Referrer-Policy", "no-referrer");
     if (!scope) {
-      await issueSession(response, "organizer", restoredScope.userId, restoredScope.organizationId);
+      // A payment return proof restores access but is not a fresh account authentication.
+      await issueSession(response, "organizer", restoredScope.userId, restoredScope.organizationId, { authenticatedAt: new Date(0) });
     }
     return response;
   }
@@ -68,3 +70,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
   });
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/checkout/[orderId]/retorno", kind: "callback",
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 60, seconds: 60 },
+  reason: "Sessão do mesmo organizador ou token de retorno de uso único, com revalidação de usuário e vínculo.",
+  response: "preserve",
+}, handleGET);

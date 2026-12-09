@@ -1,0 +1,56 @@
+// Display-only values. No Mongo documents, account identifiers, credentials or entry codes.
+export type WalletContent = { rich: unknown; text: string };
+export type GuestWalletTicket = {
+  id: string;
+  eventId: string;
+  paid: boolean;
+  seatNumber: number;
+  appearance: "classic" | "night" | "festival";
+  title: string;
+  eventDate?: string;
+  eventTime?: string;
+  lotName?: string;
+  printTitle: string;
+  subtitle?: string;
+  status: string;
+  usable: boolean;
+  support: string | null;
+  showInformation: boolean;
+  lot: WalletContent | null;
+  description: WalletContent;
+  rules: WalletContent;
+  printInformation: string[];
+};
+export type GuestWalletOrder = {
+  _id: string;
+  eventId?: string;
+  eventName?: string;
+  status: string;
+  grossCents: number;
+  feeCents: number;
+  financialReview?: boolean;
+  reviewReason?: string | null;
+  refundedCents?: number;
+  lastVerifiedAt: string | null;
+  createdAt: string | null;
+  expiresAt: string | null;
+  paymentId?: string;
+  refundState?: string;
+  refundReason?: string;
+  netCents?: number | null;
+  providerFeeCents?: number | null;
+  releaseStatus?: string;
+  releaseAt: string | null;
+};
+export type GuestWallet = {
+  generatedAt?: string;
+  verified: boolean;
+  transfers: boolean;
+  googleWalletReady: boolean;
+  appleWalletReady: boolean;
+  canReconcile: boolean;
+  tickets: GuestWalletTicket[];
+  history: GuestWalletOrder[];
+  waiting: { id: string; eventId: string; eventName?: string; status: string; offer?: { expiresAt: string; priceCents: number } | null }[];
+};
+export type GuestWalletResult = { kind: "disabled" } | { kind: "unauthenticated" } | { kind: "ready"; wallet: GuestWallet };

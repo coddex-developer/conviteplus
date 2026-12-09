@@ -1,3 +1,5 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
+import { getAdminSession } from "@/lib/admin-auth";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
@@ -44,7 +46,7 @@ function getAddressComponent(
   return components?.find((component) => component.types.includes(type));
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -97,7 +99,7 @@ export async function POST(request: NextRequest) {
         },
       );
       if (!response.ok) {
-        console.error("Google Places autocomplete falhou:", response.status);
+        logApiError("/api/dashboard/locations");
         return NextResponse.json(
           { message: "Não foi possível buscar locais no Google Maps" },
           { status: 502 },
@@ -133,7 +135,7 @@ export async function POST(request: NextRequest) {
       },
     );
     if (!response.ok) {
-      console.error("Google Place Details falhou:", response.status);
+      logApiError("/api/dashboard/locations");
       return NextResponse.json(
         { message: "Não foi possível carregar o local selecionado" },
         { status: 502 },
@@ -181,11 +183,18 @@ export async function POST(request: NextRequest) {
       city: city ?? "",
       state: state ?? "",
     });
-  } catch (error) {
-    console.error("Erro ao consultar Google Places:", error);
+  } catch  {
+    logApiError("/api/dashboard/locations");
     return NextResponse.json(
       { message: "Não foi possível consultar o Google Maps" },
       { status: 502 },
     );
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/dashboard/locations", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePOST);

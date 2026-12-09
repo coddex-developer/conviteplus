@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
@@ -8,6 +9,8 @@ import { getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
 import { recurringAgreement } from "@/lib/mercado-pago-reconciliation";
 import CheckoutOrderDB, { type CheckoutOrder } from "@/models/CheckoutOrderDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
+import { requireOrganizerFinancialMfa } from "@/lib/organizer-financial-mfa";
+import { isSellerOwner } from "@/lib/ticketing/marketplace";
 
 const cancellable: CheckoutOrder["paymentState"][] = ["checkout_created", "awaiting_payment", "reconciliation_required", "expired", "rejected"];
 const searchPage = z.object({ results: z.array(z.unknown()), paging: z.object({ total: z.number() }).optional() });
@@ -21,9 +24,12 @@ function blocked(message = "O Mercado Pago ainda não confirmou o encerramento. 
   return NextResponse.json({ code: "CHECKOUT_REVIEW_REQUIRED", message }, { status: 409 });
 }
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ orderId: string }> }) {
+async function handlePOST(request: NextRequest, { params }: { params: Promise<{ orderId: string }> }) {
   const scope = await getOrganizerScope(request);
   if (!scope) return organizerAuthorizationError();
+  if (!await isSellerOwner(scope)) return NextResponse.json({ code: "FORBIDDEN", message: "Somente o proprietário pode cancelar a compra." }, { status: 403 });
+  const proof = await requireOrganizerFinancialMfa(request, scope);
+  if (proof instanceof NextResponse) return proof;
   const { orderId } = await params;
   if (!mongoose.isObjectIdOrHexString(orderId)) return NextResponse.json({ message: "Pedido inválido." }, { status: 400 });
   const filter = { _id: orderId, organizationId: scope.organizationId };
@@ -128,3 +134,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return blocked();
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/checkout/[orderId]/cancelar", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "same-origin",
+  rate: { limit: 10, seconds: 60 },
+}, handlePOST);

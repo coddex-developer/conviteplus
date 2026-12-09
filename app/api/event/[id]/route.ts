@@ -1,3 +1,6 @@
+import { allowedNewEventCover } from "@/lib/cloudinary-upload-policy";
+import { claimEventImages, ImageOwnershipError } from "@/lib/managed-event-images";
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import dbConnect from "@/lib/mongodb";
 import { recordAudit } from "@/lib/audit";
@@ -14,7 +17,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseEventUpdate } from "@/lib/event-schema";
 import { isEventPublicationActive } from "@/lib/billing";
 
-export async function GET(
+async function handleGET(
     _req: NextRequest,
     { params }: { params: Promise<{ id: string }> },
 ) {
@@ -65,8 +68,8 @@ export async function GET(
                 event.rsvpDeadline.getTime() <= Date.now(),
             participationStatus,
         }, { headers: { "Cache-Control": "private, no-store" } });
-    } catch (error) {
-        console.error("Erro ao buscar evento:", error);
+    } catch {
+        logApiError("/api/event/[id]");
         return NextResponse.json(
             { message: "Erro interno no servidor" },
             { status: 500 },
@@ -74,7 +77,7 @@ export async function GET(
     }
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const actor = await getAdminSession(req);
     if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
 
@@ -111,12 +114,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     try {
         const event = await withDbTransaction(async (session) => {
+            if (result.data.image !== undefined) {
+                const previous = await EventDB.findOne({ _id: id }).select("image").session(session).lean();
+                if (!previous) return null;
+                if (!allowedNewEventCover(result.data.image, previous.image)) throw new ImageOwnershipError();
+            }
             const updated = await EventDB.findOneAndUpdate(
                 { _id: id, ...(result.data.published === true ? { archivedAt: null } : {}) },
                 result.data,
                 { new: true, runValidators: true, session },
             );
             if (!updated) return null;
+            await claimEventImages(result.data, { type: "admin", id: actor.id }, String(updated._id), session);
             await recordAudit({
                 actorId: actor.id,
                 role: "admin",
@@ -136,7 +145,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
         return NextResponse.json(event);
     } catch (error) {
-        console.error("Erro ao atualizar evento:", error);
+        if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
+        logApiError("/api/event/[id]");
         return NextResponse.json(
             { message: "Erro interno no servidor" },
             { status: 500 },
@@ -144,7 +154,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleDELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const actor = await getAdminSession(_req);
     if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
 
@@ -160,21 +170,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
         if (event.ticketingMode) return NextResponse.json({ message: "Eventos com ingressos exigem preservação do histórico financeiro. Não é permitido excluir definitivamente." }, { status: 409 });
-        try {
-            await deleteManagedCloudinaryImage(event.image);
-        } catch (error) {
-            console.error("Erro ao excluir imagem do Cloudinary:", error);
-            return NextResponse.json(
-                {
-                    message:
-                        error instanceof Error
-                            ? error.message
-                            : "Não foi possível excluir a imagem do Cloudinary.",
-                },
-                { status: 502 },
-            );
-        }
-
         const deletion = await withDbTransaction(async (session) => {
             const deleted = await EventDB.findOneAndDelete({ _id: id, ticketingMode: { $ne: true } }, { session });
             if (!deleted) return null;
@@ -195,17 +190,49 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
             return NextResponse.json({ message: "Evento não encontrado" }, { status: 404 });
         }
 
+        try { await deleteManagedCloudinaryImage(event.image, [String(event._id)]); }
+        catch { logApiError("ADMIN_IMAGE_CLEANUP_FAILED"); }
+
         return NextResponse.json(
             {
                 message: `Evento excluído com sucesso`,
                 status: 200
             }
         );
-    } catch (error) {
-        console.error("Erro ao excluir evento:", error);
+    } catch {
+        logApiError("/api/event/[id]");
         return NextResponse.json(
             { message: "Erro interno no servidor" },
             { status: 500 },
         );
     }
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/event/[id]",
+  kind: "public",
+  body: { type: "none" },
+  origin: "none",
+  rate: { limit: 60, seconds: 60 }
+}, handleGET);
+
+export const PATCH = withApiContract({
+  method: "PATCH",
+  route: "/api/event/[id]",
+  kind: "private",
+  authorize: async (request) => { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 196608 },
+  origin: "same-origin",
+  rate: { limit: 30, seconds: 60 }
+}, handlePATCH);
+
+export const DELETE = withApiContract({
+  method: "DELETE",
+  route: "/api/event/[id]",
+  kind: "private",
+  authorize: async (request) => { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "none" },
+  origin: "same-origin",
+  rate: { limit: 30, seconds: 60 }
+}, handleDELETE);

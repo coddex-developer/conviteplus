@@ -1,0 +1,1009 @@
+/* ---------------------------------------------------------------------------
+ * Escopo de compatibilidade
+ *
+ * As telas administrativas e o dashboard do convidado foram construídos sobre
+ * os tokens legados (`bg-primary`, `text-muted-foreground`, `rounded-xl`...).
+ * Ao envolver essas áreas com a classe `.app-scope`, remapeamos esses tokens
+ * para a paleta v2 sem precisar reescrever cada componente — e sem tocar nas
+ * rotas preservadas, que nunca recebem essa classe.
+ *
+ * `body:has(.app-scope)` estende o remapeamento ao <body> para que diálogos e
+ * popovers renderizados em portal também usem a nova paleta.
+ * ------------------------------------------------------------------------- */
+
+:root,
+html.dark {
+  --invitation-background: var(--background);
+  --invitation-foreground: var(--foreground);
+  --invitation-card: var(--card);
+  --invitation-card-foreground: var(--card-foreground);
+  --invitation-muted: var(--muted);
+  --invitation-muted-foreground: var(--muted-foreground);
+  --invitation-primary: var(--primary);
+  --invitation-primary-foreground: var(--primary-foreground);
+  --invitation-border: var(--border);
+  --invitation-input: var(--input);
+  --invitation-ring: var(--ring);
+}
+
+.invitation-view {
+  --background: var(--invitation-background);
+  --foreground: var(--invitation-foreground);
+  --card: var(--invitation-card);
+  --card-foreground: var(--invitation-card-foreground);
+  --muted: var(--invitation-muted);
+  --muted-foreground: var(--invitation-muted-foreground);
+  --primary: var(--invitation-primary);
+  --primary-foreground: var(--invitation-primary-foreground);
+  --border: var(--invitation-border);
+  --input: var(--invitation-input);
+  --ring: var(--invitation-ring);
+}
+
+.invitation-appearance {
+  --invitation-background: #f0e8d8;
+  --invitation-card: #fff9ef;
+  --invitation-text: #69543a;
+  --invitation-accent: #827052;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  border: 0;
+  border-radius: 1.5rem;
+  background: var(--invitation-card);
+  color: var(--invitation-text);
+  box-shadow: 0 18px 45px -32px rgb(47 37 55 / 0.35);
+}
+
+.invitation-appearance__art {
+  position: relative;
+  /* A definite width prevents the height cap from reducing the automatic
+     inline size through aspect-ratio on wider screens. */
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline: auto;
+  height: clamp(13.5rem, 34vw, 18rem);
+  overflow: hidden;
+  background: var(--invitation-background);
+}
+
+.invitation-appearance__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.invitation-appearance__ornament {
+  position: absolute;
+  z-index: 2;
+  width: 8rem;
+  height: 8rem;
+  pointer-events: none;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  opacity: 0.9;
+}
+
+.invitation-appearance__ornament--left {
+  bottom: -2.5rem;
+  left: -2rem;
+  transform: rotate(18deg);
+}
+
+.invitation-appearance__ornament--right {
+  right: -2rem;
+  bottom: -2.5rem;
+  transform: rotate(165deg);
+}
+
+.invitation-appearance__paper {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.85rem;
+  padding: 2.1rem clamp(0.9rem, 3vw, 3.25rem) 1.9rem;
+  background: var(--invitation-card);
+  text-align: center;
+}
+
+.invitation-appearance__eyebrow {
+  margin: 0;
+  color: color-mix(in srgb, var(--invitation-text) 75%, var(--invitation-accent));
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.2em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.invitation-appearance__title {
+  max-width: min(100%, 14ch);
+  margin: 0;
+  color: var(--invitation-text);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.65rem, 7vw, 4.8rem);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.055em;
+  line-height: 0.96;
+  overflow-wrap: anywhere;
+}
+
+.invitation-appearance__title > span {
+  display: block;
+}
+
+.invitation-appearance__title-separator {
+  margin: 0.2em 0 0.16em;
+  color: color-mix(in srgb, var(--invitation-text) 52%, var(--invitation-accent));
+  font-size: 0.56em;
+  line-height: 0.75;
+}
+
+.invitation-appearance__message {
+  max-width: min(100%, 31rem);
+  margin: 0;
+  color: color-mix(in srgb, var(--invitation-text) 78%, transparent);
+  font-size: 0.95rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.invitation-appearance__rule {
+  width: min(66%, 20rem);
+  height: 1px;
+  margin: 0.35rem 0 0.2rem;
+  background: color-mix(in srgb, var(--invitation-text) 32%, transparent);
+}
+
+.invitation-appearance__schedule {
+  display: grid;
+  justify-items: center;
+  gap: 0.38rem;
+}
+
+.invitation-appearance__date {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.45rem, 4vw, 2rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.invitation-appearance__time {
+  margin: 0;
+  color: color-mix(in srgb, var(--invitation-text) 82%, transparent);
+  font-size: 0.92rem;
+}
+
+.invitation-appearance__venue {
+  display: grid;
+  gap: 0.12rem;
+  margin-top: 0.25rem;
+  color: color-mix(in srgb, var(--invitation-text) 82%, transparent);
+  font-size: 0.9rem;
+}
+
+.invitation-appearance__venue-name {
+  color: var(--invitation-text);
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.invitation-appearance__attention {
+  max-width: 32rem;
+  margin: 0.35rem 0 0;
+  color: color-mix(in srgb, var(--invitation-text) 74%, transparent);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.invitation-appearance__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(0.75rem, 4vw, 2.6rem);
+  margin-top: 0.8rem;
+}
+
+.invitation-appearance__actions :is(a, .invitation-gift-action) {
+  display: grid;
+  min-width: 4.5rem;
+  min-height: 2.75rem;
+  place-items: center;
+  gap: 0.2rem;
+  color: color-mix(in srgb, var(--invitation-text) 82%, transparent);
+  font-size: 0.72rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.invitation-appearance__actions svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  color: var(--invitation-accent);
+}
+
+.invitation-appearance[data-invitation-family="celebration"] .invitation-appearance__paper {
+  gap: 0.65rem;
+}
+
+.invitation-appearance[data-invitation-family="celebration"] .invitation-appearance__title {
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-size: clamp(2.8rem, 8vw, 5.7rem);
+  font-style: normal;
+  font-weight: 900;
+  letter-spacing: -0.08em;
+  text-transform: uppercase;
+}
+
+.invitation-appearance[data-invitation-family="black-gold"] {
+  background: #171b2d;
+}
+
+.invitation-appearance[data-invitation-family="black-gold"] .invitation-appearance__paper {
+  background-image:
+    linear-gradient(var(--invitation-accent), var(--invitation-accent)),
+    linear-gradient(var(--invitation-accent), var(--invitation-accent));
+  background-position: center 1rem, center calc(100% - 1rem);
+  background-repeat: no-repeat;
+  background-size: calc(100% - 2rem) 1px, calc(100% - 2rem) 1px;
+}
+
+.invitation-appearance[data-invitation-family="black-gold"] .invitation-appearance__title {
+  font-family: "Baskerville", "Times New Roman", serif;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.invitation-appearance[data-invitation-family="botanical"] .invitation-appearance__title {
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", serif;
+  font-size: clamp(2.55rem, 6.7vw, 4.55rem);
+  font-style: italic;
+  letter-spacing: -0.045em;
+}
+
+.invitation-appearance[data-invitation-family="editorial"] .invitation-appearance__title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.invitation-appearance[data-invitation-family="baby"] .invitation-appearance__title {
+  font-family: "Trebuchet MS", "Arial Rounded MT Bold", Arial, sans-serif;
+  font-size: clamp(2.3rem, 6vw, 4rem);
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+}
+
+.invitation-appearance[data-invitation-family="baby"] .invitation-appearance__art {
+  border-radius: 0 0 48% 48% / 0 0 18% 18%;
+}
+
+.invitation-appearance[data-invitation-family="reveal"] .invitation-appearance__paper {
+  background-image: linear-gradient(
+    115deg,
+    color-mix(in srgb, #f7d9e5 65%, var(--invitation-card)) 50%,
+    color-mix(in srgb, #dce8fa 65%, var(--invitation-card)) 50%
+  );
+}
+
+.invitation-appearance[data-invitation-family="reveal"] .invitation-appearance__title {
+  font-family: "Trebuchet MS", Arial, sans-serif;
+  font-style: normal;
+  font-weight: 750;
+  letter-spacing: -0.045em;
+}
+
+.invitation-appearance[data-invitation-layout="bilhete"] .invitation-appearance__title,
+.invitation-appearance[data-invitation-layout="disco"] .invitation-appearance__title,
+.invitation-appearance[data-invitation-layout="cartaz"] .invitation-appearance__title {
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0.025em;
+}
+
+.invitation-appearance[data-invitation-layout="agenda"] .invitation-appearance__title,
+.invitation-appearance[data-invitation-layout="margem"] .invitation-appearance__title {
+  font-family: var(--font-heading), Arial, sans-serif;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: -0.055em;
+}
+
+.invitation-appearance[data-invitation-layout="arco"] .invitation-appearance__title,
+.invitation-appearance[data-invitation-layout="janela"] .invitation-appearance__title {
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.invitation-appearance[data-invitation-layout="moldura"] .invitation-appearance__title {
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+}
+
+.invitation-appearance[data-invitation-layout="lua"] .invitation-appearance__title,
+.invitation-appearance[data-invitation-layout="nuvem"] .invitation-appearance__title {
+  font-family: "Comic Sans MS", "Trebuchet MS", cursive;
+  letter-spacing: 0.01em;
+}
+
+.invitation-appearance[data-invitation-layout="dueto"] .invitation-appearance__title,
+.invitation-appearance[data-invitation-layout="envelope"] .invitation-appearance__title,
+.invitation-appearance[data-invitation-layout="palpite"] .invitation-appearance__title {
+  font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+}
+
+.invitation-appearance--compact {
+  min-height: 15rem;
+  border-radius: 0.9rem;
+  box-shadow: none;
+}
+
+.invitation-appearance--compact .invitation-appearance__art {
+  height: 7.25rem;
+}
+
+.invitation-appearance--compact .invitation-appearance__paper {
+  min-height: 7.75rem;
+  gap: 0.35rem;
+  padding: 1rem 0.8rem 1.1rem;
+}
+
+.invitation-appearance--compact .invitation-appearance__eyebrow {
+  font-size: 0.48rem;
+  letter-spacing: 0.14em;
+}
+
+.invitation-appearance--compact .invitation-appearance__title {
+  max-width: 14ch;
+  font-size: 1.48rem;
+  line-height: 1;
+}
+
+.invitation-appearance--compact .invitation-appearance__title > span {
+  display: inline;
+}
+
+.invitation-appearance--compact .invitation-appearance__title-separator {
+  margin-inline: 0.15em;
+  font-size: 0.8em;
+}
+
+.invitation-appearance--compact .invitation-appearance__message {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.62rem;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.invitation-appearance--compact .invitation-appearance__schedule {
+  gap: 0.15rem;
+}
+
+.invitation-appearance--compact .invitation-appearance__date {
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+}
+
+.invitation-appearance--compact .invitation-appearance__time,
+.invitation-appearance--compact .invitation-appearance__venue {
+  font-size: 0.58rem;
+}
+
+.invitation-view {
+  min-height: 100dvh;
+  background: #f4f2f7;
+  color: #4f4234;
+}
+
+.invitation-public-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 4.25rem;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid #e7e2ea;
+  background: rgb(255 255 255 / 94%);
+  box-shadow: none;
+}
+
+.invitation-page {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding: 0 1.5rem;
+}
+
+.invitation-page__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  align-items: start;
+}
+
+.invitation-page__editorial {
+  min-width: 0;
+}
+
+.invitation-rsvp-panel {
+  --rsvp-card: #fff8ee;
+  --rsvp-text: #69543a;
+  --rsvp-accent: #827052;
+  position: sticky;
+  top: 5.75rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1.5rem;
+  background:
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--rsvp-card) 94%, white),
+      color-mix(in srgb, var(--rsvp-card) 97%, var(--rsvp-accent))
+    );
+  color: var(--rsvp-text);
+  padding: clamp(1.35rem, 3vw, 2rem);
+  box-shadow: 0 18px 45px -34px rgb(47 37 55 / 0.38);
+}
+
+.invitation-rsvp-panel__heading {
+  padding-bottom: 1.15rem;
+  text-align: center;
+}
+
+.invitation-rsvp-panel__heading h2,
+.invitation-rsvp-panel__state h2,
+.invitation-rsvp-panel__result h2 {
+  margin: 0;
+  color: var(--rsvp-text);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.55rem, 3vw, 2rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.invitation-rsvp-panel__heading p,
+.invitation-rsvp-panel__state > p,
+.invitation-rsvp-panel__result > p {
+  margin: 0.55rem 0 0;
+  color: color-mix(in srgb, var(--rsvp-text) 74%, transparent);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.invitation-rsvp-panel__eyebrow {
+  margin-bottom: 0.45rem !important;
+  color: color-mix(in srgb, var(--rsvp-text) 70%, var(--rsvp-accent)) !important;
+  font-size: 0.65rem !important;
+  font-weight: 750;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+
+.invitation-rsvp-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.invitation-response-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.invitation-response-option {
+  display: grid;
+  min-height: 5rem;
+  place-items: center;
+  gap: 0.22rem;
+  border: 1px solid color-mix(in srgb, var(--rsvp-text) 20%, transparent);
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 58%);
+  color: color-mix(in srgb, var(--rsvp-text) 82%, transparent);
+  padding: 0.65rem 0.25rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.2;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.invitation-response-option svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.invitation-response-option:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--rsvp-accent) 55%, transparent);
+}
+
+.invitation-response-option[data-status="confirmed"] {
+  color: #4d704a;
+}
+
+.invitation-response-option[data-status="maybe"] {
+  color: #a16c29;
+}
+
+.invitation-response-option[data-status="declined"] {
+  color: #a75b55;
+}
+
+.invitation-response-option[data-selected="true"][data-status="confirmed"] {
+  border: 2px solid #668560;
+  background: #eef4e9;
+  box-shadow: 0 0 0 2px rgb(102 133 96 / 8%);
+}
+
+.invitation-response-option[data-selected="true"][data-status="maybe"] {
+  border: 2px solid #b78139;
+  background: #fbf2df;
+}
+
+.invitation-response-option[data-selected="true"][data-status="declined"] {
+  border: 2px solid #bc7770;
+  background: #faeae8;
+}
+
+.invitation-companions {
+  display: grid;
+  gap: 0.75rem;
+  border: 0;
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, var(--rsvp-accent) 9%, white);
+  padding: 1rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.invitation-companions h3 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1rem;
+}
+
+.invitation-companions p,
+.invitation-companions small {
+  color: color-mix(in srgb, var(--rsvp-text) 74%, transparent);
+}
+
+.invitation-companions > :is(p, div, small) {
+  margin: 0;
+}
+
+.invitation-companions fieldset {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.invitation-companions legend {
+  font-weight: 750;
+}
+
+.invitation-companion-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.invitation-companion-choices label {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 650;
+}
+
+.invitation-companion-choices input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: #5e7f5a;
+}
+
+.invitation-companion-counter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  border-top: 1px solid color-mix(in srgb, var(--rsvp-text) 14%, transparent);
+  padding-top: 0.75rem;
+}
+
+.invitation-companion-counter > div:first-child {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.invitation-companion-counter > div:first-child span {
+  color: color-mix(in srgb, var(--rsvp-text) 66%, transparent);
+  font-size: 0.69rem;
+}
+
+.invitation-companion-counter > small {
+  width: 100%;
+}
+
+.invitation-counter {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.invitation-counter button {
+  display: grid;
+  width: 2.35rem;
+  height: 2.35rem;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--rsvp-text) 18%, transparent);
+  border-radius: 0.65rem;
+  background: rgb(255 255 255 / 68%);
+  color: var(--rsvp-text);
+  font-size: 1.15rem;
+}
+
+.invitation-counter button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.invitation-counter output {
+  min-width: 1.15rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.invitation-field {
+  display: grid;
+  gap: 0.38rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.invitation-field input,
+.invitation-field select,
+.invitation-field textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid color-mix(in srgb, var(--rsvp-text) 20%, transparent);
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 68%);
+  color: var(--rsvp-text);
+  padding: 0.65rem 0.75rem;
+  outline: none;
+}
+
+.invitation-field textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.invitation-field input:focus,
+.invitation-field select:focus,
+.invitation-field textarea:focus {
+  border-color: var(--rsvp-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rsvp-accent) 12%, transparent);
+}
+
+.invitation-field__hint {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: color-mix(in srgb, var(--rsvp-text) 65%, transparent);
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+
+.invitation-field__hint svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.invitation-auth {
+  display: grid;
+  gap: 0.8rem;
+  border-top: 1px solid color-mix(in srgb, var(--rsvp-text) 14%, transparent);
+  padding-top: 1rem;
+}
+
+.invitation-auth__heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.invitation-auth__heading > svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+  margin-top: 0.1rem;
+}
+
+.invitation-auth__heading strong {
+  display: block;
+  font-size: 0.82rem;
+}
+
+.invitation-auth__heading p {
+  margin: 0.15rem 0 0;
+  color: color-mix(in srgb, var(--rsvp-text) 67%, transparent);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.invitation-auth__google {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--rsvp-text) 20%, transparent);
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 72%);
+  color: var(--rsvp-text);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.invitation-auth__signed-in {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0;
+  color: var(--rsvp-text);
+}
+
+.invitation-auth__signed-in span {
+  display: grid;
+}
+
+.invitation-auth__signed-in small {
+  color: color-mix(in srgb, var(--rsvp-text) 63%, transparent);
+  font-size: 0.68rem;
+}
+
+.invitation-rsvp-panel__primary {
+  display: inline-flex;
+  min-height: 2.95rem;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--rsvp-accent);
+  color: white;
+  padding: 0.75rem 1.1rem;
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.invitation-rsvp-panel__primary[aria-disabled="true"] {
+  cursor: not-allowed;
+  filter: grayscale(0.25);
+  opacity: 0.5;
+}
+
+.invitation-rsvp-panel__primary:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.invitation-rsvp-panel__primary:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.25);
+  opacity: 0.5;
+  transform: none;
+}
+
+.invitation-rsvp-panel__deadline,
+.invitation-rsvp-panel__quiet {
+  margin: 0;
+  color: color-mix(in srgb, var(--rsvp-text) 63%, transparent);
+  font-size: 0.68rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.invitation-rsvp-panel__quiet {
+  margin: -0.25rem 0 0.85rem;
+}
+
+.invitation-rsvp-panel__state,
+.invitation-rsvp-panel__result {
+  display: grid;
+  min-height: 26rem;
+  align-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.invitation-rsvp-panel__state > svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+.invitation-rsvp-panel__result-icon {
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  place-items: center;
+  border-radius: 999px;
+  background: #edf4e8;
+  color: #527b4f;
+}
+
+.invitation-rsvp-panel__result-icon svg {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+.invitation-rsvp-panel__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--rsvp-accent);
+  font-size: 0.78rem;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+
+.invitation-gifts {
+  max-width: 55rem;
+  margin: 1.5rem auto 0;
+}
+
+.invitation-page__footer {
+  display: grid;
+  gap: 0.2rem;
+  padding: 1.1rem 1rem calc(1.1rem + env(safe-area-inset-bottom, 0px));
+  color: #716a79;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.invitation-page__footer strong {
+  color: #7655c3;
+  font-size: 0.74rem;
+}
+
+.invitation-view--preview {
+  min-height: 0;
+  background: transparent;
+}
+
+.invitation-view--preview .invitation-page {
+  max-width: 100%;
+  padding: 0;
+}
+
+.invitation-view--preview .invitation-page__grid {
+  grid-template-columns: 1fr;
+  gap: 0.85rem;
+}
+
+.invitation-view--preview .invitation-rsvp-panel {
+  position: static;
+  border-radius: 1rem;
+  box-shadow: none;
+}
+
+.invitation-view--preview .invitation-appearance {
+  border-radius: 1rem;
+  box-shadow: none;
+}
+
+@media (max-width: 40rem) {
+  .invitation-appearance {
+    border-radius: 0;
+  }
+
+  .invitation-appearance__art {
+    height: 15.5rem;
+  }
+
+  .invitation-appearance__paper {
+    padding: 1.7rem 0.85rem 1.55rem;
+  }
+
+  .invitation-appearance__title {
+    max-width: 100%;
+    font-size: clamp(2.2rem, 11.5vw, 3.5rem);
+    line-height: 1;
+  }
+
+  .invitation-appearance__message {
+    max-width: 100%;
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+
+  .invitation-appearance__date {
+    font-size: clamp(1.25rem, 6.5vw, 1.75rem);
+    letter-spacing: 0.045em;
+  }
+
+  .invitation-appearance__actions {
+    width: 100%;
+    gap: 0.35rem;
+  }
+
+  .invitation-appearance__actions :is(a, .invitation-gift-action) {
+    min-width: 0;
+    flex: 1 1 0;
+    padding-inline: 0.2rem;
+    font-size: 0.68rem;
+  }
+
+  .invitation-appearance--compact {
+    border-radius: 0.9rem;
+  }
+
+  .invitation-page {
+    padding: 0;
+  }
+
+  .invitation-page__grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .invitation-rsvp-panel {
+    position: static;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 1.65rem 1rem 1.9rem;
+  }
+
+  .invitation-rsvp-panel__heading h2,
+  .invitation-rsvp-panel__state h2,
+  .invitation-rsvp-panel__result h2 {
+    font-size: clamp(1.4rem, 7vw, 1.75rem);
+  }
+
+  .invitation-response-options {
+    gap: 0.4rem;
+  }
+
+  .invitation-response-option {
+    min-height: 4.65rem;
+    font-size: 0.8rem;
+  }
+
+  .invitation-gifts {
+    margin: 0;
+    padding: 1rem;
+    background: white;
+  }
+
+  .invitation-page__footer {
+    background: white;
+  }
+}
+

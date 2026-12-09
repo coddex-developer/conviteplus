@@ -1,3 +1,6 @@
+import { isSameOriginMutation } from "@/shared/http/route";
+import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
+import { withApiContract } from "@/shared/http/contract";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {z} from "zod";
 import {readSmallJson} from "@/lib/ticketing/request-body";
@@ -22,18 +25,18 @@ async function authorize(request:NextRequest,context:Context){
  if(!scope||!await isSellerOwner(scope)||!await EventDB.exists({_id:id,organizationId:scope.organizationId,ticketingMode:true,archivedAt:null}))return null;
  return {id,scope};
 }
-export async function GET(request:NextRequest,context:Context){
+async function handleGET(request:NextRequest,context:Context){
  try{
  const auth=await authorize(request,context);if(!auth)return response({code:"FORBIDDEN"},403);
  const members=await OrganizationMemberDB.find({organizationId:auth.scope.organizationId,role:"manager",active:true}).select("userId").limit(200).lean();
- const grants=await TicketGatePermissionDB.find({eventId:auth.id,organizationId:auth.scope.organizationId,active:true}).select("userId standalone").limit(200).lean();
+ const grants=await TicketGatePermissionDB.find({eventId:auth.id,organizationId:auth.scope.organizationId,active:true}).select("userId standalone expiresAt").limit(200).lean();
  const users=await UserDB.find({_id:{$in:[...members.map(m=>m.userId),...grants.map(g=>g.userId)]},role:"organizer",active:true,emailVerifiedAt:{$type:"date"}}).select("_id login").lean();
- const enabled=new Set(grants.map(g=>String(g.userId)));
- return response({members:users.map(u=>({id:String(u._id),name:u.login,enabled:enabled.has(String(u._id)),standalone:grants.some(g=>String(g.userId)===String(u._id)&&g.standalone===true)}))});
+ const enabled=new Set(grants.filter(g=>!g.expiresAt||g.expiresAt.getTime()>Date.now()).map(g=>String(g.userId)));
+ return response({members:users.map(u=>({id:String(u._id),name:u.login,enabled:enabled.has(String(u._id)),expiresAt:grants.find(g=>String(g.userId)===String(u._id))?.expiresAt?.toISOString()??null,standalone:grants.some(g=>String(g.userId)===String(u._id)&&g.standalone===true)}))});
  }catch{return response({code:"UNAVAILABLE"},503);}
 }
-export async function POST(request:NextRequest,context:Context){
- if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return response({code:"FORBIDDEN"},403);
+async function handlePOST(request:NextRequest,context:Context){
+ if(!isSameOriginMutation(request)||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return response({code:"FORBIDDEN"},403);
  try{
  const auth=await authorize(request,context);if(!auth)return response({code:"FORBIDDEN"},403);
  if(!await allowFinancialAction("ticket-team-change",String(auth.scope.userId),10))return response({code:"RATE_LIMITED"},429);
@@ -51,11 +54,30 @@ export async function POST(request:NextRequest,context:Context){
   const member=await OrganizationMemberDB.findOne({organizationId:auth.scope.organizationId,userId}).select("role active").session(session);
   if(body.enabled&&(standalone?Boolean(member):!member||member.active!==true||member.role!=="manager"))return false;
   if(body.enabled&&!await UserDB.exists({_id:userId,role:"organizer",active:true,emailVerifiedAt:{$type:"date"}}).session(session))return false;
-  if(body.enabled&&await TicketGatePermissionDB.countDocuments({eventId:auth.id,organizationId:auth.scope.organizationId,active:true,userId:{$ne:userId}}).session(session)>=200)return false;
-  await TicketGatePermissionDB.updateOne({eventId:auth.id,organizationId:auth.scope.organizationId,userId},{$set:{active:body.enabled,grantedBy:auth.scope.userId,...(body.enabled?{standalone}:{})}},{session,upsert:body.enabled,runValidators:true});
+  if(body.enabled&&await TicketGatePermissionDB.countDocuments({eventId:auth.id,organizationId:auth.scope.organizationId,active:true,userId:{$ne:userId},$or:[{expiresAt:null},{expiresAt:{$gt:new Date()}}]}).session(session)>=200)return false;
+  await TicketGatePermissionDB.updateOne({eventId:auth.id,organizationId:auth.scope.organizationId,userId},{$set:{active:body.enabled,grantedBy:auth.scope.userId,...(body.enabled?{standalone,expiresAt:new Date(Date.now()+30*24*60*60*1000)}:{expiresAt:null})}},{session,upsert:body.enabled,runValidators:true});
   await recordAudit({actorId:auth.scope.userId,organizationId:auth.scope.organizationId,role:"organizer",resourceId:auth.id,action:body.enabled?"ticket.gate.grant":"ticket.gate.revoke",reason:userId},session);
   return true;
  });
  return response({code:ok?"SAVED":"CONFLICT"},ok?200:409);
  }catch{return response({code:"UNAVAILABLE"},503);}
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/eventos/[id]/ticket-team", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 403 }); },
+  unauthorizedStatus: 403,
+  authorize: authorizeOrganizerEventRoute,
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos/[id]/ticket-team", kind: "private",
+  async preflight() { return await ticketValue("TICKETING_EXPERIMENTAL") === "true" ? null : new NextResponse(null, { status: 403 }); },
+  unauthorizedStatus: 403,
+  authorize: authorizeOrganizerEventRoute,
+  body: { type: "json", maxBytes: 512 }, origin: "same-origin",
+  rate: "handler",
+  reason: "allowFinancialAction aplica o limite específico por usuário após verificar papel e recurso.",
+}, handlePOST);

@@ -1,5 +1,5 @@
 "use client";
-
+import { ControlButton, ControlInput } from "@/components/ui/controls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -254,7 +254,7 @@ export default function DashboardClient() {
             <div className="flex w-full items-center gap-2 sm:max-w-lg">
               {!selectionMode ? (
                 <div className="relative shrink-0">
-                  <button
+                  <ControlButton
                     aria-controls="event-adjustments-menu"
                     aria-expanded={adjustmentsOpen}
                     aria-label="Ajustes dos eventos"
@@ -263,39 +263,39 @@ export default function DashboardClient() {
                     type="button"
                   >
                     <Settings2 aria-hidden="true" className="size-5" />
-                  </button>
+                  </ControlButton>
                   {adjustmentsOpen && (
                     <div
                       className="absolute top-full left-0 z-30 mt-2 w-56 rounded-xl border border-border bg-card p-1.5 shadow-xl"
                       id="event-adjustments-menu"
                     >
-                      <button
+                      <ControlButton
                         className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-destructive transition hover:bg-destructive/5"
                         onClick={startEventSelection}
                         type="button"
                       >
                         <Trash2 aria-hidden="true" className="size-4" />
                         Excluir eventos
-                      </button>
+                      </ControlButton>
                     </div>
                   )}
                 </div>
               ) : (
-                <button
+                <ControlButton
                   aria-label="Cancelar seleção de eventos"
                   className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-card text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   onClick={cancelEventSelection}
                   type="button"
                 >
                   <X aria-hidden="true" className="size-5" />
-                </button>
+                </ControlButton>
               )}
               <label className="relative block min-w-0 flex-1">
                 <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-lg text-muted-foreground">
                   ⌕
                 </span>
                 <span className="sr-only">Buscar eventos</span>
-                <input
+                <ControlInput
                   className="h-12 w-full rounded-xl border border-border/80 bg-card pl-11 pr-4 text-sm shadow-sm outline-none transition placeholder:text-muted-foreground/80 focus:border-primary focus:ring-4 focus:ring-primary/10"
                   onChange={(event) => {
                     setQuery(event.target.value);
@@ -312,7 +312,7 @@ export default function DashboardClient() {
           {selectionMode && !loading && events.length > 0 && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/[0.03] px-4 py-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <button
+                <ControlButton
                   aria-pressed={events.length > 0 && events.every((event) => selectedEvents.has(event._id))}
                   className="inline-flex items-center gap-2 text-sm font-semibold text-foreground hover:text-primary"
                   onClick={() =>
@@ -339,7 +339,7 @@ export default function DashboardClient() {
                   {events.every((event) => selectedEvents.has(event._id))
                     ? "Desmarcar página"
                     : "Selecionar todos desta página"}
-                </button>
+                </ControlButton>
                 <span aria-live="polite" className="text-sm text-muted-foreground">
                   {selectedEvents.size} selecionado(s)
                   {pagination.total > events.length
@@ -347,7 +347,7 @@ export default function DashboardClient() {
                     : ""}
                 </span>
               </div>
-              <button
+              <ControlButton
                 className="inline-flex items-center gap-2 rounded-lg bg-destructive px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={selectedEvents.size === 0}
                 onClick={() => setBulkDeleteOpen(true)}
@@ -356,7 +356,7 @@ export default function DashboardClient() {
                 <Trash2 aria-hidden="true" className="size-4" />
                 Excluir selecionados
                 {selectedEvents.size > 0 ? ` (${selectedEvents.size})` : ""}
-              </button>
+              </ControlButton>
             </div>
           )}
 
@@ -407,25 +407,25 @@ export default function DashboardClient() {
                 {Math.min(page * PAGE_SIZE, pagination.total)} de {pagination.total} eventos
               </p>
               <div className="flex items-center justify-between gap-2 sm:justify-end">
-                <button
+                <ControlButton
                   className="rounded-lg border border-border px-3 py-2 text-sm font-medium transition hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
                   disabled={page <= 1}
                   onClick={() => setPage((current) => current - 1)}
                   type="button"
                 >
                   Anterior
-                </button>
+                </ControlButton>
                 <span aria-live="polite" className="min-w-24 text-center text-xs text-muted-foreground">
                   Página {page} de {pagination.totalPages}
                 </span>
-                <button
+                <ControlButton
                   className="rounded-lg border border-border px-3 py-2 text-sm font-medium transition hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
                   disabled={page >= pagination.totalPages}
                   onClick={() => setPage((current) => current + 1)}
                   type="button"
                 >
                   Próxima
-                </button>
+                </ControlButton>
               </div>
             </nav>
           )}

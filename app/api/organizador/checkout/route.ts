@@ -1,3 +1,6 @@
+import { withDbTransaction } from "@/lib/db-transaction";
+import OrganizationDB from "@/models/OrganizationDB";
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
@@ -43,7 +46,7 @@ function checkoutConflict(order: { _id: unknown; planName: string; kind: string;
   } }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -101,13 +104,13 @@ export async function GET(request: NextRequest) {
       }, { headers: { "Cache-Control": "private, no-store" } });
     }
     return NextResponse.json(catalog, { headers: { "Cache-Control": "private, no-store" } });
-  } catch (error) {
-    console.error("Não foi possível consultar a elegibilidade financeira.", error);
+  } catch {
+    logApiError("Não foi possível consultar a elegibilidade financeira.");
     return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Não foi possível consultar as ofertas." }, { status: 500 });
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   let openedOrder: string | undefined;
   let conflictScope: Awaited<ReturnType<typeof getOrganizerScope>> = null;
   let conflictMode: "test" | "production" | undefined;
@@ -215,7 +218,11 @@ export async function POST(request: NextRequest) {
     const open = await CheckoutOrderDB.findOne(pendingCheckoutFilter(scope.organizationId, mode)).lean();
     if (open) return checkoutConflict(open);
     const returnCredential = createCheckoutReturnToken();
-    const order = await CheckoutOrderDB.create({
+    const order = await withDbTransaction(async session => {
+      const buyerLock = await UserDB.updateOne({ _id: scope.userId, role: "organizer", active: true }, { $inc: { privacyGuard: 1 } }, { session });
+      const organizationLock = await OrganizationDB.updateOne({ _id: scope.organizationId, active: true }, { $inc: { eventQuotaGuard: 1 } }, { session });
+      if (buyerLock.matchedCount !== 1 || organizationLock.matchedCount !== 1) throw new Error("Checkout identity changed");
+      return new CheckoutOrderDB({
       organizationId: scope.organizationId, buyerId: scope.userId, planId, nonce, mode, kind: plan.purchaseKind,
       planName: plan.name, amountCents: plan.priceCents, eventLimit: plan.maxActiveEvents, peoplePerEvent: plan.peoplePerEvent,
       periodDays: plan.periodDays, creditValidityDays, publicationPeriodDays,
@@ -231,6 +238,7 @@ export async function POST(request: NextRequest) {
       paymentState: "awaiting_payment",
       collectorId: connection.collectorId, checkoutState: "opening",
       ...(plan.purchaseKind === "monthly" ? { monthlySlot: true } : {}),
+      }).save({ session });
     });
     openedOrder = String(order._id);
     const backUrl = connection.origin + `/api/organizador/checkout/${openedOrder}/retorno?return_token=${returnCredential.token}`;
@@ -270,3 +278,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ code: "OFFER_UNAVAILABLE", message: "Não foi possível abrir o checkout do Mercado Pago." }, { status: 502 });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/checkout", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/checkout", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 4096 }, origin: "same-origin",
+  rate: { limit: 10, seconds: 60 },
+}, handlePOST);

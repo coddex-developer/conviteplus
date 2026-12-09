@@ -52,12 +52,12 @@ export async function PaymentHistory({ href, organizationId, organizationNames, 
         { $match: { ...(organizationId ? {organizationId} : {}), ...(before ? {_id:{$lt:new Types.ObjectId(before)}} : {}) } },
         { $project: { organizationId:1, reference:1, amountCents:1, receivedAt:1, kind:{$literal:"manual"}, status:{$literal:"approved"}, mode:{$literal:"manual"}, providerPaymentId:{$literal:null}, paymentMethod:{$literal:null}, orderId:{$literal:null}, partiallyRefunded:{$literal:false} } },
       ] } },
-      { $match: { ...searchMatch, ...(adminFilters.kind ? {kind:adminFilters.kind} : {}), ...(adminFilters.status === "partial" ? {partiallyRefunded:true} : statusGroups[adminFilters.status] ? {status:{$in:statusGroups[adminFilters.status]}, partiallyRefunded:false} : {}), ...(methodGroups[adminFilters.method] ? {paymentMethod:{$in:methodGroups[adminFilters.method]}} : adminFilters.method === "unknown" ? {paymentMethod:null} : {}) } },
+      { $match: { ...searchMatch, ...(adminFilters.kind ? {kind:adminFilters.kind} : {}), ...(adminFilters.status === "mediation" ? {mode:"production", status:"in_mediation", providerPaymentId:{$type:"string"}} : adminFilters.status === "partial" ? {partiallyRefunded:true} : statusGroups[adminFilters.status] ? {status:{$in:statusGroups[adminFilters.status]}, partiallyRefunded:false} : {}), ...(methodGroups[adminFilters.method] ? {paymentMethod:{$in:methodGroups[adminFilters.method]}} : adminFilters.method === "unknown" ? {paymentMethod:null} : {}) } },
       { $sort: {_id:-1} }, { $limit:26 },
     ];
     const adminRows = await CheckoutChargeDB.aggregate<{_id:Types.ObjectId; organizationId:Types.ObjectId; reference:string; amountCents:number|null; receivedAt:Date; kind?:string; status:string; mode:string; providerPaymentId?:string|null; paymentMethod?:string|null; orderId?:Types.ObjectId|null; partiallyRefunded:boolean}>(pipeline);
     return <section className="space-y-3 rounded-app-lg border border-app-line bg-app-surface p-3 sm:p-4">
-      <h2 className="font-heading text-lg font-semibold">Histórico de pagamentos</h2>
+      <h2 id="historico" className="font-heading text-lg font-semibold">Histórico de pagamentos</h2>
       {!adminRows.length ? <p className="p-4 text-sm text-app-ink-muted">Nenhum pagamento encontrado.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[780px] text-left text-sm">
         <thead className="bg-app-surface-muted text-app-ink-muted"><tr>{["Organização / referência","Modalidade","Método","Data","Valor","Status","Ações"].map(label=><th key={label} scope="col" className="p-3 font-semibold">{label}</th>)}</tr></thead>
         <tbody>{adminRows.slice(0,25).map(row=>{
@@ -132,7 +132,7 @@ export async function PaymentHistory({ href, organizationId, organizationNames, 
     orderId: null,
   }))].sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime());
   if (organizationNames) return <section className="space-y-3 rounded-app-lg border border-app-line bg-app-surface p-3 sm:p-4">
-    <h2 className="font-heading text-lg font-semibold">Histórico de pagamentos</h2>
+    <h2 id="historico" className="font-heading text-lg font-semibold">Histórico de pagamentos</h2>
     {!totalRows.length ? <p className="p-4 text-sm text-app-ink-muted">Nenhum pagamento encontrado.</p> : <div className="overflow-x-auto">
       <table className="w-full min-w-[780px] text-left text-sm">
         <thead className="bg-app-surface-muted text-app-ink-muted"><tr>{["Organização / referência", "Modalidade", "Método", "Data", "Valor", "Status", "Ações"].map(label => <th key={label} scope="col" className="p-3 font-semibold">{label}</th>)}</tr></thead>

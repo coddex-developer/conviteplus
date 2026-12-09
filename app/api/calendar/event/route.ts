@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import { parseEventDateTime } from "@/lib/timezone";
 
 function escapeCalendarText(value: string) {
@@ -8,7 +9,7 @@ function stamp(value: Date) {
   return value.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 }
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const params = new URL(request.url).searchParams;
   const title = (params.get("title") ?? "").trim();
   const date = params.get("date") ?? "";
@@ -45,3 +46,15 @@ export async function GET(request: Request) {
     },
   });
 }
+
+export const GET = withApiContract({
+  method: "GET",
+  route: "/api/calendar/event",
+  kind: "asset",
+  body: { type: "none" },
+  origin: "none",
+  rate: "none",
+  reason: "Bounded stateless or bundled public response; preserve availability without a database rate dependency.",
+  response: "preserve",
+  cache: "preserve"
+}, handleGET);

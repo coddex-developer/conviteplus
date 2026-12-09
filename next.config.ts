@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { contentSecurityPolicy, globalSecurityHeaders } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
   // Legacy logo URLs, including links already embedded in emails, resolve to the current brand.
@@ -33,8 +34,10 @@ const nextConfig: NextConfig = {
   },
   headers() {
     return [
-      {source:"/portaria/:path*",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Content-Security-Policy",value:"frame-ancestors 'none'"},{key:"Permissions-Policy",value:"camera=(self), microphone=(), geolocation=()"}]},
-      {source:"/organizador/eventos/:id/portaria",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Content-Security-Policy",value:"frame-ancestors 'none'"},{key:"Permissions-Policy",value:"camera=(self), microphone=(), geolocation=()"}]},
+      { source: "/:path*", headers: globalSecurityHeaders(process.env.NODE_ENV === "production") },
+      { source: "/convite/:path*", headers: [{ key: process.env.SECURITY_CSP_REPORT_ONLY === "true" ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy", value: contentSecurityPolicy({ allowEmbedding: true }) }] },
+      {source:"/portaria/:path*",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Permissions-Policy",value:"camera=(self), microphone=(), geolocation=()"}]},
+      {source:"/organizador/eventos/:id/portaria",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Permissions-Policy",value:"camera=(self), microphone=(), geolocation=()"}]},
       {source:"/convidado/ingressos/:path*",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Content-Security-Policy",value:"frame-ancestors 'none'"}]},
       { source: "/marketing-teste/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       {
@@ -81,7 +84,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   turbopack: {
     rules: {
+      // Native CSS Module processing preserves scoped exports; only global CSS uses Tailwind.
       "*.css": {
+        condition: { not: { path: /\.module\.css$/ } },
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },

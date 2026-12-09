@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import {measureBurst,readServerConflicts,conflictDelta} from "../load/ticketing-gate.mjs";
 import { createRequire } from "node:module";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -99,6 +100,19 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     const scans=await Promise.allSettled([1,2].map(()=>service.checkInTicket(String(free.eventId),token,{organizationId,userId})));
     assert.equal(scans.filter(x=>x.status==="fulfilled").length,1);
     assert.equal(await Ticket.countDocuments({eventId:free.eventId,status:"used"}),1);
+    const {setTicketPublicationPaused}=load("lib/ticketing/publication.ts");
+    const paused = await fixture(3);
+    const issuedBeforePause = await service.issueFreeTicket(String(paused.eventId), String(accounts[0]._id), String(paused.lotId));
+    assert.equal(await setTicketPublicationPaused(paused.eventId, foreign, true), false);
+    assert.equal(await setTicketPublicationPaused(paused.eventId, {organizationId,userId}, true), true);
+    assert.equal(await setTicketPublicationPaused(paused.eventId, {organizationId,userId}, true), true);
+    assert.equal(await model("AuditLogDB").countDocuments({resourceId:paused.eventId,action:"ticket.event.unpublish"}),1);
+    await assert.rejects(service.issueFreeTicket(String(paused.eventId), String(accounts[1]._id), String(paused.lotId)), error => error.code === "REGISTRATION_UNAVAILABLE");
+    assert.equal(await Ticket.countDocuments({eventId:paused.eventId}),1);
+    assert.ok(await service.checkInTicket(String(paused.eventId),issuedBeforePause.token,{organizationId,userId}));
+    assert.equal(await setTicketPublicationPaused(paused.eventId, {organizationId,userId}, false), true);
+    assert.ok(await service.issueFreeTicket(String(paused.eventId), String(accounts[1]._id), String(paused.lotId)));
+
     const gate=await fixture(1);
     const staff=await model("UserDB").create({role:"organizer",login:"gate-ci@example.invalid",name:"Portaria CI",emailVerifiedAt:new Date()});
     const gateGrant=model("TicketGatePermissionDB");
@@ -168,6 +182,11 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     const courtesy=await Lot.create({eventId:cart.eventId,organizationId,name:"Courtesy",priceCents:0,capacity:2,startsAt:new Date(Date.now()-3600000),endsAt:new Date(Date.now()+3600000),status:"active"});
     const cartLines=[{lotId:String(cart.lotId),quantity:1,expectedPriceCents:5000},{lotId:String(courtesy._id),quantity:1,expectedPriceCents:0}];
     const buyer=String(accounts[2]._id);
+    await Config.updateOne({eventId:cart.eventId},{$set:{publicationPausedAt:new Date()}});
+    await assert.rejects(startTicketOrder(String(cart.eventId),buyer,cartLines),error=>error.code==="EVENT_UNAVAILABLE");
+    assert.equal((await Config.findOne({eventId:cart.eventId})).allocated,0);
+    assert.equal(await Order.countDocuments({eventId:cart.eventId}),0);
+    await Config.updateOne({eventId:cart.eventId},{$set:{publicationPausedAt:null}});
     await assert.rejects(startTicketOrder(String(cart.eventId),buyer,[{...cartLines[0],expectedPriceCents:4999},cartLines[1]]));
     assert.equal((await Config.findOne({eventId:cart.eventId})).allocated,0);
     assert.equal(await Order.countDocuments({eventId:cart.eventId}),0);
@@ -207,25 +226,64 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     process.env.TICKETING_REFUNDS_TEST_ENABLED="true";
     process.env.TICKETING_AUTO_REFUNDS_TEST_ENABLED="true";
     const {cancelTicketEvent,processCancelledEventRefund}=load("lib/ticketing/event-cancellation.ts");
+    const {durableRefundAuthorizationFilter}=load("lib/financial-mfa-policy.ts");
     const used=await paidFixture("issued");
     await Ticket.updateOne({orderId:used.orderId},{$set:{status:"used",checkedInAt:new Date()}});
-    assert.equal(await cancelTicketEvent(String(used.eventId),{organizationId,userId},"Cancelamento de teste " + "a".repeat(350),true),true);
+    // This domain entry point receives the scoped proof produced by the HTTP guard.
+    // The separate organizer-financial-mfa Mongo suite exercises its actual issuance and rotation.
+    const verifiedAt=new Date(),financialProof={subjectId:String(userId),organizationId:String(organizationId),sessionId:String(id()),factorVersion:"f".repeat(64),verifiedAt,verifiedUntil:new Date(verifiedAt.getTime()+900000)};
+    assert.equal(await cancelTicketEvent(String(used.eventId),{organizationId,userId},"Cancelamento de teste",true),false,"new cancellation cannot create a legacy authorization without financial MFA");
+    assert.equal(await cancelTicketEvent(String(used.eventId),{organizationId,userId},"Cancelamento de teste " + "a".repeat(350),true,financialProof),true);
+    const cancellation=await Config.findOne({eventId:used.eventId}).lean();
+    assert.equal(cancellation.autoRefundsAuthorizationVersion,2);
+    assert.equal(cancellation.autoRefundsMfaVersion,financialProof.factorVersion);
+    assert.equal(String(cancellation.autoRefundsMfaSessionId),financialProof.sessionId);
+    assert.equal(cancellation.autoRefundsMfaVerifiedAt.getTime(),verifiedAt.getTime());
     assert.equal(await processCancelledEventRefund(String(used.eventId),{organizationId,userId}),"review");
     assert.equal((await Order.findById(used.orderId)).reviewReason,"refund_used_ticket");
     assert.equal((await Config.findOne({eventId:used.eventId})).allocated,2);
     assert.equal(await processCancelledEventRefund(String(used.eventId),{organizationId,userId}),"empty");
 
+    // A newly introduced proof requirement must not silently revoke durable, already authorized refunds.
+    const historicAt=new Date(Date.now()-7*86400000);
+    const authorizations=await Config.create([
+      {eventId:id(),capacity:1,registrationClosesAt:new Date(),cancelledAt:historicAt,autoRefundsAuthorizedAt:historicAt,autoRefundsAuthorizedBy:userId},
+      {eventId:id(),capacity:1,registrationClosesAt:new Date(),cancelledAt:historicAt,autoRefundsAuthorizedAt:historicAt,autoRefundsAuthorizedBy:userId,autoRefundsAuthorizationVersion:2},
+      {eventId:id(),capacity:1,registrationClosesAt:new Date(),cancelledAt:historicAt,autoRefundsAuthorizedAt:historicAt,autoRefundsAuthorizedBy:userId,autoRefundsAuthorizationVersion:2,autoRefundsMfaVersion:financialProof.factorVersion,autoRefundsMfaSessionId:financialProof.sessionId,autoRefundsMfaVerifiedAt:new Date(historicAt.getTime()-900000)},
+      {eventId:id(),capacity:1,registrationClosesAt:new Date(),cancelledAt:historicAt,autoRefundsAuthorizedAt:historicAt,autoRefundsAuthorizedBy:userId,autoRefundsAuthorizationVersion:2,autoRefundsMfaVersion:financialProof.factorVersion,autoRefundsMfaSessionId:financialProof.sessionId,autoRefundsMfaVerifiedAt:new Date(historicAt.getTime()+1)},
+      {eventId:id(),capacity:1,registrationClosesAt:new Date(),cancelledAt:historicAt,autoRefundsAuthorizedAt:historicAt,autoRefundsAuthorizedBy:userId,autoRefundsAuthorizationVersion:2,autoRefundsMfaVersion:financialProof.factorVersion,autoRefundsMfaSessionId:financialProof.sessionId,autoRefundsMfaVerifiedAt:new Date(historicAt.getTime()-30000)},
+    ]);
+    const eligible=await Config.find({_id:{$in:authorizations.map(row=>row._id)},...durableRefundAuthorizationFilter()}).select("_id").lean();
+    assert.deepEqual(eligible.map(row=>String(row._id)).sort(),[String(authorizations[0]._id),String(authorizations[4]._id)].sort(),"legacy consent remains valid; v2 needs fresh MFA at authorization time, not at each subsequent worker run");
+    assert.equal(authorizations[0].autoRefundsAuthorizationVersion,undefined,"hydration must never manufacture an MFA claim for a legacy record");
+
     // Bounded concurrency in a disposable replica set, never in production.
     const loadEvent=await fixture(8);
     const contenders=await Account.create(Array.from({length:24},(_,i)=>({email:"load"+i+"@example.invalid",emailVerified:true})));
-    const loadResults=await Promise.allSettled(contenders.map(a=>service.issueFreeTicket(String(loadEvent.eventId),String(a._id),String(loadEvent.lotId))));
-    const admitted=loadResults.filter(x=>x.status==="fulfilled");
+    const beforeIssue=await readServerConflicts(mongoose.connection.db);
+    const issuance=await measureBurst(contenders.map(a=>()=>service.issueFreeTicket(String(loadEvent.eventId),String(a._id),String(loadEvent.lotId))));
+    const afterIssue=await readServerConflicts(mongoose.connection.db);
+    const admitted=issuance.results.filter(x=>x.status==="fulfilled");
     assert.equal(admitted.length,8);
     assert.equal((await Config.findOne({eventId:loadEvent.eventId})).allocated,8);
     assert.equal((await Lot.findById(loadEvent.lotId)).allocated,8);
-    const simultaneousScans=await Promise.allSettled(admitted.flatMap(x=>[1,2].map(()=>service.checkInTicket(String(loadEvent.eventId),x.value.token,{organizationId,userId}))));
-    assert.equal(simultaneousScans.filter(x=>x.status==="fulfilled").length,8);
-    assert.equal(await Ticket.countDocuments({eventId:loadEvent.eventId,status:"used"}),8);
+    const beforeScan=await readServerConflicts(mongoose.connection.db);
+    const loadScans=await measureBurst(admitted.flatMap(x=>[1,2].map(()=>()=>service.checkInTicket(String(loadEvent.eventId),x.value.token,{organizationId,userId}))));
+    const afterScan=await readServerConflicts(mongoose.connection.db);
+    const report={
+      schemaVersion:1,environment:"dedicated local MongoDB replica set",method:"one concurrent burst per operation; service latency, not HTTP; nearest-rank percentiles",
+      issuance:{...issuance.metrics,...conflictDelta(beforeIssue,afterIssue,issuance.metrics.attempts)},
+      checkIn:{...loadScans.metrics,...conflictDelta(beforeScan,afterScan,loadScans.metrics.attempts)},
+      expected:{capacity:8,issuanceAttempts:24,checkInAttempts:16},
+      observed:{issued:admitted.length,used:await Ticket.countDocuments({eventId:loadEvent.eventId,status:"used"})}
+    };
+    mkdirSync("test-results/load",{recursive:true});
+    writeFileSync("test-results/load/ticketing-gate.json",JSON.stringify(report,null,2)+"\n");
+    console.log("Ticketing load baseline:",JSON.stringify(report));
+    assert.equal(loadScans.metrics.success,8);
+    assert.equal(report.observed.used,8);
+    assert.equal(issuance.metrics.unexpected,0);
+    assert.equal(loadScans.metrics.unexpected,0);
 
     const Session=model("SessionDB");
     const {revokeSubjectSessions,readSession}=load("lib/session.ts");

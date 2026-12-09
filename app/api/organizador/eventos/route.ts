@@ -1,3 +1,5 @@
+import { ImageOwnershipError } from "@/lib/managed-event-images";
+import { withApiContract, logApiError } from "@/shared/http/contract";
 import { ticketValue } from "@/lib/ticketing/settings";
 import { BillingError, EventPlanLimitError } from "@/lib/billing";
 import mongoose from "mongoose";
@@ -17,6 +19,7 @@ import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import IndividualInvitationDB from "@/models/IndividualInvitationDB";
 import InvitationRevisionDB from "@/models/InvitationRevisionDB";
+import InvitationDraftDB from "@/models/InvitationDraftDB";
 import GiftItemDB from "@/models/GiftItemDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { giftInput } from "@/lib/gift-list";
@@ -31,7 +34,7 @@ const CreateEvent = EventSchema.omit({ published: true }).extend({
   gifts: z.array(giftInput).max(100).optional().default([]),
 }).strict();
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -46,6 +49,7 @@ export async function GET(request: NextRequest) {
     });
     return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
     if (error instanceof BillingError) {
       return NextResponse.json({
         code: error.code,
@@ -53,12 +57,12 @@ export async function GET(request: NextRequest) {
         ...error.details,
       }, { status: error.status });
     }
-    console.error("Não foi possível listar os eventos do organizador", error);
+    logApiError("Não foi possível listar os eventos do organizador");
     return NextResponse.json({ message: "Não foi possível listar os eventos." }, { status: 500 });
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -75,6 +79,7 @@ export async function POST(request: NextRequest) {
     const event = await createOrganizerEvent(scope, ticketingMode ? { ...fields, ticketingMode: true, allowOpenList: false, allowCompanions: false, allowRsvpChanges: false, maxCompanionsPerGuest: null, companionPolicy: "none", companionNotice: "", rsvpDeadline: null } : fields, ticketingMode && design ? { ...design, giftsEnabled: false } : design, ticketingMode ? [] : gifts);
     return NextResponse.json({ event }, { status: 201 });
   } catch (error) {
+    if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
     if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
     if (error instanceof MissingCompanionNoticeError || error instanceof InvalidEventScheduleError) {
       return NextResponse.json({
@@ -84,12 +89,12 @@ export async function POST(request: NextRequest) {
           : undefined,
       }, { status: 400 });
     }
-    console.error("Não foi possível criar o evento do organizador", error);
+    logApiError("Não foi possível criar o evento do organizador");
     return NextResponse.json({ message: "Não foi possível criar o evento." }, { status: 500 });
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   try {
     const scope = await getOrganizerScope(request);
     if (!scope) return organizerAuthorizationError();
@@ -101,10 +106,6 @@ export async function DELETE(request: NextRequest) {
     if (events.some(event => event.ticketingMode === true)) return NextResponse.json({ message: "Eventos com ingressos devem ser arquivados para preservar o histórico." }, { status: 409 });
     if (!events.length) return NextResponse.json({ message: "Nenhum dos eventos selecionados foi encontrado." }, { status: 404 });
 
-    for (const event of events) {
-      await deleteManagedCloudinaryImage(event.image);
-    }
-
     const deletedCount = await withDbTransaction(async (session) => {
       const eventIds = events.map((event) => event._id);
       await RSVPDB.deleteMany({ eventId: { $in: eventIds } }, { session });
@@ -112,6 +113,7 @@ export async function DELETE(request: NextRequest) {
       await RSVPChangeNotificationDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await IndividualInvitationDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await InvitationRevisionDB.deleteMany({ eventId: { $in: eventIds } }, { session });
+      await InvitationDraftDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await GiftItemDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       const deletion = await EventDB.deleteMany({ _id: { $in: eventIds }, organizationId: scope.organizationId, ticketingMode: { $ne: true } }, { session });
       if (deletion.deletedCount !== eventIds.length) throw new Error("A modalidade de um evento mudou; exclusão cancelada.");
@@ -125,9 +127,34 @@ export async function DELETE(request: NextRequest) {
       return deletion.deletedCount;
     });
 
+    for (const event of events) {
+      try { await deleteManagedCloudinaryImage(event.image, events.map(row => String(row._id))); }
+      catch { logApiError("EVENT_IMAGE_CLEANUP_FAILED"); }
+    }
     return NextResponse.json({ deletedCount });
-  } catch (error) {
-    console.error("Não foi possível excluir eventos do organizador", error);
+  } catch {
+    logApiError("Não foi possível excluir eventos do organizador");
     return NextResponse.json({ message: "Não foi possível excluir os eventos selecionados." }, { status: 502 });
   }
 }
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/eventos", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 120, seconds: 60 },
+}, handleGET);
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/organizador/eventos", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 1048576 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handlePOST);
+
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/organizador/eventos", kind: "private",
+  async authorize(request) { const actor = await getOrganizerScope(request); return actor ? { subject: String(actor.organizationId) + ":" + String(actor.userId) } : null; },
+  body: { type: "json", maxBytes: 4096 }, origin: "same-origin",
+  rate: { limit: 60, seconds: 60 },
+}, handleDELETE);

@@ -2,12 +2,14 @@
 
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
+import Image from "next/image";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { ControlInput } from "@/components/ui/controls";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { supportReturnTo } from "@/lib/support-display";
 
@@ -26,11 +28,17 @@ export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [code, setCode] = useState("");
+  const [recoverySaved, setRecoverySaved] = useState(false);
+  const [enrollment, setEnrollment] = useState<{ secret: string; otpauthUri: string; recoveryCodes: string[] } | null>(null);
+  const [qrCode, setQrCode] = useState<string | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
 
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(() => {
+      if (new URLSearchParams(window.location.search).get("reauth") === "1") { setCheckingSession(false); return; }
       fetch("/api/auth", { cache: "no-store" })
         .then(async (response) => {
           if (response.ok) {
@@ -62,6 +70,26 @@ export default function LoginPage() {
     };
   }, [router]);
 
+  useEffect(() => {
+    if (!enrollment) return;
+    let active = true;
+    import("qrcode").then(({ default: QRCode }) => QRCode.toDataURL(enrollment.otpauthUri, { width: 220, margin: 2 }))
+      .then(value => { if (active) setQrCode(value); }).catch(() => { /* Manual enrollment stays available. */ });
+    return () => { active = false; };
+  }, [enrollment]);
+
+  function restartLogin() {
+    setMfaRequired(false); setEnrollment(null); setCode(""); setPassword(""); setRecoverySaved(false); setQrCode(null);
+  }
+
+  function saveRecoveryCodes() {
+    if (!enrollment) return;
+    const file = new Blob(["ConvitePlus — códigos de recuperação administrativos\nGuarde em local privado. Cada código só pode ser usado uma vez, junto à sua senha.\n\n" + enrollment.recoveryCodes.join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a"); link.href = url; link.download = "conviteplus-recuperacao.txt"; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
@@ -70,9 +98,9 @@ export default function LoginPage() {
       const response = await fetch("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify(mfaRequired ? { action: "verify", code, recoverySaved } : { username, password }),
       });
-      const data = (await response.json()) as { message?: string };
+      const data = (await response.json()) as { message?: string; authenticated?: boolean; mfaRequired?: boolean; enrollment?: { secret: string; otpauthUri: string; recoveryCodes: string[] } };
       if (!response.ok) {
         toast.error("Não foi possível entrar", {
           description:
@@ -80,7 +108,12 @@ export default function LoginPage() {
         });
         return;
       }
-      router.replace(signInDestination());
+      setPassword("");
+      if (data.mfaRequired) {
+        setMfaRequired(true); setEnrollment(data.enrollment ?? null); setCode(""); setRecoverySaved(false); setQrCode(null);
+        return;
+      }
+      if (data.authenticated) router.replace(signInDestination());
     } catch (error) {
       toast.error("Não foi possível conectar", {
         description:
@@ -156,16 +189,17 @@ export default function LoginPage() {
                 Acesso administrativo
               </p>
               <h2 className="mt-2 font-heading text-3xl font-semibold tracking-tight">
-                Boas-vindas de volta
+                {enrollment ? "Proteja seu acesso" : mfaRequired ? "Confirme seu acesso" : "Boas-vindas de volta"}
               </h2>
               <p className="mt-2 text-sm leading-6 text-app-ink-muted">
-                Entre para administrar a plataforma ConvitePlus.
+                {enrollment ? "Adicione a conta ao seu aplicativo autenticador e guarde os códigos de recuperação." : mfaRequired ? "Informe o código do seu autenticador. Se perdeu o acesso, use um código de recuperação para configurar um novo autenticador." : "Entre para administrar a plataforma ConvitePlus."}
               </p>
 
               {checkingSession ? (
                 <PageSpinner mode="section" label="Verificando sessão administrativa" />
               ) : (
                 <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+                  {!mfaRequired ? <>
                   <Field htmlFor="username" label="Usuário" required>
                     <Input
                       autoComplete="username"
@@ -187,15 +221,35 @@ export default function LoginPage() {
                       value={password}
                     />
                   </Field>
-
+                  </> : <>
+                    {enrollment ? <div className="space-y-4 rounded-app-md border border-app-line p-4">
+                      {qrCode ? <Image unoptimized alt="QR code para configurar o autenticador administrativo" className="mx-auto rounded-md" src={qrCode} width={220} height={220} /> : null}
+                      <p className="text-sm text-app-ink-muted">Chave para configuração manual:</p>
+                      <code className="block break-all select-all text-sm">{enrollment.secret}</code>
+                      <h3 className="font-semibold">Códigos de recuperação</h3>
+                      <p className="text-sm text-app-ink-muted">Cada código permite cadastrar um novo autenticador junto à sua senha. Eles são exibidos somente nesta configuração.</p>
+                      <ul className="space-y-1 text-xs">
+                        {enrollment.recoveryCodes.map(recovery => <li key={recovery}><code className="break-all select-all">{recovery}</code></li>)}
+                      </ul>
+                      <Button type="button" variant="outline" className="w-full" onClick={saveRecoveryCodes}>Salvar códigos</Button>
+                      <label className="flex items-start gap-2 text-sm">
+                        <ControlInput className="mt-1 size-4" type="checkbox" checked={recoverySaved} onChange={event => setRecoverySaved(event.target.checked)} required />
+                        Guardei os códigos em um local privado.
+                      </label>
+                    </div> : null}
+                    <Field htmlFor="mfa-code" label={enrollment ? "Código de 6 dígitos" : "Código do autenticador ou de recuperação"} required>
+                      <Input autoComplete="one-time-code" id="mfa-code" value={code} onChange={event => setCode(event.target.value)} maxLength={35} required autoFocus />
+                    </Field>
+                  </>}
                   <Button
                     className="h-11 w-full"
                     disabled={loading}
                     size="lg"
                     type="submit"
                   >
-                    {loading ? "Entrando..." : "Entrar no painel"}
+                    {loading ? "Verificando..." : mfaRequired ? "Confirmar acesso" : "Continuar"}
                   </Button>
+                  {mfaRequired ? <Button type="button" variant="ghost" className="w-full" onClick={restartLogin} disabled={loading}>Voltar ao início</Button> : null}
                 </form>
               )}
 

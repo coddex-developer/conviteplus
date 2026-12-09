@@ -1,0 +1,245 @@
+{
+  "source": {
+    "runId": 48069399099,
+    "commit": "31c175a7c11a49bb023e1a34d0b2480890744863",
+    "testedMerge": "44c5b75c6878efb78a87cdfa4370c3b6c8d88866",
+    "artifacts": {
+      "ui": 16171892304,
+      "panelPerformance": 16172571360,
+      "load": 16170843784
+    }
+  },
+  "method": "Static lexical signals and local CI diagnostics; not production capacity or full accessibility certification",
+  "static": {
+    "tsxFiles": 277,
+    "apiRoutes": 129,
+    "globalCssLines": 2936,
+    "darkBlocks": [
+      87,
+      1472,
+      1528
+    ],
+    "premiumFiles": 34,
+    "rawButtonFiles": 62,
+    "rawInputFiles": 54,
+    "rawSelectFiles": 10,
+    "rawTextareaFiles": 9,
+    "buttonComponentFiles": 80,
+    "fieldImportFiles": 29,
+    "windowConfirmOccurrences": 10,
+    "handBorderOccurrences": 78,
+    "appLineBorderOccurrences": 360,
+    "offTokenBackgroundOccurrences": 17,
+    "hexColorOccurrences": 58,
+    "pages": 86,
+    "panelPages": 71,
+    "pagesWithDirectPageHeader": 33,
+    "pagesWithoutDirectPageHeader": 38,
+    "pagesByArea": {
+      "admin": 34,
+      "organizador": 27,
+      "convidado": 10,
+      "publico": 15
+    },
+    "rootFontImports": [
+      "Geist",
+      "Geist_Mono",
+      "Outfit",
+      "Montserrat",
+      "Playfair_Display",
+      "Cormorant_Garamond",
+      "Dancing_Script",
+      "Lora"
+    ],
+    "lucideFiles": 87,
+    "hugeiconsFiles": 3,
+    "loadingFiles": 3,
+    "errorFiles": 1,
+    "notFoundFiles": 1,
+    "globalErrorFiles": 0,
+    "layouts": 6,
+    "eventDetailLayout": false,
+    "themeToggleSignals": [],
+    "skipLinkSignals": [],
+    "manifestFiles": [],
+    "proxyFiles": [],
+    "modelFiles": 55,
+    "nodeTestFiles": 22,
+    "playwrightSpecs": 5
+  },
+  "panelAccessibility": [
+    {
+      "route": "/admin",
+      "browser": "desktop",
+      "viewportWidth": 1440,
+      "documentWidth": 1425,
+      "serious": [
+        "label-content-name-mismatch"
+      ]
+    },
+    {
+      "route": "/admin",
+      "browser": "mobile-webkit",
+      "viewportWidth": 390,
+      "documentWidth": 390,
+      "serious": [
+        "label-content-name-mismatch"
+      ]
+    },
+    {
+      "route": "/convidado",
+      "browser": "desktop",
+      "viewportWidth": 1440,
+      "documentWidth": 1425,
+      "serious": [
+        "color-contrast"
+      ]
+    },
+    {
+      "route": "/convidado",
+      "browser": "mobile-webkit",
+      "viewportWidth": 390,
+      "documentWidth": 390,
+      "serious": []
+    },
+    {
+      "route": "/organizador",
+      "browser": "desktop",
+      "viewportWidth": 1440,
+      "documentWidth": 1425,
+      "serious": [
+        "label-content-name-mismatch"
+      ]
+    },
+    {
+      "route": "/organizador",
+      "browser": "mobile-webkit",
+      "viewportWidth": 390,
+      "documentWidth": 390,
+      "serious": [
+        "label-content-name-mismatch"
+      ]
+    }
+  ],
+  "performance": [
+    {
+      "route": "home",
+      "browser": "desktop",
+      "lcpMs": 128,
+      "cls": 0.00015219907407407407,
+      "ttfbMs": 5,
+      "domContentLoadedMs": 41.600000000034925,
+      "localResourceCount": 31,
+      "localTransferredBytes": 1314807,
+      "localJsTransferredBytes": 330618,
+      "viewportWidth": 1440
+    },
+    {
+      "route": "home",
+      "browser": "mobile-webkit",
+      "lcpMs": 413,
+      "cls": null,
+      "ttfbMs": 9,
+      "domContentLoadedMs": 104,
+      "localResourceCount": 31,
+      "localTransferredBytes": 660759,
+      "localJsTransferredBytes": 331004,
+      "viewportWidth": 390
+    },
+    {
+      "route": "invitation",
+      "browser": "desktop",
+      "lcpMs": 356,
+      "cls": 0.04949417331104253,
+      "ttfbMs": 6.400000000023283,
+      "domContentLoadedMs": 152.20000000001164,
+      "localResourceCount": 51,
+      "localTransferredBytes": 1620746,
+      "localJsTransferredBytes": 552414,
+      "viewportWidth": 1440
+    },
+    {
+      "route": "invitation",
+      "browser": "mobile-webkit",
+      "lcpMs": 664,
+      "cls": null,
+      "ttfbMs": 5,
+      "domContentLoadedMs": 132,
+      "localResourceCount": 46,
+      "localTransferredBytes": 935508,
+      "localJsTransferredBytes": 524270,
+      "viewportWidth": 390
+    },
+    {
+      "route": "tickets",
+      "browser": "desktop",
+      "lcpMs": 400,
+      "cls": 0,
+      "ttfbMs": 4.7999999999883585,
+      "domContentLoadedMs": 92.09999999997672,
+      "localResourceCount": 31,
+      "localTransferredBytes": 603120,
+      "localJsTransferredBytes": 271744,
+      "viewportWidth": 1440
+    },
+    {
+      "route": "tickets",
+      "browser": "mobile-webkit",
+      "lcpMs": 133,
+      "cls": null,
+      "ttfbMs": 5,
+      "domContentLoadedMs": 119,
+      "localResourceCount": 31,
+      "localTransferredBytes": 603647,
+      "localJsTransferredBytes": 272143,
+      "viewportWidth": 390
+    }
+  ],
+  "load": {
+    "environment": "dedicated local MongoDB replica set",
+    "method": "one concurrent burst per operation; service latency, not HTTP; nearest-rank percentiles",
+    "issuance": {
+      "attempts": 24,
+      "success": 8,
+      "expectedRejection": 16,
+      "writeConflict": 0,
+      "unexpected": 0,
+      "p50Ms": 473.43,
+      "p95Ms": 668.07,
+      "p99Ms": 677.36,
+      "terminalWriteConflictRate": 0,
+      "wallMs": 677.77,
+      "serverWriteConflicts": 0,
+      "conflictsPerAttempt": 0
+    },
+    "checkIn": {
+      "attempts": 16,
+      "success": 8,
+      "expectedRejection": 8,
+      "writeConflict": 0,
+      "unexpected": 0,
+      "p50Ms": 216.91,
+      "p95Ms": 350.18,
+      "p99Ms": 350.18,
+      "terminalWriteConflictRate": 0,
+      "wallMs": 350.87,
+      "serverWriteConflicts": 0,
+      "conflictsPerAttempt": 0
+    },
+    "expected": {
+      "capacity": 8,
+      "issuanceAttempts": 24,
+      "checkInAttempts": 16
+    },
+    "observed": {
+      "issued": 8,
+      "used": 8
+    }
+  },
+  "limitations": [
+    "WebKit CLS unavailable in this observation, not zero",
+    "Local transferred JS bytes do not replace bundle analysis by route",
+    "Axe findings are diagnostic; no broad WCAG conformance claim",
+    "Screenshots of all route/theme/effect combinations not yet complete"
+  ]
+}

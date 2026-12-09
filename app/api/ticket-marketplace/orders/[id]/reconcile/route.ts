@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import {z} from "zod";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import { NextRequest, NextResponse } from "next/server";
@@ -13,7 +14,7 @@ import GuestAccountDB from "@/models/GuestAccountDB";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 const result = (code: string, status = 200) => NextResponse.json({ code }, { status, headers });
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await marketplaceSettings())) return result("UNAVAILABLE", 404);
   if (request.headers.get("origin") !== request.nextUrl.origin || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return result("FORBIDDEN", 403);
   const { id } = await params;
@@ -46,3 +47,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return result(outcome === "checked" || outcome === "released" ? "CHECKED" : "NO_PAYMENT");
   } catch { return result("UNAVAILABLE", 503); }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/ticket-marketplace/orders/[id]/reconcile", kind: "capability",
+  async preflight() { return await marketplaceSettings() ? null : new NextResponse(null, { status: 404 }); },
+  body: { type: "json", maxBytes: 256 }, origin: "same-origin",
+  rate: "handler",
+  reason: "O handler autentica o papel real e limita por identidade com allowFinancialAction antes do serviço financeiro.",
+}, handlePOST);

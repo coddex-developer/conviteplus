@@ -1,8 +1,5 @@
-import {test} from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import ts from "typescript";
-import {readFileSync} from "node:fs";
-const source=readFileSync(new URL("../lib/ticketing/marketplace-mode.ts",import.meta.url),"utf8");
-const m=await import("data:text/javascript;base64,"+Buffer.from(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString("base64"));
+import * as m from "@/lib/ticketing/marketplace-mode";
 test("live mode is confined to production and test requires isolated DB",()=>{assert.equal(m.ticketMarketplaceMode({VERCEL_ENV:"production"}),"production");assert.equal(m.ticketMarketplaceMode({VERCEL_ENV:"production",TICKETING_ISOLATED_TEST_DATABASE:"true"}),null);assert.equal(m.ticketMarketplaceMode({VERCEL_ENV:"preview",NODE_ENV:"production",TICKETING_ISOLATED_TEST_DATABASE:"true"}),"test");assert.equal(m.ticketMarketplaceMode({VERCEL_ENV:"preview"}),null);});
 test("checkout origin and live mode cannot cross environments",()=>{assert.equal(m.matchesTicketLiveMode("production",false),false);assert.equal(m.matchesTicketLiveMode("test",true),false);assert.equal(m.matchesTicketLiveMode("production",true),true);assert.equal(m.matchesTicketLiveMode("test",false),true);assert.equal(m.matchesTicketLiveMode("test",undefined),false);assert.equal(m.ticketCheckoutUrl("https://www.mercadopago.com.br/checkout","production"),"https://www.mercadopago.com.br/checkout");for(const u of ["https://sandbox.mercadopago.com.br/checkout","https://www.mercadopago.com.br.evil.com/checkout","https://www.mercadopago.com.br:1234/checkout","https://x@www.mercadopago.com.br/checkout"])assert.equal(m.ticketCheckoutUrl(u,"production"),null);});

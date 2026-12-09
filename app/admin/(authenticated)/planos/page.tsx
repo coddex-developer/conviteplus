@@ -1,3 +1,4 @@
+import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
 import Link from "next/link";
 import { CalendarDays, Layers3, Package, SlidersHorizontal } from "lucide-react";
 import { redirect } from "next/navigation";
@@ -38,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const available = plans.filter((plan) => plan.available).length;
 
   return (
-    <section className="premium-page space-y-6 p-4 sm:p-7">
+    <AppPage as="section" className="space-y-6 p-4 sm:p-7">
       <PageHeader
         eyebrow="Cobrança"
         title="Planos e créditos"
@@ -74,7 +75,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
               const { label, icon: Icon } = modalities[purchaseKind];
 
               return (
-                <article key={id} className="premium-surface flex min-w-0 flex-col overflow-hidden">
+                <AppSurface as="article" key={id} className="flex min-w-0 flex-col overflow-hidden">
                   <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
                     <div className="flex items-center gap-2.5 text-sm font-semibold text-app-ink-muted">
                       <span className="grid size-9 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink">
@@ -115,12 +116,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                     <PlanAvailability id={id} available={plan.available} />
                     <PlanDelete id={id} name={name} />
                   </footer>
-                </article>
+                </AppSurface>
               );
             })}
           </div>
         </section>
       )}
-    </section>
+    </AppPage>
   );
 }

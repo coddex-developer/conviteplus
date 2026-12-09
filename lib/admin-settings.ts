@@ -18,7 +18,8 @@ function getEncryptionKey(version: "v1" | "v2") {
 }
 
 export function encryptAdminSecret(value: string) {
-  const version = process.env.SETTINGS_ENCRYPTION_KEY ? "v2" : "v1";
+  if (process.env.SETTINGS_ENCRYPTION_KEY === process.env.JWT_SECRET) throw new Error("A chave de configurações deve ser independente da chave de sessão.");
+  const version = "v2";
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", getEncryptionKey(version), iv);
   const encrypted = Buffer.concat([
@@ -26,7 +27,7 @@ export function encryptAdminSecret(value: string) {
     cipher.final(),
   ]);
   return [
-    ...(version === "v2" ? [version] : []),
+    version,
     iv.toString("base64url"),
     cipher.getAuthTag().toString("base64url"),
     encrypted.toString("base64url"),

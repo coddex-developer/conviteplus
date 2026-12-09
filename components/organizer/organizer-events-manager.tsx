@@ -1,14 +1,16 @@
 "use client";
 
+import { ControlButton, ControlInput, ControlSelect } from "@/components/ui/controls";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, Plus, Search, Settings2, Trash2, X } from "lucide-react";
+import { Check, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { Stat } from "@/components/ui/stat";
+import { AppPage } from "@/components/ui/app-surfaces";
+import { organizerListHref, type OrganizerListQuery } from "@/features/events/domain/organizer-list-query";
 import { OrganizerEventList } from "@/components/organizer/organizer-event-list";
 import {
   AlertDialog,
@@ -31,6 +33,7 @@ type EventItem = {
   state: string;
   image: string;
   published?: boolean;
+  ticketingMode?: boolean;
   archivedAt?: Date | null;
   stats?: {
     total: number;
@@ -41,27 +44,26 @@ type EventItem = {
 
 export function OrganizerEventsManager({
   events,
-  archived,
+  filters,
+  total,
   nextCursor,
 }: {
   events: EventItem[];
-  archived: boolean;
+  filters: OrganizerListQuery;
+  total: number;
   nextCursor: string | null;
 }) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { archived } = filters;
   const [selectionMode, setSelectionMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const normalized = query.trim().toLowerCase();
-  const visible = normalized
-    ? events.filter((event) => [event.eventName, event.addressOfEvent, event.city, event.state]
-        .some((value) => value?.toLowerCase().includes(normalized)))
-    : events;
-  const publishedCount = events.filter((event) => event.published !== false).length;
+  const visible = events;
+  const selectable = visible.filter(event => !event.ticketingMode);
+  const filtered = Boolean(filters.q || filters.etapa !== "todos" || filters.modalidade !== "todos");
+  const returnHref = organizerListHref(filters);
 
   function toggle(id: string, checked: boolean) {
     setSelected((current) => {
@@ -75,7 +77,7 @@ export function OrganizerEventsManager({
   function toggleVisible(checked: boolean) {
     setSelected((current) => {
       const next = new Set(current);
-      visible.forEach((event) => {
+      selectable.forEach((event) => {
         const id = String(event._id);
         if (checked) next.add(id);
         else next.delete(id);
@@ -111,10 +113,10 @@ export function OrganizerEventsManager({
     }
   }
 
-  const allVisibleSelected = visible.length > 0 && visible.every((event) => selected.has(String(event._id)));
+  const allVisibleSelected = selectable.length > 0 && selectable.every((event) => selected.has(String(event._id)));
 
   return (
-    <section className="space-y-6">
+    <AppPage as="section" className="space-y-6">
       <PageHeader
         eyebrow="Central de eventos"
         title="Meus eventos"
@@ -124,58 +126,49 @@ export function OrganizerEventsManager({
         </Link>}
       />
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Stat label="Eventos desta lista" value={events.length} hint={archived ? "Eventos arquivados" : "Eventos ativos"} />
-        <Stat label="Publicados" value={publishedCount} hint="Visíveis aos convidados" />
-        <Stat label="Rascunhos" value={events.length - publishedCount} hint="Ainda não publicados" className="col-span-2 sm:col-span-1" />
-      </dl>
+      <nav aria-label="Estado dos eventos" className="flex flex-wrap gap-2">
+        <Link href={organizerListHref(filters, { archived: false, before: undefined })} aria-current={!archived ? "page" : undefined}
+          className={buttonVariants({ variant: archived ? "outline" : "secondary" })}>Ativos</Link>
+        <Link href={organizerListHref(filters, { archived: true, before: undefined })} aria-current={archived ? "page" : undefined}
+          className={buttonVariants({ variant: archived ? "secondary" : "outline" })}>Arquivados</Link>
+      </nav>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <nav aria-label="Estado dos eventos" className="flex w-fit rounded-full border border-app-line bg-app-surface p-1">
-          <Link href="/organizador/eventos" aria-current={!archived ? "page" : undefined}
-            className={buttonVariants({ variant: archived ? "ghost" : "secondary", className: "min-h-9 px-4" })}>Ativos</Link>
-          <Link href="/organizador/eventos?arquivados=1" aria-current={archived ? "page" : undefined}
-            className={buttonVariants({ variant: archived ? "secondary" : "ghost", className: "min-h-9 px-4" })}>Arquivados</Link>
-        </nav>
-
-        <div className="flex items-center gap-2">
-          {!selectionMode ? (
-            <div className="relative">
-              <Button type="button" variant="outline" size="icon" aria-label="Ações dos eventos"
-                aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
-                <Settings2 />
-              </Button>
-              {menuOpen && (
-                <div className="cp-popover-enter absolute right-0 top-full z-30 mt-2 w-56 rounded-[1.25rem] border border-app-line bg-app-surface p-1.5 shadow-app-lg">
-                  <button type="button" onClick={() => { setSelectionMode(true); setMenuOpen(false); }}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-app-lg px-3 text-left text-sm font-medium text-app-danger-ink transition hover:bg-app-danger-soft">
-                    <Trash2 className="size-4" /> Excluir eventos
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <Button type="button" variant="outline" size="icon" aria-label="Cancelar seleção" onClick={cancelSelection}><X /></Button>
-          )}
-          <label className="relative min-w-0 flex-1 sm:w-72">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-app-ink-muted" />
-            <span className="sr-only">Buscar eventos</span>
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar evento, cidade ou endereço..."
-              className="h-11 w-full rounded-full border border-app-line-strong bg-app-surface pl-10 pr-4 text-sm shadow-app-xs outline-none transition placeholder:text-app-ink-muted/70 focus:border-app-brand focus:ring-4 focus:ring-app-brand/10" />
-          </label>
+      <form action="/organizador/eventos" className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_auto]" role="search" aria-label="Buscar eventos">
+        {archived && <ControlInput type="hidden" name="arquivados" value="1" />}
+        <label className="grid gap-1.5 text-sm font-medium">Nome, cidade ou endereço
+          <ControlInput type="search" name="q" defaultValue={filters.q} maxLength={100} placeholder="Buscar em todos os eventos" />
+        </label>
+        <label className="grid gap-1.5 text-sm font-medium">Quando e situação
+          <ControlSelect name="etapa" defaultValue={filters.etapa}>
+            <option value="todos">Todos</option><option value="proximos">Próximos eventos</option><option value="rascunhos">Rascunhos</option><option value="anteriores">Eventos anteriores</option>
+          </ControlSelect>
+        </label>
+        <label className="grid gap-1.5 text-sm font-medium">Modalidade
+          <ControlSelect name="modalidade" defaultValue={filters.modalidade}>
+            <option value="todos">Todas</option><option value="convite">Convite digital</option><option value="ingressos">Com ingressos</option>
+          </ControlSelect>
+        </label>
+        <Button type="submit" className="min-h-11"><Search aria-hidden="true" />Buscar</Button>
+      </form>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-app-ink-muted" role="status">{total} {total === 1 ? "evento encontrado" : "eventos encontrados"} · {events.length} nesta página{filters.before ? " · página seguinte" : ""}</p>
+        <div className="flex flex-wrap gap-2">
+          {filtered && <Link href={archived ? "/organizador/eventos?arquivados=1" : "/organizador/eventos"} className={buttonVariants({ variant: "ghost" })}>Limpar filtros</Link>}
+          {selectable.length > 0 && <Button type="button" variant="ghost" onClick={selectionMode ? cancelSelection : () => setSelectionMode(true)}>
+            {selectionMode ? <X aria-hidden="true" /> : <Trash2 aria-hidden="true" />}{selectionMode ? "Cancelar seleção" : "Selecionar para excluir"}
+          </Button>}
         </div>
       </div>
 
-      {selectionMode && visible.length > 0 && (
+      {selectionMode && selectable.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[1.25rem] border border-app-brand/20 bg-app-brand-soft/50 px-4 py-3">
-          <button type="button" onClick={() => toggleVisible(!allVisibleSelected)}
+          <ControlButton type="button" onClick={() => toggleVisible(!allVisibleSelected)}
             className="flex items-center gap-2 text-sm font-semibold">
             <span className={`grid size-5 place-items-center rounded border ${allVisibleSelected ? "border-app-brand bg-app-brand text-app-brand-fg" : "border-app-line-strong bg-app-surface"}`}>
               {allVisibleSelected && <Check className="size-3.5" />}
             </span>
-            {allVisibleSelected ? "Desmarcar página" : "Selecionar todos desta página"}
-          </button>
+            {allVisibleSelected ? "Desmarcar página" : "Selecionar convites desta página"}
+          </ControlButton>
           <span className="text-sm text-app-ink-muted">{selected.size} selecionado(s)</span>
           <Button type="button" variant="destructive" disabled={selected.size === 0} onClick={() => setDeleteOpen(true)}>
             <Trash2 /> Excluir selecionados
@@ -184,20 +177,17 @@ export function OrganizerEventsManager({
       )}
 
       {visible.length === 0 ? (
-        <EmptyState icon={<Search />} title={query ? "Nenhum evento encontrado" : "Nenhum evento nesta lista"}
-          description={query ? "Tente buscar por outro nome, cidade ou endereço." : "Crie seu primeiro evento para começar."}
-          action={!query && <Link href="/organizador/eventos/novo" className={buttonVariants({})}><Plus />Criar evento</Link>} />
+        <EmptyState icon={<Search />} title={filtered ? "Nenhum evento encontrado" : archived ? "Nenhum evento arquivado" : "Seu primeiro evento começa aqui"}
+          description={filtered ? "A busca inclui todos os seus eventos. Ajuste os filtros para ver outros resultados." : archived ? "Os eventos arquivados poderão ser consultados e restaurados aqui." : "Crie um rascunho, prepare os detalhes e publique quando estiver pronto."}
+          action={!filtered && !archived && <Link href="/organizador/eventos/novo" className={buttonVariants({})}><Plus />Criar evento</Link>} />
       ) : (
-        <OrganizerEventList events={visible} selectionMode={selectionMode} selectedIds={selected} onSelect={toggle} />
+        <OrganizerEventList events={visible} returnHref={returnHref} selectionMode={selectionMode} selectedIds={selected} onSelect={toggle} />
       )}
 
-      {(nextCursor || archived) && (
-        <div className="flex flex-wrap gap-3">
-          {nextCursor && <Link href={`/organizador/eventos?${archived ? "arquivados=1&" : ""}antes=${nextCursor}`}
-            className={buttonVariants({ variant: "outline" })}>Próxima página</Link>}
-          {archived && <Link href="/organizador/eventos" className="text-sm underline underline-offset-4">Voltar aos eventos ativos</Link>}
-        </div>
-      )}
+      {(nextCursor || filters.before) && <nav aria-label="Paginação dos eventos" className="flex flex-wrap gap-3">
+        {filters.before && <Link href={organizerListHref(filters, { before: undefined })} className={buttonVariants({ variant: "outline" })}>Primeira página</Link>}
+        {nextCursor && <Link href={organizerListHref(filters, { before: nextCursor })} className={buttonVariants({ variant: "outline" })}>Próxima página</Link>}
+      </nav>}
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
@@ -213,6 +203,6 @@ export function OrganizerEventsManager({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </AppPage>
   );
 }

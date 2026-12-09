@@ -1,3 +1,4 @@
+import { AppPage } from "@/components/ui/app-surfaces";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -14,11 +15,11 @@ async function Settings({ params }: { params: Promise<{ provider: string }> }) {
   if (!isMarketingProvider(provider)) notFound();
   const info = providerInfo[provider];
   const initial = await readProviderSettings(provider).catch(() => null);
-  return <main className="premium-page mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
+  return <AppPage as="main" className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
     <Link href="/admin/marketing" className="text-sm font-semibold text-app-brand-ink hover:underline">← Voltar para marketing</Link>
     <PageHeader eyebrow="Marketing / Integrações" title={info.name} description={info.description} />
     {initial ? <MarketingProviderClient provider={provider} initial={initial} /> : <p role="alert">Não foi possível carregar a integração.</p>}
-  </main>;
+  </AppPage>;
 }
 export default function ProviderPage({ params }: { params: Promise<{ provider: string }> }) {
   return <Suspense fallback={<PageSpinner label="Carregando integração" />}><Settings params={params} /></Suspense>;

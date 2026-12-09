@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/ui/fixed-surfaces.css";
+import { ControlButton } from "@/components/ui/controls";
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -119,16 +121,16 @@ export function EventPrintClient({ eventId }: Props) {
         >
           ← Voltar ao evento
         </Link>
-        <button
+        <ControlButton
           className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm"
           onClick={() => window.print()}
           type="button"
         >
           Imprimir / Salvar em PDF
-        </button>
+        </ControlButton>
       </div>
 
-      <article className="print-sheet mx-auto flex min-h-[297mm] w-full max-w-[210mm] flex-col overflow-hidden bg-white text-slate-900 shadow-xl shadow-slate-900/10 print:min-h-0 print:max-w-none print:shadow-none">
+      <article className="cp-print-palette print-sheet mx-auto flex min-h-[297mm] w-full max-w-[210mm] flex-col overflow-hidden bg-white text-app-ink shadow-xl shadow-app-ink/10 print:min-h-0 print:max-w-none print:shadow-none">
         <header className="relative overflow-hidden bg-primary px-7 py-8 text-white sm:px-10 sm:py-10 print:px-0 print:py-8 print:pl-0 print:pr-0">
           <div className="absolute -top-20 -right-12 size-64 rounded-full border border-white/15" />
           <div className="absolute -right-10 -bottom-40 size-72 rounded-full border border-white/15" />
@@ -161,13 +163,13 @@ export function EventPrintClient({ eventId }: Props) {
 
         <section className="grid grid-cols-2 gap-3 px-7 py-6 sm:grid-cols-4 sm:px-10 print:grid-cols-4 print:px-0">
           {[
-            { label: "Na lista", value: stats.total, tone: "text-slate-900" },
-            { label: "Confirmaram", value: stats.confirmed, tone: "text-emerald-700" },
-            { label: "Pendentes", value: stats.pending, tone: "text-amber-700" },
-            { label: "Talvez", value: stats.maybe, tone: "text-violet-700" },
+            { label: "Na lista", value: stats.total, tone: "text-app-ink" },
+            { label: "Confirmaram", value: stats.confirmed, tone: "text-app-success-ink" },
+            { label: "Pendentes", value: stats.pending, tone: "text-app-warning-ink" },
+            { label: "Talvez", value: stats.maybe, tone: "text-app-brand-ink" },
           ].map((item) => (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5" key={item.label}>
-              <p className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
+            <div className="rounded-xl border border-app-line bg-app-surface-muted p-3.5" key={item.label}>
+              <p className="text-[10px] font-semibold tracking-wide text-app-ink-muted uppercase">
                 {item.label}
               </p>
               <p className={`mt-1 font-heading text-2xl font-semibold ${item.tone}`}>
@@ -178,49 +180,49 @@ export function EventPrintClient({ eventId }: Props) {
         </section>
 
         <section className="flex-1 px-7 pb-5 sm:px-10 print:px-0">
-          <div className="mb-3 flex items-end justify-between border-b border-slate-200 pb-3">
+          <div className="mb-3 flex items-end justify-between border-b border-app-line pb-3">
             <div>
               <h2 className="font-heading text-lg font-semibold">Convidados</h2>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-app-ink-muted">
                 Status individual e acompanhantes informados
               </p>
             </div>
-            <p className="text-xs font-medium text-slate-500">
+            <p className="text-xs font-medium text-app-ink-muted">
               {guests.length} {guests.length === 1 ? "registro" : "registros"}
             </p>
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-app-line">
             {guests.map((guest, index) => (
               <div
                 className="flex items-center justify-between gap-4 py-2.5"
                 key={guest._id}
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="w-6 shrink-0 text-right text-[11px] tabular-nums text-slate-400">
+                  <span className="w-6 shrink-0 text-right text-[11px] tabular-nums text-app-ink-muted">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{guest.name}</p>
                     {guest.phone && (
-                      <p className="mt-0.5 text-[10px] text-slate-500">{guest.phone}</p>
+                      <p className="mt-0.5 text-[10px] text-app-ink-muted">{guest.phone}</p>
                     )}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {guest.status === "confirmed" && guest.companionCount > 0 && (
-                    <span className="text-[10px] text-slate-500">
+                    <span className="text-[10px] text-app-ink-muted">
                       +{guest.companionCount}
                     </span>
                   )}
                   <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
                     guest.status === "confirmed"
-                      ? "bg-emerald-50 text-emerald-800"
+                      ? "bg-app-success-soft text-app-success-ink"
                       : guest.status === "pending"
-                        ? "bg-amber-50 text-amber-800"
+                        ? "bg-app-warning-soft text-app-warning-ink"
                         : guest.status === "maybe"
-                          ? "bg-violet-50 text-violet-800"
-                          : "bg-slate-100 text-slate-600"
+                          ? "bg-app-brand-soft text-app-brand-ink"
+                          : "bg-app-surface-muted text-app-ink-muted"
                   }`}>
                     {statusLabels[guest.status]}
                   </span>
@@ -228,7 +230,7 @@ export function EventPrintClient({ eventId }: Props) {
               </div>
             ))}
             {guests.length === 0 && (
-              <p className="py-10 text-center text-sm text-slate-500">
+              <p className="py-10 text-center text-sm text-app-ink-muted">
                 Nenhum convidado cadastrado.
               </p>
             )}
@@ -244,11 +246,11 @@ export function EventPrintClient({ eventId }: Props) {
               <p className="mt-1 font-heading text-lg font-semibold">
                 {stats.confirmedPeople} {stats.confirmedPeople === 1 ? "pessoa confirmada" : "pessoas confirmadas"}
               </p>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-app-ink-muted">
                 Inclui {confirmedCompanions} {confirmedCompanions === 1 ? "acompanhante confirmado" : "acompanhantes confirmados"}.
               </p>
             </div>
-            <p className="text-[10px] text-slate-400">
+            <p className="text-[10px] text-app-ink-muted">
               Gerado pelo ConvitePlus · {generatedAt}
             </p>
           </div>
@@ -264,7 +266,7 @@ export function EventPrintClient({ eventId }: Props) {
         @media print {
           html,
           body {
-            background: #fff !important;
+            background: var(--cp-print-paper) !important;
             print-color-adjust: exact;
             -webkit-print-color-adjust: exact;
           }

@@ -39,7 +39,8 @@ export function mercadoPagoCheckoutUrl(raw: string) {
   } catch { return null; }
 }
 
-export function validMercadoPagoSignature(secret: string, id: string, requestId: string, signature: string) {
+export function validMercadoPagoSignature(secret: string, id: string, requestId: string, signature: string, now = Date.now()) {
+  if (!secret || signature.length > 1024 || !Number.isFinite(now)) return false;
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id) || !/^[a-zA-Z0-9_-]{1,150}$/.test(requestId)) return false;
   const pieces = signature.split(",").map((part) => part.trim().split("="));
   const timestamps = pieces.filter(([key]) => key === "ts");
@@ -47,7 +48,12 @@ export function validMercadoPagoSignature(secret: string, id: string, requestId:
   if (timestamps.length !== 1 || hashes.length !== 1) return false;
   const timestamp = timestamps[0][1];
   const hash = hashes[0][1];
-  if (!/^\d{10,13}$/.test(timestamp ?? "") || !/^[a-f0-9]{64}$/i.test(hash ?? "")) return false;
+  if (!/^(?:\d{10}|\d{13})$/.test(timestamp ?? "") || !/^[a-f0-9]{64}$/i.test(hash ?? "") || pieces.some(part => part.length !== 2)) return false;
+  // Accept seconds or milliseconds. Provider retries may retain the original timestamp.
+  // Future clock skew is bounded; durable delivery receipts and financial reconciliation
+  // handle old/replayed signatures without discarding legitimate delayed notifications.
+  const signedAt = Number(timestamp) * (timestamp.length === 10 ? 1000 : 1);
+  if (signedAt - now > 10 * 60 * 1000) return false;
   const message = `id:${id.toLowerCase()};request-id:${requestId};ts:${timestamp};`;
   return timingSafeEqual(createHmac("sha256", secret).update(message).digest(), Buffer.from(hash, "hex"));
 }

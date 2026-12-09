@@ -1,6 +1,7 @@
+import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
 import { decryptAdminSecret, encryptAdminSecret, getAdminSettingsRecord, getLegacyGoogleOAuthCredentials } from "@/lib/admin-settings";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -14,7 +15,7 @@ const Action = z.union([
   z.object({ action: z.enum(["activate", "revoke"]), id: z.string().regex(/^[a-f0-9]{24}$/i) }).strict(),
 ]);
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const admin = await getAdminSession(request);
     if (!admin) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401 });
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     const admin = await getAdminSession(request);
     if (!admin) return NextResponse.json({ message: "Acesso não autorizado." }, { status: 401 });
@@ -104,3 +105,17 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ message: "Não foi possível atualizar o OAuth." }, { status: 500 });
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/admin/oauth", kind: "private",
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePOST);
+
+export const PATCH = withApiContract({
+  method: "PATCH", route: "/api/admin/oauth", kind: "private",
+  async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePATCH);

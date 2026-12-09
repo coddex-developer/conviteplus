@@ -6,6 +6,11 @@ import {ticketMarketplaceMode,matchesTicketLiveMode,ticketCheckoutUrl,type Ticke
 import TicketSellerDB from "@/models/TicketSellerDB";
 import TicketSellerOAuthDB from "@/models/TicketSellerOAuthDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
+import OrganizationDB from "@/models/OrganizationDB";
+import UserDB from "@/models/UserDB";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { financialProofMatches } from "@/lib/financial-mfa-policy";
+import type { OrganizerFinancialMfaProof } from "@/lib/organizer-financial-mfa";
 import type { Types } from "mongoose";
 export type Scope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
 const digest = (value: string) => createHash("sha256").update(value).digest("base64url");
@@ -29,21 +34,29 @@ export async function marketplaceSettings() {
 export async function isSellerOwner(scope: Scope) {
   return Boolean(await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true }));
 }
-export async function beginSellerOAuth(scope: Scope) {
+export async function beginSellerOAuth(scope: Scope, proof: OrganizerFinancialMfaProof) {
   const settings = (await marketplaceSettings());
-  if (!settings || !await isSellerOwner(scope)) return null;
+  if (!settings || !financialProofMatches(proof, scope) || !await isSellerOwner(scope)) return null;
   const { allowFinancialAction } = await import("./financial-rate");
   if (!await allowFinancialAction("seller-oauth", String(scope.userId), 3)) return null;
   const state = randomBytes(32).toString("base64url"), verifier = randomBytes(48).toString("base64url");
-  await TicketSellerOAuthDB.create({ stateHash: digest(state), ...scope,mode:settings.mode, verifierEncrypted: encryptAdminSecret(verifier), expiresAt: new Date(Date.now() + 10 * 60_000) });
+  await TicketSellerOAuthDB.init();
+  const saved = await withDbTransaction(async session => {
+    const user = await UserDB.updateOne({ _id: scope.userId, role: "organizer", active: true }, { $inc: { privacyGuard: 1 } }, { session });
+    const organization = await OrganizationDB.updateOne({ _id: scope.organizationId, active: true }, { $inc: { eventQuotaGuard: 1 } }, { session });
+    if (user.matchedCount !== 1 || organization.matchedCount !== 1 || !await OrganizationMemberDB.exists({ ...scope, userId: scope.userId, role: "owner", active: true }).session(session)) return false;
+    await new TicketSellerOAuthDB({ stateHash: digest(state), ...scope, sessionId: proof.sessionId, financialMfaVersion: proof.factorVersion, mode:settings.mode, verifierEncrypted: encryptAdminSecret(verifier), expiresAt: new Date(Date.now() + 10 * 60_000) }).save({ session });
+    return true;
+  });
+  if (!saved) return null;
   const url = new URL("https://auth.mercadopago.com/authorization");
   url.search = new URLSearchParams({ client_id: settings.clientId, response_type: "code", platform_id: "mp", state, redirect_uri: settings.redirectUri, code_challenge: digest(verifier), code_challenge_method: "S256" }).toString();
   return url.href;
 }
-export async function completeSellerOAuth(scope: Scope, code: string, state: string) {
+export async function completeSellerOAuth(scope: Scope, code: string, state: string, proof: OrganizerFinancialMfaProof) {
   const settings = (await marketplaceSettings());
-  if (!settings || !await isSellerOwner(scope) || !/^[A-Za-z0-9_-]{43}$/.test(state) || !code || code.length > 512) return false;
-  const pending = await TicketSellerOAuthDB.findOneAndDelete({ stateHash: digest(state), ...scope, mode:settings.mode, expiresAt: { $gt: new Date() } }).select("+verifierEncrypted");
+  if (!settings || !financialProofMatches(proof, scope) || !await isSellerOwner(scope) || !/^[A-Za-z0-9_-]{43}$/.test(state) || !code || code.length > 512) return false;
+  const pending = await TicketSellerOAuthDB.findOneAndDelete({ stateHash: digest(state), ...scope, sessionId: proof.sessionId, financialMfaVersion: proof.factorVersion, mode:settings.mode, expiresAt: { $gt: new Date() } }).select("+verifierEncrypted");
   if (!pending) return false;
   const verifier = decryptAdminSecret(pending.verifierEncrypted);
   if (!verifier) return false;
@@ -55,8 +68,14 @@ export async function completeSellerOAuth(scope: Scope, code: string, state: str
   // Never replace a seller identity associated with an existing organization.
   await TicketSellerDB.init();
   try {
-    const row = await TicketSellerDB.findOneAndUpdate({ organizationId: scope.organizationId, mode: settings.mode, collectorId, $or: [{ refreshLock: null }, { refreshStartedAt: { $lt: new Date(Date.now() - 120000) } }] }, { $set: { tokenEncrypted: encryptAdminSecret(token.access_token), refreshEncrypted: encryptAdminSecret(token.refresh_token), refreshLock: null, refreshStartedAt: null, refreshNeedsReconnect: false, expiresAt: new Date(Date.now() + token.expires_in * 1000) } }, { upsert: true, new: true, runValidators: true });
-    return Boolean(row);
+    return await withDbTransaction(async session => {
+      if (!financialProofMatches(proof, scope)) return false;
+      const user = await UserDB.updateOne({ _id: scope.userId, role: "organizer", active: true }, { $inc: { privacyGuard: 1 } }, { session });
+      const organization = await OrganizationDB.updateOne({ _id: scope.organizationId, active: true }, { $inc: { eventQuotaGuard: 1 } }, { session });
+      if (user.matchedCount !== 1 || organization.matchedCount !== 1 || !await OrganizationMemberDB.exists({ ...scope, userId: scope.userId, role: "owner", active: true }).session(session)) return false;
+      const row = await TicketSellerDB.findOneAndUpdate({ organizationId: scope.organizationId, mode: settings.mode, collectorId, $or: [{ refreshLock: null }, { refreshStartedAt: { $lt: new Date(Date.now() - 120000) } }] }, { $set: { tokenEncrypted: encryptAdminSecret(token.access_token), refreshEncrypted: encryptAdminSecret(token.refresh_token), refreshLock: null, refreshStartedAt: null, refreshNeedsReconnect: false, expiresAt: new Date(Date.now() + token.expires_in * 1000) } }, { upsert: true, new: true, runValidators: true, session });
+      return Boolean(row);
+    });
   } catch { return false; }
 }
 export async function sellerCredentials(organizationId: Types.ObjectId | string,expectedMode?:TicketMarketplaceMode) {

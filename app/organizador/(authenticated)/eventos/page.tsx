@@ -1,21 +1,21 @@
 import { Suspense } from "react";
 import { OrganizerEventsManager } from "@/components/organizer/organizer-events-manager";
-import { listOrganizerEvents } from "@/lib/organizer-events";
+import { organizerEventsPage } from "@/features/events/server/organizer-events-query";
+import { organizerListQuery } from "@/features/events/domain/organizer-list-query";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import { PageSpinner } from "@/components/ui/page-spinner";
 
 type Props = {
-  searchParams: Promise<{ arquivados?: string | string[]; antes?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 async function OrganizerEvents({ searchParams }: Props) {
   const [scope, query] = await Promise.all([requireOrganizerPage(), searchParams]);
-  const archived = query.arquivados === "1";
-  const before = typeof query.antes === "string" && /^[a-f0-9]{24}$/i.test(query.antes) ? query.antes : undefined;
-  const { events, nextCursor } = await listOrganizerEvents(scope, { archived, before });
+  const filters = organizerListQuery(query);
+  const { events, nextCursor, total } = await organizerEventsPage(scope, filters);
 
   return (
-    <OrganizerEventsManager events={events} archived={archived} nextCursor={nextCursor} />
+    <OrganizerEventsManager key={JSON.stringify(filters)} events={events} filters={filters} total={total} nextCursor={nextCursor} />
   );
 }
 

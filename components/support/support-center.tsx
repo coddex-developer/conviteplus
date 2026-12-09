@@ -1,3 +1,4 @@
+import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
 import Link from "next/link";
 import { ArrowLeft, Inbox, MessageCircle } from "lucide-react";
 import { SupportAvatar } from "@/components/support/support-avatar";
@@ -48,8 +49,8 @@ export async function SupportCenter({ role, scope, before, selected, status }: {
   }
 
   return (
-    <section data-support-conversation={activeId ? "" : undefined}
-      className={`premium-page ${activeId ? "lg:space-y-5" : "space-y-4 sm:space-y-5"} ${role === "organizer" ? "" : "p-4 sm:p-7"}`}>
+    <AppPage as="section" data-support-conversation={activeId ? "" : undefined}
+      className={`${activeId ? "lg:space-y-5" : "space-y-4 sm:space-y-5"} ${role === "organizer" ? "" : "p-4 sm:p-7"}`}>
       <SupportInboxRefresh role={role} />
       <div className={activeId ? "hidden xl:block" : undefined}>
         <PageHeader
@@ -69,7 +70,7 @@ export async function SupportCenter({ role, scope, before, selected, status }: {
       </Link>}
 
       <div data-support-conversation-body className="grid items-start gap-4 xl:grid-cols-[minmax(17rem,0.8fr)_minmax(0,1.7fr)]">
-        <aside className={`premium-surface min-w-0 overflow-hidden ${activeId ? "hidden xl:block" : ""}`} aria-label="Caixa de entrada">
+        <AppSurface as="aside" className={`min-w-0 overflow-hidden ${activeId ? "hidden xl:block" : ""}`} aria-label="Caixa de entrada">
           <div className="space-y-3 border-b border-app-line p-4">
             <h2 className="flex items-center gap-2 font-heading text-base font-semibold">
               <Inbox aria-hidden="true" className="size-4 text-app-brand-ink" />{isAdmin ? "Caixa de entrada" : "Meus chamados"}
@@ -113,12 +114,12 @@ export async function SupportCenter({ role, scope, before, selected, status }: {
             {beforeId && <Link href={getHref(activeId)} className={buttonVariants({ size: "sm", variant: "ghost" })}>Mais recentes</Link>}
             {rows.length > 25 && <Link href={getHref(activeId, String(tickets[24]._id))} className={buttonVariants({ size: "sm", variant: "outline" })}>Chamados anteriores</Link>}
           </nav>}
-        </aside>
+        </AppSurface>
 
         {activeId ? <SupportChat key={activeId} ticketId={activeId} role={role} /> :
           <EmptyState className="hidden min-h-96 xl:flex" icon={<MessageCircle aria-hidden="true" className="size-5" />}
             title="Selecione um chamado" description="O histórico e as mensagens aparecem aqui." />}
       </div>
-    </section>
+    </AppPage>
   );
 }

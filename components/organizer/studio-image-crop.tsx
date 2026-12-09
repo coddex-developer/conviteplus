@@ -1,9 +1,12 @@
 "use client";
 
+import "@/components/ui/fixed-surfaces.css";
+import { ControlInput } from "@/components/ui/controls";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { prepareStudioCropSource } from "./studio-crop-source";
 
 const ratios = [
   { id: "vertical", label: "Vertical", ratio: 3 / 4 },
@@ -18,42 +21,61 @@ export function StudioImageCrop({ file, onClose, onApply }: {
   onClose: () => void;
   onApply: (dataUrl: string) => Promise<void>;
 }) {
-  const [source, setSource] = useState("");
+  const [loadedFile, setLoadedFile] = useState<File | string | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [format, setFormat] = useState<(typeof ratios)[number]["id"]>("vertical");
   const [zoom, setZoom] = useState(100);
   const [x, setX] = useState(50);
   const [y, setY] = useState(50);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failedFile, setFailedFile] = useState<File | string | null>(null);
   const image = useRef<HTMLImageElement | null>(null);
+  const preview = useRef<HTMLCanvasElement | null>(null);
   const drag = useRef<{ id: number; clientX: number; clientY: number; left: number; top: number; travelX: number; travelY: number } | null>(null);
   const ratio = ratios.find(item => item.id === format)!.ratio;
+  const ready = loadedFile === file;
+  const failed = failedFile === file;
 
   useEffect(() => {
-    const owned = typeof file !== "string";
-    const url = typeof file === "string" ? file : URL.createObjectURL(file);
     let active = true;
+    let release = () => {};
     const picture = new window.Image();
-    if (!owned && /^https?:\/\//i.test(url)) picture.crossOrigin = "anonymous";
     picture.onload = () => {
       if (!active) return;
-      if (!picture.naturalWidth || !picture.naturalHeight) { setFailed(true); return; }
+      if (!picture.naturalWidth || !picture.naturalHeight) { setFailedFile(file); return; }
       image.current = picture;
       const aspect = picture.naturalWidth / picture.naturalHeight;
       setFormat(aspect > 1.08 ? "horizontal" : aspect < 0.92 ? "vertical" : "square");
-      setSource(url);
+      setLoadedFile(file);
+      setFailedFile(null);
       setSize({ width: picture.naturalWidth, height: picture.naturalHeight });
     };
-    picture.onerror = () => { if (active) setFailed(true); };
-    picture.src = url;
-    return () => { active = false; picture.onload = null; picture.onerror = null; image.current = null; if (owned) URL.revokeObjectURL(url); };
+    picture.onerror = () => { if (active) setFailedFile(file); };
+    void prepareStudioCropSource(file).then(source => {
+      if (!active) { source.release(); return; }
+      release = source.release;
+      if (/^https?:\/\//i.test(source.url)) picture.crossOrigin = "anonymous";
+      picture.src = source.url;
+    }).catch(() => { if (active) setFailedFile(file); });
+    return () => { active = false; picture.onload = null; picture.onerror = null; image.current = null; release(); };
   }, [file]);
 
   const width = Math.min(size.width, size.height * ratio) / (zoom / 100);
   const height = width / ratio;
   const left = (size.width - width) * x / 100;
   const top = (size.height - height) * y / 100;
+
+  useEffect(() => {
+    const canvas = preview.current, picture = image.current;
+    if (!ready || !canvas || !picture || !width || !height) return;
+    // Raster pixels only: the same decoded image and source rectangle used by the final crop.
+    canvas.width = Math.max(1, Math.round(600 * ratio));
+    canvas.height = 600;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(picture, left, top, width, height, 0, 0, canvas.width, canvas.height);
+  }, [ready, ratio, left, top, width, height]);
 
   function beginDrag(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0 || !width || !height || saving) return;
@@ -108,7 +130,7 @@ export function StudioImageCrop({ file, onClose, onApply }: {
         {ratios.map(item => <Button key={item.id} type="button" size="sm" disabled={saving} variant={format === item.id ? "default" : "outline"} aria-pressed={format === item.id} onClick={() => { setFormat(item.id); setX(50); setY(50); }}>{item.label}</Button>)}
       </div>
       <div className="grid min-h-36 place-items-center rounded-app-xl bg-app-surface-muted p-3">
-        {source && width > 0 && height > 0 ? (
+        {ready && width > 0 && height > 0 ? (
           <div className="relative cursor-grab touch-none select-none overflow-hidden outline-2 outline-offset-2 outline-white focus-visible:ring-2 focus-visible:ring-app-ink active:cursor-grabbing"
             style={{ aspectRatio: ratio, width: "min(100%, " + Math.round(300 * ratio) + "px)" }}
             role="group" tabIndex={0} aria-label="Área de recorte. Arraste a foto ou use as setas do teclado."
@@ -122,21 +144,18 @@ export function StudioImageCrop({ file, onClose, onApply }: {
               if (event.key === "ArrowUp") setY(value => clamp(value + step));
               if (event.key === "ArrowDown") setY(value => clamp(value - step));
             }}>
-            {/* A single image is rendered; the grid is a non-interactive overlay. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={source} alt="" draggable={false} className="pointer-events-none absolute block max-w-none select-none"
-              style={{ width: size.width / width * 100 + "%", height: size.height / height * 100 + "%", left: -left / width * 100 + "%", top: -top / height * 100 + "%" }} />
+            <canvas ref={preview} aria-hidden="true" className="pointer-events-none absolute inset-0 block h-full w-full select-none" />
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 border border-white" style={{
-              backgroundImage: "linear-gradient(to right, transparent calc(33.333% - .5px), #ffffff99 33.333%, transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), #ffffff99 66.667%, transparent calc(66.667% + .5px)), linear-gradient(to bottom, transparent calc(33.333% - .5px), #ffffff99 33.333%, transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), #ffffff99 66.667%, transparent calc(66.667% + .5px))",
+              backgroundImage: "linear-gradient(to right, transparent calc(33.333% - .5px), var(--cp-crop-guide) 33.333%, transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), var(--cp-crop-guide) 66.667%, transparent calc(66.667% + .5px)), linear-gradient(to bottom, transparent calc(33.333% - .5px), var(--cp-crop-guide) 33.333%, transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), var(--cp-crop-guide) 66.667%, transparent calc(66.667% + .5px))",
             }} />
           </div>
-        ) : <p className="text-sm text-app-ink-muted" role={failed ? "alert" : "status"}>{failed ? "Não foi possível abrir a imagem para recorte. Selecione uma foto da sua galeria." : "Preparando imagem…"}</p>}
+        ) : <p className="text-sm text-app-ink-muted" role={failed ? "alert" : "status"}>{failed ? "Não foi possível abrir a imagem para recorte. Selecione uma foto JPG, PNG ou WebP da sua galeria." : "Preparando imagem…"}</p>}
       </div>
-      <label className="grid gap-1 text-sm font-medium">Zoom · {zoom}%<input type="range" min={100} max={300} value={zoom} disabled={saving || !source} onChange={event => setZoom(Number(event.target.value))} /></label>
+      <label className="grid gap-1 text-sm font-medium">Zoom · {zoom}%<ControlInput type="range" min={100} max={300} value={zoom} disabled={saving || !ready} onChange={event => setZoom(Number(event.target.value))} /></label>
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Cancelar</Button>
-        <Button type="button" variant="outline" disabled={saving || !source} onClick={() => { setZoom(100); setX(50); setY(50); }}>Redefinir</Button>
-        <Button type="button" disabled={!source || !width || saving} onClick={() => void apply()}>{saving ? "Salvando…" : "Aplicar recorte"}</Button>
+        <Button type="button" variant="outline" disabled={saving || !ready} onClick={() => { setZoom(100); setX(50); setY(50); }}>Redefinir</Button>
+        <Button type="button" disabled={!ready || !width || saving} onClick={() => void apply()}>{saving ? "Salvando…" : "Aplicar recorte"}</Button>
       </div>
       <p className="text-xs text-app-ink-muted">A imagem fica neste navegador até a publicação.</p>
     </DialogContent>

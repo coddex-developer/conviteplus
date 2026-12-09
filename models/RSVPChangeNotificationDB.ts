@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 const RSVPChangeNotificationSchema = new mongoose.Schema(
   {
+    accountId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     eventId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "EventDB",
@@ -33,7 +34,7 @@ const cachedModel = mongoose.models.RSVPChangeNotificationDB;
 const cachedChangeField = cachedModel?.schema.path("changes.0.field");
 if (
   cachedModel &&
-  (!cachedModel.schema.path("dismissedAt") || !cachedModel.schema.path("organizerReadAt") ||
+  (!cachedModel.schema.path("accountId") || !cachedModel.schema.path("dismissedAt") || !cachedModel.schema.path("organizerReadAt") ||
     !cachedChangeField ||
     !("enumValues" in cachedChangeField) ||
     !Array.isArray(cachedChangeField.enumValues) ||

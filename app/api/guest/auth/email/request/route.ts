@@ -1,3 +1,4 @@
+import { withApiContract } from "@/shared/http/contract";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import {allowEmailAuth} from "@/lib/auth-request-guard";
 import {sameOrigin} from "@/lib/ticketing/same-origin";
@@ -14,9 +15,9 @@ const RequestOtpSchema = z.object({
       message: "Informe um e-mail válido",
     }),
   purpose: z.literal("login").default("login"),
-});
+}).strict();
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   if(!sameOrigin(request))return NextResponse.json({message:"Origem não autorizada"},{status:403});
   const body=await readSmallJson(request,2048);
 
@@ -43,3 +44,13 @@ export async function POST(request: NextRequest) {
     expiresInSec: outcome.expiresInSec,
   });
 }
+
+export const POST = withApiContract({
+  method: "POST",
+  route: "/api/guest/auth/email/request",
+  kind: "public",
+  body: { type: "json", maxBytes: 2048 },
+  origin: "same-origin",
+  rate: "handler",
+  reason: "allowEmailAuth enforces IP, email and global atomic rate limits; guest-otp enforces cooldown, expiry and single-use proof in handler."
+}, handlePOST);

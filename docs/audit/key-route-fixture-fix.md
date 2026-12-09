@@ -1,0 +1,3 @@
+# Ajustes da cobertura ampliada
+
+Run 48083219535: Vitest 156/156 em 24 arquivos; typecheck, lint, MongoDB e build aprovados. Playwright: 141/148 aprovados, 7 falhas. O rascunho adicional na organização do cenário de créditos conflitou com a capacidade da criação (HTTP 409 em dois projetos); agora pertence à segunda organização sintética, acessada com sessão B exclusivamente nas três rotas de detalhe, estúdio e prévia. Os cinco casos de admin-eventos/login (admin, organizador e convidado) selecionavam um título oculto; o seletor genérico passa a exigir título visível, sem remover a asserção de navegação e visibilidade. Nenhum guard, limite ou regra de runtime é modificado. O gate completo permanece aberto até CI aprovado e revisão das imagens.

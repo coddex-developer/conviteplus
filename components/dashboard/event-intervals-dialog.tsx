@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlInput } from "@/components/ui/controls";
 import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -147,7 +148,7 @@ export function EventIntervalsDialog({
               <span className="text-sm font-semibold">
                 Confirmados — dias antes do evento
               </span>
-              <input
+              <ControlInput
                 className={inputClass}
                 max={365}
                 min={0}
@@ -160,7 +161,7 @@ export function EventIntervalsDialog({
               <span className="text-sm font-semibold">
                 Talvez — dias antes do prazo
               </span>
-              <input
+              <ControlInput
                 className={inputClass}
                 max={365}
                 min={0}
@@ -173,7 +174,7 @@ export function EventIntervalsDialog({
               <span className="text-sm font-semibold">
                 Talvez — lembrete final (dias)
               </span>
-              <input
+              <ControlInput
                 className={inputClass}
                 max={365}
                 min={0}

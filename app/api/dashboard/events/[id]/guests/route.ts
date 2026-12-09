@@ -1,3 +1,5 @@
+import { withApiContract, logApiError } from "@/shared/http/contract";
+import { getAdminSession } from "@/lib/admin-auth";
 import { adminAuthorizationError } from "@/lib/admin-auth";
 import dbConnect from "@/lib/mongodb";
 import { withDbTransaction } from "@/lib/db-transaction";
@@ -14,9 +16,9 @@ type RouteContext = { params: Promise<{ id: string }> };
 const ManualGuestSchema = z.object({
   name: z.string().trim().min(2).max(100),
   phone: PhoneSchema,
-});
+}).strict();
 
-export async function POST(request: NextRequest, { params }: RouteContext) {
+async function handlePOST(request: NextRequest, { params }: RouteContext) {
   const authorizationError = await adminAuthorizationError(request);
   if (authorizationError) return authorizationError;
 
@@ -79,10 +81,17 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    console.error("Erro ao adicionar convidado manualmente:", error);
+    logApiError("/api/dashboard/events/[id]/guests");
     return NextResponse.json(
       { message: "Não foi possível adicionar o convidado" },
       { status: 500 },
     );
   }
 }
+
+export const POST = withApiContract({
+  method: "POST", route: "/api/dashboard/events/[id]/guests", kind: "private",
+  async authorize(request) { const actor = await getAdminSession(request); return actor ? { subject: actor.id } : null; },
+  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  rate: { limit: 20, seconds: 60 },
+}, handlePOST);

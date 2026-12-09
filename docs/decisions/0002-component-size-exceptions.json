@@ -1,0 +1,19 @@
+{
+  "limit": 400,
+  "adr": "docs/decisions/0002-component-size-exceptions.md",
+  "exceptions": {
+    "components/invitation-view.tsx": 704,
+    "components/organizer/invitation-studio.tsx": 1352,
+    "components/dashboard/guest-list.tsx": 596,
+    "components/dashboard/admin-email-settings-client.tsx": 429,
+    "components/dashboard/event-form-dialog.tsx": 761,
+    "components/dashboard/mercado-pago-settings.tsx": 417,
+    "components/dashboard/event-broadcast-client.tsx": 919,
+    "components/dashboard/admin-notification-bell.tsx": 476,
+    "components/dashboard/event-detail-client.tsx": 652,
+    "components/dashboard/event-templates-client.tsx": 611,
+    "components/guest/guest-event-details-client.tsx": 578,
+    "components/guest/guest-dashboard-client.tsx": 542,
+    "app/admin/(authenticated)/dashboard-client.tsx": 471
+  }
+}
