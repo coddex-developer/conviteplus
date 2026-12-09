@@ -61,7 +61,7 @@ for (const account of roles) {
 
     for (const theme of ["Escuro", "Claro"]) {
       await topbar.getByRole("button", { name: "Alterar aparência" }).click();
-      const appearance = page.getByRole("dialog", { name: "Aparência", exact: true });
+      const appearance = page.getByRole("group", { name: "Aparência", exact: true });
       await appearance.getByRole("button", { name: theme, exact: true }).click();
       await expect.poll(async () => (await context.cookies()).find(cookie => cookie.name === "cp_app_theme")?.value).toBe(theme === "Escuro" ? "dark" : "light");
       await page.keyboard.press("Escape");

@@ -6,14 +6,19 @@ import {eventDestinations,eventDestinationHref,candidateEventNavigation} from ".
 
 const id="65c000000000000000000001";
 const base="/organizador/eventos/"+id;
-const capabilities={report:true,edit:true,guests:true,gifts:true,print:true,communication:true,broadcast:true,templates:true,manageTickets:true,checkIn:true};
+const capabilities={viewPublishedInvitation:true,report:true,edit:true,guests:true,gifts:true,print:true,communication:true,broadcast:true,templates:true,manageTickets:true,checkIn:true};
 const nav=options=>candidateEventNavigation({eventId:id,mode:"rsvp",authorized:true,capabilities,...options});
 const ids=items=>items.map(item=>item.id);
 test("all fifteen destinations are unique and point to existing pages",()=>{
  assert.equal(eventDestinations.length,15);
  assert.equal(new Set(eventDestinations.map(item=>item.id)).size,15);
- assert.equal(new Set(eventDestinations.map(item=>item.suffix)).size,15);
+ assert.equal(new Set(eventDestinations.map(item=>item.publicInvitation ? "public:"+item.id : item.suffix)).size,15);
  for(const destination of eventDestinations){
+  if(destination.publicInvitation){
+   assert.equal(eventDestinationHref(id,destination.id),"/convite/"+id);
+   assert.ok(existsSync("app/convite/[id]/page.tsx"));
+   continue;
+  }
   assert.equal(eventDestinationHref(id,destination.id),base+(destination.suffix?"/"+destination.suffix:""));
   assert.ok(existsSync(join("app/organizador/(authenticated)/eventos/[id]",destination.suffix,"page.tsx")),destination.id);
  }
@@ -30,6 +35,9 @@ test("RSVP and ticket menus do not mix product-specific destinations",()=>{
  for(const key of ["sales","participants","gate"]){
   assert.ok(ticket.includes(key),key);assert.ok(!rsvp.includes(key),key);
  }
+});
+test("unpublished RSVP events do not expose the public invitation",()=>{
+ assert.ok(!ids(nav({capabilities:{...capabilities,viewPublishedInvitation:false}})).includes("preview"));
 });
 test("gate and owner capabilities are independent and default to denied",()=>{
  const gate=ids(nav({mode:"ticket",capabilities:{checkIn:true}}));

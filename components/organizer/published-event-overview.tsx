@@ -12,11 +12,12 @@ type Props = {
   status?: EffectivePublicationStatus;
   nextSteps?: ReactNode;
   basePath:string;
+  publicInvitationHref?:string;
   onSettings:()=>void;
   children?:ReactNode;
 };
 
-export function PublishedEventOverview({details:{event,stats},basePath,onSettings,status="published",nextSteps,children}:Props) {
+export function PublishedEventOverview({details:{event,stats},basePath,onSettings,publicInvitationHref,status="published",nextSteps,children}:Props) {
   const published=status==="published",archived=status==="archived";
   const labels={published:"Publicado",draft:"Rascunho",paused:"Despublicado",expired:"Cobertura encerrada",archived:"Arquivado"};
   const address=[event.addressOfEvent,event.city,event.state].filter(Boolean).join(", ");
@@ -50,7 +51,7 @@ export function PublishedEventOverview({details:{event,stats},basePath,onSetting
         </div>
         <div data-event-hero-actions className={`col-span-full grid min-w-0 gap-1.5 sm:col-span-1 sm:flex sm:flex-wrap sm:items-center sm:gap-2 ${archived?"grid-cols-1":"grid-cols-[minmax(0,1fr)_minmax(0,1fr)_44px]"}`}>
           {!archived&&<Link className={editClass} href={`${basePath}/editar`} aria-label="Editar evento"><Pencil aria-hidden="true" className="size-4 shrink-0"/><span>Editar<span className="hidden sm:inline"> evento</span></span></Link>}
-          <Link className={viewClass} href={published?`/convite/${event._id}`:`${basePath}/visualizar`} aria-label="Visualizar convite"><Eye aria-hidden="true" className="size-4 shrink-0"/><span>Visualizar<span className="hidden sm:inline"> convite</span></span></Link>
+          <Link className={viewClass} href={published&&publicInvitationHref?publicInvitationHref:`${basePath}/visualizar`} aria-label="Visualizar convite"><Eye aria-hidden="true" className="size-4 shrink-0"/><span>Visualizar<span className="hidden sm:inline"> convite</span></span></Link>
           {!archived&&<Button variant="outline" className="size-11 min-w-0 shrink-0 rounded-xl border-white/60 bg-white p-0 text-violet-950 hover:bg-violet-100" aria-label="Mais opções" onClick={onSettings}><MoreHorizontal aria-hidden="true" className="size-5"/></Button>}
         </div>
       </div>
