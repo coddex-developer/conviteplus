@@ -1,10 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { writeFile } from "node:fs/promises";
+import { createHmac } from "node:crypto";
 
 const ticket = "650000000000000000000001";
 const draft = "65b000000000000000000003";
 const legacy = "65a000000000000000000001";
+const publishedInvitation = "670000000000000000000001";
 const origin = "http://127.0.0.1:3100";
 const roles = { organizer:"A", guest:"E", admin:"D" } as const;
 type Role = keyof typeof roles;
@@ -20,6 +22,7 @@ const routes: { name:string; path:string; role?:Role; session?:string; heading?:
   {name:"organizer-events",path:"/organizador/eventos",role:"organizer"},
   {name:"invitation-detail",path:"/organizador/eventos/"+draft,role:"organizer",session:"B"},
   {name:"invitation-studio",path:"/organizador/eventos/"+draft+"/editar",role:"organizer",session:"B",heading:/Qual é a celebração|Encontre seu estilo|Conte sobre seu evento|Confirmação de presença|Escolha a imagem|Deixe com a sua cara|Lista de presentes|Revise as alterações/},
+  {name:"invitation-public",path:"/convite/"+publishedInvitation,heading:/Convite publicado do piloto/},
   {name:"ticket-management",path:"/organizador/eventos/"+ticket+"/ingressos",role:"organizer",heading:/Gestão de ingressos/},
   {name:"ticket-studio",path:"/organizador/eventos/"+ticket+"/editar",role:"organizer"},
   {name:"billing",path:"/organizador/assinatura",role:"organizer",heading:/Em breve, novidades|Sua assinatura|Seus créditos|Assinatura e créditos/},
@@ -49,7 +52,8 @@ for(const route of routes){
     await page.clock.setFixedTime(new Date("2026-12-08T12:00:00Z"));
     await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
     if(route.role)await context.addCookies([{name:"conviteplus_"+route.role+"_session",value:(route.session??roles[route.role]).repeat(43),url:origin,httpOnly:true,sameSite:"Lax"}]);
-    const response=await page.goto(route.path);
+    const path = route.name === "invitation-public" ? `${route.path}?token=${createHmac("sha256", process.env.JWT_SECRET!).update(`conviteplus:event-invitation:${publishedInvitation}`).digest("base64url")}` : route.path;
+    const response=await page.goto(path);
     expect(response?.ok(),route.path).toBeTruthy();
     expect(new URL(page.url()).pathname).toBe(route.path);
     const heading=route.heading?page.getByRole("heading",{name:route.heading}).first():page.locator("h1:visible,h2:visible").first();
