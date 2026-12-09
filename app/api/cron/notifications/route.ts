@@ -5,6 +5,7 @@ import { timingSafeEqual } from "node:crypto";
 import { processOutbox } from "@/lib/notifications/outbox";
 import { runEmailNotificationCycle } from "@/lib/email-scheduler";
 import { NextRequest, NextResponse } from "next/server";
+import { processNotificationDeliveries } from "@/lib/notification-center/delivery";
 
 function isAuthorized(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -33,12 +34,15 @@ async function handleGET(request: NextRequest) {
     } catch { logApiError("Falha no ciclo de comprovantes:"); }
     let automations = {processed:0};
     try { automations = await processOutbox({limit:15}); } catch { logApiError("Falha ao processar automações"); }
+    let notificationCenter = { processed: 0, pushSent: 0, emailSent: 0, failed: 0 };
+    try { notificationCenter = await processNotificationDeliveries({ limit: 25 }); } catch { logApiError("Falha no ciclo da central de notificações"); }
     await minimizeExpiredNotificationData();
     await processPrivacyAssetCleanup(3);
     return NextResponse.json({
       ran: result.ran,
       automations,
       billingReceipts,
+      notificationCenter,
       ...(result.reason ? { reason: result.reason } : {}),
       sent: result.sent,
       failed: result.failed,

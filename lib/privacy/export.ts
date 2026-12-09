@@ -18,6 +18,10 @@ import TicketWaitlistDB from "@/models/TicketWaitlistDB";
 import TicketGatePermissionDB from "@/models/TicketGatePermissionDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import NotificationOutboxDB from "@/models/NotificationOutboxDB";
+import NotificationPreferenceDB from "@/models/NotificationPreferenceDB";
+import NotificationPushSubscriptionDB from "@/models/NotificationPushSubscriptionDB";
+import NotificationDeliveryReceiptDB from "@/models/NotificationDeliveryReceiptDB";
+import NotificationStateDB from "@/models/NotificationStateDB";
 import EmailNotificationDB from "@/models/EmailNotificationDB";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import SupportTicketDB from "@/models/SupportTicketDB";
@@ -25,12 +29,14 @@ import SupportMessageDB from "@/models/SupportMessageDB";
 import PrivacyRequestDB from "@/models/PrivacyRequestDB";
 import OrganizerMfaDB from "@/models/OrganizerMfaDB";
 
-const common = ["profile", "sessions", "support", "privacy"] as const;
+const common = ["profile", "sessions", "support", "privacy", "notificationPreferences", "notificationDevices", "notificationDelivery", "notificationState"] as const;
 export const GUEST_EXPORT_SECTIONS = [...common, "responses", "participation", "gifts", "tickets", "orders", "transfers", "transferHistory", "invitations", "waitlist", "notifications"] as const;
 export const ORGANIZER_EXPORT_SECTIONS = [...common, "memberships", "publicContact", "gate", "purchases", "notifications", "financialSecurity"] as const;
+const objectIdCursor = /^[a-f0-9]{24}$/i;
+const notificationStateCursor = /^(?:guest:[a-f0-9]{24}|organizer:[a-f0-9]{24}:[a-f0-9]{24})\|(?:request|change|rsvp|billing|support):[a-f0-9]{24}:\d{1,16}$/;
 const Query = z.object({
   section: z.string().max(30).optional(),
-  after: z.string().regex(/^[a-f0-9]{24}$/i).optional(),
+  after: z.union([z.string().regex(objectIdCursor), z.string().max(180).regex(notificationStateCursor)]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(100),
   ticket: z.string().regex(/^[a-f0-9]{24}$/i).optional(),
 }).strict();
@@ -45,6 +51,9 @@ export async function exportPersonalData(request: NextRequest, role: "guest" | "
   const parsed = Query.safeParse(Object.fromEntries(params));
   if (!parsed.success) return NextResponse.json({ message: "Parâmetros de exportação inválidos." }, { status: 400, headers });
   const { section, after, limit, ticket } = parsed.data;
+  if (after && (section === "notificationState"
+    ? !notificationStateCursor.test(after) || !after.startsWith(role === "guest" ? `guest:${subject}|` : `organizer:${subject}:`)
+    : !objectIdCursor.test(after))) return NextResponse.json({ message: "Cursor de exportação inválido." }, { status: 400, headers });
   const sections: readonly string[] = role === "guest" ? GUEST_EXPORT_SECTIONS : ORGANIZER_EXPORT_SECTIONS;
   if (!section) return NextResponse.json({ schemaVersion: 1, role, sections, pageSize: 100,
     note: "Dados próprios da conta. Registros financeiros e de auditoria necessários podem ser conservados após a exclusão conforme sua finalidade e obrigações aplicáveis." }, { headers });
@@ -60,6 +69,11 @@ export async function exportPersonalData(request: NextRequest, role: "guest" | "
   if (section === "sessions") source = { collection: SessionDB.collection, filter: { role, subjectId, expiresAt: { $gt: new Date() } }, fields: projection("_id createdAt expiresAt authenticatedAt financialMfaVerifiedAt") };
   if (section === "privacy") source = { collection: PrivacyRequestDB.collection, filter: { role, subjectId }, fields: projection("_id status reasons requestedAt completedAt") };
   if (section === "support") source = { collection: SupportTicketDB.collection, filter: { requesterRole: role, requesterId: subjectId }, fields: projection("_id subject message answer status createdAt updatedAt") };
+  const recipientKey = role === "guest" ? `guest:${subjectId}` : new RegExp(`^organizer:${subjectId}:`);
+  if (section === "notificationPreferences") source = { collection: NotificationPreferenceDB.collection, filter: { role, subjectId }, fields: projection("_id organizationId channels categories quietHours groupByEvent createdAt updatedAt") };
+  if (section === "notificationDevices") source = { collection: NotificationPushSubscriptionDB.collection, filter: { role, subjectId }, fields: projection("_id organizationId deviceName enabledAt lastSentAt disabledAt expiresAt createdAt updatedAt") };
+  if (section === "notificationDelivery") source = { collection: NotificationDeliveryReceiptDB.collection, filter: { recipientKey }, fields: projection("_id channel notificationId outcome attemptedAt expiresAt") };
+  if (section === "notificationState") source = { collection: NotificationStateDB.collection, filter: { recipientKey }, fields: projection("_id notificationId readAt archivedAt createdAt updatedAt") };
   if (section === "messages") {
     const ticketId = new mongoose.Types.ObjectId(ticket!);
     if (!await SupportTicketDB.exists({ _id: ticketId, requesterRole: role, requesterId: subjectId })) return NextResponse.json({ message: "Chamado não encontrado." }, { status: 404, headers });
@@ -88,7 +102,8 @@ export async function exportPersonalData(request: NextRequest, role: "guest" | "
     if (section === "notifications") source = { collection: NotificationOutboxDB.collection, filter: { recipientUserId: subjectId }, fields: projection("_id type category mode status scheduledAt sentAt createdAt updatedAt") };
   }
   if (!source) return NextResponse.json({ message: "Seção de exportação inválida." }, { status: 400, headers });
-  const filter = after ? { $and: [source.filter, { _id: { $gt: new mongoose.Types.ObjectId(after) } }] } : source.filter;
+  const cursor = after ? section === "notificationState" ? after : new mongoose.Types.ObjectId(after) : undefined;
+  const filter = cursor ? { $and: [source.filter, { _id: { $gt: cursor } }] } : source.filter;
   const records = await source.collection.find(filter, { projection: source.fields, sort: { _id: 1 }, limit: limit + 1 }).toArray();
   const more = records.length > limit;
   const rows = records.slice(0, limit);

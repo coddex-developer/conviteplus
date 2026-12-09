@@ -44,6 +44,13 @@ function binding(name, node, unit) {
   if (target) { const next = info(target); return { node: next.declarations.get(imported.name), unit: next }; }
   return null;
 }
+function resolvedExpression(node, unit, seen = new Set()) {
+  node = unwrap(node);
+  if (!node || seen.has(node)) return null;
+  if (!ts.isIdentifier(node)) return node;
+  const found = binding(node.text, node, unit);
+  return found ? resolvedExpression(found.node, found.unit, new Set(seen).add(node)) : null;
+}
 function value(node, unit, seen = new Set()) {
   node = unwrap(node); if (!node || seen.has(node)) return unknown; seen = new Set(seen).add(node);
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
@@ -118,8 +125,8 @@ function schema(node, unit, seen = new Set()) {
   else if (method === "nonnegative") result.minimum = 0;
   else if (method === "positive") result.exclusiveMinimum = 0;
   else if (method === "email" || method === "url" || method === "uuid" || method === "datetime") result.format = { url: "uri", datetime: "date-time" }[method] ?? method;
-  else if (method === "regex" && args[0] && ts.isRegularExpressionLiteral(args[0])) {
-    const raw = args[0].text, end = raw.lastIndexOf("/"), flags = raw.slice(end + 1); let pattern = raw.slice(1, end);
+  else if (method === "regex" && ts.isRegularExpressionLiteral(resolvedExpression(args[0], unit) ?? {})) {
+    const raw = resolvedExpression(args[0], unit).text, end = raw.lastIndexOf("/"), flags = raw.slice(end + 1); let pattern = raw.slice(1, end);
     if (flags === "i" && /\[(?:a-f0-9|0-9a-f)\]/.test(pattern)) { pattern = pattern.replace(/\[(?:a-f0-9|0-9a-f)\]/g, "[a-fA-F0-9]"); result.pattern = pattern; }
     else if (!flags) result.pattern = pattern;
     else return { schema: checked(result, raw), optional: base.optional };

@@ -93,6 +93,7 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
           {
             guestName: result.data.name,
             status: "pending",
+            requestedAt: new Date(),
             adminReadAt: null,
             adminDismissedAt: null,
             guestReadAt: null,
@@ -106,11 +107,14 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
           phone: account.phone ?? null,
           guestName: result.data.name,
           status: "pending",
+          requestedAt: new Date(),
         }).save({ session });
     });
     if (!application) {
       return NextResponse.json({ message: "Seu pedido já foi atualizado. Recarregue a página." }, { status: 409 });
     }
+
+    flushNotificationDeliveriesSoon({ eventId: id });
 
     return NextResponse.json(
       {
@@ -207,3 +211,4 @@ export const DELETE = withApiContract({
   origin: "same-origin",
   rate: { limit: 30, seconds: 60 }
 }, handleDELETE);
+import { flushNotificationDeliveriesSoon } from "@/lib/notification-center/flush";

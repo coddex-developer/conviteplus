@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { scanApiRoutes } from "../../scripts/lib/api-contract-inventory.mjs";
 
 const origin = "http://127.0.0.1:3100";
 const missingId = "650000000000000000009999";
@@ -10,7 +11,7 @@ type Inventory = { total: number; declaredMethods: number; coveredMethods: numbe
 function probeUrl(route: string) {
   const path = route.replace(/\[([^\]]+)\]/g, (_match, name: string) => name === "mode" ? "test" : name === "type" ? "request" : missingId);
   const url = new URL(path, origin);
-  if (route.startsWith("/api/atendimento")) url.searchParams.set("role", "admin");
+  if (route.startsWith("/api/atendimento") || route.startsWith("/api/notification-center")) url.searchParams.set("role", "admin");
   // The unauthenticated link flow exits before allocating OAuth state or
   // contacting a provider, even if credentials exist in a developer fixture.
   if (route === "/api/guest/auth/google") url.searchParams.set("mode", "link");
@@ -24,7 +25,7 @@ function expectedStatuses(route: string, operation: Operation): number[] {
   const { kind, method, body, preflight } = operation;
   if (route === "/api/atendimento/tempo-real") return [426]; // HTTP request without an Upgrade handshake.
   if (route === "/api/mercado-pago/webhook/[mode]") return [204]; // Empty test-mode provider probe.
-  if (kind === "cron") return route === "/api/cron/billing" || route === "/api/cron/notifications" ? [401] : [401, 404];
+  if (kind === "cron") return ["/api/cron/billing", "/api/cron/notifications", "/api/cron/notification-delivery"].includes(route) ? [401] : [401, 404];
   if (kind === "private") return preflight ? [401, 403, 404] : [401, 403];
   if (method === "DELETE" && ["/api/auth", "/api/guest/auth/session", "/api/organizador/auth"].includes(route)) return [200];
   if (route === "/api/guest/auth/phone") return [410];
@@ -43,7 +44,7 @@ function expectedStatuses(route: string, operation: Operation): number[] {
   throw new Error(`No reviewed HTTP probe for ${method} ${route} (${kind})`);
 }
 
-test("all 131 API route files reject anonymous or malformed requests through the actual server", async ({ playwright }, info) => {
+test("every discovered API route rejects anonymous or malformed requests through the actual server", async ({ playwright }, info) => {
   test.setTimeout(120000);
   const uri = process.env.MONGODB_URI;
   if (!uri || process.env.TICKETING_ISOLATED_TEST_DATABASE !== "true" || process.env.TICKETING_EXPERIMENTAL !== "true" || process.env.TICKETING_MARKETPLACE_TEST_ENABLED !== "false" || process.env.TICKETING_SALES_PAUSED !== "true") {
@@ -54,8 +55,10 @@ test("all 131 API route files reject anonymous or malformed requests through the
     throw new Error("Non-local database refused");
   }
   const inventory: Inventory = JSON.parse(await readFile("test-results/api-inventory/inventory.json", "utf8"));
-  expect(inventory.total).toBe(131);
-  expect(inventory.declaredMethods).toBe(198);
+  const discovered = await scanApiRoutes();
+  expect(inventory.routes.map(row => row.route).sort()).toEqual(discovered.map(row => row.route).sort());
+  expect(inventory.total).toBe(discovered.length);
+  expect(inventory.declaredMethods).toBe(discovered.reduce((total, row) => total + row.methods.length, 0));
   expect(inventory.coveredMethods).toBe(inventory.declaredMethods);
   // Resolve every policy before sending requests so a newly added protocol
   // cannot silently inherit a permissive response expectation.

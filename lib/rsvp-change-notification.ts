@@ -2,6 +2,7 @@ import RSVPChangeNotificationDB from "@/models/RSVPChangeNotificationDB";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { lockGuestForWrite } from "@/lib/privacy/guard";
 import type { ClientSession, Types } from "mongoose";
+import { flushNotificationDeliveriesSoon } from "@/lib/notification-center/flush";
 
 export type RSVPChange = {
   field: "name" | "phone" | "status" | "companionCount" | "childCompanionCount" | "giftReserved" | "giftReleased";
@@ -41,4 +42,5 @@ export async function recordRSVPChanges({
     changes,
   });
   await notification.save({ session });
+  flushNotificationDeliveriesSoon({ eventId: String(eventId), guestAccountId: String(accountId) });
 }

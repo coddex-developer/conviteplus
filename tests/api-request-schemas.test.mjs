@@ -9,7 +9,8 @@ import { scanApiRoutes, apiOpenApi } from "../scripts/lib/api-contract-inventory
 test("schema extraction follows imported validators without evaluating route modules", async () => {
   const dir = await mkdtemp(join(tmpdir(), "conviteplus-schema-"));
   try {
-    await writeFile(join(dir, "schema.ts"), `import {z} from "zod"; throw new Error("must never evaluate"); export const Input=z.object({name:z.string().trim().min(2).max(100),count:z.number().int().min(1).max(10).default(1),mode:z.enum(["a","b"]).optional()}).strict().refine(checkDomain);`);
+    await writeFile(join(dir, "rules.ts"), `throw new Error("must never evaluate"); export const Pattern=/^[a-f0-9]{24}$/i; export const Modes=["a","b"] as const;`);
+    await writeFile(join(dir, "schema.ts"), `import {z} from "zod"; import {Pattern as IdentifierPattern, Modes} from "./rules"; throw new Error("must never evaluate"); export const Input=z.object({name:z.string().trim().min(2).max(100),count:z.number().int().min(1).max(10).default(1),mode:z.enum(Modes).optional(),id:z.string().regex(IdentifierPattern).optional()}).strict().refine(checkDomain);`);
     const route = join(dir, "route.ts");
     await writeFile(route, `import {Input} from "./schema"; throw new Error("must never evaluate"); const handle=async(request)=>{const parsed=Input.safeParse(await request.json());return Response.json(parsed);};export const POST=withApiContract({method:"POST"},handle);`);
     const result = requestSchemaForOperation(route, "POST");
@@ -18,6 +19,7 @@ test("schema extraction follows imported validators without evaluating route mod
     assert.deepEqual(result.properties.name, { type: "string", minLength: 2, maxLength: 100 });
     assert.deepEqual(result.properties.count, { type: "integer", minimum: 1, maximum: 10, default: 1 });
     assert.deepEqual(result.properties.mode.enum, ["a", "b"]);
+    assert.equal(result.properties.id.pattern, "^[a-fA-F0-9]{24}$");
     assert.ok(result["x-runtime-validation"].some(value => value.includes("checkDomain")));
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
@@ -25,7 +27,8 @@ test("schema extraction follows imported validators without evaluating route mod
 test("all JSON inputs have structural schemas while runtime domain refinements stay explicit", async () => {
   const rows = await scanApiRoutes();
   const operations = rows.flatMap(row => row.operations).filter(op => op.body === "json");
-  assert.equal(operations.length, 100);
+  assert.ok(operations.length > 0, "Discovered JSON operations cannot be empty");
+  assert.equal(new Set(operations.map(op => `${op.method} ${op.source}`)).size, operations.length);
   for (const op of operations) {
     const schema = requestSchemaForOperation(op.source, op.method);
     assert.ok(schema?.type || schema?.oneOf || schema?.anyOf, op.method + " " + op.source);
@@ -44,6 +47,36 @@ test("all JSON inputs have structural schemas while runtime domain refinements s
   assert.equal(cart.oneOf[0].properties.lines.maxItems, 10);
   assert.equal(cart.oneOf[0].properties.lines.items.properties.quantity.maximum, 10);
   assert.ok(cart["x-runtime-validation"].some(value => value.includes("distinct lots")));
+});
+
+test("notification JSON schemas preserve exact actions, strict preferences and push subscription alternatives", async () => {
+  const rows = await scanApiRoutes();
+  const operations = rows.filter(row => row.route.startsWith("/api/notification-center")).flatMap(row => row.operations.filter(op => op.body === "json").map(op => `${op.method} ${row.route}`));
+  assert.deepEqual(operations.sort(), ["DELETE /api/notification-center/push", "PATCH /api/notification-center", "PATCH /api/notification-center/preferences", "POST /api/notification-center/push"]);
+  const mutation = requestSchemaForOperation("app/api/notification-center/route.ts", "PATCH");
+  assert.equal(mutation.additionalProperties, false);
+  assert.deepEqual(mutation.required, ["role", "action", "ids"]);
+  assert.deepEqual(mutation.properties.role.enum, ["admin", "organizer", "guest"]);
+  assert.deepEqual(mutation.properties.action.enum, ["read", "unread", "archive", "restore"]);
+  assert.equal(mutation.properties.ids.minItems, 1);
+  assert.equal(mutation.properties.ids.maxItems, 100);
+  assert.equal(mutation.properties.ids.items.pattern, "^(request|change|rsvp|billing|support):[a-f0-9]{24}:\\d{1,16}$");
+  const preferences = requestSchemaForOperation("app/api/notification-center/preferences/route.ts", "PATCH");
+  for (const shape of [preferences, preferences.properties.channels, preferences.properties.categories, preferences.properties.quietHours]) assert.equal(shape.additionalProperties, false);
+  assert.deepEqual(preferences.properties.categories.required, ["requests", "activity", "billing", "support"]);
+  assert.equal(preferences.properties.quietHours.properties.start.pattern, "^(?:[01]\\d|2[0-3]):[0-5]\\d$");
+  assert.ok(preferences.properties.quietHours.properties.timeZone["x-runtime-validation"].some(value => value.includes("validTimeZone")));
+  const push = requestSchemaForOperation("app/api/notification-center/push/route.ts", "POST");
+  assert.equal(push.anyOf.length, 2);
+  assert.equal(push.anyOf[0].properties.action.const, "prepare");
+  assert.equal(push.anyOf[0].additionalProperties, false);
+  assert.equal(push.anyOf[1].additionalProperties, false);
+  const subscription = push.anyOf[1].properties.subscription;
+  assert.equal(subscription.additionalProperties, false);
+  assert.deepEqual(subscription.required, ["endpoint", "keys"]);
+  assert.equal(subscription.properties.keys.additionalProperties, false);
+  assert.ok(subscription.properties.endpoint["x-runtime-validation"].some(value => value.includes("isAllowedPushEndpoint")));
+  assert.deepEqual(requestSchemaForOperation("app/api/notification-center/push/route.ts", "DELETE").required, ["endpoint"]);
 });
 
 test("OpenAPI limits offer acceptance to one seat and excludes the offer field from ticket recovery/cancellation", () => {

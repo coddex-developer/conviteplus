@@ -9,10 +9,10 @@ import {cn} from "cn";
 
 type Props={
  id?:string;name?:string;value:string;onValueChange:(value:string)=>void;
- min?:string;max?:string;required?:boolean;disabled?:boolean;className?:string;
+ min?:string;max?:string;required?:boolean;disabled?:boolean;className?:string;timeZoneLabel?:string;
  "aria-label"?:string;"aria-invalid"?:AriaAttributes["aria-invalid"];
 };
-export function TimePicker({id:provided,name,value,onValueChange,min,max,required=false,disabled=false,className,"aria-label":label,"aria-invalid":externalInvalid}:Props){
+export function TimePicker({id:provided,name,value,onValueChange,min,max,required=false,disabled=false,className,timeZoneLabel="Horário de Brasília","aria-label":label,"aria-invalid":externalInvalid}:Props){
  const generated=useId(),id=provided??generated;
  const proxy=useRef<HTMLInputElement>(null),trigger=useRef<HTMLButtonElement>(null);
  const [open,setOpen]=useState(false),[hour,setHour]=useState(""),[minute,setMinute]=useState(""),[attempted,setAttempted]=useState(false);
@@ -32,7 +32,7 @@ export function TimePicker({id:provided,name,value,onValueChange,min,max,require
     <span className={value?"":"text-app-ink-muted"}>{value||"HH:mm"}</span><Clock3 aria-hidden="true" className="size-4 shrink-0"/>
    </DialogTrigger>
    <DialogContent className="w-[calc(100%-2rem)] max-w-[22rem] gap-4">
-    <DialogHeader><DialogTitle>Selecionar horário</DialogTitle><DialogDescription>Horário de Brasília · 24 horas</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle>Selecionar horário</DialogTitle><DialogDescription>{timeZoneLabel} · 24 horas</DialogDescription></DialogHeader>
     <div className="mx-auto grid w-full max-w-[17rem] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
      <TimeSegment label="Hora" value={hour} onChange={setHour} max={23}/>
      <span aria-hidden="true" className="mt-5 text-2xl font-semibold text-app-ink-muted">:</span>
