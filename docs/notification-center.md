@@ -12,7 +12,7 @@ A central reúne as atualizações do ConvitePlus em uma experiência comum para
 
 As três páginas aceitam `?preferencias=1` para abrir diretamente as preferências, inclusive a partir de um resumo por e-mail. Os links anteriores de categoria e leitura continuam aceitos nas páginas que já os ofereciam.
 
-O painel usa os tokens de aparência do aplicativo, com temas claro e escuro. No desktop, lista e detalhe podem aparecer lado a lado; em telas menores, o detalhe ocupa a área da lista e oferece retorno explícito. O sino usa um painel lateral com altura do dispositivo e se adapta à largura do celular. Áreas roláveis, estados vazios, tentativa novamente e indicação de carregamento fazem parte do componente compartilhado.
+O painel usa os tokens de aparência do aplicativo, com temas claro e escuro. No desktop, lista e detalhe podem aparecer lado a lado; em telas menores, o detalhe ocupa a área da lista e oferece retorno explícito. O sino abre um painel lateral no desktop e um modal centralizado em telas de até 767 px, com margens seguras, altura limitada à janela visível e rolagem interna. O cabeçalho e o rodapé permanecem acessíveis. Áreas roláveis, estados vazios, tentativa novamente e indicação de carregamento fazem parte do componente compartilhado.
 
 ### Encontrar uma atualização
 

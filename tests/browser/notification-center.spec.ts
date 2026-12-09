@@ -192,6 +192,17 @@ test("notification drawer preserves unread counts, traps focus and restores the 
   expect(bounds!.x).toBeGreaterThanOrEqual(-1);
   expect(bounds!.width).toBeLessThanOrEqual(viewport.width + 1);
   expect(bounds!.height).toBeLessThanOrEqual(viewport.height + 1);
+  expect(bounds!.y).toBeGreaterThanOrEqual(-1);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.height + 1);
+  if (viewport.width <= 767) {
+    expect(bounds!.x).toBeGreaterThanOrEqual(11);
+    expect(bounds!.y).toBeGreaterThanOrEqual(11);
+    expect(Math.abs(bounds!.x + bounds!.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(2);
+    expect(Math.abs(bounds!.y + bounds!.height / 2 - viewport.height / 2)).toBeLessThanOrEqual(2);
+  } else {
+    expect(Math.abs(bounds!.x + bounds!.width - viewport.width)).toBeLessThanOrEqual(2);
+  }
   await page.keyboard.press("Escape");
   await expect(drawer).not.toBeVisible();
   await expect(trigger).toBeFocused();

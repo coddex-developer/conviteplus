@@ -22,7 +22,7 @@ export function NotificationBell({ role }: { role: NotificationRole }) {
       {(unread > 0 || error) && <span className={styles.badge} aria-hidden="true">{error ? "!" : unread > 99 ? "99+" : unread}</span>}
     </ControlButton>
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className={styles.drawer} showCloseButton={false} initialFocus={close} finalFocus={trigger}>
+      <DialogContent viewportClassName={styles.drawerViewport} className={styles.drawer} showCloseButton={false} initialFocus={close} finalFocus={trigger}>
         <header className={styles.drawerHeader}>
           <div><DialogTitle className="text-xl tracking-tight">Notificações</DialogTitle><DialogDescription>Suas novidades, sem perder o que importa.</DialogDescription></div>
           <ControlButton ref={close} type="button" className={styles.iconButton} aria-label="Fechar notificações" onClick={() => setOpen(false)}><X size={19} aria-hidden="true" /></ControlButton>
