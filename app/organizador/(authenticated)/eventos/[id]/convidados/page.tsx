@@ -27,7 +27,6 @@ export default async function Page({ params, searchParams }: {
 
   return (
     <AppPage as="section" className="space-y-5">
-      <Link href={base} className="text-sm underline underline-offset-4">Voltar ao evento</Link>
       <div className="flex flex-wrap justify-between gap-3">
         <PageHeader eyebrow="Lista de presença" title="Convidados" description={`${data.eventName} · ${data.total} ${data.q || data.status ? "encontrados" : "na lista"}`} />
         <Link href={`${base}/imprimir${before ? `?antes=${before}` : ""}`} className={buttonVariants({ variant: "outline" })}>Preparar impressão</Link>

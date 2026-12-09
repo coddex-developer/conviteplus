@@ -1,7 +1,8 @@
 "use client";
 
 import { Tabs } from "@base-ui/react/tabs";
-import { CalendarDays, Package } from "lucide-react";
+import { PremiumCrown } from "@/components/ui/premium-crown";
+import { CreditCoins } from "@/components/ui/credit-coins";
 import type { ReactNode } from "react";
 
 export function PlanTypeTabs({ monthly, packages, defaultType }: {
@@ -10,8 +11,8 @@ export function PlanTypeTabs({ monthly, packages, defaultType }: {
   defaultType: "monthly" | "package";
 }) {
   const types = [
-    { key: "monthly", title: "Assinatura mensal", description: "Cobrança recorrente para publicar com frequência.", icon: CalendarDays, content: monthly },
-    { key: "package", title: "Pacote avulso", description: "Compra única. Cada crédito publica um convite.", icon: Package, content: packages },
+    { key: "monthly", title: "Assinatura mensal", description: "Para publicar com frequência.", icon: PremiumCrown, content: monthly },
+    { key: "package", title: "Créditos", description: "Compra única, use quando precisar.", icon: CreditCoins, content: packages },
   ] as const;
 
   return (
@@ -20,7 +21,7 @@ export function PlanTypeTabs({ monthly, packages, defaultType }: {
         {types.map(({ key, title, description, icon: Icon }) => (
           <Tabs.Tab key={key} value={key} className="group flex items-start gap-3 rounded-app-xl border border-app-line bg-app-surface p-4 text-left outline-none hover:border-app-brand/50 focus-visible:ring-2 focus-visible:ring-app-brand data-active:border-app-brand data-active:bg-app-brand-soft/60">
             <span className="grid size-10 shrink-0 place-items-center rounded-app-lg bg-app-surface-muted text-app-ink-muted group-data-active:bg-app-brand group-data-active:text-app-brand-fg">
-              <Icon aria-hidden="true" className="size-5" />
+              <Icon size={26} />
             </span>
             <span className="min-w-0">
               <span className="block font-heading text-base font-semibold text-app-ink">{title}</span>

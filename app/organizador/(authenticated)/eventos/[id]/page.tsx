@@ -10,6 +10,7 @@ import TicketEventDashboard from "@/components/organizer/ticket-event-dashboard"
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import { EventDetailClient } from "@/components/dashboard/event-detail-client";
+import { createInvitationToken } from "@/lib/invitation-token";
 import { getEffectivePublicationStatus } from "@/lib/event-publication-status";
 import { getOrganizerPageEvent } from "@/lib/organizer-page";
 import EventLoading from "./loading";
@@ -28,7 +29,7 @@ async function OrganizerEventDetail({ params }: Props) {
     return <AppPage as="section" className="space-y-6"><PageHeader eyebrow="Visão geral" title={event.eventName} description="Acompanhe a preparação, as inscrições e as entradas." actions={<Link href={`/organizador/eventos/${id}/relatorio`} className={buttonVariants({ variant: "outline" })}>Ver relatório</Link>} /><EventNextSteps input={data.journey} /><TicketEventDashboard eventId={id} organizationId={String(scope.organizationId)} /></AppPage>;
   }
   const data = await organizerEventReport(id);
-  return <EventDetailClient eventId={id} organizer publicationStatus={publicationStatus} organizerIntro={<EventNextSteps input={data.journey} />} />;
+  return <EventDetailClient eventId={id} organizer publicationStatus={publicationStatus} publicInvitationHref={publicationStatus === "published" ? `/convite/${encodeURIComponent(id)}?token=${encodeURIComponent(createInvitationToken(id))}` : undefined} organizerIntro={<EventNextSteps input={data.journey} />} />;
 }
 
 export default function Page({ params }: Props) {

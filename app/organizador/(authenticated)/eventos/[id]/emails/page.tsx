@@ -51,7 +51,6 @@ async function History({ params, searchParams }: Props) {
 
   return (
     <AppPage as="section" className="mx-auto max-w-4xl space-y-5">
-      <Link href={`/organizador/eventos/${id}`} className="text-sm underline underline-offset-4">Voltar ao evento</Link>
       <PageHeader eyebrow="Comunicação" title="Histórico de e-mails" description={`Envios do evento “${event.eventName}”. “Aceito pelo provedor” não confirma leitura nem entrega.`} actions={!event.archivedAt && <Link href={`/organizador/eventos/${id}/aviso`} className={buttonVariants({ variant: "outline" })}>Preparar novo aviso</Link>} />
       <nav aria-label="Filtrar por estado" className="flex flex-wrap gap-2 text-sm">
         {[["", "Todos"], ...Object.entries(statuses).map(([key, [label]]) => [key, label])].map(([key, label]) => (

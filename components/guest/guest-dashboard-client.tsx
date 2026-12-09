@@ -7,6 +7,9 @@ import {
   CalendarDays,
   ChevronRight,
   MapPin,
+  Mail,
+  Ticket,
+  CircleCheck,
   Search,
   XCircle,
 } from "lucide-react";
@@ -19,6 +22,7 @@ import { useGuestSettings } from "@/components/guest/contexts/GuestSettingsConte
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
 import { PageHeader } from "@/components/ui/page-header";
+import { DashboardWelcome, DashboardMetric } from "@/components/dashboard/dashboard-welcome";
 import { guestEventFilter, guestEventMatches, guestEventTime, guestFilterHref, needsGuestResponse, sortGuestEvents } from "@/features/guest/ui/guest-presentation";
 
 type GuestResponse = {
@@ -238,19 +242,29 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
   const currentList = guestFilterHref("/convidado/convites", searchQuery, selectedFilter);
   const detailHref = (id: string) => `/convidado/convites/${id}?${new URLSearchParams({ returnTo: currentList })}`;
 
-  return <AppPage className="space-y-7" data-guest-journey={view}>
-    <PageHeader eyebrow="Área do convidado" title={view === "events" ? "Meus convites" : `Olá${account.name ? `, ${account.name}` : ""}!`}
-      description={view === "events" ? "Encontre seus eventos e consulte a resposta registrada em cada convite." : "Seu próximo compromisso e as respostas que ainda precisam de atenção."}
-      actions={ticketingEnabled ? <Link href="/convidado/ingressos" className="inline-flex min-h-11 items-center rounded-xl border border-app-line bg-app-surface px-4 text-sm font-semibold">Abrir meus ingressos</Link> : undefined} />
+  return <AppPage className="space-y-5 sm:space-y-7" data-guest-journey={view}>
+    {view === "overview" ? <>
+      <DashboardWelcome role="guest" name={account.name} />
+      <section aria-label="Seus convites e ingressos" className="grid grid-cols-2 gap-3">
+        <DashboardMetric label="Meus convites" value={data.responses.length} href="/convidado/convites" icon={Mail} tone="lilac" />
+        {ticketingEnabled ? <DashboardMetric label="Meus ingressos" value={<span className="text-sm sm:text-base">Abrir carteira</span>} href="/convidado/ingressos" icon={Ticket} tone="green" /> : <DashboardMetric label="Presença confirmada" value={data.responses.filter(item => item.status === "confirmed").length} href="/convidado/convites?status=confirmed" icon={CircleCheck} tone="green" />}
+      </section>
+    </> : <PageHeader eyebrow="Área do convidado" title="Meus convites" description="Encontre seus eventos e consulte a resposta registrada em cada convite."
+      actions={ticketingEnabled ? <Link href="/convidado/ingressos" className="inline-flex min-h-11 items-center rounded-xl border border-app-line bg-app-surface px-4 text-sm font-semibold">Abrir meus ingressos</Link> : undefined} />}
     {googleErrorMessage && <p className="rounded-xl border border-app-warning bg-app-warning-soft p-4 text-sm text-app-warning-ink" role="alert">{googleErrorMessage}</p>}
 
     {view === "overview" && <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <AppSurface aria-labelledby="next-event-title" className="space-y-4 p-5 sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-app-brand-ink">Próximo evento</p>
         {nextEvent ? <>
-          <h2 id="next-event-title" className="break-words font-heading text-2xl font-semibold">{nextEvent.event.eventName}</h2>
-          <p className="flex items-center gap-2 text-sm"><CalendarDays aria-hidden="true" className="size-4 shrink-0" />{formatEventDate(nextEvent.event.dateOfEvent)} · {nextEvent.event.timeOfEvent}</p>
-          <p className="text-sm text-app-ink-muted">Sua resposta: <strong className="text-app-ink">{responseLabels[nextEvent.status]}</strong></p>
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1 space-y-2">
+              <h2 id="next-event-title" className="break-words font-heading text-xl font-bold sm:text-2xl">{nextEvent.event.eventName}</h2>
+              {!nextEvent.event.deadlinePassed && <p className="flex flex-wrap items-center gap-2 text-sm"><CalendarDays aria-hidden="true" className="size-4 shrink-0" />{formatEventDate(nextEvent.event.dateOfEvent)} · {nextEvent.event.timeOfEvent}</p>}
+              <p className="text-sm text-app-ink-muted">Sua resposta: <strong className={nextEvent.status === "confirmed" ? "text-app-success-ink" : "text-app-ink"}>{responseLabels[nextEvent.status]}</strong></p>
+            </div>
+            {nextEvent.event.image && !nextEvent.event.deadlinePassed && <div aria-hidden="true" className="size-20 shrink-0 rounded-xl bg-app-surface-muted bg-cover bg-center sm:size-24" style={{backgroundImage: `url("${nextEvent.event.image}")`}} />}
+          </div>
           <Link href={detailHref(nextEvent.eventId)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-app-brand px-4 text-sm font-semibold text-app-brand-fg">{needsGuestResponse(nextEvent, now) ? "Responder ao convite" : "Ver detalhes do evento"}<ChevronRight aria-hidden="true" className="size-4" /></Link>
         </> : <><h2 id="next-event-title" className="font-heading text-xl font-semibold">Sua agenda está livre</h2><p className="text-sm leading-6 text-app-ink-muted">Os convites vinculados ao seu e-mail aparecerão aqui. Se recebeu um link, abra-o para responder.</p><Link href="/convidado/convites" className="inline-flex min-h-11 items-center text-sm font-semibold text-app-brand-ink">Consultar todos os convites</Link></>}
       </AppSurface>
@@ -284,6 +298,7 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
       <h2 id="participation-title" className="font-heading text-xl font-semibold">Pedidos de participação</h2><p className="text-sm text-app-ink-muted">Acompanhe a decisão do organizador. Solicitar participação ainda não confirma sua presença.</p>
       <AppSurface className="divide-y divide-app-line">{data.requests.map(request => <div key={request._id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0">{request.event.published ? <Link className="break-words font-semibold text-app-brand-ink" href={`/e/${request.eventId}`}>{request.event.eventName}</Link> : <p className="break-words font-semibold">{request.event.eventName}</p>}<p className="mt-1 text-sm text-app-ink-muted">{requestLabels[request.status]}</p></div>{request.status === "pending" && <ControlButton type="button" disabled={cancellingRequestId === request._id} onClick={() => void cancelParticipationRequest(request)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-app-line px-3 text-sm font-semibold text-app-danger-ink"><XCircle aria-hidden="true" className="size-4" />{cancellingRequestId === request._id ? "Cancelando…" : "Cancelar solicitação"}</ControlButton>}</div>)}</AppSurface>
     </section>}
+    {view === "overview" && ticketingEnabled && <AppSurface className="p-4"><Link href="/convidado/ingressos" className="flex min-h-11 items-center gap-3 font-semibold"><Ticket aria-hidden="true" className="size-5 text-app-brand-ink" /><span className="min-w-0 flex-1">Histórico de compras e ingressos</span><ChevronRight aria-hidden="true" className="size-4 shrink-0" /></Link></AppSurface>}
     {view === "overview" && <AppSurface className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">Seus dados de contato</h2><p className="mt-1 text-sm text-app-ink-muted">{!account.phone ? "Adicionar telefone é opcional. Você pode atualizar seus dados quando quiser." : "Mantenha o e-mail e o telefone atualizados para receber informações dos eventos."}</p></div><ControlButton type="button" onClick={openSettings} className="min-h-11 shrink-0 rounded-xl border border-app-line px-4 text-sm font-semibold">Revisar minha conta</ControlButton></AppSurface>}
   </AppPage>;
 }

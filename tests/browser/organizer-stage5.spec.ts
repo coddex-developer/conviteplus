@@ -53,7 +53,7 @@ test("organizer finance, account and task destinations remain readable in both t
   test.setTimeout(120000);
   await page.setViewportSize({ width: info.project.name === "desktop" ? 1440 : 320, height: 1000 });
   const routes = [
-    ["inicio", "/organizador", "Seus próximos momentos"],
+    ["inicio", "/organizador", "Próximos eventos"],
     ["recebimentos", "/organizador/ingressos/recebimentos", "Recebimentos"],
     ["relatorio", `/organizador/eventos/${ticket}/relatorio`, "Relatório do evento"],
     ["convidados", `/organizador/eventos/${rsvp}/convidados`, "Convidados"],
@@ -74,4 +74,44 @@ test("organizer finance, account and task destinations remain readable in both t
       await page.screenshot({ path: info.outputPath(`${name}-${theme}.png`), fullPage: true });
     }
   }
+});
+
+test("event toolbar keeps category icons and smoothly fits search and filter actions", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 560 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/organizador/eventos");
+  const toolbar = page.locator("[data-events-toolbar]");
+  await expect(toolbar).toHaveAttribute("data-compact", "false");
+  const categories = toolbar.getByRole("navigation", {name:"Tipo de evento"});
+  await expect(categories.getByRole("link")).toHaveCount(3);
+  await expect(categories.locator("svg")).toHaveCount(3);
+  await expect(toolbar.getByRole("searchbox")).toBeVisible();
+  const searchForm = toolbar.getByRole("search", { name: "Buscar eventos" });
+  const submit = searchForm.getByRole("button", { name: "Buscar", exact: true });
+  const filter = searchForm.getByRole("button", { name: "Filtros" });
+  await expect(submit).toBeVisible();
+  await expect(filter).toBeVisible();
+  const inputBounds = await searchForm.getByRole("searchbox").boundingBox();
+  const submitBounds = await submit.boundingBox();
+  const filterBounds = await filter.boundingBox();
+  expect(inputBounds && submitBounds && filterBounds).toBeTruthy();
+  expect(inputBounds!.x + inputBounds!.width).toBeLessThanOrEqual(submitBounds!.x);
+  expect(submitBounds!.x + submitBounds!.width).toBeLessThanOrEqual(filterBounds!.x);
+  await expect(searchForm.locator("input + svg")).toHaveAttribute("aria-hidden", "true");
+  expect(await searchForm.locator("input + svg").evaluate(el => getComputedStyle(el).pointerEvents)).toBe("none");
+  await page.evaluate(() => { document.querySelector("#main-content")?.setAttribute("style","min-height: 1800px"); window.scrollTo(0, 500); });
+  await expect(toolbar).toHaveAttribute("data-compact", "true");
+  await expect(toolbar.getByRole("button", {name:"Abrir busca de eventos"})).toBeVisible();
+  await expect(categories.locator("svg").first()).toBeVisible();
+  await expect(categories.locator("svg").last()).toBeVisible();
+  await expect.poll(() => toolbar.locator(".cp-events-toolbar-row").evaluate(el => getComputedStyle(el).gridTemplateColumns)).toMatch(/100px$/);
+  expect(await toolbar.locator(".cp-events-toolbar-row").evaluate(el => getComputedStyle(el).transitionDuration)).not.toBe("0s");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await toolbar.getByRole("button", {name:"Abrir busca de eventos"}).click();
+  await expect(toolbar.getByRole("searchbox")).toBeFocused();
+  await expect(submit).toBeVisible();
+  await toolbar.getByRole("button",{name:"Fechar busca"}).click();
+  await page.evaluate(() => window.scrollTo(0,0));
+  await expect(toolbar).toHaveAttribute("data-compact","false");
+  await expect(submit).toBeVisible();
 });

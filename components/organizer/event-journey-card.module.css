@@ -1,0 +1,28 @@
+.card{position:relative;isolation:isolate;display:flex;min-width:0;max-width:100%;overflow:hidden;border:1px solid #b685ed;border-radius:1.4rem;background:#301139;color:#fff;box-shadow:0 8px 24px #5b21b51a}
+.ticket{background:#071033;border-color:#7855f0}
+.art,.shade{position:absolute;inset:0;pointer-events:none;z-index:-1}
+.art{background-repeat:no-repeat;background-size:auto 100%;background-position:right center}
+.invitation .art{background-image:url("/images/journeys/invitation.webp")}
+.ticket .art{background-image:url("/images/journeys/ticket.webp")}
+.invitation .shade{background:linear-gradient(90deg,#321139 0%,#42164bea 38%,#42164bb3 63%,#32113919 100%),linear-gradient(0deg,#3011397d,transparent 50%)}
+.ticket .shade{background:linear-gradient(90deg,#071033 0%,#08133aee 37%,#08133ab8 65%,#08133a12 100%),linear-gradient(0deg,#07103399,transparent 55%)}
+.content{display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:.7rem;min-width:0;padding:clamp(1rem,3.5vw,1.65rem);width:100%;max-width:100%}
+.icon{display:grid;place-items:center;flex:none;width:2.6rem;height:2.6rem;border-radius:.8rem;background:#e9c9f1;color:#511c70}
+.ticket .icon{background:#c9c3ff;color:#21165e}
+.title{font-family:var(--font-heading);font-size:clamp(1.25rem,4.8vw,1.8rem);font-weight:800;line-height:1.17;letter-spacing:-.025em;overflow-wrap:anywhere;text-shadow:0 1px 4px #0008}
+.description{max-width:24rem;font-size:.875rem;line-height:1.5;color:#fff;text-shadow:0 1px 5px #000b}
+.features{display:grid;gap:.5rem;margin:.15rem 0 .4rem;padding:0;list-style:none;max-width:25rem}
+.features li{display:flex;align-items:flex-start;gap:.45rem;min-width:0;font-size:.83rem;line-height:1.4;color:#fff;text-shadow:0 1px 5px #000b}
+.features li svg{flex:none;margin-top:.1rem}
+.features li span{min-width:0;overflow-wrap:anywhere}
+.footer{display:flex;flex-direction:column;align-items:flex-start;gap:.45rem;margin-top:auto;width:100%;min-width:0}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:44px;max-width:100%;padding:.7rem 1rem;border-radius:999px;border:1px solid #e5caff;background:#fff;color:#5b139b;font-weight:750;font-size:.88rem;line-height:1.25;transition:transform 180ms ease,background 180ms ease;overflow-wrap:anywhere}
+.cta svg{flex:none}
+.ticket .cta{background:linear-gradient(180deg,#a83eea,#6514ba);color:#fff;border-color:#e0aaff}
+.cta:hover{transform:translateY(-1px)}
+.cta:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.unavailable{font-size:.875rem;font-weight:700;color:#fff}
+.reason{font-size:.78rem;line-height:1.4;color:#fff;max-width:25rem}
+@media(min-width:640px){.content{min-height:20rem}.description{font-size:1rem;max-width:66%}.features{max-width:74%}.features li{font-size:.9rem}.cta{font-size:.95rem}}
+@media(max-width:380px){.art{background-position:75% center}.invitation .shade{background:linear-gradient(90deg,#321139fa,#42164bd6 55%,#3211398c)}.ticket .shade{background:linear-gradient(90deg,#071033fa,#08133ad9 55%,#08133a8c)}.content{gap:.6rem}.features li{font-size:.8rem}}
+@media(prefers-reduced-motion:reduce){.cta{transition:none}.cta:hover{transform:none}}

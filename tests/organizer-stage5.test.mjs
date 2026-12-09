@@ -4,7 +4,7 @@ import { test } from "vitest";
 import nextServer from "next/server.js";
 import { importSecurityModule } from "./helpers/security-module-vitest.mjs";
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
-import { organizerListHref, organizerListQuery, organizerReturnHref, literalSearch } from "../features/events/domain/organizer-list-query";
+import { organizerListHref, organizerListQuery, organizerReturnHref, literalSearch, organizerPageNumber, paginationWindow } from "../features/events/domain/organizer-list-query";
 import { eventJourney } from "../features/events/domain/event-journey";
 import { eventCopyFields, CopyEventInput } from "../features/events/domain/event-copy";
 
@@ -150,4 +150,15 @@ test("ticket messages select the current verified holder and suppress transfers 
   assert.equal(updates.at(-1).update.$set.status, "skipped"); assert.equal(updates.at(-1).update.$set.email, "");
   active = false;
   assert.equal((await service.sendEventBroadcast(input)).reason, "event_inactive");
+});
+
+test("numbered event pagination preserves filters and clamps out-of-range requests", () => {
+  const q = organizerListQuery({q:"Festa", modalidade:"ingressos", arquivados:"1", pagina:"4"});
+  assert.equal(q.page,4);
+  assert.equal(organizerReturnHref(organizerListHref(q)),organizerListHref(q));
+  assert.equal(organizerListHref(q,{page:1,before:undefined}),"/organizador/eventos?q=Festa&modalidade=ingressos&arquivados=1");
+  assert.equal(organizerListQuery({pagina:"-2"}).page,undefined);
+  assert.equal(organizerPageNumber(99,48),5);
+  assert.equal(organizerPageNumber(3,0),1);
+  assert.deepEqual(paginationWindow(5,10),[1,"gap",4,5,6,"gap",10]);
 });

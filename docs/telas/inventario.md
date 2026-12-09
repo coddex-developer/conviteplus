@@ -82,7 +82,7 @@ Sinais **diretos** observados pelo scanner: — significa não detectado no arqu
 | `/organizador/eventos/[id]/personalizar` | redirect para editor | — | — | — | — | — | — | — | — | — |
 | `/organizador/eventos/[id]/portaria` | operação | — | sim | — | — | — | — | — | — | — |
 | `/organizador/eventos/[id]/presentes` | lista | sim | sim | — | — | — | — | — | — | — |
-| `/organizador/eventos/[id]/visualizar` | experiência pública/prévia | sim | — | — | — | — | — | — | — | — |
+| `/organizador/eventos/[id]/visualizar` | prévia privada de rascunho / redirecionamento do publicado | sim | — | — | — | — | — | — | — | — |
 | `/organizador/eventos/novo` | formulário | sim | sim | — | — | — | — | — | — | — |
 | `/organizador/eventos` | lista | — | sim | — | — | — | — | — | — | — |
 | `/organizador/ingressos/recebimentos` | financeiro | — | sim | — | — | — | — | — | — | — |

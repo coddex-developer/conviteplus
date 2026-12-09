@@ -1,6 +1,7 @@
 "use client";
 import { ControlButton, ControlInput } from "@/components/ui/controls";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -14,14 +15,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { EditGuestForm } from "@/components/dashboard/edit-guest-dialog";
+import { GuestListPagination } from "@/components/dashboard/guest-list-pagination";
 import {
   EventDetails,
   ManagedGuest,
   GuestStatus,
 } from "@/lib/event-management-types";
 import { normalizePhone } from "@/lib/phone";
-
-const PAGE_SIZE = 10;
 
 const labels: Record<GuestStatus, string> = {
   pending: "Pendente",
@@ -52,6 +52,7 @@ type Props = {
   maxCompanionsPerGuest?: number | null;
   onUpdated: () => void;
   organizer?: boolean;
+  headingActions?: ReactNode;
 };
 
 type ModalMode = "actions" | "edit" | "contact" | "delete";
@@ -84,55 +85,6 @@ function ActionIcon({ kind }: { kind: "edit" | "contact" }) {
   );
 }
 
-function Pagination({
-  page,
-  totalPages,
-  total,
-  onPageChange,
-}: {
-  page: number;
-  totalPages: number;
-  total: number;
-  onPageChange: (page: number) => void;
-}) {
-  if (totalPages <= 1) return null;
-
-  const firstItem = (page - 1) * PAGE_SIZE + 1;
-  const lastItem = Math.min(page * PAGE_SIZE, total);
-
-  return (
-    <nav
-      aria-label="Paginação da lista de convidados"
-      className="flex flex-col gap-3 border-t border-border/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
-    >
-      <p className="text-xs text-muted-foreground">
-        Exibindo {firstItem}–{lastItem} de {total}
-      </p>
-      <div className="flex items-center justify-between gap-2 sm:justify-end">
-        <Button
-          disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
-          size="sm"
-          variant="outline"
-        >
-          Anterior
-        </Button>
-        <span aria-live="polite" className="min-w-20 text-center text-xs text-muted-foreground">
-          Página {page} de {totalPages}
-        </span>
-        <Button
-          disabled={page >= totalPages}
-          onClick={() => onPageChange(page + 1)}
-          size="sm"
-          variant="outline"
-        >
-          Próxima
-        </Button>
-      </div>
-    </nav>
-  );
-}
-
 export function GuestList({
   guests: initialGuests,
   eventId,
@@ -140,10 +92,14 @@ export function GuestList({
   maxCompanionsPerGuest,
   onUpdated,
   organizer = false,
+  headingActions,
 }: Props) {
   const router = useRouter();
   const [guests, setGuests] = useState(initialGuests);
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<GuestStatus | "all">("all");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(initialGuests.length);
@@ -269,31 +225,33 @@ export function GuestList({
     : null;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-border/70 bg-card">
-      <div className="flex flex-col gap-4 border-b border-border/70 p-5 sm:p-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <section className="min-w-0 w-full max-w-full overflow-hidden rounded-2xl border border-border/70 bg-card" data-event-guests>
+      <div className="flex min-w-0 flex-col gap-3 border-b border-border/70 p-3 sm:p-5">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-heading text-xl font-semibold">Lista de convidados</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {total} {total === 1 ? "pessoa cadastrada" : "pessoas cadastradas"}
-            </p>
+            <h2 className="font-heading text-lg font-semibold sm:text-xl">{organizer ? "Convidados" : "Lista de convidados"}</h2>
+            {(!organizer || query.trim() || filter !== "all") && <p className="mt-1 text-sm text-muted-foreground">
+              {total} {total === 1 ? "pessoa encontrada" : "pessoas encontradas"}
+            </p>}
           </div>
-          <label className="relative block w-full sm:max-w-xs">
-            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-lg text-muted-foreground">
-              ⌕
-            </span>
+          {headingActions && <div className="flex min-w-0 flex-wrap items-center gap-2">{headingActions}</div>}
+          {!organizer && <label className="relative block w-full sm:w-80">
+            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-lg text-muted-foreground">⌕</span>
             <span className="sr-only">Buscar convidado</span>
-            <ControlInput
-              className="h-10 w-full rounded-xl border border-border/80 bg-background pl-10 pr-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/10"
-              onChange={(event) => updateQuery(event.target.value)}
-              placeholder="Buscar nome ou telefone..."
-              type="search"
-              value={query}
-            />
-          </label>
+            <ControlInput className="h-10 w-full rounded-xl border border-border/80 bg-background pl-10 pr-3 text-sm outline-none focus:border-primary" onChange={event => updateQuery(event.target.value)} placeholder="Buscar nome ou telefone..." type="search" value={query}/>
+          </label>}
         </div>
-
-        <div aria-label="Filtrar convidados por status" className="flex gap-2 overflow-x-auto pb-1">
+        {organizer ? <>
+          <div className="flex min-w-0 max-w-full items-center gap-2" data-guest-toolbar>
+            <Button type="button" variant="outline" className="min-h-11 shrink-0 gap-1.5 px-2.5 sm:px-3" onClick={()=>setFiltersOpen(true)} aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z"/></svg><span className="text-xs sm:text-sm">Filtros</span>{filter!=="all"&&<span className="size-2 rounded-full bg-primary" aria-label="Filtro ativo"/>}</Button>
+            <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" aria-label="Pesquisar convidados" aria-expanded={searchOpen} onClick={()=>{if(searchOpen){updateQuery("");setSearchOpen(false)}else{setSearchOpen(true);requestAnimationFrame(()=>searchRef.current?.focus())}}}><Search aria-hidden="true" className="size-4"/></Button>
+            <label className={`relative block min-w-0 overflow-hidden transition-[flex-basis,opacity] duration-300 motion-reduce:transition-none ${searchOpen?"flex-1 basis-full opacity-100":"w-0 basis-0 opacity-0"}`}>
+              <span className="sr-only">Buscar convidado</span>
+              <ControlInput className="h-11 w-full min-w-0 rounded-xl border border-border/80 bg-background px-3 text-sm outline-none focus:border-primary" ref={searchRef} tabIndex={searchOpen?0:-1} onChange={event=>{setSearchOpen(true);updateQuery(event.target.value)}} placeholder="Buscar convidado..." type="search" value={query}/>
+            </label>
+          </div>
+          <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}><DialogContent className="max-w-sm"><DialogHeader><DialogTitle>Filtrar convidados</DialogTitle><DialogDescription>Selecione o estado da resposta.</DialogDescription></DialogHeader><div className="grid gap-2">{filters.map(item=><ControlButton key={item.value} type="button" aria-pressed={filter===item.value} className={`min-h-11 rounded-xl border px-3 text-left text-sm font-semibold ${filter===item.value?"border-primary bg-primary/10 text-primary":"border-border bg-card"}`} onClick={()=>{selectFilter(item.value);setFiltersOpen(false)}}>{item.label}</ControlButton>)}</div></DialogContent></Dialog>
+        </> : <div aria-label="Filtrar convidados por status" className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1">
           {filters.map((item) => (
             <ControlButton
               aria-pressed={filter === item.value}
@@ -309,7 +267,7 @@ export function GuestList({
               {item.label}
             </ControlButton>
           ))}
-        </div>
+        </div>}
       </div>
 
       {loading ? (
@@ -325,7 +283,7 @@ export function GuestList({
         <div className="divide-y divide-border/70">
           {guests.map((guest) => (
             <article
-              className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+              className="flex min-w-0 flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"
               key={guest._id}
             >
               <div className="flex min-w-0 items-center gap-3">
@@ -354,8 +312,8 @@ export function GuestList({
                   )}
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-3 pl-[52px] sm:pl-0">
-                <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center justify-between gap-2 pl-0 min-[360px]:pl-[52px] sm:pl-0">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   {guest.status === "confirmed" && guest.companionCount > 0 && (
                     <span className="text-xs text-muted-foreground">
                       +{guest.companionCount} acompanhante{guest.companionCount === 1 ? "" : "s"}
@@ -367,7 +325,7 @@ export function GuestList({
                 </div>
                 <Button
                   aria-label={`Abrir opções de ${guest.name}`}
-                  className="size-9"
+                  className="size-9 shrink-0"
                   onClick={() => openActions(guest)}
                   size="icon"
                   variant="ghost"
@@ -385,7 +343,7 @@ export function GuestList({
       )}
 
       {!loading && (
-        <Pagination
+        <GuestListPagination
           onPageChange={setPage}
           page={page}
           total={total}

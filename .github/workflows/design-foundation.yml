@@ -28,7 +28,7 @@ jobs:
       - name: Enforce zero raw controls outside UI and prevent native alerts/calendars
         run: node scripts/audit-form-controls.mjs
       - name: Save actionable form migration inventory
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-form-migration-inventory
           path: test-results/form-migration/inventory.json
@@ -80,7 +80,7 @@ jobs:
           TICKETING_SALES_PAUSED: 'true'
       - name: Save catalog evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-foundation-visual
           path: |

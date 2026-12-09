@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import {writeFile} from "node:fs/promises";
 const origin="http://127.0.0.1:3100";
 const eventId="650000000000000000000001";
-const roles=[{role:"organizer",letter:"A",path:"/organizador",login:"/entrar",heading:/^Seus próximos momentos$/},{role:"guest",letter:"E",path:"/convidado",login:"/convidado/entrar",heading:/^Olá, CI private guest 21!$/},{role:"admin",letter:"D",path:"/admin",login:"/admin/entrar",heading:/^Visão geral$/}] as const;
+const roles=[{role:"organizer",letter:"A",path:"/organizador",login:"/entrar",heading:/^Olá, CI!$/},{role:"guest",letter:"E",path:"/convidado",login:"/convidado/entrar",heading:/^Olá, CI!$/},{role:"admin",letter:"D",path:"/admin",login:"/admin/entrar",heading:/^Visão geral$/}] as const;
 function requireCI(){
  if(process.env.TICKETING_ISOLATED_TEST_DATABASE!=="true"||process.env.JWT_SECRET!=="ci-only-not-a-real-secret-0123456789")throw Error("Isolated CI required");
 }
@@ -41,7 +41,7 @@ for(const r of roles){
 test("optional guest contact details stay accessible without interrupting the panel",async({context,page})=>{
  await session(context,"guest","F");
  await page.goto("/convidado");
- await expect(page.getByRole("heading",{name:"Olá, CI private guest 22!",exact:true})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Olá, CI!",exact:true})).toBeVisible();
  await expect(page.getByRole("dialog")).toHaveCount(0);
  await expect(page.getByText("Adicionar telefone é opcional. Você pode atualizar seus dados quando quiser.",{exact:true})).toBeVisible();
  await page.getByRole("button",{name:"Revisar minha conta",exact:true}).click();
@@ -50,11 +50,11 @@ test("optional guest contact details stay accessible without interrupting the pa
  await expect(settings.getByRole("textbox",{name:"Nome completo",exact:true})).toHaveValue("CI private guest 22");
  await page.keyboard.press("Escape");
  await expect(settings).toHaveCount(0);
- await expect(page.getByRole("heading",{name:"Olá, CI private guest 22!",exact:true})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Olá, CI!",exact:true})).toBeVisible();
  await context.clearCookies();
  await session(context,"guest","E");
  await page.goto("/convidado");
- await expect(page.getByRole("heading",{name:"Olá, CI private guest 21!",exact:true})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Olá, CI!",exact:true})).toBeVisible();
  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 test("organizer event API isolates tenants and rejects other session roles",async({playwright})=>{

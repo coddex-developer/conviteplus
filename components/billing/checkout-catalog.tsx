@@ -3,22 +3,22 @@ import { ControlButton } from "@/components/ui/controls";
 import { requestTimeMs } from "@/lib/server-request-time";
 import { BillingComingSoon } from "@/components/billing/billing-coming-soon";
 import Link from "next/link";
-import Image from "next/image";
-import { Check, Crown, Ticket } from "lucide-react";
+import { Check } from "lucide-react";
+import { PremiumCrown } from "@/components/ui/premium-crown";
+import { CreditCoins } from "@/components/ui/credit-coins";
 import type { Types } from "mongoose";
 import { CheckoutButton } from "@/components/billing/checkout-button";
 import { PlanTypeTabs } from "@/components/billing/plan-type-tabs";
 import { Badge } from "@/components/ui/badge";
 import { getBillingCatalog } from "@/lib/billing/catalog-service";
 import { formatBrl } from "@/lib/billing-display";
+import { offerBenefits } from "@/lib/billing/offer-benefits";
 import { checkoutPath } from "@/lib/checkout-return-path";
 import { mercadoPagoActiveMode, mercadoPagoCheckoutUrl } from "@/lib/mercado-pago";
 import { checkoutUnavailableMessage, getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
 import CheckoutOrderDB from "@/models/CheckoutOrderDB";
 import CheckoutChargeDB from "@/models/CheckoutChargeDB";
 
-const monthlyPhotos = ["/invite-assets/casal.jpg", "/invite-assets/buque.jpg", "/invite-assets/festa.jpg"];
-const packagePhotos = ["/invite-assets/bolo.jpg", "/invite-assets/baloes.jpg", "/invite-assets/mesa.jpg"];
 
 const paymentLabels: Record<string, string> = {
   approved: "Pagamento aprovado", pending: "Aguardando confirmação", in_process: "Em análise",
@@ -40,49 +40,34 @@ function PlanOptions({ offers, monthly, available, testMode }: {
     <div className="space-y-3">
       {!available && <p className="rounded-app-xl border border-app-line bg-app-surface px-4 py-3 text-sm text-app-ink-muted">{checkoutUnavailableMessage}</p>}
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-        {offers.map((plan, index) => {
-          const features = [
-            monthly
-              ? (plan.maxActiveEvents === null ? "Eventos ativos ilimitados" : `Até ${plan.maxActiveEvents} ${plan.maxActiveEvents === 1 ? "evento ativo" : "eventos ativos"} ao mesmo tempo`)
-              : `${plan.maxActiveEvents} ${plan.maxActiveEvents === 1 ? "crédito" : "créditos"} de publicação`,
-            `Até ${plan.peoplePerEvent} pessoas por evento`,
-            ...(!monthly ? [
-              "Créditos sem prazo de validade",
-              "Publicação sem prazo financeiro de validade",
-            ] : []),
-          ];
+        {offers.map((plan) => {
+          const features = offerBenefits(plan, monthly);
 
           return (
-            <AppSurface as="article" key={String(plan._id)} className={`group flex min-w-0 flex-col overflow-hidden transition hover:shadow-app-md ${available ? "" : "border-app-line bg-app-surface-muted/50 opacity-55 grayscale"}`}>
-              <div aria-hidden="true" className={`relative flex h-32 items-center justify-between overflow-hidden px-5 sm:px-6 ${monthly ? "bg-app-brand-soft text-app-brand-ink" : "bg-app-accent-soft text-app-accent-ink"}`}>
-                <div className="relative z-10 space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em]">{monthly ? "ConvitePlus · Mensal" : "ConvitePlus · Avulso"}</p>
-                  <p className="max-w-40 font-heading text-lg font-semibold leading-tight">{monthly ? "Celebre mais, organize melhor" : "Sua próxima celebração"}</p>
+            <AppSurface as="article" key={String(plan._id)} className={`group flex min-w-0 flex-col overflow-hidden rounded-[1.5rem] border transition hover:shadow-app-md ${monthly ? "cp-plan-gold cp-plan-card" : "cp-plan-violet cp-plan-card"} ${available ? "" : "opacity-60"}`}>
+              <div className={`relative isolate flex min-h-40 items-center justify-between gap-3 overflow-hidden px-5 py-5 sm:px-6 cp-plan-banner`}>
+                <svg aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full opacity-20" viewBox="0 0 480 180" preserveAspectRatio="none"><path d="M0 150 C130 70 320 220 480 40 V180 H0Z" fill="currentColor"/><path d="M220 0 C330 90 400 20 480 100 V0Z" fill="currentColor" opacity=".4"/></svg>
+                <div className="min-w-0 space-y-2">
+                  <p className="inline-flex rounded-full bg-white/60 px-3 py-1 text-xs font-semibold dark:bg-black/20">{monthly ? "Plano mensal" : "Créditos"}</p>
+                  <h3 className="break-words font-heading text-2xl font-bold leading-tight">{plan.name}</h3>
+                  {plan.description && <p className="break-words text-sm leading-5">{plan.description}</p>}
                 </div>
-                <div className="relative z-10 ml-2 mr-1 h-24 w-24 shrink-0 rotate-3 rounded-[1.25rem] border-2 border-app-surface bg-app-surface shadow-app-sm sm:w-28">
-                  <div className="relative h-full w-full overflow-hidden rounded-[1.1rem]"><Image src={(monthly ? monthlyPhotos : packagePhotos)[index % 3]} alt="" fill sizes="112px" className="object-cover" /></div>
-                  <span className="absolute -bottom-1 -left-2 grid size-9 place-items-center rounded-full bg-app-surface shadow-app-xs">{monthly ? <Crown className="size-5" strokeWidth={1.5} /> : <Ticket className="size-5" strokeWidth={1.5} />}</span>
-                </div>
-                <span className="absolute -bottom-12 right-8 size-44 rounded-full border-[18px] border-current/5" />
+                {monthly ? <PremiumCrown size={88} className="shrink-0" /> : <CreditCoins size={88} className="shrink-0" />}
               </div>
               <div className="flex-1 space-y-4 p-5 sm:p-6">
-                <div className="space-y-1">
-                  <h3 className="font-heading text-xl font-semibold break-words text-app-ink">{plan.name}</h3>
-                  {plan.description && <p className="text-sm leading-6 break-words text-app-ink-muted">{plan.description}</p>}
-                </div>
                 <p className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-heading text-3xl font-semibold text-app-ink tabular-nums">{formatBrl(plan.priceCents)}</span>
-                  <span className="text-sm text-app-ink-muted">{monthly ? "por mês" : "pagamento único"}</span>
+                  <span className={`font-heading text-3xl font-bold tabular-nums cp-plan-price`}>{formatBrl(plan.priceCents)}</span>
+                  <span className="text-sm text-app-ink-muted">{monthly ? "/mês" : "pagamento único"}</span>
                 </p>
-                <ul className="space-y-2 border-t border-app-line pt-4 text-sm text-app-ink-muted">
-                  {features.map((feature) => <li key={feature} className="flex items-start gap-2">
-                    <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-app-brand-ink" />
-                    {feature}
+                <ul className="space-y-2 border-t border-app-line pt-4 text-sm text-app-ink">
+                  {[...new Set(features)].map(feature => <li key={feature} className="flex items-start gap-2.5">
+                    <span className={`grid size-5 shrink-0 place-items-center rounded-full cp-plan-check`}><Check aria-hidden="true" className="size-3.5" /></span>
+                    <span className="min-w-0 break-words">{feature}</span>
                   </li>)}
                 </ul>
               </div>
-              <div className="border-t border-app-line bg-app-surface-muted/30 px-5 py-4 sm:px-6">
-                {available ? <CheckoutButton planId={String(plan._id)} monthly={monthly} testMode={testMode} /> : (
+              <div className="px-5 pb-5 sm:px-6 sm:pb-6">
+                {available ? <CheckoutButton planId={String(plan._id)} monthly={monthly} testMode={testMode} appearance={monthly ? "gold" : "violet"} /> : (
                   <ControlButton type="button" disabled className="min-h-11 w-full cursor-not-allowed rounded-full bg-app-surface text-sm font-semibold text-app-ink-muted">
                     Contratação indisponível
                   </ControlButton>

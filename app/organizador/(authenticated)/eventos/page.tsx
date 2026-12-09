@@ -12,10 +12,10 @@ type Props = {
 async function OrganizerEvents({ searchParams }: Props) {
   const [scope, query] = await Promise.all([requireOrganizerPage(), searchParams]);
   const filters = organizerListQuery(query);
-  const { events, nextCursor, total } = await organizerEventsPage(scope, filters);
+  const { events, page, pageSize, total } = await organizerEventsPage(scope, filters);
 
   return (
-    <OrganizerEventsManager key={JSON.stringify(filters)} events={events} filters={filters} total={total} nextCursor={nextCursor} />
+    <OrganizerEventsManager key={JSON.stringify(filters)} events={events} filters={{ ...filters, page, before: undefined }} total={total} page={page} pageSize={pageSize} />
   );
 }
 

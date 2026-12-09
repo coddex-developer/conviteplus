@@ -25,7 +25,7 @@ jobs:
           node scripts/audit-ui.mjs
           node scripts/audit-screens.mjs
       - name: Save audit evidence
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-ui-audit
           path: |
@@ -46,7 +46,7 @@ jobs:
           exit "$status"
       - name: Save lint evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-lint-audit
           path: docs/audit/lint-generated.json
@@ -57,7 +57,7 @@ jobs:
       - name: Generate API route inventory
         run: node scripts/audit-api-routes.mjs
       - name: Save API inventory
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-api-inventory
           path: test-results/api-inventory/
@@ -77,7 +77,7 @@ jobs:
 
       - name: Save Vitest unit evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-vitest-unit
           path: test-results/vitest-unit.json
@@ -102,7 +102,7 @@ jobs:
           TICKETING_CI_MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
       - name: Save contention baseline
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-ticketing-load
           path: test-results/load/ticketing-gate.json
@@ -122,7 +122,7 @@ jobs:
       - name: Measure emitted client bundles by route
         run: node scripts/audit-bundle.mjs
       - name: Save route bundle evidence
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-route-bundles
           path: test-results/bundle/routes.json
@@ -185,7 +185,7 @@ jobs:
           TICKETING_SALES_PAUSED: 'true'
       - name: Save browser contract results
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-browser-contracts
           path: |
@@ -224,7 +224,7 @@ jobs:
         run: node scripts/compare-invitation-visual.mjs visual-reference test-results test-results/visual-comparison/report.json
       - name: Save visual comparison report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-invitation-comparison
           path: test-results/visual-comparison/report.json
@@ -232,7 +232,7 @@ jobs:
           retention-days: 14
       - name: Save invitation visual evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-invitation-visual
           path: |
@@ -245,7 +245,7 @@ jobs:
           retention-days: 14
       - name: Save panel and performance evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-panel-performance
           path: |
@@ -256,7 +256,7 @@ jobs:
           retention-days: 14
       - name: Save expanded key-route baseline
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-key-route-visual
           path: |
@@ -270,7 +270,7 @@ jobs:
         run: node scripts/verify-invitation-matrix.mjs
       - name: Save invitation matrix pilot evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-invitation-matrix-pilot
           path: |
@@ -281,7 +281,7 @@ jobs:
           retention-days: 14
       - name: Save organizer pilot evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-organizer-pilot
           path: |
@@ -291,7 +291,7 @@ jobs:
           retention-days: 14
       - name: Save admin pilot evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-admin-pilot
           path: |
@@ -301,7 +301,7 @@ jobs:
           retention-days: 14
       - name: Save event hub evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conviteplus-event-hub
           path: |

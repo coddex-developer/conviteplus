@@ -4,7 +4,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight, CalendarDays, CheckCircle2, Crown, Ticket, UsersRound } from "lucide-react";
+import { ArrowRight, CalendarDays, CheckCircle2, Ticket, UsersRound } from "lucide-react";
+import { PremiumCrown } from "@/components/ui/premium-crown";
+import { CreditCoins } from "@/components/ui/credit-coins";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { CheckoutButton } from "@/components/billing/checkout-button";
 import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
@@ -44,7 +46,7 @@ async function Billing() {
             <span aria-hidden="true" className="absolute -right-10 -top-16 size-64 rounded-full border-[24px] border-app-brand/10" />
             <div className="relative max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-full bg-app-surface px-3 py-1.5 text-xs font-semibold text-app-success-ink"><CheckCircle2 className="size-4" />{scheduled ? "Cancelamento programado" : "Plano em uso"}</span>
-              <h2 className="mt-4 flex flex-wrap items-center gap-3 font-heading text-4xl font-semibold text-app-brand-ink"><Crown className="size-8" /> {row.planName}</h2>
+              <h2 className="mt-4 flex flex-wrap items-center gap-3 font-heading text-4xl font-semibold text-app-brand-ink"><PremiumCrown size={42} /> {row.planName}</h2>
               <p className="mt-3 max-w-lg text-sm leading-6 text-app-brand-ink">Você tem acesso aos benefícios da sua assinatura.{hasCredits && " Seus créditos avulsos ficam guardados enquanto o plano estiver ativo."}</p>
               <p className="mt-5 font-heading text-2xl font-semibold">{formatBrl(row.priceCents)} <span className="text-sm font-normal">/ mês</span></p>
             </div>
@@ -64,7 +66,7 @@ async function Billing() {
       ) : null}
       {hasCredits && <section aria-label="Saldo de créditos avulsos" className="grid min-w-0 gap-4 rounded-[1.5rem] border border-app-line bg-app-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-6">
         <div className="flex min-w-0 flex-col gap-3 min-[360px]:flex-row min-[360px]:items-start">
-          <span className="grid size-12 shrink-0 place-items-center rounded-app-xl bg-app-accent-soft text-app-accent-ink"><Ticket className="size-6" /></span>
+          <span className="grid size-12 shrink-0 place-items-center rounded-app-xl bg-app-accent-soft text-app-accent-ink"><CreditCoins size={34} /></span>
           <div className="min-w-0 flex-1 space-y-1"><p className="text-sm font-medium text-app-ink-muted">Créditos avulsos {active ? "preservados" : "disponíveis"}</p><p className="font-heading text-3xl font-semibold tabular-nums"><CreditOdometer value={billing.availableCredits} /></p><p className="text-sm leading-5 text-app-ink-muted">{active ? "Seu plano mensal está em uso. Os créditos ficam guardados, sem prazo de validade." : "Use seus créditos para publicar quando precisar. Eles não expiram."}</p></div>
         </div>
         <Link href="/organizador/assinatura/ofertas?tipo=creditos" className={buttonVariants({variant:"outline",className:"min-h-11 w-full justify-center sm:w-auto"})}>Comprar créditos <ArrowRight className="size-4 shrink-0" /></Link>

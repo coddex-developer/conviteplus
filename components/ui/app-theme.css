@@ -87,3 +87,390 @@
 .cp-theme-options { display:flex; flex-wrap:wrap; gap:.375rem; }
 .cp-theme-options button { border:1px solid var(--app-line-strong); border-radius:.65rem; padding:.5rem .65rem; font-size:.875rem; }
 .cp-theme-options button[aria-pressed="true"] { background:var(--app-brand); color:var(--app-brand-fg); border-color:var(--app-brand); }
+
+/* Only the theme selection opts into the viewport reveal; ordinary navigation is unaffected. */
+html.cp-theme-reveal::view-transition-image-pair(root) { isolation: isolate; }
+html.cp-theme-reveal::view-transition-old(root),
+html.cp-theme-reveal::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.cp-theme-reveal::view-transition-old(root) { z-index: 1; }
+html.cp-theme-reveal::view-transition-new(root) { z-index: 2; animation: cp-theme-reveal 420ms cubic-bezier(.2,.75,.25,1) both; }
+@keyframes cp-theme-reveal {
+  from { clip-path: circle(0 at var(--cp-reveal-x) var(--cp-reveal-y)); }
+  to { clip-path: circle(var(--cp-reveal-radius) at var(--cp-reveal-x) var(--cp-reveal-y)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.cp-theme-reveal::view-transition-new(root) { animation: none; }
+}
+
+/* Studio theme overrides are deliberately separate from the preserved legacy CSS.
+   Only editor chrome is affected; invitation artwork retains its own palette. */
+.cp-app-theme .studio-shell {
+  background: var(--app-canvas);
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-topbar {
+  border-bottom: 1px solid var(--app-line);
+  background: var(--app-surface);
+}
+
+.cp-app-theme .studio-brand {
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-topbar__divider {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-topbar__label,
+.cp-app-theme .studio-save-state {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-stepper {
+  border-bottom: 1px solid var(--app-line);
+}
+
+.cp-app-theme .studio-stepper button {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-stepper button.is-current {
+  border-bottom-color: var(--app-brand-ink);
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-stepper__number {
+  background: var(--app-surface-muted);
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-stepper .is-current .studio-stepper__number,
+.cp-app-theme .studio-stepper .is-complete .studio-stepper__number {
+  background: var(--app-brand);
+  color: var(--app-brand-fg);
+}
+
+.cp-app-theme .studio-panel {
+  border: 1px solid var(--app-line);
+  background: var(--app-surface);
+}
+
+.cp-app-theme .studio-heading p {
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-heading h1 {
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-heading span {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-occasion-card {
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-occasion-card:hover {
+  border-color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-occasion-card[aria-pressed="true"] {
+  border: 2px solid var(--app-brand);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-details-panel h2 {
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-tab {
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-tab[aria-pressed="true"] {
+  border-color: var(--app-brand-ink);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-template-card__select {
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-template-card[data-selected="true"] .studio-template-card__select {
+  border: 2px solid var(--app-brand);
+  background: var(--app-brand-soft);
+}
+
+.cp-app-theme .studio-template-card__zoom {
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface);
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-saved-models,
+.cp-app-theme .studio-participation-box,
+.cp-app-theme .studio-repeatable {
+  border: 1px solid var(--app-line);
+  background: var(--app-surface-muted);
+}
+
+.cp-app-theme .studio-upload {
+  border: 1px dashed var(--app-line-strong);
+  background: var(--app-surface-muted);
+}
+
+.cp-app-theme .studio-upload small,
+.cp-app-theme .studio-review-note,
+.cp-app-theme .studio-contrast,
+.cp-app-theme .studio-preview > small {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-upload__progress {
+  background: var(--app-surface-muted);
+}
+
+.cp-app-theme .studio-upload__progress span {
+  background: var(--app-brand);
+}
+
+.cp-app-theme .studio-range {
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-range input {
+  accent-color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-palettes button {
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface);
+}
+
+.cp-app-theme .studio-contrast.is-good {
+  color: var(--app-success-ink);
+}
+
+.cp-app-theme .studio-contrast.is-low {
+  color: var(--app-danger-ink);
+}
+
+.cp-app-theme .studio-toggle,
+.cp-app-theme .studio-checks label {
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-toggle input,
+.cp-app-theme .studio-checks input {
+  accent-color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-checks legend {
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-advanced {
+  border: 1px solid var(--app-line);
+  background: var(--app-surface);
+}
+
+.cp-app-theme .studio-advanced summary {
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-advanced__body {
+  border-top: 1px solid var(--app-line);
+}
+
+.cp-app-theme .studio-review-alert {
+  background: var(--app-danger-soft);
+  color: var(--app-danger-ink);
+}
+
+.cp-app-theme .studio-review-ready {
+  background: var(--app-success-soft);
+  color: var(--app-success-ink);
+}
+
+.cp-app-theme .studio-review-list {
+  border-top: 1px solid var(--app-line);
+}
+
+.cp-app-theme .studio-review-list > div {
+  border-bottom: 1px solid var(--app-line);
+}
+
+.cp-app-theme .studio-review-list small {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-review-note {
+  background: var(--app-brand-soft);
+}
+
+.cp-app-theme .studio-preview {
+  border: 1px solid var(--app-line);
+  background: var(--app-surface);
+}
+
+.cp-app-theme .studio-preview__header p {
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-preview__frame {
+  background: var(--app-surface-muted);
+}
+
+.cp-app-theme .studio-finalize-options button {
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-finalize-options button:last-child {
+  border-color: var(--app-brand-ink);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-finalize-options button small {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-navigation {
+  border: 1px solid var(--app-line);
+  background: var(--app-surface);
+}
+
+.cp-app-theme .studio-navigation__progress {
+  color: var(--app-ink-muted);
+}
+
+@media (max-width: 63.999rem) {
+  .cp-app-theme .studio-navigation,
+  .cp-app-theme .studio-preview-return {
+    background: var(--app-surface);
+    color: var(--app-ink);
+  }
+}
+.cp-app-theme .studio-finalize-options button:hover:not(:disabled) {
+  border-color: var(--app-brand);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
+}
+.cp-app-theme .studio-finalize-options button:focus-visible {
+  outline: 2px solid var(--app-ring);
+  outline-offset: 2px;
+}
+
+
+/* Semantic product colors: keep the premium and credit artwork consistent across themes.
+   These roles are scoped to the authenticated application and never remap invitation colors. */
+.cp-app-theme .cp-plan-gold {
+  --app-plan-line: #fcd34d;
+  --app-plan-gradient-start: #fef3c7;
+  --app-plan-gradient-middle: #fffbeb;
+  --app-plan-gradient-end: #fef08a;
+  --app-plan-ink: #451a03;
+  --app-plan-price: #92400e;
+  --app-plan-check-bg: #fef3c7;
+  --app-plan-check-ink: #92400e;
+  --app-plan-action: #fbbf24;
+  --app-plan-action-hover: #fcd34d;
+  --app-plan-action-ink: #451a03;
+}
+.cp-app-theme .cp-plan-violet {
+  --app-plan-line: #c4b5fd;
+  --app-plan-gradient-start: #ede9fe;
+  --app-plan-gradient-middle: #faf5ff;
+  --app-plan-gradient-end: #ddd6fe;
+  --app-plan-ink: #2e1065;
+  --app-plan-price: #5b21b6;
+  --app-plan-check-bg: #ede9fe;
+  --app-plan-check-ink: #5b21b6;
+  --app-plan-action: #6d28d9;
+  --app-plan-action-hover: #7c3aed;
+  --app-plan-action-ink: #ffffff;
+}
+.cp-app-theme[data-theme="dark"] .cp-plan-gold {
+  --app-plan-line: #b45309;
+  --app-plan-gradient-start: #451a03;
+  --app-plan-gradient-middle: #78350f;
+  --app-plan-gradient-end: #713f12;
+  --app-plan-ink: #fffbeb;
+  --app-plan-price: #fcd34d;
+  --app-plan-check-bg: #78350f;
+  --app-plan-check-ink: #fde68a;
+}
+.cp-app-theme[data-theme="dark"] .cp-plan-violet {
+  --app-plan-line: #6d28d9;
+  --app-plan-gradient-start: #2e1065;
+  --app-plan-gradient-middle: #581c87;
+  --app-plan-gradient-end: #4c1d95;
+  --app-plan-ink: #f5f3ff;
+  --app-plan-price: #c4b5fd;
+  --app-plan-check-bg: #4c1d95;
+  --app-plan-check-ink: #ddd6fe;
+}
+@media (prefers-color-scheme:dark) {
+  .cp-app-theme[data-theme="system"] .cp-plan-gold {
+    --app-plan-line: #b45309;
+    --app-plan-gradient-start: #451a03;
+    --app-plan-gradient-middle: #78350f;
+    --app-plan-gradient-end: #713f12;
+    --app-plan-ink: #fffbeb;
+    --app-plan-price: #fcd34d;
+    --app-plan-check-bg: #78350f;
+    --app-plan-check-ink: #fde68a;
+  }
+  .cp-app-theme[data-theme="system"] .cp-plan-violet {
+    --app-plan-line: #6d28d9;
+    --app-plan-gradient-start: #2e1065;
+    --app-plan-gradient-middle: #581c87;
+    --app-plan-gradient-end: #4c1d95;
+    --app-plan-ink: #f5f3ff;
+    --app-plan-price: #c4b5fd;
+    --app-plan-check-bg: #4c1d95;
+    --app-plan-check-ink: #ddd6fe;
+  }
+}
+.cp-app-theme .cp-plan-card { border-color:var(--app-plan-line); }
+.cp-app-theme .cp-plan-banner { background:linear-gradient(135deg,var(--app-plan-gradient-start),var(--app-plan-gradient-middle),var(--app-plan-gradient-end));color:var(--app-plan-ink); }
+.cp-app-theme .cp-plan-price { color:var(--app-plan-price); }
+.cp-app-theme .cp-plan-check { background:var(--app-plan-check-bg);color:var(--app-plan-check-ink); }
+.cp-app-theme .cp-plan-purchase { background:var(--app-plan-action);color:var(--app-plan-action-ink); }
+.cp-app-theme .cp-plan-purchase:not(:disabled):hover { background:var(--app-plan-action-hover); }
+.cp-app-theme .cp-event-hero {
+  --app-event-gradient-start:#2e1065;
+  --app-event-gradient-middle:#5b21b6;
+  --app-event-gradient-end:#7c3aed;
+  --app-event-art-light:#c4b5fd;
+  --app-event-art-accent:#f0abfc;
+  --app-event-art-fill:#ddd6fe;
+  --app-event-description:#f5f3ff;
+  --app-event-action-ink:#2e1065;
+  --app-event-action-bg:#ffffff;
+  --app-event-action-hover:#ede9fe;
+  --app-event-primary:#6d28d9;
+  --app-event-primary-hover:#7c3aed;
+  --app-event-published-bg:#d1fae5;
+  --app-event-published-ink:#064e3b;
+  border-color:color-mix(in srgb,var(--app-event-art-light) 30%,transparent);
+  background:linear-gradient(135deg,var(--app-event-gradient-start),var(--app-event-gradient-middle),var(--app-event-gradient-end));
+}
+.cp-app-theme .cp-event-description {color:var(--app-event-description);}
+.cp-app-theme .cp-event-secondary {background:var(--app-event-action-bg);color:var(--app-event-action-ink);border-color:var(--app-event-art-fill);}
+.cp-app-theme .cp-event-secondary:hover {background:var(--app-event-action-hover);color:var(--app-event-action-ink);}
+.cp-app-theme .cp-event-primary {background:var(--app-event-primary);color:var(--app-event-action-bg);border-color:var(--app-event-art-fill);}
+.cp-app-theme .cp-event-primary:hover {background:var(--app-event-primary-hover);color:var(--app-event-action-bg);}
+.cp-app-theme .cp-event-published {background:var(--app-event-published-bg);color:var(--app-event-published-ink);}

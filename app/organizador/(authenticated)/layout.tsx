@@ -12,6 +12,9 @@ import { ticketValue } from "@/lib/ticketing/settings";
 import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import { SubscriptionReminder } from "@/components/organizer/subscription-reminder";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { formatDateTimeInTimeZone } from "@/lib/timezone";
+import { getBillingCatalog } from "@/lib/billing/catalog-service";
+import { getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
 
 export const metadata = { title: "ConvitePlus | Organizador", robots: { index: false, follow: false } };
 
@@ -27,8 +30,18 @@ async function OrganizerShell({ children }: { children: ReactNode }) {
   ]);
 
   const active = billing.subscriptionStatus === "active" || billing.subscriptionStatus === "cancellation_scheduled";
+  let canBuyPlans = false, canBuyCredits = false;
+  if (!active) {
+    const catalog = await getBillingCatalog();
+    if (catalog.monthly.length || catalog.packages.length) {
+      const { availability } = await getMercadoPagoCheckout(catalog.mode);
+      canBuyPlans = catalog.monthly.length > 0 && availability.monthly;
+      canBuyCredits = catalog.packages.length > 0 && availability.package;
+    }
+  }
+  const expiry = billing.subscription?.expiresAt;
   return (
-    <AppThemeBoundary><OrganizerDashboardShell organization={organization?.name ?? "Organização"} availableCredits={billing.availableCredits} profile={{name:user?.name ?? "Organizador", email:user?.login ?? "", picture:await resolveProfilePicture("organizer",user)}} activePlan={active ? billing.subscription?.planName ?? null : null} ticketingEnabled={ticketing === "true"} canReceive={Boolean(owner)}>
+    <AppThemeBoundary><OrganizerDashboardShell organization={organization?.name ?? "Organização"} availableCredits={billing.availableCredits} profile={{name:user?.name ?? "Organizador", email:user?.login ?? "", picture:await resolveProfilePicture("organizer",user)}} activePlan={active ? billing.subscription?.planName ?? null : null} planValidity={active && expiry ? formatDateTimeInTimeZone(expiry).replace(", ", " às ") : null} canBuyPlans={canBuyPlans} canBuyCredits={canBuyCredits} ticketingEnabled={ticketing === "true"} canReceive={Boolean(owner)}>
       <BillingLiveRefresh key={String(scope.organizationId)} initialVersion={organizerBillingVersion(billing)} />
       <SubscriptionReminder hasCredits={billing.availableCredits > 0} organizationId={String(scope.organizationId)} planName={subscription?.planName ?? null} expiresAt={subscription?.expiresAt?.toISOString() ?? null} status={billing.subscriptionStatus} recurring={Boolean(subscription?.providerSubscriptionId) && billing.subscriptionStatus === "active"} />
       {children}

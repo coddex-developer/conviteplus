@@ -5,13 +5,16 @@ import { InvitationAppearance } from "@/components/invitation-appearance";
 import { invitationDesignForClient } from "@/lib/invitation-design";
 import { formatEventDate } from "@/lib/date-format";
 import { getOrganizerPageEvent } from "@/lib/organizer-page";
+import { createInvitationToken } from "@/lib/invitation-token";
+import { getEffectivePublicationStatus } from "@/lib/event-publication-status";
 import { PageHeader } from "@/components/ui/page-header";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const event = await getOrganizerPageEvent(id);
   if (event.ticketingMode) redirect(event.published ? `/ingressos/${encodeURIComponent(id)}` : `/organizador/eventos/${encodeURIComponent(id)}/ingressos`);
-  // Convite no ar: a prévia mostra a versão que o convidado realmente recebe.
+  if (await getEffectivePublicationStatus(event) === "published") redirect(`/convite/${encodeURIComponent(id)}?token=${encodeURIComponent(createInvitationToken(id))}`);
+  // Rascunhos permanecem acessíveis somente no painel.
   const design = invitationDesignForClient(event.published !== false
     ? event.invitationPublished ?? event.invitationDraft
     : event.invitationDraft ?? event.invitationPublished);
