@@ -17,6 +17,8 @@ function signInDestination() {
   return supportReturnTo("admin", new URLSearchParams(window.location.search).get("next"));
 }
 
+const MFA_WINDOW_MS = 5 * 60 * 1000;
+
 const panelHighlights = [
   "Convidados e confirmações em tempo real",
   "Convites, modelos e avisos personalizados",
@@ -30,10 +32,25 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [mfaRequired, setMfaRequired] = useState(false);
   const [code, setCode] = useState("");
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(0);
   const [recoverySaved, setRecoverySaved] = useState(false);
   const [enrollment, setEnrollment] = useState<{ secret: string; otpauthUri: string; recoveryCodes: string[] } | null>(null);
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
+  const expired = mfaRequired && secondsLeft === 0;
+  const validCode = recoveryMode
+    ? /^[a-fA-F0-9]{32}$/.test(code.replace(/-/g, ""))
+    : /^[0-9]{6}$/.test(code);
+  const canVerify = !expired && validCode && (!enrollment || recoverySaved);
+  const countdown = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
+
+  useEffect(() => {
+    if (expiresAt === null) return;
+    const timer = window.setInterval(() => setSecondsLeft(Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))), 250);
+    return () => window.clearInterval(timer);
+  }, [expiresAt]);
 
   useEffect(() => {
     let active = true;
@@ -79,7 +96,22 @@ export default function LoginPage() {
   }, [enrollment]);
 
   function restartLogin() {
-    setMfaRequired(false); setEnrollment(null); setCode(""); setPassword(""); setRecoverySaved(false); setQrCode(null);
+    setMfaRequired(false); setEnrollment(null); setCode(""); setPassword(""); setRecoverySaved(false); setQrCode(null); setRecoveryMode(false); setExpiresAt(null); setSecondsLeft(0);
+  }
+
+  function switchVerificationMode() {
+    setCode("");
+    setRecoveryMode(current => !current);
+  }
+
+  async function copySetupKey() {
+    if (!enrollment) return;
+    try {
+      await navigator.clipboard.writeText(enrollment.secret);
+      toast.success("Chave copiada. Cole no seu autenticador.");
+    } catch {
+      toast.error("Selecione e copie a chave manualmente.");
+    }
   }
 
   function saveRecoveryCodes() {
@@ -92,6 +124,8 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading || (mfaRequired && (!canVerify || (expiresAt !== null && Date.now() >= expiresAt)))) return;
+    const startedAt = Date.now();
     setLoading(true);
 
     try {
@@ -102,6 +136,7 @@ export default function LoginPage() {
       });
       const data = (await response.json()) as { message?: string; authenticated?: boolean; mfaRequired?: boolean; enrollment?: { secret: string; otpauthUri: string; recoveryCodes: string[] } };
       if (!response.ok) {
+        if (mfaRequired && response.status === 401) setCode("");
         toast.error("Não foi possível entrar", {
           description:
             data.message ?? "Confira suas credenciais e tente novamente.",
@@ -110,7 +145,9 @@ export default function LoginPage() {
       }
       setPassword("");
       if (data.mfaRequired) {
-        setMfaRequired(true); setEnrollment(data.enrollment ?? null); setCode(""); setRecoverySaved(false); setQrCode(null);
+        const deadline = startedAt + MFA_WINDOW_MS;
+        setExpiresAt(deadline); setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+        setMfaRequired(true); setEnrollment(data.enrollment ?? null); setCode(""); setRecoverySaved(false); setQrCode(null); setRecoveryMode(false);
         return;
       }
       if (data.authenticated) router.replace(signInDestination());
@@ -192,7 +229,7 @@ export default function LoginPage() {
                 {enrollment ? "Proteja seu acesso" : mfaRequired ? "Confirme seu acesso" : "Boas-vindas de volta"}
               </h2>
               <p className="mt-2 text-sm leading-6 text-app-ink-muted">
-                {enrollment ? "Adicione a conta ao seu aplicativo autenticador e guarde os códigos de recuperação." : mfaRequired ? "Informe o código do seu autenticador. Se perdeu o acesso, use um código de recuperação para configurar um novo autenticador." : "Entre para administrar a plataforma ConvitePlus."}
+                {enrollment ? "Configure a conta ConvitePlus em um aplicativo autenticador. O código não é enviado por e-mail nem por SMS." : mfaRequired ? (recoveryMode ? "Informe um dos códigos de recuperação guardados para configurar um novo autenticador." : "Abra seu autenticador e informe o código de seis dígitos da conta ConvitePlus.") : "Entre para administrar a plataforma ConvitePlus."}
               </p>
 
               {checkingSession ? (
@@ -222,11 +259,24 @@ export default function LoginPage() {
                     />
                   </Field>
                   </> : <>
-                    {enrollment ? <div className="space-y-4 rounded-app-md border border-app-line p-4">
-                      {qrCode ? <Image unoptimized alt="QR code para configurar o autenticador administrativo" className="mx-auto rounded-md" src={qrCode} width={220} height={220} /> : null}
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-app-md border border-app-line bg-app-surface px-3 py-2 text-xs">
+                      <span className="text-app-ink-muted">Validade da verificação</span>
+                      <span className={`font-semibold tabular-nums ${secondsLeft <= 60 ? "text-app-danger-ink" : "text-app-ink"}`}>{countdown}</span>
+                    </div>
+                    {expired ? (
+                      <div role="alert" className="space-y-2 rounded-app-md border border-app-danger p-4 text-sm">
+                        <p className="font-semibold text-app-danger-ink">Esta verificação expirou.</p>
+                        <p className="text-app-ink-muted">Volte ao início e entre novamente. Se estiver cadastrando um autenticador, utilize apenas a nova chave e os novos códigos de recuperação.</p>
+                      </div>
+                    ) : <>
+                    {enrollment ? <div className="min-w-0 space-y-4 rounded-app-md border border-app-line p-4">
+                      <h3 className="font-semibold">1. Adicione a conta ConvitePlus</h3>
+                      <p className="text-sm leading-6 text-app-ink-muted">Abra o Google Authenticator, Microsoft Authenticator ou Senhas do iPhone. Escaneie o QR Code ou, no mesmo celular, copie a chave para cadastrar um código baseado em tempo (TOTP).</p>
+                      {qrCode ? <Image unoptimized alt="QR code para configurar o autenticador administrativo" className="mx-auto h-auto max-w-full rounded-md" src={qrCode} width={220} height={220} /> : null}
                       <p className="text-sm text-app-ink-muted">Chave para configuração manual:</p>
                       <code className="block break-all select-all text-sm">{enrollment.secret}</code>
-                      <h3 className="font-semibold">Códigos de recuperação</h3>
+                      <Button type="button" variant="outline" className="w-full" onClick={copySetupKey}>Copiar chave de configuração</Button>
+                      <h3 className="font-semibold">2. Guarde os códigos de recuperação</h3>
                       <p className="text-sm text-app-ink-muted">Cada código permite cadastrar um novo autenticador junto à sua senha. Eles são exibidos somente nesta configuração.</p>
                       <ul className="space-y-1 text-xs">
                         {enrollment.recoveryCodes.map(recovery => <li key={recovery}><code className="break-all select-all">{recovery}</code></li>)}
@@ -237,19 +287,76 @@ export default function LoginPage() {
                         Guardei os códigos em um local privado.
                       </label>
                     </div> : null}
-                    <Field htmlFor="mfa-code" label={enrollment ? "Código de 6 dígitos" : "Código do autenticador ou de recuperação"} required>
-                      <Input autoComplete="one-time-code" id="mfa-code" value={code} onChange={event => setCode(event.target.value)} maxLength={35} required autoFocus />
-                    </Field>
+                    {recoveryMode ? (
+                      <Field htmlFor="mfa-recovery" label="Código de recuperação" required>
+                        <Input
+                          id="mfa-recovery"
+                          autoComplete="off"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          value={code}
+                          onChange={event => setCode(event.target.value.replace(/[^a-fA-F0-9]/g, "").slice(0, 32).match(/.{1,8}/g)?.join("-") ?? "")}
+                          pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{8}){3}"
+                          maxLength={35}
+                          placeholder="xxxxxxxx-xxxxxxxx-xxxxxxxx-xxxxxxxx"
+                          disabled={loading}
+                          required
+                          autoFocus
+                        />
+                        <p className="text-xs leading-5 text-app-ink-muted">Cole um código completo de recuperação. Você precisará configurar um novo autenticador.</p>
+                      </Field>
+                    ) : (
+                      <Field htmlFor="mfa-code" label={enrollment ? "3. Código de 6 dígitos" : "Código de 6 dígitos"} required>
+                        <div className="relative rounded-app-md focus-within:ring-2 focus-within:ring-app-brand focus-within:ring-offset-2">
+                          <div aria-hidden="true" className="grid grid-cols-6 gap-1.5 sm:gap-2">
+                            {Array.from({ length: 6 }, (_, index) => (
+                              <span key={index} className={`flex h-12 min-w-0 items-center justify-center rounded-app-md border bg-app-surface font-mono text-xl font-semibold tabular-nums sm:h-14 ${code[index] ? "border-app-brand text-app-ink" : "border-app-line-strong text-app-ink-muted/50"}`}>
+                                {code[index] || "·"}
+                              </span>
+                            ))}
+                          </div>
+                          <Input
+                            id="mfa-code"
+                            className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
+                            aria-describedby="mfa-code-hint"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            value={code}
+                            onChange={event => setCode(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+                            onPaste={event => {
+                              event.preventDefault();
+                              const digits = event.clipboardData.getData("text").replace(/[^0-9]/g, "");
+                              if (digits.length === 6) setCode(digits);
+                            }}
+                            pattern="[0-9]{6}"
+                            maxLength={6}
+                            disabled={loading}
+                            required
+                            autoFocus={!enrollment}
+                          />
+                        </div>
+                        <p id="mfa-code-hint" className="text-xs leading-5 text-app-ink-muted">Digite ou cole os seis números atuais da conta ConvitePlus no aplicativo autenticador. O código muda a cada 30 segundos.</p>
+                      </Field>
+                    )}
+                    {!enrollment ? (
+                      <Button type="button" variant="ghost" className="w-full" disabled={loading} onClick={switchVerificationMode}>
+                        {recoveryMode ? "Usar código do autenticador" : "Usar código de recuperação"}
+                      </Button>
+                    ) : null}
+                    </>}
                   </>}
                   <Button
                     className="h-11 w-full"
-                    disabled={loading}
+                    disabled={loading || (mfaRequired && !canVerify)}
                     size="lg"
                     type="submit"
                   >
                     {loading ? "Verificando..." : mfaRequired ? "Confirmar acesso" : "Continuar"}
                   </Button>
-                  {mfaRequired ? <Button type="button" variant="ghost" className="w-full" onClick={restartLogin} disabled={loading}>Voltar ao início</Button> : null}
+                  {mfaRequired ? <Button type="button" variant="ghost" className="w-full" onClick={restartLogin} disabled={loading}>{expired ? "Iniciar nova verificação" : "Voltar ao início"}</Button> : null}
                 </form>
               )}
 
