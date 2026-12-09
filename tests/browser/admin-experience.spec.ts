@@ -101,3 +101,32 @@ test("admin operational lists and settings remain accessible in both themes", as
     }
   }
 });
+
+test("shared header uses compact mobile search and a non-modal persistent theme menu", async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await context.addCookies([{ name: "cp_app_theme", value: "light", url: origin, sameSite: "Lax" }]);
+  await page.goto("/admin/pendencias");
+  const search = page.getByRole("button", { name: "Buscar no painel" });
+  const size = await search.boundingBox();
+  expect(size?.width).toBeLessThanOrEqual(48);
+  const trigger = page.getByRole("button", { name: "Alterar aparência" });
+  await trigger.click();
+  const picker = page.getByRole("group", { name: "Aparência" });
+  await expect(picker).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(picker.getByRole("button", { name: "Claro", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await picker.getByRole("button", { name: "Escuro", exact: true }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(page.locator("[data-cp-theme]").first()).toHaveAttribute("data-cp-theme", "dark");
+  await expect.poll(async () => (await context.cookies()).find(c => c.name === "cp_app_theme")?.value).toBe("dark");
+  await page.reload();
+  await expect(page.locator("[data-cp-theme]").first()).toHaveAttribute("data-cp-theme", "dark");
+  await trigger.click();
+  await picker.getByRole("button", { name: "Sistema", exact: true }).click();
+  await expect(page.locator("[data-cp-theme]").first()).toHaveAttribute("data-cp-theme", "system");
+  await trigger.click();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
