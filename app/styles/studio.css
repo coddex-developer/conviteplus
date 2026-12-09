@@ -10,8 +10,7 @@
     border-radius: 1rem 1rem 0 0;
     min-height: 4.5rem;
     padding: .65rem max(1rem, env(safe-area-inset-right, 0px)) calc(.65rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
-    background: var(--app-surface);
-    color: var(--app-ink);
+    background: #fff;
     box-shadow: 0 -6px 24px rgb(47 37 55 / .12);
   }
   .studio-navigation button, .studio-preview-return button { min-height: 44px; }
@@ -74,8 +73,8 @@
 .studio-preview-return--final button { width: 100%; min-width: 0; white-space: normal; }
 .studio-finalize-dialog { max-height: calc(100dvh - 2rem); overflow-y: auto; }
 .studio-finalize-options button { min-height: 4.5rem; transition: border-color .15s, background-color .15s; }
-.studio-finalize-options button:hover:not(:disabled) { border-color: var(--app-brand); background: var(--app-brand-soft); color: var(--app-brand-ink); }
-.studio-finalize-options button:focus-visible { outline: 2px solid var(--app-ring); outline-offset: 2px; }
+.studio-finalize-options button:hover:not(:disabled) { border-color: #6947b7; background: #f6f2fc; }
+.studio-finalize-options button:focus-visible { outline: 2px solid #6947b7; outline-offset: 2px; }
 
 
 /* Compact outer and inner margins exclusively in the invitation studio. */
