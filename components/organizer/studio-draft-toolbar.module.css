@@ -1,0 +1,17 @@
+.toolbar {
+  margin: .75rem 1rem;
+  padding: .85rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  border: 1px solid var(--app-line);
+  border-radius: 1rem;
+  background: var(--app-surface);
+}
+.toolbar > div { min-width: 0; }
+@media (max-width: 639px) {
+  .toolbar { margin-inline: .5rem; padding: .75rem; }
+  .toolbar button { min-height: 44px; }
+}

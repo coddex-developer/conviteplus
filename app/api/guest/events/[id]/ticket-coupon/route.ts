@@ -1,4 +1,5 @@
 import { withApiContract } from "@/shared/http/contract";
+import { isSameOriginMutation } from "@/shared/http/route";
 import {readSmallJson} from "@/lib/ticketing/request-body";
 import { ticketValue } from "@/lib/ticketing/settings";
 import {NextRequest,NextResponse} from "next/server";
@@ -16,7 +17,7 @@ const result=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{
 async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
  const settings=await marketplaceSettings();
  if(!settings||(await ticketValue(settings?.mode==="test"?"TICKETING_COUPONS_TEST_ENABLED":"TICKETING_COUPONS_ENABLED"))!=="true"||(await ticketValue("TICKETING_SALES_PAUSED"))==="true")return result({code:"UNAVAILABLE"},404);
- if(request.headers.get("origin")!==request.nextUrl.origin||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result({code:"FORBIDDEN"},403);
+ if(!isSameOriginMutation(request)||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return result({code:"FORBIDDEN"},403);
  const {id}=await params;const raw=await readSmallJson(request,4096);const body=raw&&typeof raw==="object"&&!Array.isArray(raw)?raw as Record<string,unknown>:null;const code=couponCode(body?.code);const multi=Array.isArray(body?.lotIds);const ids=multi?body!.lotIds as unknown[]:[body?.lotId];
  if(!/^[a-f0-9]{24}$/i.test(id)||!body||Object.keys(body).some(k=>!["code",multi?"lotIds":"lotId"].includes(k))||ids.length<1||ids.length>10||ids.some(v=>typeof v!=="string"||!/^[a-f0-9]{24}$/i.test(v))||new Set(ids.map(v=>String(v).toLowerCase())).size!==ids.length||!code)return result({code:"INVALID_COUPON"},400);
  try{

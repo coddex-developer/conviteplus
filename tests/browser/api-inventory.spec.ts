@@ -43,7 +43,7 @@ function expectedStatuses(route: string, operation: Operation): number[] {
   throw new Error(`No reviewed HTTP probe for ${method} ${route} (${kind})`);
 }
 
-test("all 129 API route files reject anonymous or malformed requests through the actual server", async ({ playwright }, info) => {
+test("all 131 API route files reject anonymous or malformed requests through the actual server", async ({ playwright }, info) => {
   test.setTimeout(120000);
   const uri = process.env.MONGODB_URI;
   if (!uri || process.env.TICKETING_ISOLATED_TEST_DATABASE !== "true" || process.env.TICKETING_EXPERIMENTAL !== "true" || process.env.TICKETING_MARKETPLACE_TEST_ENABLED !== "false" || process.env.TICKETING_SALES_PAUSED !== "true") {
@@ -54,8 +54,8 @@ test("all 129 API route files reject anonymous or malformed requests through the
     throw new Error("Non-local database refused");
   }
   const inventory: Inventory = JSON.parse(await readFile("test-results/api-inventory/inventory.json", "utf8"));
-  expect(inventory.total).toBe(129);
-  expect(inventory.declaredMethods).toBe(193);
+  expect(inventory.total).toBe(131);
+  expect(inventory.declaredMethods).toBe(198);
   expect(inventory.coveredMethods).toBe(inventory.declaredMethods);
   // Resolve every policy before sending requests so a newly added protocol
   // cannot silently inherit a permissive response expectation.

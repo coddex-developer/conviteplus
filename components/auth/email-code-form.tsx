@@ -33,6 +33,8 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
   const [resendAt, setResendAt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
+  const [codeError, setCodeError] = useState("");
+  const [resendError, setResendError] = useState("");
 
   useEffect(() => {
     const loadTimer = window.setTimeout(() => {
@@ -51,7 +53,9 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
   async function submitCode(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     if (!draft || submitting) return;
+    setCodeError("");
     if (code.length !== 6) {
+      setCodeError("Digite o código de 6 dígitos enviado ao seu e-mail.");
       toast.error("Digite o código de 6 dígitos");
       return;
     }
@@ -79,6 +83,7 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
       // recém-criado e liberar o acesso ao dashboard via SSR.
       window.location.replace(returnTo);
     } catch (error) {
+      setCodeError(error instanceof Error ? error.message : "Tente novamente.");
       toast.error("Não foi possível entrar", {
         description: error instanceof Error ? error.message : "Tente novamente.",
       });
@@ -88,6 +93,7 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
 
   async function resendCode() {
     if (!draft || resending || resendAt > Date.now()) return;
+    setResendError("");
     setResending(true);
     try {
       const requestedAt = Date.now();
@@ -121,12 +127,14 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
       setExpiresAt(nextExpiresAt);
       setResendAt(nextResendAt);
       setCode("");
+      setCodeError("");
       setDraft(updated);
       writeGuestLoginDraft(updated, role);
       if (!organizer) toast.success("Novo código enviado", {
         description: "Confira sua caixa de entrada.",
       });
     } catch (error) {
+      setResendError(error instanceof Error ? error.message : "Tente novamente.");
       toast.error("Não foi possível reenviar o código", {
         description: error instanceof Error ? error.message : "Tente novamente.",
       });
@@ -181,7 +189,7 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
         codeLabel="Código de acesso"
         expiresAt={expiresAt}
         expiredLabel="Código expirado"
-        onCodeChange={setCode}
+        onCodeChange={value => { setCode(value); setCodeError(""); }}
         onResend={() => void resendCode()}
         onSubmit={submitCode}
         resendAt={resendAt}
@@ -189,7 +197,9 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
         submitLabel="Entrar"
         submitting={submitting}
         submittingLabel="Verificando..."
+        error={codeError}
       />
+      {resendError && <p role="alert" className="mt-3 text-sm text-app-danger-ink">{resendError}</p>}
 
       <Link
         className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-app-ink-muted transition hover:text-app-ink"

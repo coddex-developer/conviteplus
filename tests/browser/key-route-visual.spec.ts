@@ -24,8 +24,8 @@ const routes: { name:string; path:string; role?:Role; session?:string; heading?:
   {name:"ticket-management",path:"/organizador/eventos/"+ticket+"/ingressos",role:"organizer",heading:/Gestão de ingressos/},
   {name:"ticket-studio",path:"/organizador/eventos/"+ticket+"/editar",role:"organizer"},
   {name:"billing",path:"/organizador/assinatura",role:"organizer",heading:/Em breve, novidades|Sua assinatura|Seus créditos|Assinatura e créditos/},
-  {name:"gate-panel",path:"/organizador/eventos/"+ticket+"/portaria",role:"organizer",heading:/Portaria/},
-  {name:"gate-standalone",path:"/portaria/"+ticket,role:"organizer",heading:/Portaria/},
+  {name:"gate-panel",path:"/organizador/eventos/"+ticket+"/portaria",role:"organizer",heading:/^Evento CI ConvitePlus$/},
+  {name:"gate-standalone",path:"/portaria/"+ticket,role:"organizer",heading:/^Evento CI ConvitePlus$/},
   {name:"guest-invitations",path:"/convidado/convites",role:"guest",heading:/Meus convites/},
   {name:"guest-wallet",path:"/convidado/ingressos",role:"guest",heading:/Meus ingressos/},
   {name:"guest-account",path:"/convidado/conta",role:"guest"},
@@ -55,6 +55,10 @@ for(const route of routes){
     expect(new URL(page.url()).pathname).toBe(route.path);
     const heading=route.heading?page.getByRole("heading",{name:route.heading}).first():page.locator("h1:visible,h2:visible").first();
     await expect(heading).toBeVisible();
+    if(route.name.startsWith("gate-")){
+      await expect(page.getByText("Entrada do evento",{exact:true})).toBeVisible();
+      await expect(page.locator("[data-ticket-gate]")).toBeVisible();
+    }
     const lightHeading=await heading.textContent();
     await capture(page,info.outputPath("route-light.png"));
     const axe=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();

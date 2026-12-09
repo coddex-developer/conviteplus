@@ -1,4 +1,10 @@
 "use client";
+import type { StudioDraft as Draft } from "@/lib/studio-draft-types";
+import { StudioDraftToolbar } from "@/components/organizer/studio-draft-toolbar";
+import { TemplateGallery } from "@/components/organizer/studio-template-gallery";
+import { useStudioDraft } from "@/components/organizer/use-studio-draft";
+import { useStudioHistory } from "@/components/organizer/use-studio-history";
+import { effectLabels, ornamentLabels, occasionIcons, emptyDraft } from "@/components/organizer/studio-defaults";
 import { ControlButton, ControlInput } from "@/components/ui/controls";
 import {TimePicker} from "@/components/ui/time-picker";
 
@@ -23,7 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
 import { StudioExperienceSelectors } from "@/components/organizer/studio-experience-selectors";
-import { GiftEditor, giftPayload, type GiftDraft } from "@/components/organizer/gift-editor";
+import { GiftEditor, giftPayload } from "@/components/organizer/gift-editor";
 import { GiftItemSummary } from "@/components/gift-list";
 import { StudioVisualSelectors } from "@/components/organizer/studio-visual-selectors";
 import { StudioExtras } from "@/components/organizer/studio-extras";
@@ -37,7 +43,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  DEFAULT_INVITATION_DESIGN,
   INVITATION_EFFECTS,
   INVITATION_ORNAMENTS,
   INVITATION_TEMPLATE_CATALOG,
@@ -59,55 +64,6 @@ import { dateStringInTimeZone, parseEventDateTime } from "@/lib/timezone";
 const steps = ["Ocasião", "Modelo", "Evento", "Participação", "Imagens", "Visual", "Presentes", "Revisar"] as const;
 const reviewStep = steps.length - 1;
 const states = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
-const effectLabels: Record<InvitationEffect, string> = {
-  none: "Sem efeito",
-  confetti: "Confetes",
-  hearts: "Corações",
-  petals: "Pétalas",
-  stars: "Estrelas",
-  fireworks: "Fogos de artifício — lançamento e explosão",
-  reveal: "Suspense de chá revelação",
-  magic: "Brilho mágico",
-  "premium-confetti": "Confete premium",
-  "rising-hearts": "Corações ascendentes",
-  "rising-petals": "Pétalas ascendentes",
-};
-const ornamentLabels = { none: "Nenhum", leaves: "Folhas", flowers: "Flores" } as const;
-const occasionIcons: Partial<Record<InvitationOccasion, string>> = {
-  casamento: "💍",
-  aniversario: "🎂",
-  "festa-infantil": "🎈",
-  "quinze-anos": "✨",
-  "cha-de-bebe": "🧸",
-  "cha-revelacao": "🎁",
-  formatura: "🎓",
-  encontro: "🥂",
-  outros: "🎉",
-};
-
-type Draft = {
-  occasionSelected: boolean;
-  templateSelected: boolean;
-  eventName: string;
-  dateOfEvent: string;
-  timeOfEvent: string;
-  addressOfEvent: string;
-  city: string;
-  state: string;
-  image: string;
-  localCoverPending?: boolean;
-  locationUrl: string;
-  attentionMessage: string;
-  allowCompanions: boolean;
-  maxCompanionsPerGuest: number | null;
-  allowRsvpChanges: boolean;
-  allowOpenList: boolean;
-  rsvpDeadline: string;
-  companionPolicy: "family" | "anyone" | "custom" | "none";
-  companionNotice: string;
-  design: InvitationDesign;
-  gifts: GiftDraft[];
-};
 
 export type InvitationStudioEvent = {
   id: string;
@@ -116,29 +72,6 @@ export type InvitationStudioEvent = {
   draft: Draft;
 };
 
-const emptyDraft: Draft = {
-  occasionSelected: false,
-  templateSelected: false,
-  eventName: "",
-  dateOfEvent: "",
-  timeOfEvent: "",
-  addressOfEvent: "",
-  city: "",
-  state: "",
-  image: "",
-  localCoverPending: false,
-  locationUrl: "",
-  attentionMessage: "",
-  allowCompanions: false,
-  maxCompanionsPerGuest: null,
-  allowRsvpChanges: true,
-  allowOpenList: true,
-  rsvpDeadline: "",
-  companionPolicy: "anyone",
-  companionNotice: "",
-  design: DEFAULT_INVITATION_DESIGN,
-  gifts: [],
-};
 
 
 
@@ -146,70 +79,6 @@ function inputId(field: string) {
   return `invitation-studio-${field}`;
 }
 
-function TemplateGallery({
-  templates,
-  selected,
-  design,
-  event,
-  onSelect,
-  onZoom,
-}: {
-  templates: typeof INVITATION_TEMPLATE_CATALOG;
-  selected: InvitationTemplateId | null;
-  design: InvitationDesign;
-  event: {
-    eventName: string;
-    dateOfEvent: string;
-    timeOfEvent: string;
-    addressOfEvent: string;
-    city: string;
-    state: string;
-    image?: string;
-  };
-  onSelect: (id: InvitationTemplateId) => void;
-  onZoom: (id: InvitationTemplateId) => void;
-}) {
-  return (
-    <div className="studio-template-grid">
-      {templates.map((item) => {
-        const active = selected === item.id;
-        return (
-          <article className="studio-template-card" data-selected={active ? "true" : undefined} key={item.id}>
-            <ControlButton
-              aria-pressed={active}
-              className="studio-template-card__select"
-              onClick={() => onSelect(item.id)}
-              type="button"
-            >
-              <InvitationAppearance
-                design={designForTemplate(design, item.id)}
-                event={{ ...event, image: undefined }}
-                compact
-              />
-              <div className="flex items-center justify-between gap-2 px-1 pt-3">
-                <div className="min-w-0">
-                  <strong className="block truncate text-sm">{item.label}</strong>
-                  <span className="mt-0.5 block text-xs text-app-ink-muted">
-                    {OCCASION_CATALOG.find(({ id }) => id === item.occasion)?.label}
-                  </span>
-                </div>
-                <span
-                  className={`grid size-6 shrink-0 place-items-center rounded-full border ${active ? "border-app-brand bg-app-brand text-app-brand-fg" : "border-app-line bg-app-surface"}`}
-                  aria-hidden="true"
-                >
-                  {active && <Check className="size-3.5" />}
-                </span>
-              </div>
-            </ControlButton>
-            <ControlButton className="studio-template-card__zoom" onClick={() => onZoom(item.id)} type="button">
-              Ampliar modelo
-            </ControlButton>
-          </article>
-        );
-      })}
-    </div>
-  );
-}
 
 
 
@@ -237,7 +106,9 @@ export function InvitationStudio({
     initialEvent ? reviewStep : 0,
   );
   const [ready, setReady] = useState(false);
+  const [recoveryAvailable, setRecoveryAvailable] = useState(false);
   const [saveState, setSaveState] = useState<"saving" | "saved" | "error">("saved");
+  const [localSavedAt, setLocalSavedAt] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -257,6 +128,10 @@ export function InvitationStudio({
   const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [createdEventId, setCreatedEventId] = useState("");
   const [publishAfterCreation, setPublishAfterCreation] = useState(false);
+  const sync = useStudioDraft({ eventId: initialEvent?.id, draft, ready, paused: saving });
+  const { initialize: initializeDraft } = sync;
+  const history = useStudioHistory();
+  const published = sync.metadata?.published ?? initialEvent?.published ?? false;
   const today = dateStringInTimeZone();
   const currentTime = new Intl.DateTimeFormat("pt-BR", {
     timeZone: "America/Sao_Paulo",
@@ -356,32 +231,50 @@ export function InvitationStudio({
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
+      let hydrated = false;
       try {
-        const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null") as {
-          draft?: Draft; step?: number; furthestStep?: number; invitationVersion?: number; flowVersion?: number;
-        } | null;
+        let saved: { draft?: Draft; step?: number; furthestStep?: number; invitationVersion?: number; flowVersion?: number; draftVersion?: number; baseFingerprint?: string } | null = null;
+        try { saved = JSON.parse(localStorage.getItem(storageKey) ?? "null"); }
+        catch { if (active) setSaveState("error"); }
         const design = invitationDesignForClient(saved?.draft?.design);
         const compatibleEdit = !initialEvent || saved?.invitationVersion === initialEvent.invitationVersion;
         const restored = saved?.draft && design && compatibleEdit
           ? { ...emptyDraft, ...saved.draft, occasionSelected: saved.draft.occasionSelected ?? true, templateSelected: saved.draft.templateSelected ?? true, design }
           : initialEvent?.draft ?? emptyDraft;
-        const cover = restored.localCoverPending ? await readLocalCover(imageStorageKey) : undefined;
+        const loaded = await initializeDraft(restored, saved, Boolean(saved?.draft && design && compatibleEdit));
+        if ((loaded.recoveredElsewhere || !compatibleEdit) && saved?.draft) {
+          try { localStorage.setItem(`${storageKey}:recovery`, JSON.stringify(saved)); } catch { /* Current server draft remains usable without browser storage. */ }
+          if (active) setRecoveryAvailable(true);
+          if (JSON.stringify(saved.draft) !== JSON.stringify(loaded.draft)) toast.info("Carregamos o rascunho mais recente. A cópia anterior deste navegador foi preservada.");
+        }
+        if (active) { try { setRecoveryAvailable(Boolean(localStorage.getItem(`${storageKey}:recovery`))); } catch { /* Storage is optional. */ } }
+        // An unavailable local photo cannot discard recovered text. Keep the
+        // photo pending so publication still requires choosing it again.
+        const cover = loaded.draft.localCoverPending
+          ? await readLocalCover(imageStorageKey).catch(() => undefined)
+          : undefined;
         if (!active) return;
-        setDraft({ ...restored, ...(restored.localCoverPending ? { image: cover?.dataUrl ?? "" } : {}) });
+        setDraft({ ...loaded.draft, ...(loaded.draft.localCoverPending ? { image: cover?.dataUrl ?? "" } : {}) });
+        if (loaded.draft.localCoverPending && !isLocalCover(cover?.dataUrl ?? "")) {
+          setError("O texto do rascunho foi recuperado. A foto local não está disponível; escolha a imagem novamente antes de publicar.");
+        }
         if (saved?.draft && design && compatibleEdit) {
           const migrate = (value: number) => saved.flowVersion === 2 ? value : ([0, 2, 1, 5, 7][value] ?? 0);
           const restoredStep = Math.min(Math.max(migrate(saved.step ?? 0), 0), reviewStep);
           setStep(restoredStep);
           setFurthestStep(Math.max(restoredStep, Math.min(saved.flowVersion === 2 ? migrate(saved.furthestStep ?? 0) : ([0, 2, 3, 6, 7][saved.furthestStep ?? 0] ?? 0), reviewStep)));
         }
+        hydrated = true;
       } catch {
         if (active) setSaveState("error");
       } finally {
-        if (active) setReady(true);
+        // Incomplete hydration cannot unlock edits or overwrite the local copy
+        // and its CAS metadata with the initial content from the page props.
+        if (active) setReady(hydrated);
       }
     }, 0);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [initialEvent, storageKey, imageStorageKey]);
+  }, [initialEvent, storageKey, imageStorageKey, initializeDraft]);
 
   useEffect(() => {
     let active = true;
@@ -408,20 +301,69 @@ export function InvitationStudio({
           flowVersion: 2,
           step,
           furthestStep,
-          invitationVersion: initialEvent?.invitationVersion ?? 0,
+          invitationVersion: sync.metadata?.invitationVersion ?? initialEvent?.invitationVersion ?? 0,
+          draftVersion: sync.metadata?.version,
+          baseFingerprint: sync.metadata?.baseFingerprint,
         }));
         setSaveState("saved");
+        setLocalSavedAt(new Date().toISOString());
       } catch {
         setSaveState("error");
       }
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [draft, step, furthestStep, ready, storageKey, initialEvent?.invitationVersion]);
+  }, [draft, step, furthestStep, ready, storageKey, initialEvent?.invitationVersion, sync.metadata]);
 
   function update(next: Partial<Draft>) {
+    history.remember(draft, next);
     setSaveState("saving");
     setDraft((current) => ({ ...current, ...next }));
   }
+
+  async function savePrivateDraft() {
+    try {
+      if (!initialEvent) localStorage.setItem(storageKey, JSON.stringify({ draft: { ...draft, image: draft.localCoverPending ? "" : draft.image }, step, furthestStep, flowVersion: 2 }));
+      await sync.flush(draft); toast.success(initialEvent ? "Rascunho salvo. A publicação permanece igual." : "Rascunho guardado neste navegador.");
+    }
+    catch (failure) { setError(failure instanceof Error ? failure.message : "Não foi possível salvar o rascunho."); }
+  }
+
+  async function applyHistory(next: Draft) {
+    if (next.localCoverPending && next.image !== draft.image && isLocalCover(next.image)) {
+      setSaving(true);
+      try { await saveLocalCover(imageStorageKey, { dataUrl: next.image }); }
+      catch { setError("Não foi possível recuperar a foto. Selecione a imagem novamente antes de publicar."); return; }
+      finally { setSaving(false); }
+    }
+    setDraft(next);
+  }
+
+  function downloadRecovery() {
+    const copy = localStorage.getItem(`${storageKey}:recovery`); if (!copy) return;
+    const url = URL.createObjectURL(new Blob([copy], { type: "application/json" }));
+    const link = document.createElement("a"); link.href = url; link.download = "copia-do-rascunho.json"; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function restoreCurrent() {
+    setSaving(true);
+    try {
+      const restored = await sync.restore();
+      if (restored) { setDraft(restored); history.reset(); setError(""); localStorage.removeItem(storageKey); }
+    } finally { setSaving(false); }
+  }
+
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((!event.ctrlKey && !event.metaKey) || event.altKey || saving || !ready) return;
+      const target = event.target as HTMLElement | null;
+      if (event.key.toLowerCase() === "s") { event.preventDefault(); void savePrivateDraft(); }
+      if (target?.closest("input, textarea, [contenteditable=true]")) return;
+      if (event.key.toLowerCase() === "z") { event.preventDefault(); void applyHistory(event.shiftKey ? history.redo(draft) : history.undo(draft)); }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  });
 
   function invalidateDeadlineIfNeeded(date: string, time: string) {
     if (!draft.rsvpDeadline || !date || !time) return "";
@@ -621,11 +563,16 @@ export function InvitationStudio({
     setSaving(true);
     setError("");
     try {
+      const privateState = initialEvent ? await sync.flush(draft) : null;
+      if (initialEvent && !publishAfter) {
+        setFinalizeOpen(false); toast.success("Rascunho salvo. Publique quando terminar de revisar.");
+        return;
+      }
       const endpoint = initialEvent
         ? `/api/organizador/eventos/${initialEvent.id}/studio`
         : "/api/organizador/eventos";
       const publishExistingDesign = Boolean(
-        initialEvent?.published && publishAfter,
+        initialEvent && published && publishAfter,
       );
       if (draft.localCoverPending && !isLocalCover(draft.image)) throw new Error("Selecione novamente a imagem antes de continuar.");
       let image = draft.localCoverPending ? (initialEvent?.draft.image || template.photo) : (draft.image || template.photo);
@@ -666,8 +613,9 @@ export function InvitationStudio({
             ...giftPayload(gift),
           })),
           ...(initialEvent ? {
-            invitationVersion: initialEvent.invitationVersion,
+            invitationVersion: privateState?.invitationVersion ?? initialEvent.invitationVersion,
             publishDesign: publishExistingDesign,
+            ...(privateState ? { draftVersion: privateState.version, baseFingerprint: privateState.baseFingerprint } : {}),
           } : {}),
         }),
       });
@@ -723,9 +671,12 @@ export function InvitationStudio({
 
   return (
     <section className="studio-shell">
-      <span className="sr-only" role="status">
-        {saveState === "error" ? "Não foi possível salvar no navegador" : ""}
-      </span>
+      <StudioDraftToolbar editing={editing} published={published} status={sync.status}
+        message={sync.message} savedAt={sync.metadata?.updatedAt ?? localSavedAt} hasChanges={sync.hasChanges} busy={!ready || saving}
+        localError={saveState === "error"} localCover={draft.localCoverPending ?? false}
+        canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => void applyHistory(history.undo(draft))}
+        onRedo={() => void applyHistory(history.redo(draft))} onSave={savePrivateDraft} onRestore={restoreCurrent} recoveryAvailable={recoveryAvailable} onDownloadRecovery={downloadRecovery}
+        needsReconnect={(!ready && saveState === "error") || (editing && sync.status === "error" && !sync.metadata)} />
 
       <ol ref={stepperRef} aria-label="Etapas do convite" className="studio-stepper">
         {steps.map((label, index) => {
@@ -750,14 +701,14 @@ export function InvitationStudio({
         })}
       </ol>
 
-      {step === reviewStep && (
+      {(
         <div className="studio-mobile-preview-switch lg:hidden">
           <Button type="button" size="sm" variant={!preview ? "default" : "outline"} onClick={() => setPreview(false)}><Pencil />Editar</Button>
           <Button type="button" size="sm" variant={preview ? "default" : "outline"} onClick={() => { replayOpening(); setPreview(true); }}><Eye />Prévia</Button>
         </div>
       )}
 
-      <div className={`studio-workspace ${step === reviewStep && !preview ? "studio-workspace--split" : ""} ${preview ? "studio-workspace--preview" : ""}`}>
+      <div className={`studio-workspace ${!preview ? "studio-workspace--split" : ""} ${preview ? "studio-workspace--preview" : ""}`}>
         <form onSubmit={submit} className={`${preview ? "hidden" : ""}`}>
           <fieldset disabled={!ready || saving} className="studio-panel">
             {step === 0 && (
@@ -1233,8 +1184,8 @@ export function InvitationStudio({
                 )}
                 <p className="studio-review-note">
                   {editing
-                    ? "As alterações serão validadas pelo servidor e o histórico de versões do convite será preservado."
-                    : "Criar e salvar é gratuito. A publicação continua sendo uma ação separada, conforme o direito do organizador confirmado pelo servidor."}
+                    ? "O rascunho é salvo automaticamente. Confira a prévia antes de atualizar o convite."
+                    : "Criar e salvar é gratuito. Você poderá publicar com seu plano ou créditos depois da revisão."}
                 </p>
               </>
             )}
@@ -1251,11 +1202,11 @@ export function InvitationStudio({
           </fieldset>
         </form>
 
-        {(step === reviewStep || (step === 5 && preview)) && (
+        {(
           <aside className={`${preview ? "block" : "hidden lg:block"} studio-preview`}>
             <div className="studio-preview__header">
               <div>
-                <p>Mesmo renderizador da página publicada</p>
+                <p>Confira o convite antes de publicar</p>
                 <h2>Prévia do convidado</h2>
               </div>
               <div className="studio-tabs studio-tabs--device studio-desktop-device-switch">
@@ -1268,7 +1219,7 @@ export function InvitationStudio({
               {<InvitationView key={openingRun} effectRun={previewAction === "effect" ? effectRun : 0} previewEvent={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />}
             </div>
 
-            <small>Interações simuladas. Nenhuma autenticação ou RSVP é enviado nesta prévia.</small>
+            <small>Esta é uma prévia. Suas interações aqui não confirmam presença no evento.</small>
             {preview && <div className={`studio-preview-return studio-preview-return--active ${step === reviewStep ? "studio-preview-return--final" : ""}`}><Button type="button" variant={step === reviewStep ? "outline" : "default"} onClick={() => { setPreview(false); window.scrollTo({ top: 0, behavior: "instant" }); }}><Pencil />{step === 5 ? "Voltar à personalização" : "Voltar"}</Button>{step === reviewStep && <Button type="button" disabled={!ready || saving || uploading || Boolean(createdEventId)} onClick={openFinalization}>Finalizar convite <Check /></Button>}</div>}
           </aside>
         )}
@@ -1282,20 +1233,20 @@ export function InvitationStudio({
               {editing ? "Como deseja salvar as alterações?" : "Como deseja finalizar o convite?"}
             </DialogTitle>
             <DialogDescription>
-              {initialEvent?.published
-                ? "O evento está publicado: as alterações valem para o mesmo link, sem novo crédito. Para testar antes, despublique o convite."
+              {published
+                ? "O rascunho é privado. Atualizar o convite aplica as alterações ao mesmo link, sem consumir outro crédito."
                 : "Seu convite está pronto para a próxima etapa. Escolha como deseja continuar."}
             </DialogDescription>
           </DialogHeader>
           <div className="studio-finalize-options">
-            {!initialEvent?.published && <ControlButton disabled={saving} onClick={() => void createEventDraft(false)} type="button">
+            {<ControlButton disabled={saving} onClick={() => void createEventDraft(false)} type="button">
               <span>Salvar como rascunho</span>
               <small>Guarda o evento para continuar depois, sem consumir créditos.</small>
             </ControlButton>}
             {<ControlButton disabled={saving} onClick={() => void createEventDraft(true)} type="button">
-              <span>{initialEvent?.published ? "Salvar e atualizar convite" : "Publicar convite"}</span>
+              <span>{published ? "Salvar e atualizar convite" : "Publicar convite"}</span>
               <small>
-                {initialEvent?.published
+                {published
                   ? "Aplica dados, design e presentes de uma vez ao convite no ar, mantendo respostas e link."
                   : "Use seu plano ou créditos. Se não tiver saldo disponível, escolha uma opção de publicação."}
               </small>
@@ -1304,9 +1255,9 @@ export function InvitationStudio({
           {uploading && <p role="status" className="text-sm">Enviando imagem · {uploadProgress}%</p>}
           {error && <p className="text-sm text-app-danger-ink" role="alert">{error}</p>}
           <small className="text-app-ink-muted">
-            {initialEvent?.published
+            {published
               ? "O histórico de versões do convite será preservado."
-              : "A publicação só será concluída depois de a validação do servidor confirmar o direito correspondente."}
+              : "Você verá o plano ou crédito utilizado antes de confirmar a publicação."}
           </small>
         </DialogContent>
       </Dialog>

@@ -6,6 +6,9 @@ import {getTicketGatePageScope} from "@/lib/ticketing/gate-scope";
 import EventDB from "@/models/EventDB";
 import TicketGate from "@/components/organizer/ticket-gate";
 import {PageSpinner} from "@/components/ui/page-spinner";
+import {AppPage} from "@/components/ui/app-surfaces";
+import {PageHeader} from "@/components/ui/page-header";
+import Link from "next/link";
 export const metadata={title:"Portaria | ConvitePlus",robots:{index:false,follow:false}};
 async function Content({params}:{params:Promise<{id:string}>}){
  const {id}=await params;
@@ -13,6 +16,6 @@ async function Content({params}:{params:Promise<{id:string}>}){
  if(!await getOrganizerPageScope())redirect("/entrar?next="+encodeURIComponent("/portaria/"+id));
  const scope=await getTicketGatePageScope(id);if(!scope)notFound();
  const event=await EventDB.findOne({_id:id,organizationId:scope.organizationId,ticketingMode:true,archivedAt:null}).select("eventName").lean();if(!event)notFound();
- return <main className="app-scope mx-auto max-w-lg space-y-4 p-4"><h1 className="text-2xl font-bold">Portaria · {event.eventName}</h1><p>Validação online, restrita a este evento.</p><TicketGate eventId={id}/></main>;
+ return <div className="app-scope min-h-dvh bg-app-canvas text-app-ink"><AppPage className="mx-auto max-w-6xl space-y-5 p-4 sm:p-7"><PageHeader eyebrow="Entrada do evento" title={event.eventName} description="Leia o código do ingresso e aguarde a confirmação antes de liberar a entrada." actions={<Link href="/organizador" className="inline-flex min-h-11 items-center rounded-xl border border-app-line px-4 text-sm font-semibold">Sair da portaria</Link>}/><TicketGate eventId={id}/></AppPage></div>;
 }
 export default function Page(props:{params:Promise<{id:string}>}){return <Suspense fallback={<PageSpinner label="Carregando portaria"/>}><Content {...props}/></Suspense>;}

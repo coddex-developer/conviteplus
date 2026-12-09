@@ -85,6 +85,7 @@ export default function Home() {
                 Criar meu convite gratuito
                 <ArrowRight className="size-4" />
               </Link>
+              <Link className={buttonVariants({ size: "lg", variant: "outline" })} href="/convidado/entrar">Recebi um convite</Link>
             </div>
             <p className="mt-4 text-sm leading-6 text-app-ink-muted">
               Crie, edite e visualize gratuitamente. A publicação utiliza créditos ou o benefício da assinatura.

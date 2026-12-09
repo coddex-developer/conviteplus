@@ -30,8 +30,11 @@ function id(value: string) { if (!/^[a-f0-9]{24}$/i.test(value)) throw new Ticke
 export async function startTestOrder(eventId:string,lotId:string,accountId:string,expectedPriceCents:number,quantity=1,rawCoupon?:unknown){
  return startTicketOrder(eventId,accountId,[{lotId,quantity,expectedPriceCents}],rawCoupon);
 }
-export async function startTicketOrder(eventId:string,accountId:string,rawLines:unknown,rawCoupon?:unknown){
+export async function startTicketOrder(eventId:string,accountId:string,rawLines:unknown,rawCoupon?:unknown,waitlistOfferId?:string){
  const lines=parseCartLines(rawLines);if(!lines||!lines.some(line=>line.expectedPriceCents>0))throw new TicketError("INVALID_CART",400);
+ if(waitlistOfferId&&(!/^[a-f0-9]{24}$/i.test(waitlistOfferId)||lines.length!==1||lines[0].quantity!==1))throw new TicketError("INVALID_CART",400);
+ if(waitlistOfferId)waitlistOfferId=waitlistOfferId.toLowerCase();
+ const {getPurchaseWaitlistOffer,waitlistOfferError,hasWaitlistPriority,hasWaitlistTicket,consumeWaitlistOffer}=await import("./waitlist");
  const quantity=lines.reduce((sum,line)=>sum+line.quantity,0),gross=lines.reduce((sum,line)=>sum+line.quantity*line.expectedPriceCents,0);
  const code=rawCoupon?couponCode(rawCoupon):null,settings=await marketplaceSettings();
  if(!settings||(await ticketValue("TICKETING_SALES_PAUSED"))==="true")throw new TicketError("MARKETPLACE_DISABLED",404);
@@ -55,24 +58,34 @@ export async function startTicketOrder(eventId:string,accountId:string,rawLines:
   const prior=await EventTicketOrderDB.findOne(activeOrder).select("+checkoutUrl +couponCode").session(session);
   if(prior){
    const priorLines=prior.lineItems?.length?prior.lineItems.map((line:{lotId:unknown;quantity:number;unitPriceCents:number})=>({lotId:String(line.lotId),quantity:line.quantity,expectedPriceCents:line.unitPriceCents})): [{lotId:String(prior.lotId),quantity:prior.quantity??1,expectedPriceCents:prior.unitPriceCents??prior.grossCents}];
-   if(!prior.financialReview&&prior.status==="pending"&&prior.expiresAt>now&&prior.checkoutUrl&&prior.collectorId===seller.collectorId&&(prior.couponCode??null)===code&&prior.grossCents===gross&&JSON.stringify(parseCartLines(priorLines))===JSON.stringify(lines))return {existing:true as const,id:String(prior._id),checkoutUrl:String(prior.checkoutUrl),expiresAt:prior.expiresAt};
+   if(!prior.financialReview&&prior.status==="pending"&&prior.expiresAt>now&&prior.checkoutUrl&&prior.collectorId===seller.collectorId&&(prior.couponCode??null)===code&&String(prior.waitlistOfferId??"")===String(waitlistOfferId??"")&&prior.grossCents===gross&&JSON.stringify(parseCartLines(priorLines))===JSON.stringify(lines))return {existing:true as const,id:String(prior._id),checkoutUrl:String(prior.checkoutUrl),expiresAt:prior.expiresAt};
    throw new TicketError("ORDER_EXISTS",409);
   }
+  const offer=waitlistOfferId?await getPurchaseWaitlistOffer(eventKey,accountKey,waitlistOfferId,session):null;
+  if(waitlistOfferId){
+   const error=waitlistOfferError(offer,id(lines[0].lotId),now);
+   if(error||!config.waitlistEnabled||offer!.offerMode!==settings.mode)throw new TicketError(error??"WAITLIST_OFFER_UNAVAILABLE",409);
+   if(await hasWaitlistTicket(eventKey,accountKey,session))throw new TicketError("WAITLIST_OFFER_UNAVAILABLE",409);
+   if(config.allocated<1)throw new TicketError("WAITLIST_OFFER_UNAVAILABLE",409);
+  }else if(await hasWaitlistPriority(eventKey,config.waitlistEnabled===true,session))throw new TicketError("WAITLIST_PRIORITY",409);
   const held=await EventTicketDB.countDocuments({eventId:eventKey,accountId:accountKey,status:{$ne:"cancelled"}}).session(session);
   if((!v2&&held>0)||held+quantity>(config.maxPerBuyer??10))throw new TicketError("BUYER_LIMIT",409);
   const freeLots=await EventTicketLotDB.find({eventId:eventKey,organizationId:event.organizationId,priceCents:0}).select("_id").session(session).lean<{_id:Types.ObjectId}[]>();
   const freeIds=new Set(freeLots.map(lot=>String(lot._id))),freeQty=lines.reduce((sum,line)=>sum+(freeIds.has(line.lotId)?line.quantity:0),0);
   if(freeQty>1||(freeQty>0&&((await ticketValue("TICKETING_FREE_ENABLED"))!=="true"||await EventTicketDB.exists({eventId:eventKey,accountId:accountKey,lotId:{$in:freeLots.map(lot=>lot._id)},status:{$ne:"cancelled"}}).session(session))))throw new TicketError("FREE_LIMIT",409);
-  for(const line of lines){if(!await lotSequenceAllows(id(line.lotId),eventKey,event.organizationId,now,session))throw new TicketError("LOT_UNAVAILABLE",409);}
+  // The offer owns its seat already; opening a predecessor again does not undo that reservation.
+  for(const line of lines){if(!offer&&!await lotSequenceAllows(id(line.lotId),eventKey,event.organizationId,now,session))throw new TicketError("LOT_UNAVAILABLE",409);}
   let couponId=null,couponBps:number|null=null;
   if(code){const coupon=await TicketCouponDB.findOneAndUpdate({eventId:eventKey,organizationId:event.organizationId,code,active:true,expiresAt:{$gt:now},$expr:{$lt:["$uses","$maxUses"]}},{$inc:{uses:1}},{session,new:true});if(!coupon)throw new TicketError("INVALID_COUPON",409);couponId=coupon._id;couponBps=coupon.bps;}
-  const capacity=await EventTicketConfigDB.updateOne({_id:config._id,enabled:true,cancelledAt:null,$expr:{$lte:[{$add:["$allocated",quantity]},"$capacity"]}},{$inc:{allocated:quantity}},{session});if(capacity.modifiedCount!==1)throw new TicketError("EVENT_FULL",409);
+  if(!offer){const capacity=await EventTicketConfigDB.updateOne({_id:config._id,enabled:true,cancelledAt:null,$expr:{$lte:[{$add:["$allocated",quantity]},"$capacity"]}},{$inc:{allocated:quantity}},{session});if(capacity.modifiedCount!==1)throw new TicketError("EVENT_FULL",409);}
   const orderId=new Types.ObjectId(),ticketIds:Types.ObjectId[]=[],stored:{lotId:Types.ObjectId;ticketIds:Types.ObjectId[];quantity:number;unitPriceCents:number;listPriceCents:number;name:string}[]=[];
   let expires= Math.min(now.getTime()+30*60000,config.registrationClosesAt.getTime(),event.rsvpDeadline?.getTime()??Infinity);
   for(const line of lines){
    const lotKey=id(line.lotId);
-   const lot=await EventTicketLotDB.findOneAndUpdate({_id:lotKey,eventId:eventKey,organizationId:event.organizationId,status:"active",startsAt:{$lte:now},endsAt:{$gt:now},$expr:{$lte:[{$add:[{$ifNull:["$allocated",0]},line.quantity]},"$capacity"]}},{$inc:{allocated:line.quantity}},{new:true,session});
+   const lotScope={_id:lotKey,eventId:eventKey,organizationId:event.organizationId,status:"active",startsAt:{$lte:now},endsAt:{$gt:now}};
+   const lot=offer?await EventTicketLotDB.findOne({...lotScope,allocated:{$gte:1}}).session(session):await EventTicketLotDB.findOneAndUpdate({...lotScope,$expr:{$lte:[{$add:[{$ifNull:["$allocated",0]},line.quantity]},"$capacity"]}},{$inc:{allocated:line.quantity}},{new:true,session});
    if(!lot)throw new TicketError("LOT_UNAVAILABLE",409);
+   if(offer&&lot.priceCents!==offer.offerPriceCents)throw new TicketError("WAITLIST_OFFER_CHANGED",409);
    const heldInLot=await EventTicketDB.countDocuments({eventId:eventKey,accountId:accountKey,lotId:lotKey,status:{$ne:"cancelled"}}).session(session);
    if(heldInLot+line.quantity>(lot.maxPerBuyer??10))throw new TicketError("BUYER_LIMIT",409);
    const unit=lot.priceCents>0&&couponBps!==null?discountedUnitPrice(lot.priceCents,couponBps):lot.priceCents;
@@ -86,7 +99,8 @@ export async function startTicketOrder(eventId:string,accountId:string,rawLines:
   const {ticketCommissionRule}=await import("./commission-policy"),{calculateTicketCommission}=await import("./commission-rules");
   const rule=await ticketCommissionRule(event.organizationId,settings.feeBps,session),calculated=calculateTicketCommission(stored,rule);
   if(calculated.grossCents!==gross)throw new TicketError("PRICE_CHANGED",409);
-  await EventTicketOrderDB.create([{_id:orderId,eventId:eventKey,organizationId:event.organizationId,accountId:accountKey,lotId:stored[0].lotId,ticketId:ticketIds[0],ticketIds,quantity,lineItems:stored,couponId,couponCode:code,checkoutSlot:true,mode:settings.mode,collectorId:seller.collectorId,grossCents:gross,feeCents:calculated.feeCents,feeBpsSnapshot:rule.bps,minimumFeeCentsSnapshot:rule.minimumPerPaidTicketCents,expiresAt}],{session});
+  await EventTicketOrderDB.create([{_id:orderId,eventId:eventKey,organizationId:event.organizationId,accountId:accountKey,waitlistOfferId:offer?.offerId??null,lotId:stored[0].lotId,ticketId:ticketIds[0],ticketIds,quantity,lineItems:stored,couponId,couponCode:code,checkoutSlot:true,mode:settings.mode,collectorId:seller.collectorId,grossCents:gross,feeCents:calculated.feeCents,feeBpsSnapshot:rule.bps,minimumFeeCentsSnapshot:rule.minimumPerPaidTicketCents,expiresAt}],{session});
+  if(offer&&!await consumeWaitlistOffer(offer,{orderId,ticketId:ticketIds[0]},session))throw new TicketError("WAITLIST_OFFER_EXPIRED",409);
   await queueOrderNotice("order_created",{_id:orderId,eventId:eventKey,accountId:accountKey,organizationId:event.organizationId},session);
   return {existing:false as const,id:String(orderId),name:String(stored[0].name),grossCents:gross,feeCents:calculated.feeCents,expiresAt,quantity,items:stored.filter(line=>line.unitPriceCents>0).map(line=>({id:String(line.lotId),name:line.name,quantity:line.quantity,unitPriceCents:line.unitPriceCents}))};
  });

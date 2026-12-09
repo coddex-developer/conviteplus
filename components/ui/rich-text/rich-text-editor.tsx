@@ -17,6 +17,9 @@ import {richDocumentFromLegacy,richTextToPlain,validateRichDocument,safeRichLink
 
 type Props={id:string;label:string;value?:RichDocument|null;fallback?:string;onChange:(doc:RichDocument,text:string)=>void;placeholder?:string;maxLength?:number;disabled?:boolean;saveState?:string;allowImages?:boolean;actionTarget?:"#invitation-rsvp-title"|"#ticket-purchase"};
 type Slash={from:number;to:number;query:string;active:number};
+// BubbleMenu dispatches an options transaction when this callback changes.
+// Keep it stable while useEditor re-renders on document/selection transactions.
+const shouldShowFormattingMenu=({editor,state}:{editor:Editor;state:Editor["state"]})=>editor.isEditable&&!state.selection.empty&&!editor.isActive("image");
 export function RichTextEditor({id,label,value,fallback="",onChange,placeholder="Escreva sua mensagem… Digite / para inserir blocos.",maxLength=RICH_TEXT_LIMIT,disabled=false,saveState,allowImages=true,actionTarget="#invitation-rsvp-title"}:Props){
  const {confirmAction,confirmationDialog}=useConfirmAction();
  const [count,setCount]=useState(()=>richTextToPlain(richDocumentFromLegacy(value,fallback)).length);
@@ -58,7 +61,7 @@ export function RichTextEditor({id,label,value,fallback="",onChange,placeholder=
   onSelectionUpdate:({editor})=>inspect(editor),
  });
  useEffect(()=>{editorRef.current=editor;return()=>{editorRef.current=null;};},[editor]);
- useEffect(()=>{if(!editor)return;editor.setEditable(!disabled);},[editor,disabled]);
+ useEffect(()=>{if(!editor)return;editor.setEditable(!disabled,false);},[editor,disabled]);
  useEffect(()=>{if(!editor)return;const next=richDocumentFromLegacy(value,fallback),sig=JSON.stringify(next);if(sig===last.current)return;last.current=sig;editor.commands.setContent(next,{emitUpdate:false});setDoc(next);setCount(richTextToPlain(next).length);},[editor,value,fallback]);
  if(!editor)return <div className="rounded-xl border border-app-line p-4 text-sm">Preparando editor…</div>;
  return <div className="space-y-2">
@@ -66,7 +69,7 @@ export function RichTextEditor({id,label,value,fallback="",onChange,placeholder=
   <div className="rounded-2xl border border-app-line bg-app-surface focus-within:ring-2 focus-within:ring-app-brand/30">
    {!disabled&&<div className="sticky top-0 z-10 rounded-t-2xl border-b border-app-line bg-app-surface p-2"><EditorToolbar editor={editor} onLink={()=>{setUrl(String(editor.getAttributes("link").href??""));setPanel("link");}} onImage={openImage}/></div>}
    <EditorContent editor={editor}/>
-   {!disabled&&<BubbleMenu editor={editor} pluginKey={id+"-bubble"} shouldShow={({editor,state})=>editor.isEditable&&!state.selection.empty&&!editor.isActive("image")}><div className="rounded-xl border border-app-line bg-app-surface p-1 shadow-app-lg"><EditorToolbar compact editor={editor} onImage={openImage} onLink={()=>{setUrl(String(editor.getAttributes("link").href??""));setPanel("link");}}/></div></BubbleMenu>}
+   {!disabled&&<BubbleMenu editor={editor} pluginKey={id+"-bubble"} shouldShow={shouldShowFormattingMenu}><div className="rounded-xl border border-app-line bg-app-surface p-1 shadow-app-lg"><EditorToolbar compact editor={editor} onImage={openImage} onLink={()=>{setUrl(String(editor.getAttributes("link").href??""));setPanel("link");}}/></div></BubbleMenu>}
    {slash&&!disabled&&<div className="px-3 pb-3"><SlashMenu query={slash.query} active={slash.active} onSelect={choose}/></div>}
    {panel==="link"&&<div className="space-y-2 border-t border-app-line p-3"><label htmlFor={id+"-url"} className="text-sm">Endereço do link</label><input id={id+"-url"} type="url" className="w-full rounded-lg border border-app-line bg-app-surface p-2" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://"/><div className="flex flex-wrap gap-2"><button type="button" className="rounded-lg bg-app-brand px-3 py-2 text-white" onClick={()=>{const href=safeRichLink(url);if(!href){toast.error("Informe um link permitido.");return;}editor.chain().focus().extendMarkRange("link").setLink({href}).run();setPanel(null);}}>Aplicar</button><button type="button" className="rounded-lg border p-2" onClick={()=>{editor.chain().focus().unsetLink().run();setPanel(null);}}>Remover link</button><button type="button" className="rounded-lg border p-2" onClick={()=>setPanel(null)}>Cancelar</button></div></div>}
    {panel==="action"&&<div className="space-y-2 border-t border-app-line p-3"><label className="block text-sm">Texto do botão<input value={actionLabel} maxLength={100} onChange={e=>setActionLabel(e.target.value)} className="block w-full rounded-lg border border-app-line bg-app-surface p-2"/></label><label className="block text-sm">Destino do botão<input value={url} onChange={e=>setUrl(e.target.value)} className="block w-full rounded-lg border border-app-line bg-app-surface p-2"/></label><div className="flex gap-2"><button type="button" className="rounded-lg bg-app-brand px-3 py-2 text-white" onClick={()=>{const href=safeRichLink(url);if(!href||!actionLabel.trim()){toast.error("Informe o texto e um destino permitido.");return;}editor.chain().focus().insertContent({type:"actionButton",attrs:{label:actionLabel.trim(),href}}).run();setPanel(null);}}>Inserir botão</button><button type="button" className="rounded-lg border p-2" onClick={()=>setPanel(null)}>Cancelar</button></div></div>}

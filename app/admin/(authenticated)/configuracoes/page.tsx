@@ -25,7 +25,7 @@ const groups: { title: string; items: Setting[] }[] = [
   ] },
   { title: "Comunicação", items: [
     { href: "/admin/configuracoes/email", title: "E-mail e SMTP", subtitle: "Envio de mensagens", description: "Configure o servidor de e-mail e as preferências de envio de mensagens da plataforma.", action: "Configurar e-mail", mark: { kind: "icon", icon: Mail } },
-    { href: "/admin/notificacoes/emails", title: "Histórico de e-mails", subtitle: "Acompanhamento de envios", description: "Consulte os e-mails enviados e os respectivos status de entrega.", action: "Consultar histórico", mark: { kind: "icon", icon: History } },
+    { href: "/admin/notificacoes/emails", title: "Histórico de e-mails", subtitle: "Acompanhamento de envios", description: "Consulte o resultado registrado dos envios. Aceitação pelo SMTP não comprova entrega ao destinatário.", action: "Consultar histórico", mark: { kind: "icon", icon: History } },
   ] },
   { title: "Conta", items: [
     { href: "/admin/configuracoes/perfil", title: "Perfil administrativo", subtitle: "Informações da administração", description: "Atualize seu nome de exibição, e-mail e telefone de contato.", action: "Editar perfil", mark: { kind: "icon", icon: UserRound } },
@@ -78,10 +78,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   if (tab && Object.hasOwn(targets, tab)) redirect(targets[tab]);
   return <AppPage as="main" className="mx-auto w-full max-w-4xl space-y-6 px-3 py-4 sm:px-6 sm:py-6">
     <PageHeader eyebrow="Sistema" title="Configurações" description="Personalize e gerencie a plataforma em um único lugar." />
+    <nav aria-label="Ir para categoria" className="flex flex-wrap gap-2">{groups.map((group,index) => <Link key={group.title} href={`#categoria-${index}`} className="inline-flex min-h-11 items-center rounded-app-lg border border-app-line px-3 text-sm font-semibold text-app-brand-ink hover:bg-app-brand-soft">{group.title}</Link>)}</nav>
+    <p className="text-sm text-app-ink-muted">Para trabalho pendente, consulte <Link href="/admin/pendencias" className="font-semibold text-app-brand-ink underline">a caixa de pendências</Link>. Antes de liberar serviços, confira a <Link href="/admin/prontidao" className="font-semibold text-app-brand-ink underline">prontidão da plataforma</Link>.</p>
     <nav aria-label="Categorias de configuração" className="space-y-6">
-      {groups.map((group, index) => <section key={group.title} aria-labelledby={`settings-group-${index}`} className="space-y-3">
+      {groups.map((group, index) => <section key={group.title} id={`categoria-${index}`} aria-labelledby={`settings-group-${index}`} className="scroll-mt-24 space-y-3">
         <h2 id={`settings-group-${index}`} className="px-1 text-xs font-semibold uppercase tracking-wide text-app-ink-muted">{group.title}</h2>
-        <div className="grid grid-cols-1 gap-3">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {group.items.map(item => <SettingsCard key={item.href} {...item} />)}
         </div>
       </section>)}

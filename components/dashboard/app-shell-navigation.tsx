@@ -54,7 +54,7 @@ export function shellNavigation(role: AppRole, flags: { ticketingEnabled?: boole
     };
   }
   const groups: ShellGroup[] = [
-    { label: "Visão do negócio", items: [link("/admin", "Visão geral", House)] },
+    { label: "Visão do negócio", items: [link("/admin", "Visão geral", House), link("/admin/pendencias", "Pendências", ClipboardList)] },
     { label: "Gestão comercial", items: [link("/admin/planos", "Planos e créditos", Package), link("/admin/assinaturas", "Assinaturas", Star), link("/admin/pagamentos", "Pagamentos", CreditCard), link("/admin/ingressos", "Ingressos", Ticket)] },
     { label: "Marketing", items: [link("/admin/marketing", "Publicidade e remarketing", Megaphone), link("/admin/marketing/audiencia", "Audiência", Megaphone)] },
     { label: "Usuários e conteúdo", items: [link("/admin/organizadores", "Organizadores", Building2), link("/admin/convidados", "Convidados", UserRound), link("/admin/eventos", "Eventos", CalendarDays)] },

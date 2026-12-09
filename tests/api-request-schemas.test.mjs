@@ -25,11 +25,17 @@ test("schema extraction follows imported validators without evaluating route mod
 test("all JSON inputs have structural schemas while runtime domain refinements stay explicit", async () => {
   const rows = await scanApiRoutes();
   const operations = rows.flatMap(row => row.operations).filter(op => op.body === "json");
-  assert.equal(operations.length, 97);
+  assert.equal(operations.length, 100);
   for (const op of operations) {
     const schema = requestSchemaForOperation(op.source, op.method);
     assert.ok(schema?.type || schema?.oneOf || schema?.anyOf, op.method + " " + op.source);
   }
+  const draftWrite = requestSchemaForOperation("app/api/organizador/eventos/[id]/studio/route.ts", "PUT");
+  const draftDiscard = requestSchemaForOperation("app/api/organizador/eventos/[id]/studio/route.ts", "DELETE");
+  assert.deepEqual(draftWrite.required, ["version", "baseFingerprint", "snapshot"]);
+  assert.deepEqual(draftDiscard.required, ["version"]);
+  assert.equal(draftWrite.additionalProperties, false);
+  assert.equal(draftDiscard.additionalProperties, false);
   const authentication = requestSchemaForOperation("app/api/auth/route.ts", "POST");
   const login = authentication.anyOf?.find(branch => branch.properties?.password) ?? authentication.oneOf?.find(branch => branch.properties?.password) ?? authentication;
   assert.equal(login.properties.password.maxLength, 512);
@@ -38,6 +44,24 @@ test("all JSON inputs have structural schemas while runtime domain refinements s
   assert.equal(cart.oneOf[0].properties.lines.maxItems, 10);
   assert.equal(cart.oneOf[0].properties.lines.items.properties.quantity.maximum, 10);
   assert.ok(cart["x-runtime-validation"].some(value => value.includes("distinct lots")));
+});
+
+test("OpenAPI limits offer acceptance to one seat and excludes the offer field from ticket recovery/cancellation", () => {
+  const cart = requestSchemaForOperation("app/api/guest/events/[id]/ticket-order/route.ts", "POST");
+  for (const branch of cart.oneOf) {
+    assert.equal(branch.properties.waitlistOfferId.pattern, "^[a-fA-F0-9]{24}$");
+    assert.equal(branch.required.includes("waitlistOfferId"), false);
+    assert.equal(branch.additionalProperties, false);
+  }
+  assert.deepEqual(cart.allOf[0].if.required, ["waitlistOfferId"]);
+  assert.equal(cart.allOf[0].then.oneOf[0].properties.lines.maxItems, 1);
+  assert.equal(cart.allOf[0].then.oneOf[0].properties.lines.items.properties.quantity.const, 1);
+  assert.equal(cart.allOf[0].then.oneOf[1].properties.quantity.const, 1);
+  const ticket = requestSchemaForOperation("app/api/guest/events/[id]/ticket/route.ts", "POST");
+  assert.ok(ticket.oneOf[0].properties.waitlistOfferId);
+  assert.deepEqual(ticket.oneOf[0].required, ["action", "lotId"]);
+  assert.equal(ticket.oneOf[1].properties.waitlistOfferId, undefined);
+  assert.equal(ticket.oneOf[1].additionalProperties, false);
 });
 
 test("OpenAPI documents real credential alternatives and preserves bodyless HEAD protocols", async () => {

@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { AdminSearchFilters } from "@/components/dashboard/admin-search-filters";
 import { AppPage } from "@/components/ui/app-surfaces";
 import { redirect } from "next/navigation";
 import { hasValidAdminSession } from "@/lib/admin-auth";
@@ -32,12 +34,23 @@ const labels: Record<string, string> = {
   "payment.reprocess": "Pagamento consultado no Mercado Pago",
 };
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ acao?: string; papel?: string; antes?: string }> }) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
-  const entries = await AuditLogDB.find().sort({ createdAt: -1, _id: -1 }).limit(100).lean();
+  const query = await searchParams;
+  const action = /^[a-z][a-z0-9_.]{1,79}$/.test(query.acao ?? "") ? query.acao : undefined;
+  const role = query.papel === "admin" || query.papel === "organizer" ? query.papel : undefined;
+  const before = /^[a-f0-9]{24}$/i.test(query.antes ?? "") ? query.antes : undefined;
+  const params = new URLSearchParams({ ...(action ? { acao: action } : {}), ...(role ? { papel: role } : {}) });
+  const href = "/admin/logs" + (params.size ? "?" + params : "");
+  const rows = await AuditLogDB.find({ ...(action ? { action } : {}), ...(role ? { role } : {}), ...(before ? { _id: { $lt: before } } : {}) }).sort({ _id: -1 }).limit(101).maxTimeMS(5000).lean();
+  const entries = rows.slice(0,100);
   return (
     <AppPage as="section" className="space-y-5 p-4 sm:p-7">
-      <PageHeader eyebrow="Segurança" title="Auditoria" description="Até 100 ações recentes realizadas na plataforma." />
+      <PageHeader eyebrow="Segurança" title="Auditoria" description="Consulte ações, responsáveis e motivos. Até 100 registros por página, do mais recente para o mais antigo." />
+      <AdminSearchFilters action="/admin/logs" query="" search={false} filters={[
+        { name: "acao", label: "Ação", value: action ?? "", options: Object.entries(labels).map(([value,label]) => ({value,label})) },
+        { name: "papel", label: "Responsável", value: role ?? "", options: [{value:"admin",label:"Administrador"},{value:"organizer",label:"Organizador"}] },
+      ]} />
       {entries.length === 0 ? <EmptyState title="Nenhuma ação registrada" /> : (
         <ul className="divide-y divide-app-line rounded-app-xl border border-app-line bg-app-surface">
           {entries.map((entry) => (
@@ -50,6 +63,7 @@ export default async function Page() {
           ))}
         </ul>
       )}
+      <nav aria-label="Paginação da auditoria" className="flex flex-wrap justify-between gap-3 text-sm font-semibold text-app-brand-ink">{before && <Link className="inline-flex min-h-11 items-center underline" href={href}>Registros mais recentes</Link>}{rows.length > 100 && <Link className="inline-flex min-h-11 items-center underline" href={href + (params.size ? "&" : "?") + "antes=" + String(entries[entries.length - 1]._id)}>Registros anteriores</Link>}</nav>
     </AppPage>
   );
 }

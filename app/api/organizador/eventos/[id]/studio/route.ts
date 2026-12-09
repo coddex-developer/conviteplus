@@ -17,6 +17,8 @@ import {
 import { EventSchema, validOrganizerImage } from "@/lib/event-schema";
 import { studioGiftInput } from "@/lib/gift-list";
 import { invitationDesignSchema } from "@/lib/invitation-design";
+import { readOrganizerStudioDraft, saveOrganizerStudioDraft, discardOrganizerStudioDraft, StudioDraftConflict } from "@/lib/organizer-studio-draft";
+import { studioDraftWriteSchema, studioDraftDiscardSchema } from "@/lib/studio-draft-schema";
 
 const StudioSave = EventSchema.omit({ published: true }).extend({
   image: EventSchema.shape.image.refine(validOrganizerImage, {
@@ -27,7 +29,9 @@ const StudioSave = EventSchema.omit({ published: true }).extend({
   design: invitationDesignSchema,
   publishDesign: z.boolean().default(false),
   gifts: z.array(studioGiftInput).max(100).default([]),
-}).strict();
+  draftVersion: z.number().int().nonnegative().optional(),
+  baseFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+}).strict().refine(value => (value.draftVersion === undefined) === (value.baseFingerprint === undefined), { message: "Informe a versão e a origem do rascunho juntas." });
 
 async function handlePATCH(
   request: NextRequest,
@@ -60,6 +64,8 @@ async function handlePATCH(
       design,
       publishDesign,
       gifts,
+      draftVersion,
+      baseFingerprint,
       ...fields
     } = parsed.data;
     const result = await updateOrganizerStudioEvent(
@@ -70,6 +76,7 @@ async function handlePATCH(
       gifts,
       invitationVersion,
       publishDesign,
+      draftVersion !== undefined && baseFingerprint ? { version: draftVersion, baseFingerprint } : undefined,
     );
     return result
       ? NextResponse.json(result)
@@ -106,3 +113,55 @@ export const PATCH = withApiContract({
   body: { type: "json", maxBytes: 1048576 }, origin: "same-origin",
   rate: { limit: 60, seconds: 60 },
 }, handlePATCH);
+
+type StudioContext = { params: Promise<{ id: string }> };
+type OrganizerScope = NonNullable<Awaited<ReturnType<typeof getOrganizerScope>>>;
+async function withPrivateDraftScope(request: NextRequest, { params }: StudioContext,
+  operation: (scope: OrganizerScope, id: string) => Promise<unknown>) {
+  try {
+    const scope = await getOrganizerScope(request);
+    if (!scope) return organizerAuthorizationError();
+    if (!await featureEnabled("inviteEditor")) return NextResponse.json({ message: "A personalização de convites está indisponível." }, { status: 403 });
+    const { id } = await params;
+    if (!mongoose.isObjectIdOrHexString(id)) return NextResponse.json({ message: "Evento não encontrado." }, { status: 404 });
+    const result = await operation(scope, id);
+    if (result instanceof NextResponse) return result;
+    return result ? NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } })
+      : NextResponse.json({ message: "Evento não encontrado." }, { status: 404 });
+  } catch (error) {
+    if (error instanceof StudioDraftConflict) return NextResponse.json({ code: error.code, message: error.message }, { status: 409 });
+    if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
+    logApiError("organizer.studio_draft");
+    return NextResponse.json({ message: "Não foi possível salvar o rascunho. Suas alterações continuam neste navegador." }, { status: 500 });
+  }
+}
+async function handleGET(request: NextRequest, context: StudioContext) {
+  return withPrivateDraftScope(request, context, readOrganizerStudioDraft);
+}
+async function handlePUT(request: NextRequest, context: StudioContext) {
+  return withPrivateDraftScope(request, context, async (scope, id) => {
+    const parsed = studioDraftWriteSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ message: "Confira os dados do rascunho.", issues: parsed.error.issues }, { status: 400 });
+    return saveOrganizerStudioDraft(scope, id, parsed.data);
+  });
+}
+async function handleDELETE(request: NextRequest, context: StudioContext) {
+  return withPrivateDraftScope(request, context, async (scope, id) => {
+    const parsed = studioDraftDiscardSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ message: "Confira a versão do rascunho." }, { status: 400 });
+    return discardOrganizerStudioDraft(scope, id, parsed.data.version);
+  });
+}
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/eventos/[id]/studio", kind: "private",
+  authorize: authorizeOrganizerEventRoute, body: { type: "none" }, origin: "none", rate: { limit: 120, seconds: 60 },
+}, handleGET);
+export const PUT = withApiContract({
+  method: "PUT", route: "/api/organizador/eventos/[id]/studio", kind: "private",
+  authorize: authorizeOrganizerEventRoute, body: { type: "json", maxBytes: 1048576 }, origin: "same-origin", rate: { limit: 60, seconds: 60 },
+}, handlePUT);
+export const DELETE = withApiContract({
+  method: "DELETE", route: "/api/organizador/eventos/[id]/studio", kind: "private",
+  authorize: authorizeOrganizerEventRoute, body: { type: "json", maxBytes: 512 }, origin: "same-origin", rate: { limit: 15, seconds: 60 },
+}, handleDELETE);

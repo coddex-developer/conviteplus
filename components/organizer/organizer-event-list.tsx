@@ -14,6 +14,7 @@ type EventListItem = {
   image?: string;
   addressOfEvent?: string;
   published?: boolean;
+  ticketingMode?: boolean;
   archivedAt?: Date | null;
   stats?: { total: number; confirmedPeople: number; pending: number };
 };
@@ -23,8 +24,10 @@ export function OrganizerEventList({
   selectionMode = false,
   selectedIds,
   onSelect,
+  returnHref,
 }: {
   events: EventListItem[];
+  returnHref?: string;
   selectionMode?: boolean;
   selectedIds?: Set<string>;
   onSelect?: (id: string, selected: boolean) => void;
@@ -39,24 +42,24 @@ export function OrganizerEventList({
         const selected = selectedIds?.has(id) ?? false;
         const content = (
           <>
-            <div className="relative aspect-[1.7] overflow-hidden bg-app-surface-muted bg-cover bg-center"
+            <div className="relative aspect-[2.4] overflow-hidden bg-app-brand-soft bg-cover bg-center"
               style={event.image ? { backgroundImage: `linear-gradient(0deg, rgb(15 23 42 / 68%), transparent 70%), url("${event.image}")` } : undefined}
               aria-label={event.eventName} role="img">
-              {!event.image && <span className="absolute inset-0 grid place-items-center text-app-brand"><CalendarDays className="size-8" /></span>}
-              <span className="absolute top-3 left-3 rounded-full border border-white/30 bg-black/25 px-2.5 py-1 text-xs font-medium text-white backdrop-blur">
+              {!event.image && <span className="absolute inset-0 grid place-items-center text-app-brand-ink"><CalendarDays className="size-8" /></span>}
+              <span className="absolute top-3 left-3 rounded-full border border-app-line bg-app-surface px-2.5 py-1 text-xs font-medium text-app-ink">
                 {formatEventDate(event.dateOfEvent)}
               </span>
-              <h2 className="absolute inset-x-4 bottom-3 line-clamp-2 font-heading text-lg font-semibold text-white sm:text-xl">{event.eventName}</h2>
             </div>
             <div className="space-y-3 p-4">
+              <h2 className="line-clamp-2 font-heading text-lg font-semibold text-app-ink sm:text-xl">{event.eventName}</h2>
               <p className="truncate text-sm text-app-ink-muted">{event.addressOfEvent ? `${event.addressOfEvent}, ` : ""}{event.city}, {event.state}</p>
               <div className="grid grid-cols-3 gap-2 border-t border-app-line pt-3">
-                <div><p className="font-heading text-xl font-semibold">{event.stats?.total ?? 0}</p><p className="text-[11px] text-app-ink-muted">na lista</p></div>
-                <div><p className="font-heading text-xl font-semibold text-app-success-ink">{event.stats?.confirmedPeople ?? 0}</p><p className="text-[11px] text-app-ink-muted">confirmados</p></div>
-                <div><p className="font-heading text-xl font-semibold text-app-warning-ink">{event.stats?.pending ?? 0}</p><p className="text-[11px] text-app-ink-muted">pendentes</p></div>
+                <div><p className="font-heading text-xl font-semibold">{event.stats?.total ?? 0}</p><p className="text-[11px] text-app-ink-muted">{event.ticketingMode ? "inscrições" : "na lista"}</p></div>
+                <div><p className="font-heading text-xl font-semibold text-app-success-ink">{event.stats?.confirmedPeople ?? 0}</p><p className="text-[11px] text-app-ink-muted">{event.ticketingMode ? "emitidos" : "confirmados"}</p></div>
+                <div><p className="font-heading text-xl font-semibold text-app-warning-ink">{event.stats?.pending ?? 0}</p><p className="text-[11px] text-app-ink-muted">{event.ticketingMode ? "reservados" : "pendentes"}</p></div>
               </div>
               <div className="flex items-center justify-between border-t border-app-line pt-3">
-                <span className="text-xs font-semibold text-app-brand-ink">{selectionMode ? "Selecionar evento" : "Abrir evento"}</span>
+                <span className="text-xs font-semibold text-app-brand-ink">{selectionMode ? (event.ticketingMode ? "Ingressos: gerencie no evento" : "Selecionar evento") : "Abrir evento"}</span>
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${event.archivedAt ? "bg-app-surface-muted text-app-ink-muted" : event.published !== false ? "bg-app-success-soft text-app-success-ink" : "bg-app-warning-soft text-app-warning-ink"}`}>
                   {event.archivedAt ? "Arquivado" : event.published !== false ? "Publicado" : "Rascunho"}
                 </span>
@@ -68,12 +71,12 @@ export function OrganizerEventList({
           <li key={id} className={`group relative overflow-hidden rounded-[1.25rem] border bg-app-surface shadow-app-xs transition duration-300 hover:-translate-y-1 hover:border-app-brand/30 hover:shadow-app-md ${selected ? "border-app-brand ring-2 ring-app-brand/25" : "border-app-line"}`}>
             {selectionMode ? (
               <ControlButton type="button" aria-pressed={selected} aria-label={`${selected ? "Desmarcar" : "Selecionar"} evento ${event.eventName}`}
-                onClick={() => onSelect?.(id, !selected)} className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-app-ring">
+                disabled={event.ticketingMode === true} onClick={() => onSelect?.(id, !selected)} className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-app-ring">
                 {selected && <span className="absolute top-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-app-brand text-app-brand-fg shadow-app-md"><Check className="size-5" /></span>}
                 {content}
               </ControlButton>
             ) : (
-              <Link href={`/organizador/eventos/${id}`} className="block focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-app-ring">
+              <Link href={`/organizador/eventos/${id}${returnHref ? `?retorno=${encodeURIComponent(returnHref)}` : ""}`} className="block focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-app-ring">
                 {content}
               </Link>
             )}

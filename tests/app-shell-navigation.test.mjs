@@ -25,7 +25,7 @@ test("tickets require the existing flag and organizer receipts also require owne
 test("admin keeps six groups and all existing navigation destinations", () => {
   const navigation = shellNavigation("admin"), paths = new Set(shellDestinations(navigation).map(item => item.href));
   assert.equal(navigation.groups.length, 6);
-  for (const path of ["", "/planos", "/assinaturas", "/pagamentos", "/ingressos", "/marketing", "/organizadores", "/convidados", "/eventos", "/notificacoes", "/automacoes", "/notificacoes/emails", "/configuracoes/email", "/suporte", "/documentacao", "/configuracoes/integracoes", "/configuracoes", "/saude", "/webhooks", "/logs"]) {
+  for (const path of ["", "/pendencias", "/planos", "/assinaturas", "/pagamentos", "/ingressos", "/marketing", "/organizadores", "/convidados", "/eventos", "/notificacoes", "/automacoes", "/notificacoes/emails", "/configuracoes/email", "/suporte", "/documentacao", "/configuracoes/integracoes", "/configuracoes", "/saude", "/webhooks", "/logs"]) {
     assert.ok(paths.has("/admin" + path), "Existing destination missing: /admin" + path);
   }
 });

@@ -117,7 +117,7 @@ test("wallet reads are bounded, current-holder scoped, and buyer history remains
     { _id: id(20001), accountId: accountA, mode: "production", status: "approved" },
   ];
   const waiting = [
-    ...Array.from({ length: 52 }, (_, index) => ({ _id: id(500 + index), accountId: accountA, eventId: eventA, status: index % 2 ? "waiting" : "notified" })),
+    ...Array.from({ length: 52 }, (_, index) => ({ _id: id(500 + index), accountId: accountA, eventId: eventA, joinedAt: date(now - 60000), status: index % 2 ? "waiting" : "notified" })),
     { _id: id(30000), accountId: accountB, eventId: eventA, status: "waiting" },
     { _id: id(30001), accountId: accountA, eventId: eventA, status: "withdrawn" },
   ];
@@ -140,14 +140,14 @@ test("wallet reads are bounded, current-holder scoped, and buyer history remains
   assert.deepEqual(paymentRead.filter, { _id: { $in: [paidOrder] }, mode: "test", status: "approved", financialReview: { $ne: true } });
   assert.equal(paymentRead.projection, "_id");
   const waitRead = fixture.calls.find(call => call.name === "TicketWaitlistDB");
-  assert.deepEqual(waitRead.filter, { accountId: accountA, status: { $in: ["waiting", "notified"] } });
+  assert.deepEqual(waitRead.filter, { accountId: accountA, status: { $in: ["waiting", "notified", "offered", "expired"] } });
   assert.equal(waitRead.limit, 50); assert.deepEqual(waitRead.sort, { _id: -1 });
   const eventRead = fixture.calls.find(call => call.name === "EventDB");
   assert.equal(eventRead.filter.ticketingMode, true); assert.equal(eventRead.filter.archivedAt, null);
   assert.ok(eventRead.filter._id.$in.every(value => equal(value, eventA)));
 });
 
-const inaccessible = "Acesso indisponível · consulte o status";
+const inaccessible = "Acesso indisponível · consulte o pedido";
 test.each([
   { name: "free issued", usable: true, status: "Válido" },
   { name: "approved paid", order: { status: "approved", financialReview: false }, usable: true, status: "Válido" },
@@ -156,7 +156,7 @@ test.each([
   { name: "approved in another mode", order: { status: "approved", mode: "production" }, status: inaccessible },
   { name: "missing payment", missingOrder: true, status: inaccessible },
   { name: "used ticket", ticketStatus: "used", status: "Utilizado" },
-  { name: "reserved ticket", ticketStatus: "reserved", status: "Aguardando pagamento ou conciliação" },
+  { name: "reserved ticket", ticketStatus: "reserved", status: "Aguardando confirmação do pagamento" },
   { name: "cancelled ticket", ticketStatus: "cancelled", status: "Cancelado" },
   { name: "cancelled event", config: { cancelledAt: date() }, status: "Evento cancelado" },
   { name: "event ending exactly now", event: { ticketEndsAt: date().toISOString() }, status: "Evento encerrado" },
@@ -219,7 +219,7 @@ test("wallet DTOs serialize only display fields, sanitize rich text and retain o
       { _id: transferredOrder, accountId: accountB, mode: "test", status: "approved", paymentId: "other-buyer-payment", payerEmail: "other@example.invalid" },
       { _id: buyerOrder, accountId: accountA, mode: "test", status: "approved", grossCents: 1000, feeCents: 100, paymentId: "own-payment-reference", createdAt: date(), expiresAt: date(now + 60000), lastVerifiedAt: date(now - 1000), releaseAt: date(now + 86400000), providerToken: "PAYMENT_SECRET" },
     ],
-    waiting: [{ _id: id(93), accountId: accountA, eventId: eventA, status: "notified", version: 7, internalToken: "WAIT_SECRET" }],
+    waiting: [{ _id: id(93), accountId: accountA, eventId: eventA, status: "notified", joinedAt: date(now - 60000), version: 7, internalToken: "WAIT_SECRET" }],
   });
   const result = await fixture.getGuestWallet(), { wallet } = result, card = wallet.tickets[0];
   assertPlain(result);
@@ -236,10 +236,23 @@ test("wallet DTOs serialize only display fields, sanitize rich text and retain o
   assert.equal(wallet.history[0].expiresAt, date(now + 60000).toISOString());
   assert.equal(wallet.history[0].lastVerifiedAt, date(now - 1000).toISOString());
   assert.equal(wallet.history[0].releaseAt, date(now + 86400000).toISOString());
-  assert.deepEqual(wallet.waiting, [{ id: String(id(93)), eventId: String(eventA), status: "notified" }]);
+  assert.deepEqual(wallet.waiting, [{ id: String(id(93)), eventId: String(eventA), eventName: "Evento indisponível", status: "waiting", offer: null }]);
   assert.deepEqual([wallet.transfers, wallet.appleWalletReady, wallet.googleWalletReady, wallet.canReconcile], [true, true, true, true]);
   const serialized = JSON.stringify(wallet);
   for (const secret of ["SECRET", "other@example.invalid", "other-buyer-payment", String(transferredOrder)]) assert.equal(serialized.includes(secret), false, secret);
   assert.ok(card.support.startsWith("https://wa.me/5511999990000?text="));
   assert.deepEqual(fixture.calls.filter(call => call.name === "public-contact").map(call => call.subject), [String(organization)]);
+});
+
+test("wallet offer summaries are recipient scoped, omit acceptance IDs and stop calling expired holds reserved", async () => {
+  const active = { _id: id(600), eventId: eventA, accountId: accountA, status: "offered", joinedAt: date(now - 60000), offerId: id(610), offerLotId: id(611), offerPriceCents: 2500, offerExpiresAt: date(now + 60000) };
+  const fixture = await walletFixture({ waiting: [active, { ...active, _id: id(601), offerExpiresAt: date(now) }, { ...active, _id: id(602), accountId: accountB }, { ...active, _id: id(603), status: "accepted" }] });
+  const { wallet } = await fixture.getGuestWallet();
+  assert.equal(wallet.waiting.length, 2);
+  const offered = wallet.waiting.find(row => row.id === String(id(600))), expired = wallet.waiting.find(row => row.id === String(id(601)));
+  assert.deepEqual(offered.offer, { expiresAt: date(now + 60000).toISOString(), priceCents: 2500 });
+  assert.equal(offered.eventName, "Celebração");
+  assert.equal(expired.status, "expired"); assert.equal(expired.offer, null);
+  for (const privateValue of [String(accountB), String(id(610)), String(id(611))]) assert.equal(JSON.stringify(wallet.waiting).includes(privateValue), false);
+  assert.equal(wallet.waiting.some(row => row.id === String(id(602)) || row.id === String(id(603))), false);
 });

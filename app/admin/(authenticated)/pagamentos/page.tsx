@@ -36,10 +36,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       <p className="mb-3 text-sm text-app-ink-muted">Use esta opção depois de confirmar o recebimento. Gerencie a renovação em Assinaturas.</p>
       <PaymentForm organizations={organizations} />
     </BillingFormPanel>
-    <BillingFormPanel title="Consultar pagamento no Mercado Pago">
+    <section id="conciliacao" className="scroll-mt-24"><BillingFormPanel title="Consultar pagamento no Mercado Pago">
       <p className="mb-3 text-sm text-app-ink-muted">Consulta o provedor e aplica o resultado real pelo serviço de conciliação; não marca nenhum pedido como aprovado manualmente. A ação fica registrada na auditoria.</p>
       <ReprocessPaymentForm />
-    </BillingFormPanel>
+    </BillingFormPanel></section>
     <div className="rounded-app-lg border border-app-line bg-app-surface"><AdminSearchFilters key={href} action="/admin/pagamentos" query={query} placeholder="Organização ou referência" filters={[
       {name:"organizacao",label:"Organização",value:organizationId?.toString() ?? "",options:organizations.map(row=>({value:row.id,label:row.name}))},
       {name:"modalidade",label:"Modalidade",value:kind,options:kinds},

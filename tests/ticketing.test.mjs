@@ -26,7 +26,7 @@ const imports = {
   "lib/ticketing/refund-state.ts":()=>import("@/lib/ticketing/refund-state"),
   "lib/ticketing/cart-rules.ts":()=>import("@/lib/ticketing/cart-rules"),
 };
-const mockNames=["@/shared/http/contract","@/shared/http/route","@/lib/ticketing/token-format","@/lib/mongodb","@/lib/guest-auth","@/lib/ticketing/service","mongoose","@/lib/db-transaction","@/lib/billing","@/lib/audit","@/models/EventDB","@/models/EventTicketConfigDB","@/models/EventTicketLotDB","@/models/EventTicketOrderDB","@/models/OrganizationMemberDB","@/models/GuestAccountDB","@/models/RSVPDB","@/models/EventTicketDB","@/lib/ticketing/marketplace-mode","@/lib/ticketing/gate-permission","@/lib/ticketing/lot-sequence","@/lib/ticketing/holder","@/lib/ticketing/notices","@/lib/ticketing/token","@/models/TicketScanRateDB","@/lib/ticketing/order-seats","@/lib/ticketing/settings"];
+const mockNames=["@/shared/http/contract","@/shared/http/route","@/lib/ticketing/token-format","@/lib/mongodb","@/lib/guest-auth","@/lib/ticketing/service","mongoose","@/lib/db-transaction","@/lib/billing","@/lib/audit","@/models/EventDB","@/models/EventTicketConfigDB","@/models/EventTicketLotDB","@/models/EventTicketOrderDB","@/models/OrganizationMemberDB","@/models/GuestAccountDB","@/models/UserDB","@/models/RSVPDB","@/models/EventTicketDB","@/lib/ticketing/marketplace-mode","@/lib/ticketing/gate-permission","@/lib/ticketing/lot-sequence","@/lib/ticketing/holder","@/lib/ticketing/notices","@/lib/ticketing/token","@/models/TicketScanRateDB","@/lib/ticketing/order-seats","@/lib/ticketing/settings"];
 beforeEach(()=>{
   vi.doMock("@/shared/http/contract",()=>contractTestDependencies());
   vi.doMock("@/shared/http/route",()=>httpContract);
@@ -119,10 +119,10 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
   const eventId = new ObjectId(), otherEventId = new ObjectId(), organizationId = new ObjectId(), userId = new ObjectId(), accountId = new ObjectId(), lotId = new ObjectId(), ticketId = new ObjectId(), orderId = new ObjectId();
   const tokenModule = await load("lib/ticketing/token.ts", {});
   const token = tokenModule.createTicketToken();
-  const original = { _id: ticketId, accountId, lotId, eventId, status: "issued", tokenExpiresAt: new Date(Date.now() + 60000), orderId: null };
+  const original = { _id: ticketId, accountId, lotId, eventId, seatNumber: 2, status: "issued", tokenExpiresAt: new Date(Date.now() + 60000), orderId: null };
   let ticket = { ...original }, owner = true, paid = false, orderApproved = false, enabled = true, entryClosesAt = null, audits = 0, mutations = 0;
   const scope = { organizationId, userId };
-  const auditActions = [];
+  const auditActions = []; let identityReads = 0;
   const chain = value => ({ session: async () => value, select() { return this; } });
   const same = (a, b) => String(a) === String(b);
   const service = await load("lib/ticketing/service.ts", {
@@ -132,10 +132,11 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
     "@/lib/audit": { recordAudit: async entry => { audits++; auditActions.push(entry.action); } },
     "@/models/EventDB": { findOneAndUpdate: async filter => same(filter.organizationId, organizationId) && filter.ticketingMode === true ? { _id: filter._id } : null },
     "@/models/EventTicketConfigDB": { exists: () => chain(enabled) },
-    "@/models/EventTicketLotDB": { findOne: filter => chain(same(filter._id, lotId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) ? { priceCents: paid ? 5000 : 0, entryClosesAt } : null) },
+    "@/models/EventTicketLotDB": { findOne: filter => chain(same(filter._id, lotId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) ? { name: "Lote da tarde", priceCents: paid ? 5000 : 0, entryClosesAt } : null) },
     "@/models/EventTicketOrderDB": { exists: filter => chain(orderApproved && filter.status === "approved" && filter.mode === "test" && same(filter._id, orderId) && filter.$or?.some(row=>same(row.ticketId??row.ticketIds,ticketId)) && same(filter.accountId, accountId) && same(filter.eventId, eventId) && same(filter.organizationId, organizationId) && filter.$or?.some(row=>same(row.lotId,lotId)&&row.grossCents===5000)) },
     "@/models/OrganizationMemberDB": { exists: () => chain(owner) },
-    "@/models/GuestAccountDB": { updateOne: async (filter, update, options) => {
+    "@/models/UserDB": { findOne: filter => { assert.equal(String(filter._id), String(userId)); assert.equal(filter.role, "organizer"); return chain({ name: "Equipe da entrada" }); } },
+    "@/models/GuestAccountDB": { findOne: filter => { identityReads++; assert.equal(String(filter._id), String(accountId)); return chain({ name: "Titular confirmado" }); }, updateOne: async (filter, update, options) => {
       assert.equal(String(filter._id), String(accountId)); assert.equal(filter.emailVerified, true); assert.deepEqual(filter.active, { $ne: false });
       assert.deepEqual(update, { $inc: { privacyGuard: 1 } }); assert.ok(options.session); return { matchedCount: 1 };
     } },
@@ -166,11 +167,12 @@ test("check-in only admits a matching, unexpired, approved ticket once", async (
   ticket = { ...original, tokenExpiresAt: null }; await rejects(scan(), "TICKET_CODE_EXPIRED");
   ticket = { ...original }; entryClosesAt = new Date(0); await rejects(scan(), "ENTRY_DEADLINE_PASSED"); entryClosesAt = null;
   paid = true; ticket = { ...original, orderId }; await rejects(scan(), "TICKET_NOT_APPROVED");
-  assert.equal(mutations, 0); assert.equal(audits, 0);
+  assert.equal(mutations, 0); assert.equal(audits, 0); assert.equal(identityReads, 0, "refused or foreign tokens never expose holder data");
   orderApproved = true;
   const result = await scan();
   assert.equal(result.id, String(ticketId)); assert.ok(result.checkedInAt instanceof Date);
-  await rejects(scan(), "TICKET_ALREADY_USED");
+  assert.deepEqual(result.admission, { holderName: "Titular confirmado", lotName: "Lote da tarde", ticketNumber: 2, checkedInAt: result.checkedInAt.toISOString(), checkedInBy: "Equipe da entrada" });
+  await assert.rejects(scan(), error => error.code === "TICKET_ALREADY_USED" && assert.deepEqual(error.admission, result.admission) === undefined);
   assert.equal(mutations, 1); assert.equal(audits, 1);
   assert.deepEqual(auditActions, ["ticket.check_in"]);
   ticket = { ...original, orderId };

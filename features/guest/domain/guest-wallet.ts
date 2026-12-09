@@ -7,6 +7,9 @@ export type GuestWalletTicket = {
   seatNumber: number;
   appearance: "classic" | "night" | "festival";
   title: string;
+  eventDate?: string;
+  eventTime?: string;
+  lotName?: string;
   printTitle: string;
   subtitle?: string;
   status: string;
@@ -20,6 +23,8 @@ export type GuestWalletTicket = {
 };
 export type GuestWalletOrder = {
   _id: string;
+  eventId?: string;
+  eventName?: string;
   status: string;
   grossCents: number;
   feeCents: number;
@@ -38,6 +43,7 @@ export type GuestWalletOrder = {
   releaseAt: string | null;
 };
 export type GuestWallet = {
+  generatedAt?: string;
   verified: boolean;
   transfers: boolean;
   googleWalletReady: boolean;
@@ -45,6 +51,6 @@ export type GuestWallet = {
   canReconcile: boolean;
   tickets: GuestWalletTicket[];
   history: GuestWalletOrder[];
-  waiting: { id: string; eventId: string; status: string }[];
+  waiting: { id: string; eventId: string; eventName?: string; status: string; offer?: { expiresAt: string; priceCents: number } | null }[];
 };
 export type GuestWalletResult = { kind: "disabled" } | { kind: "unauthenticated" } | { kind: "ready"; wallet: GuestWallet };

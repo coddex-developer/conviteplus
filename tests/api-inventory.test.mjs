@@ -15,8 +15,8 @@ test("inventory resolves generic factories and aliases; mismatched method fails"
   const bad = inspectRoute("app/api/test/route.ts", `export const POST=withApiContract({method:"GET",route:"/api/test",kind:"public",body:{type:"none"},origin:"none",rate:{limit:30,seconds:60}},handler);`);
   assert.equal(bad.covered, false);
 });
-test("all129files and all exported methods have contracts; OpenAPI IDs are unique", async () => {
-  const rows = await scanApiRoutes(); assert.equal(rows.length, 129);
+test("all131files and all exported methods have contracts; OpenAPI IDs are unique", async () => {
+  const rows = await scanApiRoutes(); assert.equal(rows.length, 131);
   assert.deepEqual(rows.filter(r => !r.covered), []);
   const spec = apiOpenApi(rows), ids = Object.values(spec.paths).flatMap(p => Object.values(p).map(o => o.operationId));
   assert.equal(new Set(ids).size, ids.length);

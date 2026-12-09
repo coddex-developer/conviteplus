@@ -1,3 +1,4 @@
+import { adminListReturn } from "@/features/platform";
 import { AppPage } from "@/components/ui/app-surfaces";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -11,9 +12,10 @@ import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { PageHeader } from "@/components/ui/page-header";
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ retorno?: string }> }) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
   const { id } = await params;
+  const returnTo = adminListReturn((await searchParams).retorno, "/admin/organizadores");
   if (!/^[a-f0-9]{24}$/i.test(id)) notFound();
   const user = await UserDB.findOne({ _id: id, role: "organizer" }).select("name login active emailVerifiedAt").lean();
   if (!user) notFound();
@@ -26,7 +28,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   })));
   return (
     <AppPage as="section" className="max-w-4xl space-y-5 p-4 sm:p-7">
-      <Link href="/admin/organizadores" className="text-sm underline underline-offset-4">Voltar aos organizadores</Link>
+      <Link href={returnTo} className="text-sm underline underline-offset-4">Voltar aos organizadores</Link>
       <div className="rounded-app-xl border border-app-line bg-app-surface p-5">
         <PageHeader eyebrow="Organizador" title={user.name} />
         <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">

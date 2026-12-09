@@ -30,6 +30,7 @@ export function AdminOverview({ now, payments, tickets, emails, summary }: Props
       <header>
         <p className="mb-2 text-sm text-app-ink-muted">{date.format(now)}</p>
         <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">Visão geral</h1>
+        <Link href="/admin/pendencias" className="mt-3 inline-flex min-h-11 items-center gap-2 font-semibold text-app-brand-ink underline">Consultar todas as pendências<ChevronRight aria-hidden="true" size={16} /></Link>
       </header>
       {priority ? (
         <section aria-labelledby="prioridade" className="flex flex-col items-start justify-between gap-5 rounded-app-2xl bg-app-brand p-5 text-app-brand-fg sm:p-7 lg:flex-row lg:items-center">
@@ -39,7 +40,7 @@ export function AdminOverview({ now, payments, tickets, emails, summary }: Props
           </div>
           <Link className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-app-lg bg-app-surface px-4 font-semibold text-app-brand-ink" href={priority.href}>{priority.action}<ChevronRight aria-hidden="true" size={16} /></Link>
         </section>
-      ) : unavailable.length === 0 && <section className={panel}><h2 className="font-heading text-xl font-semibold">Tudo em dia</h2><p className="mt-1 text-app-ink-muted">Nenhuma pendência em pagamentos, suporte ou envios de e-mail.</p></section>}
+      ) : unavailable.length === 0 && <section className={panel}><h2 className="font-heading text-xl font-semibold">Tudo em dia</h2><p className="mt-1 text-app-ink-muted">Nenhuma mediação, chamado aberto ou envio incerto nestes indicadores. Consulte a caixa de pendências para pedidos, reembolsos e demais filas.</p></section>}
       {unavailable.length > 0 && <p role="status" className={panel}>Consulta indisponível: {unavailable.map(queue => queue.name).join(", ")}. <a href="/admin" className="font-semibold text-app-brand-ink underline">Tentar novamente</a></p>}
       <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
         {others.length > 0 && <section className={panel}>

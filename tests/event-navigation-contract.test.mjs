@@ -6,13 +6,13 @@ import {eventDestinations,eventDestinationHref,candidateEventNavigation} from ".
 
 const id="65c000000000000000000001";
 const base="/organizador/eventos/"+id;
-const capabilities={edit:true,guests:true,gifts:true,print:true,communication:true,broadcast:true,templates:true,manageTickets:true,checkIn:true};
+const capabilities={report:true,edit:true,guests:true,gifts:true,print:true,communication:true,broadcast:true,templates:true,manageTickets:true,checkIn:true};
 const nav=options=>candidateEventNavigation({eventId:id,mode:"rsvp",authorized:true,capabilities,...options});
 const ids=items=>items.map(item=>item.id);
-test("all fourteen destinations are unique and point to existing pages",()=>{
- assert.equal(eventDestinations.length,14);
- assert.equal(new Set(eventDestinations.map(item=>item.id)).size,14);
- assert.equal(new Set(eventDestinations.map(item=>item.suffix)).size,14);
+test("all fifteen destinations are unique and point to existing pages",()=>{
+ assert.equal(eventDestinations.length,15);
+ assert.equal(new Set(eventDestinations.map(item=>item.id)).size,15);
+ assert.equal(new Set(eventDestinations.map(item=>item.suffix)).size,15);
  for(const destination of eventDestinations){
   assert.equal(eventDestinationHref(id,destination.id),base+(destination.suffix?"/"+destination.suffix:""));
   assert.ok(existsSync(join("app/organizador/(authenticated)/eventos/[id]",destination.suffix,"page.tsx")),destination.id);
@@ -44,7 +44,8 @@ test("unknown or unverified scope and invalid IDs fail closed",()=>{
  assert.equal(eventDestinationHref("bad","overview"),null);
  assert.deepEqual(ids(nav({mode:"ticket",capabilities:Object.create({manageTickets:true})})),["overview"]);
 });
-test("archived candidate is conservative pending read-only characterization",()=>{
- assert.deepEqual(ids(nav({archived:true})),["overview"]);
- assert.deepEqual(ids(nav({archived:true,mode:"ticket"})),["overview"]);
+test("archived navigation exposes only explicitly authorized read-only reporting",()=>{
+ assert.deepEqual(ids(nav({archived:true})),["overview","report"]);
+ assert.deepEqual(ids(nav({archived:true,mode:"ticket"})),["overview","report"]);
+ assert.deepEqual(ids(nav({archived:true,capabilities:{}})),["overview"]);
 });

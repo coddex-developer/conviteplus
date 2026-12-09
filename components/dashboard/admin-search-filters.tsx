@@ -9,8 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 
 type Filter = { name: string; label: string; value: string; options: { value: string; label: string }[] };
 
-export function AdminSearchFilters({ action, query, placeholder = "Pesquisar", filters }: {
-  action: string; query: string; placeholder?: string; filters: Filter[];
+export function AdminSearchFilters({ action, query, placeholder = "Pesquisar", filters, search: showSearch = true }: {
+  action: string; query: string; placeholder?: string; filters: Filter[]; search?: boolean;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState(query);
@@ -29,11 +29,11 @@ export function AdminSearchFilters({ action, query, placeholder = "Pesquisar", f
     event.preventDefault();
     navigate(applied);
   }
-  return <div className="flex min-w-0 items-center gap-2 p-3 sm:p-4">
-    <form action={action} onSubmit={submit} className="relative min-w-0 flex-1">
+  return <div className="min-w-0 space-y-3 p-3 sm:p-4"><div className="flex min-w-0 items-center gap-2">
+    {showSearch && <form action={action} onSubmit={submit} className="relative min-w-0 flex-1">
       <ControlInput aria-label={placeholder} name="busca" value={search} onChange={event => setSearch(event.target.value)} maxLength={100} placeholder={placeholder} className="h-11 w-full min-w-0 rounded-app-lg border border-app-line bg-app-canvas pl-3 pr-11 text-base sm:text-sm" />
       <ControlButton type="submit" aria-label="Pesquisar" className="absolute inset-y-0 right-0 grid w-11 place-items-center text-app-ink-muted"><Search className="size-5" aria-hidden="true" /></ControlButton>
-    </form>
+    </form>}
     <Dialog open={open} onOpenChange={next => { if (next) setDraft(applied); setOpen(next); }}>
       <DialogTrigger render={<Button type="button" variant="outline" className="h-11 shrink-0 gap-1.5 px-3" />}>
         <SlidersHorizontal className="size-4" aria-hidden="true" /><span>Filtros</span>{count > 0 && <span aria-label={count + " filtros ativos"} className="rounded-full bg-app-brand-soft px-1.5 text-xs text-app-brand-ink">{count}</span>}
@@ -46,5 +46,5 @@ export function AdminSearchFilters({ action, query, placeholder = "Pesquisar", f
         </form>
       </DialogContent>
     </Dialog>
-  </div>;
+  </div>{count > 0 && <div aria-label="Filtros aplicados" className="flex flex-wrap gap-2">{filters.filter(filter => filter.value).map(filter => <Button key={filter.name} type="button" variant="outline" size="sm" onClick={() => navigate({ ...applied, [filter.name]: "" })}><span className="sr-only">Remover filtro </span>{filter.label}: {filter.options.find(option => option.value === filter.value)?.label ?? filter.value}<span aria-hidden="true">×</span></Button>)}</div>}</div>;
 }
