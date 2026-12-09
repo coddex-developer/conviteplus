@@ -17,5 +17,5 @@ export type StudioDraft = {
 
 export type StudioDraftState = {
   version: number; baseFingerprint: string; currentFingerprint: string; invitationVersion: number;
-  updatedAt: string | null; conflict: boolean; snapshot: StudioDraft | null; current: StudioDraft;
+  updatedAt: string | null; conflict: boolean; snapshot: StudioDraft | null; current: StudioDraft; published: boolean;
 };

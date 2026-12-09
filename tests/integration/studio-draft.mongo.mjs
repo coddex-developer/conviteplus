@@ -44,6 +44,8 @@ test("Mongo studio draft isolation, publication, concurrent edits and restoratio
       assert.equal(await Revision.countDocuments({ eventId: f.id }), 0);
       const state = await service.readOrganizerStudioDraft(f.scope, f.id);
       assert.equal(state.snapshot.eventName, "Rascunho privado"); assert.equal(state.current.eventName, "Evento original");
+      assert.equal(state.published, true); assert.equal(state.current.gifts[0].reserved, 1);
+      assert.equal((await Draft.findOne({ eventId: f.id }).lean()).snapshot.gifts[0].reserved, undefined, "display counters do not become private content");
     });
 
     await t.test("concurrent tabs have one winner and never overwrite the other silently", async () => {

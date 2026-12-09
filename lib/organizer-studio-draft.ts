@@ -5,6 +5,7 @@ import { claimEventImages } from "@/lib/managed-event-images";
 import { recordAudit } from "@/lib/audit";
 import { studioContentFingerprint, studioSnapshot } from "@/lib/studio-draft-snapshot";
 import type { StudioDraft, StudioDraftState } from "@/lib/studio-draft-types";
+import { studioDraftPayload } from "@/lib/studio-draft-client";
 import EventDB from "@/models/EventDB";
 import GiftItemDB from "@/models/GiftItemDB";
 import InvitationDraftDB from "@/models/InvitationDraftDB";
@@ -43,11 +44,15 @@ export async function readOrganizerStudioDraft(scope: Scope, id: string): Promis
   const source = await current(scope, id);
   if (!source) return null;
   const draft = await InvitationDraftDB.findOne({ eventId: id, organizationId: scope.organizationId }).lean();
+  const counts = new Map(source.gifts.map(gift => [String(gift._id), { reserved: gift.reservations?.length ?? 0, received: gift.received ?? 0 }]));
+  const withCounts = (value: StudioDraft): StudioDraft => ({ ...value,
+    gifts: value.gifts.map(gift => ({ ...gift, ...counts.get(gift.id ?? "") })),
+  });
   return {
     version: Number(draft?.version ?? 0), baseFingerprint: draft?.snapshot ? draft.baseFingerprint : source.fingerprint,
     currentFingerprint: source.fingerprint, invitationVersion: Number(source.event.invitationVersion ?? 0),
     updatedAt: draft?.snapshot ? draft.updatedAt?.toISOString() ?? null : null, conflict: Boolean(draft?.snapshot && draft.baseFingerprint !== source.fingerprint),
-    snapshot: draft?.snapshot ?? null, current: source.snapshot,
+    snapshot: draft?.snapshot ? withCounts(draft.snapshot) : null, current: withCounts(source.snapshot), published: source.event.published !== false,
   };
 }
 
@@ -62,10 +67,11 @@ export async function saveOrganizerStudioDraft(scope: Scope, id: string, input: 
     const existing = await InvitationDraftDB.findOne({ eventId: id, organizationId: scope.organizationId }).session(session).lean();
     if (Number(existing?.version ?? 0) !== input.version) throw new StudioDraftConflict();
     if (input.baseFingerprint !== source.fingerprint || existing?.snapshot && existing.baseFingerprint !== source.fingerprint && !input.rebase) throw new StudioDraftConflict("PUBLICATION_CHANGED");
-    await claimEventImages(input.snapshot, { type: "organization", id: String(scope.organizationId) }, id, session);
+    const snapshot = studioDraftPayload(input.snapshot);
+    await claimEventImages(snapshot, { type: "organization", id: String(scope.organizationId) }, id, session);
     const version = input.version + 1;
     await InvitationDraftDB.findOneAndUpdate({ eventId: id, organizationId: scope.organizationId }, { $set: {
-      version, baseFingerprint: source.fingerprint, snapshot: input.snapshot, updatedBy: scope.userId,
+      version, baseFingerprint: source.fingerprint, snapshot, updatedBy: scope.userId,
     } }, { upsert: true, session, runValidators: true });
     return { version, baseFingerprint: source.fingerprint, updatedAt: new Date().toISOString() };
   });
