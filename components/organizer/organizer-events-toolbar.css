@@ -1,0 +1,85 @@
+/* The controls stay mounted: the grid allocates space to the incoming
+   pieces while the search row folds away, rather than swapping layouts. */
+.cp-events-toolbar {
+  --events-motion: 320ms cubic-bezier(.22, .8, .25, 1);
+  overflow-anchor: none;
+}
+.cp-events-toolbar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 0px;
+  align-items: center;
+  transition: grid-template-columns var(--events-motion);
+}
+.cp-events-toolbar[data-compact="true"] .cp-events-toolbar-row {
+  grid-template-columns: minmax(0, 1fr) 100px;
+}
+.cp-events-toolbar-actions {
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateX(12px);
+  transition: opacity 210ms ease, transform var(--events-motion);
+}
+.cp-events-toolbar-actions-inner {
+  display: flex;
+  gap: 6px;
+  padding-left: 6px;
+  width: 100px;
+}
+.cp-events-toolbar[data-compact="true"] .cp-events-toolbar-actions {
+  opacity: 1;
+  transform: translateX(0);
+}
+.cp-events-category {
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.cp-events-toolbar-search {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-7px);
+  transition: grid-template-rows var(--events-motion), opacity 200ms ease, transform var(--events-motion);
+}
+.cp-events-toolbar[data-search-visible="true"] .cp-events-toolbar-search {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
+.cp-events-toolbar-search-inner {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.cp-events-toolbar-search-inner > form {
+  padding: 8px 4px 4px;
+  margin-inline: -4px;
+  gap: 0;
+}
+.cp-events-toolbar .cp-events-search-input {
+  padding-right: 3rem;
+}
+.cp-events-expanded-filter,
+.cp-events-close-search {
+  display: grid;
+  grid-template-columns: 0fr;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: grid-template-columns var(--events-motion), opacity 180ms ease;
+}
+.cp-events-expanded-filter > *,
+.cp-events-close-search > * {
+  min-width: 0;
+  margin-left: 8px;
+}
+.cp-events-toolbar[data-compact="false"] .cp-events-expanded-filter,
+.cp-events-toolbar[data-compact="true"] .cp-events-close-search {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-events-toolbar, .cp-events-toolbar * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -75,3 +75,28 @@ test("organizer finance, account and task destinations remain readable in both t
     }
   }
 });
+
+test("event toolbar keeps category icons and smoothly fits search and filter actions", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 560 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/organizador/eventos");
+  const toolbar = page.locator("[data-events-toolbar]");
+  await expect(toolbar).toHaveAttribute("data-compact", "false");
+  const categories = toolbar.getByRole("navigation", {name:"Tipo de evento"});
+  await expect(categories.getByRole("link")).toHaveCount(3);
+  await expect(categories.locator("svg")).toHaveCount(3);
+  await expect(toolbar.getByRole("searchbox")).toBeVisible();
+  await page.evaluate(() => { document.querySelector("#main-content")?.setAttribute("style","min-height: 1800px"); window.scrollTo(0, 500); });
+  await expect(toolbar).toHaveAttribute("data-compact", "true");
+  await expect(toolbar.getByRole("button", {name:"Abrir busca de eventos"})).toBeVisible();
+  await expect(categories.locator("svg").first()).toBeVisible();
+  await expect(categories.locator("svg").last()).toBeVisible();
+  await expect.poll(() => toolbar.locator(".cp-events-toolbar-row").evaluate(el => getComputedStyle(el).gridTemplateColumns)).toMatch(/100px$/);
+  expect(await toolbar.locator(".cp-events-toolbar-row").evaluate(el => getComputedStyle(el).transitionDuration)).not.toBe("0s");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await toolbar.getByRole("button", {name:"Abrir busca de eventos"}).click();
+  await expect(toolbar.getByRole("searchbox")).toBeFocused();
+  await toolbar.getByRole("button",{name:"Fechar busca"}).click();
+  await page.evaluate(() => window.scrollTo(0,0));
+  await expect(toolbar).toHaveAttribute("data-compact","false");
+});

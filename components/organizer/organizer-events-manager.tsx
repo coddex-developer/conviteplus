@@ -4,6 +4,7 @@ import { ControlButton, ControlInput, ControlSelect } from "@/components/ui/cont
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import "./organizer-events-toolbar.css";
 import { Check, LayoutGrid, Mail, Plus, Search, SlidersHorizontal, Ticket, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -73,7 +74,7 @@ export function OrganizerEventsManager({
     observer.observe(sentinel.current);
     return () => observer.disconnect();
   }, []);
-  useEffect(() => { if (searchOpen) searchInput.current?.focus(); }, [searchOpen]);
+  useEffect(() => { if (searchOpen) searchInput.current?.focus({ preventScroll: true }); }, [searchOpen]);
   const searchVisible = !compact || searchOpen;
   const changeFilters = (change: Partial<OrganizerListQuery>) => organizerListHref(filters, { ...change, page: 1, before: undefined });
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -140,18 +141,27 @@ export function OrganizerEventsManager({
     <AppPage as="section" className="min-w-0 space-y-4 pb-32 sm:space-y-5">
       <header><h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">Meus eventos</h1><p className="mt-1 text-sm text-app-ink-muted">Encontre e gerencie suas celebrações.</p></header>
       <div ref={sentinel} aria-hidden="true" className="h-px" />
-      <div data-events-toolbar data-compact={compact} className="sticky top-[65px] z-30 -mx-1 space-y-2 rounded-b-xl bg-app-canvas px-1 pb-2 pt-1 motion-safe:transition-[padding,box-shadow] motion-safe:duration-200">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <nav aria-label="Tipo de evento" className="grid min-w-0 flex-1 grid-cols-3 gap-1 rounded-xl border border-app-line bg-app-surface p-1">
-            {([{id:"todos",label:"Todos",icon:LayoutGrid},{id:"convite",label:"Convites",icon:Mail},{id:"ingressos",label:"Ingressos",icon:Ticket}] as const).map(({id,label,icon:Icon}) => <Link key={id} href={changeFilters({modalidade:id})} aria-current={filters.modalidade===id ? "page" : undefined} className={`flex min-h-11 min-w-0 items-center justify-center rounded-lg px-0.5 font-semibold leading-tight motion-safe:transition-colors sm:px-3 sm:text-sm ${compact ? "flex-col gap-0.5 text-[11px] sm:flex-row sm:gap-1" : "flex-col gap-0.5 text-xs min-[375px]:flex-row min-[375px]:gap-1"} ${filters.modalidade===id ? "bg-app-brand text-app-brand-fg" : "text-app-ink-muted hover:bg-app-surface-muted"}`}><Icon aria-hidden="true" className="size-4 shrink-0" />{label}</Link>)}
+      <div data-events-toolbar data-compact={compact} data-search-visible={searchVisible} className="cp-events-toolbar sticky top-[65px] z-30 -mx-1 rounded-b-xl bg-app-canvas px-1 pb-2 pt-1">
+        <div className="cp-events-toolbar-row">
+          <nav aria-label="Tipo de evento" className="grid min-w-0 grid-cols-3 gap-1 rounded-xl border border-app-line bg-app-surface p-1">
+            {([{id:"todos",label:"Todos",icon:LayoutGrid},{id:"convite",label:"Convites",icon:Mail},{id:"ingressos",label:"Ingressos",icon:Ticket}] as const).map(({id,label,icon:Icon}) => <Link key={id} href={changeFilters({modalidade:id})} aria-current={filters.modalidade===id ? "page" : undefined} className={`cp-events-category flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[11px] font-semibold leading-tight sm:flex-row sm:gap-1 sm:px-3 sm:text-sm ${filters.modalidade===id ? "bg-app-brand text-app-brand-fg" : "text-app-ink-muted hover:bg-app-surface-muted"}`}><Icon aria-hidden="true" className="size-4 shrink-0" /><span>{label}</span></Link>)}
           </nav>
-          {compact && <><ControlButton type="button" aria-label="Abrir busca de eventos" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-app-line bg-app-surface text-app-brand-ink"><Search className="size-4" aria-hidden="true" /></ControlButton><ControlButton type="button" aria-label="Filtros" onClick={() => setFilterOpen(true)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-app-line bg-app-surface text-app-brand-ink"><SlidersHorizontal className="size-4" aria-hidden="true" /></ControlButton></>}
+          <div className="cp-events-toolbar-actions" inert={!compact} aria-hidden={!compact}>
+            <div className="cp-events-toolbar-actions-inner">
+              <ControlButton type="button" aria-label="Abrir busca de eventos" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)} className="grid size-11 shrink-0 place-items-center rounded-xl border border-app-line bg-app-surface text-app-brand-ink"><Search className="size-4" aria-hidden="true" /></ControlButton>
+              <ControlButton type="button" aria-label="Filtros" onClick={() => setFilterOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-xl border border-app-line bg-app-surface text-app-brand-ink"><SlidersHorizontal className="size-4" aria-hidden="true" /></ControlButton>
+            </div>
+          </div>
         </div>
-        {searchVisible && <form role="search" aria-label="Buscar eventos" onSubmit={event => { event.preventDefault(); setSearchOpen(false); router.push(changeFilters({q:search.trim().slice(0,100)})); }} className="flex min-w-0 items-center gap-2">
-          <div className="relative min-w-0 flex-1"><ControlInput ref={searchInput} aria-label="Nome, cidade ou endereço" type="search" name="q" value={search} onFocus={() => setSearchOpen(true)} onChange={event => setSearch(event.target.value)} maxLength={100} placeholder="Buscar evento..." className="w-full pr-10" /><ControlButton type="submit" aria-label="Buscar" className="absolute right-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-app-brand-ink"><Search className="size-4" aria-hidden="true" /></ControlButton></div>
-          {!compact && <Button type="button" variant="outline" onClick={() => setFilterOpen(true)} className="min-h-11 shrink-0"><SlidersHorizontal aria-hidden="true" />Filtros</Button>}
-          {compact && <ControlButton type="button" aria-label="Fechar busca" onClick={() => setSearchOpen(false)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-app-line"><X aria-hidden="true" className="size-4" /></ControlButton>}
-        </form>}
+        <div className="cp-events-toolbar-search" inert={!searchVisible} aria-hidden={!searchVisible}>
+          <div className="cp-events-toolbar-search-inner">
+            <form role="search" aria-label="Buscar eventos" onSubmit={event => { event.preventDefault(); setSearchOpen(false); router.push(changeFilters({q:search.trim().slice(0,100)})); }} className="flex min-w-0 items-center gap-2">
+              <div className="relative min-w-0 flex-1"><ControlInput ref={searchInput} aria-label="Nome, cidade ou endereço" type="search" name="q" value={search} onFocus={() => setSearchOpen(true)} onChange={event => setSearch(event.target.value)} maxLength={100} placeholder="Buscar evento..." className="cp-events-search-input w-full" /><ControlButton type="submit" aria-label="Buscar" className="absolute right-1 top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-app-brand-ink"><Search className="size-4" aria-hidden="true" /></ControlButton></div>
+              <div className="cp-events-expanded-filter" inert={compact} aria-hidden={compact}><Button type="button" variant="outline" onClick={() => setFilterOpen(true)} className="min-h-11 shrink-0"><SlidersHorizontal aria-hidden="true" />Filtros</Button></div>
+              <div className="cp-events-close-search" inert={!compact} aria-hidden={!compact}><ControlButton type="button" aria-label="Fechar busca" onClick={() => setSearchOpen(false)} className="grid size-11 shrink-0 place-items-center rounded-xl border border-app-line"><X aria-hidden="true" className="size-4" /></ControlButton></div>
+            </form>
+          </div>
+        </div>
       </div>
       <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
         <DialogContent>
