@@ -67,3 +67,10 @@
   background: var(--app-brand-soft);
   color: var(--app-brand-ink);
 }
+
+/* The unlayered legacy preview display must not override the mobile edit view. */
+@media (max-width: 63.999rem) {
+  .shell :global(.studio-workspace--split) > :global(.studio-preview) {
+    display: none;
+  }
+}

@@ -69,6 +69,8 @@ O trabalho salvo foi recuperado e comparado com as árvores publicadas das quatr
 
 Os testes de navegador foram alinhados aos títulos efetivos do redesign e aos alertas da ação correspondente, distinguindo-os do anunciante de navegação do Next. A jornada de portaria aguarda o retorno de foco antes de preencher o próximo código. Esses ajustes preservam as verificações de resultado, duplicidade, recusa e pausa, sem remover testes, regras de acessibilidade ou a comparação histórica.
 
+A revisão das capturas de produção identificou que o CSS legado sobrepunha a ocultação da prévia no modo de edição móvel. O módulo do estúdio agora garante uma superfície por vez no celular, com estado anunciado pelos botões Editar/Prévia, e mantém as duas superfícies no desktop. O teste existente verifica a ida e a volta entre os modos, a ausência de transbordamento e a acessibilidade de cada superfície nos dois temas. O mesmo módulo corrige o contraste da navegação e o seletor de data inclui o texto visível no nome acessível; o CSS dos convites permanece intacto.
+
 ## Organização dos PRs
 
 | PR | Responsabilidade |

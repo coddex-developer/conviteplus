@@ -704,8 +704,8 @@ export function InvitationStudio({
 
       {(
         <div className="studio-mobile-preview-switch lg:hidden">
-          <Button type="button" size="sm" variant={!preview ? "default" : "outline"} onClick={() => setPreview(false)}><Pencil />Editar</Button>
-          <Button type="button" size="sm" variant={preview ? "default" : "outline"} onClick={() => { replayOpening(); setPreview(true); }}><Eye />Prévia</Button>
+          <Button type="button" size="sm" variant={!preview ? "default" : "outline"} aria-pressed={!preview} onClick={() => setPreview(false)}><Pencil />Editar</Button>
+          <Button type="button" size="sm" variant={preview ? "default" : "outline"} aria-pressed={preview} onClick={() => { replayOpening(); setPreview(true); }}><Eye />Prévia</Button>
         </div>
       )}
 

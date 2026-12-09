@@ -333,6 +333,28 @@ async function auditStudio(page: Page, context: BrowserContext, fixture: StudioF
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await openDetails(page, fixture);
     await expect(page.locator("#invitation-studio-dateOfEvent")).toHaveAccessibleName("Escolha a data do evento: 12/06/2035");
+    const editor = page.locator(".studio-workspace > form");
+    const preview = page.locator(".studio-workspace > aside.studio-preview");
+    await expect(editor).toBeVisible();
+    if (width < 1024) {
+      const viewSwitch = page.locator(".studio-mobile-preview-switch");
+      await expect(preview).toBeHidden();
+      await expect(viewSwitch.getByRole("button", { name: "Editar", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await viewSwitch.getByRole("button", { name: "Prévia", exact: true }).click();
+      await expect(editor).toBeHidden();
+      await expect(preview).toBeVisible();
+      await expect(viewSwitch.getByRole("button", { name: "Prévia", exact: true })).toHaveAttribute("aria-pressed", "true");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `preview ${theme} at ${width}`).toBe(true);
+      const previewAudit = await new AxeBuilder({ page }).include("#main-content").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      await writeFile(output(`studio-preview-${width}-${theme}-axe.json`), JSON.stringify(previewAudit.violations, null, 2));
+      expect(previewAudit.violations.map(violation => ({ id: violation.id, nodes: violation.nodes.map(node => ({ target: node.target, html: node.html, summary: node.failureSummary })) })), `preview ${theme} at ${width}`).toEqual([]);
+      await page.screenshot({ path: output(`studio-preview-${width}-${theme}.png`), fullPage: true });
+      await viewSwitch.getByRole("button", { name: "Editar", exact: true }).click();
+      await expect(editor).toBeVisible();
+      await expect(preview).toBeHidden();
+    } else {
+      await expect(preview).toBeVisible();
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${theme} at ${width}`).toBe(true);
     const audit = await new AxeBuilder({ page }).include("#main-content").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     await writeFile(output(`studio-${width}-${theme}-axe.json`), JSON.stringify(audit.violations, null, 2));
