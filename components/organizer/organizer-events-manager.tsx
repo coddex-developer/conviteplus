@@ -148,7 +148,7 @@ export function OrganizerEventsManager({
           </nav>
           <div className="cp-events-toolbar-actions" inert={!compact} aria-hidden={!compact}>
             <div className="cp-events-toolbar-actions-inner">
-              <ControlButton type="button" aria-label="Abrir busca de eventos" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)} className="grid size-11 shrink-0 place-items-center rounded-xl border border-app-line bg-app-surface text-app-brand-ink"><Search className="size-4" aria-hidden="true" /></ControlButton>
+              <ControlButton type="button" aria-label={searchOpen ? "Fechar busca" : "Abrir busca de eventos"} aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)} className="grid size-11 shrink-0 place-items-center rounded-xl border border-app-line bg-app-surface text-app-brand-ink">{searchOpen ? <X className="size-4" aria-hidden="true" /> : <Search className="size-4" aria-hidden="true" />}</ControlButton>
               <ControlButton type="button" aria-label="Filtros" onClick={() => setFilterOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-xl border border-app-line bg-app-surface text-app-brand-ink"><SlidersHorizontal className="size-4" aria-hidden="true" /></ControlButton>
             </div>
           </div>
@@ -156,9 +156,9 @@ export function OrganizerEventsManager({
         <div className="cp-events-toolbar-search" inert={!searchVisible} aria-hidden={!searchVisible}>
           <div className="cp-events-toolbar-search-inner">
             <form role="search" aria-label="Buscar eventos" onSubmit={event => { event.preventDefault(); setSearchOpen(false); router.push(changeFilters({q:search.trim().slice(0,100)})); }} className="flex min-w-0 items-center gap-2">
-              <div className="relative min-w-0 flex-1"><ControlInput ref={searchInput} aria-label="Nome, cidade ou endereço" type="search" name="q" value={search} onFocus={() => setSearchOpen(true)} onChange={event => setSearch(event.target.value)} maxLength={100} placeholder="Buscar evento..." className="cp-events-search-input w-full" /><ControlButton type="submit" aria-label="Buscar" className="absolute right-1 top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-app-brand-ink"><Search className="size-4" aria-hidden="true" /></ControlButton></div>
-              <div className="cp-events-expanded-filter" inert={compact} aria-hidden={compact}><Button type="button" variant="outline" onClick={() => setFilterOpen(true)} className="min-h-11 shrink-0"><SlidersHorizontal aria-hidden="true" />Filtros</Button></div>
-              <div className="cp-events-close-search" inert={!compact} aria-hidden={!compact}><ControlButton type="button" aria-label="Fechar busca" onClick={() => setSearchOpen(false)} className="grid size-11 shrink-0 place-items-center rounded-xl border border-app-line"><X aria-hidden="true" className="size-4" /></ControlButton></div>
+              <div className="relative min-w-0 flex-1"><ControlInput ref={searchInput} aria-label="Nome, cidade ou endereço" type="search" name="q" value={search} onFocus={() => { if (compact) setSearchOpen(true); }} onChange={event => setSearch(event.target.value)} maxLength={100} placeholder="Buscar evento..." className="cp-events-search-input w-full" /><Search aria-hidden="true" focusable="false" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-app-ink-muted" /></div>
+              <ControlButton type="submit" aria-label="Buscar" className="ml-2 grid size-11 shrink-0 place-items-center rounded-xl border border-app-line bg-app-surface text-app-brand-ink hover:bg-app-brand-soft"><Search className="size-4" aria-hidden="true" /></ControlButton>
+              <div className="cp-events-expanded-filter" inert={compact} aria-hidden={compact}><ControlButton type="button" aria-label="Filtros" onClick={() => setFilterOpen(true)} className="cp-events-filter-button inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-app-line bg-app-surface px-3 text-sm font-medium text-app-brand-ink hover:bg-app-brand-soft"><SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" /><span className="hidden min-[375px]:inline">Filtros</span></ControlButton></div>
             </form>
           </div>
         </div>
