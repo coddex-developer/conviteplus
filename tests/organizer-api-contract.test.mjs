@@ -23,25 +23,25 @@ async function load(filename, dependencies = {}) {
 const auth = { getOrganizerScope: async () => actor, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) };
 const jsonRequest = (url, method, body) => new NextRequest(origin + url, { method, headers: { origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-test("organizer notification mutation rejects unknown fields and only updates owned events or billing", async () => {
-  const ownEvent = "507f1f77bcf86cd799439012", notification = "507f1f77bcf86cd799439013";
+test("legacy organizer notification mutation validates input and delegates member-scoped activity or billing receipts", async () => {
+  const notification = "507f1f77bcf86cd799439013";
   const mutations = [];
   const { PATCH } = await load("app/api/organizador/notificacoes/route.ts", {
     "@/lib/organizer-auth": auth, "@/lib/mongodb": async () => {},
-    "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "test" },
-    "@/models/EventDB": { find: filter => { assert.equal(filter.organizationId, actor.organizationId); return { select: () => ({ lean: async () => [{ _id: ownEvent }] }) }; } },
+    "@/models/EventDB": {},
     "@/models/ParticipationRequestDB": {},
-    "@/models/RSVPChangeNotificationDB": { updateMany: async filter => { mutations.push(filter); } },
-    "@/models/BillingLedgerDB": { updateMany: async filter => { mutations.push(filter); } },
+    "@/lib/notification-center/feed": { listNotificationFeed: async () => {}, markLegacyOrganizerNotificationsRead: async (principal, source, ids) => { mutations.push({ principal, source, ids }); } },
   });
   const call = body => PATCH(jsonRequest("/api/organizador/notificacoes", "PATCH", body));
   for (const body of [{ ids: [] }, { ids: [notification], organizationId: "foreign" }, { ids: [notification], kind: "unknown" }, { ids: Array(101).fill(notification) }]) assert.equal((await call(body)).status, 400);
   assert.equal(mutations.length, 0);
   const valid = await call({ ids: [notification, notification] }); assert.equal(valid.status, 200);
-  assert.deepEqual(mutations[0].eventId.$in, [ownEvent]); assert.deepEqual(mutations[0]._id.$in, [notification]);
+  assert.equal(mutations[0].principal.subjectId, actor.userId); assert.equal(mutations[0].principal.organizationId, actor.organizationId);
+  assert.equal(mutations[0].principal.recipientKey, `organizer:${actor.userId}:${actor.organizationId}`);
+  assert.equal(mutations[0].source, "change"); assert.deepEqual(mutations[0].ids, [notification]);
   assert.equal((await call({ ids: [notification], kind: "billing" })).status, 200);
-  assert.equal(mutations[1].organizationId, actor.organizationId); assert.equal(mutations[1].mode, "test");
-  assert.equal(mutations[1].kind, "subscription_renewed"); assert.equal(valid.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(mutations[1].principal, mutations[0].principal); assert.equal(mutations[1].source, "billing");
+  assert.equal(valid.headers.get("cache-control"), "private, no-store");
   assert.ok(valid.headers.get("x-request-id"));
 });
 

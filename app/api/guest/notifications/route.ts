@@ -89,6 +89,7 @@ const mark=defineRoute<NextRequest,{subject:string},z.infer<typeof ReadSchema>>(
         guestReadAt: null,
       },
       { $set: { guestReadAt: new Date() } },
+      { timestamps: false },
     );
     const responseUpdate = await RSVPDB.updateMany({ _id: { $in: input.ids }, ...lookup, guestResponseAt: { $type: "date" }, guestResponseReadAt: null, guestResponseDismissedAt: null }, { $set: { guestResponseReadAt: new Date() } }, { timestamps: false });
     return {markedRead:update.modifiedCount+responseUpdate.modifiedCount};
@@ -103,6 +104,7 @@ const clear=defineRoute<NextRequest,{subject:string}>({
     const result = await ParticipationRequestDB.updateMany(
       { ...lookup, guestDismissedAt: null },
       { $set: { guestDismissedAt: new Date() } },
+      { timestamps: false },
     );
     const responseUpdate = await RSVPDB.updateMany({ ...lookup, guestResponseAt: { $type: "date" }, guestResponseDismissedAt: null }, { $set: { guestResponseDismissedAt: new Date() } }, { timestamps: false });
     return {cleared:result.modifiedCount+responseUpdate.modifiedCount};

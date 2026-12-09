@@ -7,6 +7,7 @@ import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPDB from "@/models/RSVPDB";
 import { invitationDesignForClient } from "@/lib/invitation-design";
+import { flushNotificationDeliveriesSoon } from "@/lib/notification-center/flush";
 
 type Scope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
 type GuestInput = { name: string; phone: string | null; status: GuestStatus };
@@ -83,6 +84,7 @@ export async function removeOrganizerGuest(scope: Scope, eventId: string, guestI
         { $set: { status: "rejected", guestReadAt: null, guestDismissedAt: null } },
         { session },
       );
+      flushNotificationDeliveriesSoon({ guestAccountId: String(row.accountId) });
     }
     await recordAudit({
       actorId: scope.userId, role: "organizer", organizationId: scope.organizationId,
@@ -148,6 +150,7 @@ export async function decideOrganizerRequest(
     request.guestReadAt = null;
     request.guestDismissedAt = null;
     await request.save({ session });
+    if (request.accountId) flushNotificationDeliveriesSoon({ guestAccountId: String(request.accountId) });
     await recordAudit({
       actorId: scope.userId, role: "organizer", organizationId: scope.organizationId,
       resourceId: request._id, action: decision === "approved" ? "event.request_approve" : "event.request_reject",

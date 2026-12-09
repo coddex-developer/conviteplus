@@ -9,6 +9,7 @@ import { sendSupportEmail } from "@/lib/support-email";
 import { getSupportOrganizerProfiles, getSupportGuestProfiles } from "@/lib/support-organizer-profile";
 import SupportMessageDB from "@/models/SupportMessageDB";
 import SupportTicketDB from "@/models/SupportTicketDB";
+import { flushNotificationDeliveriesSoon } from "@/lib/notification-center/flush";
 
 type Context = { params: Promise<{ id: string }> };
 const messageSchema = z.object({ text: z.string().trim().min(1).max(4000), requestId: z.uuid() }).strict();
@@ -107,7 +108,13 @@ async function handlePOST(request: NextRequest, context: Context) {
 
     if (outcome.kind === "missing") return error("Chamado não encontrado.", 404);
     if (outcome.kind === "closed") return error("A conversa foi encerrada. Reabra para enviar uma nova mensagem.", 409);
-    if (outcome.kind === "sent") after(() => sendSupportEmail(outcome.ticket, isAdmin ? "admin_message" : "requester_message"));
+    if (outcome.kind === "sent") {
+      after(() => sendSupportEmail(outcome.ticket, isAdmin ? "admin_message" : "requester_message"));
+      const ticket = outcome.ticket;
+      flushNotificationDeliveriesSoon(isAdmin ? {
+        recipientKey: `${ticket.requesterRole}:${ticket.requesterId}${ticket.requesterRole === "organizer" ? `:${ticket.organizationId}` : ""}`,
+      } : { includeAdmin: true });
+    }
     return NextResponse.json({ saved: true }, { status: outcome.kind === "sent" ? 201 : 200 });
   } catch {
     return error("Não foi possível enviar a mensagem.", 500);

@@ -16,6 +16,8 @@ const ParticipationRequestSchema = new mongoose.Schema(
     },
     phone: { type: String, default: null, index: true },
     guestName: { type: String, trim: true, default: "" },
+    // A rejected request may be submitted again without creating a new record.
+    requestedAt: { type: Date, default: null },
     status: {
       type: String,
       enum: ["pending", "approved", "rejected"],
@@ -49,6 +51,7 @@ if (
   cachedModel &&
   (!cachedModel.schema.path("adminReadAt") ||
     !cachedModel.schema.path("guestReadAt") ||
+    !cachedModel.schema.path("requestedAt") ||
     !cachedModel.schema.path("adminDismissedAt") ||
     !cachedModel.schema.path("guestDismissedAt"))
 ) {

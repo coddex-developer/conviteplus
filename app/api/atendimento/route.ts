@@ -6,6 +6,7 @@ import { getSupportViewer } from "@/lib/support-auth";
 import { createSupportTicketForAccount } from "@/lib/support-write";
 import { sendSupportEmail } from "@/lib/support-email";
 import { getSupportOrganizerProfiles } from "@/lib/support-organizer-profile";
+import { flushNotificationDeliveriesSoon } from "@/lib/notification-center/flush";
 
 const ticketSchema = z.object({
   role: z.enum(["guest", "organizer"]),
@@ -33,6 +34,7 @@ async function handlePOST(request: NextRequest) {
     });
     if (!ticket) return NextResponse.json({ message: "A conta não está mais disponível para abrir um chamado." }, { status: 401 });
     after(() => sendSupportEmail(ticket, "opened"));
+    flushNotificationDeliveriesSoon({ includeAdmin: true });
     return NextResponse.json({ id: String(ticket._id) }, { status: 201 });
   } catch {
     return NextResponse.json({ message: "Não foi possível abrir o chamado." }, { status: 500 });

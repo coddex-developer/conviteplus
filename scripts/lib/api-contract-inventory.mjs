@@ -116,6 +116,7 @@ export function apiOpenApi(routes) {
     if (row.route === "/api/rsvp/[eventId]/presentes" && op.method === "GET") return [...sessions(["guest"]), { invitationToken: [] }];
     if (row.route === "/api/rsvp/[eventId]" && op.method === "POST") return [...sessions(["guest"]), {}];
     if (row.route === "/api/atendimento") return sessions(["organizer", "guest"]);
+    if (row.route.startsWith("/api/notification-center")) return sessions(["admin", "organizer", "guest"]);
     if (["private", "delegated"].includes(op.kind) && op.role) return sessions(op.role === "support" ? ["admin", "organizer", "guest"] : [op.role]);
     return [];
   }
@@ -148,11 +149,17 @@ export function apiOpenApi(routes) {
       if (typeof op.rate === "object") statuses.add(429);
       if (op.body !== "none") { statuses.add(413); if (op.body !== "raw") statuses.add(415); }
       if (![...statuses].some(s => s >= 200 && s < 400)) statuses.add(200);
+      const queryParameters = op.queryParameters.map(name => ({ name, in: "query", required: false, schema: { type: "string" }, description: "Validated by the linked handler; pagination formats are in docs/api-inventory.md." }));
+      if (row.route.startsWith("/api/notification-center")) {
+        const roleIndex = queryParameters.findIndex(parameter => parameter.name === "role");
+        if (roleIndex >= 0) queryParameters.splice(roleIndex, 1);
+        queryParameters.unshift({ name: "role", in: "query", required: true, schema: { type: "string", enum: ["admin", "organizer", "guest"] }, description: "Selects the matching authenticated session; it never grants a role." });
+      }
       item[op.method.toLowerCase()] = {
         operationId: op.method.toLowerCase() + "_" + idSuffix, tags: [row.route.split("/")[2]], summary: op.method + " " + row.route,
         description: op.reason ?? "Session and resource checks are enforced by the route and domain services.",
         security: securityFor(row, op),
-        parameters: [...[...path.matchAll(/\{([^}]+)\}/g)].map(m => ({ name: m[1], in: "path", required: true, schema: { type: "string" } })), ...op.queryParameters.map(name => ({ name, in: "query", required: false, schema: { type: "string" }, description: "Validated by the linked handler; pagination formats are in docs/api-inventory.md." }))],
+        parameters: [...[...path.matchAll(/\{([^}]+)\}/g)].map(m => ({ name: m[1], in: "path", required: true, schema: { type: "string" } })), ...queryParameters],
         ...(body ? { requestBody: body } : {}),
         responses: Object.fromEntries([...statuses].sort((a,b) => a-b).map(status => [String(status), {
           description: status >= 400 ? (op.response === "preserve" ? "Protocol error with original representation." : "Error with stable code, safe message and request ID; domain fields preserved.") : "Existing success representation, status and cookies are preserved.",
