@@ -3,7 +3,7 @@ on:
   push:
     branches: [feature/event-ticketing, internal-ticketing-integration]
   pull_request:
-    branches: [master, refactor/phase-3-api-foundation]
+    branches: [master, refactor/phase-3-api-foundation, refactor/phases-0-4-integration, 'refactor/phase-5-*']
 permissions:
   contents: read
   actions: read
@@ -196,7 +196,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Download pre-refactor invitation reference
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'refactor/phase-0-audit' || github.event.pull_request.head.ref == 'refactor/phases-0-4-integration')
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'refactor/phase-0-audit' || github.event.pull_request.head.ref == 'refactor/phases-0-4-integration' || startsWith(github.event.pull_request.head.ref, 'refactor/phase-5-'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -220,7 +220,7 @@ jobs:
           mkdir -p visual-reference
           unzip -q "$archive" -d visual-reference
       - name: Compare published invitations against pre-refactor reference
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'refactor/phase-0-audit' || github.event.pull_request.head.ref == 'refactor/phases-0-4-integration')
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'refactor/phase-0-audit' || github.event.pull_request.head.ref == 'refactor/phases-0-4-integration' || startsWith(github.event.pull_request.head.ref, 'refactor/phase-5-'))
         run: node scripts/compare-invitation-visual.mjs visual-reference test-results test-results/visual-comparison/report.json
       - name: Save visual comparison report
         if: always()

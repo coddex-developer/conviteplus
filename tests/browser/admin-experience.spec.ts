@@ -1,0 +1,98 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { resetAdminPilotFixtures } from "../helpers/admin-pilot-fixture.mjs";
+
+const origin = "http://127.0.0.1:3100";
+test.beforeEach(async ({ context, page }) => {
+  await resetAdminPilotFixtures();
+  await context.addCookies([{ name: "conviteplus_admin_session", value: "D".repeat(43), url: origin, httpOnly: true, sameSite: "Strict" }]);
+  await page.emulateMedia({reducedMotion:"reduce"});
+});
+
+test("admin triage exposes real destinations, retains area filters and supports both themes", async ({ page, context }, info) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: info.project.name === "desktop" ? 1440 : 320, height: 900 });
+  await page.goto("/admin/pendencias");
+  await expect(page.getByRole("heading", { name: "Pendências", exact: true })).toBeVisible();
+  await expect(page.locator("main").getByRole("link", { name: "Revisar pagamentos", exact: true })).toHaveAttribute("href", "/admin/pagamentos?status=mediation#historico");
+  await expect(page.getByRole("heading", { name: "E-mails sem confirmação", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Filtros", exact: true }).click();
+  await page.getByRole("dialog").getByRole("combobox").first().click();
+  await page.getByRole("option", { name: "Comunicação", exact: true }).click();
+  await page.getByRole("button", { name: "Aplicar filtros", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/pendencias\?area=comunicacao$/);
+  await expect(page.getByRole("heading", { name: "Pagamentos em mediação", exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Remover filtro Área" })).toBeVisible();
+  await page.getByRole("button", { name: "Remover filtro Área" }).click();
+  await expect(page).toHaveURL(/\/admin\/pendencias$/);
+  for (const theme of ["light", "dark"] as const) {
+    await context.addCookies([{name:"cp_app_theme",value:theme,url:origin,sameSite:"Lax"}]);
+    await page.reload();
+    await expect(page.locator("[data-cp-theme]").first()).toHaveAttribute("data-cp-theme",theme);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    const audit = await new AxeBuilder({page}).include("main").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+    expect(audit.violations.map(item => item.id)).toEqual([]);
+    await page.screenshot({path:info.outputPath(`admin-pendencias-${theme}.png`),fullPage:true,animations:"disabled"});
+  }
+  await page.locator("main").getByRole("link",{name:"Abrir chamados",exact:true}).click();
+  await expect(page).toHaveURL(/\/admin\/suporte\?situacao=open$/);
+  await expect(page.getByRole("link",{name:"Pendências de atendimento",exact:true})).toBeVisible();
+});
+
+test("admin account detail returns to the original search and filters", async ({page},info) => {
+  await page.setViewportSize({width:info.project.name === "desktop" ? 1440 : 320,height:900});
+  const list = "/admin/organizadores?busca=ci-6&status=ativo";
+  await page.goto(list);
+  await page.locator('main a[href*="/admin/organizadores/"][href*="retorno="]:visible').first().click();
+  const back = page.getByRole("link",{name:"Voltar aos organizadores",exact:true});
+  await expect(back).toHaveAttribute("href",list);
+  await back.click();
+  await expect(page).toHaveURL(origin+list);
+  await expect(page.getByRole("textbox",{name:"Nome, e-mail ou telefone"})).toHaveValue("ci-6");
+  await expect(page.getByRole("button",{name:"Remover filtro Status da conta"})).toBeVisible();
+});
+
+test("admin health marks stale data on failure and recovers without a misleading green status", async ({page},info) => {
+  const healthy = {status:"healthy",checkedAt:"2026-12-08T12:00:00Z",latencyMs:4,database:"isolated_fixture",collections:1,objects:4,dataSize:1024,indexSize:512,storageSize:2048,documentCollections:[{label:"Eventos",collection:"eventdbs",documents:4}],activity:[{date:"2026-12-08",events:4,guests:0,users:0}]};
+  let fail = false;
+  // Isolates transport failure in the actual page; no synthetic production data.
+  await page.route("**/api/admin/saude",route => route.fulfill({status:fail?503:200,contentType:"application/json",body:JSON.stringify(fail?{message:"Consulta temporariamente indisponível."}:healthy)}));
+  await page.goto("/admin/saude");
+  await expect(page.getByText("MongoDB respondeu à consulta",{exact:true})).toBeVisible();
+  fail = true;
+  await page.getByRole("button",{name:"Atualizar",exact:true}).click();
+  await expect(page.getByText("Última consulta falhou",{exact:true})).toBeVisible();
+  await expect(page.getByText("MongoDB respondeu à consulta",{exact:true})).toHaveCount(0);
+  await expect(page.getByText(/Os valores abaixo são da última leitura bem-sucedida/)).toBeVisible();
+  fail = false;
+  await page.getByRole("button",{name:"Atualizar",exact:true}).click();
+  await expect(page.getByText("MongoDB respondeu à consulta",{exact:true})).toBeVisible();
+  await page.getByText("Valores da atividade por dia",{exact:true}).click();
+  await expect(page.getByRole("table")).toBeVisible();
+  const audit=await new AxeBuilder({page}).include(".premium-page").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+  expect(audit.violations.map(item=>item.id)).toEqual([]);
+  await page.screenshot({path:info.outputPath("admin-saude-recuperada.png"),fullPage:true});
+});
+
+test("admin operational lists and settings remain accessible in both themes", async ({page,context},info) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({width:info.project.name === "desktop" ? 1440 : 320,height:900});
+  const routes = [
+    ["configuracoes","Configurações"], ["configuracoes/email","E-mail e SMTP"],
+    ["configuracoes/ingressos","Ingressos"], ["logs","Auditoria"],
+    ["webhooks","Webhooks"], ["documentacao","Artigos da Central de Ajuda"],
+    ["ingressos?fila=reembolsos#pedidos","ConvitePlus Ingressos"],
+  ];
+  for (const theme of ["light","dark"] as const) {
+    await context.addCookies([{name:"cp_app_theme",value:theme,url:origin,sameSite:"Lax"}]);
+    for (const [path,title] of routes) {
+      await page.goto("/admin/"+path);
+      await expect(page.getByRole("heading",{name:title,exact:true}).first()).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      const audit=await new AxeBuilder({page}).include(".premium-page").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+      expect(audit.violations.map(item=>item.id),path+" "+theme).toEqual([]);
+      await page.screenshot({path:info.outputPath(`admin-${path.replace(/[^a-z]/g,"-")}-${theme}.png`),fullPage:true,animations:"disabled"});
+    }
+  }
+});

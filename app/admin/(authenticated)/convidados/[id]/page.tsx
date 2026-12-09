@@ -1,3 +1,4 @@
+import { adminListReturn } from "@/features/platform";
 import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
 import { resolveProfilePicture } from "@/lib/shared-profile-picture";
 import Link from "next/link";
@@ -17,9 +18,10 @@ import RSVPDB from "@/models/RSVPDB";
 const responseLabels: Record<string, string> = { pending: "Aguardando", confirmed: "Confirmado", maybe: "Talvez", declined: "Não participará" };
 const requestLabels: Record<string, string> = { pending: "Pedido pendente", approved: "Pedido aprovado", rejected: "Pedido recusado" };
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ retorno?: string }> }) {
   if (!(await hasValidAdminSession())) redirect("/admin/entrar");
   const { id } = await params;
+  const returnTo = adminListReturn((await searchParams).retorno, "/admin/convidados");
   if (!/^[a-f0-9]{24}$/i.test(id)) notFound();
   const guest = await GuestAccountDB.findById(id).select("name email phone emailVerified active createdAt googlePicture profilePicture profilePictureUpdatedAt").lean();
   if (!guest) notFound();
@@ -32,7 +34,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const events = eventIds.length ? await EventDB.find({ _id: { $in: eventIds } }).select("eventName dateOfEvent timeOfEvent published archivedAt").lean() : [];
   const eventMap = new Map(events.map((event) => [String(event._id), event]));
   return <AppPage as="section" className="max-w-5xl space-y-6 p-4 sm:p-7">
-    <Link href="/admin/convidados" className="text-sm underline underline-offset-4">Voltar aos convidados</Link>
+    <Link href={returnTo} className="text-sm underline underline-offset-4">Voltar aos convidados</Link>
     <div className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs sm:p-6">
       <div className="flex items-start gap-4">
         {picture ? <Image unoptimized src={picture} width={64} height={64} alt="" className="size-16 rounded-full object-cover" /> : <span className="grid size-16 shrink-0 place-items-center rounded-full bg-app-brand-soft font-heading text-xl font-semibold text-app-brand-ink">{(guest.name?.trim()?.[0] ?? "C").toUpperCase()}</span>}

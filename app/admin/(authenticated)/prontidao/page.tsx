@@ -5,11 +5,12 @@ import { hasValidAdminSession } from "@/lib/admin-auth";
 import { getSecurityReadiness } from "@/lib/security-readiness";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { AppPage } from "@/components/ui/app-surfaces";
 
 async function Readiness() {
   if (!await hasValidAdminSession()) redirect("/admin/entrar");
   const data = await getSecurityReadiness();
-  return <main className="mx-auto max-w-4xl space-y-6 px-4 py-6">
+  return <AppPage className="mx-auto max-w-4xl space-y-6 px-4 py-6">
     <PageHeader eyebrow="Plataforma" title="Prontidão para produção" description="Consulta de segurança e operação. Esta página não altera configurações nem libera pagamentos." />
     <section aria-labelledby="security-checks" className="rounded-xl border border-app-line bg-app-surface p-5">
       <h2 id="security-checks" className="text-xl font-semibold">Verificações da aplicação</h2>
@@ -32,6 +33,6 @@ async function Readiness() {
       <p className="mt-3 text-sm">Regras de firewall e IP, proteção das branches, recuperação de backup e credenciais dos provedores são administradas nos respectivos serviços. A aplicação não afirma que esses controles estão ativos. O roteiro de implantação inclui a conferência de cada um antes da liberação de produção.</p>
       <Link className="mt-3 inline-block underline" href="/admin/configuracoes">Abrir configurações</Link>
     </section>
-  </main>;
+  </AppPage>;
 }
 export default function Page() { return <Suspense fallback={<PageSpinner label="Conferindo prontidão" />}><Readiness /></Suspense>; }

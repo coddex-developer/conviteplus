@@ -1,7 +1,8 @@
 "use client";
 import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
+import Link from "next/link";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Activity, Database, HardDrive, RefreshCw, Server, Timer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,7 @@ function shortDate(value: string) {
 
 function BarChart({ rows }: { rows: Health["documentCollections"] }) {
   const max = Math.max(1, ...rows.map((row) => row.documents));
-  return <div className="space-y-4" role="img" aria-label="Documentos por coleção">
+  return <div className="space-y-4" aria-label="Documentos por coleção">
     {rows.map((row) => (
       <div key={row.collection} className="space-y-1.5">
         <div className="flex items-center justify-between gap-3 text-xs">
@@ -43,7 +44,7 @@ function BarChart({ rows }: { rows: Health["documentCollections"] }) {
           <span className="tabular-nums text-app-ink-muted">{row.documents.toLocaleString("pt-BR")}</span>
         </div>
         <div className="h-2.5 overflow-hidden rounded-full bg-app-surface-muted">
-          <div className="h-full rounded-full bg-gradient-to-r from-app-brand to-app-brand-strong" style={{ width: `${Math.max(2, (row.documents / max) * 100)}%` }} />
+          <div className="h-full rounded-full bg-gradient-to-r from-app-brand to-app-brand-strong" style={{ width: `${(row.documents / max) * 100}%` }} />
         </div>
       </div>
     ))}
@@ -76,24 +77,34 @@ function ActivityChart({ rows }: { rows: Health["activity"] }) {
       </g>)}
       {rows.map((row, index) => <text key={row.date} x={point(index, 0).split(",")[0]} y={height - 10} textAnchor="middle" className="fill-current text-[11px] text-app-ink-muted">{shortDate(row.date)}</text>)}
     </svg>
+    <details className="mt-4 border-t border-app-line pt-3"><summary className="min-h-11 cursor-pointer font-semibold text-app-brand-ink">Valores da atividade por dia</summary><div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="sr-only">Novos registros nos últimos sete dias</caption><thead><tr><th scope="col" className="p-2">Data</th>{series.map(item => <th key={item.key} scope="col" className="p-2">{item.label}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.date} className="border-t border-app-line"><th scope="row" className="p-2 font-normal">{shortDate(row.date)}</th>{series.map(item => <td key={item.key} className="p-2 tabular-nums">{row[item.key].toLocaleString("pt-BR")}</td>)}</tr>)}</tbody></table></div></details>
   </>;
 }
 
 export function DatabaseHealthClient() {
   const [health, setHealth] = useState<Health | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const currentRequest = useRef<AbortController | null>(null);
   const load = useCallback(async (notify = false) => {
+    currentRequest.current?.abort();
+    const controller = new AbortController();
+    currentRequest.current = controller;
     setLoading(true);
     try {
-      const response = await fetch("/api/admin/saude", { cache: "no-store" });
+      const response = await fetch("/api/admin/saude", { cache: "no-store", signal: controller.signal });
       const data = await response.json() as Health | { message?: string };
       if (!response.ok || !("status" in data)) throw new Error("message" in data ? data.message : "Falha ao consultar o banco.");
       setHealth(data);
+      setError(null);
       if (notify) toast.success("Métricas atualizadas");
     } catch (error) {
-      toast.error("Banco indisponível", { description: error instanceof Error ? error.message : "Tente novamente." });
+      if (controller.signal.aborted) return;
+      const message = error instanceof Error ? error.message : "Tente novamente.";
+      setError(message);
+      if (notify) toast.error("Consulta indisponível", { description: message });
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
 
@@ -103,6 +114,7 @@ export function DatabaseHealthClient() {
     return () => {
       window.clearTimeout(initial);
       window.clearInterval(timer);
+      currentRequest.current?.abort();
     };
   }, [load]);
 
@@ -111,10 +123,12 @@ export function DatabaseHealthClient() {
   return <AppPage as="section" className="space-y-6 p-4 sm:p-7">
     <PageHeader eyebrow="Infraestrutura" title="Saúde do banco" description="Métricas consultadas ao vivo no MongoDB, atualizadas a cada 30 segundos."
       actions={<Button onClick={() => void load(true)} disabled={loading} variant="outline"><RefreshCw className={loading ? "animate-spin" : ""} />Atualizar</Button>} />
-    <div className={`flex items-center gap-3 rounded-app-xl border p-4 ${health?.status === "healthy" ? "border-app-success bg-app-success-soft text-app-success-ink" : "border-app-warning bg-app-warning-soft text-app-warning-ink"}`}>
-      <span className={`size-2.5 rounded-full ${health?.status === "healthy" ? "bg-app-success" : "bg-app-warning"} ${loading ? "animate-pulse" : ""}`} />
-      <div><p className="font-semibold">{loading && !health ? "Conectando ao banco…" : health?.status === "healthy" ? "MongoDB operando normalmente" : "Não foi possível confirmar a saúde"}</p>
-        {health && <p className="text-xs opacity-75">{health.database} · última leitura {new Date(health.checkedAt).toLocaleTimeString("pt-BR")}</p>}</div>
+    <nav aria-label="Diagnóstico da plataforma" className="flex flex-wrap gap-4 text-sm font-semibold text-app-brand-ink"><Link className="inline-flex min-h-11 items-center underline" href="/admin/prontidao">Conferir segurança e prontidão</Link><Link className="inline-flex min-h-11 items-center underline" href="/admin/ingressos#operacao">Ver rotinas de ingressos</Link><Link className="inline-flex min-h-11 items-center underline" href="/admin/pendencias">Consultar pendências</Link></nav>
+    <div role="status" className={`flex items-center gap-3 rounded-app-xl border p-4 ${!error && health?.status === "healthy" ? "border-app-success bg-app-success-soft text-app-success-ink" : "border-app-warning bg-app-warning-soft text-app-warning-ink"}`}>
+      <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${!error && health?.status === "healthy" ? "bg-app-success" : "bg-app-warning"} ${loading ? "animate-pulse" : ""}`} />
+      <div><p className="font-semibold">{error ? "Última consulta falhou" : loading && !health ? "Conectando ao banco…" : health?.status === "healthy" ? "MongoDB respondeu à consulta" : "Não foi possível confirmar a saúde"}</p>
+        {error && <p className="mt-1 text-sm">{error} {health ? "Os valores abaixo são da última leitura bem-sucedida." : "Use Atualizar para tentar novamente."}</p>}
+        {health && <p className="mt-1 text-xs">{health.database} · última leitura bem-sucedida {new Date(health.checkedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>}</div>
     </div>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <Stat label="Latência" value={health ? `${health.latencyMs} ms` : "—"} hint="Ping de banco + estatísticas" icon={<Timer className="size-4" />} />
