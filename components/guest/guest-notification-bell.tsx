@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Bell, Check, ExternalLink, Trash2 } from "lucide-react";
+import { Bell, ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatEventDate } from "@/lib/date-format";
 import { SupportNotices, useSupportNotices } from "@/components/support/support-notices";
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/page-spinner";
-import { formatDateTimeInTimeZone } from "@/lib/timezone";
+import { groupNotices, NoticeDay, NoticeEmpty, NoticeRow } from "@/components/ui/notification-feed";
+
+const isUnread = (item: GuestNotification) => item.status !== "pending" && !item.readAt;
 import {
   Dialog,
   DialogContent,
@@ -52,6 +54,8 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
   const [notifications, setNotifications] = useState<GuestNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [marking, setMarking] = useState(false);
   const [clearing, setClearing] = useState(false);
   const support = useSupportNotices("guest");
   const unread = unreadCount + support.count;
@@ -90,8 +94,8 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
     return data;
   }, [router]);
 
-  async function openNotifications() {
-    if (!fullPage) setOpen(true);
+  async function markVisibleRead() {
+    setMarking(true);
     try {
       const data = await loadNotifications();
       if (!data) return;
@@ -118,6 +122,8 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
         description:
           error instanceof Error ? error.message : "Tente novamente.",
       });
+    } finally {
+      setMarking(false);
     }
   }
 
@@ -172,81 +178,33 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
     };
   }, [loadNotifications, invalidateNotifications]);
 
+  const visible = notifications.filter(item => filter === "all" || isUnread(item));
   const activity = (
     <>
     {loadError && <div role="alert" className="mb-4 space-y-2 rounded-xl border border-app-warning bg-app-warning-soft p-4 text-sm text-app-warning-ink"><p>{loadError}</p><Button type="button" variant="outline" onClick={() => void loadNotifications().catch(() => setLoadError("Ainda não foi possível atualizar. Tente novamente em instantes."))}>Tentar novamente</Button></div>}
-    <div className="mb-4 flex flex-wrap justify-end gap-2">
-      {fullPage && (
-        <Button disabled={unreadCount === 0} size="sm" variant="outline" onClick={() => void openNotifications()}>
-          Marcar como lidas
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div role="group" aria-label="Filtrar notificações" className="flex gap-2">
+        <Button size="sm" variant={filter === "all" ? "secondary" : "ghost"} aria-pressed={filter === "all"} onClick={() => setFilter("all")}>Todas</Button>
+        <Button size="sm" variant={filter === "unread" ? "secondary" : "ghost"} aria-pressed={filter === "unread"} onClick={() => setFilter("unread")}>Não lidas ({unreadCount})</Button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={marking || !notifications.some(isUnread)} size="sm" variant="outline" onClick={() => void markVisibleRead()}>{marking ? "Atualizando..." : "Marcar exibidas como lidas"}</Button>
+        <Button disabled={clearing || notifications.length === 0} onClick={() => { if (window.confirm("Limpar as notificações de eventos? Seus convites continuam disponíveis.")) void clearNotifications(); }} size="sm" variant="ghost">
+          <Trash2 aria-hidden="true" className="mr-2 size-4" />{clearing ? "Limpando..." : "Limpar"}
         </Button>
-      )}
-      <Button
-        disabled={clearing || notifications.length === 0}
-        onClick={() => void clearNotifications()}
-        size="sm"
-        variant="outline"
-      >
-        <Trash2 aria-hidden="true" className="mr-2 size-4" />
-        {clearing ? "Limpando..." : "Limpar notificações"}
-      </Button>
+      </div>
     </div>
-    <div className="space-y-3">
-      {loading ? <PageSpinner mode="section" label="Carregando notificações" /> : notifications.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          Nenhuma atualização por enquanto. Seus convites e ingressos continuam disponíveis nas respectivas áreas.
-        </p>
-      ) : (
-        notifications.map((notification) => (
-          <article
-            className={`rounded-2xl border p-4 transition ${
-              notification.readAt
-                ? "border-border/70 bg-card"
-                : "border-primary/25 bg-primary/[0.03]"
-            }`}
-            key={notification._id}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-semibold">{notification.event.eventName}</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {notification.event.deadlinePassed ? "Prazo encerrado" : notification.event.dateOfEvent ? formatEventDate(notification.event.dateOfEvent) : ""}
-                </p>
-              </div>
-              <span
-                className={`w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                  notification.status === "pending"
-                    ? "bg-app-warning/10 text-app-warning-ink"
-                    : (notification.status === "approved" || notification.kind === "rsvp")
-                      ? "bg-app-success/10 text-app-success-ink"
-                      : "bg-muted text-muted-foreground"
-                }`}
-              >
-                {statusLabels[notification.status]}
-              </span>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
-              <p className="text-xs text-muted-foreground">
-                Atualizado em{" "}
-                {formatDateTimeInTimeZone(notification.updatedAt)}
-              </p>
-              {(notification.status === "approved" || notification.event.published) && (
-                <Link className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
-                  href={notification.status === "approved" ? `/convidado/convites/${notification.event._id}` : `/e/${notification.event._id}`}
-                  onClick={() => setOpen(false)}>
-                  Ver evento <ExternalLink aria-hidden="true" className="size-3.5" />
-                </Link>
-              )}
-              {notification.readAt && (
-                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  <Check className="size-3.5" />
-                  Lida
-                </span>
-              )}
-            </div>
-          </article>
-        ))
-      )}
+    <div className="space-y-4">
+      {loading ? <PageSpinner mode="section" label="Carregando notificações" /> : visible.length === 0 ? <NoticeEmpty description="Seus convites e ingressos continuam disponíveis nas respectivas áreas." /> : groupNotices(visible, item => item.updatedAt).map(group => (
+        <NoticeDay key={group.key} date={group.date}>
+          {group.items.map(notification => (
+            <NoticeRow key={notification._id} tone={notification.status === "pending" ? "request" : notification.status === "approved" || notification.status === "confirmed" ? "success" : notification.status === "rejected" || notification.status === "declined" ? "warning" : "activity"} title={statusLabels[notification.status]} description={notification.event.eventName} date={notification.updatedAt} unread={isUnread(notification)}>
+              <p className="text-xs text-muted-foreground">{notification.event.deadlinePassed ? "Prazo encerrado" : notification.event.dateOfEvent ? formatEventDate(notification.event.dateOfEvent) : ""}</p>
+              {(notification.status === "approved" || notification.event.published) && <Link className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-primary hover:underline" href={notification.status === "approved" ? `/convidado/convites/${notification.event._id}` : `/e/${notification.event._id}`} onClick={() => setOpen(false)}>Ver evento <ExternalLink aria-hidden="true" className="size-3.5" /></Link>}
+            </NoticeRow>
+          ))}
+        </NoticeDay>
+      ))}
     </div>
     </>
   );
@@ -257,7 +215,7 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
       <Button
         aria-label={`Notificações${unread ? `, ${unread} não lidas` : ""}`}
         className="relative size-10"
-        onClick={() => { support.refresh(); void openNotifications(); }}
+        onClick={() => { support.refresh(); setOpen(true); void loadNotifications().catch(() => setLoadError("Não foi possível atualizar as notificações.")); }}
         size="icon"
         variant="outline"
       >
@@ -285,6 +243,7 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
 
           <SupportNotices role="guest" notices={support.notices} onOpen={() => setOpen(false)} />
           {activity}
+          <Link href="/convidado/notificacoes" onClick={() => setOpen(false)} className="text-center text-sm font-semibold text-primary hover:underline">Ver central completa</Link>
         </DialogContent>
       </Dialog>
     </>
