@@ -19,7 +19,7 @@ async function Content({searchParams}:{searchParams:Promise<{q?:string;city?:str
  const params=await searchParams;const clean=(v:unknown)=>typeof v==="string"?v.trim().slice(0,80):"";const q=clean(params.q),city=clean(params.city),category=clean(params.category),date=/^\d{4}-\d{2}-\d{2}$/.test(clean(params.date))?clean(params.date):"";
  const escaped=q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
  const now=new Date();
- const configs=await EventTicketConfigDB.find({publicListing:true,enabled:true,cancelledAt:null,registrationClosesAt:{$gt:now}}).select("eventId").sort({_id:-1}).limit(200).lean();
+ const configs=await EventTicketConfigDB.find({publicListing:true,enabled:true,cancelledAt:null,publicationPausedAt:null,registrationClosesAt:{$gt:now}}).select("eventId").sort({_id:-1}).limit(200).lean();
  const events=await EventDB.find({_id:{$in:configs.map(c=>c.eventId)},ticketingMode:true,published:true,archivedAt:null,...(q?{$or:[{eventName:{$regex:escaped,$options:"i"}},{city:{$regex:escaped,$options:"i"}}]}:{}),...(city?{city:{$regex:city.replace(/[.*+?^\x24{}()|[\]\\]/g,"\\$&"),$options:"i"}}:{}),...(category?{ticketCategory:{$regex:category.replace(/[.*+?^\x24{}()|[\]\\]/g,"\\$&"),$options:"i"}}:{}),...(date?{dateOfEvent:date}:{})}).select("_id eventName city state dateOfEvent timeOfEvent ticketCategory organizationId billingGrant published rsvpDeadline").sort({dateOfEvent:1,_id:1}).limit(50).lean();
  const valid=events.filter(event=>!event.rsvpDeadline||event.rsvpDeadline>now);
  const filters=new URLSearchParams();for(const [key,value]of Object.entries({q,city,category,date}))if(value)filters.set(key,value);

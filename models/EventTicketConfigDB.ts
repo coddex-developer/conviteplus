@@ -13,6 +13,7 @@ const schema = new mongoose.Schema({
   changeNoticeCursor:{type:mongoose.Schema.Types.ObjectId,default:null},
   nextReminderSweepAt:{type:Date,default:null},
   postEventReportQueuedAt:{type:Date,default:null},
+  publicationPausedAt:{type:Date,default:null},
   salesClosedAt:{type:Date,default:null},
   cancelledAt: { type: Date, default: null },
   cancelledBy: { type: mongoose.Schema.Types.ObjectId, default: null },

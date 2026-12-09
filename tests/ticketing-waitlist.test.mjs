@@ -166,8 +166,47 @@ test("a waitlist notice rechecks the exact offer after rendering and suppresses 
     "@/models/TicketMailDB": { findOneAndUpdate: async () => ({ _id: offerId, eventId, recipientKind: "guest", recipientId: accountId, kind: "waitlist_available", key: "test:guest:" + accountId + ":waitlist_available:" + offerId }), updateOne: async (_filter, update) => { if (update.$set.status) settled.push(update.$set.status); return { modifiedCount: 1 }; }, exists: async () => true },
     "@/models/GuestAccountDB": { findOne: () => ({ select: async () => ({ email }) }), exists: async () => true },
     "@/models/EventDB": { findById: () => ({ select: async () => ({ eventName: "Synthetic" }) }) },
-    "@/models/EventTicketConfigDB": { exists: async () => true },
+    "@/models/EventTicketConfigDB": { findOne: () => ({ select: () => ({ lean: async () => ({ publicationPausedAt: null }) }) }) },
     "@/models/TicketWaitlistDB": { findOne: () => ({ select: () => ({ lean: async () => ({ offerId, offerExpiresAt: new Date(Date.now() + 60000) }) }) }), exists: async filter => { checked++; assert.equal(filter.accountId, accountId); assert.equal(filter.eventId, eventId); assert.equal(filter.offerId, offerId); return false; } },
   });
   assert.equal(await deliverTicketMail(), "suppressed"); assert.equal(rendered, 1); assert.equal(checked, 1); assert.equal(sends, 0); assert.deepEqual(settled, ["suppressed"]);
+});
+
+test.each(["before rendering", "after rendering", "until expiry"])("publication pause %s defers the same offer notice without starting SMTP", async phase => {
+  const email = "synthetic@example.invalid", deadline = new Date(Date.now() + 45000), key = "test:guest:" + accountId + ":waitlist_available:" + offerId;
+  const row = { _id: offerId, eventId, recipientKind: "guest", recipientId: accountId, kind: "waitlist_available", key, status: "queued", nextAttemptAt: new Date(0), sendStartedAt: null, claimToken: null, leaseUntil: null };
+  let paused = phase !== "after rendering", pauseWhileRendering = phase === "after rendering", live = true, sends = 0;
+  const { deliverTicketMail } = await importSecurityModule("lib/ticketing/mail-worker.ts", {
+    "@/lib/ticketing/notices": { ticketMailEnabled: async () => true, noticeLabels: { waitlist_available: "Oferta reservada" } },
+    "@/lib/ticketing/marketplace-mode": { ticketMarketplaceMode: () => "test" },
+    "@/lib/ticketing/settings": { ticketValue: async () => email },
+    "@/lib/admin-settings": { getSmtpSettings: async () => ({ enabled: true }) },
+    "@/lib/email-brand": { resolveBrandOrigin: async () => origin },
+    "@/lib/smtp": { isSmtpConfigured: () => true, sendNotificationEmail: async () => { sends++; } },
+    "@/lib/notifications/layout": { renderNotificationEmail: () => { if (pauseWhileRendering) paused = true; return {}; } },
+    "@/models/TicketMailDB": {
+      findOneAndUpdate: async (_filter, update) => { if (row.status !== "queued" || row.nextAttemptAt > new Date()) return null; Object.assign(row, update.$set); return { ...row }; },
+      updateOne: async (filter, update) => { if (filter.claimToken !== row.claimToken || filter.status !== row.status || Object.hasOwn(filter, "sendStartedAt") && filter.sendStartedAt !== row.sendStartedAt) return { modifiedCount: 0 }; Object.assign(row, update.$set); return { modifiedCount: 1 }; },
+      exists: async filter => filter.claimToken === row.claimToken && filter.status === row.status,
+    },
+    "@/models/GuestAccountDB": { findOne: () => ({ select: async () => ({ email }) }), exists: async () => true },
+    "@/models/EventDB": { findById: () => ({ select: async () => ({ eventName: "Synthetic" }) }) },
+    "@/models/EventTicketConfigDB": { findOne: () => ({ select: () => ({ lean: async () => ({ publicationPausedAt: paused ? new Date() : null }) }) }) },
+    "@/models/TicketWaitlistDB": { findOne: () => ({ select: () => ({ lean: async () => live ? { offerId, offerExpiresAt: deadline } : null }) }), exists: async () => live },
+  });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    row.nextAttemptAt = new Date(0);
+    assert.equal(await deliverTicketMail(), "deferred"); assert.equal(sends, 0); assert.equal(row.status, "queued");
+    assert.equal(row.key, key); assert.equal(row.sendStartedAt, null); assert.equal(row.claimToken, null); assert.equal(row.leaseUntil, null);
+    assert.ok(row.nextAttemptAt > new Date()); assert.ok(row.nextAttemptAt <= deadline);
+  }
+  row.nextAttemptAt = new Date(0);
+  if (phase === "until expiry") {
+    live = false;
+    assert.equal(await deliverTicketMail(), "suppressed"); assert.equal(sends, 0);
+  } else {
+    paused = false; pauseWhileRendering = false;
+    assert.equal(await deliverTicketMail(), "accepted"); assert.equal(sends, 1); assert.equal(row.key, key);
+  }
+  assert.equal(await deliverTicketMail(), "empty");
 });

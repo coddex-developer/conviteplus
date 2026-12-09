@@ -98,7 +98,7 @@ export async function changeGuestWaitlist(eventId: string, accountId: string, ac
     const expiredOffer = prior?.status === "offered" && (!prior.offerExpiresAt || prior.offerExpiresAt <= now);
     if (expiredOffer) await releaseOffer(prior, "expired", now, session);
     if (!event?.published || event.archivedAt || !event.ticketingMode || (event.rsvpDeadline && event.rsvpDeadline <= now)) return false;
-    const config = await EventTicketConfigDB.findOne({ eventId: eventKey, enabled: true, cancelledAt: null, waitlistEnabled: true, registrationClosesAt: { $gt: now } }).session(session);
+    const config = await EventTicketConfigDB.findOne({ eventId: eventKey, enabled: true, cancelledAt: null, publicationPausedAt: null, waitlistEnabled: true, registrationClosesAt: { $gt: now } }).session(session);
     if (!config) return false;
     if (prior && !expiredOffer && ([...WAITING_STATES, "offered"] as string[]).includes(prior.status)) return true;
     if (await hasWaitlistTicket(eventKey, accountKey, session)
@@ -128,7 +128,8 @@ async function offerNext(eventId: Types.ObjectId, event: { organizationId?: Type
     await TicketWaitlistDB.updateMany({ eventId, status: waiting }, { $set: { nextCheckAt: new Date(now.getTime() + WAITLIST_CHECK_MS) } }, { session });
     return "deferred" as const;
   };
-  if (config.allocated >= config.capacity) return defer();
+  // A temporary publication pause preserves queue order and existing reservations.
+  if (config.publicationPausedAt || config.allocated >= config.capacity) return defer();
   const lots = await EventTicketLotDB.find({ eventId, organizationId: event.organizationId }).select("_id predecessorLotId status startsAt endsAt allocated capacity priceCents").sort({ priceCents: 1, startsAt: 1, _id: 1 }).session(session).lean<Lot[]>();
   const byId = new Map<string, SequenceLot>(lots.map(lot => [String(lot._id), lot]));
   const settings = await marketplaceSettings();
@@ -138,7 +139,7 @@ async function offerNext(eventId: Types.ObjectId, event: { organizationId?: Type
     && waitlistOfferDeadline(now, [config.registrationClosesAt, candidate.endsAt, ...(event.rsvpDeadline ? [event.rsvpDeadline] : [])], candidate.priceCents > 0));
   if (!lot) return defer();
   const expiresAt = waitlistOfferDeadline(now, [config.registrationClosesAt, lot.endsAt, ...(event.rsvpDeadline ? [event.rsvpDeadline] : [])], lot.priceCents > 0)!;
-  const eventSeat = await EventTicketConfigDB.updateOne({ _id: config._id, enabled: true, cancelledAt: null, $expr: { $lt: ["$allocated", "$capacity"] } }, { $inc: { allocated: 1 } }, { session });
+  const eventSeat = await EventTicketConfigDB.updateOne({ _id: config._id, enabled: true, cancelledAt: null, publicationPausedAt: null, $expr: { $lt: ["$allocated", "$capacity"] } }, { $inc: { allocated: 1 } }, { session });
   const lotSeat = await EventTicketLotDB.updateOne({ _id: lot._id, eventId, status: "active", priceCents: lot.priceCents, $expr: { $lt: [{ $ifNull: ["$allocated", 0] }, "$capacity"] } }, { $inc: { allocated: 1 } }, { session });
   if (eventSeat.modifiedCount !== 1 || lotSeat.modifiedCount !== 1) throw new Error("Waitlist allocation conflict");
   const offerId = new Types.ObjectId();

@@ -80,6 +80,29 @@ test("Mongo waitlist: FIFO offers, exact reservation transfer, expiry races, pri
       await allocated(f, 1); assert.equal(await Mail.countDocuments({ eventId: f.eventId }), 0);
     });
 
+    await t.test("publication pauses preserve FIFO and live offers while blocking joins, new offers and acceptance", async () => {
+      const f = await fixture(), first = await account(), second = await account(), outsider = await account();
+      await queue(f, [first, second]);
+      const joinedAt = (await offer(f, first)).joinedAt;
+      await Config.updateOne({ eventId: f.eventId }, { $set: { publicationPausedAt: new Date() } });
+      assert.equal(await waitlist.changeGuestWaitlist(String(f.eventId), String(outsider._id), "join"), false);
+      await waitlist.sweepWaitlistOffers();
+      assert.equal((await offer(f, first)).status, "waiting"); assert.equal((await offer(f, second)).status, "waiting");
+      assert.equal((await offer(f, first)).joinedAt.getTime(), joinedAt.getTime()); await allocated(f, 0);
+      await Config.updateOne({ eventId: f.eventId }, { $set: { publicationPausedAt: null } });
+      await Wait.updateMany({ eventId: f.eventId, status: "waiting" }, { $set: { nextCheckAt: null } });
+      await waitlist.sweepWaitlistOffers(); const held = await offer(f, first);
+      assert.equal(held.status, "offered"); await allocated(f, 1);
+      await Config.updateOne({ eventId: f.eventId }, { $set: { publicationPausedAt: new Date() } });
+      await assert.rejects(service.issueFreeTicket(String(f.eventId), String(first._id), String(f.lotId), String(held.offerId)), code("REGISTRATION_UNAVAILABLE"));
+      await Wait.updateOne({ _id: held._id }, { $set: { nextCheckAt: null } }); await waitlist.sweepWaitlistOffers();
+      assert.equal((await offer(f, first)).status, "offered"); await allocated(f, 1);
+      await Wait.updateOne({ _id: held._id }, { $set: { offerExpiresAt: new Date(Date.now() - 1) } }); await waitlist.sweepWaitlistOffers();
+      assert.equal((await offer(f, first)).status, "expired"); assert.equal((await offer(f, second)).status, "waiting"); await allocated(f, 0);
+      assert.equal(await waitlist.changeGuestWaitlist(String(f.eventId), String(second._id), "leave"), true);
+      assert.equal((await offer(f, second)).status, "withdrawn");
+    });
+
     await t.test("an offer belongs to one recipient and repeated free acceptance creates only one ticket", async () => {
       const f = await fixture(), first = await account(), other = await account(); await queue(f, [first]); await waitlist.sweepWaitlistOffers();
       const row = await offer(f, first), value = String(row.offerId);

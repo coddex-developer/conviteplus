@@ -100,6 +100,19 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     const scans=await Promise.allSettled([1,2].map(()=>service.checkInTicket(String(free.eventId),token,{organizationId,userId})));
     assert.equal(scans.filter(x=>x.status==="fulfilled").length,1);
     assert.equal(await Ticket.countDocuments({eventId:free.eventId,status:"used"}),1);
+    const {setTicketPublicationPaused}=load("lib/ticketing/publication.ts");
+    const paused = await fixture(3);
+    const issuedBeforePause = await service.issueFreeTicket(String(paused.eventId), String(accounts[0]._id), String(paused.lotId));
+    assert.equal(await setTicketPublicationPaused(paused.eventId, foreign, true), false);
+    assert.equal(await setTicketPublicationPaused(paused.eventId, {organizationId,userId}, true), true);
+    assert.equal(await setTicketPublicationPaused(paused.eventId, {organizationId,userId}, true), true);
+    assert.equal(await model("AuditLogDB").countDocuments({resourceId:paused.eventId,action:"ticket.event.unpublish"}),1);
+    await assert.rejects(service.issueFreeTicket(String(paused.eventId), String(accounts[1]._id), String(paused.lotId)), error => error.code === "REGISTRATION_UNAVAILABLE");
+    assert.equal(await Ticket.countDocuments({eventId:paused.eventId}),1);
+    assert.ok(await service.checkInTicket(String(paused.eventId),issuedBeforePause.token,{organizationId,userId}));
+    assert.equal(await setTicketPublicationPaused(paused.eventId, {organizationId,userId}, false), true);
+    assert.ok(await service.issueFreeTicket(String(paused.eventId), String(accounts[1]._id), String(paused.lotId)));
+
     const gate=await fixture(1);
     const staff=await model("UserDB").create({role:"organizer",login:"gate-ci@example.invalid",name:"Portaria CI",emailVerifiedAt:new Date()});
     const gateGrant=model("TicketGatePermissionDB");
@@ -169,6 +182,11 @@ test("Mongo replica set: concurrent issuance, atomic check-in, terminal release 
     const courtesy=await Lot.create({eventId:cart.eventId,organizationId,name:"Courtesy",priceCents:0,capacity:2,startsAt:new Date(Date.now()-3600000),endsAt:new Date(Date.now()+3600000),status:"active"});
     const cartLines=[{lotId:String(cart.lotId),quantity:1,expectedPriceCents:5000},{lotId:String(courtesy._id),quantity:1,expectedPriceCents:0}];
     const buyer=String(accounts[2]._id);
+    await Config.updateOne({eventId:cart.eventId},{$set:{publicationPausedAt:new Date()}});
+    await assert.rejects(startTicketOrder(String(cart.eventId),buyer,cartLines),error=>error.code==="EVENT_UNAVAILABLE");
+    assert.equal((await Config.findOne({eventId:cart.eventId})).allocated,0);
+    assert.equal(await Order.countDocuments({eventId:cart.eventId}),0);
+    await Config.updateOne({eventId:cart.eventId},{$set:{publicationPausedAt:null}});
     await assert.rejects(startTicketOrder(String(cart.eventId),buyer,[{...cartLines[0],expectedPriceCents:4999},cartLines[1]]));
     assert.equal((await Config.findOne({eventId:cart.eventId})).allocated,0);
     assert.equal(await Order.countDocuments({eventId:cart.eventId}),0);

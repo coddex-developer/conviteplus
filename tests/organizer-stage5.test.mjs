@@ -38,6 +38,8 @@ test("next step reflects draft, active coverage, expired, archived and actual ti
   assert.match(eventJourney({ ...base, archived: true }).href, /relatorio$/);
   assert.match(eventJourney({ ...base, ticket: true, ticketsEnabled: true, salesClosed: true }).title, /encerradas/);
   assert.match(eventJourney({ ...base, ticket: true, cancelled: true }).title, /cancelado/);
+  const paused = eventJourney({ ...base, ticket: true, ticketsEnabled: true, publication: "paused" });
+  assert.equal(paused.title, "A página do evento está fora do ar"); assert.equal(paused.href, `/organizador/eventos/${eventId}/ingressos`);
 });
 
 test("copy uses a strict allowlist and requires a new schedule and nonce", () => {

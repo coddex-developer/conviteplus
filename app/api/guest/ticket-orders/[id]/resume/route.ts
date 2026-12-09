@@ -19,7 +19,7 @@ async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:strin
  if(!await allowFinancialAction("resume-ticket-order",actor.accountId,5))return result({},429);
  const filter={_id:id,accountId:actor.accountId,mode:settings.mode,status:"pending",financialReview:{$ne:true},reservationReleasedAt:null,checkoutSlot:{$ne:false},expiresAt:{$gt:new Date()}};
  const order=await EventTicketOrderDB.findOne(filter).select("+checkoutUrl eventId organizationId collectorId").lean();if(!order)return result({},409);
- if(!await EventDB.exists({_id:order.eventId,organizationId:order.organizationId,ticketingMode:true,published:true,archivedAt:null})||!await EventTicketConfigDB.exists({eventId:order.eventId,enabled:true,cancelledAt:null,registrationClosesAt:{$gt:new Date()}}))return result({},409);
+ if(!await EventDB.exists({_id:order.eventId,organizationId:order.organizationId,ticketingMode:true,published:true,archivedAt:null})||!await EventTicketConfigDB.exists({eventId:order.eventId,enabled:true,cancelledAt:null,publicationPausedAt:null,registrationClosesAt:{$gt:new Date()}}))return result({},409);
  const seller=await sellerCredentials(order.organizationId,settings.mode);if(!seller||seller.collectorId!==order.collectorId)return result({},503);
  const current=await EventTicketOrderDB.findOne({...filter,expiresAt:{$gt:new Date()}}).select("+checkoutUrl").lean();const url=current?ticketCheckoutUrl(current.checkoutUrl,settings.mode):null;
  if(!url)return result({},409);return result({checkoutUrl:url,mode:settings.mode});

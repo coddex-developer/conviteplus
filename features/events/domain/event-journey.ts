@@ -17,6 +17,7 @@ export function eventJourney(input: EventJourneyInput) {
     { label: "Imagem enviada", complete: input.coverReady, href: `${base}/editar` },
     { label: "Convite publicado e com cobertura ativa", complete: input.publication === "published", href: `${base}/editar` },
   ];
+  if (input.ticket && input.publication === "paused") return { title: "A página do evento está fora do ar", description: "Novas inscrições estão pausadas. Os ingressos emitidos e a portaria continuam disponíveis.", action: "Revisar publicação", href: `${base}/ingressos`, checklist };
   if (input.ticket) return input.ticketsEnabled
     ? { title: input.salesClosed ? "Inscrições encerradas" : "Acompanhe suas inscrições", description: input.salesClosed ? "A lista de participantes e a portaria continuam disponíveis para a operação do evento." : "Consulte participantes, acompanhe pedidos e revise os detalhes de venda.", action: "Ver participantes", href: `${base}/ingressos/participantes`, checklist }
     : { title: "Prepare suas inscrições", description: "Configure a capacidade, os lotes e as regras. Revise tudo antes de abrir as inscrições.", action: "Configurar ingressos", href: `${base}/ingressos`, checklist };

@@ -45,6 +45,14 @@ export async function deliverTicketMail(){
  const row=await TicketMailDB.findOneAndUpdate({key:{$regex:mode==="test"?"^test:":"^production:"},$or:[{status:"queued",nextAttemptAt:{$lte:now}},{status:"processing",leaseUntil:{$lte:now}}]},{$set:{status:"processing",claimToken,leaseUntil:new Date(now.getTime()+300000)}},{new:true,sort:{nextAttemptAt:1,_id:1}});
  if(!row)return "empty";
  const settle=(status:string)=>TicketMailDB.updateOne({_id:row._id,claimToken,status:"processing"},{$set:{status,leaseUntil:null,claimToken:null,...(status==="accepted"?{sentAt:new Date()}: {}),...(status==="suppressed"?{sendStartedAt:null}:{})}});
+ const deferWaitlist=async(deadline:Date)=>{
+  const current=Date.now();
+  if(deadline.getTime()<=current){await settle("suppressed");return "suppressed";}
+  // SMTP has not started. Keep this exact notice retryable without consuming its offer or delivery key.
+  const deferred=await TicketMailDB.updateOne({_id:row._id,claimToken,status:"processing"},{$set:{status:"queued",nextAttemptAt:new Date(Math.min(current+60000,deadline.getTime())),leaseUntil:null,claimToken:null,sendStartedAt:null}});
+  return deferred.modifiedCount===1?"deferred":"conflict";
+ };
+ const waitlistPublication=()=>EventTicketConfigDB.findOne({eventId:row.eventId,enabled:true,cancelledAt:null,waitlistEnabled:true}).select("publicationPausedAt").lean();
  if(row.sendStartedAt){await settle("uncertain");return "uncertain";}
  let email:string|undefined,recipientUserId:string|undefined;
  if(row.recipientKind==="guest"){const guest=await GuestAccountDB.findOne({_id:row.recipientId,active:{$ne:false},emailVerified:true}).select("email");email=guest?.email;}
@@ -55,7 +63,10 @@ export async function deliverTicketMail(){
  let waitlistDeadline:Date|null=null,waitlistOfferId:unknown=null;
  if(row.kind==="waitlist_available"){
   const offer=await TicketWaitlistDB.findOne({eventId:row.eventId,accountId:row.recipientId,status:"offered",offerExpiresAt:{$gt:new Date()},offerReleasedAt:null}).select("offerId offerExpiresAt").lean();
-  if(!offer?.offerId||!row.key.endsWith(":"+String(offer.offerId))||!await EventTicketConfigDB.exists({eventId:row.eventId,enabled:true,cancelledAt:null,waitlistEnabled:true})){await settle("suppressed");return "suppressed";}
+  if(!offer?.offerId||!row.key.endsWith(":"+String(offer.offerId))){await settle("suppressed");return "suppressed";}
+  const publication=await waitlistPublication();
+  if(!publication){await settle("suppressed");return "suppressed";}
+  if(publication.publicationPausedAt)return deferWaitlist(offer.offerExpiresAt);
   waitlistDeadline=offer.offerExpiresAt;
   waitlistOfferId=offer.offerId;
  }
@@ -69,7 +80,12 @@ export async function deliverTicketMail(){
  const recipientCurrent=row.recipientKind==="guest"
   ? await GuestAccountDB.exists({_id:row.recipientId,active:{$ne:false},emailVerified:true,email})
   : recipientUserId&&await UserDB.exists({_id:recipientUserId,role:"organizer",active:true,emailVerifiedAt:{$type:"date"},login:email})&&await OrganizationDB.exists({_id:row.recipientId,active:true})&&await OrganizationMemberDB.exists({organizationId:row.recipientId,userId:recipientUserId,role:"owner",active:true});
- if(!recipientCurrent||!await TicketMailDB.exists({_id:row._id,claimToken,status:"processing"})||(row.kind==="waitlist_available"&&!await TicketWaitlistDB.exists({eventId:row.eventId,accountId:row.recipientId,offerId:waitlistOfferId,status:"offered",offerExpiresAt:{$gt:new Date()},offerReleasedAt:null}))){await settle("suppressed");return "suppressed";}
+ if(!recipientCurrent||!await TicketMailDB.exists({_id:row._id,claimToken,status:"processing"})){await settle("suppressed");return "suppressed";}
+ if(row.kind==="waitlist_available"){
+  const publication=await waitlistPublication();
+  if(!publication||!await TicketWaitlistDB.exists({eventId:row.eventId,accountId:row.recipientId,offerId:waitlistOfferId,status:"offered",offerExpiresAt:{$gt:new Date()},offerReleasedAt:null})){await settle("suppressed");return "suppressed";}
+  if(publication.publicationPausedAt)return deferWaitlist(waitlistDeadline!);
+ }
  try{await sendNotificationEmail(smtp,{to:email,...content});await settle("accepted");return "accepted";}catch{await settle("uncertain");return "uncertain";}
 }
 

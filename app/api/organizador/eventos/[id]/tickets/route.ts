@@ -1,3 +1,4 @@
+import { setTicketPublicationPaused } from "@/lib/ticketing/publication";
 import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organizer-event-authorization";
 import { isSameOriginMutation } from "@/shared/http/route";
 import { claimEventImages, ImageOwnershipError } from "@/lib/managed-event-images";
@@ -67,9 +68,15 @@ async function handlePOST(request: NextRequest, context: Context) {
   if (!isSameOriginMutation(request)) return new NextResponse(null, { status: 403 });
   const auth = await authorize(request, (await context.params).id);
   if (!auth) return new NextResponse(null, { status: 404 });
-  const parsed=z.object({action:z.enum(["close_sales","enable"]),image:z.string().max(2048).url().refine(value=>{try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="res.cloudinary.com"&&!u.username&&!u.password&&u.pathname.includes("/image/upload/");}catch{return false;}}).optional()}).strict().safeParse(await readSmallJson(request,4096));
+  const parsed=z.object({action:z.enum(["close_sales","enable","unpublish","republish"]),image:z.string().max(2048).url().refine(value=>{try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="res.cloudinary.com"&&!u.username&&!u.password&&u.pathname.includes("/image/upload/");}catch{return false;}}).optional()}).strict().safeParse(await readSmallJson(request,4096));
   if(!parsed.success)return new NextResponse(null,{status:400});
   const body=parsed.data;
+  if (body.action === "unpublish" || body.action === "republish") {
+    if (body.image) return new NextResponse(null, { status: 400 });
+    const paused = body.action === "unpublish";
+    const saved = await setTicketPublicationPaused(auth.eventId, auth.scope, paused);
+    return NextResponse.json({ code: saved ? "SAVED" : "PUBLICATION_CONFLICT", ...(saved ? { paused } : {}) }, { status: saved ? 200 : 409, headers: { "Cache-Control": "no-store" } });
+  }
   if(body.action==="close_sales"){
     if(body.image)return new NextResponse(null,{status:400});
     const closed=await withDbTransaction(async session=>{

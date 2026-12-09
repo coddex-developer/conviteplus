@@ -54,7 +54,7 @@ export async function issueFreeTicket(eventId: string, accountId: string, lotId:
       return { id: String(existing._id), token, tokenExpiresAt, replayed: true };
     }
     if (existing && (existing.status !== "cancelled" || existing.orderId)) throw new TicketError("TICKET_ALREADY_EXISTS", 409);
-    const config = await EventTicketConfigDB.findOne({ eventId: eventKey, enabled: true, cancelledAt: null, registrationClosesAt: { $gt: now } }).session(session);
+    const config = await EventTicketConfigDB.findOne({ eventId: eventKey, enabled: true, cancelledAt: null, publicationPausedAt: null, registrationClosesAt: { $gt: now } }).session(session);
     if (!config) throw new TicketError("REGISTRATION_UNAVAILABLE", 409);
     if (waitlistOfferId) {
       const error = waitlistOfferError(offer, lotKey, now);

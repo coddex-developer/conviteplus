@@ -18,7 +18,7 @@ export async function organizerEventReport(id: string) {
   if (ticket && (await ticketValue("TICKETING_EXPERIMENTAL") !== "true" || !await OrganizationMemberDB.exists({ ...scope, active: true, role: "owner" }))) notFound();
   const endAt = event.ticketEndsAt ? new Date(event.ticketEndsAt).getTime() : parseEventDateTime(event.dateOfEvent, event.timeOfEvent)?.getTime();
   const ended = typeof endAt === "number" && endAt <= now;
-  const config = ticket ? await EventTicketConfigDB.findOne({ eventId: event._id }).select("enabled reviewedAt salesClosedAt cancelledAt").lean() : null;
+  const config = ticket ? await EventTicketConfigDB.findOne({ eventId: event._id }).select("enabled reviewedAt salesClosedAt cancelledAt publicationPausedAt").lean() : null;
   const rows = ticket
     ? await EventTicketDB.aggregate<{ _id: string; count: number; companions: number }>([{ $match: { eventId: event._id } }, { $group: { _id: "$status", count: { $sum: 1 }, companions: { $sum: 0 } } }])
     : await RSVPDB.aggregate<{ _id: string; count: number; companions: number }>([{ $match: { eventId: event._id } }, { $group: { _id: "$status", count: { $sum: 1 }, companions: { $sum: { $ifNull: ["$companionCount", 0] } } } }]);
@@ -31,6 +31,6 @@ export async function organizerEventReport(id: string) {
   return {
     id, eventName: event.eventName, dateOfEvent: event.dateOfEvent, timeOfEvent: event.timeOfEvent, ticket, ended, archived: Boolean(event.archivedAt), counts, companions,
     total: rows.reduce((sum, row) => sum + row.count, legacy), minDate: dateStringInTimeZone(DEFAULT_TIME_ZONE, new Date(now)), templateDesign: design ?? undefined,
-    journey: { id, ticket, ended, archived: Boolean(event.archivedAt), publication: await getEffectivePublicationStatus(event), detailsReady: Boolean(event.dateOfEvent && event.timeOfEvent && event.addressOfEvent && event.city && event.state), coverReady: Boolean(event.image && !event.localCoverPending), ticketsEnabled: Boolean(config?.enabled), reviewed: Boolean(config?.reviewedAt), salesClosed: Boolean(config?.salesClosedAt), cancelled: Boolean(config?.cancelledAt) },
+    journey: { id, ticket, ended, archived: Boolean(event.archivedAt), publication: config?.publicationPausedAt ? "paused" as const : await getEffectivePublicationStatus(event), detailsReady: Boolean(event.dateOfEvent && event.timeOfEvent && event.addressOfEvent && event.city && event.state), coverReady: Boolean(event.image && !event.localCoverPending), ticketsEnabled: Boolean(config?.enabled), reviewed: Boolean(config?.reviewedAt), salesClosed: Boolean(config?.salesClosedAt), cancelled: Boolean(config?.cancelledAt) },
   };
 }

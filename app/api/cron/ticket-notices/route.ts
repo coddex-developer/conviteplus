@@ -18,7 +18,7 @@ async function handleGET(request:NextRequest){
   try{waitlist=await sweepWaitlist();await recordTicketWorker("waitlist",`offered=${waitlist.offered} expired=${waitlist.expired} withdrawn=${waitlist.withdrawn}`,true);}
   catch{await recordTicketWorker("waitlist","error",false);throw new Error("Waitlist sweep failed");}
   const cancellation=await sweepCancellationMail(),changes=await sweepEventChangeMail(),reminders=await sweepEventReminderMail(),report=await sweepPostEventReport(),mail=await deliverTicketMail();
-  if(await ticketMailEnabled())await recordTicketWorker("notices",String(mail),["empty","accepted","suppressed"].includes(String(mail)));
+  if(await ticketMailEnabled())await recordTicketWorker("notices",String(mail),["empty","accepted","suppressed","deferred"].includes(String(mail)));
   return NextResponse.json({cancellation,waitlist,changes,reminders,report,mail},{headers:{"Cache-Control":"no-store"}});
  }catch{await recordTicketWorker("notices","error",false);return new NextResponse(null,{status:503});}
 }
