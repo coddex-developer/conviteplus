@@ -73,20 +73,44 @@
 .skeleton { height: 80px; margin: 1rem; border-radius: 1rem; background: var(--app-canvas); animation: noticePulse 1.5s ease-in-out infinite; }
 .footerLink { display: inline-flex; gap: .5rem; align-items: center; min-height: 44px; color: var(--app-ink-muted); font-size: .8rem; margin-top: 1rem; text-decoration: none; }
 .footerLink:hover { color: var(--app-brand); text-decoration: underline; }
-.drawer[data-slot="dialog-content"] { inset: 0 0 0 auto; translate: none; transform: none; width: min(100%, 34rem); max-width: none; max-height: 100dvh; height: 100dvh; border-radius: 1.5rem 0 0 1.5rem; padding: 0; gap: 0; display: flex; flex-direction: column; overflow: hidden; animation: none; }
-.drawerHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: max(1.4rem, env(safe-area-inset-top)) 1.5rem 1.25rem; border-bottom: 1px solid var(--app-line); }
+/* Use a viewport grid rather than translate(-50%, -50%) on the popup.
+   Fixed viewport bounds and a separate scroll area also work on mobile
+   browsers without individual transform properties. */
+.drawerViewport, .settingsViewport {
+  position: fixed; inset: 0; bottom: auto; z-index: 51;
+  height: 100vh; height: 100dvh; box-sizing: border-box;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  pointer-events: none;
+}
+.drawerViewport { place-items: stretch end; }
+.settingsViewport {
+  place-items: center;
+  padding: 12px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.drawer[data-slot="dialog-content"], .settings[data-slot="dialog-content"] {
+  position: relative; inset: auto; margin: 0; box-sizing: border-box;
+  min-width: 0; min-height: 0; width: 100%; max-height: 100%;
+  transform: none; translate: none; scale: none;
+  padding: 0; gap: 0; display: flex; flex-direction: column;
+  overflow: hidden; animation: none; pointer-events: auto;
+}
+.drawer[data-slot="dialog-content"] {
+  max-width: 34rem; height: 100%; border-radius: 1.5rem 0 0 1.5rem;
+}
+.drawerHeader { flex: 0 0 auto; min-width: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: max(1.4rem, env(safe-area-inset-top)) 1.5rem 1.25rem; border-bottom: 1px solid var(--app-line); }
 .drawerHeader p { margin-top: .4rem; line-height: 1.7; }
-.drawerBody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.drawerFooter { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 1rem 1.5rem max(1rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--app-line); }
+.drawerBody { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.drawerFooter { flex: 0 0 auto; flex-wrap: wrap; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 1rem 1.5rem max(1rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--app-line); }
 .compact .layout { display: block; border: 0; border-radius: 0; box-shadow: none; }
 .compact .detail { border: 0; min-height: 100%; padding: 1.25rem; }
 .compact .back { display: inline-flex; }
 .compact .detailEmpty { display: none; }
 .compact[data-selected="true"] .inbox { display: none; }
 .compact[data-selected="false"] .detail { display: none; }
-.settings[data-slot="dialog-content"] { width: min(calc(100% - 1.5rem), 38rem); max-width: 38rem; padding: 0; gap: 0; }
-.settingsHeader { padding: 1.5rem; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-.settingsBody { padding: 0 1.5rem 1.5rem; }
+.settings[data-slot="dialog-content"] { height: auto; max-width: 38rem; border-radius: 1.5rem; }
+.settingsHeader { flex: 0 0 auto; min-width: 0; padding: 1.5rem; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.settingsBody { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 1.5rem 1.5rem; }
 .settingsSection + .settingsSection { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--app-line); }
 .settingsSection h3 { font-size: .72rem; font-weight: 750; text-transform: uppercase; letter-spacing: .1em; color: var(--app-ink-muted); margin-bottom: .5rem; }
 .settingRow { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 0; }
@@ -101,11 +125,23 @@
 .quietFields { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; padding: 1rem; border-radius: 1rem; background: var(--app-canvas); }
 .quietFields label { display: block; font-size: .73rem; font-weight: 600; color: var(--app-ink-muted); margin-bottom: .5rem; }
 .timezone { grid-column: 1 / -1; }
-.settingsFoot { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; padding: 1rem 1.5rem; border-top: 1px solid var(--app-line); position: sticky; bottom: 0; background: var(--app-surface); }
+.settingsFoot { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .6rem; padding: 1rem 1.5rem; border-top: 1px solid var(--app-line); background: var(--app-surface); }
+.drawerHeader .iconButton, .settingsHeader .iconButton { flex-shrink: 0; }
 .hint { font-size: .74rem; line-height: 1.7; color: var(--app-ink-muted); margin-top: .6rem; }
 .status { font-size: .8rem; line-height: 1.6; margin-top: .5rem; color: var(--app-brand-ink); }
 .center :is(a, button, input):focus-visible, .settings :is(button, input):focus-visible, .drawer :is(a, button):focus-visible { outline: 3px solid var(--app-brand); outline-offset: 3px; }
 @keyframes noticePulse { 50% { opacity: .45; } }
 @media (max-width: 1050px) { .layout { grid-template-columns: minmax(0, 1fr); } .back { display: inline-flex; } .center[data-selected="true"] .inbox { display: none; } .center[data-selected="false"] .detail { display: none; } .detail { border-left: 0; min-height: 28rem; } }
-@media (max-width: 640px) { .header { margin-bottom: 1.25rem; align-items: flex-start; } .headerActions { gap: .3rem; } .subtitle { font-size: .82rem; } .toolbar { padding: 1rem 1rem 0; } .listCaption { padding-inline: 1rem; } .tab { padding-inline: .6rem; font-size: .75rem; } .detail { padding: 1.25rem; } .headerLabel { display: none; } .drawer[data-slot="dialog-content"] { border-radius: 0; border: 0; } .drawerHeader { padding-inline: 1.25rem; } .row { grid-template-columns: 38px minmax(0, 1fr) auto; gap: .65rem; padding: .9rem .5rem; } .rowIcon { width: 38px; height: 38px; border-radius: 12px; } .rowMeta { font-size: .62rem; } .detailActions .action { flex-grow: 1; } .settingsHeader, .settingsBody { padding-inline: 1.15rem; } }
+@media (max-width: 640px) { .header { margin-bottom: 1.25rem; align-items: flex-start; } .headerActions { gap: .3rem; } .subtitle { font-size: .82rem; } .toolbar { padding: 1rem 1rem 0; } .listCaption { padding-inline: 1rem; } .tab { padding-inline: .6rem; font-size: .75rem; } .detail { padding: 1.25rem; } .headerLabel { display: none; } .drawerHeader { padding-inline: 1.25rem; } .row { grid-template-columns: 38px minmax(0, 1fr) auto; gap: .65rem; padding: .9rem .5rem; } .rowIcon { width: 38px; height: 38px; border-radius: 12px; } .rowMeta { font-size: .62rem; } .detailActions .action { flex-grow: 1; } .settingsHeader, .settingsBody { padding-inline: 1.15rem; } }
+@media (max-width: 767px) {
+  .drawerViewport {
+    place-items: center;
+    padding: 12px;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  .drawer[data-slot="dialog-content"] { height: 100%; max-height: min(42rem, 100%); border-radius: 1.5rem; }
+  .drawerHeader { padding: 1rem 1.15rem; }
+  .drawerFooter { padding: .75rem 1.15rem; }
+  .settingsFoot { padding: .75rem 1.15rem; }
+}
 @media (prefers-reduced-motion: reduce) { .center *, .drawer *, .settings * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

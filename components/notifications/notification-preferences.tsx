@@ -41,7 +41,7 @@ export function NotificationPreferencesDialog({ role, open, onOpenChange, onSave
   }
   const timeZoneLabel = draft ? zones.find(([zone]) => zone === draft.quietHours.timeZone)?.[1] ?? draft.quietHours.timeZone : "Brasília";
   return <Dialog open={open} onOpenChange={value => { if (!pending) onOpenChange(value); }}>
-    <DialogContent className={styles.settings} showCloseButton={false} initialFocus={close}>
+    <DialogContent viewportClassName={styles.settingsViewport} className={styles.settings} showCloseButton={false} initialFocus={close}>
       <header className={styles.settingsHeader}><div><DialogTitle>Do seu jeito</DialogTitle><DialogDescription className="mt-2 leading-relaxed">Escolha como e quando receber as novidades do ConvitePlus.</DialogDescription></div><ControlButton ref={close} type="button" className={styles.iconButton} disabled={pending} aria-label="Fechar preferências" onClick={() => onOpenChange(false)}><X size={18} aria-hidden="true" /></ControlButton></header>
       <div className={styles.settingsBody}>
         {loading && <div role="status"><span className="sr-only">Carregando preferências</span><div className={styles.skeleton} /><div className={styles.skeleton} /></div>}
