@@ -53,7 +53,7 @@ test("organizer finance, account and task destinations remain readable in both t
   test.setTimeout(120000);
   await page.setViewportSize({ width: info.project.name === "desktop" ? 1440 : 320, height: 1000 });
   const routes = [
-    ["inicio", "/organizador", "Seus próximos momentos"],
+    ["inicio", "/organizador", "Próximos eventos"],
     ["recebimentos", "/organizador/ingressos/recebimentos", "Recebimentos"],
     ["relatorio", `/organizador/eventos/${ticket}/relatorio`, "Relatório do evento"],
     ["convidados", `/organizador/eventos/${rsvp}/convidados`, "Convidados"],
