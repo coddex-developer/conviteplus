@@ -402,7 +402,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
             <Link href={`${basePath}/imprimir`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-app-brand-ink">
               <Printer aria-hidden="true" className="size-4" /> Imprimir lista
             </Link>
-            <Button onClick={() => setGuestOpen(true)} className="min-h-11"><UserPlus aria-hidden="true" />Adicionar convidado</Button>
+            <Button onClick={() => setGuestOpen(true)} className="hidden min-h-11 sm:inline-flex"><UserPlus aria-hidden="true" />Adicionar convidado</Button>
           </div>}
           <GuestList
             allowCompanions={event.allowCompanions}
@@ -416,12 +416,12 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
         </section>
       </div>
 
-      {!showPublishedOverview && <Button
-        className="fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 h-14 gap-2 rounded-full px-5 shadow-xl shadow-primary/25 sm:right-8 lg:bottom-8"
+      {<Button
+        className={`fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 h-14 gap-2 rounded-full px-5 shadow-xl shadow-primary/25 sm:right-8 lg:bottom-8 ${showPublishedOverview ? "sm:hidden" : ""}`} aria-label="Adicionar convidado"
         onClick={() => setGuestOpen(true)}
       >
         <UserPlus aria-hidden="true" className="size-5" />
-        <span>Adicionar convidado</span>
+        <span className={showPublishedOverview ? "sr-only" : ""}>Adicionar convidado</span>
       </Button>}
 
       <Dialog onOpenChange={setAdjustmentsOpen} open={adjustmentsOpen}>
