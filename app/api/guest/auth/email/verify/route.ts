@@ -59,7 +59,7 @@ async function handlePOST(request: NextRequest) {
   try {
     await dbConnect();
 
-    let account = await GuestAccountDB.findOne({ email: normalized }).select("+googleSub active");
+    let account = await GuestAccountDB.findOne({ email: normalized }).select("+googleSub");
     const created = !account;
 
     if (account?.active === false) {
