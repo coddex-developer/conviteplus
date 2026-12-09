@@ -46,8 +46,13 @@ test("RSVP hub preserves event context, original URLs and accessible navigation"
     await selector.focus();
     await page.keyboard.press("Space");
     await expect(selector).toHaveAttribute("aria-expanded", "true");
+    // Base UI opens the popup before its animation-frame focus handoff. Verify
+    // the active option before sending each key so WebKit cannot target the trigger.
+    await expect(page.getByRole("option", { name: "Convidados", exact: true })).toBeFocused();
     await page.keyboard.press("Home");
+    await expect(page.getByRole("option", { name: "Visão geral", exact: true })).toBeFocused();
     await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("option", { name: "Relatório", exact: true })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(new RegExp(`${rsvp}/relatorio$`));
     await expect(selector).toContainText("Relatório");
