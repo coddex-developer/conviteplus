@@ -8,11 +8,15 @@ O servidor confere MIME e assinatura binária, decodifica pixels com Sharp, reje
 
 Fotos de perfil e logo administrativa passam pelo mesmo decodificador; os limites específicos dessas funções permanecem. As chamadas de upload e exclusão usam host fixo do provedor, timeout e `redirect: error`. O retorno do provedor precisa corresponder exatamente à conta, pasta, ID, tipo, formato, tamanho e URL esperados. Respostas brutas e segredos não entram em mensagens ou logs.
 
+As cinco assinaturas de upload/exclusão usam SHA-256 sobre os parâmetros ordenados concatenados ao segredo. A [documentação oficial de autenticação do Cloudinary](https://cloudinary.com/documentation/authentication_signatures) confirma que a API REST aceita SHA-256 por padrão. Os parâmetros enviados permanecem os mesmos; `signature_algorithm` é configuração do SDK e não é acrescentado ao formulário REST. Não há mudança de credenciais nem de imagens já armazenadas.
+
 ## Propriedade e exclusão
 
 Uploads novos recebem pasta `conviteplus/events/{organization|admin}/{id}/{cover|rich-text}/{uuid}`. `ManagedImageDB` registra proprietário, URL canônica, bytes, estado e referências a eventos. A aplicação só retorna a URL após gravar esse recibo.
 
 As transações de criação, edição pelo estúdio, alteração de evento e publicação de capa de ingresso associam os recibos ao evento. A associação exige proprietário compatível ou uma referência já pertencente àquele evento, além do estado ativo. URLs alteradas, transformações de uma URL com recibo, recibos ausentes e ativos em exclusão são recusados. A gravação do evento e suas referências fazem parte da mesma transação: uma falha de auditoria ou de regra de negócio reverte ambas.
+
+A coleta de candidatos usa `URL.hostname` igual a `res.cloudinary.com`, incluindo a normalização de caixa do parser. Nomes do provedor inseridos no caminho, em credenciais ou como prefixo de outro domínio não são classificados como ativos gerenciados. A validação de capas/documentos continua recusando esses endereços; variantes codificadas, transformadas, HTTP ou com credenciais no host verdadeiro continuam sujeitas à validação estrita do recibo.
 
 A exclusão física de uma capa só começa após o commit de exclusão dos eventos. Ela exige prova de referência no recibo, confirmação de que os eventos desapareceram, ausência de outras referências no recibo e ausência de capa/presente ainda usando a URL. A transição atômica para `deleting` impede novas associações durante a chamada ao provedor. Uma falha de limpeza mantém o ativo e um recibo ativo para nova tentativa; não informa que o evento continua existindo depois de seu commit. A falha emite apenas uma categoria fixa.
 
@@ -28,7 +32,8 @@ O documento rico continua usando schema estrutural e allowlist de tags/atributos
 
 ## Evidência reproduzível
 
-- `node --test tests/security-images.test.mjs tests/organizer-api-contract.test.mjs tests/rich-text.test.mjs`: ataques por MIME, cabeçalho falso, truncamento, bombas de pixels, metadados privados, dados anexados, resposta de provedor trocada, propriedade entre organizações, referência compartilhada, corrida com exclusão e atributos hostis. O provedor é simulado e nenhuma mídia é enviada a uma conta real.
+- `node node_modules/vitest/vitest.mjs run tests/security-images.test.mjs tests/organizer-api-contract.test.mjs tests/rich-text.test.mjs`: ataques por MIME, cabeçalho falso, truncamento, bombas de pixels, metadados privados, dados anexados, resposta de provedor trocada, propriedade entre organizações, referência compartilhada, corrida com exclusão e atributos hostis. O provedor é simulado e nenhuma mídia é enviada a uma conta real.
+- A correção de assinaturas/host foi validada por 20 testes dirigidos em `security-images`, `security-headers-upload`, `global-branding` e `shared-profile-picture`, incluindo os cinco tipos de requisição assinada e os guardas de propriedade.
 - `tests/integration/image-ownership.mongo.mjs`: replica set descartável, seis associações concorrentes sem duplicatas, recusa de outra organização, rollback de evento/recibo e bloqueio de associação durante exclusão. Executado pelo workflow de integração.
 - `tests/security-headers-upload.test.mjs`: parâmetros assinados e vínculo exato do retorno do provedor.
 

@@ -2,6 +2,10 @@ import { createHmac } from "node:crypto";
 
 export class AdminAuthConfigurationError extends Error {}
 
+// Match the login schema's limits, measured in JavaScript UTF-16 code units.
+export const ADMIN_USERNAME_MAX_LENGTH = 150;
+export const ADMIN_PASSWORD_MAX_LENGTH = 512;
+
 /** Invalidates pending challenges and sessions when either credential changes. */
 export function adminCredentialVersion() {
   const username = process.env.ADMIN_USERNAME;

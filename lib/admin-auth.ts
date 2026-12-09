@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { connection, NextRequest, NextResponse } from "next/server";
@@ -6,15 +6,31 @@ import dbConnect from "@/lib/mongodb";
 import { readSession } from "@/lib/session";
 import UserDB from "@/models/UserDB";
 import AdminMfaDB from "@/models/AdminMfaDB";
-import { adminCredentialVersion, AdminAuthConfigurationError } from "@/lib/admin-credentials";
+import {
+  adminCredentialVersion,
+  AdminAuthConfigurationError,
+  ADMIN_USERNAME_MAX_LENGTH,
+  ADMIN_PASSWORD_MAX_LENGTH,
+} from "@/lib/admin-credentials";
 export { AdminAuthConfigurationError } from "@/lib/admin-credentials";
 
 
-function sameSecret(left: string, right: string) {
-  // Hash both inputs to a fixed length before comparing.
-  const a = createHash("sha256").update(left).digest();
-  const b = createHash("sha256").update(right).digest();
-  return timingSafeEqual(a, b);
+function sameSecret(left: string, right: string, maxLength: number) {
+  if (left.length > maxLength || right.length > maxLength) return false;
+  // Compare transient credentials directly. The length prefix distinguishes NUL
+  // padding, and UTF-16 preserves every code unit without UTF-8 replacement.
+  const a = Buffer.alloc(4 + maxLength * 2);
+  const b = Buffer.alloc(4 + maxLength * 2);
+  try {
+    a.writeUInt32LE(left.length, 0);
+    b.writeUInt32LE(right.length, 0);
+    a.write(left, 4, "utf16le");
+    b.write(right, 4, "utf16le");
+    return timingSafeEqual(a, b);
+  } finally {
+    a.fill(0);
+    b.fill(0);
+  }
 }
 
 export async function authenticateAdmin(username: string, password: string) {
@@ -23,8 +39,11 @@ export async function authenticateAdmin(username: string, password: string) {
   if (!expectedUsername || !expectedPassword) {
     throw new AdminAuthConfigurationError("Credenciais de administração ausentes");
   }
-  const usernameMatches = sameSecret(username, expectedUsername);
-  const passwordMatches = sameSecret(password, expectedPassword);
+  if (expectedUsername.length > ADMIN_USERNAME_MAX_LENGTH || expectedPassword.length > ADMIN_PASSWORD_MAX_LENGTH) {
+    throw new AdminAuthConfigurationError("Credenciais de administração excedem os limites de login");
+  }
+  const usernameMatches = sameSecret(username, expectedUsername, ADMIN_USERNAME_MAX_LENGTH);
+  const passwordMatches = sameSecret(password, expectedPassword, ADMIN_PASSWORD_MAX_LENGTH);
   if (!usernameMatches || !passwordMatches) {
     return null;
   }

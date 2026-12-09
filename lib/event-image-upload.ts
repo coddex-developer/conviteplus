@@ -21,7 +21,7 @@ export async function uploadEventImage(request: Request, owner: ImageOwner, kind
   const folder = "conviteplus/events/" + owner.type + "/" + owner.id + "/" + kind;
   const publicId = randomUUID(), timestamp = Math.floor(Date.now() / 1000);
   const parameters = eventImageUploadParameters(folder, publicId, timestamp);
-  const signature = createHash("sha1").update(Object.entries(parameters).map(([key, value]) => key + "=" + value).join("&") + credentials.apiSecret).digest("hex");
+  const signature = createHash("sha256").update(Object.entries(parameters).map(([key, value]) => key + "=" + value).join("&") + credentials.apiSecret).digest("hex");
   const body = new FormData();
   body.set("file", new Blob([new Uint8Array(clean.bytes)], { type: clean.mime }), "image." + clean.extension);
   for (const [key, value] of Object.entries(parameters)) body.set(key, value);

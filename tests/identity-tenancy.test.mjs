@@ -41,7 +41,6 @@ const modules = {
   "next.config.ts": () => import("@/next.config"),
   "lib/organizer-attendance.ts": () => import("@/lib/organizer-attendance"),
   "lib/individual-invitations.ts": () => import("@/lib/individual-invitations"),
-  "lib/oauth-test.ts": () => import("@/lib/oauth-test"),
   "lib/admin-settings.ts": () => import("@/lib/admin-settings"),
   "app/api/admin/oauth/route.ts": () => import("@/app/api/admin/oauth/route"),
   "app/api/guest/auth/google/options/route.ts": () => import("@/app/api/guest/auth/google/options/route"),
@@ -996,24 +995,6 @@ test("individual invitations are scoped to the event, active row and verified re
   assert.equal(await invitation.resolveInvitation(ownEventId, token), null);
   active = false;
   assert.equal(await invitation.resolveInvitation(ownEventId, token), null);
-});
-
-test("OAuth test proof expires and cannot be replayed with another state or revision", async () => {
-  const saved = process.env.JWT_SECRET;
-  process.env.JWT_SECRET = "test-only-secret-for-oauth-revision-proof";
-  try {
-    const { oauthTestProof, validOAuthTestProof } = await loadSource("lib/oauth-test.ts", {});
-    const now = 1_795_877_000_000;
-    const proof = `${now}.${oauthTestProof(ownEventId, "state-one", now)}`;
-    assert.equal(validOAuthTestProof(ownEventId, "state-one", proof, now + 1000), true);
-    assert.equal(validOAuthTestProof(ownEventId, "state-two", proof, now), false);
-    assert.equal(validOAuthTestProof(otherEventId, "state-one", proof, now), false);
-    assert.equal(validOAuthTestProof(ownEventId, "state-one", proof, now + 600001), false);
-    assert.equal(validOAuthTestProof(ownEventId, "state-one", proof, now - 1), false);
-  } finally {
-    if (saved === undefined) delete process.env.JWT_SECRET;
-    else process.env.JWT_SECRET = saved;
-  }
 });
 
 test("the OAuth switch updates public login availability and keeps the selected revision", async () => {

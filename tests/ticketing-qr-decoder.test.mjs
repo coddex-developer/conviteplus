@@ -36,7 +36,7 @@ test("unresponsive or failed decoding rejects instead of authorizing entry", asy
   decoder.close(); assert.equal(worker.terminated, true);
 });
 
-test("the real jsQR worker decodes a synthetic entry image and rejects oversized frames", async () => {
+test("the real jsQR worker decodes private-port frames and rejects cross-context or malformed messages", async () => {
   const messages = [], scope = { onmessage: null, postMessage: message => messages.push(message) };
   vi.stubGlobal("self", scope);
   await import("@/components/organizer/ticket-qr-worker");
@@ -47,8 +47,13 @@ test("the real jsQR worker decodes a synthetic entry image and rejects oversized
     const black = row >= 0 && col >= 0 && row < matrix.size && col < matrix.size && matrix.get(row, col);
     const offset = (y * width + x) * 4; pixels[offset] = pixels[offset + 1] = pixels[offset + 2] = black ? 0 : 255; pixels[offset + 3] = 255;
   }
-  scope.onmessage({ data: { id: 1, width, height: width, pixels: pixels.buffer } });
+  const data = { id: 1, width, height: width, pixels: pixels.buffer };
+  scope.onmessage({ origin: "https://untrusted.example", source: null, data });
+  scope.onmessage({ origin: "", source: {}, data });
+  scope.onmessage({ origin: "", source: null, data: null });
+  assert.deepEqual(messages, []);
+  scope.onmessage({ origin: "", source: null, data });
   assert.deepEqual(messages[0], { id: 1, value });
-  scope.onmessage({ data: { id: 2, width: 961, height: 1, pixels: new ArrayBuffer(961 * 4) } });
+  scope.onmessage({ origin: "", source: null, data: { id: 2, width: 961, height: 1, pixels: new ArrayBuffer(961 * 4) } });
   assert.deepEqual(messages[1], { id: 2, error: true });
 });

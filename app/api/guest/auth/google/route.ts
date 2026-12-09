@@ -1,6 +1,5 @@
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { getAdminSession } from "@/lib/admin-auth";
-import { oauthTestProof } from "@/lib/oauth-test";
 import { getGuestSessionIdentity } from "@/lib/guest-auth";
 import { safeGuestReturnTo } from "@/lib/guest-login";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
@@ -14,7 +13,6 @@ const NEXT_COOKIE = "conviteplus_google_oauth_next";
 const VERIFIER_COOKIE = "conviteplus_google_oauth_verifier";
 const LINK_SESSION_COOKIE = "conviteplus_google_oauth_link_session";
 const REVISION_COOKIE = "conviteplus_google_oauth_revision";
-const TEST_PROOF_COOKIE = "conviteplus_google_oauth_test_proof";
 const STATE_MAX_AGE = 10 * 60;
 
 function setFlowCookie(
@@ -110,10 +108,6 @@ async function handleGET(request: NextRequest) {
     setFlowCookie(response, VERIFIER_COOKIE, verifier);
     setFlowCookie(response, LINK_SESSION_COOKIE, linkSession?.sessionId ?? "");
     setFlowCookie(response, REVISION_COOKIE, settings.revision);
-    const startedAt = Date.now();
-    setFlowCookie(response, TEST_PROOF_COOKIE, mode === "test"
-      ? `${startedAt}.${oauthTestProof(settings.revision, state, startedAt)}`
-      : "");
     return response;
   } catch {
     logApiError("/api/guest/auth/google");

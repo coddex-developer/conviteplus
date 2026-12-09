@@ -4,14 +4,8 @@ import { readdir, readFile, mkdir, writeFile } from "node:fs/promises";
 import { join, resolve, dirname, relative, sep } from "node:path";
 import { gzipSync, brotliCompressSync, constants } from "node:zlib";
 import { pathToFileURL } from "node:url";
-
-export function parseClientManifest(source) {
-  const assignment = /globalThis\.__RSC_MANIFEST\[\s*("(?:\\.|[^"\\])*")\s*\]\s*=\s*([\s\S]+?)\s*;?\s*$/.exec(source);
-  if (!assignment) throw Error("Unsupported Next.js client-reference manifest");
-  const data = JSON.parse(assignment[2]);
-  if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid client-reference data");
-  return { entry: JSON.parse(assignment[1]), data };
-}
+import { parseClientManifest } from "./client-reference-manifest.mjs";
+export { parseClientManifest } from "./client-reference-manifest.mjs";
 export function assetPath(value) {
   if (typeof value !== "string") return null;
   const normalized = value.replace(/^\/?_next\//, "").replace(/^\//, "");
@@ -36,6 +30,8 @@ export function routeAssets(data, runtime = []) {
   collect(runtime, entry);
   collect(data.entryJS, entry);
   collect(data.entryCSS, entry);
+  collect(data.entryJSFiles, entry);
+  collect(data.entryCSSFiles, entry);
   for (const mod of Object.values(data.clientModules ?? {})) collect(mod?.chunks, modules);
   return { entry: [...entry].sort(), referenced: [...new Set([...entry, ...modules])].sort() };
 }

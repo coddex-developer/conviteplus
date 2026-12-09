@@ -26,7 +26,7 @@ export async function uploadProfilePhoto(userId: string, dataUrl: string) {
   if (!credentials.cloudName || !credentials.apiKey || !credentials.apiSecret) throw new Error("Serviço de imagens indisponível.");
   const publicId = "conviteplus/profiles/" + userId + "/" + randomUUID();
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const signature = createHash("sha1").update("overwrite=false&public_id=" + publicId + "&timestamp=" + timestamp + credentials.apiSecret).digest("hex");
+  const signature = createHash("sha256").update("overwrite=false&public_id=" + publicId + "&timestamp=" + timestamp + credentials.apiSecret).digest("hex");
   const body = new URLSearchParams({ file: sanitizedData, public_id: publicId, overwrite: "false", timestamp, signature, api_key: credentials.apiKey });
   const response = await fetch("https://api.cloudinary.com/v1_1/" + encodeURIComponent(credentials.cloudName) + "/image/upload", { method: "POST", body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20000) });
   const result = await response.json() as { secure_url?: string; resource_type?: string; public_id?: string };
@@ -41,7 +41,7 @@ export async function deleteProfilePhoto(userId: string, url: string) {
   const credentials = await getCloudinaryCredentials();
   if (!credentials.cloudName || !credentials.apiKey || !credentials.apiSecret || credentials.cloudName !== asset.cloudName) throw new Error("Ambiente de imagens indisponível.");
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const signature = createHash("sha1").update("invalidate=true&public_id=" + asset.publicId + "&timestamp=" + timestamp + credentials.apiSecret).digest("hex");
+  const signature = createHash("sha256").update("invalidate=true&public_id=" + asset.publicId + "&timestamp=" + timestamp + credentials.apiSecret).digest("hex");
   const body = new URLSearchParams({ public_id: asset.publicId, timestamp, signature, invalidate: "true", api_key: credentials.apiKey });
   const response = await fetch("https://api.cloudinary.com/v1_1/" + encodeURIComponent(asset.cloudName) + "/image/destroy", { method: "POST", body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000) });
   const result = await response.json() as { result?: string };

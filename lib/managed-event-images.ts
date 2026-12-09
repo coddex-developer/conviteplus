@@ -11,8 +11,11 @@ function imageUrls(value: unknown): string[] {
   function read(item: unknown, depth: number) {
     if (depth > 30) throw new ImageOwnershipError();
     if (typeof item === "string") {
-      // Recognize encoded/transform variants too, so they cannot bypass a receipt lookup.
-      if (item.includes("res.cloudinary.com/") && /conviteplus(?:\/|%2f)events(?:\/|%2f)(?:organization|admin)(?:\/|%2f)/i.test(item)) urls.add(item);
+      try {
+        // Match the parsed host, then recognize encoded/transform variants so they still require a receipt.
+        const url = new URL(item);
+        if (url.hostname === "res.cloudinary.com" && /conviteplus(?:\/|%2f)events(?:\/|%2f)(?:organization|admin)(?:\/|%2f)/i.test(item)) urls.add(item);
+      } catch { /* Other event fields are text rather than URLs. */ }
     } else if (Array.isArray(item)) item.forEach(child => read(child, depth + 1));
     else if (item && typeof item === "object") Object.values(item).forEach(child => read(child, depth + 1));
   }

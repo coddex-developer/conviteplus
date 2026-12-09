@@ -26,7 +26,7 @@ export async function deleteManagedCloudinaryImage(imageUrl: string, deletedEven
     const credentials = await getCloudinaryCredentials();
     if (!credentials.cloudName || !credentials.apiKey || !credentials.apiSecret || credentials.cloudName !== asset.cloudName) throw new Error("IMAGE_SERVICE_UNAVAILABLE");
     const timestamp = String(Math.floor(Date.now() / 1000));
-    const signature = createHash("sha1").update("invalidate=true&public_id=" + asset.publicId + "&timestamp=" + timestamp + credentials.apiSecret).digest("hex");
+    const signature = createHash("sha256").update("invalidate=true&public_id=" + asset.publicId + "&timestamp=" + timestamp + credentials.apiSecret).digest("hex");
     const response = await fetch("https://api.cloudinary.com/v1_1/" + encodeURIComponent(asset.cloudName) + "/image/destroy", {
       method: "POST", body: new URLSearchParams({ api_key: credentials.apiKey, public_id: asset.publicId, invalidate: "true", timestamp, signature }),
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),

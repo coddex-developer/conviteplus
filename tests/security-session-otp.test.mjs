@@ -44,13 +44,41 @@ test("admin authentication rejects either wrong credential and inactive users",a
  const previous={ADMIN_USERNAME:process.env.ADMIN_USERNAME,ADMIN_PASSWORD:process.env.ADMIN_PASSWORD};
  try{
   process.env.ADMIN_USERNAME="synthetic@example.invalid";process.env.ADMIN_PASSWORD="synthetic-password";
-  for(const [user,pass] of [["wrong","synthetic-password"],["synthetic@example.invalid","wrong"],["",""]])assert.equal(await api.authenticateAdmin(user,pass),null);
+  for(const [user,pass] of [
+   ["wrong","synthetic-password"],["synthetic@example.invalid","wrong"],["",""],
+   ["synthetic@example.invalid\0","synthetic-password"],["synthetic@example.invalid","synthetic-password\0"],
+   ["synthetic@example.invalid","synthetic-passwor"],["synthetic@example.invalid","synthetic-password-extra"],
+  ])assert.equal(await api.authenticateAdmin(user,pass),null);
   assert.equal(queries,0);
   assert.deepEqual(await api.authenticateAdmin("synthetic@example.invalid","synthetic-password"),{id:"actor"});
   active=false;
   assert.equal(await api.authenticateAdmin("synthetic@example.invalid","synthetic-password"),null);
   delete process.env.ADMIN_PASSWORD;
   await assert.rejects(api.authenticateAdmin("x","y"),api.AdminAuthConfigurationError);
+ }finally{for(const [k,v] of Object.entries(previous)){if(v===undefined)delete process.env[k];else process.env[k]=v;}}
+});
+test("admin credentials preserve Unicode and enforce the login limits without prefix or padding collisions",async()=>{
+ let queries=0;
+ const api=await load("lib/admin-auth.ts",{"next/headers":{},"next/server":{},"react":{cache:fn=>fn},"@/lib/mongodb":async()=>{},"@/lib/session":{},"@/models/AdminMfaDB":{},"@/models/UserDB":{
+  init:async()=>{},findOneAndUpdate:()=>{queries++;return {select:async()=>({_id:"actor",active:true})};}
+ }});
+ const previous={ADMIN_USERNAME:process.env.ADMIN_USERNAME,ADMIN_PASSWORD:process.env.ADMIN_PASSWORD};
+ try{
+  for(const [user,pass] of [["administrador-ação-🔐","漢字-ação-🔑"],["usuário","\ufffd"],["é".repeat(148)+"🔑","漢".repeat(510)+"🔐"]]){
+   process.env.ADMIN_USERNAME=user;process.env.ADMIN_PASSWORD=pass;
+   const before=queries;
+   for(const [wrongUser,wrongPass] of [[user+"\0",pass],[user,pass+"\0"],[user,pass.slice(0,-1)],[user,pass+"x"],[user,"\ud800"]]){
+    assert.equal(await api.authenticateAdmin(wrongUser,wrongPass),null);
+   }
+   assert.equal(queries,before,"invalid inputs must not reach the administrative account");
+   assert.deepEqual(await api.authenticateAdmin(user,pass),{id:"actor"});
+  }
+  const before=queries;
+  process.env.ADMIN_USERNAME="u".repeat(151);process.env.ADMIN_PASSWORD="valid";
+  await assert.rejects(api.authenticateAdmin("u".repeat(150),"valid"),api.AdminAuthConfigurationError);
+  process.env.ADMIN_USERNAME="valid";process.env.ADMIN_PASSWORD="p".repeat(513);
+  await assert.rejects(api.authenticateAdmin("valid","p".repeat(512)),api.AdminAuthConfigurationError);
+  assert.equal(queries,before);
  }finally{for(const [k,v] of Object.entries(previous)){if(v===undefined)delete process.env[k];else process.env[k]=v;}}
 });
 test("OTP delivery errors revoke pending codes without logging or returning provider details",async()=>{

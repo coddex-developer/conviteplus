@@ -42,6 +42,16 @@ A pausa de publicação da central de ingressos conserva o endereço do evento e
 
 O workflow de reprodução incorpora os dois incrementos finais da branch de auditoria: reprodução da matriz completa, verificação do harness e comparação com a referência histórica imutável. O arquivo de referência não é substituído para aceitar diferenças.
 
+### Compatibilidade e segurança da composição
+
+A validação conjunta encontrou um formato novo de manifest no Next.js 16.5 e alertas de segurança que precisavam ser resolvidos antes do merge. O leitor de bundles passou a interpretar os dados compactados por análise estática, sem executar JavaScript do manifest, e contabiliza as entradas JS/CSS emitidas pelo build.
+
+As assinaturas REST do Cloudinary usam SHA-256, suportado pelo provedor, e a identificação de imagens gerenciadas confere o hostname interpretado pelo parser de URL. A comparação das credenciais administrativas usa buffers fixos com comprimento explícito, preservando os limites do formulário e a comparação exata de Unicode. A prova OAuth antiga, que não tinha consumidor em produção, foi removida; o fluxo durável de uso único com state, PKCE cifrado e revisão do servidor permanece. O worker de QR aceita somente mensagens do seu canal privado e continua validando os limites de cada imagem.
+
+A prévia de recorte do estúdio desenha os pixels da imagem decodificada em canvas, após validar a origem e os formatos JPG, PNG e WebP. Zoom, arraste, teclado, proporções e exportação do recorte permanecem disponíveis; URLs temporárias são liberadas ao fechar ou trocar a imagem.
+
+Essas correções mantêm os gates existentes. A aprovação dos testes locais dirigidos não substitui os checks de segurança, banco de dados, build, navegadores e preservação visual do head publicado.
+
 ## Publicação
 
 A composição é validada no PR #55 antes do merge na master. A validação anterior da etapa 5 continua sendo evidência daquele head; a aprovação da versão consolidada depende do CI do novo head, que inclui as dependências e os PRs #37 e #38.

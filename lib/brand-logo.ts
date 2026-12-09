@@ -42,7 +42,7 @@ export async function uploadBrandLogo(data: string) {
   if (!cloudName || !apiKey || !apiSecret) throw new Error("Configure o Cloudinary antes de enviar uma logo.");
   const publicId = "conviteplus/branding/" + randomUUID();
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const signature = createHash("sha1").update("overwrite=false&public_id=" + publicId + "&timestamp=" + timestamp + apiSecret).digest("hex");
+  const signature = createHash("sha256").update("overwrite=false&public_id=" + publicId + "&timestamp=" + timestamp + apiSecret).digest("hex");
   const response = await fetch("https://api.cloudinary.com/v1_1/" + encodeURIComponent(cloudName) + "/image/upload", {
     method: "POST",
     body: new URLSearchParams({ file: sanitizedData, overwrite: "false", public_id: publicId, timestamp, signature, api_key: apiKey }),

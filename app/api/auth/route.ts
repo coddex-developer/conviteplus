@@ -17,11 +17,12 @@ import dbConnect from "@/lib/mongodb";
 import {sameOrigin} from "@/lib/ticketing/same-origin";
 import { adminLoginRetryAfter, clearAdminLoginFailures, recordAdminLoginFailure } from "@/lib/admin-login-throttle";
 import { AdminMfaChallengeError, beginAdminMfa, completeAdminMfa, clearAdminMfaChallenge } from "@/lib/admin-mfa";
+import { ADMIN_USERNAME_MAX_LENGTH, ADMIN_PASSWORD_MAX_LENGTH } from "@/lib/admin-credentials";
 
 const LoginSchema = z.object({
   action: z.literal("login").optional(),
-  username: z.string().trim().min(1).max(150),
-  password: z.string().min(1).max(512),
+  username: z.string().trim().min(1).max(ADMIN_USERNAME_MAX_LENGTH),
+  password: z.string().min(1).max(ADMIN_PASSWORD_MAX_LENGTH),
 }).strict();
 const VerificationSchema = z.object({
   action: z.literal("verify"),
