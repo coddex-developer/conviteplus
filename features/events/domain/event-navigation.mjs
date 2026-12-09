@@ -6,7 +6,7 @@ export const eventDestinations = Object.freeze([
  {id:"report",suffix:"relatorio",group:"overview",label:"Relatório",mode:"both",capability:"report"},
  {id:"edit",suffix:"editar",group:"settings",label:"Editar evento",mode:"both",capability:"edit"},
  {id:"studioLegacy",suffix:"personalizar",group:"invitation",label:"Personalizar convite",mode:"rsvp",capability:"edit",legacy:true},
- {id:"preview",suffix:"visualizar",group:"invitation",label:"Visualizar convite",mode:"rsvp"},
+ {id:"preview",suffix:"",group:"invitation",label:"Visualizar convite",mode:"rsvp",capability:"viewPublishedInvitation",publicInvitation:true},
  {id:"guests",suffix:"convidados",group:"guests",label:"Convidados",mode:"rsvp",capability:"guests"},
  {id:"responses",suffix:"confirmacoes",group:"guests",label:"Confirmações",mode:"rsvp",capability:"guests"},
  {id:"gifts",suffix:"presentes",group:"guests",label:"Presentes",mode:"rsvp",capability:"gifts"},
@@ -23,6 +23,7 @@ export function eventDestinationHref(eventId,destinationId){
  if(typeof eventId!=="string"||!/^[a-f0-9]{24}$/i.test(eventId))return null;
  const destination=eventDestinations.find(item=>item.id===destinationId);
  if(!destination)return null;
+ if(destination.publicInvitation)return "/convite/"+encodeURIComponent(eventId);
  return "/organizador/eventos/"+encodeURIComponent(eventId)+(destination.suffix?"/"+destination.suffix:"");
 }
 
