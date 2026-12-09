@@ -20,7 +20,6 @@ const routes: { name:string; path:string; role?:Role; session?:string; heading?:
   {name:"organizer-events",path:"/organizador/eventos",role:"organizer"},
   {name:"invitation-detail",path:"/organizador/eventos/"+draft,role:"organizer",session:"B"},
   {name:"invitation-studio",path:"/organizador/eventos/"+draft+"/editar",role:"organizer",session:"B",heading:/Qual é a celebração|Encontre seu estilo|Conte sobre seu evento|Confirmação de presença|Escolha a imagem|Deixe com a sua cara|Lista de presentes|Revise as alterações/},
-  {name:"invitation-preview",path:"/organizador/eventos/"+draft+"/visualizar",role:"organizer",session:"B",heading:/Prévia do convite/},
   {name:"ticket-management",path:"/organizador/eventos/"+ticket+"/ingressos",role:"organizer",heading:/Gestão de ingressos/},
   {name:"ticket-studio",path:"/organizador/eventos/"+ticket+"/editar",role:"organizer"},
   {name:"billing",path:"/organizador/assinatura",role:"organizer",heading:/Em breve, novidades|Sua assinatura|Seus créditos|Assinatura e créditos/},
