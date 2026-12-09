@@ -216,7 +216,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
 
   return (
     <main className="min-h-screen bg-app-canvas">
-      <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-24 sm:px-6 sm:pt-7 sm:pb-14 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl pt-2 pb-24 sm:pb-14">
         {!organizer && <nav
           aria-label="Navegação do evento"
           className="mb-4 flex items-center justify-between gap-3"

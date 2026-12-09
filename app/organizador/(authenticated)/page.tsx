@@ -1,8 +1,10 @@
 import { CreditOdometer } from "@/components/organizer/credit-odometer";
+import { CreditCoins } from "@/components/ui/credit-coins";
+import { PremiumCrown } from "@/components/ui/premium-crown";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSpinner } from "@/components/ui/page-spinner";
-import { ArrowRight, CalendarDays, CircleCheck, FilePenLine, Plus, Rocket, Ticket, UsersRound } from "lucide-react";
+import { ArrowRight, CalendarDays, CircleCheck, FilePenLine, Plus, Rocket, UsersRound } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { OrganizerEventList } from "@/components/organizer/organizer-event-list";
 import { upcomingOrganizerEvents } from "@/features/events/server/organizer-events-query";
@@ -63,7 +65,7 @@ async function OrganizerOverview() {
           <h2 id="account-summary-heading" className="font-heading text-xl font-semibold">Sua organização</h2>
           <dl className="grid grid-cols-2 gap-4"><div><dt className="text-sm text-app-ink-muted">Eventos ativos</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{active}</dd></div><div><dt className="text-sm text-app-ink-muted">Rascunhos</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{active - published}</dd></div></dl>
           {(monthlyActive || hasCredits) && <div className="space-y-2 border-t border-app-line pt-4">
-            <p className="flex items-center gap-2 font-medium"><Ticket aria-hidden="true" className="size-4" />{monthlyActive && billing.subscription ? billing.subscription.planName : "Créditos avulsos"}</p>
+            <p className="flex items-center gap-2 font-medium">{monthlyActive ? <PremiumCrown size={23} /> : <CreditCoins size={23} />}{monthlyActive && billing.subscription ? billing.subscription.planName : "Créditos avulsos"}</p>
             {monthlyActive && <p className="text-sm text-app-ink-muted">{limit === null ? `${used} eventos ativos · sem limite no plano` : `${used} de ${limit} eventos ativos no plano`}</p>}
             {hasCredits && <p className="text-sm"><CreditOdometer value={billing.availableCredits} /> créditos {monthlyActive ? "preservados enquanto o plano está ativo" : "disponíveis"}.</p>}
           </div>}

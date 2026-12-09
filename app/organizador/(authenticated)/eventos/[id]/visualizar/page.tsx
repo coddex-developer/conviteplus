@@ -11,7 +11,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const event = await getOrganizerPageEvent(id);
   if (event.ticketingMode) redirect(event.published ? `/ingressos/${encodeURIComponent(id)}` : `/organizador/eventos/${encodeURIComponent(id)}/ingressos`);
-  // Convite no ar: a prévia mostra a versão que o convidado realmente recebe.
+  if (event.published === true) redirect(`/convite/${encodeURIComponent(id)}`);
+  // Rascunhos permanecem acessíveis somente no painel.
   const design = invitationDesignForClient(event.published !== false
     ? event.invitationPublished ?? event.invitationDraft
     : event.invitationDraft ?? event.invitationPublished);

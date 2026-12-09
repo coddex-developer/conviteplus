@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 
 const artwork = {
-  organizer: { src: "/images/dashboard/calendar.webp", width: 106, height: 109 },
+  organizer: { src: "/images/dashboard/calendar.svg", width: 106, height: 109 },
   guest: { src: "/images/dashboard/envelope.webp", width: 108, height: 87 },
 } as const;
 
