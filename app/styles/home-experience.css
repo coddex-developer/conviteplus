@@ -67,3 +67,13 @@
 
 .cp-home-google{flex-basis:100%;max-width:320px;margin:4px auto;color:#cbd8ed}
 .cp-home-google:empty{display:none}
+
+/* Keep moving photographic layers clipped without creating a scroll container. */
+.cp-home{overflow-x:clip}
+.cp-gallery-stage{overflow:clip}
+.cp-gallery-backdrop{position:absolute;inset:0;z-index:-2;overflow:hidden;background:#0b1530;pointer-events:none;--photo-zoom:1.08}
+.cp-gallery-photo{position:absolute;inset:0;background-size:cover;background-position:center;transform:scale(var(--photo-zoom));opacity:0;transition:opacity .65s ease,transform .12s linear;filter:saturate(.8)}
+.cp-gallery-photo[data-active=true]{opacity:.54}
+.cp-gallery-backdrop:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071126 4%,#071126ad 43%,#07112640 70%,#07112688),linear-gradient(0deg,#0b1530 0%,transparent 25%,transparent 68%,#0b1530 100%)}
+@media(max-width:800px){.cp-gallery-backdrop:after{background:linear-gradient(0deg,#0b1530 0%,#07112668 42%,#0711265c 65%,#0b1530 100%)}}
+@media(prefers-reduced-motion:reduce){.cp-gallery-photo{transform:none}}

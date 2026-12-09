@@ -42,7 +42,7 @@ export function BrandFilm() {
         if(alive){setMotion(true);setReady(true);requestAnimationFrame(()=>ScrollTrigger.refresh());}
       }).catch(()=>{if(alive)setFailed(true);});
     }
-    function change(){generation++;cleanup?.();cleanup=undefined;setReady(false);setMotion(false);setChapter(0);if(!preference.matches)start();}
+    function change(){generation++;cleanup?.();cleanup=undefined;setReady(false);setMotion(false);setChapter(0);setFailed(false);if(!preference.matches)start();}
     start();preference.addEventListener("change",change);
     return()=>{alive=false;preference.removeEventListener("change",change);cleanup?.();};
   },[]);

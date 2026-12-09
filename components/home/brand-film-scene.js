@@ -3,30 +3,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-const clamp = (v) => Math.max(0, Math.min(1, v));
-const ease = (v) => { v = clamp(v); return v*v*(3-2*v); };
-const phase = (p,a,b) => ease((p-a)/(b-a));
-
-export function envelopePose(progress) {
-  const p = clamp(progress);
-  const open = phase(p, .10, .43);
-  const rise = phase(p, .46, .80);
-  const exit = phase(p, .79, 1);
-  return {
-    flap: -.30 - (Math.PI - .12 - .30) * open,
-    cardY: -.075 + 1.94 * rise + .22 * exit,
-    cardZ: .345 + .26 * phase(p,.80,.95),
-    cardTilt: -.10 * phase(p,.80,.95),
-    badgeX: 1.58 + .63 * phase(p,.08,.35),
-    badgeY: .91 + .49 * phase(p,.08,.35),
-    badgeZ: .59 + .19 * phase(p,.08,.35),
-    yaw: -.22 + .39 * phase(p,0,.36) - .21 * phase(p,.56,1),
-    pitch: .12 - .18 * phase(p,.16,.65),
-    roll: -.16 + .13 * phase(p,.05,.43),
-    camera: 9.8 - .9 * phase(p,.04,.41) + 1.1 * phase(p,.45,.95),
-    focusY: .08 + .75 * rise,
-  };
-}
+import { envelopePose } from "./envelope-pose.mjs";
 
 function rounded(w,h,r) {
   const x=-w/2,y=-h/2,s=new THREE.Shape();
@@ -98,7 +75,7 @@ export function createBrandFilm(canvas) {
   const left=polygon([[-1.45,-.82],[-1.45,.77],[0,-.13]]);
   const right=polygon([[1.45,-.82],[0,-.13],[1.45,.77]]);
   solid(left,.025,.006,fold,sleeve,.445);solid(right,.025,.006,white,sleeve,.45);
-  solid(polygon([[-1.43,-.78],[-1.43,.68],[0,-.14],[1.43,.68],[1.43,-.78],[1.33,-.85],[-1.33,-.85]]),.022,.015,white,sleeve,.49);
+  solid(polygon([[-1.43,-.78],[-1.43,-.57],[0,-.10],[1.43,-.57],[1.43,-.78],[1.33,-.85],[-1.33,-.85]]),.022,.015,white,sleeve,.49);
   // Side seams close the pocket at the edges; the central opening remains unobstructed.
   for(const x of [-1.43,1.43]){
     const seam=new THREE.Mesh(new THREE.BoxGeometry(.045,1.51,.22),fold);
@@ -129,7 +106,11 @@ export function createBrandFilm(canvas) {
   const flapShape=new THREE.Shape();
   flapShape.moveTo(-1.43,0);flapShape.lineTo(1.43,0);flapShape.lineTo(.12,-.91);
   flapShape.quadraticCurveTo(0,-.99,-.12,-.91);flapShape.closePath();
-  solid(flapShape,.015,.007,white,flap,0);
+  // A narrow fold spans the cavity while the flap is closed. Both pieces
+  // rotate together around the back edge, so paper stays outside the card.
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(2.86,.018,.296),white);
+  spine.position.set(0,0,.148);spine.castShadow=true;spine.receiveShadow=true;flap.add(spine);
+  solid(flapShape,.015,.007,white,flap,.292);
   // Raised circular Plus badge and three rays follow the original brand mark.
   const badge=new THREE.Group();root.add(badge);
   const disc=new THREE.Mesh(new THREE.CylinderGeometry(.53,.53,.13,64),whiteBadge);disc.rotation.x=Math.PI/2;badge.add(disc);disc.castShadow=true;
@@ -148,8 +129,9 @@ export function createBrandFilm(canvas) {
     flap.rotation.x=pose.flap;
     card.position.set(0,pose.cardY,pose.cardZ);card.rotation.x=pose.cardTilt;
     badge.position.set(pose.badgeX,pose.badgeY,pose.badgeZ);
-    const portrait=width/height<1;
-    camera.position.set(.13,pose.focusY+.68,pose.camera*(portrait?1.39:1));
+    const aspect=width/height;
+    const framing=Math.max(1,1.12/aspect);
+    camera.position.set(.13,pose.focusY+.68,pose.camera*framing);
     camera.lookAt(.14,pose.focusY,0);
     renderer.render(scene,camera);
   }

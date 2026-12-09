@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { envelopePose } from "@/components/home/brand-film-scene.js";
+import { envelopePose } from "@/components/home/envelope-pose.mjs";
 test("the flap is fully open before the card starts rising",()=>{
   const start=envelopePose(0),open=envelopePose(.43),before=envelopePose(.46),out=envelopePose(.8);
   assert.equal(before.cardY,start.cardY);
@@ -15,3 +15,5 @@ test("scroll pose is deterministic, finite and clamped in both directions",()=>{
   assert.deepEqual(envelopePose(-1),envelopePose(0));
   assert.deepEqual(envelopePose(2),envelopePose(1));
 });
+
+test("closed flap covers the pocket and opens behind the extraction path",()=>{assert.equal(envelopePose(0).flap,0);assert.ok(envelopePose(.43).flap < -Math.PI);for(let i=0;i<=100;i++){const p=i/100,pose=envelopePose(p);assert.ok(pose.cardY<=-.075+1e-9||pose.flap < -Math.PI);if(pose.cardZ>.345+1e-9)assert.ok(pose.cardY-.69>.8);}});
