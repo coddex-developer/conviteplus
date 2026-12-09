@@ -20,11 +20,11 @@ export function EventHub({ eventId, eventName, archived, links, children }: {
   const search = useSearchParams();
   const router = useRouter();
   const returnHref = organizerReturnHref(search.get("retorno"));
-  const destination = (href: string) => returnHref === "/organizador/eventos" ? href : `${href}?retorno=${encodeURIComponent(returnHref)}`;
+  const destination = (href: string) => !href.startsWith("/organizador/eventos/") || returnHref === "/organizador/eventos" ? href : `${href}?retorno=${encodeURIComponent(returnHref)}`;
   const selected = links.filter(link => pathname === link.href || pathname.startsWith(link.href + "/")).sort((a, b) => b.href.length - a.href.length)[0];
   const base = `/organizador/eventos/${eventId}`;
-  // The editor, printable list and invitation preview retain their own composition.
-  if (["editar", "imprimir", "visualizar", "personalizar"].some(suffix => pathname === `${base}/${suffix}`)) {
+  // The editor and printable list retain their own composition.
+  if (["editar", "imprimir", "personalizar"].some(suffix => pathname === `${base}/${suffix}`)) {
     return children;
   }
   return <div className={styles.context}>
