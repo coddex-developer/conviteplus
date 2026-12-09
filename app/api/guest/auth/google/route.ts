@@ -34,6 +34,7 @@ async function handleGET(request: NextRequest) {
   const mode = requestedMode === "test" || requestedMode === "link" || requestedMode === "organizer" ? requestedMode : "login";
   const nextPath = safeGuestReturnTo(request.nextUrl.searchParams.get("next") ?? undefined);
 
+  let stage = "load_settings";
   try {
     const linkSession = mode === "link" ? await getGuestSessionIdentity(request) : null;
     if (mode === "link" && !linkSession) {
@@ -49,6 +50,7 @@ async function handleGET(request: NextRequest) {
         new URL(mode === "test" ? "/admin/configuracoes/oauth?teste=falha" : mode === "organizer" ? "/entrar?googleError=unavailable" : "/convidado/entrar?googleError=unavailable", request.url),
       );
     }
+    stage = "validate_public_origin";
     const localOrganizer = mode === "organizer" && ["localhost", "127.0.0.1"].includes(request.nextUrl.hostname);
     const publicUrl = localOrganizer ? request.nextUrl.origin : settings.publicAppUrl;
     if (!publicUrl) {
@@ -91,6 +93,7 @@ async function handleGET(request: NextRequest) {
       code_challenge_method: "S256",
     }).toString();
 
+    stage = "persist_flow";
     await createGoogleOAuthFlow({
       state,
       mode: mode as GoogleOAuthFlowMode,
@@ -101,6 +104,7 @@ async function handleGET(request: NextRequest) {
       expiresInSeconds: STATE_MAX_AGE,
     });
 
+    stage = "create_redirect";
     const response = NextResponse.redirect(authorizationUrl);
     setFlowCookie(response, STATE_COOKIE, state);
     setFlowCookie(response, MODE_COOKIE, mode);
@@ -110,7 +114,7 @@ async function handleGET(request: NextRequest) {
     setFlowCookie(response, REVISION_COOKIE, settings.revision);
     return response;
   } catch {
-    logApiError("/api/guest/auth/google");
+    logApiError("/api/guest/auth/google:" + stage);
     return NextResponse.redirect(
       new URL(
         mode === "test" ? "/admin/configuracoes/oauth?teste=falha"
