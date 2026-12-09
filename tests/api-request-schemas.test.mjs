@@ -25,7 +25,7 @@ test("schema extraction follows imported validators without evaluating route mod
 test("all JSON inputs have structural schemas while runtime domain refinements stay explicit", async () => {
   const rows = await scanApiRoutes();
   const operations = rows.flatMap(row => row.operations).filter(op => op.body === "json");
-  assert.equal(operations.length, 97);
+  assert.equal(operations.length, 98);
   for (const op of operations) {
     const schema = requestSchemaForOperation(op.source, op.method);
     assert.ok(schema?.type || schema?.oneOf || schema?.anyOf, op.method + " " + op.source);

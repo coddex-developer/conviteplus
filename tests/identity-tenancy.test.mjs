@@ -2373,7 +2373,7 @@ test("organizer broadcast is scoped to the organization, throttled and delegates
     "@/lib/event-broadcast-http": lib,
     "@/lib/organizer-auth": { getOrganizerScope: async () => scope, organizerAuthorizationError: () => NextResponse.json({}, { status: 401 }) },
     "@/models/EmailNotificationDB": { exists: async () => recent },
-    "@/models/EventDB": { exists: async (filter) => filter.organizationId === owner.organizationId ? { _id: ownEventId } : null },
+    "@/models/EventDB": { exists: async (filter) => filter.organizationId === owner.organizationId ? { _id: ownEventId } : null, findOne: filter => ({ select: () => ({ lean: async () => filter.organizationId === owner.organizationId ? { _id: ownEventId, ticketingMode: false } : null }) }) },
   });
   const ctx = { params: Promise.resolve({ id: ownEventId }) };
   const call = () => POST(new NextRequest(origin + "/x", { headers: { origin, "Content-Type": "application/json" }, method: "POST", body: JSON.stringify({ subject: "Aviso", message: "Mensagem longa o bastante", recipientIds: ["r1"] }) }), ctx);

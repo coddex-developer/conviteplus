@@ -16,7 +16,7 @@ await writeFile("test-results/api-inventory/inventory.md",`# Inventário por mé
 const spec=JSON.stringify(apiOpenApi(routes))+"\n";
 await writeFile("test-results/api-inventory/openapi.json",spec);
 console.log(JSON.stringify({total:report.total,coveredFiles:report.coveredFiles,declaredMethods:report.declaredMethods,coveredMethods:report.coveredMethods,unhandled:report.unhandled}));
-if(report.total!==129||report.coveredFiles!==report.total||report.coveredMethods!==report.declaredMethods)throw Error("Every API file and exported method must have a complete contract");
+if(report.total!==131||report.coveredFiles!==report.total||report.coveredMethods!==report.declaredMethods)throw Error("Every API file and exported method must have a complete contract");
 // Compare the complete JSON representation, including every method and extension.
 const document=JSON.parse(spec);
 if(process.argv.includes("--write"))await writeOpenApiModules("docs",document);
