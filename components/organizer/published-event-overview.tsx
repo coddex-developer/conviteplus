@@ -28,23 +28,29 @@ export function PublishedEventOverview({
 
   return (
     <div className="space-y-5 text-app-ink">
-      <h1 className="break-words font-heading text-3xl font-semibold tracking-tight sm:text-4xl">{event.eventName}</h1>
-      {nextSteps}
-      <section aria-labelledby="share-heading" className="overflow-hidden rounded-app-2xl border border-app-line bg-app-surface md:flex">
-        <div className="min-w-0 flex-1 space-y-3 p-5 sm:p-7">
-          <span className="inline-flex rounded-full bg-app-success-soft px-3 py-1 text-xs font-semibold text-app-success-ink">{labels[status]}</span>
-          <h2 id="share-heading" className="font-heading text-2xl font-semibold">{published ? "Compartilhe seu convite" : "Seu convite"}</h2>
-          <p className="text-sm text-app-ink-muted">
-            {[formatEventDate(event.dateOfEvent), event.timeOfEvent].filter(Boolean).join(" · ")}
-            {address && <> · {event.locationUrl ? <a className="underline" href={event.locationUrl} rel="noopener noreferrer" target="_blank">{address}</a> : address}</>}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {published && <Button className="min-h-11" onClick={onCopy}><Copy aria-hidden="true" />Copiar link</Button>}
-            <Link className={secondary} href={`${basePath}/visualizar`}>Ver convite</Link>
+      <section aria-labelledby="event-title" className="relative isolate overflow-hidden rounded-app-2xl border border-violet-300/30 bg-gradient-to-br from-violet-950 via-violet-800 to-violet-600 p-5 text-white sm:min-h-64 sm:p-8">
+        <svg aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMid slice">
+          <path d="M580 0 C760 140 830 -80 1000 50 V300 H680 C920 170 650 150 580 0Z" fill="#c4b5fd" opacity=".19" />
+          <path d="M760 0 C650 120 1050 100 850 300 H1000 V0Z" fill="#ddd6fe" opacity=".23" />
+          <circle cx="900" cy="70" r="110" fill="none" stroke="#ede9fe" strokeWidth="2" opacity=".25" />
+        </svg>
+        <div className="flex items-center gap-4 sm:gap-6">
+          {event.image && <div role="img" aria-label="Capa do convite" className="size-24 shrink-0 rounded-xl border border-white/25 bg-white/10 bg-contain bg-center bg-no-repeat sm:size-40" style={{ backgroundImage: `url(${JSON.stringify(event.image)})` }} />}
+          <div className="min-w-0 space-y-2">
+            <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">{labels[status]}</span>
+            <h1 id="event-title" className="break-words font-heading text-2xl font-semibold tracking-tight sm:text-4xl">{event.eventName}</h1>
+            <p className="text-sm text-violet-100">{[formatEventDate(event.dateOfEvent), event.timeOfEvent].filter(Boolean).join(" · ")}</p>
+            {address && <p className="break-words text-sm text-violet-100">{event.locationUrl ? <a className="underline" href={event.locationUrl} rel="noopener noreferrer" target="_blank">{address}</a> : address}</p>}
           </div>
         </div>
-        {event.image && <div aria-hidden="true" className="hidden w-1/3 bg-cover bg-center md:block" style={{ backgroundImage: `url(${JSON.stringify(event.image)})` }} />}
+        <div className="mt-5 flex flex-wrap items-center justify-start gap-2">
+          {!archived && <Link className={secondary + " bg-white text-violet-950 hover:bg-violet-100"} href={`${basePath}/editar`}>Editar evento</Link>}
+          <Link className={secondary + " bg-white text-violet-950 hover:bg-violet-100"} href={`/convite/${event._id}`}>Visualizar convite</Link>
+          {!archived && <Button variant="outline" className="min-h-11 bg-white text-violet-950 hover:bg-violet-100" aria-label="Mais opções" onClick={onSettings}>⋯</Button>}
+          {published && <Button variant="outline" className="min-h-11 bg-white text-violet-950 hover:bg-violet-100" onClick={onCopy}><Copy aria-hidden="true" />Copiar link</Button>}
+        </div>
       </section>
+      {nextSteps}
 
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
         <section aria-labelledby="attendance-heading" className={panel}>
