@@ -3,7 +3,11 @@ import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
-import { safeGuestReturnTo } from "@/lib/guest-login";
+import { safeGuestReturnTo, safeOrganizerReturnTo } from "@/lib/guest-login";
+import { googleOrganizerOrigin } from "@/lib/google-organizer-origin";
+import { ORGANIZER_GOOGLE_NONCE, nonceCookieOptions, verifyOrganizerGoogleToken } from "@/lib/google-organizer-one-tap";
+import { authenticateGoogleOrganizer } from "@/lib/organizer-google";
+import { googleProfileName } from "@/lib/google-profile";
 import { googleProfilePicture } from "@/lib/google-profile";
 import dbConnect from "@/lib/mongodb";
 import { issueSession } from "@/lib/session";
@@ -13,6 +17,7 @@ import GuestAccountDB from "@/models/GuestAccountDB";
 const Body = z.object({
   credential: z.string().min(20).max(16_384),
   next: z.string().max(2048).optional(),
+  mode: z.enum(["login", "organizer"]).default("login"),
 }).strict();
 
 async function handlePOST(request: NextRequest) {
@@ -21,16 +26,33 @@ async function handlePOST(request: NextRequest) {
     return NextResponse.json({ message: "A autenticação Google está indisponível." }, { status: 503 });
   }
   const origin = request.headers.get("origin");
-  const allowedOrigin = settings.publicAppUrl ? new URL(settings.publicAppUrl).origin : request.nextUrl.origin;
   const site = request.headers.get("sec-fetch-site");
-  if (!origin || origin !== allowedOrigin || (site !== null && site !== "same-origin")) {
+  if (!origin || origin !== request.nextUrl.origin || (site !== null && site !== "same-origin")) {
     return NextResponse.json({ message: "Origem inválida." }, { status: 403 });
   }
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ message: "Credencial Google inválida." }, { status: 400 });
   }
+  const allowedOrigin = parsed.data.mode === "organizer" ? googleOrganizerOrigin(settings.publicAppUrl, request.nextUrl.origin) : (settings.publicAppUrl ? new URL(settings.publicAppUrl).origin : request.nextUrl.origin);
+  if (origin !== allowedOrigin) return NextResponse.json({ message: "Origem Google não autorizada para este ambiente." }, { status: 403 });
   try {
+    if (parsed.data.mode === "organizer") {
+      let identity;
+      try { identity = await verifyOrganizerGoogleToken(parsed.data.credential, settings.clientId, origin, request.cookies.get(ORGANIZER_GOOGLE_NONCE)?.value); }
+      catch { return NextResponse.json({ code: "GOOGLE_CHALLENGE_INVALID", message: "A verificação Google expirou ou não pôde ser validada. Atualize a página e tente novamente." }, { status: 401 }); }
+      const email = z.email().safeParse(typeof identity.email === "string" ? identity.email.trim().toLowerCase() : "");
+      if (!email.success || typeof identity.sub !== "string" || !identity.sub || identity.sub.length > 255 || identity.email_verified !== true) {
+        return NextResponse.json({ message: "O Google não confirmou sua identidade." }, { status: 401 });
+      }
+      await dbConnect();
+      const scope = await authenticateGoogleOrganizer({ sub: identity.sub, email: email.data, name: googleProfileName(identity.name), picture: googleProfilePicture(identity.picture), hd: typeof identity.hd === "string" ? identity.hd : undefined });
+      if (!scope) return NextResponse.json({ code: "ORGANIZER_ACCOUNT", message: "Não foi possível entrar como organizador com esta conta. Use uma conta elegível ou o código por e-mail." }, { status: 403 });
+      const response = NextResponse.json({ authenticated: true, next: safeOrganizerReturnTo(parsed.data.next) });
+      response.cookies.set(ORGANIZER_GOOGLE_NONCE, "", { ...nonceCookieOptions, maxAge: 0 });
+      await issueSession(response, "organizer", scope.userId, scope.organizationId);
+      return response;
+    }
     const tokenResponse = await fetch(
       `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(parsed.data.credential)}`,
       { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000) },

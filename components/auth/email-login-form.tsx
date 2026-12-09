@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { GuestAuthShell } from "@/components/guest/guest-auth-shell";
+import { GoogleOrganizerOneTap } from "@/components/auth/google-organizer-one-tap";
 import { readGuestLoginDraft, writeGuestLoginDraft, type LoginRole } from "@/lib/guest-login";
 
 const CODE_TTL_SECONDS = 600;
@@ -175,6 +176,7 @@ export function GuestLoginForm({
             ou
             <span className="h-px flex-1 bg-app-line" />
           </div>
+          {organizer && !googleError && <GoogleOrganizerOneTap returnTo={returnTo} autoPrompt={false} />}
           <form action="/api/guest/auth/google" method="get">
             <ControlInput name="mode" type="hidden" value={organizer ? "organizer" : "login"} />
             <ControlInput name="next" type="hidden" value={returnTo} />

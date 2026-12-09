@@ -5,6 +5,7 @@ import { ArrowUpRight, CalendarCheck, Gift, Users, Palette, Link2 } from "lucide
 import { BrandLogo } from "@/components/brand-logo";
 import { HomeAnalytics } from "@/components/home-analytics";
 import { PublicAccountAccess } from "@/components/public-account-access";
+import { GoogleOrganizerOneTap } from "@/components/auth/google-organizer-one-tap";
 import { BrandFilm } from "@/components/home/brand-film";
 import { HomeModelExperience } from "@/components/home/model-experience";
 import { HomePlans } from "@/components/home/home-plans";
@@ -60,7 +61,7 @@ export default function Home() {
       <p className="cp-home-kicker">O próximo capítulo é seu</p><h2 className="cp-home-heading">A vida merece<br/>ser celebrada.</h2>
       <p className="cp-home-lead">Comece pelo convite. Faça o restante acontecer.</p>
       <Link href="/entrar" className="cp-home-primary" data-home-cta="create">Criar meu convite <ArrowUpRight size={19}/></Link>
-      <div className="cp-home-login" id="organizador"><p className="cp-home-kicker">Já tem conta?</p><Link href="/entrar" className="cp-home-secondary">Entrar como organizador</Link><Link href="/convidado/entrar" className="cp-home-secondary">Recebi um convite</Link></div>
+      <div className="cp-home-login" id="organizador"><p className="cp-home-kicker">Já tem conta?</p><div className="cp-home-google"><GoogleOrganizerOneTap /></div><Link href="/entrar" className="cp-home-secondary">Entrar como organizador</Link><Link href="/convidado/entrar" className="cp-home-secondary">Recebi um convite</Link></div>
     </div></section>
     <footer className="cp-home-footer"><div className="cp-home-wrap"><Link href="/" className="cp-home-brand"><BrandLogo icon alt="" width={48} height={48} className="cp-home-brand-icon"/><span>Convite<span>Plus</span></span></Link><p>Mais perto de quem faz cada momento valer a pena.</p><nav aria-label="Rodapé"><a href="#modelos">Modelos</a><a href="#planos">Planos</a><Link href="/entrar">Organizador</Link><Link href="/convidado/entrar">Convidado</Link></nav></div></footer>
     <HomeAnalytics measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}/>
