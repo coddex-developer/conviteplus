@@ -107,7 +107,7 @@ export function ThemeMenu() {
   if (!context) return null;
   const Active = themeOptions.find(option => option.value === context.theme)?.Icon ?? Monitor;
   return <div ref={root} className="relative shrink-0" onBlur={event => {
-    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
   }}>
     <ControlButton ref={trigger} type="button" aria-label="Alterar aparência" aria-expanded={open} aria-controls={open ? id : undefined}
       onClick={() => setOpen(value => !value)} className="inline-flex size-11 items-center justify-center rounded-app-lg hover:bg-app-surface-muted">
