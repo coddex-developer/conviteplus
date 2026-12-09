@@ -147,7 +147,7 @@ export function GuestList({
   const router = useRouter();
   const [guests, setGuests] = useState(initialGuests);
   const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<GuestStatus | "all">("all");
@@ -295,9 +295,9 @@ export function GuestList({
           <div className="flex min-w-0 max-w-full items-center gap-2" data-guest-toolbar>
             <Button type="button" variant="outline" className="min-h-11 shrink-0 gap-1.5 px-2.5 sm:px-3" onClick={()=>setFiltersOpen(true)} aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z"/></svg><span className="text-xs sm:text-sm">Filtros</span>{filter!=="all"&&<span className="size-2 rounded-full bg-primary" aria-label="Filtro ativo"/>}</Button>
             <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" aria-label="Pesquisar convidados" aria-expanded={searchOpen} onClick={()=>{if(searchOpen){updateQuery("");setSearchOpen(false)}else{setSearchOpen(true);requestAnimationFrame(()=>searchRef.current?.focus())}}}><Search aria-hidden="true" className="size-4"/></Button>
-            <label className={`relative block min-w-0 overflow-hidden transition-[flex-basis,opacity] duration-300 motion-reduce:transition-none ${searchOpen?"flex-1 basis-full opacity-100":"w-0 basis-0 opacity-0 sm:flex-1 sm:basis-full sm:opacity-100"}`}>
+            <label className={`relative block min-w-0 overflow-hidden transition-[flex-basis,opacity] duration-300 motion-reduce:transition-none ${searchOpen?"flex-1 basis-full opacity-100":"w-0 basis-0 opacity-0"}`}>
               <span className="sr-only">Buscar convidado</span>
-              <ControlInput className="h-11 w-full min-w-0 rounded-xl border border-border/80 bg-background px-3 text-sm outline-none focus:border-primary" ref={searchRef} onChange={event=>{setSearchOpen(true);updateQuery(event.target.value)}} placeholder="Buscar convidado..." type="search" value={query}/>
+              <ControlInput className="h-11 w-full min-w-0 rounded-xl border border-border/80 bg-background px-3 text-sm outline-none focus:border-primary" ref={searchRef} tabIndex={searchOpen?0:-1} onChange={event=>{setSearchOpen(true);updateQuery(event.target.value)}} placeholder="Buscar convidado..." type="search" value={query}/>
             </label>
           </div>
           <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}><DialogContent className="max-w-sm"><DialogHeader><DialogTitle>Filtrar convidados</DialogTitle><DialogDescription>Selecione o estado da resposta.</DialogDescription></DialogHeader><div className="grid gap-2">{filters.map(item=><ControlButton key={item.value} type="button" aria-pressed={filter===item.value} className={`min-h-11 rounded-xl border px-3 text-left text-sm font-semibold ${filter===item.value?"border-primary bg-primary/10 text-primary":"border-border bg-card"}`} onClick={()=>{selectFilter(item.value);setFiltersOpen(false)}}>{item.label}</ControlButton>)}</div></DialogContent></Dialog>

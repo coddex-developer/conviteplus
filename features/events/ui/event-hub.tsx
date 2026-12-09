@@ -48,7 +48,7 @@ export function EventHub({eventId,eventName,archived,ticket=false,links,children
     <div className={styles.context}>
       <section className={styles.header} data-event-hub aria-label="Contexto do evento">
         <Link className={styles.back} href={returnHref}><ArrowLeft aria-hidden="true" size={17}/>{returnHref==="/organizador/eventos"?"Meus eventos":"Voltar à lista filtrada"}</Link>
-        <span className={styles.breadcrumbName}>{eventName}</span>
+        {pathname===base&&<span className={styles.breadcrumbName}>{eventName}</span>}
         {pathname!==base&&<div className={styles.titleRow}><p className={styles.title}>{eventName}</p>{archived&&<span className={styles.archived}>Arquivado</span>}</div>}
       </section>
       {!inlineOverview&&nav}
