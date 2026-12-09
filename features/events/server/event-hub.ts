@@ -1,6 +1,8 @@
 import "server-only";
 
 import { getBillingEntitlements, isEventPublicationActive } from "@/lib/billing";
+import { createInvitationToken } from "@/lib/invitation-token";
+import { getEffectivePublicationStatus } from "@/lib/event-publication-status";
 import { getOrganizerPageEvent, requireOrganizerPage } from "@/lib/organizer-page";
 import { mayCheckIn } from "@/lib/ticketing/gate-permission";
 import { ticketValue } from "@/lib/ticketing/settings";
@@ -20,6 +22,7 @@ export async function eventHubForOrganizer(eventId: string) {
   ]);
   const printing = Boolean(billing && (["active", "cancellation_scheduled"].includes(billing.subscriptionStatus)
     || Boolean(event.billingGrant && await isEventPublicationActive(event))));
+  const viewPublishedInvitation = !ticket && !archived && await getEffectivePublicationStatus(event) === "published";
   const links = candidateEventNavigation({
     eventId,
     mode: ticket ? "ticket" : "rsvp",
@@ -28,6 +31,7 @@ export async function eventHubForOrganizer(eventId: string) {
     capabilities: {
       report: !ticket || ticketingEnabled === "true" && Boolean(owner),
       edit: !archived && (!ticket || ticketingEnabled === "true" && Boolean(owner)),
+      viewPublishedInvitation,
       guests: !ticket && !archived,
       gifts: !ticket && !archived,
       print: printing,
@@ -37,7 +41,7 @@ export async function eventHubForOrganizer(eventId: string) {
       manageTickets: !archived && ticketingEnabled === "true" && Boolean(owner),
       checkIn: !archived && ticketingEnabled === "true" && gate,
     },
-  });
+  }).map(link => link.id === "preview" ? { ...link, href: `${link.href}?token=${encodeURIComponent(createInvitationToken(eventId))}` } : link);
   // Only serializable display data crosses the server/client boundary.
   return { eventId, eventName: event.eventName, archived, links };
 }
