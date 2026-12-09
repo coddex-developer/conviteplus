@@ -4,17 +4,17 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, LogOut, Menu, Palette, Search, UserRound, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Menu, Search, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLogo } from "@/components/brand-logo";
 import { ControlButton } from "@/components/ui/controls";
-import { ThemePicker } from "@/components/ui/app-theme";
+import { ThemeMenu } from "@/components/ui/app-theme";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AppShellSearch } from "./app-shell-search";
 import { activeShellHref, shellDestinations, type AppRole, type ShellNavigation } from "./app-shell-navigation";
 
 type Profile = { name: string; email?: string | null; picture?: string | null };
-type Modal = "menu" | "search" | "account" | "theme";
+type Modal = "menu" | "search" | "account";
 type Props = {
   role: AppRole;
   navigation: ShellNavigation;
@@ -50,12 +50,12 @@ function Navigation({ navigation, activeHref, compact = false, onNavigate }: {
 }
 
 /** A shared presentation shell; role adapters supply only already-authorized display data. */
-export function AppShell({ role, navigation, children, notifications, profile, organization, summary, accountSummary, footer, contentClassName = "" }: Props) {
+export function AppShell({ role, navigation, children, notifications, profile, organization, summary, accountSummary, footer, contentClassName = "px-4 py-6 sm:px-6 sm:py-9 lg:px-8 print:py-0" }: Props) {
   const pathname = usePathname(), router = useRouter();
   const [modal, setModal] = useState<{ kind: Modal; path: string } | null>(null);
   const [compact, setCompact] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const menuButton = useRef<HTMLButtonElement>(null), searchButton = useRef<HTMLButtonElement>(null), accountButton = useRef<HTMLButtonElement>(null), themeButton = useRef<HTMLButtonElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null), searchButton = useRef<HTMLButtonElement>(null), accountButton = useRef<HTMLButtonElement>(null);
   const searchReturnFocus = useRef<HTMLElement | null>(null);
   const activeHref = activeShellHref(pathname, navigation);
   const activeLabel = shellDestinations(navigation).find(item => item.href === activeHref)?.label;
@@ -122,17 +122,17 @@ export function AppShell({ role, navigation, children, notifications, profile, o
       </div>
       <div className="border-t border-app-line p-3 text-center text-xs text-app-ink-muted">{compact ? "CP" : "ConvitePlus · Seu painel"}</div>
     </aside>
-    <div data-dashboard-column className="flex min-w-0 flex-1 flex-col pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <div data-dashboard-column className="flex min-w-0 flex-1 flex-col pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-0">
       <header data-shell-topbar className="sticky top-0 z-40 border-b border-app-line bg-app-canvas/95 backdrop-blur-xl print:hidden">
-        <div className="flex min-h-16 items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+        <div className="flex min-h-16 items-center gap-1.5 px-3 sm:gap-3 sm:px-6 lg:px-8">
           <ControlButton ref={menuButton} type="button" aria-label="Abrir menu" aria-haspopup="dialog" aria-expanded={isOpen("menu")} onClick={() => setModal({ kind: "menu", path: pathname })} className="inline-flex size-11 shrink-0 items-center justify-center rounded-app-lg border border-app-line bg-app-surface lg:hidden"><Menu aria-hidden="true" className="size-5" /></ControlButton>
-          <p className="hidden min-w-0 flex-1 truncate font-heading text-sm font-semibold lg:block">{activeLabel || navigation.title}</p>
-          <ControlButton ref={searchButton} type="button" aria-label="Buscar no painel" aria-keyshortcuts="Control+k Meta+k" onClick={openSearch} className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-app-lg border border-app-line bg-app-surface px-2 py-2 text-sm text-app-ink-muted sm:justify-start sm:px-3 lg:max-w-64">
-            <Search aria-hidden="true" className="size-5 shrink-0" /><span className="hidden truncate sm:inline">Buscar páginas</span><kbd className="ml-auto hidden shrink-0 rounded border border-app-line px-1.5 py-0.5 text-[10px] xl:inline">Ctrl / ⌘ K</kbd>
+          <p className="hidden min-w-0 flex-1 truncate font-heading text-sm font-semibold sm:block">{activeLabel || navigation.title}</p>
+          <ControlButton ref={searchButton} type="button" aria-label="Buscar no painel" aria-keyshortcuts="Control+k Meta+k" onClick={openSearch} className="inline-flex size-11 shrink-0 items-center justify-center gap-2 rounded-app-lg border border-app-line bg-app-surface text-sm text-app-ink-muted lg:h-11 lg:w-auto lg:max-w-64 lg:justify-start lg:px-3">
+            <Search aria-hidden="true" className="size-5 shrink-0" /><span className="hidden truncate lg:inline">Buscar páginas</span><kbd className="ml-auto hidden shrink-0 rounded border border-app-line px-1.5 py-0.5 text-[10px] xl:inline">Ctrl / ⌘ K</kbd>
           </ControlButton>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             {notifications}
-            <ControlButton ref={themeButton} type="button" aria-label="Alterar aparência" aria-haspopup="dialog" onClick={() => setModal({ kind: "theme", path: pathname })} className="inline-flex size-11 items-center justify-center rounded-app-lg hover:bg-app-surface-muted"><Palette aria-hidden="true" className="size-5" /></ControlButton>
+            <ThemeMenu key={pathname} />
             <ControlButton ref={accountButton} type="button" aria-label="Abrir menu de perfil" aria-haspopup="dialog" aria-expanded={isOpen("account")} onClick={() => setModal({ kind: "account", path: pathname })} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-app-line bg-app-surface p-1.5 sm:pr-3">
               <Avatar profile={profile} /><span className="hidden max-w-36 truncate text-sm font-medium xl:inline">{profile.name}</span>
             </ControlButton>
@@ -151,9 +151,6 @@ export function AppShell({ role, navigation, children, notifications, profile, o
         {summary}
         <Navigation navigation={navigation} activeHref={activeHref} onNavigate={close} />
       </DialogContent>
-    </Dialog>
-    <Dialog open={isOpen("theme")} onOpenChange={next => !next && close()}>
-      <DialogContent finalFocus={themeButton}><DialogHeader><DialogTitle>Aparência</DialogTitle><DialogDescription>Escolha o tema do seu painel.</DialogDescription></DialogHeader><ThemePicker /></DialogContent>
     </Dialog>
     <Dialog open={isOpen("account")} onOpenChange={next => !next && close()}>
       <DialogContent finalFocus={accountButton} onClick={closeOnLink}><DialogHeader><DialogTitle>Seu perfil</DialogTitle><DialogDescription>Gerencie sua conta no ConvitePlus.</DialogDescription></DialogHeader>
