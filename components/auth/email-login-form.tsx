@@ -3,7 +3,7 @@
 import { ControlInput } from "@/components/ui/controls";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,8 @@ export function GuestLoginForm({
       ? "O acesso com Google não está ativo no momento."
       : googleError === "exchange"
         ? "O Google não concluiu o acesso. Tente novamente ou use o código por e-mail."
+        : googleError === "flow_configuration"
+          ? "Não foi possível iniciar a sessão Google. A configuração de segurança do servidor precisa ser revisada."
         : googleError === "configuration"
           ? "O acesso com Google está indisponível. Use o código por e-mail."
           : googleError === "identity"
@@ -57,6 +59,8 @@ export function GuestLoginForm({
                   : googleError
                     ? "Não foi possível concluir o acesso com Google."
                     : "";
+
+  useEffect(() => { if (errorMessage) toast.error("Acesso com Google", { description: errorMessage, id: "google-login-error" }); }, [errorMessage]);
 
   async function requestCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -5,6 +5,7 @@ import OAuthRevisionDB from "@/models/OAuthRevisionDB";
 import { getGuestSessionIdentity } from "@/lib/guest-auth";
 import { safeGuestReturnTo, safeOrganizerReturnTo } from "@/lib/guest-login";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
+import { googleOrganizerOrigin } from "@/lib/google-organizer-origin";
 import dbConnect from "@/lib/mongodb";
 import { sendGuestWelcomeEmail } from "@/lib/guest-email";
 import GuestAccountDB from "@/models/GuestAccountDB";
@@ -99,7 +100,7 @@ function fail(request: NextRequest, code: string, mode: string) {
   return redirectTo(
     request,
     mode === "test" ? "/admin/configuracoes/oauth?teste=falha"
-      : mode === "organizer" ? `/entrar?googleError=${encodeURIComponent(code)}`
+      : mode === "organizer" ? "/entrar?" + new URLSearchParams({ googleError: code, next: safeOrganizerReturnTo(request.cookies.get(NEXT_COOKIE)?.value) })
       : mode === "link"
       ? `/convidado?googleError=${encodeURIComponent(code)}`
       : `/convidado/entrar?googleError=${encodeURIComponent(code)}`,
@@ -136,8 +137,7 @@ async function handleGET(request: NextRequest) {
     }
     const settings = await getGoogleOAuthSettings(false, revision, mode === "test");
     if (!settings.enabled) return fail(request, "unavailable", mode);
-    const localOrganizer = mode === "organizer" && ["localhost", "127.0.0.1"].includes(request.nextUrl.hostname);
-    const publicUrl = localOrganizer ? request.nextUrl.origin : settings.publicAppUrl;
+    const publicUrl = mode === "organizer" ? googleOrganizerOrigin(settings.publicAppUrl, request.nextUrl.origin) : settings.publicAppUrl;
     if (!publicUrl) throw new Error("PUBLIC_APP_URL não está configurada");
     const publicOrigin = new URL(publicUrl);
     if (

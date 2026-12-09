@@ -1,7 +1,8 @@
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { getAdminSession } from "@/lib/admin-auth";
 import { getGuestSessionIdentity } from "@/lib/guest-auth";
-import { safeGuestReturnTo } from "@/lib/guest-login";
+import { safeGuestReturnTo, safeOrganizerReturnTo } from "@/lib/guest-login";
+import { googleOrganizerOrigin } from "@/lib/google-organizer-origin";
 import { getGoogleOAuthSettings } from "@/lib/admin-settings";
 import { createGoogleOAuthFlow, type GoogleOAuthFlowMode } from "@/lib/google-oauth-flow";
 import { createHash, randomBytes } from "node:crypto";
@@ -32,7 +33,9 @@ function setFlowCookie(
 async function handleGET(request: NextRequest) {
   const requestedMode = request.nextUrl.searchParams.get("mode");
   const mode = requestedMode === "test" || requestedMode === "link" || requestedMode === "organizer" ? requestedMode : "login";
-  const nextPath = safeGuestReturnTo(request.nextUrl.searchParams.get("next") ?? undefined);
+  const next = request.nextUrl.searchParams.get("next") ?? undefined;
+  const nextPath = mode === "organizer" ? safeOrganizerReturnTo(next) : safeGuestReturnTo(next);
+  const organizerError = (code: string) => "/entrar?" + new URLSearchParams({ googleError: code, next: nextPath });
 
   let stage = "load_settings";
   try {
@@ -47,12 +50,11 @@ async function handleGET(request: NextRequest) {
     const settings = await getGoogleOAuthSettings(false, revision, mode === "test");
     if (!settings.enabled) {
       return NextResponse.redirect(
-        new URL(mode === "test" ? "/admin/configuracoes/oauth?teste=falha" : mode === "organizer" ? "/entrar?googleError=unavailable" : "/convidado/entrar?googleError=unavailable", request.url),
+        new URL(mode === "test" ? "/admin/configuracoes/oauth?teste=falha" : mode === "organizer" ? organizerError("unavailable") : "/convidado/entrar?googleError=unavailable", request.url),
       );
     }
     stage = "validate_public_origin";
-    const localOrganizer = mode === "organizer" && ["localhost", "127.0.0.1"].includes(request.nextUrl.hostname);
-    const publicUrl = localOrganizer ? request.nextUrl.origin : settings.publicAppUrl;
+    const publicUrl = mode === "organizer" ? googleOrganizerOrigin(settings.publicAppUrl, request.nextUrl.origin) : settings.publicAppUrl;
     if (!publicUrl) {
       throw new Error("PUBLIC_APP_URL não está configurada");
     }
@@ -118,7 +120,7 @@ async function handleGET(request: NextRequest) {
     return NextResponse.redirect(
       new URL(
         mode === "test" ? "/admin/configuracoes/oauth?teste=falha"
-          : mode === "organizer" ? "/entrar?googleError=configuration"
+          : mode === "organizer" ? organizerError(stage === "persist_flow" ? "flow_configuration" : "configuration")
           : mode === "link"
           ? "/convidado?googleError=configuration"
           : "/convidado/entrar?googleError=configuration",

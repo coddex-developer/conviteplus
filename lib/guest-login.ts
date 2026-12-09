@@ -31,6 +31,14 @@ export function safeGuestReturnTo(value: string | string[] | undefined) {
 export function safeOrganizerReturnTo(value: string | string[] | undefined) {
   const next = safeGuestReturnTo(value);
   const [path, query] = next.split("?", 2);
+  if (path === "/organizador/assinatura/ofertas") {
+    const params = new URLSearchParams(query);
+    const result = new URLSearchParams();
+    const tipo = params.get("tipo"), plano = params.get("plano");
+    if (tipo === "creditos" || tipo === "mensal") result.set("tipo", tipo);
+    if (plano && /^[a-f0-9]{24}$/i.test(plano)) result.set("plano", plano);
+    return path + (result.size ? "?" + result.toString() : "");
+  }
   if(/^\/portaria\/[a-f0-9]{24}$/i.test(path))return path;
   const match = /^\/organizador\/checkout\/([^/]+)$/.exec(path);
   if (match && checkoutOrderId.test(match[1])) {
