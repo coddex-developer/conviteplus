@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { NumberedPagination } from "@/components/ui/numbered-pagination";
 import { AppPage } from "@/components/ui/app-surfaces";
 import { organizerListHref, type OrganizerListQuery } from "@/features/events/domain/organizer-list-query";
+import { canSelectEventForDeletion } from "@/features/events/domain/event-deletion";
 import { OrganizerEventList } from "@/components/organizer/organizer-event-list";
 import {
   AlertDialog,
@@ -35,6 +36,7 @@ type EventItem = {
   image: string;
   published?: boolean;
   ticketingMode?: boolean;
+  canDeleteTicketDraft?: boolean;
   archivedAt?: Date | null;
   stats?: {
     total: number;
@@ -79,7 +81,7 @@ export function OrganizerEventsManager({
   const [deleting, setDeleting] = useState(false);
 
   const visible = events;
-  const selectable = visible.filter(event => !event.ticketingMode);
+  const selectable = visible.filter(canSelectEventForDeletion);
   const filtered = Boolean(filters.q || filters.etapa !== "todos" || filters.modalidade !== "todos");
   const returnHref = organizerListHref(filters);
 

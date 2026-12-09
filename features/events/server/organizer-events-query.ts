@@ -1,5 +1,7 @@
 import "server-only";
-import type { Types } from "mongoose";
+import { Types } from "mongoose";
+import OrganizationMemberDB from "@/models/OrganizationMemberDB";
+import { blockedTicketDraftIds } from "./ticket-draft-deletion";
 import EventDB from "@/models/EventDB";
 import RSVPDB from "@/models/RSVPDB";
 import EventTicketDB from "@/models/EventTicketDB";
@@ -32,7 +34,7 @@ async function withAttendance<T extends EventRow>(events: T[]) {
 }
 
 /** Search is applied to the scoped database query, before the page boundary. */
-export async function organizerEventsPage(scope: Scope, query: OrganizerListQuery) {
+export async function organizerEventsPage(scope: Scope & { userId: Types.ObjectId }, query: OrganizerListQuery) {
   const today = dateStringInTimeZone(DEFAULT_TIME_ZONE, new Date(await requestTimeMs()));
   const filter = {
     organizationId: scope.organizationId,
@@ -46,7 +48,11 @@ export async function organizerEventsPage(scope: Scope, query: OrganizerListQuer
   const preceding = !query.page && query.before ? await EventDB.countDocuments({ ...filter, _id: { $gte: query.before } }) : null;
   const page = organizerPageNumber(query.page ?? (preceding === null ? 1 : Math.floor(preceding / organizerEventsPageSize) + 1), total);
   const rows = await EventDB.find(filter).select(ORGANIZER_EVENT_FIELDS).sort({ _id: -1 }).skip((page - 1) * organizerEventsPageSize).limit(organizerEventsPageSize).lean();
-  return { events: await withAttendance(rows), total, page, pageSize: organizerEventsPageSize };
+  const events = await withAttendance(rows);
+  const drafts = events.filter(event => event.ticketingMode && event.published === false);
+  const owner = drafts.length > 0 && await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true });
+  const blocked = owner ? await blockedTicketDraftIds(drafts.map(event => new Types.ObjectId(event._id))) : new Set<string>();
+  return { events: events.map(event => ({ ...event, canDeleteTicketDraft: Boolean(owner && event.ticketingMode && event.published === false && !blocked.has(event._id)) })), total, page, pageSize: organizerEventsPageSize };
 }
 
 export async function upcomingOrganizerEvents(scope: Scope) {

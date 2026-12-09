@@ -23,6 +23,9 @@ import InvitationDraftDB from "@/models/InvitationDraftDB";
 import GiftItemDB from "@/models/GiftItemDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { giftInput } from "@/lib/gift-list";
+import { blockedTicketDraftIds, removeTicketDraftConfiguration } from "@/features/events/server/ticket-draft-deletion";
+
+class EventDeletionConflict extends Error {}
 
 const BulkDelete = z.object({ ids: z.array(z.string().regex(/^[a-f0-9]{24}$/i)).min(1).max(100) }).strict();
 
@@ -102,12 +105,20 @@ async function handleDELETE(request: NextRequest) {
     if (!parsed.success) return NextResponse.json({ message: "Selecione eventos válidos para excluir." }, { status: 400 });
 
     const ids = [...new Set(parsed.data.ids)];
-    const events = await EventDB.find({ _id: { $in: ids }, organizationId: scope.organizationId }).select("_id image ticketingMode").lean();
-    if (events.some(event => event.ticketingMode === true)) return NextResponse.json({ message: "Eventos com ingressos devem ser arquivados para preservar o histórico." }, { status: 409 });
-    if (!events.length) return NextResponse.json({ message: "Nenhum dos eventos selecionados foi encontrado." }, { status: 404 });
-
-    const deletedCount = await withDbTransaction(async (session) => {
-      const eventIds = events.map((event) => event._id);
+    const result = await withDbTransaction(async (session) => {
+      const events = await EventDB.find({ _id: { $in: ids }, organizationId: scope.organizationId }).select("_id image ticketingMode published").session(session).lean();
+      if (!events.length) return null;
+      const ticketDrafts = events.filter(event => event.ticketingMode === true);
+      const ticketIds = ticketDrafts.map(event => event._id);
+      if (ticketDrafts.length) {
+        if (ticketDrafts.some(event => event.published !== false)) throw new EventDeletionConflict("Eventos com ingressos publicados devem ser cancelados ou arquivados.");
+        if (!await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, active: true, role: "owner" }).session(session)) throw new EventDeletionConflict("Somente o proprietário pode excluir rascunhos de ingressos.");
+        // Serialize against publication, ticket issuance and lot configuration.
+        const locked = await EventDB.updateMany({ _id: { $in: ticketIds }, organizationId: scope.organizationId, ticketingMode: true, published: false }, { $inc: { guestQuotaGuard: 1 } }, { session });
+        if (locked.matchedCount !== ticketIds.length || (await blockedTicketDraftIds(ticketIds, session)).size) throw new EventDeletionConflict("Este evento possui histórico de ingressos, pedidos ou publicação e não pode ser excluído.");
+        await removeTicketDraftConfiguration(ticketIds, scope.organizationId, session);
+      }
+      const eventIds = events.map(event => event._id);
       await RSVPDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await ParticipationRequestDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await RSVPChangeNotificationDB.deleteMany({ eventId: { $in: eventIds } }, { session });
@@ -115,24 +126,27 @@ async function handleDELETE(request: NextRequest) {
       await InvitationRevisionDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await InvitationDraftDB.deleteMany({ eventId: { $in: eventIds } }, { session });
       await GiftItemDB.deleteMany({ eventId: { $in: eventIds } }, { session });
-      const deletion = await EventDB.deleteMany({ _id: { $in: eventIds }, organizationId: scope.organizationId, ticketingMode: { $ne: true } }, { session });
+      const deletion = await EventDB.deleteMany({ _id: { $in: eventIds }, organizationId: scope.organizationId, $or: [{ ticketingMode: { $ne: true } }, { ticketingMode: true, published: false }] }, { session });
       if (deletion.deletedCount !== eventIds.length) throw new Error("A modalidade de um evento mudou; exclusão cancelada.");
-      await Promise.all(events.map((event) => recordAudit({
+      for (const event of events) await recordAudit({
         actorId: scope.userId,
         role: "organizer",
         organizationId: scope.organizationId,
         resourceId: event._id,
         action: "event.delete",
-      }, session)));
-      return deletion.deletedCount;
+      }, session);
+      return { deletedCount: deletion.deletedCount, events };
     });
+    if (!result) return NextResponse.json({ message: "Nenhum dos eventos selecionados foi encontrado." }, { status: 404 });
+    const { events, deletedCount } = result;
 
     for (const event of events) {
       try { await deleteManagedCloudinaryImage(event.image, events.map(row => String(row._id))); }
       catch { logApiError("EVENT_IMAGE_CLEANUP_FAILED"); }
     }
     return NextResponse.json({ deletedCount });
-  } catch {
+  } catch (error) {
+    if (error instanceof EventDeletionConflict) return NextResponse.json({ message: error.message }, { status: 409 });
     logApiError("Não foi possível excluir eventos do organizador");
     return NextResponse.json({ message: "Não foi possível excluir os eventos selecionados." }, { status: 502 });
   }

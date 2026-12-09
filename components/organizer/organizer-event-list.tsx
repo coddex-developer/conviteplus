@@ -2,6 +2,7 @@ import { ControlButton } from "@/components/ui/controls";
 import Link from "next/link";
 import { CalendarDays, Check, ChevronRight } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { canSelectEventForDeletion } from "@/features/events/domain/event-deletion";
 import { formatEventDate } from "@/lib/date-format";
 
 type EventListItem = {
@@ -15,6 +16,7 @@ type EventListItem = {
   addressOfEvent?: string;
   published?: boolean;
   ticketingMode?: boolean;
+  canDeleteTicketDraft?: boolean;
   archivedAt?: Date | null;
   stats?: { total: number; confirmedPeople: number; pending: number };
 };
@@ -48,11 +50,11 @@ export function OrganizerEventList({
           <h3 className="break-words font-heading text-sm font-semibold sm:text-base">{event.eventName}</h3>
           <p className="flex flex-wrap items-center gap-1 text-xs text-app-ink-muted"><CalendarDays aria-hidden="true" className="size-3.5 shrink-0" />{formatEventDate(event.dateOfEvent)} · {event.timeOfEvent}</p>
           <div className="flex flex-wrap items-center gap-1.5"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${event.archivedAt ? "bg-app-surface-muted text-app-ink-muted" : event.published !== false ? "bg-app-success-soft text-app-success-ink" : "bg-app-warning-soft text-app-warning-ink"}`}>{status}</span><span className="text-xs text-app-ink-muted">{event.ticketingMode ? "Ingresso" : "Convite"} · {event.stats?.confirmedPeople ?? 0} {event.ticketingMode ? "emitidos" : "confirmados"}</span></div>
-          {selectionMode && event.ticketingMode && <p className="text-xs text-app-ink-muted">Gerencie ingressos no evento</p>}
+          {selectionMode && !canSelectEventForDeletion(event) && <p className="text-xs text-app-ink-muted">Gerencie ingressos no evento</p>}
         </div>
         {selectionMode ? <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded border ${selected ? "border-app-brand bg-app-brand text-app-brand-fg" : "border-app-line-strong"}`}>{selected && <Check className="size-3.5" />}</span> : <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink" />}
       </>;
-      return <li key={id} className="min-w-0">{selectionMode ? <ControlButton type="button" aria-pressed={selected} aria-label={`${selected ? "Desmarcar" : "Selecionar"} evento ${event.eventName}`} disabled={event.ticketingMode===true} onClick={() => onSelect?.(id,!selected)} className={style}>{content}</ControlButton> : <Link href={`/organizador/eventos/${id}${returnHref ? `?retorno=${encodeURIComponent(returnHref)}` : ""}`} className={style}>{content}</Link>}</li>;
+      return <li key={id} className="min-w-0">{selectionMode ? <ControlButton type="button" aria-pressed={selected} aria-label={`${selected ? "Desmarcar" : "Selecionar"} evento ${event.eventName}`} disabled={!canSelectEventForDeletion(event)} onClick={() => onSelect?.(id,!selected)} className={style}>{content}</ControlButton> : <Link href={`/organizador/eventos/${id}${returnHref ? `?retorno=${encodeURIComponent(returnHref)}` : ""}`} className={style}>{content}</Link>}</li>;
     })}
   </ul>;
   return (
@@ -79,7 +81,7 @@ export function OrganizerEventList({
                 <div><p className="font-heading text-xl font-semibold text-app-warning-ink">{event.stats?.pending ?? 0}</p><p className="text-[11px] text-app-ink-muted">{event.ticketingMode ? "reservados" : "pendentes"}</p></div>
               </div>
               <div className="flex items-center justify-between border-t border-app-line pt-3">
-                <span className="text-xs font-semibold text-app-brand-ink">{selectionMode ? (event.ticketingMode ? "Ingressos: gerencie no evento" : "Selecionar evento") : "Abrir evento"}</span>
+                <span className="text-xs font-semibold text-app-brand-ink">{selectionMode ? (!canSelectEventForDeletion(event) ? "Ingressos: gerencie no evento" : "Selecionar evento") : "Abrir evento"}</span>
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${event.archivedAt ? "bg-app-surface-muted text-app-ink-muted" : event.published !== false ? "bg-app-success-soft text-app-success-ink" : "bg-app-warning-soft text-app-warning-ink"}`}>
                   {event.archivedAt ? "Arquivado" : event.published !== false ? "Publicado" : "Rascunho"}
                 </span>
@@ -91,7 +93,7 @@ export function OrganizerEventList({
           <li key={id} className={`group relative overflow-hidden rounded-[1.25rem] border bg-app-surface shadow-app-xs transition duration-300 hover:-translate-y-1 hover:border-app-brand/30 hover:shadow-app-md ${selected ? "border-app-brand ring-2 ring-app-brand/25" : "border-app-line"}`}>
             {selectionMode ? (
               <ControlButton type="button" aria-pressed={selected} aria-label={`${selected ? "Desmarcar" : "Selecionar"} evento ${event.eventName}`}
-                disabled={event.ticketingMode === true} onClick={() => onSelect?.(id, !selected)} className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-app-ring">
+                disabled={!canSelectEventForDeletion(event)} onClick={() => onSelect?.(id, !selected)} className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-app-ring">
                 {selected && <span className="absolute top-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-app-brand text-app-brand-fg shadow-app-md"><Check className="size-5" /></span>}
                 {content}
               </ControlButton>
