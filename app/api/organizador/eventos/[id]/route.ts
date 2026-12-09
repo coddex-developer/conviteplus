@@ -159,11 +159,16 @@ async function handlePATCH(request: NextRequest, { params }: Context) {
       (rawBody.benefitKind === "monthly" || rawBody.benefitKind === "package")
       ? rawBody.benefitKind
       : undefined;
+    const expectedPublicationCreditCost = rawBody && typeof rawBody === "object" ? rawBody.expectedPublicationCreditCost : undefined;
+    if (expectedPublicationCreditCost !== undefined && (typeof expectedPublicationCreditCost !== "number" || !Number.isInteger(expectedPublicationCreditCost) || expectedPublicationCreditCost < 1 || expectedPublicationCreditCost > 100 || preferredKind !== "package" || rawBody.published !== true)) {
+      return NextResponse.json({ message: "Confira o custo de publicação." }, { status: 400 });
+    }
     const eventFields = typeof rawBody === "object" && rawBody !== null
       ? (() => {
           const copy = { ...rawBody } as Record<string, unknown>;
           delete copy.benefitKind;
           delete copy.confirmTicketChange;
+          delete copy.expectedPublicationCreditCost;
           return copy;
         })()
       : rawBody;
@@ -176,7 +181,7 @@ async function handlePATCH(request: NextRequest, { params }: Context) {
         message: "Confira a imagem de capa.", issues: [{ path: ["image"], message: "Informe um link HTTPS de imagem." }],
       }, { status: 400 });
     }
-    const event = await updateOrganizerEvent(scope, id, body.data, preferredKind,confirmTicketChange);
+    const event = await updateOrganizerEvent(scope, id, body.data, preferredKind,confirmTicketChange,expectedPublicationCreditCost);
     return event ? NextResponse.json({ event }) : notFound();
   } catch (error) {
     if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });

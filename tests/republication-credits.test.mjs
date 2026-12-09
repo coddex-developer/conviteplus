@@ -8,6 +8,7 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
   let publication = { _id: new ObjectId(), organizationId: org, eventId, kind: 'package', status: 'active', chargeId, creditChargeId: chargeId, peoplePerEvent: 100, creditsConsumed: 2, creditAllocations: [{ creditChargeId: chargeId, credits: 2 }] };
   const ledger = [];
   let charged = 0;
+  let configuredCost = 2;
   const EventPublication = {
     findOne: () => ({ session: () => ({ lean: async () => publication }) }),
     find: () => ({ select: () => ({ session: () => ({ lean: async () => [publication] }), lean: async () => [publication] }) }),
@@ -16,7 +17,7 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
   const charges = [{ _id: chargeId, packageCreditGrant: 30010, peoplePerEvent: 100 }];
   const deps = {
     '@/lib/mercado-pago': { mercadoPagoActiveMode: async () => 'production' },
-    '@/lib/admin-settings': { getPublicationCreditCost: async () => 2 },
+    '@/lib/admin-settings': { getPublicationCreditCost: async () => configuredCost },
     '@/models/OrganizationDB': { updateOne: async () => ({ matchedCount: 1 }) },
     '@/models/EventDB': {
       findOne: () => ({ session: async () => event }),
@@ -54,9 +55,20 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
   assert.equal((await billing.getAvailablePublicationCredits(org)).available, 30006);
   assert.equal(charged, 2);
   event.published = false;
-  charges[0].packageCreditGrant = 5; // Four credits already spent, only one remains.
-  await assert.rejects(billing.activateEventPublication(org, eventId, {}, 'package'), (error) => error.code === 'NO_PUBLICATION_CREDITS');
+  configuredCost = 5;
+  await assert.rejects(billing.activateEventPublication(org, eventId, {}, 'package', 2), error => error.code === 'PUBLICATION_COST_CHANGED' && error.details.publicationCreditCost === 5);
   assert.equal(charged, 2);
   assert.equal(event.published, false);
-  assert.equal(ledger.filter((entry) => entry.kind === 'credit_consumed').length, 1);
+  assert.equal(ledger.filter(entry => entry.kind === 'credit_consumed').length, 1);
+  await billing.activateEventPublication(org, eventId, {}, 'package', 5);
+  assert.equal(charged, 7);
+  assert.equal(publication.creditsConsumed, 5);
+  assert.equal((await billing.getAvailablePublicationCredits(org)).available, 30001);
+  assert.equal(ledger.filter(entry => entry.kind === 'credit_consumed').at(-1).metadata.creditsConsumed, 5);
+  event.published = false;
+  charges[0].packageCreditGrant = 10; // Nine credits already spent, only one remains.
+  await assert.rejects(billing.activateEventPublication(org, eventId, {}, 'package'), (error) => error.code === 'NO_PUBLICATION_CREDITS');
+  assert.equal(charged, 7);
+  assert.equal(event.published, false);
+  assert.equal(ledger.filter((entry) => entry.kind === 'credit_consumed').length, 2);
 });

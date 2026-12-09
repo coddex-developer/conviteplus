@@ -353,6 +353,7 @@ export async function updateOrganizerEvent(
   fields: Partial<z.infer<typeof EventSchema>>,
   preferredKind?: "monthly" | "package",
   confirmTicketChange=false,
+  expectedPublicationCreditCost?: number,
 ) {
   const result = await withDbTransaction(async (session) => {
     const filter = { _id: id, organizationId: scope.organizationId, archivedAt: null };
@@ -421,7 +422,7 @@ export async function updateOrganizerEvent(
       // Same transaction as the publication grant: no credit is consumed if the image cannot be committed.
       await EventDB.updateOne(filter, { $set: { image: fields.image, localCoverPending: false } }, { session });
     }
-    const grant = fields.published === true ? await publicationGrant(scope.organizationId, event._id, session, preferredKind) : undefined;
+    const grant = fields.published === true ? await publicationGrant(scope.organizationId, event._id, session, preferredKind, expectedPublicationCreditCost) : undefined;
     const initialDesign = fields.published === true && event.invitationDraft
       ? { invitationPublished: event.invitationDraft }
       : {};

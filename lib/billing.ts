@@ -24,7 +24,8 @@ export type BillingErrorCode =
   | "PUBLICATION_ALLOWED"
   | "FREE_DRAFT_LIMIT_REACHED"
   | "OFFER_UNAVAILABLE"
-  | "CHECKOUT_ALREADY_OPEN";
+  | "CHECKOUT_ALREADY_OPEN"
+  | "PUBLICATION_COST_CHANGED";
 
 export class BillingError extends Error {
   code: BillingErrorCode;
@@ -404,6 +405,7 @@ export async function activateEventPublication(
   eventId: Types.ObjectId,
   session: ClientSession,
   preferredKind?: "monthly" | "package",
+  expectedPublicationCreditCost?: number,
 ): Promise<PublicationGrant> {
   if (!(await lockOrganizationBilling(organizationId, session))) {
     throw new EventPlanLimitError("Organização indisponível.");
@@ -564,6 +566,10 @@ export async function activateEventPublication(
 
   if (preferredKind === "package" && !subscriptionActive) {
     const publicationCreditCost = await getPublicationCreditCost(session);
+    // The configured server cost remains authoritative; never silently debit a different amount than the organizer confirmed.
+    if (expectedPublicationCreditCost !== undefined && expectedPublicationCreditCost !== publicationCreditCost) {
+      throw new EventPlanLimitError(`A regra mudou para ${publicationCreditCost} crédito(s) por publicação. Revise o saldo e confirme novamente.`, "PUBLICATION_COST_CHANGED", 409, { publicationCreditCost });
+    }
     const packs = await CheckoutChargeDB.find({
       organizationId,
       mode,
@@ -589,9 +595,10 @@ export async function activateEventPublication(
     }
     if (creditsNeeded > 0) {
       throw new EventPlanLimitError(
-        "Não há créditos avulsos compatíveis disponíveis.",
+        `São necessários ${publicationCreditCost} crédito(s) compatíveis para publicar.`,
         "NO_PUBLICATION_CREDITS",
         409,
+        { publicationCreditCost, availableCredits: publicationCreditCost - creditsNeeded },
       );
     }
 
@@ -712,8 +719,9 @@ export async function publicationGrant(
   eventId: Types.ObjectId,
   session: ClientSession,
   preferredKind?: "monthly" | "package",
+  expectedPublicationCreditCost?: number,
 ) {
-  return activateEventPublication(organizationId, eventId, session, preferredKind);
+  return activateEventPublication(organizationId, eventId, session, preferredKind, expectedPublicationCreditCost);
 }
 
 export async function isEventPublicationActive(

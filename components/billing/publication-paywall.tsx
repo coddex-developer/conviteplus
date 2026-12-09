@@ -125,6 +125,10 @@ export function PublicationPaywall({
   }, [eventId, open]);
 
   async function publishWithBenefit(kind: "monthly" | "package") {
+    if (kind === "package" && (!data?.entitlements || !Number.isInteger(data.entitlements.publicationCreditCost))) {
+      setError("Não foi possível confirmar o custo de publicação. Reabra esta tela.");
+      return;
+    }
     setPending(true);
     setError("");
     try {
@@ -132,10 +136,19 @@ export function PublicationPaywall({
       const response = await fetch(`/api/organizador/eventos/${eventId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ published: true, benefitKind: kind, ...(image ? { image } : {}) }),
+        body: JSON.stringify({ published: true, benefitKind: kind, ...(kind === "package" ? { expectedPublicationCreditCost: data!.entitlements.publicationCreditCost } : {}), ...(image ? { image } : {}) }),
       });
-      const result = await response.json() as { message?: string };
-      if (!response.ok) throw new Error(result.message ?? "Não foi possível publicar o convite.");
+      const result = await response.json() as { message?: string; code?: string; publicationCreditCost?: number };
+      if (!response.ok) {
+        if (result.code === "PUBLICATION_COST_CHANGED") {
+          const cost = result.publicationCreditCost;
+          if (typeof cost === "number" && Number.isInteger(cost) && cost >= 1 && cost <= 100) {
+            setData(previous => previous ? { ...previous, entitlements: { ...previous.entitlements, publicationCreditCost: cost } } : previous);
+          }
+          window.dispatchEvent(new Event("conviteplus:billing-check"));
+        }
+        throw new Error(result.message ?? "Não foi possível publicar o convite.");
+      }
       if (image) await removeLocalCover(pendingCoverKey(eventId)).catch(() => {});
       toast.success("Convite publicado");
       onOpenChange(false);
