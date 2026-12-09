@@ -39,7 +39,7 @@ export function StudioExtras({ eventId, design, onApplyDesign }: {
       const data = await response.json() as { design?: InvitationDesign; message?: string };
       if (!response.ok || !data.design) throw new Error(data.message ?? "Não foi possível carregar a versão.");
       onApplyDesign(data.design);
-      toast.success("Versão aplicada ao editor. Salve para confirmar.");
+      toast.success("Visual aplicado ao rascunho. Publique para atualizar o convite.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível carregar a versão.");
     } finally {
@@ -81,7 +81,7 @@ export function StudioExtras({ eventId, design, onApplyDesign }: {
       </div>
       {revisions.length > 0 && (
         <div className="space-y-2 border-t border-app-line pt-3">
-          <h3 className="text-sm font-semibold">Histórico de versões</h3>
+          <h3 className="text-sm font-semibold">Versões do visual</h3>
           <div className="flex flex-wrap gap-2">
             <Select aria-label="Versão anterior do convite" value={selected} onChange={(event) => setSelected(event.target.value)}>
               <option value="">Selecione uma versão</option>
