@@ -101,3 +101,274 @@ html.cp-theme-reveal::view-transition-new(root) { z-index: 2; animation: cp-them
 @media (prefers-reduced-motion: reduce) {
   html.cp-theme-reveal::view-transition-new(root) { animation: none; }
 }
+
+/* Studio theme overrides are deliberately separate from the preserved legacy CSS.
+   Only editor chrome is affected; invitation artwork retains its own palette. */
+.cp-app-theme .studio-shell {
+  background: var(--app-canvas);
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-topbar {
+  border-bottom: 1px solid var(--app-line);
+  background: var(--app-surface);
+}
+
+.cp-app-theme .studio-brand {
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-topbar__divider {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-topbar__label,
+.cp-app-theme .studio-save-state {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-stepper {
+  border-bottom: 1px solid var(--app-line);
+}
+
+.cp-app-theme .studio-stepper button {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-stepper button.is-current {
+  border-bottom-color: var(--app-brand-ink);
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-stepper__number {
+  background: var(--app-surface-muted);
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-stepper .is-current .studio-stepper__number,
+.cp-app-theme .studio-stepper .is-complete .studio-stepper__number {
+  background: var(--app-brand);
+  color: var(--app-brand-fg);
+}
+
+.cp-app-theme .studio-panel {
+  border: 1px solid var(--app-line);
+  background: var(--app-surface);
+}
+
+.cp-app-theme .studio-heading p {
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-heading h1 {
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-heading span {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-occasion-card {
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-occasion-card:hover {
+  border-color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-occasion-card[aria-pressed="true"] {
+  border: 2px solid var(--app-brand);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-details-panel h2 {
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-tab {
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-tab[aria-pressed="true"] {
+  border-color: var(--app-brand-ink);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-template-card__select {
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-template-card[data-selected="true"] .studio-template-card__select {
+  border: 2px solid var(--app-brand);
+  background: var(--app-brand-soft);
+}
+
+.cp-app-theme .studio-template-card__zoom {
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface);
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-saved-models,
+.cp-app-theme .studio-participation-box,
+.cp-app-theme .studio-repeatable {
+  border: 1px solid var(--app-line);
+  background: var(--app-surface-muted);
+}
+
+.cp-app-theme .studio-upload {
+  border: 1px dashed var(--app-line-strong);
+  background: var(--app-surface-muted);
+}
+
+.cp-app-theme .studio-upload small,
+.cp-app-theme .studio-review-note,
+.cp-app-theme .studio-contrast,
+.cp-app-theme .studio-preview > small {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-upload__progress {
+  background: var(--app-surface-muted);
+}
+
+.cp-app-theme .studio-upload__progress span {
+  background: var(--app-brand);
+}
+
+.cp-app-theme .studio-range {
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-range input {
+  accent-color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-palettes button {
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface);
+}
+
+.cp-app-theme .studio-contrast.is-good {
+  color: var(--app-success-ink);
+}
+
+.cp-app-theme .studio-contrast.is-low {
+  color: var(--app-danger-ink);
+}
+
+.cp-app-theme .studio-toggle,
+.cp-app-theme .studio-checks label {
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-toggle input,
+.cp-app-theme .studio-checks input {
+  accent-color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-checks legend {
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-advanced {
+  border: 1px solid var(--app-line);
+  background: var(--app-surface);
+}
+
+.cp-app-theme .studio-advanced summary {
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-advanced__body {
+  border-top: 1px solid var(--app-line);
+}
+
+.cp-app-theme .studio-review-alert {
+  background: var(--app-danger-soft);
+  color: var(--app-danger-ink);
+}
+
+.cp-app-theme .studio-review-ready {
+  background: var(--app-success-soft);
+  color: var(--app-success-ink);
+}
+
+.cp-app-theme .studio-review-list {
+  border-top: 1px solid var(--app-line);
+}
+
+.cp-app-theme .studio-review-list > div {
+  border-bottom: 1px solid var(--app-line);
+}
+
+.cp-app-theme .studio-review-list small {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-review-note {
+  background: var(--app-brand-soft);
+}
+
+.cp-app-theme .studio-preview {
+  border: 1px solid var(--app-line);
+  background: var(--app-surface);
+}
+
+.cp-app-theme .studio-preview__header p {
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-preview__frame {
+  background: var(--app-surface-muted);
+}
+
+.cp-app-theme .studio-finalize-options button {
+  border: 1px solid var(--app-line-strong);
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.cp-app-theme .studio-finalize-options button:last-child {
+  border-color: var(--app-brand-ink);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
+}
+
+.cp-app-theme .studio-finalize-options button small {
+  color: var(--app-ink-muted);
+}
+
+.cp-app-theme .studio-navigation {
+  border: 1px solid var(--app-line);
+  background: var(--app-surface);
+}
+
+.cp-app-theme .studio-navigation__progress {
+  color: var(--app-ink-muted);
+}
+
+@media (max-width: 63.999rem) {
+  .cp-app-theme .studio-navigation,
+  .cp-app-theme .studio-preview-return {
+    background: var(--app-surface);
+    color: var(--app-ink);
+  }
+}
+.cp-app-theme .studio-finalize-options button:hover:not(:disabled) {
+  border-color: var(--app-brand);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
+}
+.cp-app-theme .studio-finalize-options button:focus-visible {
+  outline: 2px solid var(--app-ring);
+  outline-offset: 2px;
+}
