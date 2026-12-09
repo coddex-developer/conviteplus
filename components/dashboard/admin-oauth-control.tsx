@@ -13,7 +13,9 @@ import { Field, Input } from "@/components/ui/field";
 
 type Revision = { id: string; clientId: string; tested: boolean; revoked: boolean; selected: boolean; origin: string };
 
-export function AdminOAuthControl({ revisions, enabled, origin }: { revisions: Revision[]; enabled: boolean; origin: string }) {
+type LegacyConfiguration = { clientId: string; origin: string; selected: boolean };
+
+export function AdminOAuthControl({ revisions, enabled, origin, legacy = null, encryptionReady = true }: { revisions: Revision[]; enabled: boolean; origin: string; legacy?: LegacyConfiguration | null; encryptionReady?: boolean }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -68,7 +70,14 @@ export function AdminOAuthControl({ revisions, enabled, origin }: { revisions: R
           {enabled ? "Desativar Google" : "Ativar Google"}
         </Button>
       </AppSurface>
-      <Button type="button" onClick={() => setCreateOpen(true)} disabled={busy}>Nova revisão</Button>
+      {!encryptionReady && <p role="status" className="rounded-app-md border border-app-line p-4 text-sm text-app-ink-muted">A chave de criptografia independente do servidor precisa ser configurada para iniciar o login com Google. As credenciais existentes no banco não precisam ser cadastradas novamente. Não altere uma chave que já protege dados sem uma migração segura.</p>}
+      {legacy && <AppSurface as="section" className="space-y-2 p-5">
+        <div className="flex flex-wrap items-center gap-2"><h2 className="font-heading text-base font-semibold">Configuração existente</h2><Badge tone={legacy.selected && enabled ? "success" : "neutral"}>{legacy.selected ? (enabled ? "Em uso" : "Selecionada") : "Histórica"}</Badge></div>
+        <p className="break-all text-sm">{legacy.clientId}</p>
+        <p className="text-sm text-app-ink-muted">Client Secret armazenado de forma criptografada no banco. Não é necessário informá-lo novamente.</p>
+        <p className="text-sm text-app-ink-muted">URI autorizada no Google Cloud <code className="mt-1 block break-all">{legacy.origin ? legacy.origin.replace(/\/+$/, "") + "/api/guest/auth/google/callback" : "URL pública não configurada"}</code></p>
+      </AppSurface>}
+      <Button type="button" onClick={() => setCreateOpen(true)} disabled={busy || !encryptionReady}>Nova revisão</Button>
       <Dialog open={createOpen} onOpenChange={next => { if (!busy) setCreateOpen(next); }}>
         <DialogContent showCloseButton={!busy}>
           <DialogHeader><DialogTitle>Nova revisão</DialogTitle><DialogDescription>Cadastre as credenciais do Google para testar antes da ativação.</DialogDescription></DialogHeader>

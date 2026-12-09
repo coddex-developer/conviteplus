@@ -56,7 +56,7 @@ async function handlePOST(request: NextRequest) {
     }
 
     await dbConnect();
-    let account = await GuestAccountDB.findOne({ googleSub: identity.sub }).select("+googleSub active");
+    let account = await GuestAccountDB.findOne({ googleSub: identity.sub }).select("+googleSub");
     if (account?.active === false) {
       return NextResponse.json({ code: "account_suspended", message: "Esta conta está suspensa." }, { status: 403 });
     }
@@ -66,7 +66,7 @@ async function handlePOST(request: NextRequest) {
         return NextResponse.json({ code: "EMAIL_VERIFICATION_REQUIRED", message: "Entre primeiro com um código enviado ao seu e-mail. Depois, vincule o Google nas configurações da conta." }, { status: 401 });
       }
       const emailAccount = await GuestAccountDB.findOne({ email: email.data, emailVerified: true })
-        .select("+googleSub active");
+        .select("+googleSub");
       if (emailAccount?.active === false) {
         return NextResponse.json({ code: "account_suspended", message: "Esta conta está suspensa." }, { status: 403 });
       }

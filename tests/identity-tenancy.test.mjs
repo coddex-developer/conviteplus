@@ -26,6 +26,7 @@ const modules = {
   "lib/event-slug.ts": () => import("@/lib/event-slug"),
   "app/api/organizador/modelos/route.ts": () => import("@/app/api/organizador/modelos/route"),
   "app/api/rsvp/[eventId]/presentes/route.ts": () => import("@/app/api/rsvp/[eventId]/presentes/route"),
+  "app/api/guest/auth/email/verify/route.ts": () => import("@/app/api/guest/auth/email/verify/route"),
   "app/api/guest/auth/google/one-tap/route.ts": () => import("@/app/api/guest/auth/google/one-tap/route"),
   "app/api/organizador/auth/route.ts": () => import("@/app/api/organizador/auth/route"),
   "lib/ticketing/same-origin.ts": () => import("@/lib/ticketing/same-origin"),
@@ -2717,4 +2718,38 @@ test("profile photo ownership is restricted to its own Cloudinary folder", async
   assert.ok(managedProfilePhoto(photo, owner.userId));
   assert.equal(managedProfilePhoto(photo, otherOrganization), null);
   assert.equal(managedProfilePhoto("https://lh3.googleusercontent.com/photo", owner.userId), null);
+});
+
+
+test("existing verified guest can sign in with a valid email code without losing profile fields", async () => {
+  const account = { _id: new ObjectId(), active: true, emailVerified: true, email: "guest@example.com", name: "Convidado existente", googleSub: "linked-google" };
+  let issued = 0;
+  const { POST } = await loadSource("app/api/guest/auth/email/verify/route.ts", {
+    "@/lib/ticketing/same-origin": await loadSource("lib/ticketing/same-origin.ts", {}),
+    "@/lib/ticketing/request-body": await loadSource("lib/ticketing/request-body.ts", {}),
+    "@/lib/auth-request-guard": { allowEmailAuth: async () => true },
+    "@/lib/guest-auth": { accountNeedsMigration: row => !row.email || row.emailVerified !== true },
+    "@/lib/guest-otp": { normalizeOtpEmail: value => value.trim().toLowerCase(), verifyOtp: async () => ({ ok: true }) },
+    "@/lib/guest-email": { sendGuestWelcomeEmail: async () => assert.fail("Existing guests must not receive welcome email") },
+    "@/lib/mongodb": async () => {},
+    "@/models/GuestAccountDB": { findOne: () => ({ select: projection => {
+      assert.equal(projection, "+googleSub");
+      return account;
+    } }) },
+    "@/lib/session": { issueSession: async (_response, role, id) => { assert.equal(role, "guest"); assert.equal(id, String(account._id)); issued++; } },
+  });
+  const signIn = () => POST(new NextRequest(origin + "/api/guest/auth/email/verify", {
+    method: "POST", headers: { Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: account.email, code: "123456", purpose: "login" }),
+  }));
+  const response = await signIn();
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.account.emailVerified, true);
+  assert.equal(result.account.name, account.name);
+  assert.equal(result.account.migrationRequired, false);
+  assert.equal(issued, 1);
+  account.active = false;
+  assert.equal((await signIn()).status, 403);
+  assert.equal(issued, 1);
 });

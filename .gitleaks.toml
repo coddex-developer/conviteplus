@@ -24,3 +24,11 @@ regexes = [
   '''^synthetic-ci-cron-secret-012345678901$''',
   '''^cron-secret-0123456789$''',
 ]
+
+[[allowlists]]
+description = "Exact historical synthetic key from legacy OAuth compatibility regression (bc4d26d); not a production credential"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^tests/security-oauth-flow\.test\.mjs$''']
+regexTarget = "secret"
+regexes = ['''^synthetic-independent-legacy-test-key-32-bytes$''']

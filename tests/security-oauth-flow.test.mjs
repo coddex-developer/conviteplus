@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, createCipheriv, createHmac, randomBytes } from "node:crypto";
 import nextServer from "next/server.js";
 import { securityModuleLoader } from "./helpers/security-module-vitest.mjs";
 import { contractTestDependencies } from "./helpers/api-contract.mjs";
@@ -141,4 +141,41 @@ test("OAuth configuration tests require an administrator and consume the server 
       assert.deepEqual(fixture.revisionsTested, [revision]);
     } finally { globalThis.fetch = originalFetch; }
   });
+});
+
+
+test("legacy OAuth settings saved by the admin remain readable without Google environment credentials", async () => {
+  const names = ["JWT_SECRET", "SETTINGS_ENCRYPTION_KEY", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "PUBLIC_APP_URL"];
+  const previous = Object.fromEntries(names.map(name => [name, process.env[name]]));
+  try {
+    process.env.JWT_SECRET = "synthetic-legacy-fixture-session-key-32-bytes";
+    process.env.SETTINGS_ENCRYPTION_KEY = "synthetic-independent-legacy-test-key-32-bytes";
+    delete process.env.GOOGLE_OAUTH_CLIENT_ID;
+    delete process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+    process.env.PUBLIC_APP_URL = "https://different.example.invalid";
+    const key = createHmac("sha256", process.env.JWT_SECRET).update("conviteplus:admin-settings-encryption:v1").digest();
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    const ciphertext = Buffer.concat([cipher.update("synthetic-saved-client-secret", "utf8"), cipher.final()]);
+    const stored = { googleOAuthEnabled: true, googleClientId: "saved-client.apps.googleusercontent.com", publicAppUrl: origin, googleClientSecretEncrypted: [iv, cipher.getAuthTag(), ciphertext].map(value => value.toString("base64url")).join(".") };
+    let featureAvailable = true;
+    const loader = securityModuleLoader({
+      "lib/mongodb.ts": async () => {},
+      "lib/feature-flags.ts": { featureEnabled: async () => featureAvailable },
+      "models/AdminSettingsDB.ts": { findOne: () => ({ select: async () => stored }) },
+      "models/OAuthRevisionDB.ts": { findOne: () => assert.fail("Legacy configuration must not require a revision") },
+    });
+    const settings = await loader("lib/admin-settings.ts");
+    assert.deepEqual(await settings.getGoogleOAuthSettings(), { enabled: true, revision: "legacy", clientId: stored.googleClientId, clientSecret: "synthetic-saved-client-secret", publicAppUrl: origin });
+    featureAvailable = false;
+    assert.equal((await settings.getGoogleOAuthSettings()).enabled, false);
+    featureAvailable = true;
+    stored.googleOAuthEnabled = false;
+    assert.equal((await settings.getGoogleOAuthSettings()).enabled, false);
+  } finally {
+    for (const name of names) {
+      if (previous[name] === undefined) delete process.env[name];
+      else process.env[name] = previous[name];
+    }
+  }
 });
