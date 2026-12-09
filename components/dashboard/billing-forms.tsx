@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
-import { MarkdownTextarea } from "@/components/ui/markdown-textarea";
+import { PlanDescriptionEditor } from "@/components/dashboard/plan-description-editor";
 
 type Option = { id: string; name: string };
 type Payload = Record<string, string | number | boolean | null>;
@@ -52,6 +52,7 @@ type EditablePlan = {
   id: string;
   name: string;
   description: string;
+  descriptionRich?: string | null;
   priceCents: number;
   periodDays: number;
   maxActiveEvents: number | null;
@@ -63,9 +64,8 @@ type EditablePlan = {
 
 export function PlanEditor({ plan, modality }: { plan?: EditablePlan; modality?: "monthly" | "package" }) {
   const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLDivElement>(null);
   const { pending, send } = useBillingChange("planos");
-  const title = plan ? "Editar plano" : modality === "package" ? "Novo pacote avulso" : "Novo plano mensal";
+  const title = plan ? "Editar plano" : modality === "package" ? "Novo pacote" : "Novo plano";
 
   async function save(fields: Payload) {
     const target: Payload = plan ? { action: "update", id: plan.id } : { action: "create" };
@@ -74,13 +74,13 @@ export function PlanEditor({ plan, modality }: { plan?: EditablePlan; modality?:
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!pending) setOpen(next); }}>
-      <div ref={triggerRef} className="inline-flex"><DialogTrigger render={<Button variant={plan ? "outline" : "default"} size={plan ? "default" : "lg"} />}>
+      <div className="inline-flex min-w-0"><DialogTrigger render={<Button variant={plan ? "outline" : "default"} size="default" />}>
         {plan ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />}
         {plan ? "Editar" : title}
         {plan && <span className="sr-only"> {plan.name}</span>}
       </DialogTrigger></div>
-      {!plan && <ContextualAction anchor={triggerRef} label={title} onClick={() => setOpen(true)} hidden={open} />}
-      <DialogContent showCloseButton={false} className="sm:max-w-xl">
+
+      <DialogContent showCloseButton={false} className="min-w-0 gap-4 p-4 sm:max-w-xl sm:p-5">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
@@ -103,6 +103,7 @@ function PlanForm({ plan, modality, pending, onSave, onCancel }: {
   const id = useId();
   const kind = plan?.purchaseKind ?? modality ?? "monthly";
   const [description, setDescription] = useState(plan?.description ?? "");
+  const [descriptionRich, setDescriptionRich] = useState(plan?.descriptionRich ?? "");
   const [unlimited, setUnlimited] = useState(plan?.purchaseKind === "monthly" && plan.maxActiveEvents === null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -113,6 +114,7 @@ function PlanForm({ plan, modality, pending, onSave, onCancel }: {
     await onSave({
       name: String(data.get("name")),
       description,
+      descriptionRich,
       priceCents: moneyToCents(data.get("price")),
       periodDays: kind === "manual" ? Number(data.get("days")) : 30,
       maxActiveEvents: kind === "monthly" && unlimited ? null : Number(data.get("limit")),
@@ -122,12 +124,12 @@ function PlanForm({ plan, modality, pending, onSave, onCancel }: {
   }
 
   return <form onSubmit={submit}>
-    <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-2">
+    <fieldset disabled={pending} className="grid min-w-0 gap-3 sm:grid-cols-2">
       <Field label="Nome" htmlFor={`${id}-name`} required className="sm:col-span-2">
         <Input id={`${id}-name`} name="name" defaultValue={plan?.name} required minLength={2} maxLength={100} />
       </Field>
       <div className="min-w-0 sm:col-span-2">
-        <MarkdownTextarea id={`${id}-description`} label="Descrição" value={description} onChange={setDescription} maxLength={400} variant="plan" disabled={pending} />
+        <PlanDescriptionEditor id={`${id}-description`} description={description} rich={descriptionRich} disabled={pending} onChange={(text, rich) => { setDescription(text); setDescriptionRich(rich); }} />
       </div>
       <p className="sm:col-span-2 text-sm font-semibold">{kind === "monthly" ? "Assinatura mensal" : kind === "package" ? "Pacote avulso" : "Ativação administrativa legada"}</p>
       <Field label="Preço (R$)" htmlFor={`${id}-price`} required>
@@ -151,9 +153,9 @@ function PlanForm({ plan, modality, pending, onSave, onCancel }: {
         <p className="sm:col-span-2 rounded-app-lg bg-app-brand-soft px-3 py-2 text-sm text-app-brand-ink">Os créditos deste pacote não expiram. Eles permanecem disponíveis até serem consumidos. A publicação não tem prazo financeiro de validade.</p>
       </>}
     </fieldset>
-    <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-app-line pt-4">
+    <div className="sticky bottom-0 mt-4 grid grid-cols-2 gap-2 border-t border-app-line bg-app-surface py-3 sm:flex sm:justify-end">
       <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>Cancelar</Button>
-      <Button type="submit" disabled={pending}>{pending ? "Salvando…" : plan ? "Salvar alterações" : "Criar plano"}</Button>
+      <Button type="submit" disabled={pending || description.length > 400}>{pending ? "Salvando…" : plan ? "Salvar alterações" : "Criar plano"}</Button>
     </div>
   </form>;
 }

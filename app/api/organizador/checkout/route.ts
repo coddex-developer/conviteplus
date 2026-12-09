@@ -73,6 +73,7 @@ async function handleGET(request: NextRequest) {
         id: String(offer._id),
         name: offer.name,
         description: offer.description,
+        descriptionRich: offer.descriptionRich ?? "",
         purchaseKind: offer.purchaseKind,
         priceCents: offer.priceCents,
         periodDays: offer.periodDays,

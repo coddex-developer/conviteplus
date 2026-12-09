@@ -1,5 +1,5 @@
 import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
-import { MarkdownContent } from "@/components/ui/markdown-content";
+import { PlanDescription } from "@/components/billing/plan-description";
 import Link from "next/link";
 import { CalendarDays, Layers3, Package, SlidersHorizontal } from "lucide-react";
 import { redirect } from "next/navigation";
@@ -40,20 +40,22 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const available = plans.filter((plan) => plan.available).length;
 
   return (
-    <AppPage as="section" className="space-y-6 p-4 sm:p-7">
+    <AppPage as="section" className="min-w-0 space-y-4 sm:space-y-5">
       <PageHeader
-        eyebrow="Cobrança"
         title="Planos e créditos"
-        description="Gerencie assinaturas mensais e pacotes de créditos avulsos."
-        actions={<PlanEditor key={modality} modality={modality} />}
+        description="Gerencie suas ofertas e assinaturas."
+        className="gap-2"
       />
       <BillingNav current="Planos e créditos" />
-      <nav aria-label="Modalidades do catálogo" className="flex flex-wrap gap-2">
-        <Link href="/admin/planos" aria-current={modality === "monthly" ? "page" : undefined} className={`rounded-app-lg border border-app-line px-4 py-2 text-sm font-semibold ${modality === "monthly" ? "bg-app-brand-soft text-app-brand-ink" : "bg-app-surface"}`}>Assinaturas mensais</Link>
-        <Link href="/admin/planos?tipo=avulso" aria-current={modality === "package" ? "page" : undefined} className={`rounded-app-lg border border-app-line px-4 py-2 text-sm font-semibold ${modality === "package" ? "bg-app-brand-soft text-app-brand-ink" : "bg-app-surface"}`}>Créditos avulsos</Link>
+      <nav aria-label="Modalidades do catálogo" className="grid grid-cols-2 gap-1 rounded-app-xl border border-app-line bg-app-surface p-1 sm:w-fit sm:min-w-[22rem]">
+        <Link href="/admin/planos" aria-current={modality === "monthly" ? "page" : undefined} className={`grid min-h-11 min-w-0 place-items-center rounded-app-lg px-2 text-center text-xs font-semibold sm:px-4 sm:text-sm ${modality === "monthly" ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted hover:bg-app-surface-muted"}`}>Mensalidades</Link>
+        <Link href="/admin/planos?tipo=avulso" aria-current={modality === "package" ? "page" : undefined} className={`grid min-h-11 min-w-0 place-items-center rounded-app-lg px-2 text-center text-xs font-semibold sm:px-4 sm:text-sm ${modality === "package" ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted hover:bg-app-surface-muted"}`}>Créditos avulsos</Link>
       </nav>
-      <PublicationCreditCostForm initialCost={publicationCreditCost} />
-
+      {modality === "package" && <PublicationCreditCostForm initialCost={publicationCreditCost} />}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0"><h2 id="plan-catalog" className="font-heading text-base font-semibold text-app-ink">{modality === "package" ? "Pacotes de créditos" : "Planos mensais"}</h2><p className="text-xs text-app-ink-muted">{available} de {plans.length} disponíveis</p></div>
+        <PlanEditor key={modality} modality={modality} />
+      </div>
       {plans.length === 0 ? (
         <EmptyState
           icon={<Layers3 aria-hidden="true" className="size-5" />}
@@ -61,13 +63,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           description="Crie um plano para definir o preço, a capacidade e a modalidade da oferta."
         />
       ) : (
-        <section aria-labelledby="plan-catalog" className="space-y-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-app-line pb-3">
-            <h2 id="plan-catalog" className="font-heading text-lg font-semibold text-app-ink">Catálogo de planos</h2>
-            <p className="text-sm text-app-ink-muted">{available} de {plans.length} disponíveis</p>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <section aria-labelledby="plan-catalog">
+          <div className="grid min-w-0 gap-3 md:grid-cols-2 2xl:grid-cols-3">
             {plans.map((plan) => {
               const { _id, name, priceCents, periodDays, maxActiveEvents, peoplePerEvent, creditValidityDays, publicationPeriodDays } = plan;
               const purchaseKind = plan.purchaseKind ?? "manual";
@@ -77,7 +74,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
 
               return (
                 <AppSurface as="article" key={id} className="flex min-w-0 flex-col overflow-hidden">
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
                     <div className="flex items-center gap-2.5 text-sm font-semibold text-app-ink-muted">
                       <span className="grid size-9 shrink-0 place-items-center rounded-app-lg bg-app-brand-soft text-app-brand-ink">
                         <Icon aria-hidden="true" className="size-4" />
@@ -87,9 +84,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                     <Badge tone={plan.available ? "success" : "neutral"}>{plan.available ? "Disponível" : "Fora da oferta"}</Badge>
                   </div>
 
-                  <div className="flex-1 px-5 pt-4 pb-5">
+                  <div className="min-w-0 flex-1 px-4 py-3">
                     <h3 className="font-heading text-xl font-semibold break-words text-app-ink">{name}</h3>
-                    {description && <MarkdownContent content={description} variant="plan" className="mt-1.5 text-app-ink-muted" />}
+                    <PlanDescription description={description} rich={plan.descriptionRich} className="mt-1.5 text-app-ink-muted" />
                     <p className="mt-4 flex flex-wrap items-baseline gap-x-2">
                       <span className="font-heading text-2xl font-bold text-app-ink tabular-nums">{formatBrl(priceCents)}</span>
                       <span className="text-sm text-app-ink-muted">
@@ -98,7 +95,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                     </p>
                   </div>
 
-                  <dl className="mx-5 mb-5 space-y-2 rounded-app-xl border border-app-line bg-app-surface-muted/40 px-3.5 py-3 text-sm">
+                  <dl className="mx-4 mb-3 space-y-2 rounded-app-lg bg-app-surface-muted/40 px-3 py-2.5 text-sm">
                     <PlanDetail label={purchaseKind === "package" ? "Créditos de publicação" : "Eventos ativos"} value={maxActiveEvents ?? "Ilimitado"} />
                     {peoplePerEvent && <PlanDetail label="Pessoas por evento" value={peoplePerEvent} />}
                     {purchaseKind === "package" && (
@@ -109,9 +106,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                     )}
                   </dl>
 
-                  <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-app-line px-5 py-3.5">
+                  <footer className="flex flex-wrap items-center gap-1.5 border-t border-app-line px-3 py-2 sm:justify-between">
                     <PlanEditor plan={{
-                      id, name, description, priceCents, periodDays, maxActiveEvents: maxActiveEvents ?? null, purchaseKind,
+                      id, name, description, descriptionRich: plan.descriptionRich, priceCents, periodDays, maxActiveEvents: maxActiveEvents ?? null, purchaseKind,
                       peoplePerEvent: peoplePerEvent ?? undefined, creditValidityDays, publicationPeriodDays,
                     }} />
                     <PlanAvailability id={id} available={plan.available} />

@@ -6,11 +6,13 @@ import { getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
 import { recordAudit } from "@/lib/audit";
 import { withDbTransaction } from "@/lib/db-transaction";
 import PlanDB from "@/models/PlanDB";
+import { decodePlanDocument, encodePlanDocument, PLAN_DOCUMENT_LIMIT } from "@/lib/billing/plan-description";
 
 const planId = z.string().regex(/^[a-f0-9]{24}$/i);
 const planFields = z.object({
   name: z.string().trim().min(2).max(100),
   description: z.string().trim().max(400),
+  descriptionRich: z.string().max(PLAN_DOCUMENT_LIMIT).refine(value => !value || Boolean(decodePlanDocument(value)), { message: "Descrição formatada inválida." }).optional(),
   priceCents: z.number().int().min(0).max(10_000_000),
   periodDays: z.number().int().min(1).max(3660),
   creditValidityDays: z.number().int().min(1).max(3660).optional(),
@@ -30,7 +32,7 @@ const schema = z.discriminatedUnion("action", [
 function normalizePlan(data: z.infer<typeof planFields>) {
   return {
     name: data.name,
-    description: data.description,
+    ...(data.descriptionRich ? encodePlanDocument(decodePlanDocument(data.descriptionRich))! : { description: data.description, descriptionRich: "" }),
     priceCents: data.priceCents,
     periodDays: data.purchaseKind === "manual" ? data.periodDays : 30,
     maxActiveEvents: data.maxActiveEvents,
@@ -91,6 +93,6 @@ async function handlePOST(request: NextRequest) {
 export const POST = withApiContract({
   method: "POST", route: "/api/admin/planos", kind: "private",
   async authorize(request) { const actor = await getFreshAdminSession(request); return actor ? { subject: actor.id } : null; },
-  body: { type: "json", maxBytes: 8192 }, origin: "same-origin",
+  body: { type: "json", maxBytes: 65536 }, origin: "same-origin",
   rate: { limit: 20, seconds: 60 },
 }, handlePOST);

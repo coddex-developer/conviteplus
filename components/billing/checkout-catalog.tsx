@@ -1,5 +1,5 @@
 import { AppSurface } from "@/components/ui/app-surfaces";
-import { MarkdownContent } from "@/components/ui/markdown-content";
+import { PlanDescription } from "@/components/billing/plan-description";
 import { ControlButton } from "@/components/ui/controls";
 import { requestTimeMs } from "@/lib/server-request-time";
 import { BillingComingSoon } from "@/components/billing/billing-coming-soon";
@@ -51,7 +51,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
                 <div className="min-w-0 space-y-2">
                   <p className="inline-flex rounded-full bg-white/60 px-3 py-1 text-xs font-semibold dark:bg-black/20">{monthly ? "Plano mensal" : "Créditos"}</p>
                   <h3 className="break-words font-heading text-2xl font-bold leading-tight">{plan.name}</h3>
-                  {plan.description && <MarkdownContent content={plan.description} variant="plan" />}
+                  <PlanDescription description={plan.description} rich={plan.descriptionRich} />
                 </div>
                 {monthly ? <PremiumCrown size={88} className="shrink-0" /> : <CreditCoins size={88} className="shrink-0" />}
               </div>
