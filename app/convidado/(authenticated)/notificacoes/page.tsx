@@ -1,11 +1,12 @@
 import { GuestNotificationBell } from "@/components/guest/guest-notification-bell";
 import { PageHeader } from "@/components/ui/page-header";
+import { AppPage } from "@/components/ui/app-surfaces";
 
 export default function Page() {
   return (
-    <main className="mx-auto max-w-4xl space-y-5 px-4 py-8">
-      <PageHeader eyebrow="Atualizações" title="Notificações" description="Acompanhe convites, respostas e novas atualizações." />
+    <AppPage className="space-y-5">
+      <PageHeader eyebrow="Atualizações" title="Notificações" description="Acompanhe respostas, decisões do organizador e mensagens de atendimento. Abra o evento para consultar os detalhes." />
       <GuestNotificationBell fullPage />
-    </main>
+    </AppPage>
   );
 }

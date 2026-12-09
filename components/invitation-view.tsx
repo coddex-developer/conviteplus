@@ -6,6 +6,8 @@ import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { formatDateTime } from "@/lib/date-format";
 import { toast } from "sonner";
+import { saveInvitationResponse } from "@/features/guest/ui/invitation-response";
+import { useResponseFeedback } from "@/features/guest/ui/use-response-feedback";
 import {
   Check,
   Clock3,
@@ -65,10 +67,10 @@ const responseOptions: {
 ];
 
 type Props =
-  | { id: string; invitationToken: string; loginReturnTo: string; dashboardMode?: boolean; previewEvent?: never; effectRun?: never }
-  | { previewEvent: InvitationViewEvent; id?: never; invitationToken?: never; loginReturnTo?: never; dashboardMode?: never; effectRun?: number };
+  | { id: string; invitationToken: string; loginReturnTo: string; dashboardMode?: boolean; dashboardReturnTo?: string; previewEvent?: never; effectRun?: never }
+  | { previewEvent: InvitationViewEvent; id?: never; invitationToken?: never; loginReturnTo?: never; dashboardMode?: never; dashboardReturnTo?: never; effectRun?: number };
 
-export function InvitationView({ id: routeId, invitationToken = "", loginReturnTo = "/", previewEvent, effectRun = 0, dashboardMode = false }: Props) {
+export function InvitationView({ id: routeId, invitationToken = "", loginReturnTo = "/", previewEvent, effectRun = 0, dashboardMode = false, dashboardReturnTo = "/convidado/convites" }: Props) {
   const previewMode = Boolean(previewEvent);
   const id = routeId ?? previewEvent?._id ?? "";
   const [loadedInvite, setLoadedInvite] = useState<{ event: InvitationViewEvent; token: string } | null>(null);
@@ -91,6 +93,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const [giftsOpen, setGiftsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const submittingRef = useRef(false);
+  const { id: responseErrorId, errorRef: responseErrorRef, resultRef: responseResultRef, error: responseError, setError: setResponseError, saved: announceResponseSaved } = useResponseFeedback();
   const [notFound, setNotFound] = useState(false);
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const [googleClientId, setGoogleClientId] = useState("");
@@ -322,6 +325,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     formEvent.preventDefault();
     if (previewMode || !event || closed || submittingRef.current) return;
     if (!status) {
+      setResponseError("Escolha uma resposta antes de continuar.");
       toast.error("Escolha uma resposta antes de continuar");
       return;
     }
@@ -334,31 +338,18 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
 
     if (!loggedIn || checkingGuestSession) {
       submittingRef.current = false;
+      setResponseError("Entre na sua conta antes de enviar uma resposta.");
       toast.error("Entre na sua conta antes de enviar uma resposta.");
       return;
     }
 
     setSaving(true);
+    setResponseError("");
     try {
-      const response = await fetch(`/api/rsvp/${event._id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          status,
-          companionCount: effectiveCompanionCount,
-          childCompanionCount: Math.min(childCompanionCount, effectiveCompanionCount),
-          invitationToken,
-          answers,
-        }),
-      });
-      const data = (await response.json()) as { message?: string };
-      if (!response.ok) {
-        throw new Error(
-          data.message ?? "Não foi possível enviar sua resposta.",
-        );
-      }
+      await saveInvitationResponse(event._id, { name, status, companionCount: effectiveCompanionCount,
+        childCompanionCount: Math.min(childCompanionCount, effectiveCompanionCount), invitationToken, answers });
       setSuccess(true);
+      announceResponseSaved();
       if (status === "confirmed") setCelebrationRun(value => value + 1);
       window.dispatchEvent(new Event("guest-notifications-changed"));
       clearRsvpDraft(event._id);
@@ -370,6 +361,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
             : "Registramos que você não poderá comparecer.",
       });
     } catch (submitError) {
+      setResponseError(submitError instanceof Error ? submitError.message : "Não foi possível enviar sua resposta. Tente novamente.");
       toast.error("Não foi possível enviar sua resposta", {
         description:
           submitError instanceof Error
@@ -465,7 +457,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         />
       )}
 
-      {dashboardMode && <div className="mx-auto max-w-7xl px-4 pt-4"><Link className="text-sm font-semibold text-app-brand-ink" href="/convidado/convites">Voltar aos meus convites</Link></div>}
+      {dashboardMode && <div className="mx-auto max-w-7xl px-4 pt-4"><Link className="text-sm font-semibold text-app-brand-ink" href={dashboardReturnTo}>Voltar aos meus convites</Link></div>}
       {openingVisible && invitationDesign.opening !== "none" && <InvitationOpening key={openingKey} mode={invitationDesign.opening} colors={invitationDesign.colors} title={event.eventName} compact={previewMode || dashboardMode} onReveal={() => setOpenedKey(openingKey)} />}
       <div className={`invitation-page @container ${openedKey === openingKey ? "invite-revealed" : ""}`} hidden={openingVisible}>
         <div className="invitation-page__grid">
@@ -485,7 +477,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
             } as React.CSSProperties}
           >
             {success ? (
-              <div className="invitation-rsvp-panel__result">
+              <div className="invitation-rsvp-panel__result" ref={responseResultRef} tabIndex={-1} role="status" aria-live="polite">
                 <span className="invitation-rsvp-panel__result-icon">
                   {status === "declined" ? <X aria-hidden="true" /> : <Check aria-hidden="true" />}
                 </span>
@@ -548,7 +540,8 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                     </Link>
                   </div>
                 ) : (
-                <form className="invitation-rsvp-form" onSubmit={submitResponse}>
+                <form className="invitation-rsvp-form" onSubmit={submitResponse} aria-busy={saving} aria-describedby={responseError ? responseErrorId : undefined}>
+                  {responseError && <p id={responseErrorId} ref={responseErrorRef} role="alert" tabIndex={-1}>{responseError}</p>}
                   <fieldset>
                     <legend className="sr-only">Escolha sua resposta</legend>
                     <div className="invitation-response-options">
@@ -562,6 +555,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                             data-status={option.value}
                             data-selected={selected ? "true" : undefined}
                             key={option.value}
+                            disabled={saving}
                             onClick={() => {
                               setStatus(option.value);
                               if (option.value !== "confirmed") {
@@ -602,6 +596,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                       </span>
                       {question.type === "choice" ? (
                         <InvitationSelect
+                          disabled={saving}
                           required={question.required}
                           value={answers[question.id] ?? ""}
                           onChange={(change) => setAnswers((current) => ({ ...current, [question.id]: change.target.value }))}
@@ -611,6 +606,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
                         </InvitationSelect>
                       ) : (
                         <InvitationTextarea
+                          disabled={saving}
                           maxLength={500}
                           required={question.required}
                           value={answers[question.id] ?? ""}

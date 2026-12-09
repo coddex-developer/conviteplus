@@ -9,6 +9,7 @@ import { formatEventDate } from "@/lib/date-format";
 import { SupportNotices, useSupportNotices } from "@/components/support/support-notices";
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { formatDateTimeInTimeZone } from "@/lib/timezone";
 import {
   Dialog,
   DialogContent,
@@ -55,7 +56,9 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
   const support = useSupportNotices("guest");
   const unread = unreadCount + support.count;
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const revision = useRef(0);
+  const invalidateNotifications = useCallback(() => { revision.current++; }, []);
 
   const loadNotifications = useCallback(async () => {
     const sequence = ++revision.current;
@@ -83,6 +86,7 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
     if (sequence !== revision.current) return;
     setNotifications(data.notifications);
     setUnreadCount(data.unreadCount);
+    setLoadError("");
     return data;
   }, [router]);
 
@@ -143,6 +147,7 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
   useEffect(() => {
     const initialLoad = window.setTimeout(() => {
       void loadNotifications().catch((error: unknown) => {
+        setLoadError(error instanceof Error ? error.message : "Tente novamente.");
         toast.error("Não foi possível carregar suas notificações", {
           description:
             error instanceof Error ? error.message : "Tente novamente.",
@@ -150,9 +155,8 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
       }).finally(() => setLoading(false));
     }, 0);
     const refresh = () => {
-      void loadNotifications().catch((error: unknown) => {
-        console.error("Falha ao atualizar notificações do convidado:", error);
-      });
+      if (document.hidden) return;
+      void loadNotifications().catch(() => setLoadError("Não foi possível atualizar agora. As informações abaixo podem estar desatualizadas."));
     };
     const interval = window.setInterval(refresh, 15_000);
     window.addEventListener("focus", refresh);
@@ -164,11 +168,13 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
       window.removeEventListener("focus", refresh);
       window.removeEventListener("guest-notifications-changed", refresh);
       document.removeEventListener("visibilitychange", refresh);
+      invalidateNotifications();
     };
-  }, [loadNotifications]);
+  }, [loadNotifications, invalidateNotifications]);
 
   const activity = (
     <>
+    {loadError && <div role="alert" className="mb-4 space-y-2 rounded-xl border border-app-warning bg-app-warning-soft p-4 text-sm text-app-warning-ink"><p>{loadError}</p><Button type="button" variant="outline" onClick={() => void loadNotifications().catch(() => setLoadError("Ainda não foi possível atualizar. Tente novamente em instantes."))}>Tentar novamente</Button></div>}
     <div className="mb-4 flex flex-wrap justify-end gap-2">
       {fullPage && (
         <Button disabled={unreadCount === 0} size="sm" variant="outline" onClick={() => void openNotifications()}>
@@ -188,7 +194,7 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
     <div className="space-y-3">
       {loading ? <PageSpinner mode="section" label="Carregando notificações" /> : notifications.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          Nenhuma notificação para exibir.
+          Nenhuma atualização por enquanto. Seus convites e ingressos continuam disponíveis nas respectivas áreas.
         </p>
       ) : (
         notifications.map((notification) => (
@@ -222,7 +228,7 @@ export function GuestNotificationBell({ fullPage = false }: { fullPage?: boolean
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
               <p className="text-xs text-muted-foreground">
                 Atualizado em{" "}
-                {new Date(notification.updatedAt).toLocaleString("pt-BR")}
+                {formatDateTimeInTimeZone(notification.updatedAt)}
               </p>
               {(notification.status === "approved" || notification.event.published) && (
                 <Link className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"

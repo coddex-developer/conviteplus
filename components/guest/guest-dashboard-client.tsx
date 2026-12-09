@@ -1,5 +1,5 @@
 "use client";
-import { ControlButton, ControlInput } from "@/components/ui/controls";
+import { ControlButton, ControlInput, ControlSelect } from "@/components/ui/controls";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -8,7 +8,6 @@ import {
   ChevronRight,
   MapPin,
   Search,
-  Sparkles,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,9 +16,10 @@ import { formatEventDate } from "@/lib/date-format";
 import { EventCore, GuestStatus } from "@/lib/event-management-types";
 import type { GuestAccount } from "@/components/guest/guest-account-settings-dialog";
 import { useGuestSettings } from "@/components/guest/contexts/GuestSettingsContext";
-import { GuestProfileModal } from "@/components/guest/guest-profile-modal";
-import { GuestDashboardSummary } from "@/components/guest/guest-dashboard-summary";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
+import { PageHeader } from "@/components/ui/page-header";
+import { guestEventFilter, guestEventMatches, guestEventTime, guestFilterHref, needsGuestResponse, sortGuestEvents } from "@/features/guest/ui/guest-presentation";
 
 type GuestResponse = {
   _id: string;
@@ -60,10 +60,10 @@ const requestLabels: Record<ParticipationRequest["status"], string> = {
   rejected: "Pedido não aprovado",
 };
 
-export function GuestDashboardClient({ view = "overview" }: { view?: "overview" | "events" } = {}) {
+export function GuestDashboardClient({ view = "overview", ticketingEnabled = false }: { view?: "overview" | "events"; ticketingEnabled?: boolean } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { account, setAccount, openSettings } = useGuestSettings();
+  const { account, openSettings } = useGuestSettings();
   const [now, setNow] = useState(0);
   const [data, setData] = useState<GuestDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,8 +71,8 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
   const dashboardRequest = useRef<AbortController | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [cancellingRequestId, setCancellingRequestId] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [profileOpen, setProfileOpen] = useState(false);
+  const searchQuery = (searchParams.get("q") ?? "").slice(0, 100);
+  const selectedFilter = guestEventFilter(searchParams.get("status"));
 
   const loadDashboard = useCallback(async () => {
     dashboardRequest.current?.abort();
@@ -117,12 +117,6 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
 
   useEffect(() => () => dashboardRequest.current?.abort(), []);
 
-  useEffect(() => {
-    if (view === "events" || account.migrationRequired || account.phone) return;
-    const timer = window.setTimeout(() => setProfileOpen(true), 0);
-    return () => window.clearTimeout(timer);
-  }, [account.migrationRequired, account.phone, view]);
-
   const refreshDashboard = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -155,7 +149,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
       }
       toast.success("Pedido cancelado", { description: result.message });
       void loadDashboard().catch((error: unknown) => {
-        toast.error("Pedido cancelado, mas o dashboard não foi atualizado", {
+        toast.error("Pedido cancelado, mas a lista não foi atualizada", {
           description:
             error instanceof Error ? error.message : "Atualize a página.",
         });
@@ -179,9 +173,9 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
 
   const filteredResponses = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase("pt-BR");
-    if (!query || !data) return data?.responses ?? [];
-    return data.responses.filter((item) =>
-      (item.event.deadlinePassed || confirmationDeadlinePassed(item.event.rsvpDeadline, now) ? [item.event.eventName] : [
+    if (!data) return [];
+    return sortGuestEvents(data.responses, now).filter((item) =>
+      guestEventMatches(item, selectedFilter, now) && (item.event.deadlinePassed || confirmationDeadlinePassed(item.event.rsvpDeadline, now) ? [item.event.eventName] : [
         item.event.eventName,
         item.event.addressOfEvent,
         item.event.city,
@@ -192,7 +186,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
         .toLocaleLowerCase("pt-BR")
         .includes(query),
     );
-  }, [data, searchQuery, now]);
+  }, [data, searchQuery, selectedFilter, now]);
 
   if (loading) {
     return <PageSpinner label={loadedCount ? `Carregando seus convites: ${loadedCount} encontrados` : "Carregando painel do convidado"} />;
@@ -227,7 +221,7 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
             : googleError === "configuration"
               ? "O acesso com Google está indisponível. Tente novamente ou entre com um código de e-mail."
               : googleError === "identity"
-                ? "O Google não confirmou sua identidade. Tente novamente ou confira a configuração do OAuth."
+                ? "O Google não confirmou sua identidade. Tente novamente ou entre com um código por e-mail."
                 : googleError === "cancelled"
                   ? "O vínculo com Google foi cancelado."
                   : googleError === "state"
@@ -237,306 +231,59 @@ export function GuestDashboardClient({ view = "overview" }: { view?: "overview" 
                       : googleError
                         ? "Não foi possível vincular o Google. Tente novamente."
                         : "";
-  const confirmedResponses = data.responses.filter(
-    (response) => response.status === "confirmed",
-  ).length;
-  const pendingResponses = data.responses.filter(
-    (response) => response.status === "pending" || response.status === "maybe",
-  ).length;
-  const createInvitationHref =
-    "/entrar?next=" + encodeURIComponent("/organizador/eventos/novo");
+  const ordered = sortGuestEvents(data.responses, now);
+  const nextEvent = ordered.find(row => row.status !== "declined" && guestEventTime(row.event) >= now);
+  const pending = ordered.filter(row => needsGuestResponse(row, now));
+  const visible = view === "overview" ? ordered.filter(row => guestEventTime(row.event) >= now).slice(0, 4) : filteredResponses;
+  const currentList = guestFilterHref("/convidado/convites", searchQuery, selectedFilter);
+  const detailHref = (id: string) => `/convidado/convites/${id}?${new URLSearchParams({ returnTo: currentList })}`;
 
-  return (
-    <main className="min-h-[calc(100vh-68px)] bg-app-canvas text-app-ink">
+  return <AppPage className="space-y-7" data-guest-journey={view}>
+    <PageHeader eyebrow="Área do convidado" title={view === "events" ? "Meus convites" : `Olá${account.name ? `, ${account.name}` : ""}!`}
+      description={view === "events" ? "Encontre seus eventos e consulte a resposta registrada em cada convite." : "Seu próximo compromisso e as respostas que ainda precisam de atenção."}
+      actions={ticketingEnabled ? <Link href="/convidado/ingressos" className="inline-flex min-h-11 items-center rounded-xl border border-app-line bg-app-surface px-4 text-sm font-semibold">Abrir meus ingressos</Link> : undefined} />
+    {googleErrorMessage && <p className="rounded-xl border border-app-warning bg-app-warning-soft p-4 text-sm text-app-warning-ink" role="alert">{googleErrorMessage}</p>}
 
-      <div className="mx-auto w-full max-w-5xl flex-1 px-4 pb-14 pt-7 sm:px-6 sm:pt-10">
-        {view === "events" ? (
-          <header className="cp-enter mb-7">
-            <p className="text-xs font-semibold tracking-[0.16em] text-app-brand-ink uppercase">Sua agenda</p>
-            <h1 className="mt-2 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">Meus convites</h1>
-          </header>
-        ) : (
-          <>
-            <section className="cp-enter relative overflow-hidden rounded-[2rem] border border-app-line bg-app-surface p-5 shadow-app-sm sm:p-8">
-              <div aria-hidden="true" className="absolute inset-y-0 right-0 w-2/5 bg-[radial-gradient(circle_at_70%_35%,var(--app-brand-soft),transparent_55%),radial-gradient(circle_at_95%_80%,var(--app-accent-soft),transparent_45%)]" />
-              <div className="relative">
-              <span className="rounded-full bg-app-brand-soft px-2.5 py-1 text-[10px] font-bold tracking-wide text-app-brand-ink sm:inline-flex">
-                ÁREA DO CONVIDADO
-              </span>
-              <div className="mt-2 flex items-center gap-4">
-                {account.googlePicture ? (
-                  <span
-                    aria-label={`Foto do perfil de ${account.name || "convidado"}`}
-                    className="size-14 shrink-0 rounded-full border-2 border-background bg-cover bg-center shadow-md"
-                    role="img"
-                    style={{
-                      backgroundImage: `url(${JSON.stringify(account.googlePicture)})`,
-                    }}
-                  />
-                ) : null}
-                <h1 className="truncate font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-                  Olá{account.name ? `, ${account.name}` : ""}!
-                </h1>
-              </div>
-              <p className="mt-2 text-sm text-app-ink-muted">
-                Gerencie suas presenças e pedidos de participação.
-              </p>
-              </div>
-            </section>
+    {view === "overview" && <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <AppSurface aria-labelledby="next-event-title" className="space-y-4 p-5 sm:p-6">
+        <p className="text-xs font-semibold uppercase tracking-wide text-app-brand-ink">Próximo evento</p>
+        {nextEvent ? <>
+          <h2 id="next-event-title" className="break-words font-heading text-2xl font-semibold">{nextEvent.event.eventName}</h2>
+          <p className="flex items-center gap-2 text-sm"><CalendarDays aria-hidden="true" className="size-4 shrink-0" />{formatEventDate(nextEvent.event.dateOfEvent)} · {nextEvent.event.timeOfEvent}</p>
+          <p className="text-sm text-app-ink-muted">Sua resposta: <strong className="text-app-ink">{responseLabels[nextEvent.status]}</strong></p>
+          <Link href={detailHref(nextEvent.eventId)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-app-brand px-4 text-sm font-semibold text-app-brand-fg">{needsGuestResponse(nextEvent, now) ? "Responder ao convite" : "Ver detalhes do evento"}<ChevronRight aria-hidden="true" className="size-4" /></Link>
+        </> : <><h2 id="next-event-title" className="font-heading text-xl font-semibold">Sua agenda está livre</h2><p className="text-sm leading-6 text-app-ink-muted">Os convites vinculados ao seu e-mail aparecerão aqui. Se recebeu um link, abra-o para responder.</p><Link href="/convidado/convites" className="inline-flex min-h-11 items-center text-sm font-semibold text-app-brand-ink">Consultar todos os convites</Link></>}
+      </AppSurface>
+      <AppSurface aria-labelledby="pending-events-title" className="p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-3"><h2 id="pending-events-title" className="font-heading text-lg font-semibold">Respostas pendentes</h2><span className="rounded-full bg-app-warning-soft px-3 py-1 text-sm font-semibold text-app-warning-ink">{pending.length}</span></div>
+        {pending.length ? <ul className="mt-3 divide-y divide-app-line">{pending.slice(0, 3).map(row => <li key={row._id}><Link href={detailHref(row.eventId)} className="flex min-h-14 items-center justify-between gap-3 py-3 text-sm"><span className="min-w-0"><span className="block break-words font-semibold">{row.event.eventName}</span><span className="mt-1 block text-xs text-app-ink-muted">{formatEventDate(row.event.dateOfEvent)} · {row.status === "maybe" ? "Você respondeu talvez" : "Sua resposta ainda não foi enviada"}</span></span><ChevronRight aria-hidden="true" className="size-4 shrink-0" /></Link></li>)}</ul> : <p className="mt-3 text-sm leading-6 text-app-ink-muted">Nenhuma resposta pendente. Você pode rever suas presenças nos detalhes de cada evento.</p>}
+        {pending.length > 3 && <Link href="/convidado/convites?status=pending" className="inline-flex min-h-11 items-center text-sm font-semibold text-app-brand-ink">Ver as {pending.length} pendências</Link>}
+      </AppSurface>
+    </div>}
 
-            {googleErrorMessage && (
-              <p
-                className="mt-5 rounded-xl border border-app-warning/25 bg-app-warning/10 p-3 text-sm leading-5 text-app-warning-ink"
-                role="alert"
-              >
-                {googleErrorMessage}
-              </p>
-            )}
+    <section aria-labelledby="guest-events-title" className="space-y-4" id="my-events">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="guest-events-title" className="font-heading text-xl font-semibold">{view === "overview" ? "Próximos convites" : "Seus eventos"}</h2>{view === "overview" && <Link href="/convidado/convites" className="inline-flex min-h-11 items-center text-sm font-semibold text-app-brand-ink">Ver todos ({data.responses.length})</Link>}</div>
+      {view === "events" && <AppSurface as="form" key={searchParams.toString()} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end" onSubmit={event => {
+        event.preventDefault(); const values = new FormData(event.currentTarget);
+        router.replace(guestFilterHref("/convidado/convites", String(values.get("q") ?? ""), guestEventFilter(String(values.get("status") ?? ""))), { scroll: false });
+      }}>
+        <label className="block space-y-1.5 text-sm font-medium"><span>Buscar convite</span><span className="relative block"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3 size-4 text-app-ink-muted" /><ControlInput name="q" defaultValue={searchQuery} maxLength={100} type="search" placeholder="Evento, local ou cidade" className="min-h-11 w-full rounded-xl border border-app-line bg-app-surface py-2 pl-9 pr-3" /></span></label>
+        <label className="block space-y-1.5 text-sm font-medium"><span>Mostrar</span><ControlSelect name="status" defaultValue={selectedFilter} className="min-h-11 w-full rounded-xl border border-app-line bg-app-surface px-3"><option value="all">Todos os convites</option><option value="upcoming">Próximos eventos</option><option value="pending">Respostas pendentes</option><option value="confirmed">Presença confirmada</option><option value="past">Eventos anteriores</option></ControlSelect></label>
+        <ControlButton type="submit" className="min-h-11 rounded-xl bg-app-brand px-4 font-semibold text-app-brand-fg">Aplicar filtros</ControlButton>
+        {(searchQuery || selectedFilter !== "all") && <div className="flex flex-wrap items-center justify-between gap-2 text-sm sm:col-span-3"><p role="status">{visible.length} convite(s) encontrado(s).</p><Link href="/convidado/convites" className="inline-flex min-h-11 items-center font-semibold text-app-brand-ink">Limpar filtros</Link></div>}
+      </AppSurface>}
+      {visible.length === 0 ? <AppSurface className="space-y-2 p-6"><h3 className="font-semibold">{data.responses.length ? "Nenhum convite nesta seleção" : "Seus convites aparecerão aqui"}</h3><p className="text-sm leading-6 text-app-ink-muted">{data.responses.length ? "Altere os filtros ou consulte todos os convites, incluindo eventos anteriores." : "Abra o link enviado pelo organizador e use este mesmo e-mail para confirmar sua presença."}</p><Link href={data.responses.length ? "/convidado/convites" : "/ajuda"} className="inline-flex min-h-11 items-center text-sm font-semibold text-app-brand-ink">{data.responses.length ? "Ver todos os convites" : "Como acessar um convite"}</Link></AppSurface> : <AppSurface className="divide-y divide-app-line overflow-hidden">
+        {visible.map(item => <Link key={item._id} href={detailHref(item.eventId)} className="group flex min-w-0 flex-col gap-3 p-4 hover:bg-app-surface-muted sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="min-w-0"><h3 className="break-words font-heading text-lg font-semibold">{item.event.eventName}</h3><p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-app-ink-muted"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="size-4" />{formatEventDate(item.event.dateOfEvent)} · {item.event.timeOfEvent}</span>{!item.event.deadlinePassed && <span className="inline-flex items-center gap-1.5"><MapPin aria-hidden="true" className="size-4" />{item.event.city}, {item.event.state}</span>}</p></div>
+          <div className="flex shrink-0 items-center justify-between gap-4"><span className="rounded-full bg-app-surface-muted px-3 py-1 text-xs font-semibold">{responseLabels[item.status]}</span><span className="inline-flex items-center gap-1 text-sm font-semibold text-app-brand-ink">{needsGuestResponse(item, now) ? "Responder" : "Detalhes"}<ChevronRight aria-hidden="true" className="size-4" /></span></div>
+        </Link>)}
+      </AppSurface>}
+    </section>
 
-            {!account.phone && (
-              <section
-                aria-labelledby="contact-phone-heading"
-                className="mt-6 flex flex-col gap-4 rounded-2xl border border-app-warning/25 bg-app-warning/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
-              >
-                <div>
-                  <h2
-                    className="font-heading text-lg font-semibold"
-                    id="contact-phone-heading"
-                  >
-                    Adicione um telefone para contato
-                  </h2>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    O telefone é opcional e pode
-                    ser adicionado agora ou depois nas configurações da conta.
-                  </p>
-                </div>
-                <ControlButton
-                  className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-                  onClick={openSettings}
-                  type="button"
-                >
-                  Adicionar telefone
-                </ControlButton>
-              </section>
-            )}
-
-            {data.googleOAuthEnabled &&
-              !account.googleLinked && (
-                <section
-                  aria-labelledby="google-link-heading"
-                  className="mt-6 flex flex-col gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
-                >
-                  <div>
-                    <h2
-                      className="font-heading text-lg font-semibold"
-                      id="google-link-heading"
-                    >
-                      Vincule sua conta Google
-                    </h2>
-                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                      Conecte o Google para entrar novamente após sua sessão
-                      expirar. Seus eventos, respostas e pedidos serão preservados.
-                    </p>
-                  </div>
-                  <a
-                    className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-                    href="/api/guest/auth/google?mode=link"
-                  >
-                    Vincular Google
-                  </a>
-                </section>
-              )}
-          </>
-        )}
-
-        {view === "overview" && (
-          <GuestDashboardSummary received={data.responses.length} confirmed={confirmedResponses} pending={pendingResponses} />
-        )}
-
-        <section className="mt-9 scroll-mt-24" id="my-events">
-          <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            {data.responses.length > 0 && (
-              <label className="relative block w-full sm:max-w-sm">
-                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <ControlInput
-                  aria-label="Buscar nos meus eventos"
-                  className="h-11 w-full rounded-xl border border-border bg-card pl-10 pr-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10"
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Buscar evento, local ou cidade..."
-                  type="search"
-                  value={searchQuery}
-                />
-              </label>
-            )}
-          </div>
-          {data.responses.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-card/70 px-5 py-10 text-center">
-              <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <CalendarDays className="size-5" />
-              </span>
-              <p className="mt-4 font-medium">
-                Ainda não há eventos na sua lista
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Explore os eventos públicos e solicite participação.
-              </p>
-              <Link
-                className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-                href="/"
-              >
-                Ver eventos
-              </Link>
-            </div>
-          ) : filteredResponses.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-card/70 px-5 py-10 text-center">
-              <p className="font-medium">Nenhum evento encontrado</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Tente buscar por outro nome, data ou local.
-              </p>
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {filteredResponses.map((item) => (item.event.deadlinePassed || confirmationDeadlinePassed(item.event.rsvpDeadline, now) ? (
-                <Link key={item._id} href={`/convidado/convites/${item.eventId}`} className="rounded-2xl border border-app-line bg-app-surface p-4 shadow-app-xs"><h3 className="font-heading font-semibold break-words">{item.event.eventName}</h3><p className="mt-2 text-sm text-app-ink-muted">As confirmações deste evento foram encerradas.</p></Link>
-              ) : (
-                <Link
-                  aria-label={`Ver detalhes do evento ${item.event.eventName}`}
-                  className="group w-full overflow-hidden rounded-2xl border border-border/70 bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  href={`/convidado/convites/${item.eventId}`}
-                  key={item._id}
-                >
-                  <div
-                    aria-hidden="true"
-                    className="relative h-36 bg-muted bg-cover bg-center transition duration-500 group-hover:scale-[1.02]"
-                    style={{
-                      backgroundImage: `linear-gradient(0deg, rgb(15 23 42 / 70%), rgb(15 23 42 / 0%)), url("${item.event.image}")`,
-                    }}
-                  >
-                    <span className="absolute right-3 bottom-3 left-3 line-clamp-1 font-heading text-lg font-semibold text-white">
-                      {item.event.eventName}
-                    </span>
-                  </div>
-                  <div className="space-y-3 p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-                        <CalendarDays className="size-4 shrink-0 text-primary" />
-                        <span className="truncate">
-                          {formatEventDate(item.event.dateOfEvent)} ·{" "}
-                          {item.event.timeOfEvent}
-                        </span>
-                      </span>
-                      <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
-                        {responseLabels[item.status]}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-                        <MapPin className="size-4 shrink-0 text-primary" />
-                        <span className="truncate">
-                          {item.event.city}, {item.event.state}
-                        </span>
-                      </span>
-                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
-                        Detalhes
-                        <ChevronRight className="size-4" />
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              )))}
-            </div>
-          )}
-        </section>
-
-        {view === "overview" && (
-          <section className="relative mt-9 overflow-hidden rounded-[2rem] bg-app-brand-ink px-6 py-8 text-app-canvas shadow-app-lg sm:px-9 sm:py-10">
-            <div aria-hidden="true" className="decorative-background decorative-background-guest" />
-            <div className="relative grid items-center gap-8 sm:grid-cols-[1fr_auto]">
-              <div className="max-w-xl">
-                <p className="text-[11px] font-bold tracking-[0.18em] text-app-canvas/85">
-                  SEU PRÓXIMO MOMENTO ESPECIAL
-                </p>
-                <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-                  Agora é a sua vez de celebrar.
-                </h2>
-                <p className="mt-4 max-w-lg text-sm leading-6 text-white/75 sm:text-base">
-                  Crie convites incríveis, organize seus eventos e surpreenda seus convidados.
-                </p>
-                <Link
-                  className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-app-brand px-5 text-sm font-bold text-app-brand-fg transition hover:bg-app-brand-strong focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                  href={createInvitationHref}
-                >
-                  <Sparkles className="size-4" aria-hidden="true" />
-                  Criar meu convite gratuito
-                </Link>
-              </div>
-              <div aria-hidden="true" className="relative mx-auto hidden h-44 w-52 sm:block">
-                <div className="absolute left-3 top-4 h-36 w-28 rotate-[-10deg] rounded-xl border border-white/20 bg-gradient-to-b from-app-surface to-app-accent-soft shadow-2xl" />
-                <div className="absolute right-5 top-0 grid h-40 w-32 rotate-[9deg] place-items-center rounded-xl border-[5px] border-white bg-app-surface shadow-2xl">
-                  <div className="text-center text-app-warning-ink">
-                    <Sparkles className="mx-auto size-7" />
-                    <p className="mt-3 font-heading text-lg italic">Celebre</p>
-                    <p className="mt-1 text-[8px] tracking-[0.18em]">SEU MOMENTO</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
-
-        <section className="mt-9">
-          <h2 className="font-heading text-2xl font-semibold">
-            Histórico de pedidos de participação
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Eventos do catálogo precisam de aprovação do organizador.
-          </p>
-          {data.requests.length === 0 ? (
-            <p className="mt-4 rounded-2xl border border-dashed border-border bg-card/70 p-6 text-sm text-muted-foreground">
-              Você ainda não solicitou participação em outros eventos.
-            </p>
-          ) : (
-            <div className="mt-4 grid gap-3">
-              {data.requests.map((request) => (
-                <article
-                  className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
-                  key={request._id}
-                >
-                  <div className="flex min-w-0 flex-col gap-1">
-                    {request.event.published ? (
-                      <Link className="font-semibold hover:text-primary" href={`/e/${request.eventId}`}>
-                        {request.event.eventName}
-                      </Link>
-                    ) : (
-                      <span className="font-semibold">{request.event.eventName}</span>
-                    )}
-                    <span className="text-sm text-muted-foreground">{requestLabels[request.status]}</span>
-                  </div>
-                  {request.status === "pending" && (
-                    <ControlButton
-                      className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-destructive/20 px-3 text-sm font-semibold text-destructive transition hover:bg-destructive/5 disabled:cursor-not-allowed disabled:opacity-60"
-                      disabled={cancellingRequestId === request._id}
-                      onClick={() => void cancelParticipationRequest(request)}
-                      type="button"
-                    >
-                      <XCircle className="size-4" />
-                      {cancellingRequestId === request._id
-                        ? "Cancelando..."
-                        : "Cancelar solicitação"}
-                    </ControlButton>
-                  )}
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
-      <GuestProfileModal
-        account={account}
-        onOpenChange={setProfileOpen}
-        onSaved={(profile) => setAccount({ ...account, ...profile })}
-        open={profileOpen}
-      />
-    </main>
-  );
+    {data.requests.length > 0 && <section aria-labelledby="participation-title" className="space-y-3">
+      <h2 id="participation-title" className="font-heading text-xl font-semibold">Pedidos de participação</h2><p className="text-sm text-app-ink-muted">Acompanhe a decisão do organizador. Solicitar participação ainda não confirma sua presença.</p>
+      <AppSurface className="divide-y divide-app-line">{data.requests.map(request => <div key={request._id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0">{request.event.published ? <Link className="break-words font-semibold text-app-brand-ink" href={`/e/${request.eventId}`}>{request.event.eventName}</Link> : <p className="break-words font-semibold">{request.event.eventName}</p>}<p className="mt-1 text-sm text-app-ink-muted">{requestLabels[request.status]}</p></div>{request.status === "pending" && <ControlButton type="button" disabled={cancellingRequestId === request._id} onClick={() => void cancelParticipationRequest(request)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-app-line px-3 text-sm font-semibold text-app-danger-ink"><XCircle aria-hidden="true" className="size-4" />{cancellingRequestId === request._id ? "Cancelando…" : "Cancelar solicitação"}</ControlButton>}</div>)}</AppSurface>
+    </section>}
+    {view === "overview" && <AppSurface className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">Seus dados de contato</h2><p className="mt-1 text-sm text-app-ink-muted">{!account.phone ? "Adicionar telefone é opcional. Você pode atualizar seus dados quando quiser." : "Mantenha o e-mail e o telefone atualizados para receber informações dos eventos."}</p></div><ControlButton type="button" onClick={openSettings} className="min-h-11 shrink-0 rounded-xl border border-app-line px-4 text-sm font-semibold">Revisar minha conta</ControlButton></AppSurface>}
+  </AppPage>;
 }

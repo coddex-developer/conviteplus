@@ -3,7 +3,7 @@
 import { ControlInput } from "@/components/ui/controls";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { ArrowLeft, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,8 @@ export function GuestLoginForm({
     : `${organizer ? "/entrar/codigo" : "/convidado/entrar/codigo"}?next=${encodeURIComponent(returnTo)}`;
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
+  const [requestError, setRequestError] = useState("");
+  const emailInput = useRef<HTMLInputElement>(null);
 
   const errorMessage =
     googleError === "verify_email"
@@ -41,9 +43,9 @@ export function GuestLoginForm({
       : googleError === "unavailable"
       ? "O acesso com Google não está ativo no momento."
       : googleError === "exchange"
-        ? "O Google recusou a autenticação. Confira a configuração OAuth."
+        ? "O Google não concluiu o acesso. Tente novamente ou use o código por e-mail."
         : googleError === "configuration"
-          ? "A configuração do Google está incompleta no servidor."
+          ? "O acesso com Google está indisponível. Use o código por e-mail."
           : googleError === "identity"
             ? "O Google não confirmou sua identidade. Tente novamente."
             : googleError === "cancelled"
@@ -58,6 +60,8 @@ export function GuestLoginForm({
 
   async function requestCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sending) return;
+    setRequestError("");
 
     // Se já existe um código válido para este e-mail, reaproveita em vez de
     // gastar um novo envio.
@@ -104,6 +108,8 @@ export function GuestLoginForm({
       });
       router.push(codeHref);
     } catch (error) {
+      setRequestError(error instanceof Error ? error.message : "Tente novamente.");
+      emailInput.current?.focus();
       toast.error("Não foi possível enviar o código", {
         description: error instanceof Error ? error.message : "Tente novamente.",
       });
@@ -127,7 +133,7 @@ export function GuestLoginForm({
       </div>
 
       {errorMessage ? (
-        <p className="mt-5 rounded-app-lg border border-app-warning/30 bg-app-warning-soft px-4 py-3 text-sm text-app-warning-ink">
+        <p role="alert" className="mt-5 rounded-app-lg border border-app-warning/30 bg-app-warning-soft px-4 py-3 text-sm text-app-warning-ink">
           {errorMessage}
         </p>
       ) : null}
@@ -135,16 +141,19 @@ export function GuestLoginForm({
       <form className="mt-6 space-y-4" onSubmit={requestCode}>
         <Field htmlFor="guest-email" label="E-mail" required>
           <Input
+            ref={emailInput}
+            aria-describedby={requestError ? "guest-email-error" : undefined}
             autoComplete="email"
             className="h-12"
             id="guest-email"
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => { setEmail(event.target.value); setRequestError(""); }}
             placeholder="voce@exemplo.com"
             required
             type="email"
             value={email}
           />
         </Field>
+        {requestError && <p id="guest-email-error" role="alert" className="text-sm text-app-danger-ink">{requestError}</p>}
         <Button
           className="h-12 w-full"
           disabled={sending}

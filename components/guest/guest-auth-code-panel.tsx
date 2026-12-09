@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Clock3, MailWarning, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
@@ -26,6 +26,7 @@ export type GuestAuthCodePanelProps = {
   resending: boolean;
   onResend: () => void;
   remainingResends?: number | null;
+  error?: string;
 };
 
 /**
@@ -48,8 +49,11 @@ export function GuestAuthCodePanel({
   resending,
   onResend,
   remainingResends = null,
+  error,
 }: GuestAuthCodePanelProps) {
   const [now, setNow] = useState(() => Date.now());
+  const errorId = useId(), input = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (error) input.current?.focus(); }, [error]);
 
   useEffect(() => {
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
@@ -88,7 +92,6 @@ export function GuestAuthCodePanel({
             {codeExpired ? "Código expirado" : "Tempo para usar o código"}
           </p>
           <p
-            aria-live="polite"
             className={`font-mono text-2xl font-semibold tabular-nums ${
               codeExpired ? "text-app-danger-ink" : "text-app-ink"
             }`}
@@ -97,11 +100,15 @@ export function GuestAuthCodePanel({
           </p>
         </div>
       </div>
+      <span className="sr-only" role="status">{codeExpired ? "O código expirou. Solicite um novo código para continuar." : "O código está dentro do prazo de validade."}</span>
 
       <form className="mt-5 space-y-4" onSubmit={onSubmit}>
         <label className="block space-y-2 text-sm font-medium text-app-ink">
           {codeLabel}
           <Input
+            ref={input}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? errorId : undefined}
             autoComplete="one-time-code"
             autoFocus
             className="h-12 text-center text-xl tracking-[0.5em]"
@@ -115,6 +122,7 @@ export function GuestAuthCodePanel({
             value={code}
           />
         </label>
+        {error && <p id={errorId} role="alert" className="text-sm text-app-danger-ink">{error}</p>}
 
         <Button
           className="h-11 w-full"
@@ -146,7 +154,7 @@ export function GuestAuthCodePanel({
             type="button"
             variant="outline"
           >
-            <RefreshCw className={`size-4 ${resending ? "animate-spin" : ""}`} />
+            <RefreshCw aria-hidden="true" className={`size-4 ${resending ? "animate-spin motion-reduce:animate-none" : ""}`} />
             {resending
               ? "Reenviando..."
               : resendBlocked
