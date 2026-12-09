@@ -196,16 +196,19 @@ function manualRequestSchema(file, method) {
   if (path === "app/api/admin/branding/route.ts" && method === "PATCH") result = { oneOf: [objectSchema({ reset: { const: true } }), objectSchema({ logo: { type: "string", maxLength: 900000, "x-runtime-validation": ["lib/brand-logo.ts: validBrandLogoData checks image magic bytes, dimensions and allowed image types."] } })] };
   if (path === "app/api/public/ingressos/[id]/metrics/route.ts" && method === "POST") result = objectSchema({ consent: { const: true }, kind: { enum: ["view", "select"] } });
   if (path === "app/api/guest/events/[id]/ticket-order/route.ts" && method === "POST") result = { oneOf: [
-    objectSchema({ lines: { type: "array", minItems: 1, maxItems: 10, items: objectSchema({ lotId: objectId, expectedPriceCents: price, quantity }) }, coupon: { type: "string" } }, ["lines"]),
-    objectSchema({ lotId: objectId, expectedPriceCents: price, quantity: { ...quantity, default: 1 }, coupon: { type: "string" } }, ["lotId", "expectedPriceCents"]),
-  ], "x-runtime-validation": ["lib/ticketing/cart-rules.ts: distinct lots, total quantity <= 10, total price <= 99999999; services verify current prices, capacity, account and coupon."] };
+    objectSchema({ lines: { type: "array", minItems: 1, maxItems: 10, items: objectSchema({ lotId: objectId, expectedPriceCents: price, quantity }) }, coupon: { type: "string" }, waitlistOfferId: objectId }, ["lines"]),
+    objectSchema({ lotId: objectId, expectedPriceCents: price, quantity: { ...quantity, default: 1 }, coupon: { type: "string" }, waitlistOfferId: objectId }, ["lotId", "expectedPriceCents"]),
+  ], allOf: [{ if: { required: ["waitlistOfferId"] }, then: { oneOf: [
+    { required: ["lines"], properties: { lines: { maxItems: 1, items: { properties: { quantity: { const: 1 } } } } } },
+    { required: ["lotId"], properties: { quantity: { const: 1 } } },
+  ] } }], "x-runtime-validation": ["lib/ticketing/cart-rules.ts: distinct lots, total quantity <= 10, total price <= 99999999; services verify current prices, capacity, account and coupon.", "An optional waitlistOfferId accepts exactly one seat of the reserved lot. lib/ticketing/waitlist.ts and orders.ts verify recipient, marketplace mode, unexpired offer and price snapshot, then transfer the reservation atomically; retries resume the same matching order."] };
   if (path === "app/api/guest/events/[id]/ticket-coupon/route.ts" && method === "POST") result = { oneOf: [
     objectSchema({ code: { type: "string" }, lotId: objectId }), objectSchema({ code: { type: "string" }, lotIds: { type: "array", minItems: 1, maxItems: 10, uniqueItems: true, items: objectId } }),
   ], "x-runtime-validation": ["lib/ticketing/coupon-rules.ts and handler normalize coupon and lot IDs; active event, price and coupon limits are checked at runtime."] };
   if (path === "app/api/guest/events/[id]/ticket/route.ts" && method === "POST") result = { oneOf: [
-    objectSchema({ action: { const: "issue" }, lotId: objectId }),
+    objectSchema({ action: { const: "issue" }, lotId: objectId, waitlistOfferId: objectId }, ["action", "lotId"]),
     objectSchema({ action: { enum: ["recover", "cancel"] }, ticketId: objectId }, ["action"]),
-  ], "x-runtime-validation": ["lib/ticketing/service.ts verifies lot, event and current ticket holder; omitted ticketId uses the legacy holder lookup."] };
+  ], "x-runtime-validation": ["lib/ticketing/service.ts verifies lot, event and current ticket holder; omitted ticketId uses the legacy holder lookup.", "Only issue accepts optional waitlistOfferId. The verified recipient and reserved free lot must match a live offer; acceptance and replay cannot allocate a second seat. recover and cancel reject waitlistOfferId."] };
   if (path === "app/api/organizador/eventos/[id]/ticket-check-in/route.ts" && method === "POST") result = objectSchema({ token: { type: "string", minLength: 43, maxLength: 43, pattern: "^CP1_[A-Za-z0-9_-]{38}[AEIMQUYcgkosw048]$", "x-runtime-validation": ["Token shape alone is not authorization; holder, issuance, event, permission and current ticket state are checked server-side."] } });
   if (path === "app/api/organizador/eventos/[id]/route.ts" && method === "PATCH") {
     const source = info("lib/event-schema.ts"), base = schema(source.declarations.get("EventUpdateSchema"), source).schema;

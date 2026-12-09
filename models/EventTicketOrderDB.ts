@@ -4,6 +4,7 @@ const schema = new mongoose.Schema({
   eventId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   organizationId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   accountId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+  waitlistOfferId: { type: mongoose.Schema.Types.ObjectId, default: null, immutable: true },
   lotId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   ticketId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
   ticketIds: {type:[mongoose.Schema.Types.ObjectId],default:undefined,immutable:true},

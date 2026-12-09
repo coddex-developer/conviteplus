@@ -14,6 +14,7 @@ import { marketplaceSettings, isSellerOwner, type Scope } from "./marketplace";
 import { approveRefund } from "./refunds";
 import { durableRefundAuthorizationFilter, financialProofMatches } from "@/lib/financial-mfa-policy";
 import type { OrganizerFinancialMfaProof } from "@/lib/organizer-financial-mfa";
+import { withdrawEventWaitlistOffers } from "./waitlist";
 export async function autoRefundsEnabled(){const settings=await marketplaceSettings();return Boolean(settings&&(await ticketValue(settings.mode==="test"?"TICKETING_REFUNDS_TEST_ENABLED":"TICKETING_REFUNDS_ENABLED"))==="true"&&(await ticketValue(settings.mode==="test"?"TICKETING_AUTO_REFUNDS_TEST_ENABLED":"TICKETING_AUTO_REFUNDS_ENABLED"))==="true");}
 export async function cancelTicketEvent(id: string, scope: Scope, reason: string, autoRefund=false, proof?: OrganizerFinancialMfaProof) {
   if (!financialProofMatches(proof, scope)) return false;
@@ -28,6 +29,7 @@ export async function cancelTicketEvent(id: string, scope: Scope, reason: string
     const now = new Date();
     if (!financialProofMatches(proof, scope)) return false;
     await EventTicketConfigDB.updateOne({_id:config._id,cancelledAt:null},{$set:{enabled:false,cancelledAt:now,cancelledBy:scope.userId,cancellationReason:reason,...(autoRefund?{autoRefundsAuthorizedAt:now,autoRefundsAuthorizedBy:scope.userId,autoRefundsAuthorizationVersion:2,autoRefundsMfaVersion:proof!.factorVersion,autoRefundsMfaSessionId:proof!.sessionId,autoRefundsMfaVerifiedAt:proof!.verifiedAt,nextRefundBatchAt:now}:{})}},{session});
+    await withdrawEventWaitlistOffers(event._id, session);
     await EventTicketLotDB.updateMany({eventId:event._id,organizationId:scope.organizationId},{$set:{status:"closed"}},{session});
     await EventTicketDB.updateMany({eventId:event._id,orderId:null,status:"issued"},{$set:{status:"cancelled",tokenExpiresAt:null}},{session});
     await EventTicketOrderDB.updateMany({eventId:event._id,organizationId:scope.organizationId,mode:ticketMarketplaceMode(),status:"approved",financialReview:{$ne:true},refundState:{$in:[null,"none","requested"]}},{$set:{refundState:"requested",refundRequestedAt:now,refundReason:"Evento cancelado",nextReconcileAt:now}},{session});

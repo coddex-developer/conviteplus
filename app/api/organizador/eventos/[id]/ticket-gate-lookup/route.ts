@@ -14,6 +14,7 @@ import EventDB from "@/models/EventDB";
 import EventTicketDB from "@/models/EventTicketDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import EventTicketLotDB from "@/models/EventTicketLotDB";
+import UserDB from "@/models/UserDB";
 const result=(body:object,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
 async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
  try{const {id}=await params;if(await ticketValue("TICKETING_EXPERIMENTAL")!=="true"||!/^[a-f0-9]{24}$/i.test(id))return result({},404);
@@ -24,10 +25,12 @@ async function handlePOST(request:NextRequest,{params}:{params:Promise<{id:strin
  const parsed=z.object({email:z.string().trim().max(254).email()}).strict().safeParse(await readSmallJson(request,512));if(!parsed.success)return result({},400);
  const account=await GuestAccountDB.findOne({email:parsed.data.email.toLowerCase(),emailVerified:true,active:{$ne:false}}).select("_id name").lean();
  if(!account)return result({tickets:[]});
- const tickets=await EventTicketDB.find({eventId:id,...holderFilter(account._id)}).select("_id lotId status checkedInAt").limit(30).lean();
+ const tickets=await EventTicketDB.find({eventId:id,...holderFilter(account._id)}).select("_id lotId status seatNumber checkedInAt checkedInBy").limit(30).lean();
  const lots=await EventTicketLotDB.find({eventId:id,organizationId:scope.organizationId,_id:{$in:tickets.map(t=>t.lotId)}}).select("_id name").lean();
  const names=new Map(lots.map(l=>[String(l._id),l.name]));
- return result({tickets:tickets.map(t=>({id:String(t._id),name:account.name||"Titular",lot:names.get(String(t.lotId))??"Ingresso",status:t.status,checkedInAt:t.checkedInAt??null}))});
+ const operators=await UserDB.find({_id:{$in:tickets.flatMap(t=>t.checkedInBy?[t.checkedInBy]:[])},role:"organizer"}).select("_id name").limit(30).lean();
+ const operatorNames=new Map(operators.map(operator=>[String(operator._id),operator.name]));
+ return result({tickets:tickets.map(t=>({id:String(t._id),name:account.name||"Titular",lot:names.get(String(t.lotId))??"Ingresso",number:t.seatNumber??1,status:t.status,checkedInAt:t.checkedInAt??null,checkedInBy:operatorNames.get(String(t.checkedInBy))??null}))});
  }catch{return result({},503);}
 }
 

@@ -3,7 +3,7 @@ on:
   push:
     branches: [internal-ticketing-integration]
   pull_request:
-    branches: [master, refactor/phase-3-api-foundation]
+    branches: [master, refactor/phase-3-api-foundation, refactor/phases-0-4-integration, 'refactor/phase-5-*']
 permissions:
   contents: read
 jobs:

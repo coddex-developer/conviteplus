@@ -40,6 +40,24 @@ test("all JSON inputs have structural schemas while runtime domain refinements s
   assert.ok(cart["x-runtime-validation"].some(value => value.includes("distinct lots")));
 });
 
+test("OpenAPI limits offer acceptance to one seat and excludes the offer field from ticket recovery/cancellation", () => {
+  const cart = requestSchemaForOperation("app/api/guest/events/[id]/ticket-order/route.ts", "POST");
+  for (const branch of cart.oneOf) {
+    assert.equal(branch.properties.waitlistOfferId.pattern, "^[a-fA-F0-9]{24}$");
+    assert.equal(branch.required.includes("waitlistOfferId"), false);
+    assert.equal(branch.additionalProperties, false);
+  }
+  assert.deepEqual(cart.allOf[0].if.required, ["waitlistOfferId"]);
+  assert.equal(cart.allOf[0].then.oneOf[0].properties.lines.maxItems, 1);
+  assert.equal(cart.allOf[0].then.oneOf[0].properties.lines.items.properties.quantity.const, 1);
+  assert.equal(cart.allOf[0].then.oneOf[1].properties.quantity.const, 1);
+  const ticket = requestSchemaForOperation("app/api/guest/events/[id]/ticket/route.ts", "POST");
+  assert.ok(ticket.oneOf[0].properties.waitlistOfferId);
+  assert.deepEqual(ticket.oneOf[0].required, ["action", "lotId"]);
+  assert.equal(ticket.oneOf[1].properties.waitlistOfferId, undefined);
+  assert.equal(ticket.oneOf[1].additionalProperties, false);
+});
+
 test("OpenAPI documents real credential alternatives and preserves bodyless HEAD protocols", async () => {
   const spec = apiOpenApi(await scanApiRoutes());
   assert.equal(spec.components.securitySchemes.guestSession.name, "conviteplus_guest_session");

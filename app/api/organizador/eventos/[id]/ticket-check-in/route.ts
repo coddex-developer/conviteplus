@@ -40,7 +40,10 @@ async function handlePOST(request: NextRequest, context: { params: Promise<{ id:
       }throw error;
     }
   } catch (error) {
-    if (error instanceof TicketError) return denied(error.code, error.status);
+    if (error instanceof TicketError) {
+      if (error.code === "TICKET_ALREADY_USED" && error.admission) return NextResponse.json({ code: error.code, admission: error.admission }, { status: error.status, headers });
+      return denied(error.code, error.status);
+    }
     return denied("CHECK_IN_ERROR", 503);
   }
 }

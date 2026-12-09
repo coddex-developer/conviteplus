@@ -1,5 +1,5 @@
 import TicketWorkerHealthDB from "@/models/TicketWorkerHealthDB";
-type Worker="marketplace"|"notices"|"refunds";
+type Worker="marketplace"|"notices"|"refunds"|"waitlist";
 /** Health writes are best effort; they never undo provider or inventory operations. */
 export async function recordTicketWorker(worker:Worker,outcome:string,success:boolean){
  const now=new Date();

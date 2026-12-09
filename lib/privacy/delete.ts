@@ -6,6 +6,7 @@ import { revokeSubjectSessions } from "@/lib/session";
 import { recordAudit } from "@/lib/audit";
 import { enqueueProfilePhotoCleanup } from "@/lib/privacy-asset-cleanup";
 import { holderFilter } from "@/lib/ticketing/holder";
+import { releaseGuestWaitlistOffers } from "@/lib/ticketing/waitlist";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import UserDB from "@/models/UserDB";
 import SessionDB from "@/models/SessionDB";
@@ -95,6 +96,7 @@ export async function deleteGuestPersonalData(subject: string): Promise<PrivacyD
     await RSVPChangeNotificationDB.deleteMany({ $or: [{ accountId: subjectId }, ...(account.phone ? [{ accountId: null, phone: account.phone, eventId: { $in: eventIds } }] : [])] }, { session });
     await RSVPDB.deleteMany({ accountId: subjectId }, { session });
     await ParticipationRequestDB.deleteMany({ accountId: subjectId }, { session });
+    await releaseGuestWaitlistOffers(subjectId, session);
     await TicketWaitlistDB.deleteMany({ accountId: subjectId }, { session });
     await TicketTransferDB.updateMany({ $or: [{ fromAccountId: subjectId }, { toAccountId: subjectId }], state: "pending" }, { $set: { state: "revoked" } }, { session });
     await TicketMailDB.updateMany({ recipientKind: "guest", recipientId: subjectId }, { $set: { status: "suppressed", claimToken: null, leaseUntil: null } }, { session });

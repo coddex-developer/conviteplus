@@ -18,9 +18,9 @@ async function handlePOST(request: NextRequest, context: { params: Promise<{ id:
     const raw=await readSmallJson(request,512);
     if(!raw||typeof raw!=="object"||Array.isArray(raw)||!/^[a-f0-9]{24}$/i.test(id))return NextResponse.json({code:"INVALID_ACTION"},{status:400});
     const body=raw as Record<string,unknown>;
-    if(!["issue","recover","cancel"].includes(String(body.action))||Object.keys(body).some(k=>!["action",body.action==="issue"?"lotId":"ticketId"].includes(k)))return NextResponse.json({code:"INVALID_ACTION"},{status:400});
+    if(!["issue","recover","cancel"].includes(String(body.action))||Object.keys(body).some(k=>!(body.action==="issue"?["action","lotId","waitlistOfferId"]:["action","ticketId"]).includes(k))||(body.waitlistOfferId!==undefined&&(typeof body.waitlistOfferId!=="string"||!/^[a-f0-9]{24}$/i.test(body.waitlistOfferId))))return NextResponse.json({code:"INVALID_ACTION"},{status:400});
     if(!await allowFinancialAction("ticket-"+String(body.action),identity.accountId,body.action==="recover"?12:5))return NextResponse.json({code:"RATE_LIMITED"},{status:429,headers:{"Retry-After":"60","Cache-Control":"private, no-store"}});
-    const result = body?.action === "issue" ? await issueFreeTicket(id, identity.accountId, typeof body.lotId === "string" ? body.lotId : "")
+    const result = body?.action === "issue" ? await issueFreeTicket(id, identity.accountId, typeof body.lotId === "string" ? body.lotId : "", typeof body.waitlistOfferId === "string" ? body.waitlistOfferId : undefined)
       : body?.action === "recover" ? await recoverTicket(id, identity.accountId, typeof body.ticketId==="string"?body.ticketId:undefined)
       : body?.action === "cancel" ? await cancelFreeTicket(id, identity.accountId,typeof body.ticketId==="string"?body.ticketId:undefined)
       : null;
