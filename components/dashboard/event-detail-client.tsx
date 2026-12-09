@@ -215,8 +215,8 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
   const showPublishedOverview = organizer;
 
   return (
-    <main className="min-h-screen bg-app-canvas">
-      <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-24 sm:px-6 sm:pt-7 sm:pb-14 lg:px-8">
+    <main className="min-h-screen w-full min-w-0 max-w-full bg-app-canvas">
+      <div className="mx-auto w-full min-w-0 max-w-6xl px-3 pt-4 pb-24 sm:px-6 sm:pt-7 sm:pb-14 lg:px-8">
         {!organizer && <nav
           aria-label="Navegação do evento"
           className="mb-4 flex items-center justify-between gap-3"
@@ -397,12 +397,12 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
 
         </>}
 
-        <section id="lista-convidados" aria-label="Gerenciamento dos convidados" className="mt-8 scroll-mt-20">
-          {showPublishedOverview && <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <Link href={`${basePath}/imprimir`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-app-brand-ink">
+        <section id="lista-convidados" aria-label="Gerenciamento dos convidados" className="mt-8 w-full min-w-0 max-w-full scroll-mt-20">
+          {showPublishedOverview && <div className="mb-3 flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <Link href={`${basePath}/imprimir`} className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 text-sm font-semibold text-app-brand-ink sm:justify-start">
               <Printer aria-hidden="true" className="size-4" /> Imprimir lista
             </Link>
-            <Button onClick={() => setGuestOpen(true)} className="min-h-11"><UserPlus aria-hidden="true" />Adicionar convidado</Button>
+            <Button onClick={() => setGuestOpen(true)} className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-center sm:w-auto"><UserPlus aria-hidden="true" />Adicionar convidado</Button>
           </div>}
           <GuestList
             allowCompanions={event.allowCompanions}
