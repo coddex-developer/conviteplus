@@ -1,4 +1,4 @@
-import { AppSurface } from "@/components/ui/app-surfaces";
+import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
 
 import Link from "next/link";
 import { Suspense } from "react";
@@ -19,12 +19,12 @@ async function OrganizerPaymentHistory({ searchParams }: Props) {
 
 export default function Page({ searchParams }: Props) {
   return (
-    <section className="space-y-4">
+    <AppPage as="section" className="space-y-4">
       <Link href="/organizador/assinatura" className="text-sm underline underline-offset-4">Voltar aos benefícios</Link>
-      <PageHeader eyebrow="Cobrança" title="Pagamentos" description="Acompanhe compras, renovações e o estado de cada checkout." />
+      <PageHeader eyebrow="Cobrança" title="Pagamentos" description="Compras de planos, créditos e renovações. Um pedido aguardando pagamento ainda não representa uma compra confirmada." />
       <Suspense fallback={<PageSpinner mode="section" label="Carregando pagamentos" />}>
         <OrganizerPaymentHistory searchParams={searchParams} />
       </Suspense>
-    </section>
+    </AppPage>
   );
 }

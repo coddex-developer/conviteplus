@@ -2,7 +2,7 @@ import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Image from "next/image";
-import { Bell, CalendarDays, ChevronRight, Coins, CreditCard, Crown, ShieldCheck, Ticket, UserRound } from "lucide-react";
+import { Bell, CalendarDays, ChevronRight, Coins, CreditCard, Crown, ShieldCheck, Ticket, UserRound, CircleHelp } from "lucide-react";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import UserDB from "@/models/UserDB";
 import Link from "next/link";
@@ -28,9 +28,11 @@ async function Account() {
 
   const picture = (await resolveProfilePicture("organizer",user)) ?? "";
   const accountRows = [
+    { href: "/organizador/assinatura", icon: Crown, title: "Assinatura e créditos", description: "Cobertura, benefícios e alterações programadas" },
     { href: "/organizador/conta/dados", icon: UserRound, title: "Dados da conta", description: "Foto, nome, e-mail e telefone" },
     { href: "/organizador/notificacoes", icon: Bell, title: "Notificações", description: "Acompanhe atualizações dos seus eventos" },
-    { href: "/organizador/assinatura/pagamentos", icon: CreditCard, title: "Transações", description: "Histórico de compras e pagamentos" },
+    { href: "/organizador/assinatura/pagamentos", icon: CreditCard, title: "Pagamentos da assinatura", description: "Planos, créditos e renovações" },
+    { href: "/organizador/ajuda", icon: CircleHelp, title: "Ajuda e atendimento", description: "Orientações e seus chamados de suporte" },
     { href: "/organizador/conta/seguranca", icon: ShieldCheck, title: "Privacidade e segurança", description: "Controle o acesso à sua conta" },
   ];
 
@@ -53,9 +55,9 @@ async function Account() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2>{plan.planName ?? "Assinatura"}</h2>
-              <Badge tone="success">Ativo</Badge>
+              <Badge tone={plan.cancellationScheduled ? "warning" : "success"}>{plan.cancellationScheduled ? "Cancelamento programado" : "Ativo"}</Badge>
             </div>
-            <p>Aproveite os benefícios da sua assinatura.</p>
+            <p>{plan.cancellationScheduled ? "Cobertura mantida até a data indicada, sem renovação automática." : "Confira sua cobertura e os benefícios em uso."}</p>
           </div>
           <Link href="/organizador/assinatura" className="account-row-arrow" aria-label="Gerenciar plano"><ChevronRight aria-hidden="true" /></Link>
         </div>

@@ -1,0 +1,137 @@
+{
+  "scope": "Isolated rendering of actual components with synthetic presentation data; not a full Next/Mongo journey",
+  "baseCommit": "865f472",
+  "harness": "scripts/audit-organizer-components.mjs",
+  "axeTags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa"
+  ],
+  "fonts": "Arial fallback for isolated rendering",
+  "captures": [
+    {
+      "capture": "organizador-eventos-320-light.png",
+      "sha256": "91efe4a56ddc8564b7301948540b83e287c8cfe5159bc1f12b9888da06819e43",
+      "width": 305,
+      "viewport": 320,
+      "violations": []
+    },
+    {
+      "capture": "organizador-eventos-320-dark.png",
+      "sha256": "a4f0ee6d914029876adacf7c660c7262282b48d56dc1db65a2a301cab7e69528",
+      "width": 305,
+      "viewport": 320,
+      "violations": []
+    },
+    {
+      "capture": "organizador-eventos-1440-light.png",
+      "sha256": "ee97a3e9583d4aa878de7ab1fc7faa448c58b8a38e899059104061295eb1780e",
+      "width": 1425,
+      "viewport": 1440,
+      "violations": []
+    },
+    {
+      "capture": "organizador-eventos-1440-dark.png",
+      "sha256": "51671295e57ded963ca1b55064e37567662d7ed7d0b07f08c569e404bd2d4133",
+      "width": 1425,
+      "viewport": 1440,
+      "violations": []
+    },
+    {
+      "capture": "organizador-proximo-passo-320-light.png",
+      "sha256": "d7caeecb065275f67aab0e9b70fe8d5350817912658632d64f059e39f2997153",
+      "width": 305,
+      "viewport": 320,
+      "violations": []
+    },
+    {
+      "capture": "organizador-proximo-passo-320-dark.png",
+      "sha256": "0c46a200e2c1795d92732fc6a727858a906c0c7c7fa212141f2d5311e1522d35",
+      "width": 305,
+      "viewport": 320,
+      "violations": []
+    },
+    {
+      "capture": "organizador-proximo-passo-1440-light.png",
+      "sha256": "05859c6d80ee24171ba4a34a3a406980530d00f77a3871c846f6991537f2dbf0",
+      "width": 1425,
+      "viewport": 1440,
+      "violations": []
+    },
+    {
+      "capture": "organizador-proximo-passo-1440-dark.png",
+      "sha256": "e6dfe8d45019f41ca8c78dc63a9dcc15cd5b5acbe58b1bfb065c1fb66a80e8c4",
+      "width": 1425,
+      "viewport": 1440,
+      "violations": []
+    },
+    {
+      "capture": "organizador-relatorio-320-light.png",
+      "sha256": "66fcf531e4b2a92c7a6a2afbfb92d96f5321dd97ef8ccc899a731c5ae9879b53",
+      "width": 305,
+      "viewport": 320,
+      "violations": []
+    },
+    {
+      "capture": "organizador-relatorio-320-dark.png",
+      "sha256": "e335d21bb21e142af90ad424a5480131ef174c06288fbfe871d7cf463f02aa78",
+      "width": 305,
+      "viewport": 320,
+      "violations": []
+    },
+    {
+      "capture": "organizador-relatorio-1440-light.png",
+      "sha256": "38797cb6593c3e2ee729ca9b473ba3de1247f44d8b30c9e3c4105c90c4c3fc85",
+      "width": 1425,
+      "viewport": 1440,
+      "violations": []
+    },
+    {
+      "capture": "organizador-relatorio-1440-dark.png",
+      "sha256": "cb5b4f9bc7239f70c699bf0b0988833455eff3dc60e74764b7243e221813b1f7",
+      "width": 1425,
+      "viewport": 1440,
+      "violations": []
+    },
+    {
+      "capture": "organizador-recebimentos-320-light.png",
+      "sha256": "13d53b4560964b9b81292c9a53894ca2221e4d960f53e37088595b04f5e97e0d",
+      "width": 305,
+      "viewport": 320,
+      "violations": []
+    },
+    {
+      "capture": "organizador-recebimentos-320-dark.png",
+      "sha256": "2f088ab2bab497df4aa9671ed9e4b3466b9a38f5c28b20b58d4a727cfaa908a2",
+      "width": 305,
+      "viewport": 320,
+      "violations": []
+    },
+    {
+      "capture": "organizador-recebimentos-1440-light.png",
+      "sha256": "5ecbeff888a121662478113a496640b83554e9f74193422afd5f829637a5aa95",
+      "width": 1425,
+      "viewport": 1440,
+      "violations": []
+    },
+    {
+      "capture": "organizador-recebimentos-1440-dark.png",
+      "sha256": "3a2b7f680a80e1977679025e24ecd2892fc2a3a1ffea8573de0e358d0b35db5d",
+      "width": 1425,
+      "viewport": 1440,
+      "violations": []
+    }
+  ],
+  "summary": {
+    "captures": 16,
+    "axeViolations": 0,
+    "horizontalOverflows": 0
+  },
+  "integrationLimitations": [
+    "No Next hydration",
+    "No database or transport",
+    "No WebKit",
+    "No production payment or message"
+  ]
+}

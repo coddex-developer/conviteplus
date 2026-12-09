@@ -8,4 +8,9 @@
 .link { display: inline-flex; min-height: 44px; align-items: center; border: 1px solid var(--app-line); border-radius: .75rem; padding: .5rem .75rem; font-size: .875rem; font-weight: 600; color: var(--app-ink); background: var(--app-surface); }
 .link[aria-current="page"] { color: var(--app-brand-ink); background: var(--app-brand-soft); border-color: var(--app-brand); }
 .link:focus-visible, .back:focus-visible { outline: 3px solid var(--app-brand); outline-offset: 3px; }
+.mobileNav { display: none; }
+@media (max-width: 639px) {
+  .desktopNav { display: none; }
+  .mobileNav { display: grid; gap: .5rem; font-size: .875rem; font-weight: 600; }
+}
 @media print { .header { display: none; } }

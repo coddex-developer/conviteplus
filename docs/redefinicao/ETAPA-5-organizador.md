@@ -32,8 +32,35 @@ Base de trabalho: `865f472`. Mapa registrado antes das alterações. A revisão 
 
 ## Contratos preservados
 
-As páginas continuam autorizando organização, usuário ativo, proprietário e flags no servidor. A duplicação será um comando explícito: um novo rascunho sem convidados, pedidos, códigos, cobrança, vínculo financeiro ou publicação. CSV usa células protegidas contra fórmulas, limite declarado e autorização do mesmo evento; não contém QR, tokens ou credenciais. Publicação, mensagens e decisões financeiras continuam ações separadas. Mudanças de domínio serão commitadas separadamente da apresentação.
+As páginas continuam autorizando organização, usuário ativo, proprietário e flags no servidor. A duplicação é um comando explícito: um novo rascunho sem convidados, pedidos, códigos, cobrança, vínculo financeiro ou publicação. CSV usa células protegidas contra fórmulas, limite declarado e autorização do mesmo evento; não contém QR, tokens ou credenciais. Publicação, mensagens e decisões financeiras continuam ações separadas. Mudanças de domínio foram commitadas separadamente da apresentação.
 
-## Evidências
+## Resultado implementado
 
-Em implementação. Testes automatizados, capturas e limitações serão acrescentados ao concluir esta frente. Não se declara pesquisa com participantes, homologação de pagamentos ou execução de Mongo/WebKit neste ambiente.
+A agenda da página inicial passou a usar data e horário, com rascunhos separados. A busca de eventos e convidados é aplicada à organização e ao conjunto armazenado antes da paginação. Busca, estado, modalidade e cursores permanecem na URL; o hub conserva a volta à lista filtrada e valida o destino para impedir redirecionamento externo. No celular, as seções ficam em um seletor rotulado; no desktop, em links visíveis com estado atual.
+
+O hub apresenta uma ação seguinte e um checklist baseado na configuração salva. O relatório diferencia respostas de RSVP de entradas verificadas na portaria, permite filtrar a lista, exportar CSV, preparar comunicação e abrir uma nova edição. A duplicação mantém a modalidade e os metadados permitidos; um evento com ingressos começa sem lotes, capacidade, configuração comercial ou credenciais. O modelo visual usa o endpoint já existente e mantém a política de membro ativo com benefício mensal.
+
+Recebimentos separa valor bruto aprovado, líquido informado e liberação pelo provedor. Taxas, valores pendentes, revisão e reembolsos têm explicação própria; nenhum cálculo do domínio foi alterado. Assinatura destaca cobertura, créditos, cancelamento e mudança programada. Conta, notificações, ajuda e os destinos do evento oferecem retorno e orientação contextual. Impressão, edição/estúdio, checkout e portaria conservam seus guardas e as responsabilidades das outras frentes.
+
+## Contratos das operações novas
+
+| Operação | Autorização e entrada | Resultado e proteção |
+| --- | --- | --- |
+| `POST /api/organizador/eventos/[id]/duplicar` | Sessão e propriedade da organização antes do corpo; ingressos exigem flag e proprietário ativo; mesma origem; 10/min; JSON estrito de até 2.048 bytes com nome, data, hora e nonce UUID | `201` novo / `200` repetição; recibo único por organização, evento e nonce; impressão digital vincula ator e parâmetros; transação engloba capacidade, imagens, rascunho, recibo e auditoria; recibo expira em 30 dias; repetição com parâmetros diferentes é `409` |
+| `GET /api/organizador/eventos/[id]/participantes/exportar` | Mesmo escopo por evento; ingressos exigem flag e proprietário; 10/min; estado opcional validado por modalidade | CSV com BOM, delimitador e células protegidas contra fórmulas; sem QR/tokens; até 10.000 linhas; excesso devolve `422` antes de criar arquivo; download privado com contagem de linhas |
+| Aviso para inscritos no endpoint existente | Mesmo escopo por evento e proprietário para ingressos; contas ativas, verificadas, sem opt-out; somente ingressos emitidos ou usados | Deduplicação por endereço; disputa transacional de registro de privacidade preservada; titularidade revalidada na reserva do envio e imediatamente antes do transporte; nenhum envio real na validação |
+
+## Validação executada nesta frente
+
+- **78/78 testes focados aprovados** em `tests/organizer-stage5.test.mjs`, `tests/event-navigation-contract.test.mjs` e `tests/identity-tenancy.test.mjs`. Cobrem fronteira HTTP real, isolamento por organização, precedência da autorização, origem, corpo, repetição, proteção do CSV, limite sem truncamento e elegibilidade/troca de titular nos avisos.
+- **Typecheck e ESLint sem erros** nos arquivos alterados. Tipos de rotas gerados com `next typegen` antes do TypeScript. `git diff --check` sem problemas.
+- **16 capturas locais em Chromium**, quatro composições reais (lista, próximo passo, relatório e resumo financeiro), em 320/1440 e claro/escuro. Nenhum overflow horizontal e nenhuma violação detectada pelas regras axe WCAG 2 A/AA e 2.1 A/AA. A primeira passagem identificou contraste insuficiente no fallback de capa do cartão no tema escuro; o título foi movido para a superfície de conteúdo e o selo passou a ter fundo opaco.
+- Harness reproduzível: `scripts/audit-organizer-components.mjs`. Usa componentes e CSS reais com dados sintéticos e renderização estática; não prova hidratação, transporte ou jornada completa do Next. O executável pode ser indicado por `CHROMIUM_EXECUTABLE_PATH`, e a pasta de saída por `ORGANIZER_PREVIEW_OUTPUT`. Gera capturas e `visual-review.json`, com saída não zero para overflow ou falha axe.
+
+### Validação preparada para CI
+
+`tests/integration/event-copy.mongo.mjs` executa seis solicitações concorrentes e verifica um único rascunho/recibo/auditoria, conflito de parâmetros e ator, isolamento, rollback após falha da auditoria, modalidade de ingressos sem configuração comercial e repetição após remoção. O grafo de módulos e a sintaxe foram validados localmente; o teste com replica set não foi executado neste ambiente.
+
+`tests/browser/organizer-stage5.spec.ts` cobre busca no conjunto armazenado e retorno com filtros, relatório RSVP versus entrada, download do CSV filtrado, diálogo de duplicação sem confirmar, e sete destinos em ambos os temas. `tests/browser/event-hub.spec.ts` valida o novo seletor, teclado, seção Relatório, evento arquivado e separação entre proprietário, portaria e organização estrangeira. As jornadas de navegador com Next/Mongo e a execução WebKit dependem da CI.
+
+Não se declara pesquisa com participantes, homologação de pagamentos, envio real de mensagens ou execução local de Mongo/WebKit. A evidência local é complementar à CI integrada, que também deve atualizar inventário/OpenAPI das duas operações novas.

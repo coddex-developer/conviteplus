@@ -1,6 +1,12 @@
 import { ticketValue } from "@/lib/ticketing/settings";
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
+import Link from "next/link";
+import { AppPage } from "@/components/ui/app-surfaces";
+import { PageHeader } from "@/components/ui/page-header";
+import { buttonVariants } from "@/components/ui/button";
+import { EventNextSteps } from "@/components/organizer/event-next-steps";
+import { organizerEventReport } from "@/features/events/server/event-report";
+import TicketEventDashboard from "@/components/organizer/ticket-event-dashboard";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import { EventDetailClient } from "@/components/dashboard/event-detail-client";
@@ -16,10 +22,13 @@ async function OrganizerEventDetail({ params }: Props) {
   const publicationStatus = await getEffectivePublicationStatus(event);
   const scope = await requireOrganizerPage();
   const showTickets = (await ticketValue("TICKETING_EXPERIMENTAL")) === "true" && Boolean(await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true }));
-  if (event.ticketingMode && showTickets && !event.archivedAt) redirect(`/organizador/eventos/${encodeURIComponent(id)}/ingressos`);
-  return <>
-    <EventDetailClient eventId={id} organizer publicationStatus={publicationStatus} />
-  </>;
+  if (event.ticketingMode) {
+    if (!showTickets) return <PageHeader title={event.eventName} description="A gestão de inscrições está disponível para o proprietário da organização." />;
+    const data = await organizerEventReport(id);
+    return <AppPage as="section" className="space-y-6"><PageHeader eyebrow="Visão geral" title={event.eventName} description="Acompanhe a preparação, as inscrições e as entradas." actions={<Link href={`/organizador/eventos/${id}/relatorio`} className={buttonVariants({ variant: "outline" })}>Ver relatório</Link>} /><EventNextSteps input={data.journey} /><TicketEventDashboard eventId={id} organizationId={String(scope.organizationId)} /></AppPage>;
+  }
+  const data = await organizerEventReport(id);
+  return <EventDetailClient eventId={id} organizer publicationStatus={publicationStatus} organizerIntro={<EventNextSteps input={data.journey} />} />;
 }
 
 export default function Page({ params }: Props) {

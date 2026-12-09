@@ -20,7 +20,7 @@ async function NewEvent({ searchParams }: { searchParams: Promise<{ modalidade?:
     OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, active: true, role: "owner" }),
   ]);
   const ticketing = ticketFlag === "true" && Boolean(owner);
-  const unavailable = !owner ? "A criação de eventos com ingressos exige acesso de proprietário da organização." : "A modalidade de ingressos está desativada neste ambiente. Habilite Modalidade de ingressos no painel administrativo.";
+  const unavailable = !owner ? "A criação de eventos com ingressos exige acesso de proprietário da organização." : "A modalidade de ingressos ainda não está disponível para esta organização.";
   if (modalidade === "ingressos" && ticketing) return <TicketEventForm draftScope={String(scope.organizationId)+":"+String(scope.userId)} />;
   if (modalidade === "convite") {
     if (studio) return <InvitationStudio organizationId={String(scope.organizationId)} />;
@@ -32,6 +32,7 @@ async function NewEvent({ searchParams }: { searchParams: Promise<{ modalidade?:
   }
   const ticketCard = <><span className="grid size-12 place-items-center rounded-xl bg-app-brand-soft text-app-brand-ink"><Ticket className="size-6" aria-hidden="true"/></span><h2 className="font-heading text-xl font-bold">Evento com ingressos</h2><p className="text-sm text-app-ink-muted">Festas, shows, eventos gratuitos ou pagos, lotes, cortesias e controle de entrada com QR Code.</p></>;
   return <section className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
+    <Link href="/organizador/eventos" className="inline-flex min-h-11 items-center text-sm font-semibold text-app-brand-ink underline">Voltar aos eventos</Link>
     <PageHeader eyebrow="Criação" title="O que você deseja criar?" description="Escolha como as pessoas participarão do seu evento."/>
     {modalidade === "ingressos" && !ticketing && <p role="alert" className="rounded-xl border border-app-line p-4 text-sm">{unavailable}</p>}
     <div className="grid gap-4 sm:grid-cols-2">
@@ -41,7 +42,7 @@ async function NewEvent({ searchParams }: { searchParams: Promise<{ modalidade?:
       </Link>
       {ticketing ? <Link href="/organizador/eventos/novo?modalidade=ingressos" className="flex flex-col items-start gap-3 rounded-2xl border border-app-line bg-app-surface p-6 transition hover:border-app-brand">{ticketCard}<span className="mt-auto flex items-center gap-2 pt-3 font-semibold text-app-brand-ink">Criar evento com ingressos <ArrowRight className="size-4" aria-hidden="true"/></span></Link> : <article className="flex flex-col items-start gap-3 rounded-2xl border border-app-line bg-app-surface p-6">{ticketCard}<span className="mt-auto font-semibold text-app-ink-muted">Indisponível neste momento</span><p className="text-xs text-app-ink-muted">{unavailable}</p></article>}
     </div>
-    <p className="text-sm text-app-ink-muted">Os rascunhos não consomem créditos de publicação. Vendas pagas de ingressos permanecem no ambiente de teste até a homologação.</p>
+    <p className="text-sm text-app-ink-muted">Os rascunhos não consomem créditos de publicação. A publicação e a abertura de inscrições acontecem somente depois da sua revisão.</p>
   </section>;
 }
 export default function Page(props: { searchParams: Promise<{ modalidade?: string }> }) {

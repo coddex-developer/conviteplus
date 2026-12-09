@@ -1,3 +1,4 @@
+import { AppPage } from "@/components/ui/app-surfaces";
 import Link from "next/link";
 import { Suspense } from "react";
 import { OrganizerGifts } from "@/components/organizer/organizer-gifts";
@@ -11,11 +12,12 @@ type Props = { params: Promise<{ id: string }> };
 async function Gifts({ params }: Props) {
   const { id } = await params;
   const event = await getOrganizerPageEvent(id);
-  return <section className="space-y-5">
+  return <AppPage as="section" className="space-y-5">
     <Link href={`/organizador/eventos/${id}`} className="text-sm underline underline-offset-4">Voltar ao evento</Link>
-    <PageHeader eyebrow="Celebração" title="Lista de presentes" description="Organize itens, reservas e recibimentos do evento." />
+    <PageHeader eyebrow="Celebração" title="Lista de presentes" description="Organize itens, reservas e recebimentos do evento." />
+    <p className="text-sm text-app-ink-muted">Confirme o recebimento dos presentes físicos quando eles chegarem. Contribuições Pix são transferidas diretamente e não têm confirmação automática nesta lista.</p>
     <OrganizerGifts eventId={id} archived={Boolean(event.archivedAt)} items={await readGiftList(id, undefined, true)} />
-  </section>;
+  </AppPage>;
 }
 
 export default function Page({ params }: Props) {

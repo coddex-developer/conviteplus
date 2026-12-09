@@ -2,7 +2,7 @@
 
 import { ControlButton } from "@/components/ui/controls";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -42,7 +42,7 @@ import { PublishedEventOverview } from "@/components/organizer/published-event-o
 import { PublicationToggle } from "@/components/organizer/publication-toggle";
 import type { EffectivePublicationStatus } from "@/lib/event-publication-status";
 
-type Props = { eventId: string; organizer?: boolean; publicationStatus?: EffectivePublicationStatus };
+type Props = { eventId: string; organizer?: boolean; publicationStatus?: EffectivePublicationStatus; organizerIntro?: ReactNode };
 
 const statusBadges: Record<EffectivePublicationStatus, { label: string; tone: string; dot: string }> = {
   published: { label: "Publicado", tone: "bg-app-success/10 text-app-success-ink", dot: "bg-app-success" },
@@ -52,7 +52,7 @@ const statusBadges: Record<EffectivePublicationStatus, { label: string; tone: st
   archived: { label: "Arquivado", tone: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
 };
 
-export function EventDetailClient({ eventId, organizer = false, publicationStatus }: Props) {
+export function EventDetailClient({ eventId, organizer = false, publicationStatus, organizerIntro }: Props) {
   // No admin o estado segue o campo `published`; no organizador vem calculado no servidor.
   const publicationActive = !organizer || publicationStatus === "published";
   const router = useRouter();
@@ -212,12 +212,12 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
   }
 
   const { event, guests, stats } = details;
-  const showPublishedOverview = organizer && publicationStatus === "published" && event.published !== false;
+  const showPublishedOverview = organizer;
 
   return (
     <main className="min-h-screen bg-app-canvas">
       <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-24 sm:px-6 sm:pt-7 sm:pb-14 lg:px-8">
-        <nav
+        {!organizer && <nav
           aria-label="Navegação do evento"
           className="mb-4 flex items-center justify-between gap-3"
         >
@@ -228,16 +228,18 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
             <ArrowLeft aria-hidden="true" className="size-4" />
             <span>Todos os eventos</span>
           </Link>
-        </nav>
+        </nav>}
 
         {showPublishedOverview ? (
           <PublishedEventOverview
             details={details}
+            status={publicationStatus}
+            nextSteps={organizerIntro}
             basePath={basePath}
             onCopy={shareInvitation}
             onCommunication={() => setEmailNotificationsOpen(true)}
             onSettings={() => setAdjustmentsOpen(true)}
-            publicationControl={<PublicationToggle eventId={eventId} status={publicationStatus} onChanged={refreshDetails} />}
+            publicationControl={<PublicationToggle eventId={eventId} status={publicationStatus ?? "draft"} onChanged={refreshDetails} />}
           />
         ) : <>
         <section
@@ -325,7 +327,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
               <span>Ajustes</span>
             </Button>
             {organizer && publicationStatus && (
-              <PublicationToggle eventId={eventId} status={publicationStatus} onChanged={refreshDetails} />
+              <PublicationToggle eventId={eventId} status={publicationStatus ?? "draft"} onChanged={refreshDetails} />
             )}
             {publicationActive && event.published !== false && <Button
               aria-label="Imprimir lista de convidados"

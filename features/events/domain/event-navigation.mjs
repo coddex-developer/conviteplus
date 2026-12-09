@@ -3,6 +3,7 @@
 // never authorizes or revokes access to its destination.
 export const eventDestinations = Object.freeze([
  {id:"overview",suffix:"",group:"overview",label:"Visão geral",mode:"both"},
+ {id:"report",suffix:"relatorio",group:"overview",label:"Relatório",mode:"both",capability:"report"},
  {id:"edit",suffix:"editar",group:"settings",label:"Editar evento",mode:"both",capability:"edit"},
  {id:"studioLegacy",suffix:"personalizar",group:"invitation",label:"Personalizar convite",mode:"rsvp",capability:"edit",legacy:true},
  {id:"preview",suffix:"visualizar",group:"invitation",label:"Visualizar convite",mode:"rsvp"},
@@ -26,15 +27,15 @@ export function eventDestinationHref(eventId,destinationId){
 }
 
 // Conservative candidate: no navigation for unknown modes or an unverified
-// event scope. Archived events expose only overview until each read-only
-// capability is characterized. Legacy redirect remains addressable, not a
+// event scope. Archived events expose overview and the explicitly authorized
+// report. Legacy redirect remains addressable, not a
 // duplicate menu item. Flags/ownership stay in the server capability adapter.
 /** @param {{eventId?:unknown,mode?:unknown,authorized?:unknown,archived?:boolean,capabilities?:Record<string,unknown>}} options */
 export function candidateEventNavigation({eventId,mode,authorized=false,archived=false,capabilities={}}={}){
  if(authorized!==true||!eventDestinationHref(eventId,"overview")||!["rsvp","ticket"].includes(mode))return [];
  return eventDestinations.filter(item=>
   !item.legacy && (item.mode==="both"||item.mode===mode) &&
-  (!archived||item.id==="overview") &&
+  (!archived||item.id==="overview"||item.id==="report") &&
   (!item.capability||Object.hasOwn(capabilities,item.capability)&&capabilities[item.capability]===true)
  ).flatMap(item=>{
   const href=eventDestinationHref(eventId,item.id);
