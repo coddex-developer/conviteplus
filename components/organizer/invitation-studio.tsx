@@ -231,6 +231,7 @@ export function InvitationStudio({
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
+      let hydrated = false;
       try {
         let saved: { draft?: Draft; step?: number; furthestStep?: number; invitationVersion?: number; flowVersion?: number; draftVersion?: number; baseFingerprint?: string } | null = null;
         try { saved = JSON.parse(localStorage.getItem(storageKey) ?? "null"); }
@@ -247,19 +248,29 @@ export function InvitationStudio({
           if (JSON.stringify(saved.draft) !== JSON.stringify(loaded.draft)) toast.info("Carregamos o rascunho mais recente. A cópia anterior deste navegador foi preservada.");
         }
         if (active) { try { setRecoveryAvailable(Boolean(localStorage.getItem(`${storageKey}:recovery`))); } catch { /* Storage is optional. */ } }
-        const cover = loaded.draft.localCoverPending ? await readLocalCover(imageStorageKey) : undefined;
+        // An unavailable local photo cannot discard recovered text. Keep the
+        // photo pending so publication still requires choosing it again.
+        const cover = loaded.draft.localCoverPending
+          ? await readLocalCover(imageStorageKey).catch(() => undefined)
+          : undefined;
         if (!active) return;
         setDraft({ ...loaded.draft, ...(loaded.draft.localCoverPending ? { image: cover?.dataUrl ?? "" } : {}) });
+        if (loaded.draft.localCoverPending && !isLocalCover(cover?.dataUrl ?? "")) {
+          setError("O texto do rascunho foi recuperado. A foto local não está disponível; escolha a imagem novamente antes de publicar.");
+        }
         if (saved?.draft && design && compatibleEdit) {
           const migrate = (value: number) => saved.flowVersion === 2 ? value : ([0, 2, 1, 5, 7][value] ?? 0);
           const restoredStep = Math.min(Math.max(migrate(saved.step ?? 0), 0), reviewStep);
           setStep(restoredStep);
           setFurthestStep(Math.max(restoredStep, Math.min(saved.flowVersion === 2 ? migrate(saved.furthestStep ?? 0) : ([0, 2, 3, 6, 7][saved.furthestStep ?? 0] ?? 0), reviewStep)));
         }
+        hydrated = true;
       } catch {
         if (active) setSaveState("error");
       } finally {
-        if (active) setReady(true);
+        // Incomplete hydration cannot unlock edits or overwrite the local copy
+        // and its CAS metadata with the initial content from the page props.
+        if (active) setReady(hydrated);
       }
     }, 0);
     return () => { active = false; window.clearTimeout(timer); };
@@ -665,7 +676,7 @@ export function InvitationStudio({
         localError={saveState === "error"} localCover={draft.localCoverPending ?? false}
         canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => void applyHistory(history.undo(draft))}
         onRedo={() => void applyHistory(history.redo(draft))} onSave={savePrivateDraft} onRestore={restoreCurrent} recoveryAvailable={recoveryAvailable} onDownloadRecovery={downloadRecovery}
-        needsReconnect={editing && sync.status === "error" && !sync.metadata} />
+        needsReconnect={(!ready && saveState === "error") || (editing && sync.status === "error" && !sync.metadata)} />
 
       <ol ref={stepperRef} aria-label="Etapas do convite" className="studio-stepper">
         {steps.map((label, index) => {

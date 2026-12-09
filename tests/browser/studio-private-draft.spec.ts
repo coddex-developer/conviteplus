@@ -193,6 +193,55 @@ test("autosave serializes an in-flight edit and sends the newer text with the ne
   } finally { release(); await page.unroute(studio.api); }
 });
 
+test("failed initial loading and an unavailable local photo preserve text and CAS recovery", async ({ page, studio }) => {
+  const initial = await readDraft(page.request, studio);
+  const localCopy = JSON.stringify({
+    draft: { ...initial.current, eventName: "Texto local aguardando conexão", localCoverPending: true, image: "" },
+    flowVersion: 2, step: 2, furthestStep: 7,
+    invitationVersion: initial.invitationVersion,
+    draftVersion: initial.version, baseFingerprint: initial.baseFingerprint,
+  });
+  await page.addInitScript(({ key, value }) => {
+    window.indexedDB.open = () => { throw new DOMException("Synthetic photo storage failure", "InvalidStateError"); };
+    // Seed only this browser's first load. Reconnection must recover the copy
+    // left by the application, never a fixture written again after reload.
+    if (!sessionStorage.getItem(`${key}:fixture-seeded`)) {
+      localStorage.setItem(key, value);
+      sessionStorage.setItem(`${key}:fixture-seeded`, "true");
+    }
+  }, { key: studio.storageKey, value: localCopy });
+  let failRead = true;
+  await page.route(studio.api, async route => {
+    if (failRead && route.request().method() === "GET") {
+      await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({
+        code: "UNAVAILABLE", message: "Falha sintética ao carregar o rascunho. Reconecte para continuar.",
+      }) });
+    } else await route.continue();
+  });
+  await page.goto(studio.editor);
+  const toolbar = page.locator("[data-studio-draft-toolbar]");
+  await expect(toolbar.getByRole("alert").filter({ hasText: "Falha sintética ao carregar" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Salvar rascunho", exact: true })).toBeDisabled();
+  await expect(page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Evento/ })).toBeDisabled();
+  expect(await page.evaluate(key => localStorage.getItem(key), studio.storageKey)).toBe(localCopy);
+  expect((await readDraft(page.request, studio)).snapshot).toBeNull();
+  failRead = false;
+  await toolbar.getByRole("button", { name: "Reconectar salvamento", exact: true }).click();
+  await expect(toolbar.getByRole("button", { name: "Salvar rascunho", exact: true })).toBeEnabled();
+  await expect(page.getByRole("textbox", { name: "Nome do evento", exact: true })).toHaveValue("Texto local aguardando conexão");
+  await expect(page.getByRole("alert").filter({ hasText: "O texto do rascunho foi recuperado" })).toBeVisible();
+  await expectSaved(page, studio, "Texto local aguardando conexão");
+  const recovered = await readDraft(page.request, studio);
+  expect(recovered.snapshot).toMatchObject({ eventName: "Texto local aguardando conexão", localCoverPending: true, image: "" });
+  expect(recovered.baseFingerprint).toBe(initial.baseFingerprint);
+  await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "null")?.draftVersion, studio.storageKey)).toBe(recovered.version);
+  const copyAfterRecovery = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "null"), studio.storageKey);
+  expect(copyAfterRecovery).toMatchObject({ draft: { eventName: "Texto local aguardando conexão", localCoverPending: true, image: "" }, baseFingerprint: initial.baseFingerprint });
+  await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Imagens/ }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "A imagem local não está disponível neste navegador" })).toBeVisible();
+  await expectPublicUnchanged(page, studio);
+});
+
 test("failed saves preserve input; real conflicts preserve the local copy across a newer publication", async ({ page, studio }) => {
   test.setTimeout(120000);
   await openDetails(page, studio);
