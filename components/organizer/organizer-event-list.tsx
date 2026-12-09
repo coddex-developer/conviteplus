@@ -37,18 +37,23 @@ export function OrganizerEventList({
   if (events.length === 0) {
     return <EmptyState icon={<CalendarDays />} title="Nenhum evento nesta lista" description="Seus eventos aparecerão aqui conforme forem criados." />;
   }
-  if (compact && !selectionMode) return <ul className="grid gap-3 lg:grid-cols-2">
-    {events.map(event => <li key={String(event._id)} className="min-w-0">
-      <Link href={`/organizador/eventos/${String(event._id)}${returnHref ? `?retorno=${encodeURIComponent(returnHref)}` : ""}`} className="group flex min-h-24 items-center gap-3 rounded-2xl border border-app-line bg-app-surface p-3 shadow-app-xs hover:border-app-brand/40">
+  if (compact) return <ul className="grid gap-3 lg:grid-cols-2">
+    {events.map(event => {
+      const id=String(event._id), selected=selectedIds?.has(id) ?? false;
+      const style = `group flex min-h-24 w-full min-w-0 items-center gap-3 rounded-2xl border bg-app-surface p-3 text-left shadow-app-xs hover:border-app-brand/40 ${selected ? "border-app-brand ring-2 ring-app-brand/25" : "border-app-line"}`;
+      const status = event.archivedAt ? "Arquivado" : event.published !== false ? "Publicado" : "Rascunho";
+      const content = <>
         <div className="grid size-[4.5rem] shrink-0 place-items-center rounded-xl bg-app-brand-soft bg-cover bg-center text-app-brand-ink" aria-hidden="true" style={event.image ? { backgroundImage: `url("${event.image}")` } : undefined}>{!event.image && <CalendarDays className="size-7" />}</div>
         <div className="min-w-0 flex-1 space-y-1">
           <h3 className="break-words font-heading text-sm font-semibold sm:text-base">{event.eventName}</h3>
           <p className="flex flex-wrap items-center gap-1 text-xs text-app-ink-muted"><CalendarDays aria-hidden="true" className="size-3.5 shrink-0" />{formatEventDate(event.dateOfEvent)} · {event.timeOfEvent}</p>
-          <div className="flex flex-wrap items-center gap-1.5"><span className="rounded-full bg-app-success-soft px-2 py-0.5 text-xs font-semibold text-app-success-ink">Publicado</span><span className="text-xs text-app-ink-muted">{event.stats?.confirmedPeople ?? 0} {event.ticketingMode ? "emitidos" : "confirmados"}</span></div>
+          <div className="flex flex-wrap items-center gap-1.5"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${event.archivedAt ? "bg-app-surface-muted text-app-ink-muted" : event.published !== false ? "bg-app-success-soft text-app-success-ink" : "bg-app-warning-soft text-app-warning-ink"}`}>{status}</span><span className="text-xs text-app-ink-muted">{event.ticketingMode ? "Ingresso" : "Convite"} · {event.stats?.confirmedPeople ?? 0} {event.ticketingMode ? "emitidos" : "confirmados"}</span></div>
+          {selectionMode && event.ticketingMode && <p className="text-xs text-app-ink-muted">Gerencie ingressos no evento</p>}
         </div>
-        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink" />
-      </Link>
-    </li>)}
+        {selectionMode ? <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded border ${selected ? "border-app-brand bg-app-brand text-app-brand-fg" : "border-app-line-strong"}`}>{selected && <Check className="size-3.5" />}</span> : <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink" />}
+      </>;
+      return <li key={id} className="min-w-0">{selectionMode ? <ControlButton type="button" aria-pressed={selected} aria-label={`${selected ? "Desmarcar" : "Selecionar"} evento ${event.eventName}`} disabled={event.ticketingMode===true} onClick={() => onSelect?.(id,!selected)} className={style}>{content}</ControlButton> : <Link href={`/organizador/eventos/${id}${returnHref ? `?retorno=${encodeURIComponent(returnHref)}` : ""}`} className={style}>{content}</Link>}</li>;
+    })}
   </ul>;
   return (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

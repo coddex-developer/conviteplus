@@ -6,7 +6,7 @@ import EventTicketDB from "@/models/EventTicketDB";
 import { ORGANIZER_EVENT_FIELDS } from "@/lib/organizer-events";
 import { dateStringInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import { requestTimeMs } from "@/lib/server-request-time";
-import { literalSearch, type OrganizerListQuery } from "../domain/organizer-list-query";
+import { literalSearch, organizerEventsPageSize, organizerPageNumber, type OrganizerListQuery } from "../domain/organizer-list-query";
 
 type Scope = { organizationId: Types.ObjectId };
 type EventRow = { _id: unknown; guests?: string[]; ticketingMode?: boolean; [key: string]: unknown };
@@ -41,12 +41,12 @@ export async function organizerEventsPage(scope: Scope, query: OrganizerListQuer
     ...(query.modalidade === "ingressos" ? { ticketingMode: true } : query.modalidade === "convite" ? { ticketingMode: { $ne: true } } : {}),
     ...(query.q ? { $or: ["eventName", "addressOfEvent", "city", "state"].map(field => ({ [field]: { $regex: literalSearch(query.q), $options: "i" } })) } : {}),
   };
-  const [rows, total] = await Promise.all([
-    EventDB.find({ ...filter, ...(query.before ? { _id: { $lt: query.before } } : {}) }).select(ORGANIZER_EVENT_FIELDS).sort({ _id: -1 }).limit(25).lean(),
-    EventDB.countDocuments(filter),
-  ]);
-  const page = rows.slice(0, 24);
-  return { events: await withAttendance(page), total, nextCursor: rows.length > 24 ? String(page.at(-1)!._id) : null };
+  const total = await EventDB.countDocuments(filter);
+  // Compatibility with old cursor URLs; new navigation uses numbered pages.
+  const preceding = !query.page && query.before ? await EventDB.countDocuments({ ...filter, _id: { $gte: query.before } }) : null;
+  const page = organizerPageNumber(query.page ?? (preceding === null ? 1 : Math.floor(preceding / organizerEventsPageSize) + 1), total);
+  const rows = await EventDB.find(filter).select(ORGANIZER_EVENT_FIELDS).sort({ _id: -1 }).skip((page - 1) * organizerEventsPageSize).limit(organizerEventsPageSize).lean();
+  return { events: await withAttendance(rows), total, page, pageSize: organizerEventsPageSize };
 }
 
 export async function upcomingOrganizerEvents(scope: Scope) {
