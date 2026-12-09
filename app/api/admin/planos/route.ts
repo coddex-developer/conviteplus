@@ -11,7 +11,6 @@ const planId = z.string().regex(/^[a-f0-9]{24}$/i);
 const planFields = z.object({
   name: z.string().trim().min(2).max(100),
   description: z.string().trim().max(400),
-  benefits: z.array(z.string().trim().min(1).max(140)).max(12).optional(),
   priceCents: z.number().int().min(0).max(10_000_000),
   periodDays: z.number().int().min(1).max(3660),
   creditValidityDays: z.number().int().min(1).max(3660).optional(),
@@ -32,7 +31,6 @@ function normalizePlan(data: z.infer<typeof planFields>) {
   return {
     name: data.name,
     description: data.description,
-    ...(data.benefits !== undefined && { benefits: [...new Set(data.benefits)] }),
     priceCents: data.priceCents,
     periodDays: data.purchaseKind === "manual" ? data.periodDays : 30,
     maxActiveEvents: data.maxActiveEvents,

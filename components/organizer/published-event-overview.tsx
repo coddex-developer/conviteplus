@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Copy, UsersRound, CircleCheck, Clock3, CircleHelp, CircleX, UserRoundPlus, MoreHorizontal, Eye, Pencil } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { formatEventDate, formatDateTime } from "@/lib/date-format";
+import { formatEventDate } from "@/lib/date-format";
 import type { EffectivePublicationStatus } from "@/lib/event-publication-status";
 import type { EventDetails } from "@/lib/event-management-types";
 
@@ -12,18 +12,15 @@ type Props = {
   nextSteps?: ReactNode;
   basePath: string;
   onCopy: () => void;
-  onCommunication: () => void;
   onSettings: () => void;
-  publicationControl: ReactNode;
 };
 
 export function PublishedEventOverview({
-  details: { event, stats }, basePath, onCopy, onCommunication, onSettings, publicationControl, status = "published", nextSteps,
+  details: { event, stats }, basePath, onCopy, onSettings, status = "published", nextSteps,
 }: Props) {
   const published = status === "published", archived = status === "archived";
   const labels = { published: "Convite publicado", draft: "Rascunho", paused: "Publicação pausada", expired: "Cobertura encerrada", archived: "Evento arquivado" };
   const address = [event.addressOfEvent, event.city, event.state].filter(Boolean).join(", ");
-  const panel = "rounded-app-2xl border border-app-line bg-app-surface p-5 sm:p-6";
   const secondary = buttonVariants({ variant: "outline", className: "min-h-11" });
 
   return (
@@ -50,13 +47,10 @@ export function PublishedEventOverview({
           {published && <Button variant="outline" className="min-h-11 bg-white text-violet-950 hover:bg-violet-100" onClick={onCopy}><Copy aria-hidden="true" />Copiar link</Button>}
         </div>
       </section>
-      {nextSteps}
+      {!published && !archived && nextSteps && <details className="rounded-app-xl border border-app-line bg-app-surface p-3"><summary className="cursor-pointer py-2 text-sm font-semibold">Preparação do evento</summary>{nextSteps}</details>}
 
       <section aria-labelledby="attendance-heading" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="attendance-heading" className="font-heading text-xl font-semibold">Confirmações</h2>
-          <Link href="#lista-convidados" className="inline-flex min-h-11 items-center text-sm font-semibold text-app-brand-ink underline underline-offset-4">Ver lista de convidados</Link>
-        </div>
+        <h2 id="attendance-heading" className="font-heading text-xl font-semibold">Confirmações</h2>
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           {[
             {label:"Convidados na lista",value:stats.total,icon:UsersRound,tone:"bg-app-brand-soft text-app-brand-ink"},
@@ -69,25 +63,6 @@ export function PublishedEventOverview({
         </dl>
         <p className="text-sm text-app-ink-muted"><strong className="text-app-ink tabular-nums">{stats.confirmedPeople}</strong> pessoas confirmadas, incluindo acompanhantes.</p>
       </section>
-      <div className="grid gap-4">
-        <section aria-labelledby="manage-heading" className={panel}>
-          <h2 id="manage-heading" className="mb-4 font-heading text-xl font-semibold">Gerenciar evento</h2>
-          <div className="grid gap-2">
-            {!archived && <><Button className="min-h-11" variant="outline" onClick={onCommunication}>Comunicação</Button>
-            <Link className={secondary} href={`${basePath}/convidados`}>Gerenciamento completo de convidados</Link></>}
-            <Link className={secondary} href={`${basePath}/relatorio`}>Relatório e exportação</Link>
-          </div>
-          <details className="mt-4 border-t border-app-line pt-2 text-sm">
-            <summary className="cursor-pointer py-3 font-semibold">Publicação e regras de presença</summary>
-            <div className="space-y-2 pb-2">
-              <p>{event.allowRsvpChanges ? "Alteração de resposta ativa" : "Alteração de resposta desativada"}</p>
-              {event.rsvpDeadline && <p>Prazo de resposta: {formatDateTime(event.rsvpDeadline)}</p>}
-              {event.allowCompanions && <p>{event.maxCompanionsPerGuest == null ? "Acompanhantes permitidos" : `Até ${event.maxCompanionsPerGuest} acompanhante(s)`}</p>}
-              {!archived && publicationControl}
-            </div>
-          </details>
-        </section>
-      </div>
     </div>
   );
 }

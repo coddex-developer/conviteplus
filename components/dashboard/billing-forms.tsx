@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 
 type Option = { id: string; name: string };
-type Payload = Record<string, string | number | boolean | null | string[]>;
+type Payload = Record<string, string | number | boolean | null>;
 
 function useBillingChange(endpoint: string) {
   const router = useRouter();
@@ -51,7 +51,6 @@ type EditablePlan = {
   id: string;
   name: string;
   description: string;
-  benefits?: string[];
   priceCents: number;
   periodDays: number;
   maxActiveEvents: number | null;
@@ -112,7 +111,6 @@ function PlanForm({ plan, modality, pending, onSave, onCancel }: {
     await onSave({
       name: String(data.get("name")),
       description: String(data.get("description")),
-      benefits: String(data.get("benefits") ?? "").split(/\r?\n/).map(line => line.trim()).filter(Boolean),
       priceCents: moneyToCents(data.get("price")),
       periodDays: kind === "manual" ? Number(data.get("days")) : 30,
       maxActiveEvents: kind === "monthly" && unlimited ? null : Number(data.get("limit")),
@@ -128,10 +126,6 @@ function PlanForm({ plan, modality, pending, onSave, onCancel }: {
       </Field>
       <Field label="Descrição" htmlFor={`${id}-description`} className="sm:col-span-2">
         <Textarea id={`${id}-description`} name="description" defaultValue={plan?.description} maxLength={400} />
-      </Field>
-      <Field label="Vantagens adicionais" htmlFor={`${id}-benefits`} className="sm:col-span-2">
-        <Textarea id={`${id}-benefits`} name="benefits" defaultValue={plan?.benefits?.join("\n")} placeholder="Uma vantagem por linha" maxLength={1691} />
-        <p className="mt-1 text-xs text-app-ink-muted">Até 12 vantagens de 140 caracteres. Os limites e a validade já são exibidos automaticamente.</p>
       </Field>
       <p className="sm:col-span-2 text-sm font-semibold">{kind === "monthly" ? "Assinatura mensal" : kind === "package" ? "Pacote avulso" : "Ativação administrativa legada"}</p>
       <Field label="Preço (R$)" htmlFor={`${id}-price`} required>

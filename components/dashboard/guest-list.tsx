@@ -277,18 +277,15 @@ export function GuestList({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="font-heading text-xl font-semibold">Lista de convidados</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {total} {total === 1 ? "pessoa cadastrada" : "pessoas cadastradas"}
-            </p>
+            {(!organizer || query.trim() || filter !== "all") && <p className="mt-1 text-sm text-muted-foreground">
+              {total} {total === 1 ? "pessoa encontrada" : "pessoas encontradas"}
+            </p>}
           </div>
-          {!organizer && <div className={`flex min-w-0 items-center gap-2 ${organizer ? "" : "sm:w-80"}`}>
-          {organizer && <Button variant="outline" size="icon" className="shrink-0" aria-label="Pesquisar convidados" aria-expanded={searchOpen} onClick={() => { if (searchOpen) { updateQuery(""); setSearchOpen(false); } else { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); } }}><Search aria-hidden="true" className="size-4" /></Button>}
-          <label className={`relative block min-w-0 overflow-hidden transition-[width,opacity] duration-300 motion-reduce:transition-none ${organizer ? (searchOpen ? "w-40 opacity-100 sm:w-64" : "w-0 opacity-0") : "w-full"}`}>
-            {!organizer && <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-lg text-muted-foreground">⌕</span>}
+          {!organizer && <label className="relative block w-full sm:w-80">
+            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-lg text-muted-foreground">⌕</span>
             <span className="sr-only">Buscar convidado</span>
-            <ControlInput className={`h-10 w-full rounded-xl border border-border/80 bg-background pr-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/10 ${organizer ? "pl-3" : "pl-10"}`} ref={searchRef} tabIndex={organizer && !searchOpen ? -1 : 0} onChange={event => updateQuery(event.target.value)} placeholder="Buscar nome ou telefone..." type="search" value={query} />
-          </label>
-        </div>}
+            <ControlInput className="h-10 w-full rounded-xl border border-border/80 bg-background pl-10 pr-3 text-sm outline-none focus:border-primary" onChange={event => updateQuery(event.target.value)} placeholder="Buscar nome ou telefone..." type="search" value={query}/>
+          </label>}
         </div>
         <div className="flex min-w-0 items-center gap-2">
         <div aria-label="Filtrar convidados por status" className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1">
@@ -308,10 +305,9 @@ export function GuestList({
             </ControlButton>
           ))}
         </div>
-          {organizer && <div className={`flex min-w-0 items-center gap-2 ${organizer ? "" : "sm:w-80"}`}>
-          {organizer && <Button variant="outline" size="icon" className="shrink-0" aria-label="Pesquisar convidados" aria-expanded={searchOpen} onClick={() => { if (searchOpen) { updateQuery(""); setSearchOpen(false); } else { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); } }}><Search aria-hidden="true" className="size-4" /></Button>}
+          {organizer && <div className="flex min-w-0 items-center gap-2">
+          <Button variant="outline" size="icon" className="shrink-0" aria-label="Pesquisar convidados" aria-expanded={searchOpen} onClick={() => { if (searchOpen) { updateQuery(""); setSearchOpen(false); } else { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); } }}><Search aria-hidden="true" className="size-4" /></Button>
           <label className={`relative block min-w-0 overflow-hidden transition-[width,opacity] duration-300 motion-reduce:transition-none ${organizer ? (searchOpen ? "w-40 opacity-100 sm:w-64" : "w-0 opacity-0") : "w-full"}`}>
-            {!organizer && <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-lg text-muted-foreground">⌕</span>}
             <span className="sr-only">Buscar convidado</span>
             <ControlInput className={`h-10 w-full rounded-xl border border-border/80 bg-background pr-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/10 ${organizer ? "pl-3" : "pl-10"}`} ref={searchRef} tabIndex={organizer && !searchOpen ? -1 : 0} onChange={event => updateQuery(event.target.value)} placeholder="Buscar nome ou telefone..." type="search" value={query} />
           </label>

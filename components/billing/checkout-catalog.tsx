@@ -12,6 +12,7 @@ import { PlanTypeTabs } from "@/components/billing/plan-type-tabs";
 import { Badge } from "@/components/ui/badge";
 import { getBillingCatalog } from "@/lib/billing/catalog-service";
 import { formatBrl } from "@/lib/billing-display";
+import { offerBenefits } from "@/lib/billing/offer-benefits";
 import { checkoutPath } from "@/lib/checkout-return-path";
 import { mercadoPagoActiveMode, mercadoPagoCheckoutUrl } from "@/lib/mercado-pago";
 import { checkoutUnavailableMessage, getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
@@ -40,24 +41,14 @@ function PlanOptions({ offers, monthly, available, testMode }: {
       {!available && <p className="rounded-app-xl border border-app-line bg-app-surface px-4 py-3 text-sm text-app-ink-muted">{checkoutUnavailableMessage}</p>}
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {offers.map((plan) => {
-          const features = [
-            monthly
-              ? (plan.maxActiveEvents === null ? "Eventos ativos ilimitados" : `Até ${plan.maxActiveEvents} ${plan.maxActiveEvents === 1 ? "evento ativo" : "eventos ativos"} ao mesmo tempo`)
-              : `${plan.maxActiveEvents} ${plan.maxActiveEvents === 1 ? "crédito" : "créditos"} de publicação`,
-            `Até ${plan.peoplePerEvent} pessoas por evento`,
-            ...(!monthly ? [
-              "Créditos sem prazo de validade",
-              "Publicação sem prazo financeiro de validade",
-            ] : []),
-            ...(plan.benefits ?? []),
-          ];
+          const features = offerBenefits(plan, monthly);
 
           return (
             <AppSurface as="article" key={String(plan._id)} className={`group flex min-w-0 flex-col overflow-hidden rounded-[1.5rem] border transition hover:shadow-app-md ${monthly ? "border-amber-300 dark:border-amber-700" : "border-violet-300 dark:border-violet-700"} ${available ? "" : "opacity-60"}`}>
               <div className={`relative isolate flex min-h-40 items-center justify-between gap-3 overflow-hidden px-5 py-5 sm:px-6 ${monthly ? "bg-gradient-to-br from-amber-100 via-amber-50 to-yellow-200 text-amber-950 dark:from-amber-950 dark:via-amber-900 dark:to-yellow-900 dark:text-amber-50" : "bg-gradient-to-br from-violet-100 via-purple-50 to-violet-200 text-violet-950 dark:from-violet-950 dark:via-purple-900 dark:to-violet-900 dark:text-violet-50"}`}>
                 <svg aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full opacity-20" viewBox="0 0 480 180" preserveAspectRatio="none"><path d="M0 150 C130 70 320 220 480 40 V180 H0Z" fill="currentColor"/><path d="M220 0 C330 90 400 20 480 100 V0Z" fill="currentColor" opacity=".4"/></svg>
                 <div className="min-w-0 space-y-2">
-                  <p className="inline-flex rounded-full bg-white/60 px-3 py-1 text-xs font-semibold dark:bg-black/20">{monthly ? "Plano mensal" : "Créditos avulsos"}</p>
+                  <p className="inline-flex rounded-full bg-white/60 px-3 py-1 text-xs font-semibold dark:bg-black/20">{monthly ? "Plano mensal" : "Créditos"}</p>
                   <h3 className="break-words font-heading text-2xl font-bold leading-tight">{plan.name}</h3>
                   {plan.description && <p className="break-words text-sm leading-5">{plan.description}</p>}
                 </div>
