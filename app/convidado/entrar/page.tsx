@@ -3,7 +3,7 @@ import { firstSearchParam, safeGuestReturnTo } from "@/lib/guest-login";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { GuestLoginForm } from "@/components/auth/email-login-form";
-import { isGoogleOAuthEnabled } from "@/lib/admin-settings";
+import { getGoogleOAuthSettings } from "@/lib/admin-settings";
 import { PageSpinner } from "@/components/ui/page-spinner";
 
 type GuestLoginPageProps = {
@@ -30,10 +30,14 @@ async function GuestLoginGate({ searchParams }: GuestLoginPageProps) {
     redirect(returnTo);
   }
 
+  let enabled = false;
+  let error = firstSearchParam(params.googleError) ?? null;
+  try { enabled = (await getGoogleOAuthSettings()).enabled; }
+  catch { console.error("guest_google_configuration_unreadable"); error ??= "configuration"; }
   return (
     <GuestLoginForm
-      googleEnabled={await isGoogleOAuthEnabled()}
-      googleError={firstSearchParam(params.googleError) ?? null}
+      googleEnabled={enabled}
+      googleError={error}
       returnTo={returnTo}
     />
   );

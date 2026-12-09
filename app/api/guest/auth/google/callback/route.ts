@@ -117,10 +117,9 @@ async function handleGET(request: NextRequest) {
   if (!stateMatches(stateCookie, state) || request.nextUrl.searchParams.getAll("state").length !== 1) {
     return fail(request, "state", fallbackMode);
   }
-  const stateFlow = await consumeGoogleOAuthFlow(state!).catch(() => {
-    logApiError("/api/guest/auth/google/callback");
-    return null;
-  });
+  let stateFlow: Awaited<ReturnType<typeof consumeGoogleOAuthFlow>>;
+  try { stateFlow = await consumeGoogleOAuthFlow(state!); }
+  catch { logApiError("/api/guest/auth/google/callback:consume_flow"); return fail(request, "flow_configuration", fallbackMode); }
   if (!stateFlow) return fail(request, "state", fallbackMode);
   const mode = stateFlow.mode;
   const verifier = stateFlow.verifier;
@@ -130,6 +129,7 @@ async function handleGET(request: NextRequest) {
     return fail(request, "state", mode);
   }
 
+  let stage = "load_settings";
   try {
     const revision = stateFlow.revision;
     if (mode === "test" && !revision) {
@@ -152,6 +152,7 @@ async function handleGET(request: NextRequest) {
       publicOrigin,
     ).toString();
 
+    stage = "exchange";
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -174,6 +175,7 @@ async function handleGET(request: NextRequest) {
       return fail(request, "identity", mode);
     }
 
+    stage = "identity";
     const infoResponse = await fetch(
       `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(tokenData.id_token)}`,
       { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000) },
@@ -197,6 +199,7 @@ async function handleGET(request: NextRequest) {
       return fail(request, "identity", mode);
     }
 
+    stage = "account";
     await dbConnect();
     if (mode === "test") {
       const result = await OAuthRevisionDB.updateOne({ _id: settings.revision, revokedAt: null }, { $set: { testedAt: new Date() } });
@@ -321,8 +324,8 @@ async function handleGET(request: NextRequest) {
     if (mode !== "link") await issueSession(response, "guest", String(account._id));
     return response;
   } catch {
-    logApiError("/api/guest/auth/google/callback");
-    return fail(request, "server", mode);
+    logApiError("/api/guest/auth/google/callback:" + stage);
+    return fail(request, stage === "load_settings" ? "configuration" : stage === "exchange" ? "exchange" : stage === "identity" ? "identity" : "server", mode);
   }
 }
 
