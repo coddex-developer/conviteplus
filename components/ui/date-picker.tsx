@@ -168,7 +168,7 @@ export function DatePicker({
   const triggerProps = {
     id, type: "button" as const, disabled,
     "aria-controls": id+"-calendar",
-    "aria-label": label+(value?": "+displayDate(value):""),
+    "aria-label": `${label}: ${selectedLabel || placeholder}`,
     "data-invalid": invalid?"true":undefined,
     className:cn("professional-date-picker__trigger",compact&&"professional-date-picker__trigger--compact",className),
   };

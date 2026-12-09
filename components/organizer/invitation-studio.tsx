@@ -7,6 +7,7 @@ import { useStudioHistory } from "@/components/organizer/use-studio-history";
 import { effectLabels, ornamentLabels, occasionIcons, emptyDraft } from "@/components/organizer/studio-defaults";
 import { ControlButton, ControlInput } from "@/components/ui/controls";
 import {TimePicker} from "@/components/ui/time-picker";
+import styles from "./invitation-studio.module.css";
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
@@ -670,7 +671,7 @@ export function InvitationStudio({
   }
 
   return (
-    <section className="studio-shell">
+    <section className={`studio-shell ${styles.shell}`}>
       <StudioDraftToolbar editing={editing} published={published} status={sync.status}
         message={sync.message} savedAt={sync.metadata?.updatedAt ?? localSavedAt} hasChanges={sync.hasChanges} busy={!ready || saving}
         localError={saveState === "error"} localCover={draft.localCoverPending ?? false}

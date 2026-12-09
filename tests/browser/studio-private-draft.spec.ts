@@ -332,10 +332,11 @@ async function auditStudio(page: Page, context: BrowserContext, fixture: StudioF
     await context.addCookies([{ name: "cp_app_theme", value: theme, url: origin, sameSite: "Lax" }]);
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await openDetails(page, fixture);
+    await expect(page.locator("#invitation-studio-dateOfEvent")).toHaveAccessibleName("Escolha a data do evento: 12/06/2035");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${theme} at ${width}`).toBe(true);
     const audit = await new AxeBuilder({ page }).include("#main-content").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     await writeFile(output(`studio-${width}-${theme}-axe.json`), JSON.stringify(audit.violations, null, 2));
-    expect(audit.violations.map(violation => violation.id), `${theme} at ${width}`).toEqual([]);
+    expect(audit.violations.map(violation => ({ id: violation.id, nodes: violation.nodes.map(node => ({ target: node.target, html: node.html, summary: node.failureSummary })) })), `${theme} at ${width}`).toEqual([]);
     await page.screenshot({ path: output(`studio-${width}-${theme}.png`), fullPage: true });
   }
 }
