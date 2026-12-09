@@ -4,6 +4,7 @@ import { MongoClient, ObjectId, type Db, type Document } from "mongodb";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import type { StudioDraft, StudioDraftState } from "../../lib/studio-draft-types";
+import { studioDraftPayload } from "../../lib/studio-draft-client";
 
 const origin = "http://127.0.0.1:3100";
 const ciSecret = "ci-only-not-a-real-secret-0123456789";
@@ -84,7 +85,7 @@ async function readDraft(api: APIRequestContext, fixture: StudioFixture): Promis
   return response.json();
 }
 async function putDraft(api: APIRequestContext, fixture: StudioFixture, state: StudioDraftState, snapshot: StudioDraft) {
-  const response = await api.put(fixture.api, { headers: { Origin: origin }, data: { version: state.version, baseFingerprint: state.baseFingerprint, snapshot } });
+  const response = await api.put(fixture.api, { headers: { Origin: origin }, data: { version: state.version, baseFingerprint: state.baseFingerprint, snapshot: studioDraftPayload(snapshot) } });
   expect(response.status(), await response.text()).toBe(200);
   return response.json() as Promise<{ version: number; baseFingerprint: string }>;
 }
@@ -111,7 +112,7 @@ async function expectPublicUnchanged(page: Page, fixture: StudioFixture) {
   expect((await publicResponse.json()).eventName).toBe(fixture.originalName);
 }
 function publicPayload(state: StudioDraftState) {
-  const snapshot = state.snapshot ?? state.current;
+  const snapshot = studioDraftPayload(state.snapshot ?? state.current);
   return {
     eventName: snapshot.eventName, dateOfEvent: snapshot.dateOfEvent, timeOfEvent: snapshot.timeOfEvent, addressOfEvent: snapshot.addressOfEvent, city: snapshot.city, state: snapshot.state, image: snapshot.image,
     locationUrl: snapshot.locationUrl, localCoverPending: false, allowCompanions: snapshot.allowCompanions, maxCompanionsPerGuest: snapshot.maxCompanionsPerGuest,
@@ -300,7 +301,7 @@ test("restoration is explicit, preserves reservations and stays accessible in bo
   await expect(page.getByRole("button", { name: "Desfazer alteração", exact: true })).toBeDisabled();
   const restored = await readDraft(page.request, studio);
   expect(restored.snapshot).toBeNull(); expect(restored.version).toBeGreaterThan(saved.version);
-  const stale = await page.request.put(studio.api, { headers: { Origin: origin }, data: { version: saved.version, baseFingerprint: saved.baseFingerprint, snapshot: initial.current } });
+  const stale = await page.request.put(studio.api, { headers: { Origin: origin }, data: { version: saved.version, baseFingerprint: saved.baseFingerprint, snapshot: studioDraftPayload(initial.current) } });
   expect(stale.status()).toBe(409);
   await expectPublicUnchanged(page, studio);
 
