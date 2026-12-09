@@ -4,7 +4,8 @@ import { OrganizerEventForm } from "@/components/organizer/organizer-event-form"
 import { InvitationStudio } from "@/components/organizer/invitation-studio";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Mail, Ticket, ArrowRight } from "lucide-react";
+import { ArrowLeft, Sparkles } from "lucide-react";
+import { EventJourneyCard } from "@/components/organizer/event-journey-card";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { featureEnabled } from "@/lib/feature-flags";
 import { requireOrganizerPage } from "@/lib/organizer-page";
@@ -30,19 +31,19 @@ async function NewEvent({ searchParams }: { searchParams: Promise<{ modalidade?:
       <OrganizerEventForm />
     </section>;
   }
-  const ticketCard = <><span className="grid size-12 place-items-center rounded-xl bg-app-brand-soft text-app-brand-ink"><Ticket className="size-6" aria-hidden="true"/></span><h2 className="font-heading text-xl font-bold">Evento com ingressos</h2><p className="text-sm text-app-ink-muted">Festas, shows, eventos gratuitos ou pagos, lotes, cortesias e controle de entrada com QR Code.</p></>;
-  return <section className="mx-auto max-w-4xl space-y-5 p-4 sm:p-7">
-    <Link href="/organizador/eventos" className="inline-flex min-h-11 items-center text-sm font-semibold text-app-brand-ink underline">Voltar aos eventos</Link>
-    <PageHeader eyebrow="Criação" title="O que você deseja criar?" description="Escolha como as pessoas participarão do seu evento."/>
+  return <section className="mx-auto w-full min-w-0 max-w-6xl space-y-4 sm:space-y-6" data-event-journey-picker>
+    <header className="relative isolate overflow-hidden rounded-app-xl px-1 py-2 sm:px-2">
+      <Link href="/organizador/eventos" className="mb-3 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-app-brand-ink"><ArrowLeft aria-hidden="true" className="size-4"/>Meus eventos</Link>
+      <p className="mb-2 flex w-fit items-center gap-1.5 rounded-full bg-app-brand-soft px-3 py-1.5 text-xs font-semibold text-app-brand-ink"><Sparkles aria-hidden="true" className="size-4"/>Nova criação</p>
+      <h1 className="font-heading text-[clamp(1.65rem,5vw,2.5rem)] font-bold leading-tight tracking-tight text-app-ink">Criar novo evento</h1>
+      <p className="mt-2 text-sm leading-relaxed text-app-ink-muted sm:text-base">Escolha o tipo de jornada e comece agora.</p>
+    </header>
     {modalidade === "ingressos" && !ticketing && <p role="alert" className="rounded-xl border border-app-line p-4 text-sm">{unavailable}</p>}
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Link href="/organizador/eventos/novo?modalidade=convite" className="flex flex-col items-start gap-3 rounded-2xl border border-app-line bg-app-surface p-6 transition hover:border-app-brand">
-        <span className="grid size-12 place-items-center rounded-xl bg-app-brand-soft text-app-brand-ink"><Mail className="size-6" aria-hidden="true"/></span>
-        <h2 className="font-heading text-xl font-bold">Convite digital</h2><p className="text-sm text-app-ink-muted">Casamentos, aniversários e celebrações. Confirmação de presença, acompanhantes e presentes opcionais.</p><span className="mt-auto flex items-center gap-2 pt-3 font-semibold text-app-brand-ink">Criar convite <ArrowRight className="size-4" aria-hidden="true"/></span>
-      </Link>
-      {ticketing ? <Link href="/organizador/eventos/novo?modalidade=ingressos" className="flex flex-col items-start gap-3 rounded-2xl border border-app-line bg-app-surface p-6 transition hover:border-app-brand">{ticketCard}<span className="mt-auto flex items-center gap-2 pt-3 font-semibold text-app-brand-ink">Criar evento com ingressos <ArrowRight className="size-4" aria-hidden="true"/></span></Link> : <article className="flex flex-col items-start gap-3 rounded-2xl border border-app-line bg-app-surface p-6">{ticketCard}<span className="mt-auto font-semibold text-app-ink-muted">Indisponível neste momento</span><p className="text-xs text-app-ink-muted">{unavailable}</p></article>}
+    <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
+      <EventJourneyCard kind="invitation" href="/organizador/eventos/novo?modalidade=convite" />
+      <EventJourneyCard kind="ticket" href={ticketing ? "/organizador/eventos/novo?modalidade=ingressos" : undefined} unavailableReason={ticketing ? undefined : unavailable}/>
     </div>
-    <p className="text-sm text-app-ink-muted">Os rascunhos não consomem créditos de publicação. A publicação e a abertura de inscrições acontecem somente depois da sua revisão.</p>
+    <p className="text-xs leading-relaxed text-app-ink-muted sm:text-sm">Os rascunhos não consomem créditos de publicação. A publicação e a abertura de inscrições acontecem somente depois da sua revisão.</p>
   </section>;
 }
 export default function Page(props: { searchParams: Promise<{ modalidade?: string }> }) {
