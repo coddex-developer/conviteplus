@@ -220,7 +220,7 @@ async function handleGET(request: NextRequest) {
     }
     const existingGoogleAccount = await GuestAccountDB.findOne({
       googleSub: identity.sub,
-    }).select("+googleSub active");
+    }).select("+googleSub");
     if (mode !== "link" && existingGoogleAccount?.active === false) {
       return fail(request, "account_suspended", mode);
     }
@@ -265,7 +265,7 @@ async function handleGET(request: NextRequest) {
       const emailAccount = await GuestAccountDB.findOne({
         email: email.data,
         emailVerified: true,
-      }).select("+googleSub active");
+      }).select("+googleSub");
       if (emailAccount?.active === false) {
         return fail(request, "account_suspended", mode);
       }
