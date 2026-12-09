@@ -3,6 +3,7 @@ import { ControlButton, ControlInput } from "@/components/ui/controls";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { Search } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -269,22 +270,21 @@ export function GuestList({
     : null;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-border/70 bg-card">
-      <div className="flex flex-col gap-4 border-b border-border/70 p-5 sm:p-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <section className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/70 bg-card">
+      <div className="flex min-w-0 flex-col gap-4 border-b border-border/70 p-4 sm:p-6">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="font-heading text-xl font-semibold">Lista de convidados</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {total} {total === 1 ? "pessoa cadastrada" : "pessoas cadastradas"}
             </p>
           </div>
-          <label className="relative block w-full sm:max-w-xs">
-            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-lg text-muted-foreground">
-              ⌕
-            </span>
+          <label className="relative block w-full min-w-0 max-w-full sm:max-w-xs">
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <span className="sr-only">Buscar convidado</span>
             <ControlInput
-              className="h-10 w-full rounded-xl border border-border/80 bg-background pl-10 pr-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/10"
+              className="h-10 w-full min-w-0 max-w-full rounded-xl border border-border/80 bg-background text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/10"
+              style={{ paddingInlineStart: "2.5rem" }}
               onChange={(event) => updateQuery(event.target.value)}
               placeholder="Buscar nome ou telefone..."
               type="search"
@@ -293,11 +293,11 @@ export function GuestList({
           </label>
         </div>
 
-        <div aria-label="Filtrar convidados por status" className="flex gap-2 overflow-x-auto pb-1">
+        <div aria-label="Filtrar convidados por status" className="flex min-w-0 max-w-full flex-wrap gap-2 pb-1">
           {filters.map((item) => (
             <ControlButton
               aria-pressed={filter === item.value}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`min-w-0 max-w-full rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 filter === item.value
                   ? "bg-primary text-primary-foreground"
                   : "bg-muted text-muted-foreground hover:text-foreground"
@@ -325,10 +325,10 @@ export function GuestList({
         <div className="divide-y divide-border/70">
           {guests.map((guest) => (
             <article
-              className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+              className="flex min-w-0 flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
               key={guest._id}
             >
-              <div className="flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 {guest.googlePicture ? (
                   <span
                     aria-label={`Foto do perfil de ${guest.googleName || guest.name}`}
@@ -344,7 +344,7 @@ export function GuestList({
                   </span>
                 )}
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{guest.name}</p>
+                  <p className="text-sm font-semibold [overflow-wrap:anywhere]">{guest.name}</p>
                   {guest.phone ? (
                     <p className="mt-0.5 text-xs text-muted-foreground">{guest.phone}</p>
                   ) : (
@@ -354,20 +354,20 @@ export function GuestList({
                   )}
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-3 pl-[52px] sm:pl-0">
-                <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-end">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   {guest.status === "confirmed" && guest.companionCount > 0 && (
                     <span className="text-xs text-muted-foreground">
                       +{guest.companionCount} acompanhante{guest.companionCount === 1 ? "" : "s"}
                     </span>
                   )}
-                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${badgeStyles[guest.status]}`}>
+                  <span className={`max-w-full rounded-full px-3 py-1 text-xs font-semibold ${badgeStyles[guest.status]}`}>
                     {labels[guest.status]}
                   </span>
                 </div>
                 <Button
                   aria-label={`Abrir opções de ${guest.name}`}
-                  className="size-9"
+                  className="size-11 shrink-0"
                   onClick={() => openActions(guest)}
                   size="icon"
                   variant="ghost"
