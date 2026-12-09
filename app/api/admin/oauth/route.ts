@@ -22,7 +22,7 @@ async function handlePOST(request: NextRequest) {
     const data = Draft.safeParse(await request.json().catch(() => null));
     if (!data.success) return NextResponse.json({ message: "Informe o Client ID e o Client Secret." }, { status: 400 });
     const settings = await getAdminSettingsRecord();
-    const origin = new URL(process.env.PUBLIC_APP_URL || settings?.publicAppUrl || request.nextUrl.origin);
+    const origin = new URL(settings?.publicAppUrl || process.env.PUBLIC_APP_URL || request.nextUrl.origin);
     if (origin.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(origin.hostname)) {
       return NextResponse.json({ message: "Configure uma origem pública HTTPS." }, { status: 400 });
     }
