@@ -70,10 +70,13 @@ test("RSVP hub preserves event context, original URLs and accessible navigation"
   await page.screenshot({ path: info.outputPath("event-hub-rsvp-dark.png"), fullPage: true });
   await page.goto(eventUrl(rsvp) + "/editar");
   await expect(page.locator("[data-event-hub]")).toHaveCount(0);
-  await page.goto(eventUrl(rsvp) + "/visualizar");
-  await expect(page.getByRole("heading", { name: "Prévia do convite", exact: true })).toBeVisible();
-  await expect(page.getByRole("article")).toContainText("Evento RSVP do hub");
-  await expect(page.locator("[data-event-hub]")).toHaveCount(0);
+  await page.goto(eventUrl(rsvp));
+  if (mobile) {
+    await selector.click();
+    await expect(page.getByRole("option", { name: "Visualizar convite", exact: true })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  } else await expect(nav.getByRole("link", { name: "Visualizar convite", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Prévia no estúdio", exact: true })).toHaveAttribute("href", eventUrl(rsvp) + "/editar");
 });
 
 test("ticket owner, gate manager, archived event and foreign organization keep separate capabilities", async ({ page, context }, info) => {
