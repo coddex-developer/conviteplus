@@ -1,6 +1,6 @@
 import { ControlButton } from "@/components/ui/controls";
 import Link from "next/link";
-import { CalendarDays, Check } from "lucide-react";
+import { CalendarDays, Check, ChevronRight } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatEventDate } from "@/lib/date-format";
 
@@ -25,9 +25,11 @@ export function OrganizerEventList({
   selectedIds,
   onSelect,
   returnHref,
+  compact = false,
 }: {
   events: EventListItem[];
   returnHref?: string;
+  compact?: boolean;
   selectionMode?: boolean;
   selectedIds?: Set<string>;
   onSelect?: (id: string, selected: boolean) => void;
@@ -35,6 +37,19 @@ export function OrganizerEventList({
   if (events.length === 0) {
     return <EmptyState icon={<CalendarDays />} title="Nenhum evento nesta lista" description="Seus eventos aparecerão aqui conforme forem criados." />;
   }
+  if (compact && !selectionMode) return <ul className="grid gap-3 lg:grid-cols-2">
+    {events.map(event => <li key={String(event._id)} className="min-w-0">
+      <Link href={`/organizador/eventos/${String(event._id)}${returnHref ? `?retorno=${encodeURIComponent(returnHref)}` : ""}`} className="group flex min-h-24 items-center gap-3 rounded-2xl border border-app-line bg-app-surface p-3 shadow-app-xs hover:border-app-brand/40">
+        <div className="grid size-[4.5rem] shrink-0 place-items-center rounded-xl bg-app-brand-soft bg-cover bg-center text-app-brand-ink" aria-hidden="true" style={event.image ? { backgroundImage: `url("${event.image}")` } : undefined}>{!event.image && <CalendarDays className="size-7" />}</div>
+        <div className="min-w-0 flex-1 space-y-1">
+          <h3 className="break-words font-heading text-sm font-semibold sm:text-base">{event.eventName}</h3>
+          <p className="flex flex-wrap items-center gap-1 text-xs text-app-ink-muted"><CalendarDays aria-hidden="true" className="size-3.5 shrink-0" />{formatEventDate(event.dateOfEvent)} · {event.timeOfEvent}</p>
+          <div className="flex flex-wrap items-center gap-1.5"><span className="rounded-full bg-app-success-soft px-2 py-0.5 text-xs font-semibold text-app-success-ink">Publicado</span><span className="text-xs text-app-ink-muted">{event.stats?.confirmedPeople ?? 0} {event.ticketingMode ? "emitidos" : "confirmados"}</span></div>
+        </div>
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink" />
+      </Link>
+    </li>)}
+  </ul>;
   return (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {events.map((event) => {

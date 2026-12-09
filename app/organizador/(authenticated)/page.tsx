@@ -2,12 +2,13 @@ import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSpinner } from "@/components/ui/page-spinner";
-import { ArrowRight, CalendarDays, CircleCheck, FilePenLine, Plus, Ticket } from "lucide-react";
+import { ArrowRight, CalendarDays, CircleCheck, FilePenLine, Plus, Rocket, Ticket, UsersRound } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { OrganizerEventList } from "@/components/organizer/organizer-event-list";
 import { upcomingOrganizerEvents } from "@/features/events/server/organizer-events-query";
 import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
-import { PageHeader } from "@/components/ui/page-header";
+import { DashboardWelcome, DashboardMetric } from "@/components/dashboard/dashboard-welcome";
+import UserDB from "@/models/UserDB";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getOrganizerBillingSummary, requireOrganizerPage } from "@/lib/organizer-page";
 import EventDB from "@/models/EventDB";
@@ -16,7 +17,7 @@ import RSVPDB from "@/models/RSVPDB";
 async function OrganizerOverview() {
   const scope = await requireOrganizerPage();
   const match = { organizationId: scope.organizationId, archivedAt: null };
-  const [active, published, recent, drafts, billing, confirmations] = await Promise.all([
+  const [active, published, recent, drafts, billing, confirmations, user] = await Promise.all([
     EventDB.countDocuments(match),
     EventDB.countDocuments({ ...match, published: { $ne: false } }),
     upcomingOrganizerEvents(scope),
@@ -31,28 +32,26 @@ async function OrganizerOverview() {
       { $limit: 5 },
       { $project: { _id: "$responses._id", eventId: "$_id", eventName: 1, guestName: "$responses.name" } },
     ]),
+    UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name").lean(),
   ]);
   const { used, limit } = billing.monthlyUsage;
   const monthlyActive = billing.subscriptionStatus === "active" || billing.subscriptionStatus === "cancellation_scheduled";
   const hasCredits = billing.availableCredits > 0;
   return (
-    <AppPage as="section" className="space-y-8">
-      <PageHeader eyebrow="Central do organizador" title="Seus próximos momentos" description="Continue um rascunho ou acompanhe o próximo evento da sua agenda."
-        actions={<Link href="/organizador/eventos/novo" className={buttonVariants({})}><Plus aria-hidden="true" />Criar evento</Link>} />
-
-      {drafts.length > 0 && <AppSurface className="space-y-3 p-5 sm:p-6" aria-labelledby="drafts-heading">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="drafts-heading" className="font-heading text-xl font-semibold">Continue seus rascunhos</h2><Link href="/organizador/eventos?etapa=rascunhos" className="text-sm font-semibold text-app-brand-ink underline">Ver rascunhos</Link></div>
-        <p className="text-sm text-app-ink-muted">Prepare os detalhes e revise antes de publicar. Seus rascunhos ainda não recebem convidados.</p>
-        <ul className="divide-y divide-app-line">
-          {drafts.map(event => <li key={String(event._id)}><Link href={`/organizador/eventos/${event._id}`} className="flex min-h-14 items-center gap-3 py-2 font-medium">
-            <FilePenLine aria-hidden="true" className="size-5 shrink-0 text-app-warning-ink" /><span className="min-w-0 flex-1 break-words">{event.eventName}</span><ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-          </Link></li>)}
-        </ul>
-      </AppSurface>}
+    <AppPage as="section" className="space-y-5 sm:space-y-7">
+      <DashboardWelcome role="organizer" name={user?.name}>
+        <Link href="/organizador/eventos/novo" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-app-brand px-3.5 text-sm font-semibold text-app-brand-fg hover:bg-app-brand-strong"><Plus aria-hidden="true" className="size-4" />Criar evento</Link>
+      </DashboardWelcome>
+      <section aria-label="Indicadores de eventos" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <DashboardMetric label="Eventos ativos" value={active} href="/organizador/eventos" icon={CalendarDays} tone="green" />
+        <DashboardMetric label="Publicados" value={published} href="/organizador/eventos?etapa=proximos" icon={Rocket} tone="lilac" />
+        <DashboardMetric label="Rascunhos" value={active - published} href="/organizador/eventos?etapa=rascunhos" icon={FilePenLine} tone="beige" />
+        <DashboardMetric label="Confirmados na agenda" value={recent.filter(event => !event.ticketingMode).reduce((total, event) => total + event.stats.confirmedPeople, 0)} href="/organizador/eventos?etapa=proximos" icon={UsersRound} tone="blue" />
+      </section>
 
       <section className="space-y-4" aria-labelledby="agenda-heading">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="agenda-heading" className="font-heading text-2xl font-semibold">Próximos eventos</h2><p className="mt-1 text-sm text-app-ink-muted">Publicados, na ordem em que vão acontecer.</p></div><Link href="/organizador/eventos?etapa=proximos" className={buttonVariants({ variant: "outline" })}>Ver agenda</Link></div>
-        {recent.length ? <OrganizerEventList events={recent} /> : <EmptyState icon={<CalendarDays />} title="Sua agenda está livre" description={drafts.length ? "Continue um rascunho para preparar o próximo evento." : "Crie um evento e escolha a data para começar."} action={<Link href={drafts.length ? "/organizador/eventos?etapa=rascunhos" : "/organizador/eventos/novo"} className={buttonVariants({ variant: "outline" })}>{drafts.length ? "Continuar rascunho" : "Criar evento"}</Link>} />}
+        {recent.length ? <OrganizerEventList events={recent} compact /> : <EmptyState icon={<CalendarDays />} title="Sua agenda está livre" description={drafts.length ? "Continue um rascunho para preparar o próximo evento." : "Crie um evento e escolha a data para começar."} action={<Link href={drafts.length ? "/organizador/eventos?etapa=rascunhos" : "/organizador/eventos/novo"} className={buttonVariants({ variant: "outline" })}>{drafts.length ? "Continuar rascunho" : "Criar evento"}</Link>} />}
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -71,6 +70,16 @@ async function OrganizerOverview() {
           <div className="flex flex-wrap gap-2"><Link href="/organizador/assinatura" className={buttonVariants({ variant: "outline" })}>Assinatura e créditos</Link><Link href="/organizador/eventos?etapa=anteriores" className={buttonVariants({ variant: "ghost" })}>Eventos anteriores</Link></div>
         </AppSurface>
       </div>
+      {drafts.length > 0 && <AppSurface className="space-y-3 p-5 sm:p-6" aria-labelledby="drafts-heading">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="drafts-heading" className="font-heading text-xl font-semibold">Continue seus rascunhos</h2><Link href="/organizador/eventos?etapa=rascunhos" className="text-sm font-semibold text-app-brand-ink underline">Ver rascunhos</Link></div>
+        <p className="text-sm text-app-ink-muted">Prepare os detalhes e revise antes de publicar. Seus rascunhos ainda não recebem convidados.</p>
+        <ul className="divide-y divide-app-line">
+          {drafts.map(event => <li key={String(event._id)}><Link href={`/organizador/eventos/${event._id}`} className="flex min-h-14 items-center gap-3 py-2 font-medium">
+            <FilePenLine aria-hidden="true" className="size-5 shrink-0 text-app-warning-ink" /><span className="min-w-0 flex-1 break-words">{event.eventName}</span><ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+          </Link></li>)}
+        </ul>
+      </AppSurface>}
+
     </AppPage>
   );
 }
