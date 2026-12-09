@@ -25,11 +25,17 @@ test("schema extraction follows imported validators without evaluating route mod
 test("all JSON inputs have structural schemas while runtime domain refinements stay explicit", async () => {
   const rows = await scanApiRoutes();
   const operations = rows.flatMap(row => row.operations).filter(op => op.body === "json");
-  assert.equal(operations.length, 97);
+  assert.equal(operations.length, 99);
   for (const op of operations) {
     const schema = requestSchemaForOperation(op.source, op.method);
     assert.ok(schema?.type || schema?.oneOf || schema?.anyOf, op.method + " " + op.source);
   }
+  const draftWrite = requestSchemaForOperation("app/api/organizador/eventos/[id]/studio/route.ts", "PUT");
+  const draftDiscard = requestSchemaForOperation("app/api/organizador/eventos/[id]/studio/route.ts", "DELETE");
+  assert.deepEqual(draftWrite.required, ["version", "baseFingerprint", "snapshot"]);
+  assert.deepEqual(draftDiscard.required, ["version"]);
+  assert.equal(draftWrite.additionalProperties, false);
+  assert.equal(draftDiscard.additionalProperties, false);
   const authentication = requestSchemaForOperation("app/api/auth/route.ts", "POST");
   const login = authentication.anyOf?.find(branch => branch.properties?.password) ?? authentication.oneOf?.find(branch => branch.properties?.password) ?? authentication;
   assert.equal(login.properties.password.maxLength, 512);

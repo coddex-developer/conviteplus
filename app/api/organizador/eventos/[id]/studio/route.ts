@@ -6,7 +6,7 @@ import { BillingError } from "@/lib/billing";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { featureEnabled } from "@/lib/feature-flags";
-import { getOrganizerScope, organizerAuthorizationError, type OrganizerScope } from "@/lib/organizer-auth";
+import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import {
   InvalidEventScheduleError,
   MissingCompanionNoticeError,
@@ -115,6 +115,7 @@ export const PATCH = withApiContract({
 }, handlePATCH);
 
 type StudioContext = { params: Promise<{ id: string }> };
+type OrganizerScope = NonNullable<Awaited<ReturnType<typeof getOrganizerScope>>>;
 async function withPrivateDraftScope(request: NextRequest, { params }: StudioContext,
   operation: (scope: OrganizerScope, id: string) => Promise<unknown>) {
   try {
