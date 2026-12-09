@@ -190,8 +190,8 @@ body.invitation-studio-open [data-dashboard-content] {
 .studio-shell {
   min-height: 100dvh;
   padding-bottom: 5.5rem;
-  background: #f7f6fa;
-  color: #292538;
+  background: var(--app-canvas);
+  color: var(--app-ink);
 }
 
 .studio-topbar {
@@ -203,26 +203,26 @@ body.invitation-studio-open [data-dashboard-content] {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  border-bottom: 1px solid #e6e2ee;
-  background: rgb(255 255 255 / 94%);
+  border-bottom: 1px solid var(--app-line);
+  background: var(--app-surface);
   padding: 0.75rem max(1rem, calc((100vw - 71rem) / 2));
   backdrop-filter: blur(16px);
 }
 
 .studio-brand {
-  color: #493368;
+  color: var(--app-brand-ink);
   font-size: 1.18rem;
   font-weight: 850;
   letter-spacing: -0.04em;
 }
 
 .studio-topbar__divider {
-  color: #bbb5c4;
+  color: var(--app-ink-muted);
 }
 
 .studio-topbar__label,
 .studio-save-state {
-  color: #777181;
+  color: var(--app-ink-muted);
   font-size: 0.78rem;
 }
 
@@ -236,7 +236,7 @@ body.invitation-studio-open [data-dashboard-content] {
   grid-template-columns: repeat(8, minmax(0, 1fr));
   max-width: 71rem;
   margin: 0 auto;
-  border-bottom: 1px solid #e6e2ee;
+  border-bottom: 1px solid var(--app-line);
   padding: 0.8rem 1rem 0;
 }
 
@@ -249,7 +249,7 @@ body.invitation-studio-open [data-dashboard-content] {
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: #8a8493;
+  color: var(--app-ink-muted);
   padding: 0.25rem 0.25rem 0.65rem;
   font-size: 0.75rem;
   font-weight: 650;
@@ -261,8 +261,8 @@ body.invitation-studio-open [data-dashboard-content] {
 }
 
 .studio-stepper button.is-current {
-  border-bottom-color: #6947b7;
-  color: #6947b7;
+  border-bottom-color: var(--app-brand-ink);
+  color: var(--app-brand-ink);
 }
 
 .studio-stepper__number {
@@ -271,16 +271,16 @@ body.invitation-studio-open [data-dashboard-content] {
   height: 1.9rem;
   place-items: center;
   border-radius: 999px;
-  background: #ece8f2;
-  color: #827a90;
+  background: var(--app-surface-muted);
+  color: var(--app-ink-muted);
   font-size: 0.75rem;
   font-weight: 800;
 }
 
 .studio-stepper .is-current .studio-stepper__number,
 .studio-stepper .is-complete .studio-stepper__number {
-  background: #6947b7;
-  color: white;
+  background: var(--app-brand);
+  color: var(--app-brand-fg);
 }
 
 .studio-workspace {
@@ -305,9 +305,9 @@ body.invitation-studio-open [data-dashboard-content] {
   display: grid;
   min-width: 0;
   gap: 0.95rem;
-  border: 1px solid #e6e2ee;
+  border: 1px solid var(--app-line);
   border-radius: 1.1rem;
-  background: white;
+  background: var(--app-surface);
   padding: clamp(1.15rem, 3vw, 1.65rem);
   box-shadow: 0 10px 30px -25px rgb(47 37 55 / 0.22);
 }
@@ -318,7 +318,7 @@ body.invitation-studio-open [data-dashboard-content] {
 }
 
 .studio-heading p {
-  color: #6947b7;
+  color: var(--app-brand-ink);
   font-size: 0.66rem;
   font-weight: 800;
   letter-spacing: 0.16em;
@@ -326,7 +326,7 @@ body.invitation-studio-open [data-dashboard-content] {
 }
 
 .studio-heading h1 {
-  color: #292538;
+  color: var(--app-ink);
   font-family: var(--font-heading);
   font-size: clamp(1.65rem, 4vw, 2.25rem);
   font-weight: 750;
@@ -335,7 +335,7 @@ body.invitation-studio-open [data-dashboard-content] {
 }
 
 .studio-heading span {
-  color: #736d7e;
+  color: var(--app-ink-muted);
   font-size: 0.86rem;
   line-height: 1.55;
 }
@@ -352,11 +352,11 @@ body.invitation-studio-open [data-dashboard-content] {
   align-content: center;
   justify-items: start;
   gap: 0.45rem;
-  border: 1px solid #ddd8e6;
+  border: 1px solid var(--app-line-strong);
   border-radius: 0.8rem;
-  background: white;
+  background: var(--app-surface);
   padding: 0.85rem;
-  color: #302b3b;
+  color: var(--app-ink);
   text-align: left;
   transition:
     border-color 160ms ease,
@@ -366,13 +366,13 @@ body.invitation-studio-open [data-dashboard-content] {
 
 .studio-occasion-card:hover {
   transform: translateY(-2px);
-  border-color: #9d82dc;
+  border-color: var(--app-brand-ink);
 }
 
 .studio-occasion-card[aria-pressed="true"] {
-  border: 2px solid #6947b7;
-  background: #f2edf9;
-  color: #54338f;
+  border: 2px solid var(--app-brand);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
 }
 
 .studio-occasion-card__icon {
@@ -386,7 +386,7 @@ body.invitation-studio-open [data-dashboard-content] {
 }
 
 .studio-details-panel h2 {
-  color: #302b3b;
+  color: var(--app-ink);
   font-size: 0.9rem;
   font-weight: 750;
 }
@@ -408,19 +408,19 @@ body.invitation-studio-open [data-dashboard-content] {
 
 .studio-tab {
   min-height: 2.5rem;
-  border: 1px solid #ddd8e6;
+  border: 1px solid var(--app-line-strong);
   border-radius: 0.6rem;
-  background: white;
-  color: #514a5c;
+  background: var(--app-surface);
+  color: var(--app-ink);
   padding: 0.5rem 0.75rem;
   font-size: 0.76rem;
   font-weight: 700;
 }
 
 .studio-tab[aria-pressed="true"] {
-  border-color: #6947b7;
-  background: #eee8fb;
-  color: #5e3ca5;
+  border-color: var(--app-brand-ink);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
 }
 
 .studio-template-grid {
@@ -439,25 +439,25 @@ body.invitation-studio-open [data-dashboard-content] {
   display: grid;
   min-width: 0;
   gap: 0.65rem;
-  border: 1px solid #ddd8e6;
+  border: 1px solid var(--app-line-strong);
   border-radius: 0.8rem;
-  background: white;
+  background: var(--app-surface);
   padding: 0.45rem;
-  color: #2f2a39;
+  color: var(--app-ink);
   text-align: left;
 }
 
 .studio-template-card[data-selected="true"] .studio-template-card__select {
-  border: 2px solid #6947b7;
-  background: #f3eefb;
+  border: 2px solid var(--app-brand);
+  background: var(--app-brand-soft);
 }
 
 .studio-template-card__zoom {
   min-height: 2.5rem;
-  border: 1px solid #ddd8e6;
+  border: 1px solid var(--app-line-strong);
   border-radius: 0.65rem;
-  background: white;
-  color: #5c5368;
+  background: var(--app-surface);
+  color: var(--app-ink-muted);
   font-size: 0.74rem;
   font-weight: 700;
 }
@@ -467,9 +467,9 @@ body.invitation-studio-open [data-dashboard-content] {
 .studio-repeatable {
   display: grid;
   gap: 0.8rem;
-  border: 1px solid #e3deea;
+  border: 1px solid var(--app-line);
   border-radius: 0.8rem;
-  background: #faf9fc;
+  background: var(--app-surface-muted);
   padding: 0.9rem;
 }
 
@@ -483,9 +483,9 @@ body.invitation-studio-open [data-dashboard-content] {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.75rem 1rem;
   align-items: center;
-  border: 1px dashed #9e85d9;
+  border: 1px dashed var(--app-line-strong);
   border-radius: 0.8rem;
-  background: #f8f5fd;
+  background: var(--app-surface-muted);
   padding: 1rem;
 }
 
@@ -493,7 +493,7 @@ body.invitation-studio-open [data-dashboard-content] {
 .studio-review-note,
 .studio-contrast,
 .studio-preview > small {
-  color: #777181;
+  color: var(--app-ink-muted);
   font-size: 0.72rem;
   line-height: 1.45;
 }
@@ -505,13 +505,13 @@ body.invitation-studio-open [data-dashboard-content] {
   height: 0.45rem;
   overflow: visible;
   border-radius: 999px;
-  background: #e6e1ed;
+  background: var(--app-surface-muted);
 }
 
 .studio-upload__progress span {
   height: 100%;
   border-radius: inherit;
-  background: #6947b7;
+  background: var(--app-brand);
 }
 
 .studio-upload__progress small {
@@ -521,14 +521,14 @@ body.invitation-studio-open [data-dashboard-content] {
 .studio-range {
   display: grid;
   gap: 0.65rem;
-  color: #514a5c;
+  color: var(--app-ink);
   font-size: 0.76rem;
   font-weight: 650;
 }
 
 .studio-range input {
   width: 100%;
-  accent-color: #6947b7;
+  accent-color: var(--app-brand-ink);
 }
 
 .studio-palettes {
@@ -541,9 +541,9 @@ body.invitation-studio-open [data-dashboard-content] {
 .studio-palettes button {
   display: grid;
   gap: 0.45rem;
-  border: 1px solid #ddd8e6;
+  border: 1px solid var(--app-line-strong);
   border-radius: 0.65rem;
-  background: white;
+  background: var(--app-surface);
   padding: 0.45rem;
   text-align: left;
 }
@@ -577,11 +577,11 @@ body.invitation-studio-open [data-dashboard-content] {
 }
 
 .studio-contrast.is-good {
-  color: #356847;
+  color: var(--app-success-ink);
 }
 
 .studio-contrast.is-low {
-  color: #a33043;
+  color: var(--app-danger-ink);
 }
 
 .studio-toggle,
@@ -590,7 +590,7 @@ body.invitation-studio-open [data-dashboard-content] {
   min-height: 2.5rem;
   align-items: center;
   gap: 0.55rem;
-  color: #4c4657;
+  color: var(--app-ink);
   font-size: 0.8rem;
   font-weight: 650;
 }
@@ -599,7 +599,7 @@ body.invitation-studio-open [data-dashboard-content] {
 .studio-checks input {
   width: 1.1rem;
   height: 1.1rem;
-  accent-color: #6947b7;
+  accent-color: var(--app-brand-ink);
 }
 
 .studio-checks {
@@ -609,15 +609,15 @@ body.invitation-studio-open [data-dashboard-content] {
 
 .studio-checks legend {
   margin-bottom: 0.35rem;
-  color: #373143;
+  color: var(--app-ink);
   font-size: 0.82rem;
   font-weight: 750;
 }
 
 .studio-advanced {
-  border: 1px solid #e1dce8;
+  border: 1px solid var(--app-line);
   border-radius: 0.75rem;
-  background: white;
+  background: var(--app-surface);
 }
 
 .studio-advanced summary {
@@ -625,7 +625,7 @@ body.invitation-studio-open [data-dashboard-content] {
   min-height: 2.85rem;
   align-items: center;
   padding: 0.55rem 0.8rem;
-  color: #4f475b;
+  color: var(--app-ink);
   font-size: 0.78rem;
   font-weight: 750;
 }
@@ -633,7 +633,7 @@ body.invitation-studio-open [data-dashboard-content] {
 .studio-advanced__body {
   display: grid;
   gap: 0.75rem;
-  border-top: 1px solid #e6e2ee;
+  border-top: 1px solid var(--app-line);
   padding: 0.85rem;
 }
 
@@ -646,19 +646,19 @@ body.invitation-studio-open [data-dashboard-content] {
 }
 
 .studio-review-alert {
-  background: #fbeaec;
-  color: #9b3344;
+  background: var(--app-danger-soft);
+  color: var(--app-danger-ink);
 }
 
 .studio-review-ready {
-  background: #e9f3ea;
-  color: #356847;
+  background: var(--app-success-soft);
+  color: var(--app-success-ink);
   font-weight: 700;
 }
 
 .studio-review-list {
   display: grid;
-  border-top: 1px solid #e6e2ee;
+  border-top: 1px solid var(--app-line);
 }
 
 .studio-review-list > div {
@@ -667,7 +667,7 @@ body.invitation-studio-open [data-dashboard-content] {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  border-bottom: 1px solid #e6e2ee;
+  border-bottom: 1px solid var(--app-line);
 }
 
 .studio-review-list span {
@@ -680,13 +680,13 @@ body.invitation-studio-open [data-dashboard-content] {
 }
 
 .studio-review-list small {
-  color: #777181;
+  color: var(--app-ink-muted);
   font-size: 0.68rem;
 }
 
 .studio-review-note {
   border-radius: 0.75rem;
-  background: #f2edf9;
+  background: var(--app-brand-soft);
   padding: 0.8rem 0.9rem;
 }
 
@@ -696,14 +696,14 @@ body.invitation-studio-open [data-dashboard-content] {
   top: 5.2rem;
   display: grid;
   gap: 0.75rem;
-  border: 1px solid #e6e2ee;
+  border: 1px solid var(--app-line);
   border-radius: 1.1rem;
-  background: white;
+  background: var(--app-surface);
   padding: 1rem;
 }
 
 .studio-preview__header p {
-  color: #6947b7;
+  color: var(--app-brand-ink);
   font-size: 0.6rem;
   font-weight: 800;
   letter-spacing: 0.11em;
@@ -726,7 +726,7 @@ body.invitation-studio-open [data-dashboard-content] {
   max-height: calc(100dvh - 12rem);
   overflow-y: auto;
   border-radius: 0.8rem;
-  background: #eceaf1;
+  background: var(--app-surface-muted);
   padding: 0.65rem;
   scrollbar-width: thin;
 }
@@ -756,18 +756,18 @@ body.invitation-studio-open [data-dashboard-content] {
 .studio-finalize-options button {
   display: grid;
   gap: 0.3rem;
-  border: 1px solid #ddd8e6;
+  border: 1px solid var(--app-line-strong);
   border-radius: 0.9rem;
-  background: white;
+  background: var(--app-surface);
   padding: 1rem;
-  color: #332d3e;
+  color: var(--app-ink);
   text-align: left;
 }
 
 .studio-finalize-options button:last-child {
-  border-color: #6947b7;
-  background: #f1ecfb;
-  color: #54358f;
+  border-color: var(--app-brand-ink);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
 }
 
 .studio-finalize-options button span {
@@ -776,7 +776,7 @@ body.invitation-studio-open [data-dashboard-content] {
 }
 
 .studio-finalize-options button small {
-  color: #756e80;
+  color: var(--app-ink-muted);
   font-size: 0.72rem;
   font-weight: 500;
   line-height: 1.45;
@@ -796,9 +796,9 @@ body.invitation-studio-open [data-dashboard-content] {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  border: 1px solid #e3deea;
+  border: 1px solid var(--app-line);
   border-radius: 0.85rem;
-  background: rgb(255 255 255 / 96%);
+  background: var(--app-surface);
   margin: 0;
   padding: 0.7rem 0.85rem;
   box-shadow: 0 -12px 30px -24px rgb(47 37 55 / 0.28);
@@ -806,7 +806,7 @@ body.invitation-studio-open [data-dashboard-content] {
 }
 
 .studio-navigation__progress {
-  color: #857e90;
+  color: var(--app-ink-muted);
   font-size: 0.7rem;
 }
 
