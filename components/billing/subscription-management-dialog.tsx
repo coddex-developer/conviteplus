@@ -21,9 +21,11 @@ import { useOrganizerFinancialRequest } from "@/components/organizer/use-financi
 export function SubscriptionManagementDialog({
   planName,
   coverageUntil,
+  cancelOnly = false,
 }: {
   planName: string;
   coverageUntil: Date;
+  cancelOnly?: boolean;
 }) {
   const router = useRouter();
   const mfa = useOrganizerFinancialRequest();
@@ -33,7 +35,7 @@ export function SubscriptionManagementDialog({
   const [plans, setPlans] = useState<Array<{ id: string; name: string; priceCents: number; maxActiveEvents: number | null; peoplePerEvent: number }>>([]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || cancelOnly) return;
     let active = true;
     fetch("/api/organizador/checkout", { cache: "no-store" })
       .then(async (response) => {
@@ -50,7 +52,7 @@ export function SubscriptionManagementDialog({
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [open]);
+  }, [open, cancelOnly]);
 
   async function cancelSubscription(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -104,9 +106,9 @@ export function SubscriptionManagementDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button type="button" variant="outline" className="min-h-11" />}>Gerenciar assinatura</DialogTrigger>
-      <DialogContent className="rounded-[1.75rem] max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none">
+    <Dialog open={open} onOpenChange={next => { if (!pending) setOpen(next); }}>
+      <DialogTrigger render={<Button type="button" variant={cancelOnly ? "destructive" : "outline"} className="min-h-11" />}>{cancelOnly ? "Cancelar mensalidade" : "Gerenciar assinatura"}</DialogTrigger>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[1.75rem] sm:max-w-lg">
         <span className="grid size-12 place-items-center rounded-full bg-app-warning-soft text-app-warning-ink">
           <CalendarX className="size-6" />
         </span>
@@ -121,7 +123,7 @@ export function SubscriptionManagementDialog({
             <p>Eventos mensais já publicados serão preservados durante a cobertura paga. Novas publicações poderão ser bloqueadas após o vencimento.</p>
           </div>
         </div>
-        {plans.length > 0 && (
+        {!cancelOnly && plans.length > 0 && (
           <div className="space-y-2">
             <p className="text-sm font-semibold">Alterar plano no próximo ciclo</p>
             <div className="grid gap-2 sm:grid-cols-2">

@@ -89,9 +89,15 @@ async function putDraft(api: APIRequestContext, fixture: StudioFixture, state: S
   expect(response.status(), await response.text()).toBe(200);
   return response.json() as Promise<{ version: number; baseFingerprint: string }>;
 }
+async function openDraftMenu(page: Page) {
+  const menu = page.locator("[data-studio-draft-toolbar] details");
+  if (await menu.getAttribute("open") === null) await menu.locator("summary").click();
+}
 async function openDetails(page: Page, fixture: StudioFixture) {
   await page.goto(fixture.editor);
+  await openDraftMenu(page);
   await expect(page.locator("[data-studio-draft-toolbar]").getByRole("button", { name: "Salvar rascunho", exact: true })).toBeEnabled();
+  await page.locator("[data-studio-draft-toolbar] details summary").click();
   await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Evento/ }).click();
   await expect(page.getByRole("textbox", { name: "Nome do evento", exact: true })).toBeVisible();
 }
@@ -222,12 +228,14 @@ test("failed initial loading and an unavailable local photo preserve text and CA
   await page.goto(studio.editor);
   const toolbar = page.locator("[data-studio-draft-toolbar]");
   await expect(toolbar.getByRole("alert").filter({ hasText: "Falha sintética ao carregar" })).toBeVisible();
+  await openDraftMenu(page);
   await expect(toolbar.getByRole("button", { name: "Salvar rascunho", exact: true })).toBeDisabled();
   await expect(page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Evento/ })).toBeDisabled();
   expect(await page.evaluate(key => localStorage.getItem(key), studio.storageKey)).toBe(localCopy);
   expect((await readDraft(page.request, studio)).snapshot).toBeNull();
   failRead = false;
   await toolbar.getByRole("button", { name: "Reconectar salvamento", exact: true }).click();
+  await openDraftMenu(page);
   await expect(toolbar.getByRole("button", { name: "Salvar rascunho", exact: true })).toBeEnabled();
   await expect(page.getByRole("textbox", { name: "Nome do evento", exact: true })).toHaveValue("Texto local aguardando conexão");
   await expect(page.getByRole("alert").filter({ hasText: "O texto do rascunho foi recuperado" })).toBeVisible();
@@ -259,6 +267,7 @@ test("failed saves preserve input; real conflicts preserve the local copy across
   await expect(name).toHaveValue("Texto mantido durante a falha");
   await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "null")?.draft?.eventName, studio.storageKey)).toBe("Texto mantido durante a falha");
   await expectPublicUnchanged(page, studio);
+  await openDraftMenu(page);
   await page.getByRole("button", { name: "Salvar rascunho", exact: true }).click();
   await expectSaved(page, studio, "Texto mantido durante a falha");
   await page.unroute(studio.api);
@@ -267,6 +276,7 @@ test("failed saves preserve input; real conflicts preserve the local copy across
   await name.fill("Minha edição local em conflito");
   await expect(page.locator("[data-studio-draft-toolbar]").getByRole("status")).toHaveText("Rascunho alterado em outra sessão");
   await expect(name).toHaveValue("Minha edição local em conflito");
+  await openDraftMenu(page);
   await expect(page.getByRole("button", { name: "Salvar rascunho", exact: true })).toBeDisabled();
   await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "null")?.draft?.eventName, studio.storageKey)).toBe("Minha edição local em conflito");
   expect((await readDraft(page.request, studio)).snapshot?.eventName).toBe("Publicação da outra sessão");
@@ -329,9 +339,11 @@ test("restoration is explicit, preserves reservations and stays accessible in bo
   await openDetails(page, studio);
   const name = page.getByRole("textbox", { name: "Nome do evento", exact: true });
   await expect(name).toHaveValue("Rascunho para descartar");
+  await openDraftMenu(page);
   await page.getByRole("button", { name: "Restaurar publicação", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Continuar editando", exact: true }).click();
   await expect(name).toHaveValue("Rascunho para descartar");
+  await openDraftMenu(page);
   await page.getByRole("button", { name: "Restaurar publicação", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Descartar e restaurar", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -347,9 +359,12 @@ test("restoration is explicit, preserves reservations and stays accessible in bo
   // state; choosing "draft" afterwards still cannot PATCH the event or gifts.
   const unpublish = await page.request.patch(`/api/organizador/eventos/${studio.eventId}`, { headers: { Origin: origin }, data: { published: false } });
   expect(unpublish.status(), await unpublish.text()).toBe(200);
+  await openDraftMenu(page);
   await page.getByRole("button", { name: "Restaurar publicação", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Descartar e restaurar", exact: true }).click();
+  await openDraftMenu(page);
   await expect(page.getByRole("button", { name: "Restaurar evento", exact: true })).toBeVisible();
+  await page.locator("[data-studio-draft-toolbar] details summary").click();
   const eventWrites: string[] = [];
   page.on("request", request => { if (new URL(request.url()).pathname === studio.api && ["PUT", "PATCH"].includes(request.method())) eventWrites.push(request.method()); });
   await name.fill("Rascunho após retirar do ar");
@@ -376,6 +391,11 @@ async function auditStudio(page: Page, context: BrowserContext, fixture: StudioF
     await expect(editor).toBeVisible();
     if (width < 1024) {
       const viewSwitch = page.locator(".studio-mobile-preview-switch");
+      const undo = page.getByRole("button", { name: "Desfazer alteração", exact: true });
+      const redo = page.getByRole("button", { name: "Refazer alteração", exact: true });
+      await expect(undo).toBeVisible(); await expect(redo).toBeVisible();
+      const historyBox = await undo.boundingBox(), previewBox = await viewSwitch.boundingBox();
+      expect(historyBox && previewBox && historyBox.x < previewBox.x).toBeTruthy();
       await expect(preview).toBeHidden();
       await expect(viewSwitch.getByRole("button", { name: "Editar", exact: true })).toHaveAttribute("aria-pressed", "true");
       await viewSwitch.getByRole("button", { name: "Prévia", exact: true }).click();

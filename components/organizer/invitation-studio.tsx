@@ -329,14 +329,24 @@ export function InvitationStudio({
     catch (failure) { setError(failure instanceof Error ? failure.message : "Não foi possível salvar o rascunho."); }
   }
 
-  async function applyHistory(next: Draft) {
+  async function applyHistory(direction: "undo" | "redo") {
+    if (!ready || saving || uploading || (direction === "undo" ? !history.canUndo : !history.canRedo)) return;
+    const next = direction === "undo" ? history.undo(draft) : history.redo(draft);
+    if (next === draft) return;
     if (next.localCoverPending && next.image !== draft.image && isLocalCover(next.image)) {
       setSaving(true);
       try { await saveLocalCover(imageStorageKey, { dataUrl: next.image }); }
-      catch { setError("Não foi possível recuperar a foto. Selecione a imagem novamente antes de publicar."); return; }
+      catch {
+        if (direction === "undo") history.redo(next); else history.undo(next);
+        const message = "Não foi possível recuperar a foto. Suas alterações foram mantidas.";
+        setError(message); toast.error(message); return;
+      }
       finally { setSaving(false); }
     }
+    setError("");
+    setSaveState("saving");
     setDraft(next);
+    if (next.design.opening !== draft.design.opening) replayOpening();
   }
 
   function downloadRecovery() {
@@ -356,11 +366,11 @@ export function InvitationStudio({
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
-      if ((!event.ctrlKey && !event.metaKey) || event.altKey || saving || !ready) return;
+      if ((!event.ctrlKey && !event.metaKey) || event.altKey || saving || uploading || !ready) return;
       const target = event.target as HTMLElement | null;
       if (event.key.toLowerCase() === "s") { event.preventDefault(); void savePrivateDraft(); }
       if (target?.closest("input, textarea, [contenteditable=true]")) return;
-      if (event.key.toLowerCase() === "z") { event.preventDefault(); void applyHistory(event.shiftKey ? history.redo(draft) : history.undo(draft)); }
+      if (event.key.toLowerCase() === "z") { event.preventDefault(); void applyHistory(event.shiftKey ? "redo" : "undo"); }
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
@@ -429,7 +439,7 @@ export function InvitationStudio({
     update({
       templateSelected: true,
       design: {
-        ...designForTemplate(draft.design, value),
+        ...designForTemplate(draft.design, value, draft.templateSelected),
         occasion: draft.design.occasion,
       },
     });
@@ -672,13 +682,6 @@ export function InvitationStudio({
 
   return (
     <section className={`studio-shell ${styles.shell}`}>
-      <StudioDraftToolbar editing={editing} published={published} status={sync.status}
-        message={sync.message} savedAt={sync.metadata?.updatedAt ?? localSavedAt} hasChanges={sync.hasChanges} busy={!ready || saving}
-        localError={saveState === "error"} localCover={draft.localCoverPending ?? false}
-        canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => void applyHistory(history.undo(draft))}
-        onRedo={() => void applyHistory(history.redo(draft))} onSave={savePrivateDraft} onRestore={restoreCurrent} recoveryAvailable={recoveryAvailable} onDownloadRecovery={downloadRecovery}
-        needsReconnect={(!ready && saveState === "error") || (editing && sync.status === "error" && !sync.metadata)} />
-
       <ol ref={stepperRef} aria-label="Etapas do convite" className="studio-stepper">
         {steps.map((label, index) => {
           const current = index === step;
@@ -702,16 +705,20 @@ export function InvitationStudio({
         })}
       </ol>
 
-      {(
-        <div className="studio-mobile-preview-switch lg:hidden">
-          <Button type="button" size="sm" variant={!preview ? "default" : "outline"} aria-pressed={!preview} onClick={() => setPreview(false)}><Pencil />Editar</Button>
-          <Button type="button" size="sm" variant={preview ? "default" : "outline"} aria-pressed={preview} onClick={() => { replayOpening(); setPreview(true); }}><Eye />Prévia</Button>
-        </div>
-      )}
+      <StudioDraftToolbar editing={editing} published={published} status={!ready && sync.status !== "error" ? "loading" : !editing && saveState === "saving" ? "saving" : sync.status}
+        message={sync.message} savedAt={sync.metadata?.updatedAt ?? localSavedAt} hasChanges={sync.hasChanges} busy={!ready || saving || uploading}
+        localError={saveState === "error"} localCover={draft.localCoverPending ?? false}
+        canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => void applyHistory("undo")}
+        onRedo={() => void applyHistory("redo")} onSave={savePrivateDraft} onRestore={restoreCurrent} recoveryAvailable={recoveryAvailable} onDownloadRecovery={downloadRecovery}
+        needsReconnect={(!ready && saveState === "error") || (editing && sync.status === "error" && !sync.metadata)}
+        viewControls={<div className="studio-mobile-preview-switch">
+          <Button type="button" size="sm" className="min-h-11 px-2" disabled={!ready || saving || uploading} variant={!preview ? "default" : "outline"} aria-pressed={!preview} onClick={() => setPreview(false)}><Pencil aria-hidden="true" />Editar</Button>
+          <Button type="button" size="sm" className="min-h-11 px-2" disabled={!ready || saving || uploading} variant={preview ? "default" : "outline"} aria-pressed={preview} onClick={() => { replayOpening(); setPreview(true); }}><Eye aria-hidden="true" />Prévia</Button>
+        </div>} />
 
       <div className={`studio-workspace ${!preview ? "studio-workspace--split" : ""} ${preview ? "studio-workspace--preview" : ""}`}>
         <form onSubmit={submit} className={`${preview ? "hidden" : ""}`}>
-          <fieldset disabled={!ready || saving} className="studio-panel">
+          <fieldset disabled={!ready || saving || uploading} className="studio-panel">
             {step === 0 && (
               <>
                 <div className="studio-heading">
@@ -1192,9 +1199,9 @@ export function InvitationStudio({
             )}
 
             {error && <p role="alert" className="rounded-xl bg-app-danger-soft px-4 py-3 text-sm text-app-danger-ink">{error}</p>}
-            <div className={`studio-navigation ${step === 5 ? "studio-navigation--visual" : ""}`}>
+            <div className="studio-navigation">
               {step > 0 ? <Button onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
-              {step === 5 ? <Button type="button" variant="outline" onClick={() => { replayOpening(); setPreview(true); window.scrollTo({ top: 0, behavior: "instant" }); }}><Eye />Prévia</Button> : <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>}
+              <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>
               <Button disabled={saving || uploading || !ready || Boolean(createdEventId)} type={step === reviewStep ? "button" : "submit"} onClick={step === reviewStep ? openFinalization : undefined}>
                 {saving ? "Salvando…" : step === reviewStep ? "Finalizar convite" : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
                 {step < reviewStep && <ArrowRight />}

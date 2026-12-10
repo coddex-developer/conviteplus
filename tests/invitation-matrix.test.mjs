@@ -1,8 +1,9 @@
 import {test,expect} from "vitest";
 import {allMatrix,effects,openings,selectedMatrix} from "./fixtures/invitation-matrix.mjs";
-import {INVITATION_TEMPLATE_CATALOG,INVITATION_TEMPLATE_IDS,INVITATION_EFFECTS,invitationDesignSchema} from "@/lib/invitation-design";
+import {INVITATION_TEMPLATE_CATALOG,INVITATION_TEMPLATE_IDS,INVITATION_EFFECTS,INVITATION_OPENINGS,invitationDesignSchema} from "@/lib/invitation-design";
 test("matrix enumerates every model, effect and opening without collisions",()=>{
  expect(effects).toEqual([...INVITATION_EFFECTS]);
+ expect(openings).toEqual([...INVITATION_OPENINGS]);
  for(const opening of openings)expect(invitationDesignSchema.parse({opening}).opening).toBe(opening);
  expect(invitationDesignSchema.safeParse({opening:"unsupported-opening"}).success).toBe(false);
  const templates=[...new Set(allMatrix.map(f=>f.template))];
@@ -12,7 +13,7 @@ test("matrix enumerates every model, effect and opening without collisions",()=>
  expect(new Set(allMatrix.map(f=>f.id)).size).toBe(allMatrix.length);
  expect(new Set(allMatrix.map(f=>f.key)).size).toBe(allMatrix.length);
  for(const f of allMatrix)expect(f.id).toMatch(/^[a-f0-9]{24}$/);
- expect(selectedMatrix("pilot")).toHaveLength(3);
+ expect(selectedMatrix("pilot")).toHaveLength(9);
  expect(selectedMatrix("fireworks")).toHaveLength(templates.length*openings.length);
  expect(()=>selectedMatrix("invalid")).toThrow();
 });

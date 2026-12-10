@@ -60,7 +60,8 @@ export function parseEventUpdate(body: unknown) {
 }
 
 export function validOrganizerImage(value: string) {
-  if (value === "/images/logo.png") return true;
+  // Exact bundled, first-party illustration; user-uploaded SVGs remain disallowed.
+  if (value === "/images/logo.png" || value === "/invite-assets/natal.svg") return true;
   if (/^\/invite-assets\/[a-z0-9-]+\.(?:jpg|png|webp)$/i.test(value)) return true;
   try {
     const image = new URL(value);

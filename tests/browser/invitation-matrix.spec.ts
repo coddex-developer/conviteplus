@@ -51,12 +51,49 @@ for(const f of selectedMatrix() as Case[])for(const theme of ["light","dark"] as
    const reveal=page.getByRole("button",{name:f.design.opening==="envelope"?"Abrir com um toque":"Revelar com um toque"});
    await expect(reveal).toBeVisible();
    await capture(page,info.outputPath("matrix-opening.png"));
-   await reveal.click();
+   if(f.design.opening==="balloons"){
+    const progress=page.locator(".cp-balloon-progress");
+    await expect(progress).toContainText("0 de 5");
+    for(let i=1;i<=5;i++){
+     const balloon=page.getByRole("button",{name:"Estourar balão "+i,exact:true});
+     if(i===1&&info.project.name==="desktop"){
+      const body=page.locator("[data-balloon-body=\"0\"]");
+      const bounds=await body.boundingBox();
+      if(!bounds)throw Error("Balloon hit area is missing");
+      await page.mouse.move(bounds.x+bounds.width*.3,bounds.y+bounds.height*.5);
+      await page.mouse.down();
+      await page.mouse.move(bounds.x+bounds.width*.7,bounds.y+bounds.height*.5,{steps:5});
+      await page.mouse.up();
+     }else await balloon.click();
+     if(i<5){
+      await expect(progress).toContainText(i+" de 5");
+      await expect(page.locator("article[data-invitation-layout]")).toBeHidden();
+     }
+    }
+   }else if(f.design.opening==="christmas-star"){
+    const opening=page.locator(".cp-xmas-opening");
+    await expect(opening.getByRole("heading",{name:"Falta só um detalhe na nossa árvore"})).toBeVisible();
+    await expect(opening).not.toContainText("Celebração de teste — "+f.key);
+    await expect(opening.locator("[data-christmas-star=lit]")).toHaveCount(0);
+    await expect(page.locator("article[data-invitation-layout]")).toBeHidden();
+    await opening.getByRole("button",{name:"Acender a estrela no topo da árvore"}).click();
+   }else await reveal.click();
   }
   const article=page.locator("article[data-invitation-layout]");
   await expect(article).toBeVisible();
   await expect(article).toHaveAttribute("data-invitation-layout",f.layout);
+  if(f.template==="natal-encantado"){
+   await expect(page.locator(".cp-ambient")).toHaveAttribute("data-background-motion","snow-gold");
+   await expect(article.locator("[data-christmas-star=lit]")).toHaveCount(1);
+  }
   await expect(article.getByRole("heading",{name:"Celebração de teste — "+f.key})).toBeVisible();
+  if(f.template==="boteco-brasileiro"){
+   const caps=article.locator(".invite-countdown > span");
+   await expect(article.locator(".invite-countdown-label")).toHaveText("Falta pouco pro brinde!");
+   await expect(caps).toHaveCount(4);
+   await expect(caps.locator("small")).toHaveText(["Dias","Horas","Min","Seg"]);
+   expect(await caps.evaluateAll(elements=>elements.every(element=>getComputedStyle(element).clipPath.startsWith("polygon(")))).toBe(true);
+  }
   await capture(page,info.outputPath("matrix-invitation.png"));
   await page.getByRole("button",{name:"Eu vou",exact:true}).click();
   await page.getByRole("button",{name:"Enviar minha resposta",exact:true}).click();

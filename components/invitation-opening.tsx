@@ -1,5 +1,8 @@
 "use client";
 
+import { ChristmasInvitationOpening } from "@/components/christmas-invitation-opening";
+import { BalloonInvitationOpening } from "@/components/balloon-invitation-opening";
+import { ThemedInvitationOpening } from "@/components/themed-invitation-opening";
 import { InvitationButton } from "@/components/ui/invitation-controls";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { invitationReadableInk, type InvitationDesign } from "@/lib/invitation-design";
@@ -8,7 +11,16 @@ type Mode = Exclude<InvitationDesign["opening"], "none">;
 type Colors = InvitationDesign["colors"];
 const sparks = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos(i * Math.PI / 8) * (75 + (i % 3) * 20), y: Math.sin(i * Math.PI / 8) * (75 + (i % 3) * 20), delay: (i % 4) * 35 }));
 
-export function InvitationOpening({ mode, colors, title, onReveal, compact = false }: { mode: Mode; colors: Colors; title: string; onReveal: () => void; compact?: boolean }) {
+type OpeningProps = { mode: Mode; colors: Colors; title: string; onReveal: () => void; compact?: boolean };
+
+export function InvitationOpening(props: OpeningProps) {
+  if (props.mode === "christmas-star") return <ChristmasInvitationOpening onReveal={props.onReveal} compact={props.compact}/>;
+  if (props.mode === "balloons") return <BalloonInvitationOpening key={props.mode} title={props.title} onReveal={props.onReveal} compact={props.compact} />;
+  if (props.mode === "can" || props.mode === "pumpkin") return <ThemedInvitationOpening key={props.mode} mode={props.mode} title={props.title} onReveal={props.onReveal} compact={props.compact} />;
+  return <OriginalInvitationOpening {...props} />;
+}
+
+function OriginalInvitationOpening({ mode, colors, title, onReveal, compact = false }: OpeningProps) {
   const [distance, setDistance] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [revealing, setRevealing] = useState(false);

@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlButton } from "@/components/ui/controls";
 import { useEffect, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -59,7 +60,7 @@ export function PlanDescriptionEditor({ id, description, rich, disabled, onChang
     </div>
     <div className="min-w-0 overflow-hidden rounded-app-xl border border-app-line-strong bg-app-surface focus-within:border-app-brand focus-within:ring-2 focus-within:ring-app-brand/15">
       <div role="toolbar" aria-label="Formatação da descrição" className="flex flex-wrap gap-0.5 border-b border-app-line px-2 py-1">
-        {items.map(({ label, Icon, active, run }) => <button key={label} type="button" disabled={disabled} aria-label={label} aria-pressed={active} title={label} onMouseDown={event => event.preventDefault()} onClick={run} className={`grid size-11 shrink-0 place-items-center rounded-app-md focus-visible:outline-2 focus-visible:outline-app-brand disabled:opacity-50 ${active ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted hover:bg-app-surface-muted"}`}><Icon className="size-[18px]" aria-hidden="true" /></button>)}
+        {items.map(({ label, Icon, active, run }) => <ControlButton key={label} type="button" disabled={disabled} aria-label={label} aria-pressed={active} title={label} onMouseDown={event => event.preventDefault()} onClick={run} className={`grid size-11 shrink-0 place-items-center rounded-app-md focus-visible:outline-2 focus-visible:outline-app-brand disabled:opacity-50 ${active ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted hover:bg-app-surface-muted"}`}><Icon className="size-[18px]" aria-hidden="true" /></ControlButton>)}
       </div>
       {editor ? <EditorContent editor={editor} /> : <div className="min-h-24 p-3 text-sm text-app-ink-muted">Preparando editor…</div>}
     </div>

@@ -7,6 +7,8 @@ const invalid = () => new Error("Selecione uma imagem JPG, PNG ou WebP para reco
 export async function prepareStudioCropSource(input: File | string): Promise<{ url: string; release: () => void }> {
   let file: File;
   if (typeof input === "string") {
+    // Exact, bundled first-party illustration only; arbitrary SVG sources remain blocked.
+    if (input === "/invite-assets/natal.svg") return { url: input, release: () => {} };
     if (input.startsWith("data:")) {
       if (input.length > Math.ceil(MAX_CROP_BYTES * 4 / 3) + 64) throw invalid();
       const data = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(input);

@@ -39,7 +39,7 @@ export function managedEventImage(value: unknown) {
 export function allowedNewEventCover(value: unknown, previous?: unknown) {
   if (typeof value !== "string") return false;
   if (value === previous) return true;
-  if (value === "/images/logo.png" || /^\/invite-assets\/[a-z0-9-]+\.(jpg|png|webp)$/i.test(value)) return true;
+  if (value === "/images/logo.png" || value === "/invite-assets/natal.svg" || /^\/invite-assets\/[a-z0-9-]+\.(jpg|png|webp)$/i.test(value)) return true;
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.port || url.username || url.password) return false;

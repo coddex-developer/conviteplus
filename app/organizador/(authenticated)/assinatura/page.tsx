@@ -17,13 +17,15 @@ import { formatBrl } from "@/lib/billing-display";
 import { getOrganizerBillingSummary, requireOrganizerPage } from "@/lib/organizer-page";
 import { formatDateTimeInTimeZone } from "@/lib/timezone";
 import SubscriptionDB from "@/models/SubscriptionDB";
+import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { SubscriptionManagementDialog } from "@/components/billing/subscription-management-dialog";
 
 async function Billing() {
-  const { organizationId } = await requireOrganizerPage();
-  const [row, billing] = await Promise.all([
+  const { organizationId, userId } = await requireOrganizerPage();
+  const [row, billing, owner] = await Promise.all([
     SubscriptionDB.findOne({ organizationId }).lean(),
     getOrganizerBillingSummary(String(organizationId)),
+    OrganizationMemberDB.exists({ organizationId, userId, role: "owner", active: true }),
   ]);
   const active = billing.subscriptionStatus === "active" || billing.subscriptionStatus === "cancellation_scheduled";
   const scheduled = billing.subscriptionStatus === "cancellation_scheduled";
@@ -59,7 +61,8 @@ async function Billing() {
           {row.pendingPlanName && row.pendingChangeEffectiveAt && <div className="mx-6 mb-4 rounded-app-lg bg-app-warning-soft p-4 text-sm text-app-warning-ink"><strong>Alteração programada: {row.pendingPlanName}</strong><p className="mt-1">Prevista para {formatDateTimeInTimeZone(row.pendingChangeEffectiveAt)}{row.pendingPriceCents != null ? ` · ${formatBrl(row.pendingPriceCents)} por mês` : ""}. Os benefícios e o preço atuais seguem válidos até essa data.</p></div>}
           <div className="flex flex-wrap items-center gap-3 border-t border-app-line px-6 py-4 sm:px-8">
             {canRenew && row && renewalMode && <CheckoutButton planId={String(row.planId)} monthly testMode={renewalMode === "test"} renewal />}
-            {!scheduled && <SubscriptionManagementDialog planName={row.planName} coverageUntil={row.expiresAt} />}
+            {!scheduled && owner && <><SubscriptionManagementDialog planName={row.planName} coverageUntil={row.expiresAt} /><SubscriptionManagementDialog planName={row.planName} coverageUntil={row.expiresAt} cancelOnly /></>}
+            {!scheduled && !owner && <p className="text-sm text-app-ink-muted">Somente o proprietário da organização pode alterar ou cancelar a assinatura.</p>}
             {scheduled && <p className="text-sm text-app-ink-muted">Você poderá contratar novamente após o fim da cobertura atual.</p>}
           </div>
         </section>

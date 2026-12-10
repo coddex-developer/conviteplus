@@ -1,6 +1,6 @@
 "use client";
 
-import { ControlButton } from "@/components/ui/controls";
+import { ControlButton, ControlSelect } from "@/components/ui/controls";
 import { useState, type CSSProperties } from "react";
 import { CalendarDays, Check, ChevronDown, MailOpen, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { InvitationOpening } from "@/components/invitation-opening";
 import { InvitationDateDisplay } from "@/components/invitation-appearance";
 import { dateStringInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
-import type { InvitationDesign } from "@/lib/invitation-design";
+import { INVITATION_BACKGROUND_MOTIONS, type InvitationDesign } from "@/lib/invitation-design";
 
 const dateOptions = [
   { value: "date", label: "Data tradicional", description: "Exibe a data e o horário do evento." },
@@ -19,7 +19,15 @@ const openingOptions = [
   { value: "none", label: "Sem abertura", description: "O convite aparece imediatamente." },
   { value: "envelope", label: "Envelope interativo", description: "Arraste o lacre para cima e veja o convite sair do envelope." },
   { value: "magic", label: "Revelação mágica", description: "Deslize a estrela para revelar o convite com partículas de brilho." },
+  { value: "can", label: "Abrir latinha", description: "Toque no lacre para ouvir a abertura e revelar o convite." },
+  { value: "pumpkin", label: "Cortar abóboras", description: "Deslize sobre três abóboras lançadas na tela para revelar o convite." },
+  { value: "balloons", label: "Estourar balões", description: "Toque ou deslize sobre cinco balões coloridos, com som e confetes, para revelar o convite." },
+  { value: "christmas-star", label: "Acender estrela de Natal", description: "Descubra o que falta na árvore. Toque no topo para fazer surgir a estrela e abrir o convite." },
 ] as const;
+
+const backgroundLabels: Record<InvitationDesign["backgroundMotion"], string> = {
+  none: "Sem animação", snow: "Neve suave", gold: "Luzes douradas", "snow-gold": "Neve e luzes douradas", petals: "Pétalas flutuantes", neon: "Luzes neon", stars: "Estrelas cintilantes", bubbles: "Bolhas", fireflies: "Vagalumes", hearts: "Corações flutuantes",
+};
 
 export function StudioExperienceSelectors({ design, onChange }: { design: InvitationDesign; onChange: (design: InvitationDesign) => void }) {
   const [dateOpen, setDateOpen] = useState(false);
@@ -64,6 +72,13 @@ export function StudioExperienceSelectors({ design, onChange }: { design: Invita
           <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={()=>setOpeningOpen(false)}>Cancelar</Button><Button type="button" onClick={()=>{onChange({...design,opening});setOpeningOpen(false);}}>Aplicar</Button></div>
         </DialogContent>
       </Dialog>
+    </div>
+    <div className="space-y-2 sm:col-span-2">
+      <label htmlFor="studio-background-motion" className="block text-sm font-semibold">Fundo animado</label>
+      <ControlSelect id="studio-background-motion" value={design.backgroundMotion} onChange={event=>onChange({...design,backgroundMotion:event.target.value as InvitationDesign["backgroundMotion"]})}>
+        {INVITATION_BACKGROUND_MOTIONS.map(value=><option key={value} value={value}>{backgroundLabels[value]}</option>)}
+      </ControlSelect>
+      <p className="text-xs text-app-ink-muted">Movimento contínuo, independente do modelo, da abertura e do efeito de confirmação. Veja na prévia do convite.</p>
     </div>
   </div>;
 }

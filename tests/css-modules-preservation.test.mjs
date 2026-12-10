@@ -7,5 +7,6 @@ test("CSS module extraction retains every declaration byte and their original or
   const combined = manifest.modules.map(read).join("");
   expect(createHash("sha256").update(combined).digest("hex")).toBe(manifest.sha256);
   const imports = Array.from(read("app/globals.css").matchAll(/@import "\.\/(styles\/[^\"]+)";/g), match => "app/" + match[1]);
-  expect(imports).toEqual(manifest.modules);
+  expect(imports.slice(0,manifest.modules.length)).toEqual(manifest.modules);
+  expect(imports.slice(manifest.modules.length)).toEqual(["app/styles/invitation-themes.css"]);
 });

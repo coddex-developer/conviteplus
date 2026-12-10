@@ -71,8 +71,12 @@ test("organizer enrolls, confirms a financial action once and replaces the authe
     await db.collection("sessiondbs").updateMany({ subjectId: userId }, { $unset: { financialMfaVersion: "", financialMfaVerifiedAt: "" } });
     const intents: unknown[] = [];
     page.on("request", request => { if (request.url().endsWith("/api/organizador/assinatura") && request.method() === "PATCH") intents.push(request.postDataJSON()); });
+    await page.goto("/organizador/conta");
+    await page.getByRole("button", { name: "Cancelar mensalidade", exact: true }).click();
+    await page.getByRole("button", { name: "Manter assinatura", exact: true }).click();
+    expect(intents).toHaveLength(0);
     await page.goto("/organizador/assinatura");
-    await page.getByRole("button", { name: "Gerenciar assinatura", exact: true }).click();
+    await page.getByRole("button", { name: "Cancelar mensalidade", exact: true }).click();
     const management = page.getByRole("dialog", { name: "Cancelar renovação automática", exact: true });
     const reason = management.getByRole("textbox", { name: "Motivo do cancelamento" });
     await reason.fill("Cancelamento sintético com confirmação");
@@ -94,6 +98,10 @@ test("organizer enrolls, confirms a financial action once and replaces the authe
     expect((await changed).status()).toBe(200);
     expect(intents).toHaveLength(3); expect(intents[2]).toEqual(intents[1]);
     await expect(page.getByText("Renovação automática cancelada", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cancelar mensalidade", exact: true })).toHaveCount(0);
+    await page.goto("/organizador/conta");
+    await expect(page.getByText("Cancelamento programado", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cancelar mensalidade", exact: true })).toHaveCount(0);
     expect(await db.collection("billingledgerdbs").countDocuments({ organizationId, kind: "subscription_cancelled" })).toBe(1);
     await page.goto("/organizador/conta/seguranca");
     await expect(panel.getByRole("status")).toHaveText("Proteção ativa. Sua identidade foi confirmada.");
