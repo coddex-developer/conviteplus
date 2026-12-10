@@ -4,7 +4,7 @@ import { ControlButton, ControlInput } from "@/components/ui/controls";
 import { PlanDescription } from "@/components/billing/plan-description";
 import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Check, CreditCard, Sparkles, UsersRound } from "lucide-react";
 import { toast } from "sonner";
@@ -80,6 +80,7 @@ export function PublicationPaywall({
   const [data, setData] = useState<PaywallResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
+  const checkoutInFlight=useRef(false);
   const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [autoPublish, setAutoPublish] = useState(true);
@@ -162,7 +163,9 @@ export function PublicationPaywall({
     }
   }
 
-  async function openCheckout(planId: string) {
+  async function openCheckout(planId: string,retry=false) {
+    if(checkoutInFlight.current)return;
+    checkoutInFlight.current=true;
     setPending(true);
     setError("");
     try {
@@ -182,8 +185,7 @@ export function PublicationPaywall({
       const result = await response.json() as { url?: string; orderId?: string; message?: string; code?: string; pendingCheckout?: PendingCheckout };
       if (result.code === "CHECKOUT_ALREADY_OPEN" && result.pendingCheckout) {
         setPendingCheckout(result.pendingCheckout);
-        setPending(false);
-        return;
+        return retry ? result.pendingCheckout.reviewMessage || "A compra anterior ainda não pôde ser encerrada." : undefined;
       }
       if (!response.ok || !result.url) throw new Error(result.message ?? "Não foi possível abrir o checkout.");
       setPendingCheckout(null);
@@ -191,8 +193,7 @@ export function PublicationPaywall({
     } catch (cause) {
       setPendingCheckout(null);
       setError(cause instanceof Error ? cause.message : "Não foi possível abrir o checkout.");
-      setPending(false);
-    }
+    } finally {checkoutInFlight.current=false;setPending(false);}
   }
 
   const entitlements = data?.entitlements;
@@ -358,7 +359,7 @@ export function PublicationPaywall({
             </div>
           ) : null}
         </div>
-        <PendingCheckoutDialog order={pendingCheckout} onRetry={async()=>{if(selectedPlan)await openCheckout(selectedPlan);}} onClose={() => setPendingCheckout(null)} onCanceled={() => { setPendingCheckout(null); setError(""); }} />
+        <PendingCheckoutDialog order={pendingCheckout} onRetry={async()=>selectedPlan?openCheckout(selectedPlan,true):"Escolha uma oferta para continuar."} onClose={() => setPendingCheckout(null)} onCanceled={() => { setPendingCheckout(null); setError(""); }} />
       </DialogContent>
     </Dialog>
   );

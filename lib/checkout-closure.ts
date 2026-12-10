@@ -49,7 +49,13 @@ async function findResource(order:CheckoutOrder,orderId:string,lookup:(path:stri
     }
     for(const raw of rows){
       const entry=referenceEntry.parse(raw);
-      if(String(entry.external_reference)===orderId)ids.add(entry.id);
+      if(!safeId.test(entry.id))throw Error("Invalid provider resource ID");
+      // Preference search may omit the external reference from its summary.
+      // Confirm it using the actual resource rather than misclassify it as absent.
+      const reference=entry.external_reference??referenceEntry.parse(await lookup(
+        (order.kind==="monthly"?"/preapproval/":"/checkout/preferences/")+encodeURIComponent(entry.id)
+      )).external_reference;
+      if(String(reference)===orderId)ids.add(entry.id);
     }
     if(ids.size>1)throw Error("Multiple checkout resources");
     offset+=rows.length;

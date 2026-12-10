@@ -28,7 +28,7 @@ export function PendingCheckoutDialog({ order, onClose, onCanceled, onRetry }: {
   order: PendingCheckout | null;
   onClose: () => void;
   onCanceled: () => void;
-  onRetry: () => Promise<void>;
+  onRetry: () => Promise<string | void>;
 }) {
   const router = useRouter();
   const mfa = useOrganizerFinancialRequest();
@@ -73,7 +73,7 @@ export function PendingCheckoutDialog({ order, onClose, onCanceled, onRetry }: {
   async function retry(){
     if(busy)return;
     setChecking(true);setConfirm(false);setError("");
-    try{await onRetry();}catch(cause){setError(cause instanceof Error?cause.message:"Não foi possível verificar a compra.");}
+    try{const message=await onRetry();if(message)setError(message);}catch(cause){setError(cause instanceof Error?cause.message:"Não foi possível verificar a compra.");}
     finally{setChecking(false);}
   }
   function track(){if(order)router.push("/organizador/checkout/"+encodeURIComponent(order.id));}
@@ -97,7 +97,7 @@ export function PendingCheckoutDialog({ order, onClose, onCanceled, onRetry }: {
         </div>
         <div className="grid gap-2">
           <DialogTitle>{confirm&&canCancel?"Encerrar esta tentativa?":review?"Precisamos conferir a compra anterior":"Você tem uma compra em andamento"}</DialogTitle>
-          <DialogDescription>{confirm&&canCancel?"Se não houver pagamento em andamento, o link anterior será desativado. O pedido permanecerá no histórico.":review?"Só liberamos outra compra quando o Mercado Pago confirma que não existe uma cobrança anterior em andamento. Você não precisa excluir pedidos vencidos.":"Para evitar uma cobrança duplicada, conclua a compra anterior ou encerre essa tentativa antes de iniciar outra."}</DialogDescription>
+          <DialogDescription>{confirm&&canCancel?"Se não houver pagamento em andamento, o link anterior será desativado. O pedido permanecerá no histórico.":review?"Tentamos encerrar a compra anterior automaticamente. Só precisamos da sua atenção quando existe uma cobrança em andamento ou não conseguimos confirmar o encerramento de um link já emitido.":"Para evitar uma cobrança duplicada, conclua a compra anterior ou encerre essa tentativa antes de iniciar outra."}</DialogDescription>
         </div>
         <div className="grid gap-2 rounded-app-xl border border-app-line bg-app-surface-muted p-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -116,7 +116,7 @@ export function PendingCheckoutDialog({ order, onClose, onCanceled, onRetry }: {
           <Button type="button" variant="destructive" disabled={busy} onClick={()=>void cancel()}>{canceling?"Conferindo encerramento…":"Confirmar encerramento"}</Button>
           <Button type="button" variant="outline" disabled={busy} onClick={()=>{setConfirm(false);setError("");}}>Manter compra anterior</Button>
         </div>:<div className="grid gap-3">
-          {canResume?<div className="grid gap-1.5"><Button type="button" disabled={busy} onClick={()=>window.location.assign(order.resumeUrl!)}>Continuar pagamento anterior <ArrowRight aria-hidden="true"/></Button><p className="text-xs text-app-ink-muted">Retoma a compra do plano acima, sem criar outro pedido.</p></div>:<div className="grid gap-1.5"><Button type="button" disabled={busy} onClick={()=>void retry()}><RefreshCw aria-hidden="true"/>{checking?"Verificando…":"Verificar e continuar"}</Button><p className="text-xs text-app-ink-muted">Confere a tentativa anterior e abre a nova compra se estiver liberada.</p></div>}
+          {canResume?<div className="grid gap-1.5"><Button type="button" disabled={busy} onClick={()=>window.location.assign(order.resumeUrl!)}>Continuar pagamento anterior <ArrowRight aria-hidden="true"/></Button><p className="text-xs text-app-ink-muted">Retoma a compra do plano acima, sem criar outro pedido.</p></div>:<div className="grid gap-1.5"><Button type="button" disabled={busy} onClick={()=>void retry()}><RefreshCw aria-hidden="true"/>{checking?"Abrindo compra…":"Tentar nova compra"}</Button><p className="text-xs text-app-ink-muted">Tenta encerrar a tentativa sem pagamento e abre a compra que você escolheu.</p></div>}
           {canCancel&&<div className="grid gap-1.5 border-t border-app-line pt-3"><Button type="button" variant="outline" disabled={busy} onClick={()=>setConfirm(true)}><XCircle aria-hidden="true"/>Encerrar tentativa anterior</Button><p className="text-xs text-app-ink-muted">Escolha esta opção se quiser comprar outro plano ou pacote.</p></div>}
           <Button type="button" variant="ghost" disabled={busy} onClick={track}>Ver situação da compra</Button>
           <Button type="button" variant="ghost" disabled={busy} onClick={close}>Agora não</Button>

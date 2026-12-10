@@ -2844,3 +2844,25 @@ test("an old unissued monthly attempt is recovered by original payer or replaced
   status="pending";assert.equal((await replace()).closed,true);
   assert.equal(status,"cancelled");
 });
+
+
+test("preference search recovers a legacy checkout ID even when summary omits the external reference",async()=>{
+  const order={_id:new ObjectId(ownEventId),organizationId:owner.organizationId,mode:"test",kind:"package",collectorId:"345",currency:"BRL",amountCents:2990,checkoutState:"uncertain",paymentState:"awaiting_payment",checkoutSlot:true,createdAt:new Date(Date.now()-3600000),checkoutExpiresAt:new Date(Date.now()-1000),updatedAt:new Date()};
+  const updates=[];let expired=false;
+  const {closeUnpaidCheckout}=await loadSource("lib/checkout-closure.ts",{
+    "@/models/CheckoutOrderDB":{findOne:()=>({lean:async()=>order}),updateOne:async(filter,update)=>{updates.push(update);return {matchedCount:1};}},
+    "@/models/CheckoutChargeDB":{exists:async()=>false},
+    "@/lib/mercado-pago-checkout":{getMercadoPagoCheckout:async()=>({connection:{token:"fixture",collectorId:"345"}})},
+    "@/lib/mercado-pago-reconciliation":{recurringAgreement:{parse:x=>x}},
+    "@/lib/mercado-pago":{mercadoPagoRequest:async(path,_token,init)=>{
+      if(path.startsWith("/checkout/preferences/search?"))return Response.json({elements:[{id:"pref-123"}],total:1,next_offset:1});
+      if(path.startsWith("/v1/payments/search?"))return Response.json({results:[],paging:{total:0}});
+      assert.equal(path,"/checkout/preferences/pref-123");
+      if(init?.method==="PUT")expired=true;
+      return Response.json({id:"pref-123",external_reference:ownEventId,collector_id:"345",expires:true,expiration_date_to:new Date(Date.now()+(expired?-1000:60000)).toISOString()});
+    }},
+  });
+  assert.equal((await closeUnpaidCheckout(ownEventId,owner.organizationId,false,true)).closed,true);
+  assert.equal(expired,true);
+  assert.equal(updates.at(-1).$set.providerResourceId,"pref-123");
+});

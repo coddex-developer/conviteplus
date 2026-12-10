@@ -39,7 +39,7 @@ function pendingCheckoutFilter(organizationId: mongoose.Types.ObjectId, mode: "t
 }
 
 // A new intentional purchase replaces the buyer's earlier unpaid attempt.
- // Concurrent requests are never allowed to cancel a checkout created after they began.
+// Concurrent requests are never allowed to cancel a checkout created after they began.
 async function resolvePendingCheckout(organizationId:mongoose.Types.ObjectId,mode:"test"|"production",buyerId:mongoose.Types.ObjectId,startedAt:Date){
   for(let attempt=0;attempt<5;attempt++){
     const order=await CheckoutOrderDB.findOne(pendingCheckoutFilter(organizationId,mode)).lean();
@@ -222,7 +222,7 @@ async function handlePOST(request: NextRequest) {
     if (existing) {
       const expired = checkoutDeadlinePassed(existing);
       const url = mercadoPagoCheckoutUrl(existing.checkoutUrl ?? "");
-      if (!existing.supersededAt && existing.mode === mode && String(existing.planId) === planId && existing.amountCents===plan.priceCents &&
+      if (!existing.supersededAt && String(existing.buyerId)===String(scope.userId) && existing.mode === mode && String(existing.planId) === planId && existing.amountCents===plan.priceCents &&
         String(existing.eventId ?? "") === (eventId ?? "") && !expired &&
         existing.checkoutState === "ready" && existing.paymentState === "awaiting_payment" &&
         (!existing.providerSubscriptionState || existing.providerSubscriptionState === "pending") && url) {
@@ -235,6 +235,10 @@ async function handlePOST(request: NextRequest) {
     }
     const open = await resolvePendingCheckout(scope.organizationId,mode,scope.userId,startedAt);
     if (open) return checkoutConflict(open.order,open.reviewMessage);
+    if(plan.purchaseKind==="monthly" && !(intendedAction==="renew"&&purchaseContext==="renewal"&&!eventId)){
+      const active=await SubscriptionDB.findOne({organizationId:scope.organizationId,revokedAt:null,expiresAt:{$gt:new Date()}}).lean();
+      if(active)return NextResponse.json({code:"SUBSCRIPTION_ACTIVE",message:"Você já possui uma assinatura vigente."},{status:409});
+    }
     const returnCredential = createCheckoutReturnToken();
     const order = await withDbTransaction(async session => {
       const buyerLock = await UserDB.updateOne({ _id: scope.userId, role: "organizer", active: true }, { $inc: { privacyGuard: 1 } }, { session });
@@ -279,10 +283,18 @@ async function handlePOST(request: NextRequest) {
     if (!response.ok || !result.success) throw new Error("Checkout indisponível.");
     const rawUrl = connection.sandbox ? result.data.sandbox_init_point : result.data.init_point;
     const url = mercadoPagoCheckoutUrl(rawUrl ?? "");
-    if (!url) throw new Error("Checkout Mercado Pago indisponível.");
+    if (!url) {
+      // Keep the provider ID even when it does not return a usable payment URL.
+      await CheckoutOrderDB.updateOne({_id:order._id,checkoutState:"opening"},{$set:{providerResourceId:result.data.id}});
+      throw new Error("Checkout Mercado Pago indisponível.");
+    }
     const issued=await CheckoutOrderDB.updateOne({ _id: order._id, checkoutState: "opening", supersededAt:null, checkoutSlot:true },
       { $set: { checkoutUrl: url, providerResourceId: result.data.id, checkoutState: "ready" } });
-    if(!issued.matchedCount)throw Error("Checkout was superseded before issuance");
+    if(!issued.matchedCount){
+      // A late provider response must never publish an old checkout link.
+      await CheckoutOrderDB.updateOne({_id:order._id,providerResourceId:{$in:[null,""]}},{$set:{providerResourceId:result.data.id}});
+      throw Error("Checkout was superseded before issuance");
+    }
     return NextResponse.json({ url, orderId: openedOrder, eventId: eventId ?? null, paymentState: "awaiting_payment" }, { status: 201 });
   } catch (error) {
     if (openedOrder) await CheckoutOrderDB.updateOne({ _id: openedOrder, checkoutState: "opening" },
