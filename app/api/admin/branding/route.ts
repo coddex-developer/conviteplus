@@ -38,12 +38,12 @@ async function handlePATCH(request: NextRequest) {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return NextResponse.json({ message: "Dados inválidos." }, { status: 400, headers });
     const input = parsed as Record<string, unknown>;
     const reset=input.reset===true&&Object.keys(input).length===1;
-    const hasLogo=Object.hasOwn(input,"logo"),hasPresentation=Object.hasOwn(input,"presentation"),parsed=presentationSchema.safeParse(input.presentation);
-    if(!reset&&(!Object.keys(input).every(k=>k==="logo"||k==="presentation")||(!hasLogo&&!hasPresentation)||(hasLogo&&!validBrandLogoData(input.logo))||(hasPresentation&&!parsed.success)))return NextResponse.json({message:"Imagem ou ajustes inválidos."},{status:400,headers});
+    const hasLogo=Object.hasOwn(input,"logo"),hasPresentation=Object.hasOwn(input,"presentation"),parsedPresentation=presentationSchema.safeParse(input.presentation);
+    if(!reset&&(!Object.keys(input).every(k=>k==="logo"||k==="presentation")||(!hasLogo&&!hasPresentation)||(hasLogo&&!validBrandLogoData(input.logo))||(hasPresentation&&!parsedPresentation.success)))return NextResponse.json({message:"Imagem ou ajustes inválidos."},{status:400,headers});
     let original="",full="",icon="",email="",presentation={...defaults};
     if(!reset){
       try{
-        const s=await readBrandSettings();presentation=parsed.success?parsed.data:s.presentation;
+        const s=await readBrandSettings();presentation=parsedPresentation.success?parsedPresentation.data:s.presentation;
         const bytes=hasLogo?Buffer.from((input.logo as string).split(",")[1],"base64"):await readBrandSource(s.original);
         const images=await renderBrand(bytes,presentation);
         original=hasLogo?await uploadBrandLogo(input.logo as string):s.original;
