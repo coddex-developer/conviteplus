@@ -1,0 +1,6 @@
+# Netlify preview project: use feat/conviteplus-experience as the deploy branch.
+# Keep test service credentials in Netlify's environment settings, not here.
+# Next.js SSR and route handlers use Netlify's automatically managed OpenNext adapter.
+[build]
+  command = "npm run build"
+  publish = ".next"
