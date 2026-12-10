@@ -186,8 +186,10 @@ export function PublicationPaywall({
         return;
       }
       if (!response.ok || !result.url) throw new Error(result.message ?? "Não foi possível abrir o checkout.");
+      setPendingCheckout(null);
       window.location.assign(result.url);
     } catch (cause) {
+      setPendingCheckout(null);
       setError(cause instanceof Error ? cause.message : "Não foi possível abrir o checkout.");
       setPending(false);
     }
@@ -356,7 +358,7 @@ export function PublicationPaywall({
             </div>
           ) : null}
         </div>
-        <PendingCheckoutDialog order={pendingCheckout} onClose={() => setPendingCheckout(null)} onCanceled={() => { setPendingCheckout(null); setError(""); }} />
+        <PendingCheckoutDialog order={pendingCheckout} onRetry={async()=>{if(selectedPlan)await openCheckout(selectedPlan);}} onClose={() => setPendingCheckout(null)} onCanceled={() => { setPendingCheckout(null); setError(""); }} />
       </DialogContent>
     </Dialog>
   );

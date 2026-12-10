@@ -213,3 +213,10 @@
 @media(prefers-reduced-motion:no-preference){.cp-dialog-center > .cp-dialog-panel[data-open]{animation:cp-studio-dialog-fade-in 160ms ease-out both}}
 @keyframes cp-studio-dialog-fade-in{from{opacity:0}to{opacity:1}}
 
+
+/* Checkout-only alert artwork uses the current theme's semantic warning colors. */
+.cp-checkout-notice { gap:1rem!important; }
+.cp-checkout-notice__banner { position:relative; isolation:isolate; overflow:hidden; margin:-1.25rem -1.25rem 0; padding:1.25rem 1.25rem 1rem; min-height:7.5rem; border-bottom:1px solid var(--app-line); background:linear-gradient(110deg,var(--app-warning-soft),var(--app-surface)); }
+.cp-checkout-notice__art { position:absolute; right:.35rem; top:.35rem; width:min(56%,15rem); color:var(--app-warning-ink); pointer-events:none; opacity:.78; }
+.cp-checkout-notice__art svg { display:block; width:100%; height:auto; }
+.cp-checkout-notice [data-slot="dialog-close"] { z-index:2; background:var(--app-surface); }

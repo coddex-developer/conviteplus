@@ -1384,6 +1384,8 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   let provider;
   let activeSubscription = null;
   let existingCheckout = null;
+  let closureAllowed = false;
+  const closureCalls = [];
   class CheckoutFixture {
     constructor(data) { Object.assign(this, { _id: ownEventId }, data); }
     async save(options) { assert.equal(options.session.fixtureTransaction, true); return this; }
@@ -1417,6 +1419,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
     "@/lib/checkout-return": {
       createCheckoutReturnToken: () => ({ token: "return-token-fixture", hash: "return-token-hash" }),
     },
+    "@/lib/checkout-closure": { checkoutDeadlinePassed: order => order.paymentState==="expired" || Boolean(order.checkoutExpiresAt && order.checkoutExpiresAt.getTime()<=Date.now()), closeUnpaidCheckout: async (id,org,expiredOnly) => { closureCalls.push({id,org,expiredOnly}); if(!closureAllowed)return {closed:false,message:"Pagamento ainda em conferência."};existingCheckout=null;return {closed:true}; } },
     "@/models/CheckoutOrderDB": CheckoutFixture,
     "@/models/PlanDB": { findOne: () => ({ lean: async () => ({ ...plan, purchaseKind: kind }) }) },
     "@/models/UserDB": { updateOne: async (filter, update, options) => { assert.deepEqual(filter, { _id: owner.userId, role: "organizer", active: true }); assert.deepEqual(update, { $inc: { privacyGuard: 1 } }); assert.equal(options.session.fixtureTransaction, true); return { matchedCount: 1 }; }, findById: () => ({ select: () => ({ lean: async () => ({ role: "organizer", active: true }) }) }) },
@@ -1455,10 +1458,19 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   assert.equal(pending.code, "CHECKOUT_ALREADY_OPEN");
   assert.equal(pending.pendingCheckout.id, otherEventId);
   assert.equal(pending.pendingCheckout.resumeUrl, existingCheckout.checkoutUrl);
+  assert.equal(closureCalls.length,0);
   existingCheckout.checkoutExpiresAt = new Date(Date.now() - 1000);
   const expired = await (await request()).json();
   assert.equal(expired.pendingCheckout.expired, true);
   assert.equal(expired.pendingCheckout.resumeUrl, null);
+  assert.equal(expired.pendingCheckout.reviewMessage,"Pagamento ainda em conferência.");
+  assert.deepEqual(closureCalls.at(-1),{id:otherEventId,org:owner.organizationId,expiredOnly:true});
+  closureAllowed=true;
+  assert.equal((await request()).status,201);
+  existingCheckout={_id:otherEventId,planName:"Créditos antigos",kind:"package",paymentState:"awaiting_payment",checkoutState:"ready",checkoutSlot:true,checkoutExpiresAt:new Date(Date.now()-1000)};
+  kind="package";
+  assert.equal((await request()).status,201);
+  kind="monthly";
   existingCheckout = null;
 
   sandbox = true;

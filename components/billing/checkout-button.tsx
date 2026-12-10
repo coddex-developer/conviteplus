@@ -10,9 +10,9 @@ export function CheckoutButton({ planId, monthly, renewal = false, appearance }:
   const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(null);
   const [message, setMessage] = useState("");
 
-  async function open(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const key = nonce ?? crypto.randomUUID();
+  async function open(event?: FormEvent<HTMLFormElement>,fresh=false) {
+    event?.preventDefault();
+    const key = (!fresh && nonce) || crypto.randomUUID();
     setNonce(key);
     setPending(true);
     setMessage("");
@@ -27,10 +27,12 @@ export function CheckoutButton({ planId, monthly, renewal = false, appearance }:
         setPending(false);
         return;
       }
-      if (result.code === "CHECKOUT_NONCE_USED") setNonce(undefined);
+      if (result.code === "CHECKOUT_NONCE_USED") { setNonce(undefined); setPendingCheckout(null); }
       if (!response.ok || !result.url) throw new Error(result.message ?? "Não foi possível abrir o checkout.");
+      setPendingCheckout(null);
       window.location.assign(result.url);
     } catch (error) {
+      if(fresh)setPendingCheckout(null);
       setMessage(error instanceof Error ? error.message : "Não foi possível abrir o checkout.");
       setPending(false);
     }
@@ -43,6 +45,6 @@ export function CheckoutButton({ planId, monthly, renewal = false, appearance }:
       {pending ? "Abrindo checkout…" : label}
     </Button>
   </form>
-  <PendingCheckoutDialog order={pendingCheckout} onClose={() => setPendingCheckout(null)} onCanceled={() => { setPendingCheckout(null); setNonce(undefined); setMessage(""); }} />
+  <PendingCheckoutDialog order={pendingCheckout} onRetry={()=>open(undefined,true)} onClose={() => setPendingCheckout(null)} onCanceled={() => { setPendingCheckout(null); setNonce(undefined); setMessage(""); }} />
   </>;
 }
