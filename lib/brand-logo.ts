@@ -1,3 +1,6 @@
+import {readFile} from "node:fs/promises";
+import {join} from "node:path";
+import {normalizePresentation} from "@/lib/brand-presentation";
 import { createHash, randomUUID } from "node:crypto";
 import dbConnect from "@/lib/mongodb";
 import { getCloudinaryCredentials } from "@/lib/admin-settings";
@@ -27,10 +30,23 @@ export function validBrandLogoData(data: unknown): data is string {
   return width > 0 && height > 0 && width <= 1024 && height <= 1024;
 }
 
-export async function readBrandLogo() {
+export async function readBrandSettings(){
   await dbConnect();
-  const settings = await AdminSettingsDB.findOne({ key: "primary" }).select("brandLogoUrl").lean();
-  return managedBrandLogo(settings?.brandLogoUrl)?.url ?? "";
+  const s=await AdminSettingsDB.findOne({key:"primary"}).select("brandLogoUrl brandLogoFullUrl brandLogoIconUrl brandLogoEmailUrl brandPresentation").lean();
+  const original=managedBrandLogo(s?.brandLogoUrl)?.url??"";
+  return {original,full:managedBrandLogo(s?.brandLogoFullUrl)?.url??"",icon:managedBrandLogo(s?.brandLogoIconUrl)?.url??"",email:managedBrandLogo(s?.brandLogoEmailUrl)?.url??"",presentation:normalizePresentation(s?.brandPresentation)};
+}
+export async function readBrandLogo(variant:"original"|"full"|"icon"|"email"="full"){
+  const s=await readBrandSettings();return variant==="original"?s.original:s[variant]||s.original;
+}
+export async function readBrandSource(url:string){
+  if(!url)return readFile(join(process.cwd(),"public","images","logo.png"));
+  const asset=managedBrandLogo(url);if(!asset)throw Error("Logo inválida.");
+  const response=await fetch(asset.url,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+  if(!response.ok||!response.body||Number(response.headers.get("content-length")??0)>675000)throw Error("Não foi possível recuperar a imagem.");
+  const reader=response.body.getReader(),chunks:Uint8Array[]=[];let size=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>675000){await reader.cancel();throw Error("Imagem muito grande.");}chunks.push(value);}}finally{reader.releaseLock();}
+  return Buffer.concat(chunks);
 }
 
 export async function uploadBrandLogo(data: string) {

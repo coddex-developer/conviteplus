@@ -4,6 +4,10 @@ const AdminSettingsSchema = new mongoose.Schema(
   {
     key: { type: String, required: true, unique: true, default: "primary" },
     brandLogoUrl: { type: String, trim: true, default: "" },
+    brandLogoFullUrl: { type: String, default: "" },
+    brandLogoIconUrl: { type: String, default: "" },
+    brandLogoEmailUrl: { type: String, default: "" },
+    brandPresentation: { type: mongoose.Schema.Types.Mixed, default: null },
     displayName: { type: String, trim: true, default: "" },
     contactEmail: { type: String, trim: true, lowercase: true, default: "" },
     contactPhone: { type: String, trim: true, default: "" },
@@ -47,7 +51,7 @@ const cachedModel = mongoose.models.AdminSettingsDB;
 if (cachedModel && (
   !cachedModel.schema.path("mercadoPagoTestMode") ||
   !cachedModel.schema.path("publicationCreditCost") ||
-  !cachedModel.schema.path("brandLogoUrl")
+  !cachedModel.schema.path("brandLogoUrl") || !cachedModel.schema.path("brandPresentation")
 )) {
   mongoose.deleteModel("AdminSettingsDB");
 }

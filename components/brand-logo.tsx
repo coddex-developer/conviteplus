@@ -18,5 +18,7 @@ export function BrandLogo({ width, height, className, alt = "ConvitePlus", icon 
     return () => { window.removeEventListener(BRANDING_CHANGED, refresh); window.removeEventListener("storage", onStorage); window.removeEventListener("focus", refresh); };
   }, []);
   const src = "/api/public/brand-logo" + (icon ? "?variant=icon" : "?variant=full") + (revision ? "&v=" + revision : "");
-  return <Image src={src} width={width} height={height} alt={alt} unoptimized className={"object-contain " + (className ?? "")} />;
+  // Large legacy dimensions describe source resolution, not header height.
+  const legacy=width>=240&&height>=240;
+  return <Image src={src} width={legacy?80:width} height={legacy?40:height} alt={alt} unoptimized data-brand-logo className={"object-contain "+(className??"")} style={{objectFit:"contain",maxHeight:legacy?40:height,maxWidth:"100%",borderRadius:0,...(legacy?{width:className?.includes("w-15")?60:80,height:40,flexShrink:0}:{})}}/>;
 }

@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
       { source: "/favicon.ico", destination: "/api/public/brand-logo?variant=icon" },
     ], afterFiles: [], fallback: [] };
   },
-  outputFileTracingIncludes: { "/api/public/brand-logo": ["./public/images/logo.png", "./public/images/logoIcon.png"] },
+  outputFileTracingIncludes: { "/api/public/brand-logo": ["./public/images/logo.png", "./public/images/logoIcon.png"], "/api/admin/branding": ["./public/images/logo.png"] },
   redirects() {
     return [
       ["/login", "/admin/entrar"],

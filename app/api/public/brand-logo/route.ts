@@ -6,9 +6,9 @@ import { readBrandLogo } from "@/lib/brand-logo";
 const headers = { "Cache-Control": "no-store, max-age=0", "X-Content-Type-Options": "nosniff" };
 
 async function handleGET(request: Request) {
-  const icon = new URL(request.url).searchParams.get("variant") === "icon";
+  const v=new URL(request.url).searchParams.get("variant");const variant=v==="icon"||v==="original"||v==="email"?v:"full";const icon=variant==="icon";
   try {
-    const logo = await readBrandLogo();
+    const logo = await readBrandLogo(variant);
     if (logo) return new Response(null, { status: 307, headers: { ...headers, Location: logo } });
   } catch {
     logApiError("/api/public/brand-logo");
