@@ -7,9 +7,8 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Palette } from "lucide-react";
 import { InvitationAppearance } from "@/components/invitation-appearance";
 import { DEFAULT_INVITATION_DESIGN, INVITATION_TEMPLATE_CATALOG, OCCASION_CATALOG, designForTemplate, INVITATION_PALETTES } from "@/lib/invitation-design";
 
-const featuredIds = new Set(OCCASION_CATALOG.map(occasion=>INVITATION_TEMPLATE_CATALOG.find(template=>template.occasion===occasion.id)?.id));
-const featured = [...INVITATION_TEMPLATE_CATALOG.filter(template=>featuredIds.has(template.id)),
-  ...INVITATION_TEMPLATE_CATALOG.filter(template=>["boteco-brasileiro","noite-de-halloween","natal-encantado","poster-neon"].includes(template.id)&&!featuredIds.has(template.id))];
+const occasionModels = OCCASION_CATALOG.map(occasion=>INVITATION_TEMPLATE_CATALOG.find(template=>template.occasion===occasion.id)).filter((item): item is (typeof INVITATION_TEMPLATE_CATALOG)[number]=>Boolean(item));
+const featured = [...occasionModels, ...INVITATION_TEMPLATE_CATALOG.filter(template=>["boteco-brasileiro","noite-de-halloween","natal-encantado","poster-neon"].includes(template.id)&&!occasionModels.some(model=>model.id===template.id))];
 const paletteOptions = ["original","salvia","champagne","noite","lilas"] as const;
 
 function Model({ index, palette = "original", title }: { index: number; palette?: (typeof paletteOptions)[number]; title?: string }) {

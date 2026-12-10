@@ -37,6 +37,7 @@ export function PublicationToggle({eventId,status,onChanged,heroClassName,onlyUn
       if(!response.ok)throw Error(result.message||"Não foi possível despublicar.");
       setPhase("done");
       router.refresh();onChanged?.();
+      void fetchPublicationQuote(eventId).then(data=>setQuote(data.entitlements)).catch(()=>{});
     }catch(cause){setError(cause instanceof Error?cause.message:"Não foi possível despublicar.");}
     finally{busy.current=false;setPending(false);}
   }
@@ -46,7 +47,7 @@ export function PublicationToggle({eventId,status,onChanged,heroClassName,onlyUn
     {isPublished?<Button type="button" variant="outline" className="min-h-12 gap-2 rounded-xl px-3" onClick={()=>{setQuote(null);setError("");setPhase("confirm");}}><EyeOff aria-hidden="true" className="size-4 text-primary"/>Despublicar</Button>:
       !onlyUnpublish&&<Button type="button" variant={heroClassName?"outline":"default"} className={heroClassName??"min-h-12 gap-2 rounded-xl px-3"} onClick={()=>setPaywallOpen(true)} aria-label="Publicar convite"><Send aria-hidden="true" className="size-4 shrink-0"/><span>Publicar<span className={heroClassName?" hidden sm:inline":""}> convite</span></span></Button>}
     <Dialog open={phase!=="closed"} onOpenChange={open=>{if(!open&&!pending)setPhase("closed");}}>
-      <DialogContent showCloseButton={!pending} className="studio-publication-dialog gap-0 overflow-hidden rounded-[1.75rem] p-0 sm:max-w-lg">
+      <DialogContent showCloseButton={!pending} className="studio-publication-confirm-dialog gap-0 overflow-hidden rounded-[1.75rem] p-0 sm:max-w-lg">
         <PublicationBanner kind={phase==="done"?"paused":"pause"}>{phase==="done"?"Publicação encerrada":"Atenção à republicação"}</PublicationBanner>
         <div className="space-y-4 overflow-y-auto p-5 sm:p-6">
           <DialogTitle className="font-heading text-xl font-bold">{phase==="done"?"Convite despublicado":"Despublicar este convite?"}</DialogTitle>

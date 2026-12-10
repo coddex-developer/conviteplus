@@ -70,3 +70,40 @@ for(const route of routes){
     await writeFile(info.outputPath("route-audit.json"),JSON.stringify({route:route.path,scenario:route.name,project:info.project.name,heading:lightHeading,clientClock:"2026-12-08T12:00:00Z",serverClock:"real CI clock",geometry,violations:axe.violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>n.target)}))},null,2)+"\n");
   });
 }
+
+
+test("new public homepage exposes the real model gallery and accessible reduced-motion navigation",async({page})=>{
+  requireCI();
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto("/");
+  await expect(page.locator(".cp-home h1")).toBeVisible();
+  await expect(page.locator(".cp-film")).toHaveAttribute("data-motion","false");
+  await page.getByRole("button",{name:"Próximo modelo",exact:true}).click();
+  await expect(page.locator(".cp-gallery-label")).toContainText("2/");
+  await expect(page.locator("#planos")).toBeVisible();
+  await expect(page.getByRole("link",{name:"Recebi um convite",exact:true})).toHaveAttribute("href","/convidado/entrar");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+test("draft publication shows a credit quote and routes insufficient balance to the offers page",async({page,context})=>{
+  requireCI();
+  await context.addCookies([{name:"conviteplus_organizer_session",value:"B".repeat(43),url:origin,httpOnly:true,sameSite:"Lax"}]);
+  let balance=5;
+  await page.route("**/api/organizador/checkout?eventId="+draft,route=>route.fulfill({json:{
+    entitlements:{availableCredits:balance,publicationCreditCost:3,publicationAllowed:balance>=3,benefitKind:balance>=3?"package":null,subscriptionStatus:"inactive",subscription:null,monthlyUsage:{used:0,limit:0},message:"Escolha créditos."},
+    event:{eventName:"Convite de teste",published:false},
+  }}));
+  await page.goto("/organizador/eventos/"+draft);
+  const hero=page.locator("[data-event-hero]");
+  await expect(hero.getByRole("link",{name:"Visualizar convite",exact:true})).toHaveCount(0);
+  await hero.getByRole("button",{name:"Publicar convite",exact:true}).click();
+  await expect(page.getByText("Saldo após publicar",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Confirmar publicação",exact:true})).toBeEnabled();
+  await page.getByRole("button",{name:"Agora não",exact:true}).click();
+  balance=1;
+  await hero.getByRole("button",{name:"Publicar convite",exact:true}).click();
+  await expect(page.getByText("Seu saldo não é suficiente",{exact:true})).toBeVisible();
+  await expect(page.getByText("Créditos que faltam",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Confirmar publicação",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("link",{name:"Adicionar créditos",exact:true})).toHaveAttribute("href","/organizador/assinatura/ofertas?tipo=creditos");
+});

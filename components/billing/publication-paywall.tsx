@@ -62,7 +62,7 @@ export function PublicationPaywall({eventId,open,onOpenChange}:{eventId:string;o
     finally{inFlight.current=false;setPending(false);setImageProgress(null);}
   }
   return <Dialog open={open} onOpenChange={next=>{if(!pending){if(!next){setData(null);setLoading(true);setError("");}onOpenChange(next);}}}>
-    <DialogContent showCloseButton={!pending} className="studio-publication-dialog gap-0 overflow-hidden rounded-[1.75rem] p-0 sm:max-w-lg">
+    <DialogContent showCloseButton={!pending} className="studio-publication-confirm-dialog gap-0 overflow-hidden rounded-[1.75rem] p-0 sm:max-w-lg">
       <PublicationBanner kind={insufficient?"insufficient":"publish"}>{insufficient?"Créditos insuficientes":"Publicação do convite"}</PublicationBanner>
       <div className="space-y-4 overflow-y-auto p-5 sm:p-6">
         <DialogTitle className="font-heading text-xl font-bold">{insufficient?"Seu saldo não é suficiente":already?"Convite já publicado":"Publicar este convite?"}</DialogTitle>
