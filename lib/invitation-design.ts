@@ -48,7 +48,7 @@ export const INVITATION_TEMPLATE_IDS = [
 ] as const;
 export const INVITATION_TEMPLATES = INVITATION_TEMPLATE_IDS;
 export const INVITATION_EFFECTS = ["none", "confetti", "hearts", "petals", "stars", "fireworks", "reveal", "magic", "premium-confetti", "rising-hearts", "rising-petals"] as const;
-export const INVITATION_OPENINGS = ["none", "envelope", "magic", "can", "pumpkin"] as const;
+export const INVITATION_OPENINGS = ["none", "envelope", "magic", "can", "pumpkin", "balloons"] as const;
 export const INVITATION_ORNAMENTS = ["none", "leaves", "flowers"] as const;
 
 export type InvitationOccasion = (typeof INVITATION_OCCASIONS)[number];

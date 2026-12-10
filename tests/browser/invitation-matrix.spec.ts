@@ -51,7 +51,26 @@ for(const f of selectedMatrix() as Case[])for(const theme of ["light","dark"] as
    const reveal=page.getByRole("button",{name:f.design.opening==="envelope"?"Abrir com um toque":"Revelar com um toque"});
    await expect(reveal).toBeVisible();
    await capture(page,info.outputPath("matrix-opening.png"));
-   await reveal.click();
+   if(f.design.opening==="balloons"){
+    const progress=page.locator(".cp-balloon-progress");
+    await expect(progress).toContainText("0 de 5");
+    for(let i=1;i<=5;i++){
+     const balloon=page.getByRole("button",{name:"Estourar balão "+i,exact:true});
+     if(i===1&&info.project.name==="desktop"){
+      const body=page.locator("[data-balloon-body=\"0\"]");
+      const bounds=await body.boundingBox();
+      if(!bounds)throw Error("Balloon hit area is missing");
+      await page.mouse.move(bounds.x+bounds.width*.3,bounds.y+bounds.height*.5);
+      await page.mouse.down();
+      await page.mouse.move(bounds.x+bounds.width*.7,bounds.y+bounds.height*.5,{steps:5});
+      await page.mouse.up();
+     }else await balloon.click();
+     if(i<5){
+      await expect(progress).toContainText(i+" de 5");
+      await expect(page.locator("article[data-invitation-layout]")).toBeHidden();
+     }
+    }
+   }else await reveal.click();
   }
   const article=page.locator("article[data-invitation-layout]");
   await expect(article).toBeVisible();

@@ -60,3 +60,11 @@ test("interactive themes are models, not occasions, with optional independent op
   }
   assert.equal(d.INVITATION_OCCASIONS.length,9);
 });
+
+test("balloon opening can be saved with any existing visual model", () => {
+  for(const template of d.INVITATION_TEMPLATE_CATALOG) {
+    const design={...d.designForTemplate(d.DEFAULT_INVITATION_DESIGN,template.id),opening:"balloons"};
+    assert.equal(d.invitationDesignForClient(JSON.parse(JSON.stringify(design))).opening,"balloons");
+  }
+  assert.equal(d.invitationDesignForClient({template:"poster-neon"}).opening,"none");
+});

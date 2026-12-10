@@ -21,6 +21,7 @@ const openingOptions = [
   { value: "magic", label: "Revelação mágica", description: "Deslize a estrela para revelar o convite com partículas de brilho." },
   { value: "can", label: "Abrir latinha", description: "Toque no lacre para ouvir a abertura e revelar o convite." },
   { value: "pumpkin", label: "Cortar abóboras", description: "Deslize sobre três abóboras lançadas na tela para revelar o convite." },
+  { value: "balloons", label: "Estourar balões", description: "Toque ou deslize sobre cinco balões coloridos, com som e confetes, para revelar o convite." },
 ] as const;
 
 export function StudioExperienceSelectors({ design, onChange }: { design: InvitationDesign; onChange: (design: InvitationDesign) => void }) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { BalloonInvitationOpening } from "@/components/balloon-invitation-opening";
 import { ThemedInvitationOpening } from "@/components/themed-invitation-opening";
 import { InvitationButton } from "@/components/ui/invitation-controls";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
@@ -12,6 +13,7 @@ const sparks = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos(i * Math.PI /
 type OpeningProps = { mode: Mode; colors: Colors; title: string; onReveal: () => void; compact?: boolean };
 
 export function InvitationOpening(props: OpeningProps) {
+  if (props.mode === "balloons") return <BalloonInvitationOpening key={props.mode} title={props.title} onReveal={props.onReveal} compact={props.compact} />;
   if (props.mode === "can" || props.mode === "pumpkin") return <ThemedInvitationOpening key={props.mode} mode={props.mode} title={props.title} onReveal={props.onReveal} compact={props.compact} />;
   return <OriginalInvitationOpening {...props} />;
 }

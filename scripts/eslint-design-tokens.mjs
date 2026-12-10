@@ -18,6 +18,9 @@ const googleColors = new Set(["#EA4335", "#4285F4", "#FBBC05", "#34A853"]);
 
 function documentedMediaValue(path, node, value) {
   const parent = node.parent;
+  // Literal SVG paint belongs to the opt-in themed invitation illustrations,
+  // not app surfaces or status colors. Keep all other token checks active.
+  if (["components/invitation-theme-art.tsx", "components/themed-invitation-opening.tsx"].includes(path) && parent?.type === "JSXAttribute" && ["fill", "stroke"].includes(parent.name.name)) return true;
   // Official third-party artwork, not an application status or surface color.
   if (path === "components/auth/email-login-form.tsx" && parent?.type === "JSXAttribute" && parent.name.name === "fill" && googleColors.has(value)) return true;
   // A color-input example is user-editable content, never a CSS value.
