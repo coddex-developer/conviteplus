@@ -2866,3 +2866,27 @@ test("preference search recovers a legacy checkout ID even when summary omits th
   assert.equal(expired,true);
   assert.equal(updates.at(-1).$set.providerResourceId,"pref-123");
 });
+
+
+test("a missing expired remote preference releases its slot only after verified empty searches",async()=>{
+  const order={_id:new ObjectId(ownEventId),organizationId:owner.organizationId,mode:"test",kind:"package",collectorId:"345",currency:"BRL",amountCents:2990,checkoutState:"ready",paymentState:"expired",checkoutSlot:true,providerResourceId:"old-pref",checkoutUrl:"https://www.mercadopago.com.br/checkout?pref_id=old-pref",createdAt:new Date(Date.now()-86400000),checkoutExpiresAt:new Date(Date.now()-3600000),updatedAt:new Date()};
+  let paid=false,updates=0,remoteStatus=404;
+  const {closeUnpaidCheckout}=await loadSource("lib/checkout-closure.ts",{
+    "@/models/CheckoutOrderDB":{findOne:()=>({lean:async()=>order}),updateOne:async(filter,update)=>{updates++;assert.equal(update.$unset.checkoutSlot,1);return {matchedCount:1};}},
+    "@/models/CheckoutChargeDB":{exists:async()=>false},
+    "@/lib/mercado-pago-checkout":{getMercadoPagoCheckout:async()=>({connection:{token:"fixture",collectorId:"345"}})},
+    "@/lib/mercado-pago-reconciliation":{recurringAgreement:{parse:x=>x}},
+    "@/lib/mercado-pago":{mercadoPagoRequest:async(path)=>{
+      if(path.startsWith("/checkout/preferences/search?"))return Response.json({elements:[],total:0,next_offset:null});
+      if(path.startsWith("/v1/payments/search?"))return Response.json({results:paid?[{external_reference:ownEventId,status:"approved"}]:[],paging:{total:paid?1:0}});
+      assert.equal(path,"/checkout/preferences/old-pref");
+      return new Response(null,{status:remoteStatus});
+    }},
+  });
+  const replace=()=>closeUnpaidCheckout(ownEventId,owner.organizationId,false,true);
+  remoteStatus=503;assert.equal((await replace()).closed,false);
+  remoteStatus=404;paid=true;assert.equal((await replace()).closed,false);
+  assert.equal(updates,0);
+  paid=false;assert.equal((await replace()).closed,true);
+  assert.equal(updates,1);
+});

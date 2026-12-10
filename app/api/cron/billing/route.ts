@@ -46,6 +46,7 @@ async function reconcilePendingOrders(now: Date) {
         // before the normal payment sync so late payments remain credited.
         const current=await CheckoutOrderDB.findById(order._id).lean();
         if(current&&await syncMercadoPagoPayment(current))checked++;
+        await CheckoutOrderDB.updateOne({_id:order._id,supersededAt:{$type:"date"}},{$set:{lastReconciliationAt:new Date()}},{timestamps:false});
       }else if (await syncMercadoPagoPayment(order)) checked++;
     } catch {
       failed++;

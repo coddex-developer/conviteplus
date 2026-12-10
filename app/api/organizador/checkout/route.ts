@@ -224,7 +224,7 @@ async function handlePOST(request: NextRequest) {
       const url = mercadoPagoCheckoutUrl(existing.checkoutUrl ?? "");
       if (!existing.supersededAt && String(existing.buyerId)===String(scope.userId) && existing.mode === mode && String(existing.planId) === planId && existing.amountCents===plan.priceCents &&
         String(existing.eventId ?? "") === (eventId ?? "") && !expired &&
-        existing.checkoutState === "ready" && existing.paymentState === "awaiting_payment" &&
+        existing.checkoutState === "ready" && existing.paymentState === "awaiting_payment" && existing.checkoutSlot === true &&
         (!existing.providerSubscriptionState || existing.providerSubscriptionState === "pending") && url) {
         return NextResponse.json({ url, orderId: String(existing._id), paymentState: existing.paymentState,
           eventId: existing.eventId ? String(existing.eventId) : null });

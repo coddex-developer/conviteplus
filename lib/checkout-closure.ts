@@ -14,15 +14,15 @@ const preference = z.object({
   expires: z.boolean().optional(), expiration_date_to: z.string().nullish(),
 });
 const safeId = /^[a-zA-Z0-9_-]{1,150}$/;
-const preferencePage = z.object({ elements: z.array(z.unknown()), total: z.number().int().nonnegative(), next_offset: z.number().int().nonnegative().optional() });
+const preferencePage = z.object({ elements: z.array(z.unknown()), total: z.number().int().nonnegative(), next_offset: z.number().int().nonnegative().nullish() });
 const subscriptionPage = z.object({ results: z.array(z.unknown()), paging: z.object({total:z.number().int().nonnegative(),offset:z.number().int().nonnegative().optional()}) });
 const referenceEntry = z.object({id:z.union([z.number(),z.string()]).transform(String),external_reference:z.union([z.string(),z.number()]).nullish()});
 
 // Preferences and subscriptions have different pagination/response contracts.
 // Search subscriptions by the original payer, never by the mutable plan name.
-async function findResource(order:CheckoutOrder,orderId:string,lookup:(path:string)=>Promise<unknown>){
-  if(order.providerResourceId)return order.providerResourceId;
-  if(order.checkoutUrl){
+async function findResource(order:CheckoutOrder,orderId:string,lookup:(path:string)=>Promise<unknown>,searchOnly=false){
+  if(!searchOnly&&order.providerResourceId)return order.providerResourceId;
+  if(!searchOnly&&order.checkoutUrl){
     try{
       const url=new URL(order.checkoutUrl);
       const id=url.searchParams.get(order.kind==="monthly"?"preapproval_id":"pref_id");
@@ -45,7 +45,7 @@ async function findResource(order:CheckoutOrder,orderId:string,lookup:(path:stri
     }else{
       const data=preferencePage.parse(raw);
       rows=data.elements;total=data.total;
-      if(data.next_offset!==undefined&&offset+rows.length<total&&data.next_offset!==offset+rows.length)throw Error("Preference pagination mismatch");
+      if(data.next_offset!=null&&offset+rows.length<total&&data.next_offset!==offset+rows.length)throw Error("Preference pagination mismatch");
     }
     for(const raw of rows){
       const entry=referenceEntry.parse(raw);
@@ -64,6 +64,8 @@ async function findResource(order:CheckoutOrder,orderId:string,lookup:(path:stri
   }
   throw Error("Checkout search pagination limit");
 }
+
+class ProviderResourceMissing extends Error {}
 
 type CloseResult = {closed:true} | {closed:false;message:string;notFound?:boolean};
 function blocked(message = "Ainda não foi possível confirmar o encerramento da tentativa anterior com o Mercado Pago. Confira novamente antes de comprar."): CloseResult {
@@ -100,10 +102,11 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
     }
     await assertNoCharge();
     const { connection } = await getMercadoPagoCheckout(order.mode);
-    if (!connection || connection.collectorId !== order.collectorId) return supersedeUnissued();
+    if (!connection || connection.collectorId !== order.collectorId) return await supersedeUnissued();
     const token = connection.token;
     async function lookup(path: string, init?: RequestInit) {
       const response = await mercadoPagoRequest(path, token, init, init?.method === "PUT" ? randomUUID() : undefined);
+      if(response.status===404)throw new ProviderResourceMissing();
       if (!response.ok) throw new Error("Provider verification failed");
       return response.json();
     }
@@ -112,11 +115,10 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
         status: { $nin: ["rejected", "cancelled", "canceled"] } });
       if (charge) throw new Error("Charge exists");
     }
-    await assertNoCharge();
 
     let resource:string|null;
     try{resource=await findResource(order,orderId,lookup);}
-    catch{return supersedeUnissued();}
+    catch{return await supersedeUnissued();}
     if(!resource){
       // No provider resource exists in a complete search. A previously issued
       // link is not treated as absent; it must be confirmed closed remotely.
@@ -131,7 +133,7 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
       }
       // Old preference searches cover only the last 90 days. Leave unresolved
       // unissued records to reconciliation rather than assert remote cancellation.
-      if(order.kind==="package"&&Date.now()-order.createdAt.getTime()>90*86400000)return supersedeUnissued();
+      if(order.kind==="package"&&Date.now()-order.createdAt.getTime()>90*86400000)return await supersedeUnissued();
       await assertNoCharge();
       const updated=await CheckoutOrderDB.updateOne({...filter,paymentState:{$in:[...cancellable,"canceled"]},packagePaidBy:null,providerResourceId:{$in:[null,""]},checkoutUrl:{$in:[null,""]},updatedAt:order.updatedAt},{
         $set:{paymentState:"canceled",checkoutExpiresAt:new Date()},
@@ -141,6 +143,29 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
     }
     if (!safeId.test(resource)) return blocked();
     const resourcePath = (order.kind === "monthly" ? "/preapproval/" : "/checkout/preferences/") + encodeURIComponent(resource);
+    let detail:unknown;
+    try{detail=await lookup(resourcePath);}
+    catch(error){
+      if(!(error instanceof ProviderResourceMissing)||!checkoutDeadlinePassed(order))return blocked();
+      // A 404 alone is not enough: a legacy resource may have moved or the
+      // previous identifier may be wrong. Verify the complete reference search.
+      if(await findResource(order,orderId,lookup,true))return blocked();
+      if(order.kind==="monthly"){
+        const invoices=subscriptionPage.parse(await lookup("/authorized_payments/search?"+new URLSearchParams({preapproval_id:resource,limit:"20"})));
+        if(invoices.results.length||invoices.paging.total!==0)return blocked("Existe uma cobrança de assinatura anterior.");
+      }
+      const payments=subscriptionPage.parse(await lookup("/v1/payments/search?"+new URLSearchParams({external_reference:orderId,limit:"20"})));
+      if(payments.paging.total>payments.results.length||payments.results.some(raw=>{
+        const p=z.object({external_reference:z.string(),status:z.string()}).parse(raw);
+        return p.external_reference!==orderId||!["rejected","cancelled","canceled"].includes(p.status);
+      }))return blocked("Existe um pagamento anterior.");
+      await assertNoCharge();
+      const updated=await CheckoutOrderDB.updateOne({...filter,paymentState:{$in:[...cancellable,"canceled"]},packagePaidBy:null,updatedAt:order.updatedAt},{
+        $set:{paymentState:"canceled",checkoutExpiresAt:new Date(),providerResourceId:resource,...(order.kind==="monthly"?{providerSubscriptionState:"cancelled"}:{})},
+        $unset:{monthlySlot:1,checkoutSlot:1,checkoutUrl:1},
+      });
+      return updated.matchedCount?{closed:true}:blocked();
+    }
 
     if (order.kind === "monthly") {
       function verified(raw: unknown) {
@@ -156,7 +181,7 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
         const invoices = searchPage.parse(await lookup("/authorized_payments/search?" + query));
         if (invoices.results.length || (invoices.paging?.total ?? 0) > 0) throw new Error("Invoice exists");
       }
-      const agreement = verified(await lookup(resourcePath));
+      const agreement = verified(detail);
       if(!order.providerResourceId)await CheckoutOrderDB.updateOne({...filter,providerResourceId:{$in:[null,""]}},{$set:{providerResourceId:resource,providerSubscriptionState:agreement.status,providerSubscriptionUpdatedAt:agreement.last_modified}});
       if (!["pending", "cancelled", "canceled"].includes(agreement.status)) return blocked("A assinatura já foi autorizada ou está sendo processada. Acompanhe a compra.");
       await assertNoInvoice();
@@ -184,7 +209,7 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
           if (p.external_reference !== orderId || !["rejected", "cancelled", "canceled"].includes(p.status)) throw new Error("Payment exists");
         }
       }
-      const current = verified(await lookup(resourcePath));
+      const current = verified(detail);
       if(!order.providerResourceId)await CheckoutOrderDB.updateOne({...filter,providerResourceId:{$in:[null,""]}},{$set:{providerResourceId:resource}});
       await assertNoPayment();
       if (!expired(current)) {
