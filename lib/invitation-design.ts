@@ -42,13 +42,15 @@ export const INVITATION_TEMPLATE_IDS = [
   "blocos-contemporaneos",
   "boteco-brasileiro",
   "noite-de-halloween",
+  "natal-encantado",
   "classic",
   "celebration",
   "garden",
 ] as const;
 export const INVITATION_TEMPLATES = INVITATION_TEMPLATE_IDS;
 export const INVITATION_EFFECTS = ["none", "confetti", "hearts", "petals", "stars", "fireworks", "reveal", "magic", "premium-confetti", "rising-hearts", "rising-petals"] as const;
-export const INVITATION_OPENINGS = ["none", "envelope", "magic", "can", "pumpkin", "balloons"] as const;
+export const INVITATION_OPENINGS = ["none", "envelope", "magic", "can", "pumpkin", "balloons", "christmas-star"] as const;
+export const INVITATION_BACKGROUND_MOTIONS = ["none", "snow", "gold", "snow-gold", "petals", "neon", "stars", "bubbles", "fireflies", "hearts"] as const;
 export const INVITATION_ORNAMENTS = ["none", "leaves", "flowers"] as const;
 
 export type InvitationOccasion = (typeof INVITATION_OCCASIONS)[number];
@@ -85,6 +87,7 @@ export const INVITATION_PALETTES: Record<string, InvitationColors> = {
   oceano: { background: "#142a43", card: "#203b56", text: "#edf7ff", button: "#a0d8f4" },
   boteco: { background: "#f5efdf", card: "#fff9ed", text: "#191919", button: "#f4c328" },
   halloween: { background: "#100a08", card: "#190e0a", text: "#ffdfba", button: "#ff843f" },
+  natal: { background: "#f5d5ae", card: "#fff0d8", text: "#85251f", button: "#345422" },
 };
 
 export type InvitationTemplateDefinition = {
@@ -93,13 +96,14 @@ export type InvitationTemplateDefinition = {
   occasion: InvitationOccasion;
   layout: "curva" | "arco" | "margem" | "moldura" | "festa" | "bilhete" | "varal" | "lua" |
     "disco" | "polaroid" | "nuvem" | "janela" | "livro" | "dueto" | "envelope" | "palpite" |
-    "diploma" | "cartaz" | "mesa" | "agenda" | "cristal" | "dividido" | "neon" | "carta" | "memorias" | "blocos" | "boteco" | "halloween";
+    "diploma" | "cartaz" | "mesa" | "agenda" | "cristal" | "dividido" | "neon" | "carta" | "memorias" | "blocos" | "boteco" | "halloween" | "christmas";
   palette: keyof typeof INVITATION_PALETTES;
   photo: string;
   effect: InvitationEffect;
   ornament: InvitationOrnament;
   coverShape: "plain" | "wave" | "arch";
   opening?: (typeof INVITATION_OPENINGS)[number];
+  backgroundMotion?: (typeof INVITATION_BACKGROUND_MOTIONS)[number];
   dateDisplay?: "date" | "countdown" | "both";
 };
 
@@ -148,6 +152,7 @@ export const INVITATION_TEMPLATE_CATALOG: InvitationTemplateDefinition[] = [
   { id: "blocos-contemporaneos", label: "Blocos contemporâneos", occasion: "outros", layout: "blocos", palette: "oceano", photo: "/invite-assets/mesa.jpg", effect: "rising-hearts", ornament: "none", coverShape: "plain" },
   { id: "boteco-brasileiro", label: "Boteco brasileiro", occasion: "aniversario", layout: "boteco", palette: "boteco", photo: "/invite-assets/mesa.jpg", effect: "confetti", ornament: "none", coverShape: "plain", opening: "can", dateDisplay: "both" },
   { id: "noite-de-halloween", label: "Noite de Halloween", occasion: "outros", layout: "halloween", palette: "halloween", photo: "/invite-assets/festa.jpg", effect: "magic", ornament: "none", coverShape: "plain", opening: "pumpkin", dateDisplay: "both" },
+  { id: "natal-encantado", label: "Natal encantado", occasion: "encontro", layout: "christmas", palette: "natal", photo: "/invite-assets/natal.svg", effect: "magic", ornament: "none", coverShape: "plain", opening: "christmas-star", backgroundMotion: "snow-gold", dateDisplay: "both" },
 ];
 
 const legacyTemplates: Record<"classic" | "celebration" | "garden", { occasion: InvitationOccasion; palette: string }> = {
@@ -194,6 +199,7 @@ export const invitationDesignSchema = z.object({
   bodyFont: z.enum(INVITATION_FONTS).default("model"),
   dateDisplay: z.enum(["date", "countdown", "both"]).default("date"),
   opening: z.enum(INVITATION_OPENINGS).default("none"),
+  backgroundMotion: z.enum(INVITATION_BACKGROUND_MOTIONS).default("none"),
   fireworksColor: z.enum(["multi", "gold", "palette"]).default("multi"),
   giftsEnabled: z.boolean().default(false),
   questions: z.array(questionSchema).max(5).default([]),
@@ -221,7 +227,8 @@ export function getInvitationTemplate(id: InvitationTemplateId) {
   } satisfies InvitationTemplateDefinition;
 }
 
-export function designForTemplate(design: InvitationDesign, templateId: InvitationTemplateId): InvitationDesign {
+/** First selection suggests a preset. Subsequent model changes may preserve independently chosen experiences. */
+export function designForTemplate(design: InvitationDesign, templateId: InvitationTemplateId, preserveExperience = false): InvitationDesign {
   const template = getInvitationTemplate(templateId);
   return {
     ...design,
@@ -230,9 +237,10 @@ export function designForTemplate(design: InvitationDesign, templateId: Invitati
     accent: undefined,
     colors: { ...INVITATION_PALETTES[template.palette] },
     ornament: template.ornament,
-    effect: template.effect,
+    effect: preserveExperience ? design.effect : template.effect,
     curvedCover: template.coverShape === "wave",
-    ...( "opening" in template && template.opening ? { opening: template.opening } : {}),
+    ...(!preserveExperience && "opening" in template && template.opening ? { opening: template.opening } : {}),
+    ...(!preserveExperience && "backgroundMotion" in template && template.backgroundMotion ? { backgroundMotion: template.backgroundMotion } : {}),
     ...( "dateDisplay" in template && template.dateDisplay ? { dateDisplay: template.dateDisplay } : {}),
   };
 }
@@ -259,6 +267,7 @@ export function invitationDesignForClient(value: unknown): InvitationDesign | nu
     effect: template.effect,
     curvedCover: template.coverShape === "wave",
     ...( "opening" in template && template.opening ? { opening: template.opening } : {}),
+    ...( "backgroundMotion" in template && template.backgroundMotion ? { backgroundMotion: template.backgroundMotion } : {}),
     ...( "dateDisplay" in template && template.dateDisplay ? { dateDisplay: template.dateDisplay } : {}),
     ...input,
   };

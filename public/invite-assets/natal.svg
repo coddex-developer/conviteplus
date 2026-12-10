@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 540" role="img" aria-label="Ilustração natalina de ramos, laços e enfeites">
+  <defs>
+    <linearGradient id="paper" x2=".8" y2="1"><stop stop-color="#fff5df"/><stop offset="1" stop-color="#f1c78e"/></linearGradient>
+    <linearGradient id="pine" x2="1" y2="1"><stop stop-color="#749242"/><stop offset="1" stop-color="#243d1c"/></linearGradient>
+    <radialGradient id="red" cx=".3" cy=".2" r=".9"><stop stop-color="#f46e5d"/><stop offset="1" stop-color="#9c1925"/></radialGradient>
+    <radialGradient id="gold" cx=".3" cy=".2" r=".9"><stop stop-color="#fff0aa"/><stop offset="1" stop-color="#d99425"/></radialGradient>
+    <pattern id="plaid" width="76" height="76" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="76" height="76" fill="#8e1f28"/><rect width="20" height="76" fill="#c84242" opacity=".65"/><rect width="76" height="20" fill="#c84242" opacity=".65"/><path d="M36 0V76M0 36H76" stroke="#f0a586" stroke-width="2" opacity=".45"/></pattern>
+  </defs>
+  <rect width="840" height="540" fill="url(#paper)"/>
+  <g stroke="#c89545" fill="none" stroke-width="3" opacity=".62"><path d="M90 92v62m-31-31h62m-53-22 44 44m0-44-44 44"/><path d="M750 155v62m-31-31h62m-53-22 44 44m0-44-44 44"/></g>
+  <g fill="#fff9dc" opacity=".9"><circle cx="169" cy="73" r="5"/><circle cx="675" cy="75" r="7"/><circle cx="112" cy="262" r="6"/><circle cx="711" cy="280" r="4"/></g>
+  <path d="M0 410Q216 363 420 420T840 410V540H0Z" fill="url(#plaid)"/>
+  <g stroke="#b58045" stroke-width="5" fill="none"><path d="M24 425Q148 385 247 315M816 426Q692 384 593 315"/></g>
+  <g fill="url(#pine)">
+    <path d="M35 423L59 353L93 405L99 330L128 389L144 310L159 369L194 298L197 346L247 315L215 362L160 397L109 437Z"/>
+    <path d="M805 423L781 353L747 405L741 330L712 389L696 310L681 369L646 298L643 346L593 315L625 362L680 397L731 437Z"/>
+  </g>
+  <g>
+    <path d="M420 20V118M278 38V172M565 39V166" stroke="#a66930" stroke-width="4" fill="none"/>
+    <rect x="407" y="109" width="26" height="19" rx="4" fill="#dcaa46"/><circle cx="420" cy="203" r="78" fill="url(#red)"/>
+    <path d="M347 186Q420 146 493 186M344 216Q420 181 496 216M353 242Q420 214 487 242" fill="none" stroke="#f5ca68" stroke-width="6"/>
+    <rect x="268" y="165" width="20" height="15" rx="3" fill="#d5a24b"/><circle cx="278" cy="239" r="62" fill="url(#gold)"/>
+    <path d="M228 239h100" stroke="#fff4cc" stroke-width="10" stroke-dasharray="12 8"/>
+    <rect x="555" y="159" width="20" height="15" rx="3" fill="#d5a24b"/><circle cx="565" cy="234" r="62" fill="url(#pine)"/>
+    <path d="M550 175Q515 235 550 292M565 172Q539 235 565 296M580 175Q615 235 580 292" stroke="#a8b66b" stroke-width="4" fill="none"/>
+  </g>
+  <g fill="#fff" opacity=".32"><ellipse cx="394" cy="164" rx="25" ry="13" transform="rotate(-30 394 164)"/><ellipse cx="257" cy="210" rx="19" ry="10" transform="rotate(-30 257 210)"/><ellipse cx="544" cy="205" rx="19" ry="10" transform="rotate(-30 544 205)"/></g>
+  <g><rect x="263" y="399" width="142" height="110" rx="9" fill="#45682a"/><rect x="253" y="390" width="162" height="27" rx="6" fill="#f2bf4d"/><rect x="321" y="390" width="27" height="119" fill="#c83040"/><path d="M334 390Q271 356 293 337Q323 327 334 390Q395 329 403 351Q409 373 334 390" fill="#c83040"/></g>
+  <g><rect x="456" y="421" width="125" height="89" rx="8" fill="#b72b32"/><rect x="448" y="414" width="141" height="23" rx="6" fill="#fff0ca"/><rect x="510" y="414" width="20" height="96" fill="#efba50"/><path d="M520 414Q470 380 482 365Q507 352 520 414Q568 355 583 375Q590 397 520 414" fill="#efba50"/></g>
+</svg>

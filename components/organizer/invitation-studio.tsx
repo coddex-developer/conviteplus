@@ -429,7 +429,7 @@ export function InvitationStudio({
     update({
       templateSelected: true,
       design: {
-        ...designForTemplate(draft.design, value),
+        ...designForTemplate(draft.design, value, draft.templateSelected),
         occasion: draft.design.occasion,
       },
     });

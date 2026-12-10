@@ -70,11 +70,21 @@ for(const f of selectedMatrix() as Case[])for(const theme of ["light","dark"] as
       await expect(page.locator("article[data-invitation-layout]")).toBeHidden();
      }
     }
+   }else if(f.design.opening==="christmas-star"){
+    const opening=page.locator(".cp-xmas-opening");
+    await expect(opening.getByRole("heading",{name:"O que falta na nossa árvore?"})).toBeVisible();
+    await expect(opening.locator("[data-christmas-star=lit]")).toHaveCount(0);
+    await expect(page.locator("article[data-invitation-layout]")).toBeHidden();
+    await opening.getByRole("button",{name:"Acender a estrela no topo da árvore"}).click();
    }else await reveal.click();
   }
   const article=page.locator("article[data-invitation-layout]");
   await expect(article).toBeVisible();
   await expect(article).toHaveAttribute("data-invitation-layout",f.layout);
+  if(f.template==="natal-encantado"){
+   await expect(page.locator(".cp-ambient")).toHaveAttribute("data-background-motion","snow-gold");
+   await expect(article.locator("[data-christmas-star=lit]")).toHaveCount(1);
+  }
   await expect(article.getByRole("heading",{name:"Celebração de teste — "+f.key})).toBeVisible();
   await capture(page,info.outputPath("matrix-invitation.png"));
   await page.getByRole("button",{name:"Eu vou",exact:true}).click();

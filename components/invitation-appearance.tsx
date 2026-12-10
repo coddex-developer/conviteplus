@@ -1,5 +1,6 @@
 "use client";
 import { RichTextRenderer } from "@/components/ui/rich-text/rich-text-renderer";
+import { ChristmasGarland, ChristmasTree } from "@/components/christmas-invitation-art";
 import { BotecoArt, BotecoStrokes, HalloweenArt } from "@/components/invitation-theme-art";
 import { themedInvitationFonts } from "@/lib/themed-invitation-fonts";
 import { invitationFontVariables } from "@/lib/invitation-fonts";
@@ -162,6 +163,58 @@ export function InvitationAppearance({
     : design.ornament === "leaves"
       ? "/invite-assets/eucalipto.webp"
       : null;
+
+  if (template.layout === "christmas") {
+    const parts = eventDateParts(event.dateOfEvent);
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(event.dateOfEvent);
+    const date = dateMatch ? new Date(Date.UTC(Number(dateMatch[1]), Number(dateMatch[2])-1, Number(dateMatch[3]))) : null;
+    const month = date ? new Intl.DateTimeFormat("pt-BR",{month:"short",timeZone:"UTC"}).format(date).replace(".","") : "";
+    const weekday = date ? new Intl.DateTimeFormat("pt-BR",{weekday:"long",timeZone:"UTC"}).format(date) : "";
+    return <article
+      data-photo-orientation={orientation} data-invitation-layout="christmas" data-invitation-family={family}
+      className={["invitation-appearance","cp-xmas-invitation","cp-xmas-art-colors",compact?"invitation-appearance--compact":"",invitationFontVariables].join(" ")}
+      style={{
+        "--invitation-background":design.colors.background,
+        "--invitation-card":design.colors.card,
+        "--invitation-text":design.colors.text,
+        "--invitation-accent":design.colors.button,
+        "--cp-xmas-on-accent":invitationReadableInk(design.colors.button),
+        ...(design.titleFont!=="model"?{"--invite-title-font":INVITATION_FONT_OPTIONS[design.titleFont]?.family}:{}),
+        ...(design.bodyFont!=="model"?{"--invite-body-font":INVITATION_FONT_OPTIONS[design.bodyFont]?.family}:{}),
+      } as React.CSSProperties}>
+      <ChristmasGarland/>
+      <header className="cp-xmas-hero">
+        <p className="cp-xmas-kicker">{design.subtitle||"Com carinho, você está convidado"}</p>
+        <h2 className="invitation-appearance__title">{event.eventName}</h2>
+        <span className="cp-xmas-divider" aria-hidden="true">❧ ✦ ❧</span>
+      </header>
+      {image!==template.photo&&<div className="invitation-appearance__art cp-xmas-photo" style={{width:design.photoWidth+"%"}}>
+        <div role="img" aria-label={"Imagem do evento "+event.eventName} className="invitation-appearance__image" style={{backgroundImage:"url("+JSON.stringify(image)+")",backgroundPosition:design.photoPositionX+"% "+design.photoPositionY+"%"}}/>
+        {ornament&&!compact&&<><span aria-hidden="true" className="invitation-appearance__ornament invitation-appearance__ornament--left" style={{backgroundImage:"url("+JSON.stringify(ornament)+")"}}/><span aria-hidden="true" className="invitation-appearance__ornament invitation-appearance__ornament--right" style={{backgroundImage:"url("+JSON.stringify(ornament)+")"}}/></>}
+      </div>}
+      <div className="invitation-appearance__paper cp-xmas-paper">
+        {design.blocks.map(block=>{
+          if(block==="message")return <div key={block} className="cp-xmas-message">
+            {(design.messageRich||design.message)&&(design.messageRich?<RichTextRenderer value={design.messageRich} fallback={design.message} className="invitation-appearance__rich-message"/>:<p className="invitation-appearance__message">{design.message}</p>)}
+            {design.descriptionRich&&<RichTextRenderer value={design.descriptionRich} className="invitation-appearance__rich-message"/>}
+          </div>;
+          if(block==="schedule")return <section key={block} className="cp-xmas-schedule">
+            {(compact||design.dateDisplay!=="countdown")&&(dateMatch&&date&&!Number.isNaN(date.getTime())?<div className="cp-xmas-date-row"><div className="cp-xmas-date-side">{weekday}</div><div className="cp-xmas-date-center"><span>{month}</span><strong>{dateMatch[3]}</strong><span>{dateMatch[1]}</span></div><div className="cp-xmas-date-side">{event.timeOfEvent}<small>HORAS</small></div></div>:<p>{parts.date} · {event.timeOfEvent}</p>)}
+            {!compact&&design.dateDisplay!=="date"&&<Countdown date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode}/>}
+          </section>;
+          return <section key={block} className="cp-xmas-venue"><p className="cp-xmas-kicker">Local</p><p className="invitation-appearance__venue-name">{event.addressOfEvent}</p><p>{[event.city,event.state].filter(Boolean).join(" · ")}</p></section>;
+        })}
+        {!compact&&design.attentionMessage&&<p className="invitation-appearance__attention">{design.attentionMessage}</p>}
+        {!compact&&<nav aria-label="Ações do convite" className="invitation-appearance__actions cp-xmas-actions">
+          {showMapLink&&event.locationUrl&&<a href={event.locationUrl} rel="noopener noreferrer" target="_blank"><MapPin aria-hidden="true"/><span>Como chegar</span></a>}
+          {calendar&&<a href={appleDevice?calendar.apple:calendar.google} target={appleDevice?undefined:"_blank"} rel={appleDevice?undefined:"noopener noreferrer"}><CalendarPlus aria-hidden="true"/><span>Salvar na agenda</span></a>}
+          {design.giftsEnabled&&showGiftAction&&<DialogTrigger type="button" className="invitation-gift-action"><Gift aria-hidden="true"/><span>Lista de presentes</span></DialogTrigger>}
+        </nav>}
+        {!compact&&<p className="cp-xmas-wishes">Feliz Natal! Te espero lá.</p>}
+      </div>
+      <div className="cp-xmas-art-footer"><ChristmasTree lit compact/></div>
+    </article>;
+  }
 
   if (template.layout === "boteco" || template.layout === "halloween") {
     const boteco = template.layout === "boteco";

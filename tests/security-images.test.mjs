@@ -105,7 +105,7 @@ test("new external covers are allowlisted and unchanged historical images remain
   for (const value of ["https://attacker.invalid/image.png", "http://images.unsplash.com/a.jpg", "https://user:password@images.unsplash.com/a.jpg", "https://images.unsplash.com:444/a.jpg", "https://res.cloudinary.com/demo/raw/upload/page.html"]) assert.equal(policy.allowedNewEventCover(value), false, value);
   const legacy = "https://legacy.example/photo.jpg";
   assert.equal(policy.allowedNewEventCover(legacy, legacy), true);
-  for (const value of [assetUrl(), "/images/logo.png", "/invite-assets/elegant.jpg", "https://images.unsplash.com/photo-123?auto=format"]) assert.equal(policy.allowedNewEventCover(value), true, value);
+  for (const value of [assetUrl(), "/images/logo.png", "/invite-assets/elegant.jpg", "/invite-assets/natal.svg", "https://images.unsplash.com/photo-123?auto=format"]) assert.equal(policy.allowedNewEventCover(value), true, value);
 });
 
 test("image deletion requires committed deletion and receipt references; legacy and shared assets are retained", async () => {
@@ -181,4 +181,10 @@ test("rich renderer rejects active format transformations and escapes hostile la
   const doc = { type: "doc", content: [{ type: "image", attrs: { src: assetUrl(), alt: '\" onerror=\"alert(1)', title: "<svg onload=alert(1)>", onerror: "alert(1)", style: "position:fixed" } }] };
   const valid = validateRichDocument(doc); assert.equal(valid.content[0].attrs.onerror, undefined);
   const html = renderRichHTML(doc); assert.doesNotMatch(html, /<svg| onerror="alert\(1\)"/); assert.match(html, /&lt;svg/);
+});
+
+test("only the exact bundled Christmas vector is allowed as a new SVG cover",()=>{
+ assert.equal(policy.allowedNewEventCover("/invite-assets/natal.svg"),true);
+ assert.equal(policy.allowedNewEventCover("/invite-assets/untrusted.svg"),false);
+ assert.equal(policy.allowedNewEventCover("/invite-assets/natal.svg?x=1"),false);
 });

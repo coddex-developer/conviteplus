@@ -16,7 +16,7 @@ test("all catalog templates and palettes validate; accent ink stays readable", (
 });
 
 test("all supported template, palette, effect and opening combinations preserve serialized design", () => {
-  assert.equal(d.INVITATION_TEMPLATE_CATALOG.length, 28);
+  assert.equal(d.INVITATION_TEMPLATE_CATALOG.length, 29);
   const openings = d.INVITATION_OPENINGS;
   let checked = 0;
   for (const template of d.INVITATION_TEMPLATE_CATALOG) {
@@ -34,7 +34,7 @@ test("all supported template, palette, effect and opening combinations preserve 
       }
     }
   }
-  assert.equal(checked, 28 * Object.keys(d.INVITATION_PALETTES).length * d.INVITATION_EFFECTS.length * openings.length);
+  assert.equal(checked, 29 * Object.keys(d.INVITATION_PALETTES).length * d.INVITATION_EFFECTS.length * openings.length);
 });
 test("legacy template identifiers remain readable with original defaults", () => {
   const mappings = {classic: ["casamento", "mel"], celebration: ["aniversario", "coral"], garden: ["cha-de-bebe", "salvia"]};
@@ -67,4 +67,26 @@ test("balloon opening can be saved with any existing visual model", () => {
     assert.equal(d.invitationDesignForClient(JSON.parse(JSON.stringify(design))).opening,"balloons");
   }
   assert.equal(d.invitationDesignForClient({template:"poster-neon"}).opening,"none");
+});
+
+test("Christmas is a model, not an occasion; independent opening/background combinations persist",()=>{
+  const christmas=d.designForTemplate(d.DEFAULT_INVITATION_DESIGN,"natal-encantado");
+  assert.equal(christmas.opening,"christmas-star");
+  assert.equal(christmas.backgroundMotion,"snow-gold");
+  assert.equal(christmas.occasion,"encontro");
+  assert.equal(d.INVITATION_OCCASIONS.length,9);
+  for(const template of d.INVITATION_TEMPLATE_CATALOG){
+    for(const backgroundMotion of d.INVITATION_BACKGROUND_MOTIONS){
+      const customized={...d.designForTemplate(d.DEFAULT_INVITATION_DESIGN,template.id),opening:"christmas-star",backgroundMotion};
+      assert.equal(d.invitationDesignForClient(customized).opening,"christmas-star");
+      assert.equal(d.invitationDesignForClient(customized).backgroundMotion,backgroundMotion);
+    }
+  }
+  const customized={...christmas,opening:"balloons",backgroundMotion:"none",effect:"none"};
+  const switched=d.designForTemplate(customized,"boteco-brasileiro",true);
+  assert.equal(switched.opening,"balloons");
+  assert.equal(switched.backgroundMotion,"none");
+  assert.equal(switched.effect,"none");
+  assert.equal(d.invitationDesignForClient({template:"classic"}).backgroundMotion,"none");
+  assert.equal(d.invitationDesignSchema.safeParse({...christmas,backgroundMotion:"unsupported"}).success,false);
 });

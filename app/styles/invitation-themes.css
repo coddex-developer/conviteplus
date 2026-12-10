@@ -143,3 +143,112 @@
 @keyframes cp-balloon-flash { 0%{opacity:1;transform:translate(-50%,-50%) scale(.3)} 100%{opacity:0;transform:translate(-50%,-50%) scale(5)} }
 @keyframes cp-balloon-confetti { 0%{opacity:1;transform:translate(0,0) rotate(0)} 32%{opacity:1;transform:translate(var(--burst-x),var(--burst-y)) rotate(calc(var(--spin)*.35))} 85%{opacity:1} 100%{opacity:0;transform:translate(var(--fall-x),var(--fall-y)) rotate(var(--spin))} }
 @media(prefers-reduced-motion:reduce) { .cp-balloon-burst{display:none} .cp-balloon-target{animation:none} }
+
+/* Optional animated background. The decoration never receives pointer events. */
+.cp-has-ambient { position:relative; }
+.cp-ambient { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:3; contain:layout paint; }
+.cp-ambient span { position:absolute; left:var(--particle-x); top:var(--particle-y); width:var(--particle-size); height:var(--particle-size); pointer-events:none; opacity:.36; animation:cp-ambient-shimmer var(--particle-duration) var(--particle-delay) ease-in-out infinite; }
+.cp-ambient [data-particle="snow"] { top:-4%; color:#fffdf2; width:auto;height:auto; font-size:var(--particle-size); text-shadow:0 1px 4px #a78055; animation:cp-ambient-fall var(--particle-duration) var(--particle-delay) linear infinite; }
+.cp-ambient [data-particle="gold"] { border-radius:50%; background:#fff4b8; box-shadow:0 0 9px 3px #ffd67a; }
+.cp-ambient [data-particle="fireflies"] { border-radius:50%; background:#eeffac; box-shadow:0 0 10px 3px #dafa82; animation:cp-ambient-drift var(--particle-duration) var(--particle-delay) ease-in-out infinite; }
+.cp-ambient [data-particle="stars"] { width:auto;height:auto; color:#ffebb6; font-size:var(--particle-size); text-shadow:0 0 7px #dd9c25; }
+.cp-ambient [data-particle="petals"] { top:-4%; border-radius:75% 12% 70% 35%; background:linear-gradient(135deg,#fdd4e2,#d979a0); animation:cp-ambient-fall var(--particle-duration) var(--particle-delay) linear infinite; }
+.cp-ambient [data-particle="bubbles"] { top:104%; border-radius:50%; border:1px solid #e9faff; background:radial-gradient(circle at 28% 26%,#fff8,transparent 35%,#93dbfc40); animation:cp-ambient-rise var(--particle-duration) var(--particle-delay) linear infinite; }
+.cp-ambient [data-particle="hearts"] { top:104%; font-size:var(--particle-size); color:#d97396; animation:cp-ambient-rise var(--particle-duration) var(--particle-delay) linear infinite; }
+.cp-ambient [data-particle="neon"] { border-radius:50%; background:radial-gradient(circle,#b864ff36,transparent 68%); animation:cp-ambient-drift var(--particle-duration) var(--particle-delay) ease-in-out infinite; }
+.cp-ambient [data-particle="neon"]:nth-child(2n) { background:radial-gradient(circle,#36daff36,transparent 68%); }
+@keyframes cp-ambient-fall { 0%{top:-4%;transform:translateX(0) rotate(0);opacity:0} 10%{opacity:.5} 90%{opacity:.42} 100%{top:104%;transform:translateX(var(--particle-drift)) rotate(180deg);opacity:0} }
+@keyframes cp-ambient-rise { 0%{top:104%;opacity:0;transform:translateX(0)} 10%,90%{opacity:.4} 100%{top:-4%;opacity:0;transform:translateX(var(--particle-drift))} }
+@keyframes cp-ambient-shimmer { 0%,100%{opacity:.12;transform:scale(.65)} 50%{opacity:.5;transform:scale(1.2)} }
+@keyframes cp-ambient-drift { 0%,100%{opacity:.14;transform:translate(0,0)} 50%{opacity:.5;transform:translate(var(--particle-drift),-18px)} }
+.cp-ambient[data-paused="true"] span { animation-play-state:paused; }
+.cp-ambient-control { position:relative; z-index:4; display:flex; justify-content:center; padding:.3rem .6rem; }
+.cp-ambient-control button { font-size:.72rem; min-height:44px; padding:.3rem .8rem; border:1px solid currentColor; border-radius:999px; background:inherit; }
+.cp-ambient-control button:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+@media(prefers-reduced-motion:reduce) { .cp-ambient,.cp-ambient-control{display:none} }
+@media print { .cp-ambient,.cp-ambient-control,.cp-xmas-replay{display:none!important} }
+
+/* Original Christmas artwork, independent of the model's user-editable color palette. */
+.cp-xmas-art-colors { --cp-xmas-green:#496c28; --cp-xmas-green-light:#809b42; --cp-xmas-green-dark:#263d17; --cp-xmas-red:#981f26; --cp-xmas-red-light:#d74752; --cp-xmas-gold:#efc15a; --cp-xmas-gold-dark:#b67b30; --cp-xmas-cream:#fff2bd; --cp-xmas-wood:#8a5832; }
+.cp-xmas-garland { display:block; width:100%; height:auto; max-height:9rem; }
+.cp-xmas-hanging { transform-box:fill-box; transform-origin:50% 0; }
+.cp-xmas-opening .cp-xmas-hanging,.cp-has-ambient .cp-xmas-invitation .cp-xmas-hanging { animation:cp-xmas-sway 4s ease-in-out infinite alternate; }
+.cp-xmas-hanging:nth-child(even){animation-delay:-2s}
+@keyframes cp-xmas-sway { from{transform:rotate(-4deg)}to{transform:rotate(4deg)} }
+.cp-xmas-opening { background:radial-gradient(ellipse at 50% 22%,#fff0ce,#f4d1a4 76%); color:#31471e; padding:1rem; }
+.cp-xmas-opening-card { width:min(100%,30rem); text-align:center; background:linear-gradient(160deg,#fff2d8,#f2c88e); border-radius:1.5rem; overflow:hidden; box-shadow:0 15px 40px #72402029; display:grid; justify-items:center; gap:.8rem; }
+.cp-xmas-opening .cp-xmas-garland { max-height:6rem; }
+.cp-xmas-kicker { font-size:.7rem; letter-spacing:.18em; font-weight:750; text-transform:uppercase; color:var(--invitation-text,#31471e); text-align:center; padding-inline:.6rem; }
+.cp-xmas-question { font-family:var(--font-invite-playfair),Georgia,serif; color:#982621; font-weight:750; font-size:clamp(1.8rem,7.7vw,3rem); line-height:1.14; margin:0; max-width:95%; text-wrap:balance; }
+.cp-xmas-event-name { font-size:.82rem; font-weight:650; max-width:95%; overflow-wrap:anywhere; }
+.cp-xmas-stage { position:relative; width:min(100%,24rem); margin:auto; }
+.cp-xmas-tree { width:100%; height:auto; display:block; }
+.cp-xmas-tree--compact { width:min(100%,13rem); margin-inline:auto; }
+.cp-xmas-flake { opacity:.65; }
+.cp-xmas-star-target { position:absolute; top:11.2%; left:50%; width:25%; min-width:54px; aspect-ratio:1; translate:-50% -50%; background:transparent; border:0; color:#8c3a20; cursor:pointer; z-index:5; border-radius:50%; }
+.cp-xmas-target-ring { position:absolute; inset:0; border:2px dashed #bb7948; border-radius:50%; animation:cp-xmas-hint 2.3s ease-in-out infinite; }
+.cp-xmas-target-hint { position:absolute; bottom:11%; left:50%; translate:-50% 0; white-space:nowrap; font-size:.64rem; font-weight:750; background:#fff1d9; padding:.1rem .2rem; border-radius:.3rem; }
+.cp-xmas-star-target:focus-visible { outline:3px solid #345422; outline-offset:4px; }
+@keyframes cp-xmas-hint { 50%{box-shadow:0 0 21px #e5ad4b70;transform:scale(1.08)} }
+.cp-xmas-opening .cp-xmas-light { opacity:.42; }
+.cp-xmas-opening .cp-xmas-tree[data-lit="true"] .cp-xmas-light,.cp-has-ambient .cp-xmas-invitation .cp-xmas-light { animation:cp-xmas-light 2.1s ease-in-out infinite; }
+@keyframes cp-xmas-light { 0%,100%{opacity:.55}50%{opacity:1;filter:drop-shadow(0 0 5px #ffda69)} }
+.cp-xmas-lit-star { filter:drop-shadow(0 0 7px #fff2a6); }
+.cp-xmas-opening .cp-xmas-lit-star { animation:cp-xmas-ignite .85s ease-out both; transform-box:fill-box; transform-origin:center; }
+@keyframes cp-xmas-ignite { 0%{opacity:0;scale:.4} 40%{opacity:1;scale:1.4;filter:drop-shadow(0 0 17px #fff3b6)} 100%{opacity:1;scale:1} }
+.cp-xmas-star-halo { filter:blur(7px); }
+.cp-xmas-spark-burst { position:absolute; top:11.2%;left:50%;width:0;height:0;z-index:5;pointer-events:none; }
+.cp-xmas-spark-burst i { position:absolute; color:#fff7c7; text-shadow:0 0 6px #cf8b28; font-size:1rem; animation:cp-xmas-spark .9s var(--spark-delay) ease-out both; }
+@keyframes cp-xmas-spark { from{opacity:1;transform:translate(0,0) scale(.4)}to{opacity:0;transform:translate(var(--spark-x),var(--spark-y)) scale(1.1)} }
+.cp-xmas-opening-footer,.cp-xmas-art-footer { width:100%; background:repeating-linear-gradient(45deg,#ffffff0b 0 13px,transparent 13px 26px),repeating-linear-gradient(-45deg,#ffffff12 0 13px,transparent 13px 26px),#8b2027; color:#fff2da; border-radius:45% 45% 0 0/10% 10% 0 0; }
+.cp-xmas-opening-footer { margin-top:-.65rem; padding:1.15rem .6rem .9rem; }
+.cp-xmas-opening-footer p { font-family:var(--font-invite-playfair),Georgia,serif; font-size:clamp(1rem,4vw,1.35rem); font-weight:650; }
+.cp-xmas-opening-controls { display:flex; gap:.5rem; justify-content:center; flex-wrap:wrap; margin-top:.7rem; }
+.cp-xmas-opening-controls button { font-size:.73rem; min-height:44px; padding:.45rem .8rem; }
+.cp-xmas-opening-controls button:focus-visible { outline:2px solid #fff2bd; outline-offset:3px; }
+.cp-xmas-opening .cp-opening-alternative { border-color:#f3c46b; }
+.cp-xmas-opening.cp-opening--compact { padding:.5rem; }
+.cp-xmas-opening.cp-opening--compact .cp-xmas-question { font-size:1.5rem; }
+.cp-xmas-opening.cp-opening--compact .cp-xmas-stage { width:min(100%,17rem); }
+.cp-xmas-opening.cp-opening--compact .cp-xmas-garland { max-height:4rem; }
+.cp-xmas-invitation { background:linear-gradient(165deg,var(--invitation-card),color-mix(in srgb,var(--invitation-card) 78%,var(--invitation-background))); }
+.cp-xmas-invitation .cp-xmas-hero { padding:1rem .7rem .5rem; display:grid; justify-items:center; gap:.6rem; text-align:center; }
+.cp-xmas-invitation .invitation-appearance__title { font-family:var(--invite-title-font,var(--font-invite-playfair),Georgia,serif); font-size:clamp(2rem,8vw,4.4rem); font-weight:700; line-height:1.04; color:var(--invitation-text); letter-spacing:-.02em; overflow-wrap:anywhere; text-transform:uppercase; margin:0; }
+.cp-xmas-divider { color:var(--invitation-accent); font-size:1.65rem; line-height:1; }
+.cp-xmas-invitation .cp-xmas-photo { margin:.5rem auto; max-width:calc(100% - 1.7rem); border:2px solid var(--invitation-accent); border-radius:1rem; box-shadow:0 0 0 4px color-mix(in srgb,var(--invitation-accent) 18%,transparent); }
+.cp-xmas-invitation .cp-xmas-paper { padding:1rem clamp(.7rem,3vw,1.7rem); text-align:center; background:transparent; gap:1.4rem; }
+.cp-xmas-message:empty { display:none; }
+.cp-xmas-message { display:grid; gap:.7rem; }
+.cp-xmas-invitation .invitation-appearance__message { font-size:1rem; line-height:1.6; }
+.cp-xmas-schedule { display:grid; gap:.85rem; width:100%; }
+.cp-xmas-date-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr); gap:.4rem; align-items:center; width:100%; }
+.cp-xmas-date-side { border-block:1px solid color-mix(in srgb,var(--invitation-text) 55%,transparent); padding:.7rem .1rem; text-transform:uppercase; font-weight:750; font-size:clamp(.68rem,3vw,1.05rem); display:grid; gap:.25rem; overflow-wrap:anywhere; }
+.cp-xmas-date-side small { font-size:.66rem; letter-spacing:.1em; }
+.cp-xmas-date-center { display:grid; justify-items:center; color:var(--invitation-text); font-weight:750; font-family:var(--invite-title-font,var(--font-invite-playfair),Georgia,serif); text-transform:uppercase; line-height:1; gap:.3rem; }
+.cp-xmas-date-center strong { font-size:clamp(2.7rem,12vw,5.4rem); line-height:.95; }
+.cp-xmas-date-center span { letter-spacing:.12em;font-size:.8rem; }
+.cp-xmas-invitation .invite-countdown { width:100%; max-width:28rem; }
+.cp-xmas-invitation .invite-countdown span { background:repeating-linear-gradient(45deg,#ffffff0c 0 9px,transparent 9px 18px),repeating-linear-gradient(-45deg,#ffffff0b 0 9px,transparent 9px 18px),#8b2027; color:#fff4df; border:1px solid #c08e45; border-radius:.8rem; box-shadow:0 3px 9px #71302a20; }
+.cp-xmas-invitation .invite-countdown strong { font-family:var(--invite-title-font,var(--font-invite-playfair),Georgia,serif); font-size:clamp(1rem,4vw,1.8rem); }
+.cp-xmas-invitation .invite-countdown small { font-size:clamp(.53rem,2vw,.72rem); text-transform:uppercase; }
+.cp-xmas-venue { display:grid; gap:.3rem; }
+.cp-xmas-invitation .invitation-appearance__venue-name { font-family:var(--invite-title-font,var(--font-invite-playfair),Georgia,serif); font-size:1.25rem; font-weight:650; }
+.cp-xmas-invitation .cp-xmas-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:.55rem; }
+.cp-xmas-invitation .cp-xmas-actions :is(a,.invitation-gift-action) { background:var(--invitation-accent); color:var(--cp-xmas-on-accent); border-radius:999px; padding:.75rem .8rem; display:flex; flex-direction:row; justify-content:center; gap:.4rem; min-height:44px; font-weight:650; }
+.cp-xmas-invitation .cp-xmas-actions svg { color:currentColor; flex-shrink:0; }
+.cp-xmas-wishes { font-family:var(--invite-title-font,var(--font-invite-playfair),Georgia,serif); font-size:1.35rem; font-weight:700; }
+.cp-xmas-art-footer { padding:.6rem 0 .9rem; }
+.cp-xmas-invitation.invitation-appearance--compact .cp-xmas-garland { max-height:4rem; }
+.cp-xmas-invitation.invitation-appearance--compact .invitation-appearance__title { font-size:1.35rem; }
+.cp-xmas-invitation.invitation-appearance--compact .cp-xmas-hero { padding:.3rem .4rem;gap:.25rem; }
+.cp-xmas-invitation.invitation-appearance--compact .cp-xmas-paper { padding:.45rem;gap:.45rem; }
+.cp-xmas-invitation.invitation-appearance--compact .cp-xmas-date-center strong { font-size:2rem; }
+.cp-xmas-invitation.invitation-appearance--compact .cp-xmas-date-side { font-size:.58rem;padding:.3rem 0; }
+.cp-xmas-invitation.invitation-appearance--compact .cp-xmas-tree--compact { max-height:6rem; }
+.cp-rsvp-christmas { border:1px solid color-mix(in srgb,var(--rsvp-text) 26%,transparent); }
+.cp-rsvp-christmas .invitation-rsvp-panel__heading h2 { font-family:var(--font-invite-playfair),Georgia,serif; color:var(--rsvp-text); }
+.cp-rsvp-christmas .invitation-rsvp-panel__primary { border-radius:999px; }
+.cp-xmas-replay { display:flex;justify-content:center;margin:1.1rem auto; }
+.cp-xmas-replay button { border:1px solid currentColor;border-radius:999px;min-height:44px;padding:.6rem 1rem;font-weight:650; }
+.cp-ambient-paused .cp-xmas-light,.cp-ambient-paused .cp-xmas-hanging { animation-play-state:paused; }
+@media(prefers-reduced-motion:reduce) { .cp-xmas-hanging,.cp-xmas-light,.cp-xmas-target-ring,.cp-xmas-lit-star,.cp-xmas-spark-burst i{animation:none!important} .cp-xmas-spark-burst{display:none} }
