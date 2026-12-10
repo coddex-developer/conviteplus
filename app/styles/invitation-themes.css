@@ -111,7 +111,7 @@
 .cp-balloon-stage { position:relative; isolation:isolate; width:min(100%,26rem); aspect-ratio:1/1.12; overflow:hidden; touch-action:none; -webkit-user-select:none; user-select:none; }
 .cp-balloon-stars { position:absolute; inset:0; pointer-events:none; }
 .cp-balloon-stars i { position:absolute; width:3px; height:3px; border-radius:50%; background:#f6c9ef; box-shadow:0 0 6px #edbaf1; opacity:.6; }
-.cp-balloon-target { --balloon-light:#ffc3ec; --balloon-mid:#ff3cae; --balloon-dark:#b91371; position:absolute; z-index:1; width:27%; min-width:44px; max-width:9rem; padding:0; border:0; background:none; color:#e3bfe8; cursor:pointer; transform:translate(-50%,-39%); animation:cp-balloon-float 3.1s var(--float-delay) ease-in-out infinite; touch-action:none; }
+.cp-balloon-target { --balloon-light:#ffc3ec; --balloon-mid:#ff3cae; --balloon-dark:#b91371; position:absolute; z-index:1; width:27%; min-width:44px; max-width:9rem; padding:0; border:0; background:none; color:#e3bfe8; cursor:pointer; transform:translate(-50%,-50%); animation:cp-balloon-float 3.1s var(--float-delay) ease-in-out infinite; touch-action:none; }
 .cp-balloon-target[data-kind="aurora"] { --balloon-light:#fff1f7; --balloon-mid:#d992ef; --balloon-dark:#66cfdf; }
 .cp-balloon-target[data-kind="magenta"] { --balloon-light:#ffd5fa; --balloon-mid:#e53bd4; --balloon-dark:#a223b3; }
 .cp-balloon-target[data-kind="violet"] { --balloon-light:#e7d7ff; --balloon-mid:#9564ed; --balloon-dark:#5434bf; }
@@ -121,8 +121,8 @@
 .cp-balloon-body { position:relative; display:block; width:100%; aspect-ratio:.82; border-radius:50% 50% 47% 47% / 46% 46% 54% 54%; background:radial-gradient(ellipse at 32% 25%,var(--balloon-light) 0%,var(--balloon-mid) 35%,var(--balloon-dark) 100%); box-shadow:inset -8px -9px 14px #2a103c2b,0 7px 20px #10051e38; }
 .cp-balloon-body::before { content:""; position:absolute; left:17%; top:14%; width:23%; height:29%; background:#fff; opacity:.69; border-radius:50%; transform:rotate(-27deg); }
 .cp-balloon-body::after { content:""; position:absolute; top:9%; left:42%; width:8%; height:9%; background:#fff; border-radius:50%; opacity:.85; }
-.cp-balloon-knot { display:block; width:12%; height:0; padding-bottom:9%; margin:-1px auto 0; background:var(--balloon-mid); clip-path:polygon(50% 0,100% 100%,0 100%); }
-.cp-balloon-string { display:block; width:14%; height:auto; margin:0 auto; opacity:.8; pointer-events:none; }
+.cp-balloon-knot { position:absolute; top:calc(100% - 1px); left:44%; display:block; width:12%; height:0; padding-bottom:9%; background:var(--balloon-mid); clip-path:polygon(50% 0,100% 100%,0 100%); pointer-events:none; }
+.cp-balloon-string { position:absolute; top:107%; left:43%; display:block; width:14%; height:auto; opacity:.8; pointer-events:none; }
 .cp-balloon-burst { position:absolute; z-index:5; width:0; height:0; pointer-events:none; }
 .cp-balloon-flash { position:absolute; width:1.2rem; height:1.2rem; border-radius:50%; border:2px solid #fff4ff; box-shadow:0 0 12px #ff9bdf; animation:cp-balloon-flash .34s ease-out both; }
 .cp-balloon-confetti { position:absolute; display:block; width:6px; height:9px; background:#ff6cba; animation:cp-balloon-confetti var(--duration) linear both; }
@@ -139,7 +139,7 @@
 .cp-balloon-opening.cp-opening--compact .cp-balloon-card { padding:.7rem .35rem; gap:.4rem; }
 .cp-balloon-opening.cp-opening--compact .cp-balloon-heading { font-size:clamp(1.8rem,6vw,2.6rem); }
 .cp-balloon-opening.cp-opening--compact .cp-balloon-stage { width:min(100%,17rem); }
-@keyframes cp-balloon-float { 0%,100%{transform:translate(-50%,-39%) translateY(0)} 50%{transform:translate(-50%,-39%) translateY(-8px)} }
+@keyframes cp-balloon-float { 0%,100%{transform:translate(-50%,-50%) translateY(0)} 50%{transform:translate(-50%,-50%) translateY(-8px)} }
 @keyframes cp-balloon-flash { 0%{opacity:1;transform:translate(-50%,-50%) scale(.3)} 100%{opacity:0;transform:translate(-50%,-50%) scale(5)} }
 @keyframes cp-balloon-confetti { 0%{opacity:1;transform:translate(0,0) rotate(0)} 32%{opacity:1;transform:translate(var(--burst-x),var(--burst-y)) rotate(calc(var(--spin)*.35))} 85%{opacity:1} 100%{opacity:0;transform:translate(var(--fall-x),var(--fall-y)) rotate(var(--spin))} }
 @media(prefers-reduced-motion:reduce) { .cp-balloon-burst{display:none} .cp-balloon-target{animation:none} }

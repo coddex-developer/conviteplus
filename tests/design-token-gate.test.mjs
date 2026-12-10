@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { ESLint } from "eslint";
 import { designTokens } from "../scripts/eslint-design-tokens.mjs";
 
-const linter = new ESLint({ overrideConfigFile: true, overrideConfig: [{ files: ["**/*.jsx"], languageOptions: { parserOptions: { ecmaVersion: "latest", sourceType: "module", ecmaFeatures: { jsx: true } } }, plugins: { "design-tokens": designTokens }, rules: { "design-tokens/colors": "error" } }] });
+const linter = new ESLint({ overrideConfigFile: true, overrideConfig: [{ files: ["**/*.jsx", "**/*.tsx"], languageOptions: { parserOptions: { ecmaVersion: "latest", sourceType: "module", ecmaFeatures: { jsx: true } } }, plugins: { "design-tokens": designTokens }, rules: { "design-tokens/colors": "error" } }] });
 const lint = async (source, filePath = "components/example.jsx") => (await linter.lintText(source, { filePath }))[0].messages;
 
 test("token gate rejects literal, conditional, template and SVG palette bypasses", async () => {
@@ -33,4 +33,13 @@ test("real repository config enforces the gate and keeps only exact media except
   expect(await messages('export const demo = <path fill="#123456"/>;', "components/auth/email-login-form.tsx")).toHaveLength(1);
   expect(await messages('ctx.fillStyle = "#ffffff";', "components/organizer/profile-photo-crop.tsx")).toEqual([]);
   expect(await messages('export const demo = <div style={{ color: "#ffffff" }}/>;', "components/organizer/profile-photo-crop.tsx")).toHaveLength(1);
+});
+
+// New invitation artwork may use its own paint, but never bypass app surface tokens.
+test("thematic SVG paint is scoped to invitation illustrations",async()=>{
+ const source='const art = <path fill="#f4c328" stroke="#191919" />;';
+ expect(await lint(source,"components/invitation-theme-art.tsx")).toHaveLength(0);
+ expect(await lint(source,"components/themed-invitation-opening.tsx")).toHaveLength(0);
+ expect(await lint(source,"components/example.jsx")).toHaveLength(2);
+ expect(await lint('const panel = <div style={{background:"#f4c328"}} />;', "components/invitation-theme-art.tsx")).toHaveLength(1);
 });

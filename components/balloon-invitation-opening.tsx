@@ -114,8 +114,9 @@ export function BalloonInvitationOpening({title,onReveal,compact=false}:{title:s
     const to={x:event.clientX,y:event.clientY}, from=drag.point;
     if(Math.hypot(to.x-from.x,to.y-from.y)<3)return;
     drag.point=to;
+    if(!event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.setPointerCapture(event.pointerId);
     // Hit-test every visible balloon against the full swipe segment (not just the endpoint).
-    // Touch capture on the first target does not prevent moves bubbling to this playfield.
+    // Capture at the playfield after movement so a popped target cannot interrupt the swipe.
     for(let id=0;id<BALLOON_COUNT;id++){
       if(current.current.includes(id))continue;
       const body=stage.current?.querySelector<HTMLElement>('[data-balloon-body="'+id+'"]');
@@ -137,7 +138,7 @@ export function BalloonInvitationOpening({title,onReveal,compact=false}:{title:s
         <span>{popped.length} de {BALLOON_COUNT} balões estourados</span>
       </div>
       <div ref={stage} className="cp-balloon-stage" role="group" aria-label="Cinco balões para estourar"
-        onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerLeave={end}>
+        onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={event=>{if(event.target===event.currentTarget)end(event);}} onPointerLeave={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId))end(event);}}>
         <div className="cp-balloon-stars" aria-hidden="true">{Array.from({length:14},(_,i)=><i key={i} style={{left:(7+i*37%89)+"%",top:(6+i*23%88)+"%"}}/>)}</div>
         {balloons.map((balloon,id)=>{
           const isPopped=popped.includes(id);
