@@ -27,7 +27,9 @@ export function HomeModelExperience() {
   const [title,setTitle]=useState("");
   const triggerRef=useRef<{start:number;end:number}|null>(null);
   useEffect(()=>{
-    const el=root.current;if(!el)return;
+    const rootElement = root.current;
+    if (!rootElement) return;
+    const el: HTMLElement = rootElement;
     let alive=true, generation=0, dispose:(()=>void)|undefined;
     const preference=window.matchMedia("(prefers-reduced-motion: reduce), (max-height: 650px)");
     function start(){

@@ -13,8 +13,11 @@ export function BrandFilm() {
   const [motion, setMotion] = useState(false);
   const [failed,setFailed] = useState(false);
   useEffect(() => {
-    const container=root.current, surface=canvas.current;
-    if(!container || !surface || !stage.current) return;
+    const rootElement = root.current, canvasElement = canvas.current;
+    if (!rootElement || !canvasElement || !stage.current) return;
+    // Capture narrowed DOM references before entering asynchronous callbacks.
+    const container: HTMLElement = rootElement;
+    const surface: HTMLCanvasElement = canvasElement;
     let alive=true, generation=0, cleanup: (()=>void)|undefined;
     const preference=window.matchMedia("(prefers-reduced-motion: reduce)");
     function start(){
