@@ -76,3 +76,33 @@ test("organizer creation entry and guest wallet are reachable",async({context,pa
  await expect(page.getByRole("heading",{name:"Meus ingressos"})).toBeVisible();
  await capture(page,info.outputPath("panel-wallet.png"));
 });
+
+test("welcome artwork keeps its dimensions and greeting readable at desktop and mobile widths", async ({context,page},info) => {
+  for (const r of roles.filter(role=>role.role!=="admin")) {
+    await context.clearCookies();
+    await session(context,r.role,r.letter);
+    const widths=info.project.name==="desktop"?[1024,1280,1440]:[320,390];
+    for (const width of widths) {
+      await page.setViewportSize({width,height:900});
+      await page.goto(r.path);
+      const card=page.locator("[data-dashboard-welcome]");
+      await expect(card.getByRole("heading",{name:r.heading})).toBeVisible();
+      const art=card.locator("[data-welcome-art] img");
+      await expect(art).toBeVisible();
+      await expect.poll(()=>art.evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      const geometry=await card.evaluate(el=>{
+        const copy=el.querySelector("[data-welcome-copy]")!;
+        const image=el.querySelector("[data-welcome-art] img")!;
+        const heading=copy.querySelector("h1")!;
+        const cardRect=el.getBoundingClientRect(),copyRect=copy.getBoundingClientRect(),artRect=image.getBoundingClientRect();
+        return {cardWidth:cardRect.width,copyWidth:copyRect.width,copyRight:copyRect.right,artLeft:artRect.left,artWidth:artRect.width,artHeight:artRect.height,headingHeight:heading.getBoundingClientRect().height,lineHeight:parseFloat(getComputedStyle(heading).lineHeight)};
+      });
+      expect(geometry.artWidth).toBeLessThanOrEqual(161);
+      expect(geometry.artHeight).toBeLessThanOrEqual(161);
+      expect(geometry.copyWidth).toBeGreaterThan(geometry.cardWidth*.45);
+      expect(geometry.copyRight).toBeLessThanOrEqual(geometry.artLeft+1);
+      expect(geometry.headingHeight).toBeLessThanOrEqual(geometry.lineHeight*3+1);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+    }
+  }
+});

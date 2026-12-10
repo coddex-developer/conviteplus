@@ -124,7 +124,7 @@ test("organizer manager cannot discover owner receipt destinations in navigation
     await signIn(context, "organizer", token);
     await page.goto("/organizador");
     const nav = page.locator("[data-shell-sidebar]").getByRole("navigation", { name: "Navegação principal" });
-    await expect(nav.getByRole("link", { name: "Recebimentos", exact: true })).toHaveCount(count);
+    await expect(nav.getByRole("link", { name: "Recebimentos de ingressos", exact: true })).toHaveCount(count);
     await page.getByRole("button", { name: "Buscar no painel", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Buscar no painel", exact: true });
     await dialog.getByRole("combobox", { name: "Buscar páginas" }).fill("Recebimentos");

@@ -38,3 +38,21 @@ test("active navigation chooses the most specific path and respects segment boun
   assert.equal(activeShellHref("/convidado/convites-de-outro", shellNavigation("guest")), undefined);
   assert.equal(activeShellHref("/administrador", shellNavigation("admin")), undefined);
 });
+
+test("organizer separates ticket revenue from ConvitePlus purchases with distinct icons", () => {
+  const navigation = shellNavigation("organizer", { ticketingEnabled: true, canReceive: true });
+  const subscriptions = navigation.groups.find(group => group.label === "Planos e créditos");
+  const tickets = navigation.groups.find(group => group.label === "Vendas de ingressos");
+  assert.deepEqual(subscriptions.items.map(item => item.href), [
+    "/organizador/assinatura", "/organizador/assinatura/ofertas", "/organizador/assinatura/pagamentos",
+  ]);
+  assert.deepEqual(tickets.items.map(item => item.href), ["/organizador/ingressos/recebimentos"]);
+  const purchases = subscriptions.items.at(-1);
+  assert.equal(purchases.label, "Minhas compras");
+  assert.equal(tickets.items[0].label, "Recebimentos de ingressos");
+  assert.notEqual(purchases.icon, tickets.items[0].icon);
+  assert.deepEqual(navigation.quickLinks.map(item => item.href), [
+    "/organizador", "/organizador/eventos", "/organizador/assinatura", "/organizador/conta",
+  ]);
+  assert.equal(shellNavigation("organizer",{ticketingEnabled:true,canReceive:false}).groups.some(group=>group.label==="Vendas de ingressos"),false);
+});

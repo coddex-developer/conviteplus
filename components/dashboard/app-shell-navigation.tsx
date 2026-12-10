@@ -1,7 +1,7 @@
 import {
   Bell, BookOpen, Building2, CalendarDays, ClipboardList, CreditCard, Crown,
   Database, House, LifeBuoy, Mail, Megaphone, Package, Plug, Settings2,
-  ShieldCheck, Star, Ticket, UserRound, Wallet, Webhook, Zap, type LucideIcon,
+  ShieldCheck, Star, Ticket, UserRound, Wallet, Webhook, Zap, ReceiptText, type LucideIcon,
 } from "lucide-react";
 
 export type AppRole = "admin" | "organizer" | "guest";
@@ -40,16 +40,25 @@ export function shellNavigation(role: AppRole, flags: { ticketingEnabled?: boole
     const items = [
       link("/organizador", "Início", House),
       link("/organizador/eventos", "Eventos", CalendarDays),
-      ...(flags.ticketingEnabled && flags.canReceive ? [link("/organizador/ingressos/recebimentos", "Recebimentos", Wallet)] : []),
-      link("/organizador/assinatura", "Assinatura", CreditCard),
       link("/organizador/ajuda", "Ajuda", LifeBuoy),
       link("/organizador/conta", "Conta", UserRound),
     ];
-    const subscription = [link("/organizador/assinatura/ofertas", "Contratar planos ou créditos", Crown), link("/organizador/assinatura/pagamentos", "Ver pagamentos", Wallet)];
+    const subscription = [
+      link("/organizador/assinatura", "Assinatura", CreditCard),
+      link("/organizador/assinatura/ofertas", "Contratar planos ou créditos", Crown),
+      link("/organizador/assinatura/pagamentos", "Minhas compras", ReceiptText),
+    ];
+    const groups: ShellGroup[] = [
+      { label: "Seu painel", items },
+      { label: "Planos e créditos", items: subscription },
+      ...(flags.ticketingEnabled && flags.canReceive ? [{ label: "Vendas de ingressos", items: [link("/organizador/ingressos/recebimentos", "Recebimentos de ingressos", Wallet)] }] : []),
+    ];
+    const all = groups.flatMap(group => group.items);
+    const quickLinks = ["/organizador", "/organizador/eventos", "/organizador/assinatura", "/organizador/conta"].map(href => all.find(item => item.href === href)!);
     return {
-      home: "/organizador", title: "Área do organizador", groups: [{ label: "Seu painel", items }, { label: "Planos e pagamentos", items: subscription }],
-      quickLinks: items.filter(item => ["/organizador", "/organizador/eventos", "/organizador/assinatura", "/organizador/conta"].includes(item.href)),
-      accountLinks: [link("/organizador/conta", "Ajustes da conta", UserRound), link("/organizador/conta/seguranca", "Privacidade e segurança", ShieldCheck), link("/organizador/notificacoes", "Notificações", Bell), ...subscription, link("/organizador/ajuda", "Ajuda e suporte", LifeBuoy)],
+      home: "/organizador", title: "Área do organizador", groups,
+      quickLinks,
+      accountLinks: [link("/organizador/conta", "Ajustes da conta", UserRound), link("/organizador/conta/seguranca", "Privacidade e segurança", ShieldCheck), link("/organizador/notificacoes", "Notificações", Bell), ...subscription.slice(1), link("/organizador/ajuda", "Ajuda e suporte", LifeBuoy)],
       logoutEndpoint: "/api/organizador/auth", loginHref: "/entrar",
     };
   }
