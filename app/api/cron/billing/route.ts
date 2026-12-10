@@ -12,6 +12,7 @@ import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
 import { runAutomationCycle } from "@/lib/notifications/cycle";
 import { notifyOrganizationOwner } from "@/lib/notifications/triggers";
 import { syncMercadoPagoPayment } from "@/lib/mercado-pago-payment-sync";
+import { closeUnpaidCheckout } from "@/lib/checkout-closure";
 
 function isAuthorized(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -31,14 +32,21 @@ async function reconcilePendingOrders(now: Date) {
   const since = new Date(now.getTime() - RECONCILE_WINDOW_DAYS * 86_400_000);
   // Expirações locais não encerram a cobrança: o provedor pode aprovar depois.
   const orders = await CheckoutOrderDB.find({
-    createdAt: { $gte: since },
+    $or:[{createdAt:{$gte:since}},{supersededAt:{$type:"date"}}],
     paymentState: { $in: ["checkout_created", "awaiting_payment", "processing", "reconciliation_required", "expired"] },
   }).sort({ lastReconciliationAt: 1, _id: 1 }).limit(RECONCILE_BATCH).lean();
   let checked = 0;
   let failed = 0;
   for (const order of orders) {
     try {
-      if (await syncMercadoPagoPayment(order)) checked++;
+      if(order.supersededAt&&order.paymentState!=="processing"){
+        const result=await closeUnpaidCheckout(String(order._id),order.organizationId);
+        if(result.closed){checked++;continue;}
+        // Recovery may have discovered and verified the provider ID. Refresh
+        // before the normal payment sync so late payments remain credited.
+        const current=await CheckoutOrderDB.findById(order._id).lean();
+        if(current&&await syncMercadoPagoPayment(current))checked++;
+      }else if (await syncMercadoPagoPayment(order)) checked++;
     } catch {
       failed++;
     }

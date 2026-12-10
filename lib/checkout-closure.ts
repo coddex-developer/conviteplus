@@ -14,6 +14,50 @@ const preference = z.object({
   expires: z.boolean().optional(), expiration_date_to: z.string().nullish(),
 });
 const safeId = /^[a-zA-Z0-9_-]{1,150}$/;
+const preferencePage = z.object({ elements: z.array(z.unknown()), total: z.number().int().nonnegative(), next_offset: z.number().int().nonnegative().optional() });
+const subscriptionPage = z.object({ results: z.array(z.unknown()), paging: z.object({total:z.number().int().nonnegative(),offset:z.number().int().nonnegative().optional()}) });
+const referenceEntry = z.object({id:z.union([z.number(),z.string()]).transform(String),external_reference:z.union([z.string(),z.number()]).nullish()});
+
+// Preferences and subscriptions have different pagination/response contracts.
+// Search subscriptions by the original payer, never by the mutable plan name.
+async function findResource(order:CheckoutOrder,orderId:string,lookup:(path:string)=>Promise<unknown>){
+  if(order.providerResourceId)return order.providerResourceId;
+  if(order.checkoutUrl){
+    try{
+      const url=new URL(order.checkoutUrl);
+      const id=url.searchParams.get(order.kind==="monthly"?"preapproval_id":"pref_id");
+      if(id&&safeId.test(id))return id; // full provider identity is checked before any mutation
+    }catch{/* Legacy URL; search using the stored reference. */}
+  }
+  const ids=new Set<string>();
+  let offset=0;
+  for(let page=0;page<5;page++){
+    const query=new URLSearchParams({limit:"50",offset:String(offset)});
+    if(order.kind==="monthly"){
+      if(order.payerEmail)query.set("payer_email",order.payerEmail);
+    }else query.set("external_reference",orderId);
+    const raw=await lookup((order.kind==="monthly"?"/preapproval/search?":"/checkout/preferences/search?")+query);
+    let rows:unknown[],total:number;
+    if(order.kind==="monthly"){
+      const data=subscriptionPage.parse(raw);
+      if(data.paging.offset!==undefined&&data.paging.offset!==offset)throw Error("Subscription pagination mismatch");
+      rows=data.results;total=data.paging.total;
+    }else{
+      const data=preferencePage.parse(raw);
+      rows=data.elements;total=data.total;
+      if(data.next_offset!==undefined&&offset+rows.length<total&&data.next_offset!==offset+rows.length)throw Error("Preference pagination mismatch");
+    }
+    for(const raw of rows){
+      const entry=referenceEntry.parse(raw);
+      if(String(entry.external_reference)===orderId)ids.add(entry.id);
+    }
+    if(ids.size>1)throw Error("Multiple checkout resources");
+    offset+=rows.length;
+    if(offset>=total)return [...ids][0]??null;
+    if(!rows.length)throw Error("Incomplete checkout search");
+  }
+  throw Error("Checkout search pagination limit");
+}
 
 type CloseResult = {closed:true} | {closed:false;message:string;notFound?:boolean};
 function blocked(message = "Ainda não foi possível confirmar o encerramento da tentativa anterior com o Mercado Pago. Confira novamente antes de comprar."): CloseResult {
@@ -24,10 +68,10 @@ export function checkoutDeadlinePassed(order:{checkoutExpiresAt?:Date|null;payme
   return order.paymentState==="expired" || Boolean(order.checkoutExpiresAt && order.checkoutExpiresAt.getTime()<=now);
 }
 
-/** Shared closure for explicit cancellation and automatic expiry. Automatic
- * closure is restricted to expired, unpaid attempts; never deletes orders or
- * cancels an authorized recurring agreement. Provider checks remain mandatory. */
-export async function closeUnpaidCheckout(orderId:string,organizationId:Types.ObjectId,expiredOnly=false):Promise<CloseResult>{
+/** Close only unpaid attempts. A never-issued abandoned checkout may release
+ * its local slot without claiming that its remote cancellation was confirmed;
+ * reconciliation retains and retries the original record. */
+export async function closeUnpaidCheckout(orderId:string,organizationId:Types.ObjectId,expiredOnly=false,replaceUnissued=false):Promise<CloseResult>{
   const filter={_id:orderId,organizationId};
   try {
     const order = await CheckoutOrderDB.findOne(filter).lean();
@@ -36,8 +80,21 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
     if (expiredOnly && !checkoutDeadlinePassed(order) && order.paymentState!=="canceled" && order.providerSubscriptionState!=="cancelled") return blocked("A compra anterior ainda está dentro do prazo.");
     if ((!cancellable.includes(order.paymentState) && order.paymentState!=="canceled") || order.packagePaidBy) return blocked("Este pedido possui um pagamento em análise ou concluído. Acompanhe a compra.");
     if (order.checkoutState === "opening" && Date.now() - order.createdAt.getTime() < 60_000) return blocked("O checkout ainda está sendo criado. Aguarde um momento.");
+    if(order.providerSubscriptionState&&!["pending","cancelled","canceled"].includes(order.providerSubscriptionState))return blocked("Existe uma autorização ou cobrança anterior que precisa ser concluída.");
+    const abandonedUnissued=!order.providerResourceId&&!order.checkoutUrl&&order.checkoutState!=="ready"&&
+      Date.now()-order.createdAt.getTime()>=30*60*1000;
+    async function supersedeUnissued():Promise<CloseResult>{
+      if(!replaceUnissued||!abandonedUnissued)return blocked();
+      await assertNoCharge();
+      const updated=await CheckoutOrderDB.updateOne({...filter,paymentState:{$in:cancellable},packagePaidBy:null,checkoutState:{$in:["opening","uncertain"]},providerResourceId:{$in:[null,""]},checkoutUrl:{$in:[null,""]},providerSubscriptionState:{$in:[null,"","pending","cancelled","canceled"]},updatedAt:order!.updatedAt},{
+        $set:{supersededAt:new Date(),paymentState:"reconciliation_required"},
+        $unset:{monthlySlot:1,checkoutSlot:1},
+      });
+      return updated.matchedCount?{closed:true}:blocked("A compra anterior mudou de estado. Tente novamente.");
+    }
+    await assertNoCharge();
     const { connection } = await getMercadoPagoCheckout(order.mode);
-    if (!connection || connection.collectorId !== order.collectorId) return blocked();
+    if (!connection || connection.collectorId !== order.collectorId) return supersedeUnissued();
     const token = connection.token;
     async function lookup(path: string, init?: RequestInit) {
       const response = await mercadoPagoRequest(path, token, init, init?.method === "PUT" ? randomUUID() : undefined);
@@ -51,18 +108,30 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
     }
     await assertNoCharge();
 
-    let resource = order.providerResourceId;
-    if (!resource) {
-      // A timeout during creation does not prove that the provider did not create a resource.
-      const query = new URLSearchParams({ external_reference: orderId, limit: "20" });
-      const endpoint = order.kind === "monthly" ? "/preapproval/search?" : "/checkout/preferences/search?";
-      const result = searchPage.parse(await lookup(endpoint + query));
-      const matching = result.results.flatMap(raw => {
-        const entry = z.object({ id: z.union([z.number(), z.string()]).transform(String), external_reference: z.string() }).safeParse(raw);
-        return entry.success && entry.data.external_reference === orderId ? [entry.data.id] : [];
+    let resource:string|null;
+    try{resource=await findResource(order,orderId,lookup);}
+    catch{return supersedeUnissued();}
+    if(!resource){
+      // No provider resource exists in a complete search. A previously issued
+      // link is not treated as absent; it must be confirmed closed remotely.
+      if(order.checkoutUrl||order.providerResourceId||(!abandonedUnissued&&order.checkoutState==="opening"))return blocked("Não foi possível confirmar o encerramento do link de pagamento anterior.");
+      if(order.kind==="package"){
+        const query=new URLSearchParams({external_reference:orderId,limit:"20",sort:"date_created",criteria:"desc"});
+        const payments=searchPage.parse(await lookup("/v1/payments/search?"+query));
+        if((payments.paging?.total??0)>payments.results.length||payments.results.some(raw=>{
+          const p=z.object({external_reference:z.string(),status:z.string()}).parse(raw);
+          return p.external_reference!==orderId||!["rejected","cancelled","canceled"].includes(p.status);
+        }))return blocked("Existe um pagamento anterior que precisa ser concluído.");
+      }
+      // Old preference searches cover only the last 90 days. Leave unresolved
+      // unissued records to reconciliation rather than assert remote cancellation.
+      if(order.kind==="package"&&Date.now()-order.createdAt.getTime()>90*86400000)return supersedeUnissued();
+      await assertNoCharge();
+      const updated=await CheckoutOrderDB.updateOne({...filter,paymentState:{$in:[...cancellable,"canceled"]},packagePaidBy:null,providerResourceId:{$in:[null,""]},checkoutUrl:{$in:[null,""]},updatedAt:order.updatedAt},{
+        $set:{paymentState:"canceled",checkoutExpiresAt:new Date()},
+        $unset:{monthlySlot:1,checkoutSlot:1,checkoutUrl:1},
       });
-      if (matching.length !== 1 || (result.paging && result.paging.total > result.results.length)) return blocked("Não foi possível localizar com segurança a cobrança anterior. Acompanhe o pedido ou entre em contato com o suporte.");
-      resource = matching[0];
+      return updated.matchedCount?{closed:true}:blocked();
     }
     if (!safeId.test(resource)) return blocked();
     const resourcePath = (order.kind === "monthly" ? "/preapproval/" : "/checkout/preferences/") + encodeURIComponent(resource);
@@ -82,6 +151,7 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
         if (invoices.results.length || (invoices.paging?.total ?? 0) > 0) throw new Error("Invoice exists");
       }
       const agreement = verified(await lookup(resourcePath));
+      if(!order.providerResourceId)await CheckoutOrderDB.updateOne({...filter,providerResourceId:{$in:[null,""]}},{$set:{providerResourceId:resource,providerSubscriptionState:agreement.status,providerSubscriptionUpdatedAt:agreement.last_modified}});
       if (!["pending", "cancelled", "canceled"].includes(agreement.status)) return blocked("A assinatura já foi autorizada ou está sendo processada. Acompanhe a compra.");
       await assertNoInvoice();
       if (agreement.status === "pending") {
@@ -100,7 +170,7 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
         return p.expires === true && !!p.expiration_date_to && Date.parse(p.expiration_date_to) <= Date.now();
       }
       async function assertNoPayment() {
-        const query = new URLSearchParams({ external_reference: orderId, limit: "20" });
+        const query = new URLSearchParams({ external_reference: orderId, limit: "20", sort:"date_created", criteria:"desc" });
         const payments = searchPage.parse(await lookup("/v1/payments/search?" + query));
         if ((payments.paging?.total ?? 0) > payments.results.length) throw new Error("Payment search incomplete");
         for (const raw of payments.results) {
@@ -109,6 +179,7 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
         }
       }
       const current = verified(await lookup(resourcePath));
+      if(!order.providerResourceId)await CheckoutOrderDB.updateOne({...filter,providerResourceId:{$in:[null,""]}},{$set:{providerResourceId:resource}});
       await assertNoPayment();
       if (!expired(current)) {
         await lookup(resourcePath, { method: "PUT", body: JSON.stringify({

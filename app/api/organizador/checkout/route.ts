@@ -32,22 +32,25 @@ function pendingCheckoutFilter(organizationId: mongoose.Types.ObjectId, mode: "t
     { monthlySlot: true },
     { checkoutSlot: true },
     { paymentState: { $in: ["checkout_created", "awaiting_payment", "processing", "reconciliation_required", "expired"] as const },
-      providerSubscriptionState: { $ne: "cancelled" } },
+      providerSubscriptionState: { $nin: ["cancelled","canceled"] }, supersededAt:null },
+    { paymentState:"processing" },
+    { paymentState:{$in:["awaiting_payment","reconciliation_required","expired"]},providerSubscriptionState:{$in:["authorized","paused"]} },
   ] };
 }
 
-// An expired checkout only releases its unique locks after its provider
-// resource and payment state have been safely checked.
-async function resolvePendingCheckout(organizationId:mongoose.Types.ObjectId,mode:"test"|"production"){
+// A new intentional purchase replaces the buyer's earlier unpaid attempt.
+ // Concurrent requests are never allowed to cancel a checkout created after they began.
+async function resolvePendingCheckout(organizationId:mongoose.Types.ObjectId,mode:"test"|"production",buyerId:mongoose.Types.ObjectId,startedAt:Date){
   for(let attempt=0;attempt<5;attempt++){
     const order=await CheckoutOrderDB.findOne(pendingCheckoutFilter(organizationId,mode)).lean();
     if(!order)return null;
-    if(!checkoutDeadlinePassed(order) && order.paymentState!=="canceled" && order.providerSubscriptionState!=="cancelled")return {order};
-    const result=await closeUnpaidCheckout(String(order._id),organizationId,true);
+    if(order.createdAt&&order.createdAt>=startedAt)return {order,reviewMessage:"Outra compra está sendo aberta. Aguarde um instante."};
+    if(String(order.buyerId)!==String(buyerId)&&!checkoutDeadlinePassed(order))return {order,reviewMessage:"Outra pessoa desta organização iniciou uma compra."};
+    const result=await closeUnpaidCheckout(String(order._id),organizationId,false,true);
     if(!result.closed)return {order,reviewMessage:result.message};
   }
   const order=await CheckoutOrderDB.findOne(pendingCheckoutFilter(organizationId,mode)).lean();
-  return order?{order,reviewMessage:"Há tentativas anteriores que ainda precisam ser conferidas. Tente novamente."}:null;
+  return order?{order,reviewMessage:"Há pagamentos anteriores que ainda precisam ser conferidos."}:null;
 }
 
 function checkoutConflict(order: { _id: unknown; planName: string; kind: string; amountCents: number; paymentState: string; checkoutState: string; checkoutUrl?: string | null; checkoutExpiresAt?: Date | null; createdAt: Date; eventId?: unknown; providerSubscriptionState?: string | null }, reviewMessage?: string) {
@@ -127,6 +130,7 @@ async function handleGET(request: NextRequest) {
 }
 
 async function handlePOST(request: NextRequest) {
+  const startedAt=new Date();
   let openedOrder: string | undefined;
   let conflictScope: Awaited<ReturnType<typeof getOrganizerScope>> = null;
   let conflictMode: "test" | "production" | undefined;
@@ -218,22 +222,18 @@ async function handlePOST(request: NextRequest) {
     if (existing) {
       const expired = checkoutDeadlinePassed(existing);
       const url = mercadoPagoCheckoutUrl(existing.checkoutUrl ?? "");
-      if (existing.mode === mode && String(existing.planId) === planId &&
+      if (!existing.supersededAt && existing.mode === mode && String(existing.planId) === planId && existing.amountCents===plan.priceCents &&
         String(existing.eventId ?? "") === (eventId ?? "") && !expired &&
         existing.checkoutState === "ready" && existing.paymentState === "awaiting_payment" &&
         (!existing.providerSubscriptionState || existing.providerSubscriptionState === "pending") && url) {
         return NextResponse.json({ url, orderId: String(existing._id), paymentState: existing.paymentState,
           eventId: existing.eventId ? String(existing.eventId) : null });
       }
-      if (existing.mode === mode && existing.providerSubscriptionState !== "cancelled" && (existing.monthlySlot || existing.checkoutSlot ||
-        ["checkout_created", "awaiting_payment", "processing", "reconciliation_required", "expired"].includes(existing.paymentState))) {
-        if(!expired && existing.paymentState!=="canceled")return checkoutConflict(existing);
-        const result=await closeUnpaidCheckout(String(existing._id),scope.organizationId,true);
-        if(!result.closed)return checkoutConflict(existing,result.message);
-      }
+      // Never reuse a nonce for a different or expired purchase. The client
+      // retries once with a fresh key, then uses normal replacement rules.
       return NextResponse.json({ code: "CHECKOUT_NONCE_USED", message: "Esta tentativa já foi encerrada. Tente novamente." }, { status: 409 });
     }
-    const open = await resolvePendingCheckout(scope.organizationId,mode);
+    const open = await resolvePendingCheckout(scope.organizationId,mode,scope.userId,startedAt);
     if (open) return checkoutConflict(open.order,open.reviewMessage);
     const returnCredential = createCheckoutReturnToken();
     const order = await withDbTransaction(async session => {
@@ -280,16 +280,18 @@ async function handlePOST(request: NextRequest) {
     const rawUrl = connection.sandbox ? result.data.sandbox_init_point : result.data.init_point;
     const url = mercadoPagoCheckoutUrl(rawUrl ?? "");
     if (!url) throw new Error("Checkout Mercado Pago indisponível.");
-    await CheckoutOrderDB.updateOne({ _id: order._id, checkoutState: "opening" },
+    const issued=await CheckoutOrderDB.updateOne({ _id: order._id, checkoutState: "opening", supersededAt:null, checkoutSlot:true },
       { $set: { checkoutUrl: url, providerResourceId: result.data.id, checkoutState: "ready" } });
+    if(!issued.matchedCount)throw Error("Checkout was superseded before issuance");
     return NextResponse.json({ url, orderId: openedOrder, eventId: eventId ?? null, paymentState: "awaiting_payment" }, { status: 201 });
   } catch (error) {
     if (openedOrder) await CheckoutOrderDB.updateOne({ _id: openedOrder, checkoutState: "opening" },
       { $set: { checkoutState: "uncertain", paymentState: "reconciliation_required" } }).catch(() => {});
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
       if (conflictScope && conflictMode) {
-        const open = await resolvePendingCheckout(conflictScope.organizationId,conflictMode).catch(()=>null);
-        if (open) return checkoutConflict(open.order,open.reviewMessage);
+        // A competing request owns the unique slot. Do not cancel it in the duplicate-key handler.
+        const open = await CheckoutOrderDB.findOne(pendingCheckoutFilter(conflictScope.organizationId,conflictMode)).lean().catch(()=>null);
+        if(open)return checkoutConflict(open,"Outra compra acabou de ser iniciada. Tente novamente em instantes.");
       }
       return NextResponse.json({ code: "CHECKOUT_CONFLICT", message: "Outra tentativa está sendo atualizada. Tente novamente em instantes." }, { status: 409 });
     }

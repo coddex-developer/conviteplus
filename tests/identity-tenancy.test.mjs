@@ -1392,7 +1392,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
     async save(options) { assert.equal(options.session.fixtureTransaction, true); return this; }
     static async init() {}
     static findOne(filter) { return { lean: async () => filter.nonce ? null : existingCheckout }; }
-    static async updateOne() {}
+    static async updateOne() {return {matchedCount:1};}
   }
   const { POST } = await loadSource("app/api/organizador/checkout/route.ts", {
     "@/lib/db-transaction": { withDbTransaction: async work => work({ fixtureTransaction: true }) },
@@ -1420,7 +1420,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
     "@/lib/checkout-return": {
       createCheckoutReturnToken: () => ({ token: "return-token-fixture", hash: "return-token-hash" }),
     },
-    "@/lib/checkout-closure": { checkoutDeadlinePassed: order => order.paymentState==="expired" || Boolean(order.checkoutExpiresAt && order.checkoutExpiresAt.getTime()<=Date.now()), closeUnpaidCheckout: async (id,org,expiredOnly) => { closureCalls.push({id,org,expiredOnly}); if(!closureAllowed)return {closed:false,message:"Pagamento ainda em conferência."};existingCheckout=null;return {closed:true}; } },
+    "@/lib/checkout-closure": { checkoutDeadlinePassed: order => order.paymentState==="expired" || Boolean(order.checkoutExpiresAt && order.checkoutExpiresAt.getTime()<=Date.now()), closeUnpaidCheckout: async (id,org,expiredOnly,replaceUnissued) => { closureCalls.push({id,org,expiredOnly,replaceUnissued}); if(!closureAllowed)return {closed:false,message:"Pagamento ainda em conferência."};existingCheckout=null;return {closed:true}; } },
     "@/models/CheckoutOrderDB": CheckoutFixture,
     "@/models/PlanDB": { findOne: () => ({ lean: async () => ({ ...plan, purchaseKind: kind }) }) },
     "@/models/UserDB": { updateOne: async (filter, update, options) => { assert.deepEqual(filter, { _id: owner.userId, role: "organizer", active: true }); assert.deepEqual(update, { $inc: { privacyGuard: 1 } }); assert.equal(options.session.fixtureTransaction, true); return { matchedCount: 1 }; }, findById: () => ({ select: () => ({ lean: async () => ({ role: "organizer", active: true }) }) }) },
@@ -1448,7 +1448,7 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   assert.equal((await request()).status, 409);
   activeSubscription = null;
   existingCheckout = {
-    _id: otherEventId, planName: "Plano anterior", kind: "monthly", amountCents: 2990,
+    _id: otherEventId, buyerId:owner.userId, planName: "Plano anterior", kind: "monthly", amountCents: 2990,
     paymentState: "awaiting_payment", checkoutState: "ready", monthlySlot: true,
     checkoutUrl: "https://www.mercadopago.com.br/checkout", createdAt: new Date(Date.now() - 1000),
     checkoutExpiresAt: new Date(Date.now() + 60000),
@@ -1459,16 +1459,17 @@ test("monthly and package orders use the checkout origin resolved for the saved 
   assert.equal(pending.code, "CHECKOUT_ALREADY_OPEN");
   assert.equal(pending.pendingCheckout.id, otherEventId);
   assert.equal(pending.pendingCheckout.resumeUrl, existingCheckout.checkoutUrl);
-  assert.equal(closureCalls.length,0);
+  assert.deepEqual(closureCalls.at(-1),{id:otherEventId,org:owner.organizationId,expiredOnly:false,replaceUnissued:true});
   existingCheckout.checkoutExpiresAt = new Date(Date.now() - 1000);
   const expired = await (await request()).json();
   assert.equal(expired.pendingCheckout.expired, true);
   assert.equal(expired.pendingCheckout.resumeUrl, null);
   assert.equal(expired.pendingCheckout.reviewMessage,"Pagamento ainda em conferência.");
-  assert.deepEqual(closureCalls.at(-1),{id:otherEventId,org:owner.organizationId,expiredOnly:true});
+  assert.deepEqual(closureCalls.at(-1),{id:otherEventId,org:owner.organizationId,expiredOnly:false,replaceUnissued:true});
   closureAllowed=true;
+  existingCheckout.checkoutExpiresAt=new Date(Date.now()+60000);
   assert.equal((await request()).status,201);
-  existingCheckout={_id:otherEventId,planName:"Créditos antigos",kind:"package",paymentState:"awaiting_payment",checkoutState:"ready",checkoutSlot:true,checkoutExpiresAt:new Date(Date.now()-1000)};
+  existingCheckout={_id:otherEventId,buyerId:owner.userId,planName:"Créditos antigos",kind:"package",paymentState:"awaiting_payment",checkoutState:"ready",checkoutSlot:true,checkoutExpiresAt:new Date(Date.now()-1000)};
   kind="package";
   assert.equal((await request()).status,201);
   kind="monthly";
@@ -2212,6 +2213,7 @@ test("billing cron reconciles pending orders and records the active mode in the 
     "@/lib/mongodb": async () => {},
     "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "test" },
     "@/lib/mercado-pago-payment-sync": { syncMercadoPagoPayment: async (order) => { synced.push(String(order._id)); return true; } },
+    "@/lib/checkout-closure": {closeUnpaidCheckout:async()=>assert.fail("Ordinary orders use normal reconciliation")},
     "@/lib/notifications/cycle": { runAutomationCycle: async () => ({ ran: true, scheduled: {}, processed: 0 }) },
     "@/lib/notifications/triggers": { notifyOrganizationOwner: async () => {} },
     "@/models/SubscriptionDB": {
@@ -2803,4 +2805,42 @@ test("expired checkout closure checks the provider and preserves payments and hi
   assert.equal(updates[0].update.$unset.checkoutSlot,1);
   providerExpired=false;assert.equal((await close()).closed,true);
   assert.equal(providerExpired,true);
+});
+
+
+test("an old unissued monthly attempt is recovered by original payer or replaced without pretending a remote cancellation",async()=>{
+  const order={_id:new ObjectId(ownEventId),organizationId:owner.organizationId,mode:"test",kind:"monthly",payerEmail:"old@example.com",collectorId:"345",currency:"BRL",amountCents:100,checkoutState:"uncertain",paymentState:"reconciliation_required",monthlySlot:true,checkoutSlot:true,createdAt:new Date(Date.now()-86400000),checkoutExpiresAt:new Date(Date.now()-3600000),updatedAt:new Date()};
+  const updates=[];
+  let unavailable=false,paid=false,found=false,status="pending";
+  const {closeUnpaidCheckout}=await loadSource("lib/checkout-closure.ts",{
+    "@/models/CheckoutOrderDB":{findOne:()=>({lean:async()=>order}),updateOne:async(filter,update)=>{updates.push({filter,update});return {matchedCount:1};}},
+    "@/models/CheckoutChargeDB":{exists:async()=>paid},
+    "@/lib/mercado-pago-checkout":{getMercadoPagoCheckout:async()=>({connection:{token:"fixture",collectorId:"345"}})},
+    "@/lib/mercado-pago-reconciliation":{recurringAgreement:{parse:x=>x}},
+    "@/lib/mercado-pago":{mercadoPagoRequest:async(path,_token,init)=>{
+      if(unavailable)return new Response(null,{status:503});
+      if(path.startsWith("/preapproval/search?")){
+        assert.equal(new URL("https://api.mercadopago.com"+path).searchParams.get("payer_email"),"old@example.com");
+        return Response.json({results:found?[{id:"agreement-123",external_reference:ownEventId}]:[],paging:{offset:0,total:found?1:0}});
+      }
+      if(path.startsWith("/authorized_payments/search?"))return Response.json({results:[],paging:{total:0}});
+      assert.equal(path,"/preapproval/agreement-123");
+      if(init?.method==="PUT")status="cancelled";
+      return Response.json({id:"agreement-123",external_reference:ownEventId,collector_id:"345",status,last_modified:new Date().toISOString(),auto_recurring:{frequency:1,frequency_type:"months",currency_id:"BRL",transaction_amount:1}});
+    }},
+  });
+  const replace=()=>closeUnpaidCheckout(ownEventId,owner.organizationId,false,true);
+  paid=true;assert.equal((await replace()).closed,false);paid=false;
+  unavailable=true;assert.equal((await closeUnpaidCheckout(ownEventId,owner.organizationId)).closed,false);
+  assert.equal((await replace()).closed,true);
+  assert.ok(updates.at(-1).update.$set.supersededAt instanceof Date);
+  assert.equal(updates.at(-1).update.$set.paymentState,"reconciliation_required");
+  order.checkoutUrl="https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=agreement-123";
+  assert.equal((await replace()).closed,false);
+  delete order.checkoutUrl;unavailable=false;
+  assert.equal((await replace()).closed,true);
+  assert.equal(updates.at(-1).update.$set.paymentState,"canceled");
+  found=true;status="authorized";assert.equal((await replace()).closed,false);
+  status="pending";assert.equal((await replace()).closed,true);
+  assert.equal(status,"cancelled");
 });

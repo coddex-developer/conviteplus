@@ -38,6 +38,8 @@ const schema = new mongoose.Schema({
   lastReconciliationAt: { type: Date },
   monthlySlot: { type: Boolean },
   checkoutSlot: { type: Boolean },
+  // Local abandonment of an unissued checkout is not remote payment cancellation.
+  supersededAt: { type: Date, default: null },
 }, { timestamps: true });
 schema.index({ organizationId: 1, nonce: 1 }, { unique: true });
 schema.index({ organizationId: 1, _id: -1 });
@@ -48,7 +50,7 @@ schema.index({ organizationId: 1, mode: 1, checkoutSlot: 1 }, { unique: true, pa
 
 export type CheckoutOrder = InferSchemaType<typeof schema>;
 const cachedModel = mongoose.models.CheckoutOrderDB as Model<CheckoutOrder> | undefined;
-if (cachedModel && (!cachedModel.schema.path("checkoutReturnTokenHash") || !cachedModel.schema.path("checkoutSlot"))) {
+if (cachedModel && (!cachedModel.schema.path("checkoutReturnTokenHash") || !cachedModel.schema.path("checkoutSlot") || !cachedModel.schema.path("supersededAt"))) {
   mongoose.deleteModel("CheckoutOrderDB");
 }
 const CheckoutOrderDB = (mongoose.models.CheckoutOrderDB as Model<CheckoutOrder> | undefined)
