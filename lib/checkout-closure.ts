@@ -32,8 +32,8 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
   try {
     const order = await CheckoutOrderDB.findOne(filter).lean();
     if (!order) return {closed:false,message:"Pedido não encontrado.",notFound:true};
-    if (expiredOnly && !checkoutDeadlinePassed(order)) return blocked("A compra anterior ainda está dentro do prazo.");
     if (order.paymentState==="canceled" && !order.monthlySlot && !order.checkoutSlot) return {closed:true};
+    if (expiredOnly && !checkoutDeadlinePassed(order) && order.paymentState!=="canceled" && order.providerSubscriptionState!=="cancelled") return blocked("A compra anterior ainda está dentro do prazo.");
     if ((!cancellable.includes(order.paymentState) && order.paymentState!=="canceled") || order.packagePaidBy) return blocked("Este pedido possui um pagamento em análise ou concluído. Acompanhe a compra.");
     if (order.checkoutState === "opening" && Date.now() - order.createdAt.getTime() < 60_000) return blocked("O checkout ainda está sendo criado. Aguarde um momento.");
     const { connection } = await getMercadoPagoCheckout(order.mode);
@@ -120,7 +120,7 @@ export async function closeUnpaidCheckout(orderId:string,organizationId:Types.Ob
       await assertNoPayment();
     }
     await assertNoCharge();
-    const updated = await CheckoutOrderDB.updateOne({ ...filter, paymentState: { $in: [...cancellable,"canceled"] }, packagePaidBy: null, ...(expiredOnly && order.paymentState!=="expired"?{checkoutExpiresAt:{$lte:new Date()}}:{}) }, {
+    const updated = await CheckoutOrderDB.updateOne({ ...filter, paymentState: { $in: [...cancellable,"canceled"] }, packagePaidBy: null, ...(expiredOnly && order.paymentState!=="expired" && order.paymentState!=="canceled" && order.providerSubscriptionState!=="cancelled"?{checkoutExpiresAt:{$lte:new Date()}}:{}) }, {
       $set: { paymentState: "canceled", providerResourceId: resource, checkoutExpiresAt: new Date(),
         ...(order.kind === "monthly" ? { providerSubscriptionState: "cancelled" } : {}) },
       $unset: { monthlySlot: 1, checkoutSlot: 1, checkoutUrl: 1 },

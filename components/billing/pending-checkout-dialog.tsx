@@ -60,7 +60,7 @@ export function PendingCheckoutDialog({ order, onClose, onCanceled, onRetry }: {
       if (!response) return;
       const result = await response.json() as { canceled?: boolean; message?: string };
       if (!response.ok || !result.canceled) throw new Error(result.message ?? "Não foi possível cancelar a compra.");
-      toast.success("Tentativa encerrada", { description: "Nenhuma cobrança foi cancelada sem conferência. Você já pode fazer uma nova compra." });
+      toast.success("Tentativa encerrada", { description: "A conferência foi concluída. Você já pode iniciar uma nova compra." });
       setConfirm(false);
       onCanceled();
     } catch (cause) {

@@ -17,11 +17,19 @@ export function CheckoutButton({ planId, monthly, renewal = false, appearance }:
     setPending(true);
     setMessage("");
     try {
-      const response = await fetch("/api/organizador/checkout", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId, nonce: key, ...(renewal ? { purchaseContext: "renewal", intendedAction: "renew" } : {}) }),
-      });
-      const result = await response.json() as { url?: string; message?: string; code?: string; pendingCheckout?: PendingCheckout };
+      async function attempt(attemptNonce:string) {
+        const response=await fetch("/api/organizador/checkout",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({planId,nonce:attemptNonce,...(renewal?{purchaseContext:"renewal",intendedAction:"renew"}:{})}),
+        });
+        const result=await response.json() as {url?:string;message?:string;code?:string;pendingCheckout?:PendingCheckout};
+        return {response,result};
+      }
+      let {response,result}=await attempt(key);
+      if(result.code==="CHECKOUT_NONCE_USED"){
+        const nextKey=crypto.randomUUID();setNonce(nextKey);
+        ({response,result}=await attempt(nextKey));
+      }
       if (result.code === "CHECKOUT_ALREADY_OPEN" && result.pendingCheckout) {
         setPendingCheckout(result.pendingCheckout);
         setPending(false);

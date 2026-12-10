@@ -42,7 +42,7 @@ async function resolvePendingCheckout(organizationId:mongoose.Types.ObjectId,mod
   for(let attempt=0;attempt<5;attempt++){
     const order=await CheckoutOrderDB.findOne(pendingCheckoutFilter(organizationId,mode)).lean();
     if(!order)return null;
-    if(!checkoutDeadlinePassed(order))return {order};
+    if(!checkoutDeadlinePassed(order) && order.paymentState!=="canceled" && order.providerSubscriptionState!=="cancelled")return {order};
     const result=await closeUnpaidCheckout(String(order._id),organizationId,true);
     if(!result.closed)return {order,reviewMessage:result.message};
   }
@@ -227,7 +227,7 @@ async function handlePOST(request: NextRequest) {
       }
       if (existing.mode === mode && existing.providerSubscriptionState !== "cancelled" && (existing.monthlySlot || existing.checkoutSlot ||
         ["checkout_created", "awaiting_payment", "processing", "reconciliation_required", "expired"].includes(existing.paymentState))) {
-        if(!expired)return checkoutConflict(existing);
+        if(!expired && existing.paymentState!=="canceled")return checkoutConflict(existing);
         const result=await closeUnpaidCheckout(String(existing._id),scope.organizationId,true);
         if(!result.closed)return checkoutConflict(existing,result.message);
       }

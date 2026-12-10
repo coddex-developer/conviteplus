@@ -53,6 +53,7 @@ const modules = {
   "lib/mercado-pago-checkout.ts": () => import("@/lib/mercado-pago-checkout"),
   "app/api/organizador/checkout/route.ts": () => import("@/app/api/organizador/checkout/route"),
   "lib/checkout-return.ts": () => import("@/lib/checkout-return"),
+  "lib/checkout-closure.ts": () => import("@/lib/checkout-closure"),
   "lib/guest-login.ts": () => import("@/lib/guest-login"),
   "lib/support-display.ts": () => import("@/lib/support-display"),
   "app/api/organizador/checkout/[orderId]/retorno/route.ts": () => import("@/app/api/organizador/checkout/[orderId]/retorno/route"),
@@ -2770,4 +2771,36 @@ test("existing verified guest can sign in with a valid email code without losing
   account.active = false;
   assert.equal((await signIn()).status, 403);
   assert.equal(issued, 1);
+});
+
+
+test("expired checkout closure checks the provider and preserves payments and history",async()=>{
+  const order={_id:new ObjectId(ownEventId),organizationId:owner.organizationId,mode:"test",kind:"package",collectorId:"345",currency:"BRL",amountCents:2990,checkoutState:"ready",paymentState:"awaiting_payment",checkoutSlot:true,createdAt:new Date(Date.now()-3600000),checkoutExpiresAt:new Date(Date.now()-1000),providerResourceId:"pref-123"};
+  let paid=false,providerFailed=false,providerExpired=true;
+  const updates=[];
+  const {closeUnpaidCheckout}=await loadSource("lib/checkout-closure.ts",{
+    "@/models/CheckoutOrderDB":{findOne:filter=>({lean:async()=>{assert.equal(filter.organizationId,owner.organizationId);return order;}}),updateOne:async(filter,update)=>{updates.push({filter,update});return {matchedCount:1};}},
+    "@/models/CheckoutChargeDB":{exists:async()=>false},
+    "@/lib/mercado-pago-checkout":{getMercadoPagoCheckout:async()=>({connection:{token:"fixture",collectorId:"345"}})},
+    "@/lib/mercado-pago-reconciliation":{recurringAgreement:{parse:x=>x}},
+    "@/lib/mercado-pago":{mercadoPagoRequest:async(path,_token,init)=>{
+      if(providerFailed)return new Response(null,{status:503});
+      if(path.startsWith("/v1/payments/search?"))return Response.json({results:paid?[{external_reference:ownEventId,status:"approved"}]:[],paging:{total:paid?1:0}});
+      assert.equal(path,"/checkout/preferences/pref-123");
+      if(init?.method==="PUT")providerExpired=true;
+      return Response.json({id:"pref-123",external_reference:ownEventId,collector_id:"345",expires:true,expiration_date_to:new Date(Date.now()+(providerExpired?-1000:60000)).toISOString()});
+    }},
+  });
+  const close=()=>closeUnpaidCheckout(ownEventId,owner.organizationId,true);
+  order.checkoutExpiresAt=new Date(Date.now()+60000);
+  assert.equal((await close()).closed,false);
+  order.checkoutExpiresAt=new Date(Date.now()-1000);
+  paid=true;assert.equal((await close()).closed,false);
+  paid=false;providerFailed=true;assert.equal((await close()).closed,false);
+  assert.equal(updates.length,0);
+  providerFailed=false;assert.equal((await close()).closed,true);
+  assert.equal(updates[0].update.$set.paymentState,"canceled");
+  assert.equal(updates[0].update.$unset.checkoutSlot,1);
+  providerExpired=false;assert.equal((await close()).closed,true);
+  assert.equal(providerExpired,true);
 });
