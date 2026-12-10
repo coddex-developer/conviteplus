@@ -11,6 +11,7 @@ import { DEFAULT_TIME_ZONE, parseEventDateTime } from "@/lib/timezone";
 import { DialogTrigger } from "@/components/ui/dialog";
 import {
   getInvitationTemplate,
+  invitationReadableInk,
   INVITATION_FONT_OPTIONS,
   type InvitationDesign,
 } from "@/lib/invitation-design";
@@ -177,6 +178,7 @@ export function InvitationAppearance({
         "--invitation-card": design.colors.card,
         "--invitation-text": design.colors.text,
         "--invitation-accent": design.colors.button,
+        "--cp-theme-on-accent": invitationReadableInk(design.colors.button),
         ...(design.titleFont !== "model" ? { "--invite-title-font": INVITATION_FONT_OPTIONS[design.titleFont]?.family } : {}),
         ...(design.bodyFont !== "model" ? { "--invite-body-font": INVITATION_FONT_OPTIONS[design.bodyFont]?.family } : {}),
       } as React.CSSProperties}

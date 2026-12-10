@@ -24,9 +24,9 @@ test("matrix completeness distinguishes themes and browsers and rejects missing 
   let result=run();
   expect(result.status,result.stderr+result.stdout).toBe(0);
   let coverage=JSON.parse(await readFile(output,"utf8"));
-  expect(coverage.complete).toBe(12);
+  expect(coverage.complete).toBe(fs.length*4);
   expect(coverage.missing).toEqual([]);
-  expect(new Set(coverage.cases.map(c=>c.caseKey)).size).toBe(12);
+  expect(new Set(coverage.cases.map(c=>c.caseKey)).size).toBe(fs.length*4);
   await rm(join(root,"case-0","matrix-confirmed.png"));
   result=run();
   expect(result.status).toBe(1);

@@ -40,10 +40,10 @@
 .cp-theme-receipt__row i { flex:1 1 1rem; border-bottom:2px dotted currentColor; opacity:.45; min-width:.4rem; }
 .cp-theme-receipt__row strong { text-align:right; overflow-wrap:anywhere; max-width:65%; min-width:0; }
 .cp-themed-invitation .cp-theme-actions { display:grid; width:100%; grid-template-columns:minmax(0,1fr); gap:.6rem; margin:.4rem 0; }
-.cp-themed-invitation .cp-theme-actions :is(a,.invitation-gift-action) { display:flex; flex-direction:row; justify-content:center; align-items:center; gap:.5rem; padding:.7rem .4rem; min-height:44px; width:100%; border-radius:.8rem; border:2px solid var(--cp-theme-outline); box-shadow:3px 3px var(--cp-theme-outline); background:var(--invitation-accent); color:#191919; font-size:.95rem; font-weight:800; text-decoration:none; }
+.cp-themed-invitation .cp-theme-actions :is(a,.invitation-gift-action) { display:flex; flex-direction:row; justify-content:center; align-items:center; gap:.5rem; padding:.7rem .4rem; min-height:44px; width:100%; border-radius:.8rem; border:2px solid var(--cp-theme-outline); box-shadow:3px 3px var(--cp-theme-outline); background:var(--invitation-accent); color:var(--cp-theme-on-accent); font-size:.95rem; font-weight:800; text-decoration:none; }
 .cp-themed-invitation .cp-theme-actions svg { color:currentColor; flex-shrink:0; }
 .cp-themed-invitation[data-invitation-layout="boteco"] .cp-theme-actions :is(a,.invitation-gift-action):nth-child(even) { background:#191919; color:#f4c328; }
-.cp-themed-invitation[data-invitation-layout="halloween"] .cp-theme-actions :is(a,.invitation-gift-action) { background:#ff843f; color:#190e0a; }
+
 .cp-theme-total { font-family:var(--cp-theme-title); font-size:1.1rem; line-height:1.3; text-align:center; color:var(--cp-theme-red); border-top:4px double var(--invitation-text); padding-top:.75rem; }
 .cp-themed-invitation.invitation-appearance--compact .cp-theme-hero { padding:.55rem .4rem; gap:.2rem; }
 .cp-themed-invitation.invitation-appearance--compact .cp-theme-headline { font-size:.8rem; text-shadow:none; }

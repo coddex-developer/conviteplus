@@ -122,7 +122,7 @@ export function ThemedInvitationOpening({ mode, title, onReveal, compact=false }
           <div className="cp-pumpkin-progress" aria-live="polite"><span aria-hidden="true">{[0,1,2].map(i=><i key={i} data-cut={i<count}/>)}</span>{count} de 3 abóboras cortadas</div>
         </>}
       <p className="cp-themed-opening__instruction">{done?"Revelando seu convite…":can?"Toque no lacre da latinha!":"Três cortes e o convite é seu!"}</p>
-      <InvitationButton className="cp-opening-alternative" type="button" disabled={done} onClick={()=>finish(!can)}>{can?"Revelar com um toque":"Revelar com um toque"}</InvitationButton>
+      <InvitationButton className="cp-opening-alternative" type="button" disabled={done} aria-label="Revelar com um toque" onClick={()=>finish(!can)}>{can?"Abrir com um toque":"Pular jogo e ver convite"}</InvitationButton>
       <InvitationButton type="button" className="cp-theme-sound" aria-pressed={muted} onClick={()=>setMuted(v=>!v)}>{muted?"Ativar som":"Silenciar som"}</InvitationButton>
       {can&&<BotecoStrokes/>}
     </div>
