@@ -432,7 +432,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
               <p>{event.allowRsvpChanges ? "Alteração de resposta ativa" : "Alteração de resposta desativada"}</p>
               {event.rsvpDeadline && <p>Prazo: {formatDateTime(event.rsvpDeadline)}</p>}
               {event.allowCompanions && <p>{event.maxCompanionsPerGuest == null ? "Acompanhantes permitidos" : `Até ${event.maxCompanionsPerGuest} acompanhante(s)`}</p>}
-              <PublicationToggle eventId={eventId} status={publicationStatus ?? "draft"} onChanged={refreshDetails} />
+              <PublicationToggle eventId={eventId} status={publicationStatus ?? "draft"} onChanged={refreshDetails} onlyUnpublish />
             </div>}
             {!organizer && <ControlButton
               className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"

@@ -144,8 +144,10 @@ bloqueia rastreamento, sem substituir a autorização). No painel do organizador
 estado é calculado no servidor por evento (`lib/event-publication-status.ts`):
 Rascunho, Publicado, Despublicado, Cobertura expirada ou Arquivado. **Despublicar**
 (com confirmação) deixa o link indisponível sem apagar respostas ou presentes; a
-edição de convite publicado não consome crédito e a regra de cobrança ao
-republicar segue a vigente (cobertura ainda válida é reaproveitada).
+edição de convite publicado no Studio não consome crédito. Cada nova publicação
+avulsa, inclusive após despublicar, consome o custo de créditos configurado pelo
+administrador. Despublicar não devolve créditos; uma assinatura vigente pode
+publicar usando suas vagas e limites, sem consumo de créditos avulsos.
 
 Lembretes automáticos e avisos em massa só saem com a publicação efetivamente
 ativa; os avisos em massa ficam registrados por destinatário no histórico

@@ -133,7 +133,7 @@ export const NOTIFICATION_CATALOG: Record<string, NotificationDefinition> = {
     trigger: "Despublicação voluntária concluída", defaultDelayMinutes: 0, defaultEnabled: true, essential: false,
     render: (p) => ({
       subject: "Seu convite foi despublicado", heading: "Convite despublicado",
-      paragraphs: [`O link de “${text(p.eventName, "seu convite")}” está indisponível e os convidados não podem responder por enquanto. Respostas e presentes foram preservados.`],
+      paragraphs: [`O link de “${text(p.eventName, "seu convite")}” está indisponível e os convidados não podem responder por enquanto. Respostas e presentes foram preservados. Créditos já utilizados não são devolvidos; para publicar novamente, será necessário um novo consumo avulso ou uma vaga disponível na assinatura.`],
       ctaLabel: "Abrir evento", ctaPath: `/organizador/eventos/${text(p.eventId)}`,
     }),
     revalidate: async entry => {

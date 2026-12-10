@@ -136,6 +136,7 @@ export type BillingEntitlements = {
   code: BillingErrorCode;
   message: string;
   publicationAllowed: boolean;
+  existingPublicationRight?: boolean;
   benefitKind: "monthly" | "package" | null;
   subscriptionStatus: "inactive" | "pending" | "active" | "past_due" | "cancellation_scheduled" | "cancelled" | "expired" | "suspended";
   subscription: {
@@ -284,6 +285,7 @@ export async function getBillingEntitlements(
       code: "PUBLICATION_ALLOWED",
       message: "Este evento já possui um direito de publicação válido.",
       publicationAllowed: true,
+      existingPublicationRight: true,
       benefitKind: event?.billingGrant?.kind ?? null,
       subscriptionStatus,
       subscription: subscription ? {
