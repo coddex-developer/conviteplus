@@ -72,7 +72,8 @@ for(const f of selectedMatrix() as Case[])for(const theme of ["light","dark"] as
     }
    }else if(f.design.opening==="christmas-star"){
     const opening=page.locator(".cp-xmas-opening");
-    await expect(opening.getByRole("heading",{name:"O que falta na nossa árvore?"})).toBeVisible();
+    await expect(opening.getByRole("heading",{name:"Falta só um detalhe na nossa árvore"})).toBeVisible();
+    await expect(opening).not.toContainText("Celebração de teste — "+f.key);
     await expect(opening.locator("[data-christmas-star=lit]")).toHaveCount(0);
     await expect(page.locator("article[data-invitation-layout]")).toBeHidden();
     await opening.getByRole("button",{name:"Acender a estrela no topo da árvore"}).click();
@@ -86,6 +87,13 @@ for(const f of selectedMatrix() as Case[])for(const theme of ["light","dark"] as
    await expect(article.locator("[data-christmas-star=lit]")).toHaveCount(1);
   }
   await expect(article.getByRole("heading",{name:"Celebração de teste — "+f.key})).toBeVisible();
+  if(f.template==="boteco-brasileiro"){
+   const caps=article.locator(".invite-countdown > span");
+   await expect(article.locator(".invite-countdown-label")).toHaveText("Falta pouco pro brinde!");
+   await expect(caps).toHaveCount(4);
+   await expect(caps.locator("small")).toHaveText(["Dias","Horas","Min","Seg"]);
+   expect(await caps.evaluateAll(elements=>elements.every(element=>getComputedStyle(element).clipPath.startsWith("polygon(")))).toBe(true);
+  }
   await capture(page,info.outputPath("matrix-invitation.png"));
   await page.getByRole("button",{name:"Eu vou",exact:true}).click();
   await page.getByRole("button",{name:"Enviar minha resposta",exact:true}).click();

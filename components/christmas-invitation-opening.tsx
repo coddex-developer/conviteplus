@@ -24,7 +24,7 @@ function christmasChime() {
   }catch{return null;}
 }
 
-export function ChristmasInvitationOpening({title,onReveal,compact=false}:{title:string;onReveal:()=>void;compact?:boolean}){
+export function ChristmasInvitationOpening({onReveal,compact=false}:{onReveal:()=>void;compact?:boolean}){
   const [lit,setLit]=useState(false);
   const [muted,setMuted]=useState(false);
   const started=useRef(false);
@@ -46,8 +46,7 @@ export function ChristmasInvitationOpening({title,onReveal,compact=false}:{title
     <div className="cp-xmas-opening-card cp-xmas-art-colors">
       <ChristmasGarland/>
       <p className="cp-xmas-kicker">Uma surpresa de Natal para você</p>
-      <h2 className="cp-xmas-question">O que falta na nossa árvore?</h2>
-      <p className="cp-xmas-event-name">{title}</p>
+      <h2 className="cp-xmas-question">Falta só um detalhe na nossa árvore</h2>
       <div className="cp-xmas-stage">
         <ChristmasTree lit={lit}/>
         {!lit&&<InvitationButton type="button" className="cp-xmas-star-target" aria-label="Acender a estrela no topo da árvore" onClick={()=>activate()}><span aria-hidden="true" className="cp-xmas-target-ring"/><span className="cp-xmas-target-hint" aria-hidden="true">Toque aqui</span></InvitationButton>}

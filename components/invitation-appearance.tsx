@@ -86,7 +86,7 @@ function countdownTarget(date: string, time: string) {
   return target != null && Number.isFinite(target) ? target : null;
 }
 
-function Countdown({ date, time, previewMode }: { date: string; time: string; previewMode: boolean }) {
+function Countdown({ date, time, previewMode, label = "Falta pouco para celebrarmos" }: { date: string; time: string; previewMode: boolean; label?: string }) {
   const target = countdownTarget(date, time);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
@@ -99,16 +99,16 @@ function Countdown({ date, time, previewMode }: { date: string; time: string; pr
   const seconds = now === null ? null : Math.max(0, Math.ceil((target - now) / 1000));
   if (seconds === 0) return previewMode ? <p role="status" className="invite-countdown-label rounded-lg border border-current px-3 py-2">A data e o horário informados já expiraram. Escolha uma data e um horário futuros.</p> : <p className="invite-countdown-label">Chegou o dia do evento!</p>;
   const units = [ ["Dias", seconds === null ? null : Math.floor(seconds / 86400)], ["Horas", seconds === null ? null : Math.floor(seconds / 3600) % 24], ["Min", seconds === null ? null : Math.floor(seconds / 60) % 60], ["Seg", seconds === null ? null : seconds % 60] ] as const;
-  return <><p className="invite-countdown-label">Falta pouco para celebrarmos</p><div className="invite-countdown" aria-label="Tempo restante para o evento">{units.map(([label, value]) => <span key={label}><strong>{value === null ? "–" : String(value).padStart(2,"0")}</strong><small>{label}</small></span>)}</div></>;
+  return <><p className="invite-countdown-label">{label}</p><div className="invite-countdown" aria-label="Tempo restante para o evento">{units.map(([label, value]) => <span key={label}><strong>{value === null ? "–" : String(value).padStart(2,"0")}</strong><small>{label}</small></span>)}</div></>;
 }
 
-export function InvitationDateDisplay({ mode, date, time, previewMode = false, compact = false }: { mode: InvitationDesign["dateDisplay"]; date: string; time: string; previewMode?: boolean; compact?: boolean }) {
+export function InvitationDateDisplay({ mode, date, time, previewMode = false, compact = false, countdownLabel }: { mode: InvitationDesign["dateDisplay"]; date: string; time: string; previewMode?: boolean; compact?: boolean; countdownLabel?: string }) {
   const parts = eventDateParts(date);
   const valid = countdownTarget(date, time) !== null;
   const showDate = compact || mode === "date" || (mode === "both" && valid) || (!previewMode && !valid);
   return <div className="invitation-appearance__schedule">
     {showDate && <><p className="invitation-appearance__eyebrow">{parts.eyebrow}</p><p className="invitation-appearance__date">{parts.date}</p><p className="invitation-appearance__time">Às {time}</p></>}
-    {!compact && mode !== "date" && <Countdown date={date} time={time} previewMode={previewMode} />}
+    {!compact && mode !== "date" && <Countdown date={date} time={time} previewMode={previewMode} label={countdownLabel} />}
   </div>;
 }
 
@@ -251,7 +251,7 @@ export function InvitationAppearance({
       <div className="invitation-appearance__paper cp-theme-paper">
         {design.blocks.includes("message") && (design.messageRich || design.message) && (design.messageRich ? <RichTextRenderer value={design.messageRich} fallback={design.message} className="invitation-appearance__rich-message"/> : <p className="invitation-appearance__message">{design.message}</p>)}
         {design.blocks.includes("message") && design.descriptionRich && <RichTextRenderer value={design.descriptionRich} className="invitation-appearance__rich-message"/>}
-        {showSchedule && design.dateDisplay !== "date" && !compact && <section className="cp-theme-countdown"><InvitationDateDisplay mode="countdown" date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode}/></section>}
+        {showSchedule && design.dateDisplay !== "date" && !compact && <section className="cp-theme-countdown"><InvitationDateDisplay mode="countdown" date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} countdownLabel={boteco ? "Falta pouco pro brinde!" : undefined}/></section>}
         {(showSchedule || showVenue || !compact) && <div className="cp-theme-receipt">
           <p className="cp-theme-receipt__caption">{boteco ? "Anota aí, garçom!" : "A noite está marcada"}</p>
           <div className="cp-theme-receipt__heading"><strong>{boteco ? "COMANDA" : "O ENCONTRO"}</strong><span>{boteco ? "Mesa da festa" : "Prepare sua fantasia"}</span></div>

@@ -14,7 +14,7 @@ const sparks = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos(i * Math.PI /
 type OpeningProps = { mode: Mode; colors: Colors; title: string; onReveal: () => void; compact?: boolean };
 
 export function InvitationOpening(props: OpeningProps) {
-  if (props.mode === "christmas-star") return <ChristmasInvitationOpening title={props.title} onReveal={props.onReveal} compact={props.compact}/>;
+  if (props.mode === "christmas-star") return <ChristmasInvitationOpening onReveal={props.onReveal} compact={props.compact}/>;
   if (props.mode === "balloons") return <BalloonInvitationOpening key={props.mode} title={props.title} onReveal={props.onReveal} compact={props.compact} />;
   if (props.mode === "can" || props.mode === "pumpkin") return <ThemedInvitationOpening key={props.mode} mode={props.mode} title={props.title} onReveal={props.onReveal} compact={props.compact} />;
   return <OriginalInvitationOpening {...props} />;

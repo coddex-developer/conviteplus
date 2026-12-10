@@ -22,9 +22,35 @@
 .cp-themed-invitation .invite-countdown-label { font-family:var(--invite-title-font,var(--cp-theme-title)); font-size:clamp(1.15rem,4.8vw,1.8rem); color:var(--cp-theme-red); }
 .cp-themed-invitation .invite-countdown { width:100%; max-width:27rem; gap:.35rem; }
 .cp-themed-invitation .invite-countdown span { min-width:0; aspect-ratio:1; border:3px solid #1d1a18; outline:1px dashed currentColor; outline-offset:-7px; border-radius:50%; padding:.4rem .12rem; gap:0; background:#bd2226; color:#fff9ed; }
-.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown span:nth-child(2) { background:#f4c328; color:#191919; }
-.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown span:nth-child(3) { background:#124ba3; }
-.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown span:nth-child(4) { background:#191919; color:#f4c328; }
+/* Boteco only: the crown-cap silhouette, colored face and dashed inner ring
+   are decorative CSS; the real countdown text and timer remain unchanged. */
+.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown {
+  container-type:inline-size; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(.2rem,1.4vw,.5rem);
+}
+.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown span {
+  --cp-cap-face:#c92427; --cp-cap-ring:#ee8c81;
+  position:relative; isolation:isolate; box-sizing:border-box; width:100%; min-width:0;
+  aspect-ratio:1; border:0; border-radius:0; outline:none; padding:16% 9%; gap:.05rem;
+  background:#191919; color:#fff9ed; text-align:center; align-content:center; justify-items:center;
+  clip-path:polygon(50.00% 0.00%,54.75% 4.85%,60.40% 1.09%,64.03% 6.82%,70.34% 4.32%,72.70% 10.68%,79.39% 9.55%,80.38% 16.26%,87.16% 16.54%,86.73% 23.31%,93.30% 25.00%,91.47% 31.53%,97.55% 34.55%,94.41% 40.56%,99.73% 44.77%,95.40% 50.00%,99.73% 55.23%,94.41% 59.44%,97.55% 65.45%,91.47% 68.47%,93.30% 75.00%,86.73% 76.69%,87.16% 83.46%,80.38% 83.74%,79.39% 90.45%,72.70% 89.32%,70.34% 95.68%,64.03% 93.18%,60.40% 98.91%,54.75% 95.15%,50.00% 100.00%,45.25% 95.15%,39.60% 98.91%,35.97% 93.18%,29.66% 95.68%,27.30% 89.32%,20.61% 90.45%,19.62% 83.74%,12.84% 83.46%,13.27% 76.69%,6.70% 75.00%,8.53% 68.47%,2.45% 65.45%,5.59% 59.44%,0.27% 55.23%,4.60% 50.00%,0.27% 44.77%,5.59% 40.56%,2.45% 34.55%,8.53% 31.53%,6.70% 25.00%,13.27% 23.31%,12.84% 16.54%,19.62% 16.26%,20.61% 9.55%,27.30% 10.68%,29.66% 4.32%,35.97% 6.82%,39.60% 1.09%,45.25% 4.85%);
+}
+.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown span::before,
+.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown span::after {
+  content:""; position:absolute; border-radius:50%; pointer-events:none; z-index:-1;
+}
+.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown span::before { inset:9%; background:var(--cp-cap-face); }
+.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown span::after { inset:14%; border:2px dashed var(--cp-cap-ring); }
+.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown span:nth-child(2) { --cp-cap-face:#f4c328; --cp-cap-ring:#96761d; color:#191919; }
+.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown span:nth-child(3) { --cp-cap-face:#124ba3; --cp-cap-ring:#89abd9; }
+.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown span:nth-child(4) { --cp-cap-face:#191919; --cp-cap-ring:#9b7b1e; color:#f4c328; }
+.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown strong {
+  font-family:var(--invite-body-font,ui-sans-serif,system-ui,sans-serif);
+  font-weight:900; font-size:clamp(.9rem,7.4cqi,2.45rem); line-height:1.05; white-space:nowrap;
+}
+.cp-themed-invitation[data-invitation-layout="boteco"] .invite-countdown small {
+  font-family:var(--invite-body-font,ui-sans-serif,system-ui,sans-serif);
+  font-weight:850; font-size:clamp(.47rem,2.85cqi,.8rem); letter-spacing:.025em; line-height:1.15; white-space:nowrap;
+}
 .cp-themed-invitation[data-invitation-layout="halloween"] .invite-countdown span { border-radius:50% 50% .5rem .5rem; border-color:#f07832; outline-color:#8c401e; background:#2a140c; color:#ffd6a4; }
 .cp-themed-invitation .invite-countdown strong { font-family:var(--cp-theme-title); font-weight:400; font-size:clamp(.85rem,4vw,1.7rem); line-height:1.1; }
 .cp-themed-invitation .invite-countdown small { font-size:clamp(.5rem,2vw,.67rem); text-transform:uppercase; font-weight:800; }
@@ -180,7 +206,6 @@
 .cp-xmas-opening .cp-xmas-garland { max-height:6rem; }
 .cp-xmas-kicker { font-size:.7rem; letter-spacing:.18em; font-weight:750; text-transform:uppercase; color:var(--invitation-text,#31471e); text-align:center; padding-inline:.6rem; }
 .cp-xmas-question { font-family:var(--font-invite-playfair),Georgia,serif; color:#982621; font-weight:750; font-size:clamp(1.8rem,7.7vw,3rem); line-height:1.14; margin:0; max-width:95%; text-wrap:balance; }
-.cp-xmas-event-name { font-size:.82rem; font-weight:650; max-width:95%; overflow-wrap:anywhere; }
 .cp-xmas-stage { position:relative; width:min(100%,24rem); margin:auto; }
 .cp-xmas-tree { width:100%; height:auto; display:block; }
 .cp-xmas-tree--compact { width:min(100%,13rem); margin-inline:auto; }
