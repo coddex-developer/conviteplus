@@ -5,6 +5,8 @@ import Image from "next/image";
 import { Bell, CalendarDays, ChevronRight, Coins, CreditCard, Crown, ShieldCheck, Ticket, UserRound, CircleHelp } from "lucide-react";
 import { requireOrganizerPage } from "@/lib/organizer-page";
 import UserDB from "@/models/UserDB";
+import OrganizationMemberDB from "@/models/OrganizationMemberDB";
+import { SubscriptionManagementDialog } from "@/components/billing/subscription-management-dialog";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { PageSpinner } from "@/components/ui/page-spinner";
@@ -20,9 +22,10 @@ function initials(name: string) {
 
 async function Account() {
   const scope = await requireOrganizerPage();
-  const [user, plan] = await Promise.all([
+  const [user, plan, owner] = await Promise.all([
     UserDB.findOne({ _id: scope.userId, role: "organizer", active: true }).select("name login phone googlePicture profilePicture profilePictureUpdatedAt emailVerifiedAt").lean(),
     getOrganizerPlanSummary(scope.organizationId),
+    OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true }),
   ]);
   if (!user) notFound();
 
@@ -65,6 +68,7 @@ async function Account() {
           <div><CalendarDays size={20} aria-hidden="true" /><span>Válido até<strong>{dateFormat.format(plan.expiresAt)}</strong></span></div>
           <div><Ticket size={20} aria-hidden="true" /><span>Limite de eventos ativos<strong>{plan.maxActiveEvents ?? "Ilimitado"}</strong></span></div>
         </div>}
+        {owner && !plan.cancellationScheduled && plan.expiresAt && <div className="mt-3 flex flex-wrap justify-end border-t border-app-line pt-3"><SubscriptionManagementDialog planName={plan.planName ?? "Assinatura"} coverageUntil={plan.expiresAt} cancelOnly /></div>}
       </section>}
 
       {plan.availableCredits > 0 && <section className="account-credit-card cp-enter cp-enter-delay-2">

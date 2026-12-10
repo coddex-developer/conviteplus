@@ -11,7 +11,12 @@ export function useStudioHistory() {
   return {
     ...availability,
     remember(value: StudioDraft, fields: Partial<StudioDraft>) {
-      const key = Object.keys(fields).sort().join(","), now = Date.now();
+      const changed = (Object.keys(fields) as (keyof StudioDraft)[]).filter(key => JSON.stringify(value[key]) !== JSON.stringify(fields[key]));
+      if (!changed.length) return;
+      const paths = changed.flatMap(key => key === "design" && fields.design
+        ? (Object.keys(fields.design) as (keyof StudioDraft["design"])[]).filter(name => JSON.stringify(value.design[name]) !== JSON.stringify(fields.design?.[name])).map(name => `design.${name}`)
+        : [key]);
+      const key = paths.sort().join(","), now = Date.now();
       if (last.current.key !== key || now - last.current.at > 650 || !past.current.length) {
         past.current = [...past.current.slice(-29), value];
       }
