@@ -82,11 +82,12 @@ test("Christmas is a model, not an occasion; independent opening/background comb
       assert.equal(d.invitationDesignForClient(customized).backgroundMotion,backgroundMotion);
     }
   }
-  const customized={...christmas,opening:"balloons",backgroundMotion:"none",effect:"none"};
+  const customized={...christmas,opening:"balloons",backgroundMotion:"none",effect:"none",dateDisplay:"date"};
   const switched=d.designForTemplate(customized,"boteco-brasileiro",true);
   assert.equal(switched.opening,"balloons");
   assert.equal(switched.backgroundMotion,"none");
   assert.equal(switched.effect,"none");
+  assert.equal(switched.dateDisplay,"date");
   assert.equal(d.invitationDesignForClient({template:"classic"}).backgroundMotion,"none");
   assert.equal(d.invitationDesignSchema.safeParse({...christmas,backgroundMotion:"unsupported"}).success,false);
 });

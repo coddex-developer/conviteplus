@@ -161,7 +161,7 @@
 @keyframes cp-ambient-rise { 0%{top:104%;opacity:0;transform:translateX(0)} 10%,90%{opacity:.4} 100%{top:-4%;opacity:0;transform:translateX(var(--particle-drift))} }
 @keyframes cp-ambient-shimmer { 0%,100%{opacity:.12;transform:scale(.65)} 50%{opacity:.5;transform:scale(1.2)} }
 @keyframes cp-ambient-drift { 0%,100%{opacity:.14;transform:translate(0,0)} 50%{opacity:.5;transform:translate(var(--particle-drift),-18px)} }
-.cp-ambient[data-paused="true"] span { animation-play-state:paused; }
+.cp-ambient[data-paused="true"] span { animation-play-state:paused; opacity:0; }
 .cp-ambient-control { position:relative; z-index:4; display:flex; justify-content:center; padding:.3rem .6rem; }
 .cp-ambient-control button { font-size:.72rem; min-height:44px; padding:.3rem .8rem; border:1px solid currentColor; border-radius:999px; background:inherit; }
 .cp-ambient-control button:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
@@ -191,6 +191,7 @@
 .cp-xmas-star-target:focus-visible { outline:3px solid #345422; outline-offset:4px; }
 @keyframes cp-xmas-hint { 50%{box-shadow:0 0 21px #e5ad4b70;transform:scale(1.08)} }
 .cp-xmas-opening .cp-xmas-light { opacity:.42; }
+.cp-xmas-opening .cp-xmas-tree[data-lit="true"] .cp-xmas-light { opacity:1; }
 .cp-xmas-opening .cp-xmas-tree[data-lit="true"] .cp-xmas-light,.cp-has-ambient .cp-xmas-invitation .cp-xmas-light { animation:cp-xmas-light 2.1s ease-in-out infinite; }
 @keyframes cp-xmas-light { 0%,100%{opacity:.55}50%{opacity:1;filter:drop-shadow(0 0 5px #ffda69)} }
 .cp-xmas-lit-star { filter:drop-shadow(0 0 7px #fff2a6); }

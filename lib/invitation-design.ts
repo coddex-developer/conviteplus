@@ -241,7 +241,7 @@ export function designForTemplate(design: InvitationDesign, templateId: Invitati
     curvedCover: template.coverShape === "wave",
     ...(!preserveExperience && "opening" in template && template.opening ? { opening: template.opening } : {}),
     ...(!preserveExperience && "backgroundMotion" in template && template.backgroundMotion ? { backgroundMotion: template.backgroundMotion } : {}),
-    ...( "dateDisplay" in template && template.dateDisplay ? { dateDisplay: template.dateDisplay } : {}),
+    ...(!preserveExperience && "dateDisplay" in template && template.dateDisplay ? { dateDisplay: template.dateDisplay } : {}),
   };
 }
 

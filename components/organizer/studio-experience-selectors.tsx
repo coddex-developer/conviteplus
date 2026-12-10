@@ -1,6 +1,6 @@
 "use client";
 
-import { ControlButton } from "@/components/ui/controls";
+import { ControlButton, ControlSelect } from "@/components/ui/controls";
 import { useState, type CSSProperties } from "react";
 import { CalendarDays, Check, ChevronDown, MailOpen, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,6 @@ import { InvitationOpening } from "@/components/invitation-opening";
 import { InvitationDateDisplay } from "@/components/invitation-appearance";
 import { dateStringInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import { INVITATION_BACKGROUND_MOTIONS, type InvitationDesign } from "@/lib/invitation-design";
-import { ControlSelect } from "@/components/ui/controls";
 
 const dateOptions = [
   { value: "date", label: "Data tradicional", description: "Exibe a data e o horário do evento." },
