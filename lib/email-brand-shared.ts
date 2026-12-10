@@ -1,4 +1,4 @@
-const LOGO_PATH = "/api/public/brand-logo?variant=full";
+const LOGO_PATH = "/api/public/brand-logo?variant=email";
 const LOGO_WIDTH = 120;
 
 /** Marcador usado pelos templates; substituído pela logo oficial no envio e nas prévias. */

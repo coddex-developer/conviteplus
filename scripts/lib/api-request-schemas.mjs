@@ -200,7 +200,12 @@ const richDocument = { type: "object", "x-runtime-validation": ["lib/rich-text/d
 function manualRequestSchema(file, method) {
   const path = file.replace(/\\/g, "/").replace(/^.*\/app\//, "app/");
   let result;
-  if (path === "app/api/admin/branding/route.ts" && method === "PATCH") result = { oneOf: [objectSchema({ reset: { const: true } }), objectSchema({ logo: { type: "string", maxLength: 900000, "x-runtime-validation": ["lib/brand-logo.ts: validBrandLogoData checks image magic bytes, dimensions and allowed image types."] } })] };
+  if (path === "app/api/admin/branding/route.ts" && method === "PATCH") {
+    const logo={type:"string",maxLength:900000,"x-runtime-validation":["lib/brand-logo.ts: validBrandLogoData checks image magic bytes, dimensions and allowed image types."]};
+    const percentage={type:"integer",minimum:0,maximum:100};
+    const presentation=objectSchema({shape:{enum:["original","circle","square","rounded","rectangle","pill"]},size:{enum:["small","normal","large"]},fit:{enum:["contain","cover"]},zoom:{type:"integer",minimum:100,maximum:200},x:percentage,y:percentage,radius:{type:"integer",minimum:0,maximum:50},background:{type:"string",pattern:"^(transparent|#[0-9a-fA-F]{6})$"}});
+    result={oneOf:[objectSchema({reset:{const:true}}),objectSchema({logo}),objectSchema({presentation}),objectSchema({logo,presentation})]};
+  }
   if (path === "app/api/public/ingressos/[id]/metrics/route.ts" && method === "POST") result = objectSchema({ consent: { const: true }, kind: { enum: ["view", "select"] } });
   if (path === "app/api/guest/events/[id]/ticket-order/route.ts" && method === "POST") result = { oneOf: [
     objectSchema({ lines: { type: "array", minItems: 1, maxItems: 10, items: objectSchema({ lotId: objectId, expectedPriceCents: price, quantity }) }, coupon: { type: "string" }, waitlistOfferId: objectId }, ["lines"]),

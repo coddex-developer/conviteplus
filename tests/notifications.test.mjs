@@ -202,7 +202,7 @@ test("layout escapes content, builds absolute CTA links and only shows unsubscri
 
 test("official logo is applied to template slots, injected when missing and falls back to text without a domain", async () => {
   const logo = shared.brandLogoHtml(origin);
-  assert.ok(logo.includes(`${origin}/api/public/brand-logo?variant=full`));
+  assert.ok(logo.includes(`${origin}/api/public/brand-logo?variant=email`));
   assert.ok(logo.includes('alt="ConvitePlus"'));
   assert.ok(shared.brandLogoHtml(null).includes("Convite"));
   assert.ok(shared.previewWithBrandLogo("<p><!--conviteplus-logo--></p>", origin).includes("brand-logo"));
