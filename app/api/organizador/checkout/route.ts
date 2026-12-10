@@ -33,8 +33,9 @@ function pendingCheckoutFilter(organizationId: mongoose.Types.ObjectId, mode: "t
     { checkoutSlot: true },
     { paymentState: { $in: ["checkout_created", "awaiting_payment", "processing", "reconciliation_required", "expired"] as const },
       providerSubscriptionState: { $nin: ["cancelled","canceled"] }, supersededAt:null },
-    { paymentState:"processing" },
-    { paymentState:{$in:["awaiting_payment","reconciliation_required","expired"]},providerSubscriptionState:{$in:["authorized","paused"]} },
+    { paymentState: "processing" as const },
+    { paymentState: { $in: ["awaiting_payment", "reconciliation_required", "expired"] as const },
+      providerSubscriptionState: { $in: ["authorized", "paused"] } },
   ] };
 }
 
