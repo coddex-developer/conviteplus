@@ -12,7 +12,7 @@ test("matrix enumerates every model, effect and opening without collisions",()=>
  expect(new Set(allMatrix.map(f=>f.id)).size).toBe(allMatrix.length);
  expect(new Set(allMatrix.map(f=>f.key)).size).toBe(allMatrix.length);
  for(const f of allMatrix)expect(f.id).toMatch(/^[a-f0-9]{24}$/);
- expect(selectedMatrix("pilot")).toHaveLength(3);
+ expect(selectedMatrix("pilot")).toHaveLength(5);
  expect(selectedMatrix("fireworks")).toHaveLength(templates.length*openings.length);
  expect(()=>selectedMatrix("invalid")).toThrow();
 });

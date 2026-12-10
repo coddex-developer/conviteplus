@@ -19,6 +19,8 @@ const openingOptions = [
   { value: "none", label: "Sem abertura", description: "O convite aparece imediatamente." },
   { value: "envelope", label: "Envelope interativo", description: "Arraste o lacre para cima e veja o convite sair do envelope." },
   { value: "magic", label: "Revelação mágica", description: "Deslize a estrela para revelar o convite com partículas de brilho." },
+  { value: "can", label: "Abrir latinha", description: "Toque no lacre para ouvir a abertura e revelar o convite." },
+  { value: "pumpkin", label: "Cortar abóboras", description: "Deslize sobre três abóboras lançadas na tela para revelar o convite." },
 ] as const;
 
 export function StudioExperienceSelectors({ design, onChange }: { design: InvitationDesign; onChange: (design: InvitationDesign) => void }) {

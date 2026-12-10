@@ -31,6 +31,7 @@ import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
 import { DEFAULT_INVITATION_DESIGN, invitationReadableInk, INVITATION_FONT_OPTIONS, type InvitationDesign } from "@/lib/invitation-design";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { themedInvitationFonts } from "@/lib/themed-invitation-fonts";
 import { invitationFontVariables } from "@/lib/invitation-fonts";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 export type InvitationViewEvent = {
@@ -467,7 +468,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
 
           <section
             aria-labelledby="invitation-rsvp-title"
-            className="invitation-rsvp-panel"
+            className={"invitation-rsvp-panel" + (invitationDesign.template === "boteco-brasileiro" ? " cp-rsvp-boteco "+themedInvitationFonts : invitationDesign.template === "noite-de-halloween" ? " cp-rsvp-halloween "+themedInvitationFonts : "")}
             style={{
               "--rsvp-card": invitationDesign.colors.card,
               "--rsvp-text": invitationDesign.colors.text,
@@ -507,7 +508,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
             ) : (
               <>
                 <div className="invitation-rsvp-panel__heading">
-                  <h2 id="invitation-rsvp-title">Podemos contar com você?</h2>
+                  <h2 id="invitation-rsvp-title">{invitationDesign.template === "boteco-brasileiro" ? "Confirma aí, parceiro!" : invitationDesign.template === "noite-de-halloween" ? "Confirme sua presença" : "Podemos contar com você?"}</h2>
                   <p>Sua presença tornará esse momento ainda mais especial.</p>
                 </div>
 

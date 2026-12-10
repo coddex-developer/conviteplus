@@ -16,8 +16,8 @@ test("all catalog templates and palettes validate; accent ink stays readable", (
 });
 
 test("all supported template, palette, effect and opening combinations preserve serialized design", () => {
-  assert.equal(d.INVITATION_TEMPLATE_CATALOG.length, 26);
-  const openings = ["none", "envelope", "magic"];
+  assert.equal(d.INVITATION_TEMPLATE_CATALOG.length, 28);
+  const openings = d.INVITATION_OPENINGS;
   let checked = 0;
   for (const template of d.INVITATION_TEMPLATE_CATALOG) {
     const base = d.designForTemplate(d.DEFAULT_INVITATION_DESIGN, template.id);
@@ -34,7 +34,7 @@ test("all supported template, palette, effect and opening combinations preserve 
       }
     }
   }
-  assert.equal(checked, 26 * Object.keys(d.INVITATION_PALETTES).length * d.INVITATION_EFFECTS.length * openings.length);
+  assert.equal(checked, 28 * Object.keys(d.INVITATION_PALETTES).length * d.INVITATION_EFFECTS.length * openings.length);
 });
 test("legacy template identifiers remain readable with original defaults", () => {
   const mappings = {classic: ["casamento", "mel"], celebration: ["aniversario", "coral"], garden: ["cha-de-bebe", "salvia"]};
@@ -47,4 +47,16 @@ test("legacy template identifiers remain readable with original defaults", () =>
     assert.equal(design.opening, "none");
     assert.equal(design.titleFont, "model");
   }
+});
+
+test("interactive themes are models, not occasions, with optional independent openings", () => {
+  for (const [id,occasion,opening] of [["boteco-brasileiro","aniversario","can"],["noite-de-halloween","outros","pumpkin"]]) {
+    const design=d.designForTemplate(d.DEFAULT_INVITATION_DESIGN,id);
+    assert.equal(design.occasion,occasion);
+    assert.equal(design.opening,opening);
+    assert.equal(design.dateDisplay,"both");
+    assert.equal(d.invitationDesignForClient({...design,opening:"none"}).opening,"none");
+    assert.equal(d.invitationDesignForClient({...design,opening:"envelope"}).opening,"envelope");
+  }
+  assert.equal(d.INVITATION_OCCASIONS.length,9);
 });
