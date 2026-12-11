@@ -116,19 +116,22 @@ test("homepage GSAP motion respects pause and reduced motion",async({page})=>{
 test("draft publication shows a credit quote and routes insufficient balance to the offers page",async({page,context})=>{
   requireCI();
   await context.addCookies([{name:"conviteplus_organizer_session",value:"B".repeat(43),url:origin,httpOnly:true,sameSite:"Lax"}]);
-  let balance=5;
-  await page.route("**/api/organizador/checkout?eventId="+draft,route=>route.fulfill({json:{
+  let balance=5, quoteRequests=0;
+  await page.route("**/api/organizador/checkout?view=publication&eventId="+draft,route=>{quoteRequests++;return route.fulfill({json:{
     entitlements:{availableCredits:balance,publicationCreditCost:3,publicationAllowed:balance>=3,benefitKind:balance>=3?"package":null,subscriptionStatus:"inactive",subscription:null,monthlyUsage:{used:0,limit:0},message:"Escolha créditos."},
     event:{eventName:"Convite de teste",published:false},
-  }}));
+  }});});
   await page.goto("/organizador/eventos/"+draft);
   const hero=page.locator("[data-event-hero]");
   await expect(hero.getByRole("link",{name:"Visualizar convite",exact:true})).toHaveCount(0);
+  await expect.poll(()=>quoteRequests).toBe(1);
   await hero.getByRole("button",{name:"Publicar convite",exact:true}).click();
   await expect(page.getByText("Saldo após publicar",{exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"Confirmar publicação",exact:true})).toBeEnabled();
+  expect(quoteRequests).toBe(1);
   await page.getByRole("button",{name:"Agora não",exact:true}).click();
   balance=1;
+  await page.evaluate(()=>window.dispatchEvent(new Event("conviteplus:billing-changed")));
   await hero.getByRole("button",{name:"Publicar convite",exact:true}).click();
   await expect(page.getByText("Seu saldo não é suficiente",{exact:true})).toBeVisible();
   await expect(page.getByText("Créditos que faltam",{exact:true})).toBeVisible();

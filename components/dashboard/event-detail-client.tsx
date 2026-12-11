@@ -328,7 +328,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
               <span>Ajustes</span>
             </Button>
             {organizer && publicationStatus && (
-              <PublicationToggle eventId={eventId} status={publicationStatus ?? "draft"} onChanged={refreshDetails} />
+              <PublicationToggle eventId={eventId} eventSummary={{eventName:event.eventName,image:event.image}} status={publicationStatus ?? "draft"} onChanged={refreshDetails} />
             )}
             {publicationActive && event.published !== false && <Button
               aria-label="Imprimir lista de convidados"

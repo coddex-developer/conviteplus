@@ -73,6 +73,20 @@ async function handleGET(request: NextRequest) {
     if (eventId && !/^[a-f0-9]{24}$/i.test(eventId)) {
       return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento inválido." }, { status: 400 });
     }
+    // Publication confirmation needs neither the payment provider nor the offer catalog.
+    if (eventId && request.nextUrl.searchParams.get("view") === "publication") {
+      const [buyer, event] = await Promise.all([
+        UserDB.findById(scope.userId).select("active role").lean(),
+        EventDB.findOne({ _id: eventId, organizationId: scope.organizationId, archivedAt: null })
+          .select("eventName image localCoverPending published").lean(),
+      ]);
+      if (!buyer || !buyer.active || buyer.role !== "organizer") return organizerAuthorizationError();
+      if (!event) return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento não encontrado." }, { status: 404 });
+      const entitlements = await getBillingEntitlements(scope.organizationId, new mongoose.Types.ObjectId(eventId));
+      return NextResponse.json({ entitlements, event: {
+        eventName: event.eventName, image: event.image, localCoverPending: event.localCoverPending === true, published: event.published !== false,
+      } }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     const mode = await mercadoPagoActiveMode();
     const [buyer, entitlements, offers, checkout] = await Promise.all([
       UserDB.findById(scope.userId).select("login active role").lean(),

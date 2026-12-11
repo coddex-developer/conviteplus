@@ -223,9 +223,14 @@ export async function getBillingEntitlements(
   organizationId: Types.ObjectId,
   eventId?: Types.ObjectId | null,
 ): Promise<BillingEntitlements> {
-  const mode = await mercadoPagoActiveMode();
   const now = new Date();
-  const subscription = await SubscriptionDB.findOne({ organizationId }).lean();
+  const [mode, subscription, event, publicationCreditCost, monthlyUsed] = await Promise.all([
+    mercadoPagoActiveMode(),
+    SubscriptionDB.findOne({ organizationId }).lean(),
+    eventId ? EventDB.findById(eventId).select("organizationId guests published archivedAt billingGrant ticketingMode").lean() : Promise.resolve(null),
+    getPublicationCreditCost(),
+    EventDB.countDocuments({ organizationId, archivedAt: null, published: true, ticketingMode: { $ne: true }, "billingGrant.kind": "monthly" }),
+  ]);
   let subscriptionStatus: BillingEntitlements["subscriptionStatus"] = "inactive";
   if (subscription) {
     if (subscription.revokedAt) subscriptionStatus = "cancelled";
@@ -236,10 +241,6 @@ export async function getBillingEntitlements(
   }
 
   let currentPeopleCapacity = 0;
-  let event = null;
-  if (eventId) {
-    event = await EventDB.findById(eventId).select("organizationId guests published archivedAt billingGrant ticketingMode").lean();
-  }
   if (event && String(event.organizationId) === String(organizationId)) {
     currentPeopleCapacity = await countEventPeople(eventId!);
     if (event.ticketingMode) {
@@ -250,14 +251,6 @@ export async function getBillingEntitlements(
   }
   const people = currentPeopleCapacity;
   const credit = await getAvailablePublicationCredits(organizationId, people);
-  const publicationCreditCost = await getPublicationCreditCost();
-  const monthlyUsed = await EventDB.countDocuments({
-    organizationId,
-    archivedAt: null,
-    published: true,
-    ticketingMode: { $ne: true },
-    "billingGrant.kind": "monthly",
-  });
   const monthlyLimit = subscriptionStatus === "active" || subscriptionStatus === "cancellation_scheduled"
     ? (subscription?.maxActiveEvents === null ? null : subscription?.maxActiveEvents ?? 0)
     : 0;

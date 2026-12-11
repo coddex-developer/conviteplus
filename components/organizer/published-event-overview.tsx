@@ -52,7 +52,7 @@ export function PublishedEventOverview({details:{event,stats},basePath,onSetting
         </div>
         <div data-event-hero-actions className={`col-span-full grid min-w-0 gap-1.5 sm:col-span-1 sm:flex sm:flex-wrap sm:items-center sm:gap-2 ${archived?"grid-cols-1":"grid-cols-[minmax(0,1fr)_minmax(0,1fr)_44px]"}`}>
           {!archived&&<Link className={editClass} href={`${basePath}/editar`} aria-label="Editar evento"><Pencil aria-hidden="true" className="size-4 shrink-0"/><span>Editar<span className="hidden sm:inline"> evento</span></span></Link>}
-          {published||archived?<Link className={viewClass} href={published&&publicInvitationHref?publicInvitationHref:`${basePath}/visualizar`} aria-label="Visualizar convite"><Eye aria-hidden="true" className="size-4 shrink-0"/><span>Visualizar<span className="hidden sm:inline"> convite</span></span></Link>:<PublicationToggle eventId={event._id} status={status} heroClassName={actionBase+" rounded-xl cp-event-secondary"}/>}
+          {published||archived?<Link className={viewClass} href={published&&publicInvitationHref?publicInvitationHref:`${basePath}/visualizar`} aria-label="Visualizar convite"><Eye aria-hidden="true" className="size-4 shrink-0"/><span>Visualizar<span className="hidden sm:inline"> convite</span></span></Link>:<PublicationToggle eventId={event._id} eventSummary={{eventName:event.eventName,image:event.image}} status={status} heroClassName={actionBase+" rounded-xl cp-event-secondary"}/>}
 
           {!archived&&<Button variant="outline" className="size-11 min-w-0 shrink-0 rounded-xl cp-event-secondary p-0" aria-label="Mais opções" onClick={onSettings}><MoreHorizontal aria-hidden="true" className="size-5"/></Button>}
         </div>
