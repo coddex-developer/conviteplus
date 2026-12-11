@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ArrowUpRight, Check, EyeOff, Wallet } from "lucide-react";
 import { CreditCoins } from "@/components/ui/credit-coins";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export type PublicationQuote = {
   availableCredits: number;
@@ -19,7 +20,7 @@ export type PublicationQuoteResponse = {
 };
 
 export async function fetchPublicationQuote(eventId: string, signal?: AbortSignal): Promise<PublicationQuoteResponse> {
-  const response = await fetch("/api/organizador/checkout?eventId="+encodeURIComponent(eventId), {cache:"no-store",signal});
+  const response = await fetch("/api/organizador/checkout?eventId="+encodeURIComponent(eventId)+"&view=publication", {cache:"no-store",signal});
   const result = await response.json() as PublicationQuoteResponse & {message?:string};
   if (!response.ok || !result.entitlements) throw Error(result.message || "Não foi possível consultar o saldo.");
   return result;
@@ -28,15 +29,15 @@ export function hasPublicationSubscription(quote: PublicationQuote) {
   return quote.subscriptionStatus === "active" || quote.subscriptionStatus === "cancellation_scheduled";
 }
 const number = new Intl.NumberFormat("pt-BR");
-export function PublicationBanner({kind,children}:{kind:"publish"|"pause"|"paused"|"insufficient";children:ReactNode}) {
+export function PublicationBanner({kind,children,compact=false}:{kind:"publish"|"pause"|"paused"|"insufficient";children:ReactNode;compact?:boolean}) {
   const warning=kind==="pause"||kind==="insufficient",done=kind==="paused";
   const Icon=kind==="insufficient"?Wallet:kind==="pause"?EyeOff:done?Check:ArrowUpRight;
-  return <header className={`relative isolate flex min-h-32 items-center justify-between gap-2 overflow-hidden border-b border-app-line p-5 pr-8 sm:p-6 ${warning?"bg-app-warning-soft text-app-warning-ink":done?"bg-app-success-soft text-app-success-ink":"bg-app-brand-soft text-app-brand-ink"}`}>
-    <div className="relative z-10 min-w-0 space-y-3">
+  return <header className={`relative isolate flex shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-app-line ${compact?"min-h-20 px-4 py-2 pr-10 sm:px-5":"min-h-32 p-5 pr-8 sm:p-6"} ${warning?"bg-app-warning-soft text-app-warning-ink":done?"bg-app-success-soft text-app-success-ink":"bg-app-brand-soft text-app-brand-ink"}`}>
+    <div className={`relative z-10 min-w-0 ${compact?"space-y-1":"space-y-3"}`}>
       <span className="grid size-10 place-items-center rounded-full bg-app-surface shadow-app-xs"><Icon aria-hidden="true" className="size-5"/></span>
       <p className="text-xs font-bold uppercase tracking-[.12em]">{children}</p>
     </div>
-    <svg aria-hidden="true" viewBox="0 0 190 124" className="pointer-events-none h-28 w-[38%] max-w-44 shrink-0" fill="none">
+    <svg aria-hidden="true" viewBox="0 0 190 124" className={`pointer-events-none w-[38%] max-w-44 shrink-0 ${compact?"h-16 sm:h-20":"h-28"}`} fill="none">
       <circle cx="108" cy="59" r="49" fill="currentColor" opacity=".08"/><circle cx="108" cy="59" r="58" stroke="currentColor" opacity=".14"/>
       <g transform="rotate(-9 92 57)"><rect x="25" y="20" width="119" height="78" rx="12" fill="var(--app-surface)" stroke="currentColor" strokeWidth="1.7"/>
       <path d="M26 29L79 66Q84 70 90 66L143 29M28 90L66 59M142 90L105 59" stroke="currentColor" opacity=".52" strokeWidth="1.6" strokeLinejoin="round"/>
@@ -55,4 +56,18 @@ export function PublicationBalance({quote,mode}:{quote:PublicationQuote;mode:"pu
     <dl className="divide-y divide-app-line px-4">{rows.map(({label,value},i)=><div key={label} className="flex min-w-0 flex-wrap items-baseline justify-between gap-1 py-3"><dt className="text-sm text-app-ink-muted">{label}</dt><dd className={`font-heading text-lg font-bold tabular-nums ${i===2?"text-app-brand-ink":""}`}>{mode==="publish"&&i===1?"−":""}{number.format(value)} <small className="text-xs font-medium">{value===1?"crédito":"créditos"}</small></dd></div>)}</dl>
     <p className="border-t border-app-line px-4 py-2 text-xs text-app-ink-muted">Saldo de créditos compatíveis com este evento.</p>
   </section>;
+}
+
+export function PublicationQuoteSkeleton({showEvent=true}:{showEvent?:boolean}) {
+  return <div role="status" aria-label="Consultando saldo e benefícios" data-publication-skeleton className="space-y-3">
+    <span className="sr-only">Consultando saldo e benefícios…</span>
+    <div aria-hidden="true" className="space-y-3">
+      {showEvent&&<div className="flex min-w-0 items-center gap-3 rounded-xl border border-app-line p-3"><Skeleton className="size-12 shrink-0 rounded-lg motion-reduce:animate-none"/><Skeleton className="h-5 w-3/5 motion-reduce:animate-none"/></div>}
+      <section className="overflow-hidden rounded-2xl border border-app-line bg-app-surface-muted/60">
+        <div className="flex items-center gap-2 border-b border-app-line px-4 py-3"><Skeleton className="size-[30px] shrink-0 rounded-full motion-reduce:animate-none"/><Skeleton className="h-5 w-3/5 motion-reduce:animate-none"/></div>
+        <div className="divide-y divide-app-line px-4">{[0,1,2].map(row=><div key={row} className="flex h-12 items-center justify-between gap-3"><Skeleton className="h-4 w-[45%] motion-reduce:animate-none"/><Skeleton className="h-5 w-[28%] motion-reduce:animate-none"/></div>)}</div>
+        <div className="border-t border-app-line px-4 py-3"><Skeleton className="h-3 w-4/5 motion-reduce:animate-none"/></div>
+      </section>
+    </div>
+  </div>;
 }

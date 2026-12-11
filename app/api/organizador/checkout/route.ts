@@ -73,6 +73,29 @@ async function handleGET(request: NextRequest) {
     if (eventId && !/^[a-f0-9]{24}$/i.test(eventId)) {
       return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento inválido." }, { status: 400 });
     }
+    // Confirmation does not need offers, checkout credentials or provider
+    // availability. Keep the full catalog response for the purchase journey.
+    if (request.nextUrl.searchParams.get("view") === "publication") {
+      if (!eventId) return NextResponse.json({ code: "EVENT_NOT_READY", message: "Informe o evento." }, { status: 400 });
+      const [buyer, event] = await Promise.all([
+        UserDB.findById(scope.userId).select("login active role").lean(),
+        EventDB.findOne({ _id: eventId, organizationId: scope.organizationId, archivedAt: null })
+          .select("_id eventName image localCoverPending published").lean(),
+      ]);
+      if (!buyer || !buyer.active || buyer.role !== "organizer") return organizerAuthorizationError();
+      if (!event) return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento não encontrado." }, { status: 404 });
+      const entitlements = await getBillingEntitlements(scope.organizationId, event._id);
+      return NextResponse.json({
+        entitlements,
+        event: {
+          id: String(event._id),
+          eventName: event.eventName,
+          image: event.image,
+          localCoverPending: event.localCoverPending === true,
+          published: event.published !== false,
+        },
+      }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     const mode = await mercadoPagoActiveMode();
     const [buyer, entitlements, offers, checkout] = await Promise.all([
       UserDB.findById(scope.userId).select("login active role").lean(),

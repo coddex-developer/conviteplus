@@ -117,15 +117,25 @@ test("draft publication shows a credit quote and routes insufficient balance to 
   requireCI();
   await context.addCookies([{name:"conviteplus_organizer_session",value:"B".repeat(43),url:origin,httpOnly:true,sameSite:"Lax"}]);
   let balance=5;
-  await page.route("**/api/organizador/checkout?eventId="+draft,route=>route.fulfill({json:{
+  let releaseQuote=()=>{};
+  const quoteReady=new Promise<void>(resolve=>{releaseQuote=resolve;});
+  await page.route("**/api/organizador/checkout?eventId="+draft+"&view=publication",async route=>{
+    await quoteReady;
+    return route.fulfill({json:{
     entitlements:{availableCredits:balance,publicationCreditCost:3,publicationAllowed:balance>=3,benefitKind:balance>=3?"package":null,subscriptionStatus:"inactive",subscription:null,monthlyUsage:{used:0,limit:0},message:"Escolha créditos."},
     event:{eventName:"Convite de teste",published:false},
-  }}));
+  }});});
   await page.goto("/organizador/eventos/"+draft);
   const hero=page.locator("[data-event-hero]");
   await expect(hero.getByRole("link",{name:"Visualizar convite",exact:true})).toHaveCount(0);
   await hero.getByRole("button",{name:"Publicar convite",exact:true}).click();
+  await expect(page.locator("[data-publication-skeleton]")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Confirmar publicação",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Agora não",exact:true})).toBeInViewport();
+  releaseQuote();
   await expect(page.getByText("Saldo após publicar",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Confirmar publicação",exact:true})).toBeInViewport();
+  await expect(page.getByRole("button",{name:"Agora não",exact:true})).toBeInViewport();
   await expect(page.getByRole("button",{name:"Confirmar publicação",exact:true})).toBeEnabled();
   await page.getByRole("button",{name:"Agora não",exact:true}).click();
   balance=1;

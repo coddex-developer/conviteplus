@@ -263,3 +263,22 @@ body.invitation-studio-open {
     padding-bottom: .45rem;
   }
 }
+
+/* The confirmation body scrolls independently of the persistent actions. */
+.cp-dialog-center > [data-slot="dialog-content"].cp-dialog-panel.cp-publication-flow {
+  display:flex;
+  flex-direction:column;
+  max-width:32rem;
+  overflow:hidden;
+  min-height:0;
+}
+.cp-publication-flow > .cp-publication-scroll {
+  flex:1 1 auto;
+  min-height:0;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+.cp-publication-flow > .cp-publication-actions {
+  padding-bottom:max(.75rem,env(safe-area-inset-bottom));
+}
+.cp-publication-flow [data-slot="dialog-close"] { z-index:2; }

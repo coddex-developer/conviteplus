@@ -21,15 +21,17 @@ async function OrganizerEventDetail({ params }: Props) {
   const { id } = await params;
   const event = await getOrganizerPageEvent(id);
   const publicationStatus = await getEffectivePublicationStatus(event);
-  const scope = await requireOrganizerPage();
-  const showTickets = (await ticketValue("TICKETING_EXPERIMENTAL")) === "true" && Boolean(await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true }));
   if (event.ticketingMode) {
+    const scope = await requireOrganizerPage();
+    const showTickets = (await ticketValue("TICKETING_EXPERIMENTAL")) === "true" && Boolean(await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, role: "owner", active: true }));
     if (!showTickets) return <PageHeader title={event.eventName} description="A gestão de inscrições está disponível para o proprietário da organização." />;
     const data = await organizerEventReport(id);
     return <AppPage as="section" className="space-y-6"><PageHeader eyebrow="Visão geral" title={event.eventName} description="Acompanhe a preparação, as inscrições e as entradas." actions={<Link href={`/organizador/eventos/${id}/relatorio`} className={buttonVariants({ variant: "outline" })}>Ver relatório</Link>} /><EventNextSteps input={data.journey} /><TicketEventDashboard eventId={id} organizationId={String(scope.organizationId)} /></AppPage>;
   }
-  const data = await organizerEventReport(id);
-  return <EventDetailClient eventId={id} organizer publicationStatus={publicationStatus} publicInvitationHref={publicationStatus === "published" ? `/convite/${encodeURIComponent(id)}?token=${encodeURIComponent(createInvitationToken(id))}` : undefined} organizerIntro={<EventNextSteps input={data.journey} />} />;
+  // Preparation is hidden on published and archived invitations. Avoid the
+  // extra reporting and billing queries on the route after publication.
+  const data = publicationStatus === "published" || publicationStatus === "archived" ? null : await organizerEventReport(id);
+  return <EventDetailClient eventId={id} organizer publicationStatus={publicationStatus} publicInvitationHref={publicationStatus === "published" ? `/convite/${encodeURIComponent(id)}?token=${encodeURIComponent(createInvitationToken(id))}` : undefined} organizerIntro={data ? <EventNextSteps input={data.journey} /> : undefined} />;
 }
 
 export default function Page({ params }: Props) {
