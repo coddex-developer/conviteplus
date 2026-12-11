@@ -1,8 +1,30 @@
 "use client";
 import { Check } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ControlButton } from "@/components/ui/controls";
 import { InvitationAppearance } from "@/components/invitation-appearance";
 import { INVITATION_TEMPLATE_CATALOG, OCCASION_CATALOG, designForTemplate, type InvitationDesign, type InvitationTemplateId } from "@/lib/invitation-design";
+
+function TemplateThumbnail({ children }: { children: ReactNode }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = frame.current, content = sheet.current;
+    if (!viewport || !content) return;
+    const fit = () => {
+      const width = content.offsetWidth, height = content.offsetHeight;
+      if (width && height) content.style.setProperty("--studio-thumb-scale",
+        String(Math.min(viewport.clientWidth / width, viewport.clientHeight / height)));
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(viewport); observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={frame} className="studio-template-thumbnail" aria-hidden="true">
+    <div ref={sheet} className="studio-template-sheet">{children}</div>
+  </div>;
+}
 
 export function TemplateGallery({
   templates,
@@ -37,14 +59,14 @@ export function TemplateGallery({
               onClick={() => onSelect(item.id)}
               type="button"
             >
-              <div className="studio-template-thumbnail" aria-hidden="true"><InvitationAppearance
+              <TemplateThumbnail><InvitationAppearance
                 design={designForTemplate(design, item.id)}
                 event={{ ...event, image: undefined }}
                 compact
-              /></div>
+              /></TemplateThumbnail>
               <div className="studio-template-meta flex items-center justify-between gap-2 px-1">
                 <div className="min-w-0">
-                  <strong className="block truncate text-sm">{item.label}</strong>
+                  <strong className="block text-sm">{item.label}</strong>
                   <span className="mt-0.5 block text-xs text-app-ink-muted">
                     {OCCASION_CATALOG.find(({ id }) => id === item.occasion)?.label}
                   </span>
