@@ -723,9 +723,9 @@ export function InvitationStudio({
         needsReconnect={(!ready && saveState === "error") || (editing && sync.status === "error" && !sync.metadata)} />
 
       <div className="studio-workspace">
-        <form onSubmit={submit}>
-          <fieldset disabled={!ready || saving || uploading} className="studio-panel">
-            <div className="studio-stage-content" ref={contentRef} tabIndex={0} role="region" aria-label={steps[step]}>
+        <form onSubmit={submit} className="studio-panel">
+          <div className="studio-stage-content" ref={contentRef} tabIndex={0} role="region" aria-label={steps[step]}>
+            <fieldset disabled={!ready || saving || uploading} className="studio-stage-fields">
             {step === 0 && (
               <>
                 <div className="studio-occasion-grid">
@@ -1164,16 +1164,16 @@ export function InvitationStudio({
             )}
 
             {error && <p data-studio-error role="alert" className="rounded-xl bg-app-danger-soft px-4 py-3 text-sm text-app-danger-ink">{error}</p>}
+            </fieldset>
             </div>
             <div className="studio-navigation">
-              {step > 0 ? <Button onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
+              {step > 0 ? <Button disabled={!ready || saving || uploading || Boolean(createdEventId)} onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
               <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>
               <Button disabled={saving || uploading || !ready || Boolean(createdEventId)} type={step === reviewStep ? "button" : "submit"} onClick={step === reviewStep ? openFinalization : undefined}>
                 {saving ? "Salvando…" : step === reviewStep ? "Finalizar convite" : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
                 {step < reviewStep && <ArrowRight />}
               </Button>
             </div>
-          </fieldset>
         </form>
 
       </div>
