@@ -6,5 +6,5 @@ export function publicSiteOrigin() {
     return url.protocol === "https:" && !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash ? url.origin : null;
   } catch { return null; }
 }
-export const homeTitle = "Convites digitais personalizados com confirmação de presença | ConvitePlus";
-export const homeDescription = "Crie convites digitais para casamentos, aniversários, chá de bebê e outras celebrações. Personalize, compartilhe por link e acompanhe confirmações de presença.";
+export const homeTitle = "Convites digitais interativos com confirmação de presença | ConvitePlus";
+export const homeDescription = "Crie convites digitais para casamentos, aniversários, chá de bebê e outras celebrações. Compartilhe por link e acompanhe confirmações de presença.";

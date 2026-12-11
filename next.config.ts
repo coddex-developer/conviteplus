@@ -48,6 +48,7 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    qualities: [75, 90, 100],
     remotePatterns: [
       { protocol: "https", hostname: "upload.wikimedia.org", pathname: "/wikipedia/commons/c/cc/Google_Ads_icon.svg" },
       { protocol: "https", hostname: "upload.wikimedia.org", pathname: "/wikipedia/commons/0/05/Meta_Platforms_Inc._logo_*.svg" },

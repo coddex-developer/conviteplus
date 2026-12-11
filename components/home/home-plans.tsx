@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cache } from "react";
 import { connection } from "next/server";
 import { ArrowUpRight, Check, Coins, Crown } from "lucide-react";
 import dbConnect from "@/lib/mongodb";
@@ -9,18 +10,31 @@ import { formatBrl } from "@/lib/billing-display";
 import { offerBenefits } from "@/lib/billing/offer-benefits";
 import { PlanDescription } from "@/components/billing/plan-description";
 
-export async function HomePlans(){
+const getHomeOffers=cache(async()=>{
   await connection();
   try {
     await dbConnect();
     const catalog=await getBillingCatalog();
+    if(!catalog.packages.length&&!catalog.monthly.length)return null;
     const {availability}=await getMercadoPagoCheckout(catalog.mode);
     const cost=await getPublicationCreditCost();
     const groups=[{monthly:false,offers:catalog.packages,available:availability.package},{monthly:true,offers:catalog.monthly,available:availability.monthly}];
-    if(!groups.some(group=>group.offers.length))return <p className="cp-home-notice">Ainda não há ofertas disponíveis. Você pode criar e personalizar seu convite gratuitamente.</p>;
-    return <div className="cp-home-offers">
+    return {catalog,cost,groups:groups.filter(group=>group.offers.length>0)};
+  }catch{console.error("home_catalog_unavailable");return null;}
+});
+export async function HomePlanLink(){
+  return (await getHomeOffers())?<a href="#planos">Planos</a>:null;
+}
+export async function HomePlans(){
+  const data=await getHomeOffers();
+  if(!data)return null;
+  const {catalog,cost,groups}=data;
+  return <section id="planos" className="cp-home-section cp-home-plans" aria-labelledby="home-plans-title"><div className="cp-home-wrap">
+      <p className="cp-home-kicker">Sua escolha, seu momento</p><h2 id="home-plans-title" className="cp-home-heading">Crie primeiro. <em>Decida depois.</em></h2>
+      <p className="cp-home-lead">Comece gratuitamente. Conheça as ofertas disponíveis para publicar seus convites.</p>
+      <div className="cp-home-offers" data-group-count={groups.length}>
       {catalog.mode==="test"&&<p role="status" className="cp-home-notice">A contratação está no modo de teste.</p>}
-      {groups.filter(group=>group.offers.length).map(({monthly,offers,available})=><section key={String(monthly)} className="cp-home-offer-group">
+      {groups.map(({monthly,offers,available})=><section key={String(monthly)} className="cp-home-offer-group">
         <div className="cp-home-offer-title">{monthly?<Crown size={25}/>:<Coins size={25}/>}<div><h3>{monthly?"Assinaturas mensais":"Créditos avulsos"}</h3><p>{monthly?"Benefícios recorrentes conforme o plano.":"Pagamento único. "+cost+" "+(cost===1?"crédito":"créditos")+" por publicação avulsa."}</p></div></div>
         <div className="cp-home-offer-grid">{offers.map(plan=>{
           const params=new URLSearchParams({tipo:monthly?"mensal":"creditos",plano:String(plan._id)});
@@ -34,6 +48,5 @@ export async function HomePlans(){
           </article>;
         })}</div>
       </section>)}
-    </div>;
-  } catch {console.error("home_catalog_unavailable");return <p role="status" className="cp-home-notice">Não foi possível consultar os planos agora. <Link href="/entrar">Acesse sua conta para tentar novamente.</Link></p>;}
+    </div></div></section>;
 }
