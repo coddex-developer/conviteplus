@@ -220,3 +220,12 @@
 .cp-checkout-notice__art { position:absolute; right:.35rem; top:.35rem; width:min(56%,15rem); color:var(--app-warning-ink); pointer-events:none; opacity:.78; }
 .cp-checkout-notice__art svg { display:block; width:100%; height:auto; }
 .cp-checkout-notice [data-slot="dialog-close"] { z-index:2; background:var(--app-surface); }
+
+
+/* The invitation editor fills the space under the dashboard header. Keep
+   the page, sidebar and footer independent of the stage's vertical scroll. */
+body.invitation-studio-open { overflow: hidden; }
+body.invitation-studio-open [data-app-shell="organizer"] { height: 100dvh; min-height: 0; overflow: hidden; }
+body.invitation-studio-open [data-dashboard-column] { height: 100%; min-height: 0; padding-bottom: 0; overflow: hidden; }
+body.invitation-studio-open [data-shell-topbar] { flex-shrink: 0; }
+body.invitation-studio-open [data-dashboard-content] { display: flex; flex-direction: column; flex: 1 1 0%; min-height: 0; padding: 0; overflow: hidden; }
