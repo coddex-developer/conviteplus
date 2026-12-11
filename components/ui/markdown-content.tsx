@@ -65,8 +65,8 @@ export function MarkdownContent({ content, variant = "default", className = "" }
     <div className={`min-w-0 space-y-2 break-words text-sm leading-6 [&_p+p]:mt-2 ${className}`}>
       <ReactMarkdown
         components={markdownComponents}
+        rehypePlugins={[planInlineFormatting]}
         {...(plan ? {
-          rehypePlugins: [planInlineFormatting],
           allowedElements: planElements,
           unwrapDisallowed: true,
           skipHtml: true,
