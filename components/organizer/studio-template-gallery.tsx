@@ -10,7 +10,6 @@ export function TemplateGallery({
   design,
   event,
   onSelect,
-  onZoom,
 }: {
   templates: typeof INVITATION_TEMPLATE_CATALOG;
   selected: InvitationTemplateId | null;
@@ -25,7 +24,6 @@ export function TemplateGallery({
     image?: string;
   };
   onSelect: (id: InvitationTemplateId) => void;
-  onZoom: (id: InvitationTemplateId) => void;
 }) {
   return (
     <div className="studio-template-grid">
@@ -39,12 +37,12 @@ export function TemplateGallery({
               onClick={() => onSelect(item.id)}
               type="button"
             >
-              <InvitationAppearance
+              <div className="studio-template-thumbnail" aria-hidden="true"><InvitationAppearance
                 design={designForTemplate(design, item.id)}
                 event={{ ...event, image: undefined }}
                 compact
-              />
-              <div className="flex items-center justify-between gap-2 px-1 pt-3">
+              /></div>
+              <div className="studio-template-meta flex items-center justify-between gap-2 px-1">
                 <div className="min-w-0">
                   <strong className="block truncate text-sm">{item.label}</strong>
                   <span className="mt-0.5 block text-xs text-app-ink-muted">
@@ -58,9 +56,6 @@ export function TemplateGallery({
                   {active && <Check className="size-3.5" />}
                 </span>
               </div>
-            </ControlButton>
-            <ControlButton className="studio-template-card__zoom" onClick={() => onZoom(item.id)} type="button">
-              Ampliar modelo
             </ControlButton>
           </article>
         );
