@@ -5,11 +5,11 @@ import { EyeOff, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
-import { PublicationBanner, PublicationBalance, fetchPublicationQuote, hasPublicationSubscription, type PublicationQuote } from "@/components/billing/publication-visual";
+import { PublicationBanner, PublicationBalance, fetchPublicationQuote, hasPublicationSubscription, type PublicationQuote, type PublicationQuoteResponse } from "@/components/billing/publication-visual";
 import type { EffectivePublicationStatus } from "@/lib/event-publication-status";
 
-export function PublicationToggle({eventId,status,onChanged,heroClassName,onlyUnpublish=false}:{
-  eventId:string;status:EffectivePublicationStatus;onChanged?:()=>void;heroClassName?:string;onlyUnpublish?:boolean;
+export function PublicationToggle({eventId,status,onChanged,heroClassName,onlyUnpublish=false,eventSummary}:{
+  eventId:string;status:EffectivePublicationStatus;onChanged?:()=>void;heroClassName?:string;onlyUnpublish?:boolean;eventSummary?:PublicationQuoteResponse["event"];
 }) {
   const router=useRouter();
   const [phase,setPhase]=useState<"closed"|"confirm"|"done">("closed");
@@ -63,6 +63,6 @@ export function PublicationToggle({eventId,status,onChanged,heroClassName,onlyUn
         </div>
       </DialogContent>
     </Dialog>
-    {!onlyUnpublish&&<PublicationPaywall eventId={eventId} open={paywallOpen} onOpenChange={setPaywallOpen}/>}
+    {!onlyUnpublish&&!isPublished&&<PublicationPaywall key={eventId} eventId={eventId} open={paywallOpen} onOpenChange={setPaywallOpen} prefetch initialEvent={eventSummary} onPublished={()=>{setPaywallOpen(false);router.refresh();onChanged?.();}}/>}
   </>;
 }
