@@ -59,7 +59,7 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,cancel
   },[eventId,open,reload]);
   const quote=data?.entitlements;
   const monthly=quote&&hasPublicationSubscription(quote);
-  const already=quote?.existingPublicationRight===true||data?.event?.published===true;
+  const already=quote?.existingPublicationRight===true;
   const canMonthly=quote?.publicationAllowed&&quote.benefitKind==="monthly"&&!already;
   const canCredit=quote?.publicationAllowed&&quote.benefitKind==="package"&&!already&&quote.availableCredits>=quote.publicationCreditCost;
   const insufficient=!!quote&&!monthly&&!already&&quote.availableCredits<quote.publicationCreditCost;
