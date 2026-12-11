@@ -138,12 +138,15 @@ function publicationIssueMessage(issue: StudioPublicationIssue, label?: string) 
 
 export function InvitationStudio({
   organizationId,
-  initialEvent,
+  initialEvent: serverEvent,
 }: {
   organizationId: string;
   initialEvent?: InvitationStudioEvent;
 }) {
   const router = useRouter();
+  // Once a local creation becomes a server draft, keep this editor mounted.
+  const [connectedEvent, setConnectedEvent] = useState<InvitationStudioEvent | null>(null);
+  const initialEvent = connectedEvent ?? serverEvent;
   const editing = Boolean(initialEvent);
   const storageKey = `conviteplus:invitation-draft:${organizationId}:${initialEvent?.id ?? "new"}`;
   const imageStorageKey = initialEvent ? pendingCoverKey(initialEvent.id) : storageKey;
@@ -176,6 +179,8 @@ export function InvitationStudio({
   const [customizeTab, setCustomizeTab] = useState<"appearance" | "content">("appearance");
   const [catalogFilter, setCatalogFilter] = useState<"recommended" | "all">("recommended");
   const [createdEventId, setCreatedEventId] = useState("");
+  const [preparedEvent, setPreparedEvent] = useState<InvitationStudioEvent | null>(null);
+  const resumeReview = useRef(false);
   const sync = useStudioDraft({ eventId: initialEvent?.id, draft, ready, paused: saving || Boolean(createdEventId) });
   const { initialize: initializeDraft } = sync;
   const history = useStudioHistory();
@@ -346,11 +351,12 @@ export function InvitationStudio({
   }, []);
 
   useEffect(() => {
+    if (createdEventId) return;
     let active = true;
     const timer = window.setTimeout(async () => {
       let hydrated = false;
       try {
-        let saved: { draft?: Draft; step?: number; furthestStep?: number; invitationVersion?: number; flowVersion?: number; draftVersion?: number; baseFingerprint?: string } | null = null;
+        let saved: { draft?: Draft; step?: number; furthestStep?: number; invitationVersion?: number; flowVersion?: number; draftVersion?: number; baseFingerprint?: string; resumeReview?: boolean } | null = null;
         try { saved = JSON.parse(localStorage.getItem(storageKey) ?? "null"); }
         catch { if (active) setSaveState("error"); }
         const design = invitationDesignForClient(saved?.draft?.design);
@@ -373,7 +379,11 @@ export function InvitationStudio({
         if (loaded.draft.localCoverPending && !isLocalCover(cover?.dataUrl ?? "")) {
           setError("O texto do rascunho foi recuperado. A foto local não está disponível; escolha a imagem novamente antes de publicar.");
         }
-        if (saved?.draft && design && compatibleEdit && !loaded.recoveredElsewhere) {
+        if (initialEvent && (resumeReview.current || saved?.resumeReview === true) && loaded.draft.occasionSelected && loaded.draft.templateSelected) {
+          setStep(reviewStep);
+          setFurthestStep(reviewStep);
+          resumeReview.current = false;
+        } else if (saved?.draft && design && compatibleEdit && !loaded.recoveredElsewhere) {
           const migrate = (value: number) => saved.flowVersion === 2 ? value : ([0, 2, 1, 5, 7][value] ?? 0);
           const restoredStep = Math.min(Math.max(migrate(saved.step ?? 0), 0), reviewStep);
           setStep(restoredStep);
@@ -391,7 +401,7 @@ export function InvitationStudio({
       }
     }, 0);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [initialEvent, storageKey, imageStorageKey, initializeDraft]);
+  }, [initialEvent, storageKey, imageStorageKey, initializeDraft, createdEventId]);
 
   useEffect(() => {
     let active = true;
@@ -812,7 +822,8 @@ export function InvitationStudio({
         return;
       }
       const result = await response.json() as {
-        event?: { _id: string };
+        event?: { _id: string; invitationVersion?: number };
+        version?: number;
         message?: string;
         issues?: StudioPublicationIssue[];
         code?: string;
@@ -850,9 +861,28 @@ export function InvitationStudio({
       if (publishExistingDesign) {
         toast.success("Convite publicado atualizado.");
         router.replace(`/organizador/eventos/${id}`);
+        return;
       }
-      // For an unpublished event, the ID opens the existing credit/plan
-      // confirmation. Only that confirmation can request publication.
+      const persisted: InvitationStudioEvent = {
+        id,
+        invitationVersion: result.version ?? result.event.invitationVersion ?? (initialEvent ? initialEvent.invitationVersion + 1 : 0),
+        published: false,
+        draft: { ...draft, image: finalImage, locationUrl: eventFields.locationUrl },
+      };
+      setPreparedEvent(persisted);
+      // This is navigation metadata, not a competing copy of the server draft.
+      // It also preserves step 8 if the user refreshes the browser.
+      try {
+        localStorage.setItem(`conviteplus:invitation-draft:${organizationId}:${id}`, JSON.stringify({
+          flowVersion: 2, step: reviewStep, furthestStep: reviewStep,
+          invitationVersion: persisted.invitationVersion, resumeReview: true,
+        }));
+      } catch { /* The server draft is already committed. */ }
+      if (!initialEvent) {
+        // Give the saved event its canonical editing URL without a page load.
+        window.history.replaceState(null, "", `/organizador/eventos/${id}/editar`);
+      }
+      // Only the financial confirmation may request actual publication.
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Não foi possível salvar o convite.");
     } finally {
@@ -860,6 +890,20 @@ export function InvitationStudio({
       setSaving(false);
       setUploading(false);
     }
+  }
+
+  function closePublication() {
+    if (!preparedEvent) return;
+    // Close immediately and keep the review visible. Reconnect to the saved
+    // event's latest CAS metadata and assigned gift IDs before enabling edits.
+    resumeReview.current = true;
+    setReady(false);
+    setConnectedEvent(preparedEvent);
+    setPreparedEvent(null);
+    setCreatedEventId("");
+    setStep(reviewStep);
+    setFurthestStep(reviewStep);
+    history.reset();
   }
 
   return (
@@ -1377,17 +1421,14 @@ export function InvitationStudio({
 
       {giftEditor&&<GiftEditor item={giftEditor.index===undefined?undefined:draft.gifts[giftEditor.index]} onClose={()=>setGiftEditor(null)} onSave={gift=>{update({gifts:giftEditor.index===undefined?[...draft.gifts,gift]:draft.gifts.map((item,index)=>index===giftEditor.index?gift:item)});}}/>}
       {cropFile && <StudioImageCrop file={cropFile} onClose={() => setCropFile(null)} onApply={applyCrop} />}
-      {createdEventId && !published && !saving && (
+      {createdEventId && preparedEvent && !published && !saving && (
         <PublicationPaywall
           eventId={createdEventId}
-          onOpenChange={(open) => {
-            if (!open) {
-              // The server draft already exists. Reload its latest version on
-              // return to editing, including when it is the current route.
-              window.location.replace(`/organizador/eventos/${createdEventId}/editar`);
-            }
+          onOpenChange={(open) => { if (!open) closePublication(); }}
+          onPublished={() => {
+            try { localStorage.removeItem(`conviteplus:invitation-draft:${organizationId}:${createdEventId}`); } catch { /* Published on the server. */ }
+            router.replace(`/organizador/eventos/${createdEventId}`);
           }}
-          onPublished={() => router.replace(`/organizador/eventos/${createdEventId}`)}
           cancelLabel="Voltar à edição"
           open
         />
