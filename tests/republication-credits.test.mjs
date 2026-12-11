@@ -9,6 +9,8 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
   const ledger = [];
   let charged = 0;
   let configuredCost = 2;
+  let draftCount = 0;
+  const existingDraft = { _id: eventId, eventName: event.eventName, dateOfEvent: event.dateOfEvent };
   const EventPublication = {
     findOne: () => ({ session: () => ({ lean: async () => publication }) }),
     find: () => ({ select: () => ({ session: () => ({ lean: async () => [publication] }), lean: async () => [publication] }) }),
@@ -21,6 +23,8 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
     '@/models/OrganizationDB': { updateOne: async () => ({ matchedCount: 1 }) },
     '@/models/EventDB': {
       findOne: () => ({ session: async () => event }),
+      countDocuments: () => ({ session: async () => draftCount }),
+      find: () => ({ select: () => ({ sort: () => ({ limit: () => ({ session: () => ({ lean: async () => [existingDraft] }) }) }) }) }),
       findById: () => ({ select: () => ({ session: () => ({ lean: async () => event }) }) }),
       updateOne: async (_filter, update) => { if (update.$set) Object.assign(event, update.$set); },
     },
@@ -46,6 +50,31 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
   vi.doMock("@/models/BillingLedgerDB", () => ({ default: deps["@/models/BillingLedgerDB"] }));
   const billing = await import("@/lib/billing");
   assert.equal((await billing.getAvailablePublicationCredits(org)).available, 30008);
+
+  // The free quota must not block a paying customer from reaching confirmation.
+  const oldLimit = process.env.CONVITEPLUS_FREE_DRAFT_LIMIT;
+  process.env.CONVITEPLUS_FREE_DRAFT_LIMIT = "1";
+  try {
+    draftCount = 1;
+    await billing.requireEventCapacity(org, {});
+    assert.equal(charged, 0);
+    assert.equal(ledger.length, 0);
+    charges[0].packageCreditGrant = 3; // Two used, one available, cost is two.
+    await assert.rejects(billing.requireEventCapacity(org, {}), error =>
+      error.code === 'FREE_DRAFT_LIMIT_REACHED' &&
+      error.details.availableCredits === 1 &&
+      error.details.publicationCreditCost === 2 &&
+      error.details.existingDrafts[0].id === String(eventId));
+    assert.equal(charged, 0);
+    draftCount = 0;
+    await billing.requireEventCapacity(org, {});
+    assert.equal(charged, 0);
+    assert.equal(ledger.length, 0);
+  } finally {
+    charges[0].packageCreditGrant = 30010;
+    if (oldLimit === undefined) delete process.env.CONVITEPLUS_FREE_DRAFT_LIMIT;
+    else process.env.CONVITEPLUS_FREE_DRAFT_LIMIT = oldLimit;
+  }
   await billing.activateEventPublication(org, eventId, {}, 'package');
   assert.equal((await billing.getAvailablePublicationCredits(org)).available, 30006);
   assert.equal(charged, 2);
