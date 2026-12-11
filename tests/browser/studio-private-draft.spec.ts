@@ -168,7 +168,22 @@ test("new invitation goes directly to the credit quote and exposes API validatio
     if (location.pathname.endsWith("/novo")) localStorage.setItem(key, JSON.stringify({ draft: snapshot, step: 7, furthestStep: 7, flowVersion: 2 }));
   }, { key: storageKey, snapshot: draft });
 
-  let creates = 0, publishes = 0;
+  let creates = 0, publishes = 0, edits = 0;
+  let remote: StudioDraftState = { ...state, published: false, current: draft, snapshot: null, version: 0, invitationVersion: 0, conflict: false };
+  await page.route("**/api/organizador/eventos/" + studio.eventId + "/studio", async route => {
+    const method = route.request().method();
+    if (method === "GET") return route.fulfill({ json: remote });
+    if (method === "PUT") {
+      remote = { ...remote, snapshot: route.request().postDataJSON().snapshot, version: remote.version + 1 };
+      return route.fulfill({ json: { version: remote.version, baseFingerprint: remote.baseFingerprint, updatedAt: new Date().toISOString() } });
+    }
+    if (method === "PATCH") {
+      edits += 1;
+      remote = { ...remote, current: remote.snapshot ?? remote.current, snapshot: null, invitationVersion: remote.invitationVersion + 1, version: remote.version + 1 };
+      return route.fulfill({ json: { version: remote.invitationVersion, event: { _id: String(studio.eventId), invitationVersion: remote.invitationVersion } } });
+    }
+    return route.continue();
+  });
   await page.route("**/api/organizador/eventos", async route => {
     if (route.request().method() !== "POST") return route.continue();
     creates += 1;
@@ -204,6 +219,36 @@ test("new invitation goes directly to the credit quote and exposes API validatio
   await expect(quote.getByRole("button", { name: "Voltar à edição", exact: true })).toBeVisible();
   await expect(quote.getByText("Como deseja finalizar o convite?", { exact: true })).toHaveCount(0);
   expect(creates).toBe(2);
+  expect(publishes).toBe(0);
+  // Both cancel controls must close the dialog in place; reopening reuses
+  // the persisted event rather than creating another server draft.
+  await page.evaluate(() => { document.documentElement.dataset.reviewProbe = "same-document"; });
+  const editUrl = page.url();
+  await quote.locator('[data-slot="dialog-close"]').click();
+  await expect(quote).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Revisar", exact: true })).toBeVisible();
+  await expect(page.locator(".studio-navigation__progress")).toHaveText("8 de 8");
+  await expect(publish).toBeEnabled();
+  expect(page.url()).toBe(editUrl);
+  await expect(page.locator("html")).toHaveAttribute("data-review-probe", "same-document");
+  await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Evento/ }).click();
+  const eventName = page.getByRole("textbox", { name: "Nome do evento", exact: true });
+  await eventName.fill("Convite revisado depois de cancelar");
+  await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Revisar/ }).click();
+  await publish.click();
+  await expect(quote.getByRole("button", { name: "Confirmar publicação", exact: true })).toBeEnabled();
+  await quote.getByRole("button", { name: "Voltar à edição", exact: true }).click();
+  await expect(quote).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Revisar", exact: true })).toBeVisible();
+  await expect(page.locator(".studio-navigation__progress")).toHaveText("8 de 8");
+  await expect(publish).toBeEnabled();
+  expect(page.url()).toBe(editUrl);
+  await expect(page.locator("html")).toHaveAttribute("data-review-probe", "same-document");
+  await expect(page.getByRole("region", { name: "Revisar", exact: true })).toContainText("Convite revisado depois de cancelar");
+  await publish.click();
+  await expect(quote.getByRole("button", { name: "Confirmar publicação", exact: true })).toBeEnabled();
+  expect(creates).toBe(2);
+  expect(edits).toBe(2);
   expect(publishes).toBe(0);
   await quote.getByRole("button", { name: "Confirmar publicação", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/organizador/eventos/${studio.eventId}$`));
