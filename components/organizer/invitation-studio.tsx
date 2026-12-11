@@ -29,6 +29,7 @@ import { InvitationView } from "@/components/invitation-view";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
+import { fetchPublicationQuote, type PublicationQuoteResponse } from "@/components/billing/publication-visual";
 import { StudioExperienceSelectors } from "@/components/organizer/studio-experience-selectors";
 import { GiftEditor, giftPayload } from "@/components/organizer/gift-editor";
 import { GiftItemSummary } from "@/components/gift-list";
@@ -129,6 +130,8 @@ export function InvitationStudio({
   const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [createdEventId, setCreatedEventId] = useState("");
   const [publishAfterCreation, setPublishAfterCreation] = useState(false);
+  const [preparedQuote, setPreparedQuote] = useState<Promise<PublicationQuoteResponse>>();
+  const finalizing = useRef(false);
   const sync = useStudioDraft({ eventId: initialEvent?.id, draft, ready, paused: saving });
   const { initialize: initializeDraft } = sync;
   const history = useStudioHistory();
@@ -570,13 +573,15 @@ export function InvitationStudio({
   }
 
   async function createEventDraft(publishAfter: boolean) {
-    if (saving || uploading || createdEventId) return;
+    if (finalizing.current || saving || uploading || createdEventId) return;
+    finalizing.current = true;
     setSaving(true);
     setError("");
     try {
       const privateState = initialEvent ? await sync.flush(draft) : null;
       if (initialEvent && !publishAfter) {
-        setFinalizeOpen(false); toast.success("Rascunho salvo. Publique quando terminar de revisar.");
+        router.replace(`/organizador/eventos/${initialEvent.id}`);
+        toast.success("Rascunho salvo. Publique quando terminar de revisar.");
         return;
       }
       const endpoint = initialEvent
@@ -642,6 +647,9 @@ export function InvitationStudio({
       if (!response.ok || !result.event?._id) {
         throw new Error(result.message ?? result.issues?.[0]?.message ?? "Não foi possível salvar o convite.");
       }
+      const quoteRequest = publishAfter && !publishExistingDesign ? fetchPublicationQuote(result.event._id) : undefined;
+      // The quote can arrive while the browser transfers the local cover.
+      void quoteRequest?.catch(() => {});
       if (draft.localCoverPending && !publishExistingDesign) {
         const cover = await readLocalCover(imageStorageKey);
         if (!cover) throw new Error("A foto local não está disponível. Abra o estúdio novamente para concluir.");
@@ -656,25 +664,27 @@ export function InvitationStudio({
         }
       }
       if (!draft.localCoverPending || publishExistingDesign || imageStorageKey !== pendingCoverKey(result.event._id)) {
-        await removeLocalCover(imageStorageKey).catch(() => {});
+        void removeLocalCover(imageStorageKey).catch(() => {});
       }
-      localStorage.removeItem(storageKey);
+      try { localStorage.removeItem(storageKey); } catch { /* Server already saved the event. */ }
       setFinalizeOpen(false);
       if (initialEvent && publishExistingDesign) {
-        toast.success("Convite publicado atualizado.");
         router.replace(`/organizador/eventos/${initialEvent.id}`);
+        toast.success("Convite publicado atualizado.");
         return;
       }
       if (publishAfter) {
+        setPreparedQuote(quoteRequest);
         setCreatedEventId(result.event._id);
         setPublishAfterCreation(true);
         return;
       }
-      toast.success(editing ? "Alterações salvas." : "Convite salvo como rascunho.");
       router.replace(`/organizador/eventos/${result.event._id}`);
+      toast.success(editing ? "Alterações salvas." : "Convite salvo como rascunho.");
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Não foi possível salvar o convite.");
     } finally {
+      finalizing.current = false;
       setSaving(false);
       setUploading(false);
     }
@@ -1248,11 +1258,11 @@ export function InvitationStudio({
           </DialogHeader>
           <div className="studio-finalize-options">
             {<ControlButton disabled={saving} onClick={() => void createEventDraft(false)} type="button">
-              <span>Salvar como rascunho</span>
+              <span>{saving ? "Salvando…" : "Salvar como rascunho"}</span>
               <small>Guarda o evento para continuar depois, sem consumir créditos.</small>
             </ControlButton>}
             {<ControlButton disabled={saving} onClick={() => void createEventDraft(true)} type="button">
-              <span>{published ? "Salvar e atualizar convite" : "Publicar convite"}</span>
+              <span>{saving ? "Processando…" : published ? "Salvar e atualizar convite" : "Publicar convite"}</span>
               <small>
                 {published
                   ? "Aplica dados, design e presentes de uma vez ao convite no ar, mantendo respostas e link."
@@ -1294,7 +1304,11 @@ export function InvitationStudio({
       {cropFile && <StudioImageCrop file={cropFile} onClose={() => setCropFile(null)} onApply={applyCrop} />}
       {createdEventId && (
         <PublicationPaywall
+          key={createdEventId}
           eventId={createdEventId}
+          initialEvent={{eventName:draft.eventName,image:draft.image||template.photo,localCoverPending:draft.localCoverPending}}
+          preparedQuote={preparedQuote}
+          onPublished={() => router.replace(`/organizador/eventos/${createdEventId}`)}
           onOpenChange={(open) => {
             setPublishAfterCreation(open);
             if (!open) {
