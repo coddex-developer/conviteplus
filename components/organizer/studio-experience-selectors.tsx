@@ -78,7 +78,7 @@ export function StudioExperienceSelectors({ design, onChange }: { design: Invita
       <ControlSelect id="studio-background-motion" value={design.backgroundMotion} onChange={event=>onChange({...design,backgroundMotion:event.target.value as InvitationDesign["backgroundMotion"]})}>
         {INVITATION_BACKGROUND_MOTIONS.map(value=><option key={value} value={value}>{backgroundLabels[value]}</option>)}
       </ControlSelect>
-      <p className="text-xs text-app-ink-muted">Movimento contínuo, independente do modelo, da abertura e do efeito de confirmação. Veja na prévia do convite.</p>
+      <p className="text-xs text-app-ink-muted">Movimento contínuo, independente do modelo, da abertura e do efeito de confirmação.</p>
     </div>
   </div>;
 }
