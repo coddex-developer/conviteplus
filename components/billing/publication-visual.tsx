@@ -19,7 +19,7 @@ export type PublicationQuoteResponse = {
 };
 
 export async function fetchPublicationQuote(eventId: string, signal?: AbortSignal): Promise<PublicationQuoteResponse> {
-  const response = await fetch("/api/organizador/checkout?eventId="+encodeURIComponent(eventId), {cache:"no-store",signal});
+  const response = await fetch("/api/organizador/checkout?view=publication&eventId="+encodeURIComponent(eventId), {cache:"no-store",signal});
   const result = await response.json() as PublicationQuoteResponse & {message?:string};
   if (!response.ok || !result.entitlements) throw Error(result.message || "Não foi possível consultar o saldo.");
   return result;
