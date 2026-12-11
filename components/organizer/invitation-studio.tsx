@@ -55,6 +55,7 @@ import {
 } from "@/lib/invitation-design";
 import { DatePicker } from "@/components/ui/date-picker";
 import { RichTextEditor } from "@/components/ui/rich-text/rich-text-editor";
+import { MarkdownTextarea } from "@/components/ui/markdown-textarea";
 import { validateEventSchedule } from "@/lib/event-schedule";
 import { dateStringInTimeZone, parseEventDateTime } from "@/lib/timezone";
 
@@ -214,8 +215,72 @@ export function InvitationStudio({
       );
 
   useEffect(() => {
-    document.body.classList.add("invitation-studio-open");
-    return () => document.body.classList.remove("invitation-studio-open");
+    const body = document.body;
+    const root = document.documentElement;
+    const shell = contentRef.current?.closest<HTMLElement>('[data-app-shell="organizer"]');
+    const viewport = window.visualViewport;
+    const mobile = window.matchMedia("(max-width: 1023px), (pointer: coarse)");
+    let frame = 0;
+    let fullHeight = 0, previousWidth = 0;
+    body.classList.add("invitation-studio-open");
+    root.classList.add("invitation-studio-viewport");
+    function measure() {
+      frame = 0;
+      if (shell) root.style.setProperty("--studio-viewport-background", getComputedStyle(shell).backgroundColor);
+      if (!mobile.matches || !viewport) {
+        root.style.removeProperty("--studio-viewport-height");
+        root.style.removeProperty("--studio-viewport-top");
+        body.classList.remove("studio-keyboard-open");
+        return;
+      }
+      // Do not interfere with accessibility zoom.
+      if (Math.abs(viewport.scale - 1) > .02) return;
+      const width = Math.round(viewport.width), height = Math.round(viewport.height);
+      const stage = contentRef.current;
+      const active = document.activeElement;
+      const editing = active instanceof HTMLElement && !!stage?.contains(active) &&
+        (active.isContentEditable || active.matches('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="file"]):not([type="range"]):not([type="color"])'));
+      if (Math.abs(width - previousWidth) > 40) { fullHeight = 0; previousWidth = width; }
+      fullHeight = Math.max(fullHeight, height, window.innerHeight, root.clientHeight);
+      const keyboard = editing && fullHeight - height > 120;
+      root.style.setProperty("--studio-viewport-height", height + "px");
+      root.style.setProperty("--studio-viewport-top", Math.max(0, viewport.offsetTop) + "px");
+      body.classList.toggle("studio-keyboard-open", keyboard);
+      if (keyboard && stage && active instanceof HTMLElement) {
+        const bounds = stage.getBoundingClientRect();
+        let target = active.getBoundingClientRect();
+        const selection = window.getSelection();
+        if (active.isContentEditable && selection?.rangeCount && active.contains(selection.anchorNode)) {
+          const caret = selection.getRangeAt(0).getBoundingClientRect();
+          if (caret.height > 0) target = caret;
+        }
+        const inset = 12;
+        if (target.bottom > bounds.bottom - inset && target.height < bounds.height - inset * 2) stage.scrollTop += target.bottom - bounds.bottom + inset;
+        else if (target.top < bounds.top + inset) stage.scrollTop += target.top - bounds.top - inset;
+      }
+    }
+    function schedule() {
+      if (!frame) frame = window.requestAnimationFrame(measure);
+    }
+    measure();
+    viewport?.addEventListener("resize", schedule);
+    viewport?.addEventListener("scroll", schedule);
+    window.addEventListener("resize", schedule);
+    window.addEventListener("cp-app-theme-change", schedule);
+    document.addEventListener("focusin", schedule);
+    document.addEventListener("focusout", schedule);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      viewport?.removeEventListener("resize", schedule);
+      viewport?.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("cp-app-theme-change", schedule);
+      document.removeEventListener("focusin", schedule);
+      document.removeEventListener("focusout", schedule);
+      body.classList.remove("invitation-studio-open", "studio-keyboard-open");
+      root.classList.remove("invitation-studio-viewport");
+      for (const key of ["--studio-viewport-height", "--studio-viewport-top", "--studio-viewport-background"]) root.style.removeProperty(key);
+    };
   }, []);
 
   useEffect(() => {
@@ -925,7 +990,7 @@ export function InvitationStudio({
                         </div>
                         {draft.companionPolicy === "custom" && (
                           <Field htmlFor={inputId("companionNotice")} label="Regra personalizada">
-                            <Textarea id={inputId("companionNotice")} maxLength={2000} onChange={(event) => update({ companionNotice: event.target.value })} value={draft.companionNotice} />
+                            <MarkdownTextarea id={inputId("companionNotice")} label="Regra personalizada" hideLabel maxLength={2000} onChange={companionNotice => update({ companionNotice })} value={draft.companionNotice} />
                           </Field>
                         )}
                       </div>
