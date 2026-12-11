@@ -177,7 +177,7 @@ test("new invitation goes directly to the credit quote and exposes API validatio
     }
     return route.fulfill({ status: 201, json: { event: { _id: String(studio.eventId) } } });
   });
-  await page.route("**/api/organizador/checkout?eventId=*", route => route.fulfill({ status: 200, json: {
+  await page.route("**/api/organizador/checkout?eventId=*&view=publication", route => route.fulfill({ status: 200, json: {
     event: { eventName: draft.eventName, published: false, localCoverPending: false },
     entitlements: { availableCredits: 5, publicationCreditCost: 2, publicationAllowed: true, existingPublicationRight: false, benefitKind: "package", subscriptionStatus: "none", subscription: null, monthlyUsage: { used: 0, limit: null }, message: "" },
   } }));
@@ -208,6 +208,8 @@ test("new invitation goes directly to the credit quote and exposes API validatio
   await quote.getByRole("button", { name: "Confirmar publicação", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/organizador/eventos/${studio.eventId}$`));
   expect(publishes).toBe(1);
+  await expect(page.getByRole("dialog").filter({ hasText: "Publicar este convite?" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Visualizar convite", exact: true })).toBeVisible();
   expect(await studio.db.collection("checkoutchargedbs").findOne({ _id: studio.chargeId })).toEqual(studio.baseline.charge);
 });
 
