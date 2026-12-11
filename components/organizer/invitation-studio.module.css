@@ -68,33 +68,6 @@
   color: var(--app-brand-ink);
 }
 
-/* Only the invitation studio owns a viewport-sized workspace. Ticketing is unchanged. */
-:global(body.invitation-studio-open) {
-  overflow: hidden;
-}
-:global(body.invitation-studio-open [data-app-shell="organizer"]) {
-  height: 100dvh;
-  min-height: 0;
-  overflow: hidden;
-}
-:global(body.invitation-studio-open [data-dashboard-column]) {
-  height: 100%;
-  min-height: 0;
-  padding-bottom: 0;
-  overflow: hidden;
-}
-:global(body.invitation-studio-open [data-shell-topbar]) {
-  flex-shrink: 0;
-}
-:global(body.invitation-studio-open [data-dashboard-content]) {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 0%;
-  min-height: 0;
-  padding: 0;
-  overflow: hidden;
-}
-
 .shell:global(.studio-shell) {
   display: flex;
   flex: 1 1 0%;
@@ -151,12 +124,6 @@
   padding: 0 .65rem;
   overflow: hidden;
 }
-.shell :global(.studio-workspace) > form {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 0%;
-  min-height: 0;
-}
 .shell :global(.studio-panel) {
   display: flex;
   flex-direction: column;
@@ -185,7 +152,8 @@
   scrollbar-gutter: stable;
   scroll-padding-block: .75rem;
 }
-.shell :global(.studio-stage-content) > * { flex-shrink: 0; min-width: 0; }
+.shell :global(.studio-stage-fields) { display: flex; flex-direction: column; gap: .8rem; min-width: 0; border: 0; padding: 0; margin: 0; }
+.shell :global(.studio-stage-fields) > * { flex-shrink: 0; min-width: 0; }
 .shell :global(.studio-stage-content):focus-visible { outline: 2px solid var(--app-ring); outline-offset: -2px; }
 .shell :global(.studio-navigation) {
   position: static;
@@ -253,20 +221,27 @@
   overflow: hidden;
   border-radius: .45rem;
   background: var(--app-surface-muted);
-  container-type: inline-size;
+  position: relative;
 }
-.shell :global(.studio-template-thumbnail) > :global(.invitation-appearance) {
+.shell :global(.studio-template-sheet) {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 256px;
+  transform: translate(-50%, -50%) scale(var(--studio-thumb-scale, .5));
+  transform-origin: center;
+}
+.shell :global(.studio-template-sheet) > :global(.invitation-appearance) {
   width: 100%;
   max-width: none;
   min-width: 0;
   margin: 0;
 }
-.shell :global(.studio-template-thumbnail .invitation-appearance__art) { max-height: 52cqi; }
 .shell :global(.studio-template-thumbnail .invitation-appearance__title) {
-  font-size: clamp(.8rem, 9cqi, 1.65rem);
+  font-size: 1.4rem;
   overflow-wrap: anywhere;
 }
 .shell :global(.studio-template-meta) { width: 100%; min-height: 2.5rem; margin-top: auto; }
+.shell :global(.studio-template-meta strong) { white-space: normal; overflow-wrap: anywhere; }
 @container (max-width: 55rem) {
   .shell :global(.studio-stepper) { grid-template-columns: repeat(8, minmax(4.5rem,1fr)); }
   .shell :global(.studio-stepper) button { flex-direction: column; gap: .15rem; font-size: .66rem; }
