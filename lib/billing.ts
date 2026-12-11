@@ -64,18 +64,36 @@ export async function requireEventCapacity(organizationId: Types.ObjectId, sessi
 
   const rawLimit = Number(process.env.CONVITEPLUS_FREE_DRAFT_LIMIT ?? "1");
   const draftLimit = Number.isInteger(rawLimit) && rawLimit >= 1 ? rawLimit : 1;
-  const draftCount = await EventDB.countDocuments({
+  const draftFilter = {
     organizationId,
     archivedAt: null,
     ticketingMode: { $ne: true },
     published: false,
-  }).session(session);
-  if (draftCount >= draftLimit) {
-    throw new EventPlanLimitError(
-      "Publique o rascunho atual ou contrate um plano antes de criar outro evento.",
-      "FREE_DRAFT_LIMIT_REACHED",
-    );
-  }
+  };
+  const draftCount = await EventDB.countDocuments(draftFilter).session(session);
+  if (draftCount < draftLimit) return;
+
+  // The free draft limit must not prevent a credit customer from reaching
+  // the publication confirmation. This is a read-only eligibility check;
+  // only activateEventPublication can consume credits.
+  const publicationCreditCost = await getPublicationCreditCost(session);
+  const credit = await getAvailablePublicationCredits(organizationId, 0, session);
+  if (credit.available >= publicationCreditCost) return;
+
+  const drafts = await EventDB.find(draftFilter).select("_id eventName dateOfEvent")
+    .sort({ _id: -1 }).limit(5).session(session).lean();
+  throw new EventPlanLimitError(
+    "Você atingiu o limite de rascunhos gratuitos e não possui créditos suficientes para liberar uma nova criação. Continue um rascunho salvo ou adicione créditos.",
+    "FREE_DRAFT_LIMIT_REACHED",
+    409,
+    {
+      availableCredits: credit.available,
+      publicationCreditCost,
+      draftCount,
+      draftLimit,
+      existingDrafts: drafts.map(event => ({ id: String(event._id), eventName: event.eventName, dateOfEvent: event.dateOfEvent })),
+    },
+  );
 }
 
 export async function countEventPeople(eventId: Types.ObjectId | string, session?: ClientSession, excluding?: Types.ObjectId) {
@@ -157,19 +175,21 @@ export type BillingEntitlements = {
 export async function getAvailablePublicationCredits(
   organizationId: Types.ObjectId,
   requiredPeople = 0,
+  session?: ClientSession,
 ) {
   const mode = await mercadoPagoActiveMode();
-  const charges = await CheckoutChargeDB.find({
+  const query = CheckoutChargeDB.find({
     organizationId,
     mode,
     status: "approved",
     packageCreditGrant: { $gt: 0 },
     peoplePerEvent: { $gte: requiredPeople },
-  }).sort({ validUntil: 1, _id: 1 }).lean();
+  }).sort({ validUntil: 1, _id: 1 });
+  const charges = session ? await query.session(session).lean() : await query.lean();
   const options: AvailableCredit[] = [];
   let available = 0;
   for (const charge of charges) {
-    const used = await consumedPublicationCredits(organizationId, charge._id);
+    const used = await consumedPublicationCredits(organizationId, charge._id, session);
     const remaining = Math.max(0, charge.packageCreditGrant - used);
     if (remaining > 0) {
       available += remaining;
