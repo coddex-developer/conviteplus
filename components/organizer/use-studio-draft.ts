@@ -21,6 +21,7 @@ export function useStudioDraft({ eventId, draft, ready, paused }: Options) {
   const current = useRef("");
   const blocked = useRef(false);
   const pending = useRef<Promise<void> | null>(null);
+  const resetting = useRef(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { latest.current = draft; }, [draft]);
@@ -48,9 +49,11 @@ export function useStudioDraft({ eventId, draft, ready, paused }: Options) {
   }, [adopt, endpoint]);
 
   const flush = useCallback(async (snapshot?: StudioDraft): Promise<Metadata | null> => {
+    if (resetting.current) throw new Error("O rascunho está sendo reiniciado.");
     if (snapshot) latest.current = snapshot;
     if (!endpoint) return null;
     while (pending.current) await pending.current;
+    if (resetting.current) throw new Error("O rascunho está sendo reiniciado.");
     if (blocked.current) throw new Error("O rascunho mudou. Confira a versão atual antes de continuar.");
     if (!meta.current) throw new Error("Recarregue a página para conectar o salvamento automático.");
     const operation = (async () => {
@@ -114,5 +117,28 @@ export function useStudioDraft({ eventId, draft, ready, paused }: Options) {
     return latest.current;
   }, [adopt, endpoint]);
 
-  return { status, message, metadata, hasChanges, initialize, flush, restore };
+  const restart = useCallback(async (makeDraft: (current: StudioDraft | null) => StudioDraft) => {
+    if (!endpoint) return { draft: makeDraft(null), metadata: null };
+    if (resetting.current) throw new Error("O rascunho já está sendo reiniciado.");
+    resetting.current = true;
+    try {
+      // Serialize with any autosave already sent. Replace the private snapshot
+      // in one CAS write; a failed request does not discard the old draft.
+      if (pending.current) await pending.current.catch(() => undefined);
+      const response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+      const state = await response.json() as StudioDraftState & { message?: string };
+      if (!response.ok || !state.current) throw new Error(state.message ?? "Não foi possível consultar o rascunho.");
+      const next = makeDraft(state.current);
+      const request = await fetch(endpoint, { method: "PUT", headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000), body: JSON.stringify({ version: state.version,
+          baseFingerprint: state.currentFingerprint, snapshot: studioDraftPayload(next), rebase: true }) });
+      const result = await request.json() as Pick<Metadata, "version" | "baseFingerprint" | "updatedAt"> & { message?: string };
+      if (!request.ok) throw new Error(result.message ?? "Não foi possível reiniciar o rascunho.");
+      adopt({ ...state, ...result, snapshot: next, conflict: false });
+      latest.current = next;
+      return { draft: next, metadata: meta.current };
+    } finally { resetting.current = false; }
+  }, [adopt, endpoint]);
+
+  return { status, message, metadata, hasChanges, initialize, flush, restore, restart };
 }
