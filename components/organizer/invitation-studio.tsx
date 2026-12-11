@@ -343,10 +343,11 @@ export function InvitationStudio({
     setSaving(true);
     try {
       // Discard private edits only; preserve already reserved or received gifts.
-      const current = initialEvent ? await sync.restore() : null;
-      const protectedGifts = (current?.gifts ?? []).filter(gift => (gift.reserved ?? 0) + (gift.received ?? 0) > 0);
-      const next: Draft = { ...structuredClone(emptyDraft), gifts: protectedGifts,
-        ...(protectedGifts.length ? { design: { ...emptyDraft.design, giftsEnabled: true } } : {}) };
+      const { draft: next, metadata } = await sync.restart(current => {
+        const protectedGifts = (current?.gifts ?? []).filter(gift => (gift.reserved ?? 0) + (gift.received ?? 0) > 0);
+        return { ...structuredClone(emptyDraft), gifts: protectedGifts,
+          ...(protectedGifts.length ? { design: { ...emptyDraft.design, giftsEnabled: true } } : {}) };
+      });
       setDraft(next);
       setStep(0);
       setFurthestStep(0);
@@ -361,11 +362,14 @@ export function InvitationStudio({
       setSaveState("saving");
       contentRef.current?.scrollTo({ top: 0, behavior: "instant" });
       try {
-        localStorage.removeItem(storageKey);
+        localStorage.setItem(storageKey, JSON.stringify({
+          draft: next, flowVersion: 2, step: 0, furthestStep: 0,
+          invitationVersion: metadata?.invitationVersion ?? initialEvent?.invitationVersion ?? 0,
+          draftVersion: metadata?.version, baseFingerprint: metadata?.baseFingerprint,
+        }));
         localStorage.removeItem(`${storageKey}:recovery`);
       } catch { setSaveState("error"); }
       await removeLocalCover(imageStorageKey).catch(() => {});
-      await sync.flush(next);
     } finally { restarting.current = false; setSaving(false); }
   }
 
@@ -521,6 +525,9 @@ export function InvitationStudio({
     }
   }, [step]);
 
+  useEffect(() => { contentRef.current?.scrollTo({ top: 0, behavior: "instant" }); }, [step]);
+  useEffect(() => { if (error) contentRef.current?.querySelector("[data-studio-error]")?.scrollIntoView({ block: "nearest" }); }, [error]);
+
   function goTo(nextStep: number) {
     setError("");
     setSaveState("saving");
@@ -561,7 +568,7 @@ export function InvitationStudio({
     setError("");
     if (invalidGifts) { goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
     if (missing.length) {
-        setError(`Complete: ${missing.join(", ")}.`);
+      setError(`Complete: ${missing.join(", ")}.`);
       return;
     }
     if (scheduleIssue) {
@@ -685,6 +692,7 @@ export function InvitationStudio({
 
   return (
     <section className={`studio-shell ${styles.shell}`}>
+      <h1 className="sr-only">Estúdio do convite</h1>
       <ol ref={stepperRef} aria-label="Etapas do convite" className="studio-stepper">
         {steps.map((label, index) => {
           const current = index === step;
@@ -1155,7 +1163,7 @@ export function InvitationStudio({
               </>
             )}
 
-            {error && <p role="alert" className="rounded-xl bg-app-danger-soft px-4 py-3 text-sm text-app-danger-ink">{error}</p>}
+            {error && <p data-studio-error role="alert" className="rounded-xl bg-app-danger-soft px-4 py-3 text-sm text-app-danger-ink">{error}</p>}
             </div>
             <div className="studio-navigation">
               {step > 0 ? <Button onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
