@@ -298,7 +298,10 @@ test("simple text editors preserve private formatting and scroll with their cont
   await expect(page.getByRole("button", { name: "Mais opções de formatação" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Prévia desktop" })).toHaveCount(0);
   await editor.click();
-  await page.keyboard.press("Control+a");
+  await editor.evaluate(node => {
+    const range = document.createRange(); range.selectNodeContents(node);
+    const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
+  });
   await toolbar.getByRole("button", { name: "Negrito", exact: true }).click();
   await expect(editor.locator("strong")).toHaveText("Mensagem pública original.");
   await expect.poll(async () => (await studio.db.collection("invitationdraftdbs").findOne({ eventId: studio.eventId }))?.snapshot?.design?.messageRich?.content?.[0]?.content?.[0]?.marks?.some((mark: { type: string }) => mark.type === "bold"), { timeout: 15000 }).toBe(true);
