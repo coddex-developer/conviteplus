@@ -72,14 +72,24 @@ for(const route of routes){
 }
 
 
-test("new public homepage exposes the real model gallery and accessible reduced-motion navigation",async({page})=>{
+test("public homepage uses native scrolling and manual invitation discovery",async({page})=>{
   requireCI();
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.goto("/");
   await expect(page.locator(".cp-home h1")).toBeVisible();
   await expect(page.locator(".cp-film")).toHaveAttribute("data-motion","false");
+  await expect(page.locator(".cp-home canvas")).toHaveCount(0);
+  const current=await page.locator(".cp-gallery-label").innerText();
+  await page.locator("#planos").scrollIntoViewIfNeeded();
+  await expect(page.locator(".cp-gallery-label")).toHaveText(current);
   await page.getByRole("button",{name:"Próximo modelo",exact:true}).click();
   await expect(page.locator(".cp-gallery-label")).toContainText("2/");
+  await page.getByRole("button",{name:"Casamentos",exact:true}).click();
+  await expect(page.locator(".cp-gallery-label")).toContainText("Casamento");
+  await page.getByRole("button",{name:"Experimentar abertura",exact:true}).click();
+  await expect(page.locator(".cp-demo-phone .cp-opening")).toBeVisible();
+  await page.getByRole("button",{name:"Voltar à prévia",exact:true}).click();
+  await expect(page.locator(".cp-demo-phone .invitation-appearance")).toBeVisible();
   await expect(page.locator("#planos")).toBeVisible();
   await expect(page.getByRole("link",{name:"Recebi um convite",exact:true})).toHaveAttribute("href","/convidado/entrar");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
