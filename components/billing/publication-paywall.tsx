@@ -9,7 +9,7 @@ import {Dialog,DialogContent,DialogDescription,DialogTitle} from "@/components/u
 import {pendingCoverKey,uploadStoredCover,removeLocalCover} from "@/lib/studio-local-cover";
 import {PublicationBanner,PublicationBalance,fetchPublicationQuote,hasPublicationSubscription,type PublicationQuoteResponse} from "@/components/billing/publication-visual";
 
-export function PublicationPaywall({eventId,open,onOpenChange}:{eventId:string;open:boolean;onOpenChange:(open:boolean)=>void}){
+export function PublicationPaywall({eventId,open,onOpenChange,onPublished,cancelLabel="Agora não"}:{eventId:string;open:boolean;onOpenChange:(open:boolean)=>void;onPublished?:()=>void;cancelLabel?:string}){
   const router=useRouter();
   const [data,setData]=useState<PublicationQuoteResponse|null>(null);
   const [loading,setLoading]=useState(true);
@@ -57,7 +57,7 @@ export function PublicationPaywall({eventId,open,onOpenChange}:{eventId:string;o
       if(image)await removeLocalCover(pendingCoverKey(eventId)).catch(()=>{});
       toast.success("Convite publicado");
       window.dispatchEvent(new Event("conviteplus:billing-check"));
-      onOpenChange(false);router.refresh();
+      if(onPublished)onPublished();else{onOpenChange(false);router.refresh();}
     }catch(cause){setError(cause instanceof Error?cause.message:"Não foi possível publicar o convite.");}
     finally{inFlight.current=false;setPending(false);setImageProgress(null);}
   }
@@ -80,12 +80,13 @@ export function PublicationPaywall({eventId,open,onOpenChange}:{eventId:string;o
         {imageProgress!==null&&<p role="status" className="text-sm text-app-ink-muted">Enviando foto · {imageProgress}%</p>}
         {error&&<p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm text-app-danger-ink">{error}</p>}
         <div className="grid gap-2">
+          {!loading&&canCredit&&<p className="text-xs text-app-ink-muted">Os créditos serão descontados ao concluir a publicação.</p>}
           {!loading&&canCredit&&<Button className="min-h-11" disabled={pending} onClick={()=>void publish("package")}><Send className="size-4"/>{pending?"Publicando…":"Confirmar publicação"}</Button>}
           {!loading&&canMonthly&&<Button className="min-h-11" disabled={pending} onClick={()=>void publish("monthly")}>{pending?"Publicando…":"Publicar pelo plano"}</Button>}
           {!loading&&insufficient&&<><Link href="/organizador/assinatura/ofertas?tipo=creditos" className={buttonVariants({className:"min-h-11"})}>Adicionar créditos <ArrowRight className="size-4"/></Link><p className="text-xs text-app-ink-muted">Após adquirir créditos, volte a este evento e confirme a publicação.</p></>}
           {!loading&&quote&&!already&&!canMonthly&&!canCredit&&!insufficient&&<Link href="/organizador/assinatura" className={buttonVariants({className:"min-h-11"})}>Ver minha assinatura <ArrowRight className="size-4"/></Link>}
           {!loading&&!quote&&error&&<Button className="min-h-11" onClick={()=>setReload(v=>v+1)}>Tentar novamente</Button>}
-          <Button variant="outline" className="min-h-11" disabled={pending} onClick={()=>{setData(null);setLoading(true);setError("");onOpenChange(false);}}>{already?"Entendi":"Agora não"}</Button>
+          <Button variant="outline" className="min-h-11" disabled={pending} onClick={()=>{setData(null);setLoading(true);setError("");onOpenChange(false);}}>{already?"Entendi":cancelLabel}</Button>
         </div>
       </div>
     </DialogContent>
