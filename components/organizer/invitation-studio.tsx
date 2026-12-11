@@ -16,16 +16,12 @@ import {
   ArrowRight,
   Check,
   CircleAlert,
-  Eye,
   ImagePlus,
   Pencil,
-  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
-import { InvitationAppearance } from "@/components/invitation-appearance";
-import { StudioPreviewModal } from "@/components/organizer/studio-preview-modal";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
@@ -96,6 +92,8 @@ export function InvitationStudio({
   const imageStorageKey = initialEvent ? pendingCoverKey(initialEvent.id) : storageKey;
   const fileRef = useRef<HTMLInputElement>(null);
   const stepperRef = useRef<HTMLOListElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const restarting = useRef(false);
   const [cropFile, setCropFile] = useState<File | string | null>(null);
   const cropOriginal = useRef<File | string | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
@@ -107,24 +105,16 @@ export function InvitationStudio({
     initialEvent ? reviewStep : 0,
   );
   const [ready, setReady] = useState(false);
-  const [recoveryAvailable, setRecoveryAvailable] = useState(false);
   const [saveState, setSaveState] = useState<"saving" | "saved" | "error">("saved");
   const [localSavedAt, setLocalSavedAt] = useState<string | null>(null);
-  const [preview, setPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState("");
   const [giftEditor, setGiftEditor] = useState<{ index?: number } | null>(null);
-  const [effectRun, setEffectRun] = useState(0);
-  const [openingRun, setOpeningRun] = useState(0);
-  const [previewAction, setPreviewAction] = useState<"opening" | "effect">("opening");
-  function replayOpening() { setPreviewAction("opening"); setOpeningRun(value => value + 1); }
-  function testEffect() { setPreviewAction("effect"); setEffectRun(value => value + 1); }
   const [savedTemplates, setSavedTemplates] = useState<{ id: string; name: string; design: InvitationDesign }[]>([]);
   const [customizeTab, setCustomizeTab] = useState<"appearance" | "content">("appearance");
   const [catalogFilter, setCatalogFilter] = useState<"recommended" | "all">("recommended");
-  const [zoomedTemplate, setZoomedTemplate] = useState<InvitationTemplateId | null>(null);
   const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [createdEventId, setCreatedEventId] = useState("");
   const [publishAfterCreation, setPublishAfterCreation] = useState(false);
@@ -244,10 +234,8 @@ export function InvitationStudio({
         const loaded = await initializeDraft(restored, saved, Boolean(saved?.draft && design && compatibleEdit));
         if ((loaded.recoveredElsewhere || !compatibleEdit) && saved?.draft) {
           try { localStorage.setItem(`${storageKey}:recovery`, JSON.stringify(saved)); } catch { /* Current server draft remains usable without browser storage. */ }
-          if (active) setRecoveryAvailable(true);
           if (JSON.stringify(saved.draft) !== JSON.stringify(loaded.draft)) toast.info("Carregamos o rascunho mais recente. A cópia anterior deste navegador foi preservada.");
         }
-        if (active) { try { setRecoveryAvailable(Boolean(localStorage.getItem(`${storageKey}:recovery`))); } catch { /* Storage is optional. */ } }
         // An unavailable local photo cannot discard recovered text. Keep the
         // photo pending so publication still requires choosing it again.
         const cover = loaded.draft.localCoverPending
@@ -258,11 +246,13 @@ export function InvitationStudio({
         if (loaded.draft.localCoverPending && !isLocalCover(cover?.dataUrl ?? "")) {
           setError("O texto do rascunho foi recuperado. A foto local não está disponível; escolha a imagem novamente antes de publicar.");
         }
-        if (saved?.draft && design && compatibleEdit) {
+        if (saved?.draft && design && compatibleEdit && !loaded.recoveredElsewhere) {
           const migrate = (value: number) => saved.flowVersion === 2 ? value : ([0, 2, 1, 5, 7][value] ?? 0);
           const restoredStep = Math.min(Math.max(migrate(saved.step ?? 0), 0), reviewStep);
           setStep(restoredStep);
           setFurthestStep(Math.max(restoredStep, Math.min(saved.flowVersion === 2 ? migrate(saved.furthestStep ?? 0) : ([0, 2, 3, 6, 7][saved.furthestStep ?? 0] ?? 0), reviewStep)));
+        } else if (!loaded.draft.occasionSelected) {
+          setStep(0); setFurthestStep(0);
         }
         hydrated = true;
       } catch {
@@ -345,22 +335,38 @@ export function InvitationStudio({
     setError("");
     setSaveState("saving");
     setDraft(next);
-    if (next.design.opening !== draft.design.opening) replayOpening();
   }
 
-  function downloadRecovery() {
-    const copy = localStorage.getItem(`${storageKey}:recovery`); if (!copy) return;
-    const url = URL.createObjectURL(new Blob([copy], { type: "application/json" }));
-    const link = document.createElement("a"); link.href = url; link.download = "copia-do-rascunho.json"; link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  async function restoreCurrent() {
+  async function restartStudio() {
+    if (restarting.current || !ready || saving || uploading || createdEventId) return;
+    restarting.current = true;
     setSaving(true);
     try {
-      const restored = await sync.restore();
-      if (restored) { setDraft(restored); history.reset(); setError(""); localStorage.removeItem(storageKey); }
-    } finally { setSaving(false); }
+      // Discard private edits only; preserve already reserved or received gifts.
+      const current = initialEvent ? await sync.restore() : null;
+      const protectedGifts = (current?.gifts ?? []).filter(gift => (gift.reserved ?? 0) + (gift.received ?? 0) > 0);
+      const next: Draft = { ...structuredClone(emptyDraft), gifts: protectedGifts,
+        ...(protectedGifts.length ? { design: { ...emptyDraft.design, giftsEnabled: true } } : {}) };
+      setDraft(next);
+      setStep(0);
+      setFurthestStep(0);
+      setCustomizeTab("appearance");
+      setCatalogFilter("recommended");
+      setShowLibrary(false);
+      setCropFile(null);
+      cropOriginal.current = null;
+      setGiftEditor(null);
+      setError("");
+      history.reset();
+      setSaveState("saving");
+      contentRef.current?.scrollTo({ top: 0, behavior: "instant" });
+      try {
+        localStorage.removeItem(storageKey);
+        localStorage.removeItem(`${storageKey}:recovery`);
+      } catch { setSaveState("error"); }
+      await removeLocalCover(imageStorageKey).catch(() => {});
+      await sync.flush(next);
+    } finally { restarting.current = false; setSaving(false); }
   }
 
   useEffect(() => {
@@ -519,8 +525,7 @@ export function InvitationStudio({
     setError("");
     setSaveState("saving");
     setStep(nextStep);
-    setPreview(false);
-    window.scrollTo({ top: 0, behavior: "instant" });
+    contentRef.current?.scrollTo({ top: 0, behavior: "instant" });
     setFurthestStep((current) => Math.max(current, nextStep));
   }
 
@@ -556,8 +561,7 @@ export function InvitationStudio({
     setError("");
     if (invalidGifts) { goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
     if (missing.length) {
-      setPreview(false);
-      setError(`Complete: ${missing.join(", ")}.`);
+        setError(`Complete: ${missing.join(", ")}.`);
       return;
     }
     if (scheduleIssue) {
@@ -704,24 +708,18 @@ export function InvitationStudio({
         })}
       </ol>
 
-      <StudioDraftToolbar editing={editing} published={published} status={!ready && sync.status !== "error" ? "loading" : !editing && saveState === "saving" ? "saving" : sync.status}
-        message={sync.message} savedAt={sync.metadata?.updatedAt ?? localSavedAt} hasChanges={sync.hasChanges} busy={!ready || saving || uploading}
-        localError={saveState === "error"} localCover={draft.localCoverPending ?? false}
-        canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => void applyHistory("undo")}
-        onRedo={() => void applyHistory("redo")} onSave={savePrivateDraft} onRestore={restoreCurrent} recoveryAvailable={recoveryAvailable} onDownloadRecovery={downloadRecovery}
-        needsReconnect={(!ready && saveState === "error") || (editing && sync.status === "error" && !sync.metadata)}
-        />
+      <StudioDraftToolbar editing={editing} status={!ready && sync.status !== "error" ? "loading" : !editing && saveState === "saving" ? "saving" : sync.status}
+        message={sync.message} savedAt={sync.metadata?.updatedAt ?? localSavedAt}
+        busy={!ready || saving || uploading || Boolean(createdEventId)} localError={saveState === "error"}
+        onRestart={restartStudio}
+        needsReconnect={(!ready && saveState === "error") || (editing && sync.status === "error" && !sync.metadata)} />
 
       <div className="studio-workspace">
         <form onSubmit={submit}>
           <fieldset disabled={!ready || saving || uploading} className="studio-panel">
+            <div className="studio-stage-content" ref={contentRef} tabIndex={0} role="region" aria-label={steps[step]}>
             {step === 0 && (
               <>
-                <div className="studio-heading">
-                  <p>Etapa 1 de 8 · Começar</p>
-                  <h1>Qual é a celebração?</h1>
-                  <span>Escolha a ocasião. Você poderá definir o estilo depois.</span>
-                </div>
                 <div className="studio-occasion-grid">
                   {OCCASION_CATALOG.map(({ id, label }) => (
                     <ControlButton
@@ -741,27 +739,19 @@ export function InvitationStudio({
 
             {step === 1 && (
               <>
-                <div>
-                  <div className="studio-heading">
-                    <p>Etapa 2 de 8 · Galeria</p>
-                    <h1>Encontre seu estilo</h1>
-                    <span>Cada modelo tem uma composição própria, não apenas outra cor.</span>
-                  </div>
-                </div>
                 <div className="studio-catalog-toolbar">
-                  <div className="studio-tabs" role="tablist" aria-label="Filtro de modelos">
-                    <ControlButton aria-pressed={catalogFilter === "recommended"} className="studio-tab" onClick={() => setCatalogFilter("recommended")} type="button">Recomendados</ControlButton>
-                    <ControlButton aria-pressed={catalogFilter === "all"} className="studio-tab" onClick={() => setCatalogFilter("all")} type="button">Todos os estilos</ControlButton>
-                  </div>
+                  <Select aria-label="Filtro de modelos" value={catalogFilter} className="studio-catalog-filter" onChange={event => setCatalogFilter(event.target.value === "all" ? "all" : "recommended")}>
+                    <option value="recommended">Recomendados</option>
+                    <option value="all">Todos os estilos</option>
+                  </Select>
                   <Button onClick={fillExample} size="sm" type="button" variant="ghost">Usar exemplo</Button>
                 </div>
-                <div className="max-h-[55dvh] overflow-y-auto overscroll-contain pr-1" aria-label="Modelos de convite"><TemplateGallery
+                <div className="min-w-0" aria-label="Modelos de convite"><TemplateGallery
                   templates={catalogFilter === "recommended" ? recommended : INVITATION_TEMPLATE_CATALOG}
                   selected={draft.templateSelected ? draft.design.template : null}
                   design={draft.design}
                   event={previewEvent}
                   onSelect={selectTemplate}
-                  onZoom={setZoomedTemplate}
                 /></div>
                 {savedTemplates.length > 0 && (
                   <div className="studio-saved-models">
@@ -792,11 +782,6 @@ export function InvitationStudio({
 
             {step === 2 && (
               <>
-                <div className="studio-heading">
-                  <p>Etapa 3 de 8 · Evento</p>
-                  <h1>Conte sobre seu evento</h1>
-                  <span>Quando, onde e como será a celebração?</span>
-                </div>
                 <section className="studio-details-panel">
                   <h2>Informações principais</h2>
                   <Field htmlFor={inputId("eventName")} label="Nome do evento" required>
@@ -873,7 +858,6 @@ export function InvitationStudio({
 
             {step === 3 && (
               <>
-                <div className="studio-heading"><p>Etapa 4 de 8 · Participação</p><h1>Confirmação de presença</h1><span>Defina como os convidados podem responder: Eu vou, Talvez ou Não vou.</span></div>
                 <section className="studio-details-panel">
                   <label className="studio-toggle"><ControlInput type="checkbox" checked={Boolean(draft.rsvpDeadline)} onChange={event => event.target.checked ? updateDeadlineDate(draft.dateOfEvent) : update({ rsvpDeadline: "" })} disabled={!draft.dateOfEvent} />Definir prazo de resposta</label>
                   {draft.rsvpDeadline && (<div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] gap-3 [&>*]:min-w-0 [&_input]:min-w-0">
@@ -980,7 +964,6 @@ export function InvitationStudio({
 
             {step === 4 && (
               <>
-                <div className="studio-heading"><p>Etapa 5 de 8 · Imagens</p><h1>Escolha a imagem do convite</h1><span>Use sua galeria ou uma foto disponível no ConvitePlus.</span></div>
                 <section className="studio-details-panel">
                   <ControlInput ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
                   {draft.localCoverPending && !isLocalCover(draft.image) ? (
@@ -996,7 +979,7 @@ export function InvitationStudio({
                     <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => fileRef.current?.click()}><ImagePlus />Minha galeria</Button>
                     <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => setShowLibrary(value => !value)}><Upload />Imagens do sistema</Button>
                   </div>
-                  {showLibrary && <div className="grid max-h-[45dvh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
+                  {showLibrary && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     {Array.from(new Map(INVITATION_TEMPLATE_CATALOG.map(item => [item.photo, item])).values()).map(item => <ControlButton type="button" key={item.photo} aria-pressed={draft.image === item.photo} onClick={() => chooseLibraryImage(item.photo)} className="overflow-hidden rounded-app-lg border border-app-line p-1 text-left"><span role="img" aria-label={item.label} className="block aspect-[4/3] rounded-lg bg-cover bg-center" style={{ backgroundImage: "url(" + JSON.stringify(item.photo) + ")" }} /><span className="block truncate px-1 py-1 text-xs">{item.label}</span></ControlButton>)}
                   </div>}
                   {(draft.image || draft.localCoverPending) && <Button type="button" variant="ghost" onClick={() => chooseLibraryImage("")}><Trash2 />Usar imagem padrão do modelo</Button>}
@@ -1012,11 +995,6 @@ export function InvitationStudio({
 
             {step === 5 && (
               <>
-                <div className="studio-heading">
-                  <p>Etapa 6 de 8 · Visual</p>
-                  <h1>Deixe com a sua cara</h1>
-                  <span>Ajuste apenas o visual e os blocos exibidos no convite.</span>
-                </div>
                 <div className="studio-tabs" aria-label="Áreas de personalização">
                   {([
                     ["appearance", "Aparência"],
@@ -1042,7 +1020,6 @@ export function InvitationStudio({
                     <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
                     {<StudioExperienceSelectors design={draft.design} onChange={design => {
                       update({ design });
-                      if (design.opening !== draft.design.opening) replayOpening();
                     }} />}
                     {<div className="grid min-w-0 gap-3">
                       <Field htmlFor={inputId("effect")} label="Efeito de confirmação">
@@ -1059,15 +1036,10 @@ export function InvitationStudio({
                           </Select>
                         </Field>
                       )}
-                      <Button type="button" variant="outline" className="w-full sm:w-fit" disabled={draft.design.effect === "none"} onClick={() => {
-                        setPreview(true);
-                        testEffect();
-                      }}><Sparkles aria-hidden="true" />Testar efeito</Button>
                     </div>}
                     <p className={`studio-contrast ${contrast >= 4.5 ? "is-good" : "is-low"}`}>
                       {contrast >= 4.5 ? <Check /> : <CircleAlert />} Contraste {contrast.toFixed(1)}:1 · {contrast >= 4.5 ? "adequado" : "aumente o contraste"}
                     </p>
-                    {<p className="text-xs text-app-ink-muted">Teste o efeito na prévia, sem enviar nenhuma confirmação real.</p>}
                   </div>
                 )}
 
@@ -1106,7 +1078,6 @@ export function InvitationStudio({
 
             {step === 6 && (
               <>
-                <div className="studio-heading"><p>Etapa 7 de 8 · Presentes</p><h1>Lista de presentes</h1><span>Opcional. Os convidados poderão escolher presentes para o evento.</span></div>
                 <section className="studio-details-panel">
                   <label className="studio-toggle"><ControlInput checked={draft.design.giftsEnabled} onChange={event => update({ design: { ...draft.design, giftsEnabled: event.target.checked } })} type="checkbox" />Adicionar lista de presentes</label>
                     {draft.design.giftsEnabled && (
@@ -1131,15 +1102,6 @@ export function InvitationStudio({
 
             {step === reviewStep && (
               <>
-                <div className="studio-heading">
-                  <p>Etapa 8 de 8 · Finalização</p>
-                  <h1>{editing ? "Revise as alterações" : "Revise e crie seu convite"}</h1>
-                  <span>
-                    {editing
-                      ? "Confira as informações antes de atualizar o evento."
-                      : "Confira as informações antes de salvar o rascunho do evento."}
-                  </span>
-                </div>
                 {missing.length ? (
                   <div className="studio-review-alert" role="alert">
                     <p className="font-semibold">Ainda faltam informações obrigatórias:</p>
@@ -1187,34 +1149,26 @@ export function InvitationStudio({
                 )}
                 <p className="studio-review-note">
                   {editing
-                    ? "O rascunho é salvo automaticamente. Confira a prévia antes de atualizar o convite."
+                    ? "O rascunho é salvo automaticamente."
                     : "Criar e salvar é gratuito. Você poderá publicar com seu plano ou créditos depois da revisão."}
                 </p>
               </>
             )}
 
             {error && <p role="alert" className="rounded-xl bg-app-danger-soft px-4 py-3 text-sm text-app-danger-ink">{error}</p>}
+            </div>
             <div className="studio-navigation">
               {step > 0 ? <Button onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
               <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>
-              <div className="flex min-w-0 items-center gap-1 sm:gap-2">
               <Button disabled={saving || uploading || !ready || Boolean(createdEventId)} type={step === reviewStep ? "button" : "submit"} onClick={step === reviewStep ? openFinalization : undefined}>
                 {saving ? "Salvando…" : step === reviewStep ? "Finalizar convite" : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
                 {step < reviewStep && <ArrowRight />}
               </Button>
-              <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" aria-label="Visualizar convite" title="Visualizar convite" aria-haspopup="dialog" disabled={!ready || saving || uploading} onClick={() => { replayOpening(); setPreview(true); }}><Eye aria-hidden="true" /></Button>
-              </div>
             </div>
           </fieldset>
         </form>
 
       </div>
-
-      <StudioPreviewModal open={preview} onOpenChange={setPreview}
-        event={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }}
-        openingRun={openingRun} effectRun={previewAction === "effect" ? effectRun : 0}
-        canTestEffect={draft.design.effect !== "none"} canReplay={draft.design.opening !== "none"}
-        onTestEffect={testEffect} onReplay={replayOpening} />
 
       {giftEditor&&<GiftEditor item={giftEditor.index===undefined?undefined:draft.gifts[giftEditor.index]} onClose={()=>setGiftEditor(null)} onSave={gift=>{update({gifts:giftEditor.index===undefined?[...draft.gifts,gift]:draft.gifts.map((item,index)=>index===giftEditor.index?gift:item)});}}/>}
       <Dialog open={finalizeOpen} onOpenChange={(open) => !saving && setFinalizeOpen(open)}>
@@ -1250,27 +1204,6 @@ export function InvitationStudio({
               ? "O histórico de versões do convite será preservado."
               : "Você verá o plano ou crédito utilizado antes de confirmar a publicação."}
           </small>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={Boolean(zoomedTemplate)} onOpenChange={(open) => !open && setZoomedTemplate(null)}>
-        <DialogContent className="studio-template-dialog">
-          {zoomedTemplate && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{getInvitationTemplate(zoomedTemplate).label}</DialogTitle>
-                <DialogDescription>Ampliação fiel da composição selecionada.</DialogDescription>
-              </DialogHeader>
-              <InvitationAppearance
-                design={designForTemplate(draft.design, zoomedTemplate)}
-                event={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), image: undefined }}
-                previewMode
-              />
-              <Button onClick={() => { selectTemplate(zoomedTemplate); setZoomedTemplate(null); }} type="button">
-                Usar este modelo
-              </Button>
-            </>
-          )}
         </DialogContent>
       </Dialog>
 
