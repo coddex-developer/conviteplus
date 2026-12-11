@@ -387,32 +387,30 @@ async function auditStudio(page: Page, context: BrowserContext, fixture: StudioF
     await openDetails(page, fixture);
     await expect(page.locator("#invitation-studio-dateOfEvent")).toHaveAccessibleName("Escolha a data do evento: 12/06/2035");
     const editor = page.locator(".studio-workspace > form");
-    const preview = page.locator(".studio-workspace > aside.studio-preview");
+    const eye = page.getByRole("button", { name: "Visualizar convite", exact: true });
     await expect(editor).toBeVisible();
-    if (width < 1024) {
-      const viewSwitch = page.locator(".studio-mobile-preview-switch");
-      const undo = page.getByRole("button", { name: "Desfazer alteração", exact: true });
-      const redo = page.getByRole("button", { name: "Refazer alteração", exact: true });
-      await expect(undo).toBeVisible(); await expect(redo).toBeVisible();
-      const historyBox = await undo.boundingBox(), previewBox = await viewSwitch.boundingBox();
-      expect(historyBox && previewBox && historyBox.x < previewBox.x).toBeTruthy();
-      await expect(preview).toBeHidden();
-      await expect(viewSwitch.getByRole("button", { name: "Editar", exact: true })).toHaveAttribute("aria-pressed", "true");
-      await viewSwitch.getByRole("button", { name: "Prévia", exact: true }).click();
-      await expect(editor).toBeHidden();
-      await expect(preview).toBeVisible();
-      await expect(viewSwitch.getByRole("button", { name: "Prévia", exact: true })).toHaveAttribute("aria-pressed", "true");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `preview ${theme} at ${width}`).toBe(true);
-      const previewAudit = await new AxeBuilder({ page }).include("#main-content").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-      await writeFile(output(`studio-preview-${width}-${theme}-axe.json`), JSON.stringify(previewAudit.violations, null, 2));
-      expect(previewAudit.violations.map(violation => ({ id: violation.id, nodes: violation.nodes.map(node => ({ target: node.target, html: node.html, summary: node.failureSummary })) })), `preview ${theme} at ${width}`).toEqual([]);
-      await page.screenshot({ path: output(`studio-preview-${width}-${theme}.png`), fullPage: true });
-      await viewSwitch.getByRole("button", { name: "Editar", exact: true }).click();
-      await expect(editor).toBeVisible();
-      await expect(preview).toBeHidden();
-    } else {
-      await expect(preview).toBeVisible();
+    await expect(page.locator(".studio-workspace > aside.studio-preview")).toHaveCount(0);
+    await expect(eye).toBeVisible();
+    await expect(page.getByRole("button", { name: "Desfazer alteração", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Refazer alteração", exact: true })).toBeVisible();
+    await eye.click();
+    const dialog = page.getByRole("dialog", { name: "Prévia do convidado" });
+    await expect(dialog).toBeVisible();
+    const frame = dialog.locator("iframe");
+    for (const [label, frameWidth, frameHeight] of [["Celular", 390, 844], ["Tablet", 768, 1024], ["Desktop", 1440, 900]] as const) {
+      await dialog.getByRole("button", { name: label, exact: true }).click();
+      await expect.poll(async () => frame.evaluate((node: HTMLIFrameElement) => [node.contentWindow?.innerWidth, node.contentWindow?.innerHeight])).toEqual([frameWidth, frameHeight]);
+      await expect(frame.contentFrame().locator(".invitation-view")).toBeVisible();
+      await expect(dialog.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
     }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `preview ${theme} at ${width}`).toBe(true);
+    const previewAudit = await new AxeBuilder({ page }).include('[data-slot="dialog-content"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    await writeFile(output(`studio-preview-${width}-${theme}-axe.json`), JSON.stringify(previewAudit.violations, null, 2));
+    expect(previewAudit.violations.map(violation => ({ id: violation.id, nodes: violation.nodes.map(node => ({ target: node.target, html: node.html, summary: node.failureSummary })) })), `preview ${theme} at ${width}`).toEqual([]);
+    await page.screenshot({ path: output(`studio-preview-${width}-${theme}.png`), fullPage: true });
+    await dialog.getByRole("button", { name: "Voltar à edição", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(editor).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${theme} at ${width}`).toBe(true);
     const audit = await new AxeBuilder({ page }).include("#main-content").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     await writeFile(output(`studio-${width}-${theme}-axe.json`), JSON.stringify(audit.violations, null, 2));
