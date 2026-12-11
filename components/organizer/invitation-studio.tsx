@@ -167,7 +167,7 @@ export function InvitationStudio({
   const [customizeTab, setCustomizeTab] = useState<"appearance" | "content">("appearance");
   const [catalogFilter, setCatalogFilter] = useState<"recommended" | "all">("recommended");
   const [createdEventId, setCreatedEventId] = useState("");
-  const sync = useStudioDraft({ eventId: initialEvent?.id, draft, ready, paused: saving });
+  const sync = useStudioDraft({ eventId: initialEvent?.id, draft, ready, paused: saving || Boolean(createdEventId) });
   const { initialize: initializeDraft } = sync;
   const history = useStudioHistory();
   const published = sync.metadata?.published ?? initialEvent?.published ?? false;
@@ -401,7 +401,7 @@ export function InvitationStudio({
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || saving || createdEventId) return;
     const timer = window.setTimeout(() => {
       try {
         localStorage.setItem(storageKey, JSON.stringify({
@@ -420,7 +420,7 @@ export function InvitationStudio({
       }
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [draft, step, furthestStep, ready, storageKey, initialEvent?.invitationVersion, sync.metadata]);
+  }, [draft, step, furthestStep, ready, saving, createdEventId, storageKey, initialEvent?.invitationVersion, sync.metadata]);
 
   function update(next: Partial<Draft>) {
     history.remember(draft, next);
