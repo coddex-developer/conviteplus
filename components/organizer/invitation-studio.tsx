@@ -437,7 +437,7 @@ export function InvitationStudio({
   }
 
   async function applyHistory(direction: "undo" | "redo") {
-    if (!ready || saving || uploading || (direction === "undo" ? !history.canUndo : !history.canRedo)) return;
+    if (!ready || saving || uploading || createdEventId || (direction === "undo" ? !history.canUndo : !history.canRedo)) return;
     const next = direction === "undo" ? history.undo(draft) : history.redo(draft);
     if (next === draft) return;
     if (next.localCoverPending && next.image !== draft.image && isLocalCover(next.image)) {
@@ -493,7 +493,7 @@ export function InvitationStudio({
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
-      if ((!event.ctrlKey && !event.metaKey) || event.altKey || saving || uploading || !ready) return;
+      if ((!event.ctrlKey && !event.metaKey) || event.altKey || saving || uploading || createdEventId || !ready) return;
       const target = event.target as HTMLElement | null;
       if (event.key.toLowerCase() === "s") { event.preventDefault(); void savePrivateDraft(); }
       if (target?.closest("input, textarea, [contenteditable=true]")) return;
@@ -645,7 +645,7 @@ export function InvitationStudio({
 
   useEffect(() => { contentRef.current?.scrollTo({ top: 0, behavior: "instant" }); }, [step]);
   useEffect(() => {
-    if (!error) return;
+    if (!error || saving || uploading) return;
     const input = issueInputRef.current ? document.getElementById(inputId(issueInputRef.current)) : null;
     issueInputRef.current = null;
     if (input && contentRef.current?.contains(input)) {
@@ -656,7 +656,7 @@ export function InvitationStudio({
     } else {
       contentRef.current?.querySelector("[data-studio-error]")?.scrollIntoView({ block: "nearest" });
     }
-  }, [error, step]);
+  }, [error, step, saving, uploading]);
 
   function goTo(nextStep: number) {
     setError("");
@@ -814,6 +814,7 @@ export function InvitationStudio({
       if (cover && !publishExistingDesign && imageStorageKey !== pendingCoverKey(id)) {
         try { await saveLocalCover(pendingCoverKey(id), cover); }
         catch {
+          try { localStorage.removeItem(storageKey); } catch { /* A cópia anterior continua recuperável. */ }
           toast.error("Evento salvo, mas não foi possível transferir a foto local. Abra a edição e selecione novamente a imagem.");
           router.replace(`/organizador/eventos/${id}/editar`);
           return;
