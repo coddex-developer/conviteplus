@@ -83,13 +83,13 @@ async function handlePOST(request: NextRequest) {
     return NextResponse.json({ event }, { status: 201 });
   } catch (error) {
     if (error instanceof ImageOwnershipError) return NextResponse.json({ message: error.message }, { status: 403 });
-    if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
+    if (error instanceof EventPlanLimitError) return NextResponse.json({ ...error.details, code: error.code, message: error.message }, { status: error.status });
     if (error instanceof MissingCompanionNoticeError || error instanceof InvalidEventScheduleError) {
       return NextResponse.json({
         message: error.message,
         issues: error instanceof InvalidEventScheduleError
           ? [{ path: [error.field], message: error.message }]
-          : undefined,
+          : [{ path: ["companionNotice"], message: error.message }],
       }, { status: 400 });
     }
     logApiError("Não foi possível criar o evento do organizador");
