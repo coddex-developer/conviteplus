@@ -159,7 +159,7 @@ test("draft, approved credit, publication, RSVP updates, unpublish and republish
     expect((await publicInvitation()).status()).toBe(404);
     expect((await guest.patch(rsvp, { data: { status: "confirmed" } })).status()).toBe(404);
     expect(await consumed()).toBe(cost);
-    const quote = await owner.get(`/api/organizador/checkout?eventId=${eventId}`);
+    const quote = await owner.get(`/api/organizador/checkout?view=publication&eventId=${eventId}`);
     expect(quote.status()).toBe(200);
     expect((await quote.json()).entitlements).toMatchObject({ availableCredits:cost,publicationCreditCost:cost,publicationAllowed:true });
     expect((await publish()).status()).toBe(200);
