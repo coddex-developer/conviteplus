@@ -32,13 +32,8 @@ import { StudioVisualSelectors } from "@/components/organizer/studio-visual-sele
 import { StudioExtras } from "@/components/organizer/studio-extras";
 import { StudioImageCrop } from "@/components/organizer/studio-image-crop";
 import { isLocalCover, pendingCoverKey, readLocalCover, saveLocalCover, removeLocalCover, uploadStoredCover } from "@/lib/studio-local-cover";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { EventSchema, validOrganizerImage } from "@/lib/event-schema";
+import { isGoogleMapsUrl } from "@/lib/google-maps";
 import {
   INVITATION_EFFECTS,
   INVITATION_ORNAMENTS,
@@ -48,6 +43,7 @@ import {
   getInvitationTemplate,
   invitationContrastRatio,
   invitationDesignForClient,
+  invitationDesignSchema,
   type InvitationDesign,
   type InvitationEffect,
   type InvitationOccasion,
@@ -77,6 +73,58 @@ function inputId(field: string) {
   return `invitation-studio-${field}`;
 }
 
+type StudioPublicationIssue = { path?: readonly (string | number | symbol)[]; message?: string };
+
+const eventIssueFields: Record<string, { step: number; label: string; input?: string }> = {
+  eventName: { step: 2, label: "Nome do evento", input: "eventName" },
+  dateOfEvent: { step: 2, label: "Data", input: "dateOfEvent" },
+  timeOfEvent: { step: 2, label: "Horário", input: "timeOfEvent" },
+  addressOfEvent: { step: 2, label: "Endereço", input: "addressOfEvent" },
+  city: { step: 2, label: "Cidade", input: "city" },
+  state: { step: 2, label: "Estado", input: "state" },
+  locationUrl: { step: 2, label: "Link do Google Maps", input: "locationUrl" },
+  rsvpDeadline: { step: 3, label: "Prazo de confirmação", input: "deadline-date" },
+  allowCompanions: { step: 3, label: "Acompanhantes" },
+  maxCompanionsPerGuest: { step: 3, label: "Limite total de pessoas", input: "companionLimit" },
+  companionPolicy: { step: 3, label: "Quem pode acompanhar", input: "companionPolicy" },
+  companionNotice: { step: 3, label: "Regra personalizada", input: "companionNotice" },
+  allowRsvpChanges: { step: 3, label: "Alteração de resposta" },
+  allowOpenList: { step: 3, label: "Lista aberta" },
+  image: { step: 4, label: "Imagem do convite" },
+  localCoverPending: { step: 4, label: "Imagem local" },
+};
+
+function publicationIssueTarget(issue: StudioPublicationIssue, draft: Draft) {
+  const [root, field, index, questionField] = issue.path ?? [];
+  if (typeof root !== "string") return null;
+  if (root === "gifts") return { step: 6, label: typeof field === "number" ? `Presente ${field + 1}` : "Lista de presentes", input: undefined };
+  if (root === "design") {
+    if (field === "questions") {
+      const question = typeof index === "number" ? draft.design.questions[index] : undefined;
+      return { step: 3, label: typeof index === "number" ? `Pergunta ${index + 1}` : "Perguntas personalizadas", input: question ? (questionField === "options" ? `question-options-${question.id}` : questionField === "type" ? `question-type-${question.id}` : `question-${question.id}`) : undefined };
+    }
+    if (field === "occasion") return { step: 0, label: "Ocasião", input: undefined };
+    if (field === "template") return { step: 1, label: "Modelo", input: undefined };
+    if (field === "attentionMessage") return { step: 2, label: "Orientações adicionais", input: "attentionMessage" };
+    if (field === "message" || field === "messageRich") return { step: 2, label: "Mensagem aos convidados", input: "message" };
+    if (field === "descriptionRich") return { step: 2, label: "Descrição do evento", input: "description" };
+    if (field === "ornament" || field === "photoPositionX" || field === "photoPositionY" || field === "photoWidth" || field === "curvedCover") return { step: 4, label: "Ajustes da imagem", input: field === "ornament" ? "ornament" : undefined };
+    return { step: 5, label: "Personalização visual", input: undefined };
+  }
+  return Object.hasOwn(eventIssueFields, root) ? eventIssueFields[root] : null;
+}
+
+function publicationIssueMessage(issue: StudioPublicationIssue, label?: string) {
+  const [root, field, , questionField] = issue.path ?? [];
+  if (root === "locationUrl") return "Informe um link HTTPS válido do Google Maps ou deixe o campo vazio.";
+  if (root === "maxCompanionsPerGuest") return "Informe um limite total de pessoas entre 1 e 101, ou deixe o campo vazio.";
+  if (root === "image" || root === "localCoverPending") return "Selecione uma imagem do catálogo ou envie uma foto válida.";
+  if (root === "design" && field === "questions" && questionField === "prompt") return `${label ?? "Pergunta"}: preencha o texto (até 160 caracteres).`;
+  if (root === "design" && field === "questions" && questionField === "options") return `${label ?? "Pergunta"}: revise as opções de resposta (até 6 opções de 80 caracteres).`;
+  const detail = issue.message?.trim();
+  return label ? `${label}: ${detail || "revise este campo."}` : detail || "Revise os dados do convite.";
+}
+
 
 
 
@@ -95,6 +143,8 @@ export function InvitationStudio({
   const stepperRef = useRef<HTMLOListElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const restarting = useRef(false);
+  const publicationInFlight = useRef(false);
+  const issueInputRef = useRef<string | null>(null);
   const [cropFile, setCropFile] = useState<File | string | null>(null);
   const cropOriginal = useRef<File | string | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
@@ -116,9 +166,7 @@ export function InvitationStudio({
   const [savedTemplates, setSavedTemplates] = useState<{ id: string; name: string; design: InvitationDesign }[]>([]);
   const [customizeTab, setCustomizeTab] = useState<"appearance" | "content">("appearance");
   const [catalogFilter, setCatalogFilter] = useState<"recommended" | "all">("recommended");
-  const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [createdEventId, setCreatedEventId] = useState("");
-  const [publishAfterCreation, setPublishAfterCreation] = useState(false);
   const sync = useStudioDraft({ eventId: initialEvent?.id, draft, ready, paused: saving });
   const { initialize: initializeDraft } = sync;
   const history = useStudioHistory();
@@ -176,6 +224,11 @@ export function InvitationStudio({
   };
   const contrast = invitationContrastRatio(draft.design.colors.text, draft.design.colors.card);
   const invalidGifts = draft.design.giftsEnabled && draft.gifts.some(gift => !gift.name.trim() || !Number.isInteger(gift.quantity) || gift.quantity < Math.max(1, (gift.reserved ?? 0) + (gift.received ?? 0)) || gift.quantity > 100);
+  const locationIssue = draft.locationUrl.trim() && (draft.locationUrl.trim().length > 2048 || !isGoogleMapsUrl(draft.locationUrl.trim()))
+    ? "Informe um link HTTPS válido do Google Maps ou deixe o campo vazio." : "";
+  const companionIssue = draft.allowCompanions && draft.maxCompanionsPerGuest !== null &&
+    (!Number.isInteger(draft.maxCompanionsPerGuest) || draft.maxCompanionsPerGuest < 0 || draft.maxCompanionsPerGuest > 100)
+    ? "Informe um limite total de pessoas entre 1 e 101, ou deixe o campo vazio." : "";
   const detailMissing = [
     !draft.eventName.trim() && "Nome do evento",
     !draft.dateOfEvent && "Data",
@@ -591,7 +644,19 @@ export function InvitationStudio({
   }, [step]);
 
   useEffect(() => { contentRef.current?.scrollTo({ top: 0, behavior: "instant" }); }, [step]);
-  useEffect(() => { if (error) contentRef.current?.querySelector("[data-studio-error]")?.scrollIntoView({ block: "nearest" }); }, [error]);
+  useEffect(() => {
+    if (!error) return;
+    const input = issueInputRef.current ? document.getElementById(inputId(issueInputRef.current)) : null;
+    issueInputRef.current = null;
+    if (input && contentRef.current?.contains(input)) {
+      const details = input.closest("details");
+      if (details) details.open = true;
+      input.focus();
+      input.scrollIntoView({ block: "nearest" });
+    } else {
+      contentRef.current?.querySelector("[data-studio-error]")?.scrollIntoView({ block: "nearest" });
+    }
+  }, [error, step]);
 
   function goTo(nextStep: number) {
     setError("");
@@ -611,6 +676,8 @@ export function InvitationStudio({
       setError(`Complete: ${detailMissing.join(", ")}.`);
       return;
     }
+    if (step === 2 && locationIssue) { showPublicationIssue({ path: ["locationUrl"], message: locationIssue }); return; }
+    if (step === 3 && companionIssue) { showPublicationIssue({ path: ["maxCompanionsPerGuest"], message: companionIssue }); return; }
     if (((step === 2 && scheduleIssue?.field !== "rsvpDeadline") || step === 3) && scheduleIssue) {
       setError(scheduleIssue.message);
       return;
@@ -625,77 +692,101 @@ export function InvitationStudio({
       goTo(step + 1);
       return;
     }
-    openFinalization();
+    void preparePublication();
   }
 
-  function openFinalization() {
-    if (!ready || saving || uploading || createdEventId) return;
+  function showPublicationIssue(issue: StudioPublicationIssue) {
+    const target = publicationIssueTarget(issue, draft);
+    if (target) {
+      goTo(target.step);
+      issueInputRef.current = target.input ?? null;
+      if (target.step === 5) setCustomizeTab(issue.path?.[1] === "blocks" ? "content" : "appearance");
+    }
+    setError(publicationIssueMessage(issue, target?.label));
+  }
+
+  async function preparePublication() {
+    if (!ready || saving || uploading || createdEventId || publicationInFlight.current) return;
     setError("");
     if (invalidGifts) { goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
     if (missing.length) {
+      goTo(!draft.occasionSelected ? 0 : !draft.templateSelected ? 1 : detailMissing.length ? 2 : 4);
       setError(`Complete: ${missing.join(", ")}.`);
       return;
     }
-    if (scheduleIssue) {
-      goTo(scheduleIssue.field === "rsvpDeadline" ? 3 : 2);
-      setError(scheduleIssue.message);
+    if (locationIssue) { showPublicationIssue({ path: ["locationUrl"], message: locationIssue }); return; }
+    if (companionIssue) { showPublicationIssue({ path: ["maxCompanionsPerGuest"], message: companionIssue }); return; }
+    if (draft.allowCompanions && draft.companionPolicy === "custom" && !draft.companionNotice.trim()) {
+      showPublicationIssue({ path: ["companionNotice"], message: "Preencha a regra personalizada de acompanhantes." });
       return;
     }
-    setFinalizeOpen(true);
-  }
+    if (scheduleIssue) {
+      showPublicationIssue({ path: [scheduleIssue.field], message: scheduleIssue.message });
+      return;
+    }
+    const publishExistingDesign = Boolean(initialEvent && published);
+    const image = draft.localCoverPending ? (initialEvent?.draft.image || template.photo) : (draft.image || template.photo);
+    const eventFields = {
+      eventName: draft.eventName,
+      dateOfEvent: draft.dateOfEvent,
+      timeOfEvent: draft.timeOfEvent,
+      addressOfEvent: draft.addressOfEvent,
+      city: draft.city,
+      state: draft.state,
+      image,
+      localCoverPending: Boolean(draft.localCoverPending && !publishExistingDesign),
+      locationUrl: draft.locationUrl.trim(),
+      allowCompanions: draft.allowCompanions,
+      maxCompanionsPerGuest: draft.allowCompanions ? draft.maxCompanionsPerGuest : null,
+      allowRsvpChanges: draft.allowRsvpChanges,
+      allowOpenList: draft.allowOpenList,
+      companionPolicy: draft.allowCompanions ? draft.companionPolicy : "none",
+      companionNotice: draft.allowCompanions ? draft.companionNotice : "",
+      rsvpDeadline: scheduleDeadline,
+    };
+    const parsedFields = EventSchema.omit({ published: true }).safeParse(eventFields);
+    if (!parsedFields.success) { showPublicationIssue(parsedFields.error.issues[0]); return; }
+    if (!validOrganizerImage(image)) { showPublicationIssue({ path: ["image"] }); return; }
+    const parsedDesign = invitationDesignSchema.safeParse({ ...draft.design, attentionMessage: draft.attentionMessage });
+    if (!parsedDesign.success) {
+      const issue = parsedDesign.error.issues[0];
+      showPublicationIssue({ path: ["design", ...issue.path], message: issue.message });
+      return;
+    }
 
-  async function createEventDraft(publishAfter: boolean) {
-    if (saving || uploading || createdEventId) return;
+    publicationInFlight.current = true;
     setSaving(true);
-    setError("");
     try {
-      const privateState = initialEvent ? await sync.flush(draft) : null;
-      if (initialEvent && !publishAfter) {
-        setFinalizeOpen(false); toast.success("Rascunho salvo. Publique quando terminar de revisar.");
+      // A new draft is local until it receives an event ID. Save it immediately
+      // before the request, without requiring a separate user action.
+      if (!initialEvent) {
+        try { localStorage.setItem(storageKey, JSON.stringify({ draft: { ...draft, image: draft.localCoverPending ? "" : draft.image }, step, furthestStep, flowVersion: 2 })); }
+        catch { setSaveState("error"); }
+      }
+      const cover = draft.localCoverPending ? await readLocalCover(imageStorageKey) : undefined;
+      if (draft.localCoverPending && (!cover || !isLocalCover(cover.dataUrl))) {
+        showPublicationIssue({ path: ["localCoverPending"], message: "Selecione novamente a foto neste navegador." });
         return;
       }
+      const privateState = initialEvent ? await sync.flush({ ...draft, locationUrl: eventFields.locationUrl }) : null;
       const endpoint = initialEvent
         ? `/api/organizador/eventos/${initialEvent.id}/studio`
         : "/api/organizador/eventos";
-      const publishExistingDesign = Boolean(
-        initialEvent && published && publishAfter,
-      );
-      if (draft.localCoverPending && !isLocalCover(draft.image)) throw new Error("Selecione novamente a imagem antes de continuar.");
-      let image = draft.localCoverPending ? (initialEvent?.draft.image || template.photo) : (draft.image || template.photo);
+      let finalImage = image;
       if (publishExistingDesign && draft.localCoverPending) {
         setUploading(true);
         setUploadProgress(0);
-        image = await uploadStoredCover(imageStorageKey, setUploadProgress);
+        finalImage = await uploadStoredCover(imageStorageKey, setUploadProgress);
       }
-      const parsedDeadline = draft.rsvpDeadline
-        ? parseEventDateTime(
-            draft.rsvpDeadline.slice(0, 10),
-            draft.rsvpDeadline.slice(11, 16),
-          )
-        : null;
       const response = await fetch(endpoint, {
         method: initialEvent ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          eventName: draft.eventName,
-          dateOfEvent: draft.dateOfEvent,
-          timeOfEvent: draft.timeOfEvent,
-          addressOfEvent: draft.addressOfEvent,
-          city: draft.city,
-          state: draft.state,
-          image,
-          localCoverPending: Boolean(draft.localCoverPending && !publishExistingDesign),
-          locationUrl: draft.locationUrl,
-          allowCompanions: draft.allowCompanions,
-          maxCompanionsPerGuest: draft.allowCompanions ? draft.maxCompanionsPerGuest : null,
-          allowRsvpChanges: draft.allowRsvpChanges,
-          allowOpenList: draft.allowOpenList,
-          companionPolicy: draft.allowCompanions ? draft.companionPolicy : "none",
-          companionNotice: draft.allowCompanions ? draft.companionNotice : "",
-          rsvpDeadline: parsedDeadline?.toISOString() ?? null,
-          design: { ...draft.design, attentionMessage: draft.attentionMessage },
+          ...parsedFields.data,
+          image: finalImage,
+          design: parsedDesign.data,
           gifts: draft.gifts.filter(gift => draft.design.giftsEnabled || gift.id).map((gift) => ({
-            ...(gift.id ? { id: gift.id } : {}),
+            ...(initialEvent && gift.id ? { id: gift.id } : {}),
             ...giftPayload(gift),
           })),
           ...(initialEvent ? {
@@ -712,44 +803,36 @@ export function InvitationStudio({
       const result = await response.json() as {
         event?: { _id: string };
         message?: string;
-        issues?: { message: string }[];
+        issues?: StudioPublicationIssue[];
       };
       if (!response.ok || !result.event?._id) {
-        throw new Error(result.message ?? result.issues?.[0]?.message ?? "Não foi possível salvar o convite.");
+        if (result.issues?.length) { showPublicationIssue(result.issues[0]); return; }
+        throw new Error(result.message ?? "Não foi possível salvar o convite.");
       }
-      if (draft.localCoverPending && !publishExistingDesign) {
-        const cover = await readLocalCover(imageStorageKey);
-        if (!cover) throw new Error("A foto local não está disponível. Abra o estúdio novamente para concluir.");
-        if (imageStorageKey !== pendingCoverKey(result.event._id)) {
-          try { await saveLocalCover(pendingCoverKey(result.event._id), cover); }
-          catch {
-            setFinalizeOpen(false);
-            toast.error("Evento salvo, mas não foi possível transferir a foto local. Abra a edição e selecione novamente a imagem.");
-            router.replace(`/organizador/eventos/${result.event._id}/editar`);
-            return;
-          }
+      const id = result.event._id;
+      setCreatedEventId(id);
+      if (cover && !publishExistingDesign && imageStorageKey !== pendingCoverKey(id)) {
+        try { await saveLocalCover(pendingCoverKey(id), cover); }
+        catch {
+          toast.error("Evento salvo, mas não foi possível transferir a foto local. Abra a edição e selecione novamente a imagem.");
+          router.replace(`/organizador/eventos/${id}/editar`);
+          return;
         }
       }
-      if (!draft.localCoverPending || publishExistingDesign || imageStorageKey !== pendingCoverKey(result.event._id)) {
+      if (!draft.localCoverPending || publishExistingDesign || imageStorageKey !== pendingCoverKey(id)) {
         await removeLocalCover(imageStorageKey).catch(() => {});
       }
-      localStorage.removeItem(storageKey);
-      setFinalizeOpen(false);
-      if (initialEvent && publishExistingDesign) {
+      try { localStorage.removeItem(storageKey); } catch { /* O evento já foi salvo no servidor. */ }
+      if (publishExistingDesign) {
         toast.success("Convite publicado atualizado.");
-        router.replace(`/organizador/eventos/${initialEvent.id}`);
-        return;
+        router.replace(`/organizador/eventos/${id}`);
       }
-      if (publishAfter) {
-        setCreatedEventId(result.event._id);
-        setPublishAfterCreation(true);
-        return;
-      }
-      toast.success(editing ? "Alterações salvas." : "Convite salvo como rascunho.");
-      router.replace(`/organizador/eventos/${result.event._id}`);
+      // For an unpublished event, the ID opens the existing credit/plan
+      // confirmation. Only that confirmation can request publication.
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Não foi possível salvar o convite.");
     } finally {
+      publicationInFlight.current = false;
       setSaving(false);
       setUploading(false);
     }
@@ -767,7 +850,7 @@ export function InvitationStudio({
               <ControlButton
                 type="button"
                 aria-current={current ? "step" : undefined}
-                disabled={!ready || saving || index > furthestStep}
+                disabled={!ready || saving || Boolean(createdEventId) || index > furthestStep}
                 onClick={() => goTo(index)}
                 className={current ? "is-current" : completed ? "is-complete" : ""}
               >
@@ -790,7 +873,7 @@ export function InvitationStudio({
       <div className="studio-workspace">
         <form onSubmit={submit} className="studio-panel">
           <div className="studio-stage-content" ref={contentRef} tabIndex={0} role="region" aria-label={steps[step]}>
-            <fieldset disabled={!ready || saving || uploading} className="studio-stage-fields">
+            <fieldset disabled={!ready || saving || uploading || Boolean(createdEventId)} className="studio-stage-fields">
             {step === 0 && (
               <>
                 <div className="studio-occasion-grid">
@@ -913,8 +996,8 @@ export function InvitationStudio({
                       </Select>
                     </Field>
                   </div>
-                  <Field htmlFor={inputId("locationUrl")} label="Link do Google Maps" hint="Opcional. Adiciona o botão de localização ao convite.">
-                    <Input id={inputId("locationUrl")} type="url" value={draft.locationUrl} onChange={(event) => update({ locationUrl: event.target.value })} />
+                  <Field htmlFor={inputId("locationUrl")} label="Link do Google Maps" error={locationIssue || undefined} hint="Opcional. Adiciona o botão de localização ao convite.">
+                    <Input id={inputId("locationUrl")} type="url" maxLength={2048} aria-invalid={Boolean(locationIssue)} value={draft.locationUrl} onChange={(event) => update({ locationUrl: event.target.value })} />
                   </Field>
 
                   <h2>Textos e orientações</h2>
@@ -976,7 +1059,7 @@ export function InvitationStudio({
                     {draft.allowCompanions && (
                       <div className="studio-participation-box">
                         <div className="grid gap-4 sm:grid-cols-2">
-                          <Field htmlFor={inputId("companionLimit")} label="Limite total de pessoas" hint="Inclui o convidado principal, adultos e crianças.">
+                          <Field htmlFor={inputId("companionLimit")} label="Limite total de pessoas" error={companionIssue || undefined} hint="Inclui o convidado principal, adultos e crianças.">
                             <Input id={inputId("companionLimit")} max={101} min={1} onChange={(event) => update({ maxCompanionsPerGuest: event.target.value === "" ? null : Math.max(0, Number(event.target.value) - 1) })} type="number" value={draft.maxCompanionsPerGuest == null ? "" : draft.maxCompanionsPerGuest + 1} />
                           </Field>
                           <Field htmlFor={inputId("companionPolicy")} label="Quem pode acompanhar">
@@ -1221,21 +1304,22 @@ export function InvitationStudio({
                   />
                 )}
                 <p className="studio-review-note">
-                  {editing
-                    ? "O rascunho é salvo automaticamente."
-                    : "Criar e salvar é gratuito. Você poderá publicar com seu plano ou créditos depois da revisão."}
+                  {published
+                    ? "As alterações são salvas em privado. Atualizar mantém o mesmo link e não consome outro crédito."
+                    : "Seu rascunho é salvo automaticamente. Confira o saldo e confirme a publicação quando estiver pronto."}
                 </p>
               </>
             )}
 
+            {uploading && <p role="status" className="text-sm text-app-ink-muted">Enviando imagem · {uploadProgress}%</p>}
             {error && <p data-studio-error role="alert" className="rounded-xl bg-app-danger-soft px-4 py-3 text-sm text-app-danger-ink">{error}</p>}
             </fieldset>
             </div>
             <div className="studio-navigation">
               {step > 0 ? <Button disabled={!ready || saving || uploading || Boolean(createdEventId)} onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
               <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>
-              <Button disabled={saving || uploading || !ready || Boolean(createdEventId)} type={step === reviewStep ? "button" : "submit"} onClick={step === reviewStep ? openFinalization : undefined}>
-                {saving ? "Salvando…" : step === reviewStep ? "Finalizar convite" : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
+              <Button disabled={saving || uploading || !ready || Boolean(createdEventId)} type={step === reviewStep ? "button" : "submit"} onClick={step === reviewStep ? () => void preparePublication() : undefined}>
+                {saving ? (published ? "Atualizando…" : "Preparando…") : step === reviewStep ? (published ? "Atualizar convite" : "Publicar convite") : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
                 {step < reviewStep && <ArrowRight />}
               </Button>
             </div>
@@ -1244,54 +1328,20 @@ export function InvitationStudio({
       </div>
 
       {giftEditor&&<GiftEditor item={giftEditor.index===undefined?undefined:draft.gifts[giftEditor.index]} onClose={()=>setGiftEditor(null)} onSave={gift=>{update({gifts:giftEditor.index===undefined?[...draft.gifts,gift]:draft.gifts.map((item,index)=>index===giftEditor.index?gift:item)});}}/>}
-      <Dialog open={finalizeOpen} onOpenChange={(open) => !saving && setFinalizeOpen(open)}>
-        <DialogContent className="studio-finalize-dialog">
-          <DialogHeader>
-            <DialogTitle>
-              {editing ? "Como deseja salvar as alterações?" : "Como deseja finalizar o convite?"}
-            </DialogTitle>
-            <DialogDescription>
-              {published
-                ? "O rascunho é privado. Atualizar o convite aplica as alterações ao mesmo link, sem consumir outro crédito."
-                : "Seu convite está pronto para a próxima etapa. Escolha como deseja continuar."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="studio-finalize-options">
-            {<ControlButton disabled={saving} onClick={() => void createEventDraft(false)} type="button">
-              <span>Salvar como rascunho</span>
-              <small>Guarda o evento para continuar depois, sem consumir créditos.</small>
-            </ControlButton>}
-            {<ControlButton disabled={saving} onClick={() => void createEventDraft(true)} type="button">
-              <span>{published ? "Salvar e atualizar convite" : "Publicar convite"}</span>
-              <small>
-                {published
-                  ? "Aplica dados, design e presentes de uma vez ao convite no ar, mantendo respostas e link."
-                  : "Use seu plano ou créditos. Se não tiver saldo disponível, escolha uma opção de publicação."}
-              </small>
-            </ControlButton>}
-          </div>
-          {uploading && <p role="status" className="text-sm">Enviando imagem · {uploadProgress}%</p>}
-          {error && <p className="text-sm text-app-danger-ink" role="alert">{error}</p>}
-          <small className="text-app-ink-muted">
-            {published
-              ? "O histórico de versões do convite será preservado."
-              : "Você verá o plano ou crédito utilizado antes de confirmar a publicação."}
-          </small>
-        </DialogContent>
-      </Dialog>
-
       {cropFile && <StudioImageCrop file={cropFile} onClose={() => setCropFile(null)} onApply={applyCrop} />}
-      {createdEventId && (
+      {createdEventId && !published && !saving && (
         <PublicationPaywall
           eventId={createdEventId}
           onOpenChange={(open) => {
-            setPublishAfterCreation(open);
             if (!open) {
-              setCreatedEventId("");
-              router.replace(`/organizador/eventos/${createdEventId}`);
+              // The server draft already exists. Reload its latest version on
+              // return to editing, including when it is the current route.
+              window.location.replace(`/organizador/eventos/${createdEventId}/editar`);
             }
           }}
-          open={publishAfterCreation}
+          onPublished={() => router.replace(`/organizador/eventos/${createdEventId}`)}
+          cancelLabel="Voltar à edição"
+          open
         />
       )}
     </section>
