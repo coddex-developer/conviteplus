@@ -9,6 +9,7 @@ import { ControlButton, ControlInput } from "@/components/ui/controls";
 import {TimePicker} from "@/components/ui/time-picker";
 import styles from "./invitation-studio.module.css";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
@@ -74,6 +75,13 @@ function inputId(field: string) {
 }
 
 type StudioPublicationIssue = { path?: readonly (string | number | symbol)[]; message?: string };
+type DraftLimitDetails = {
+  availableCredits: number;
+  publicationCreditCost: number;
+  draftCount: number;
+  draftLimit: number;
+  existingDrafts: { id: string; eventName: string; dateOfEvent?: string }[];
+};
 
 const eventIssueFields: Record<string, { step: number; label: string; input?: string }> = {
   eventName: { step: 2, label: "Nome do evento", input: "eventName" },
@@ -162,6 +170,7 @@ export function InvitationStudio({
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState("");
+  const [draftLimitDetails, setDraftLimitDetails] = useState<DraftLimitDetails | null>(null);
   const [giftEditor, setGiftEditor] = useState<{ index?: number } | null>(null);
   const [savedTemplates, setSavedTemplates] = useState<{ id: string; name: string; design: InvitationDesign }[]>([]);
   const [customizeTab, setCustomizeTab] = useState<"appearance" | "content">("appearance");
@@ -660,6 +669,7 @@ export function InvitationStudio({
 
   function goTo(nextStep: number) {
     setError("");
+    setDraftLimitDetails(null);
     setSaveState("saving");
     setStep(nextStep);
     contentRef.current?.scrollTo({ top: 0, behavior: "instant" });
@@ -708,6 +718,7 @@ export function InvitationStudio({
   async function preparePublication() {
     if (!ready || saving || uploading || createdEventId || publicationInFlight.current) return;
     setError("");
+    setDraftLimitDetails(null);
     if (invalidGifts) { goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
     if (missing.length) {
       goTo(!draft.occasionSelected ? 0 : !draft.templateSelected ? 1 : detailMissing.length ? 2 : 4);
@@ -804,8 +815,20 @@ export function InvitationStudio({
         event?: { _id: string };
         message?: string;
         issues?: StudioPublicationIssue[];
-      };
+        code?: string;
+      } & Partial<DraftLimitDetails>;
       if (!response.ok || !result.event?._id) {
+        if (result.code === "FREE_DRAFT_LIMIT_REACHED") {
+          setDraftLimitDetails({
+            availableCredits: result.availableCredits ?? 0,
+            publicationCreditCost: result.publicationCreditCost ?? 1,
+            draftCount: result.draftCount ?? 1,
+            draftLimit: result.draftLimit ?? 1,
+            existingDrafts: (result.existingDrafts ?? []).filter(item => /^[a-f0-9]{24}$/i.test(item.id)),
+          });
+          setError("O limite de rascunhos gratuitos foi atingido. Seu convite continua salvo neste navegador.");
+          return;
+        }
         if (result.issues?.length) { showPublicationIssue(result.issues[0]); return; }
         throw new Error(result.message ?? "Não foi possível salvar o convite.");
       }
@@ -1313,7 +1336,31 @@ export function InvitationStudio({
             )}
 
             {uploading && <p role="status" className="text-sm text-app-ink-muted">Enviando imagem · {uploadProgress}%</p>}
-            {error && <p data-studio-error role="alert" className="rounded-xl bg-app-danger-soft px-4 py-3 text-sm text-app-danger-ink">{error}</p>}
+            {error && !draftLimitDetails && <p data-studio-error role="alert" className="rounded-xl bg-app-danger-soft px-4 py-3 text-sm text-app-danger-ink">{error}</p>}
+            {error && draftLimitDetails && (
+              <section data-studio-error className="space-y-3 rounded-2xl border border-app-line bg-app-surface p-4">
+                <p role="alert" className="font-semibold text-app-danger-ink">Limite de rascunhos gratuitos</p>
+                <p className="text-sm text-app-ink-muted">Não há nenhum campo do convite para corrigir. Você já possui {draftLimitDetails.draftCount} rascunho(s) na conta (limite gratuito: {draftLimitDetails.draftLimit}). As alterações desta criação continuam neste navegador.</p>
+                <dl className="grid gap-2 rounded-xl bg-app-surface-muted p-3 text-sm">
+                  <div className="flex flex-wrap justify-between gap-2"><dt>Saldo disponível</dt><dd className="font-semibold">{draftLimitDetails.availableCredits} crédito(s)</dd></div>
+                  <div className="flex flex-wrap justify-between gap-2"><dt>Custo para publicar</dt><dd className="font-semibold">{draftLimitDetails.publicationCreditCost} crédito(s)</dd></div>
+                  <div className="flex flex-wrap justify-between gap-2"><dt>Créditos que faltam</dt><dd className="font-semibold">{Math.max(0, draftLimitDetails.publicationCreditCost - draftLimitDetails.availableCredits)}</dd></div>
+                </dl>
+                {draftLimitDetails.existingDrafts.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm font-semibold">Continuar um rascunho da sua conta</p>
+                    {draftLimitDetails.existingDrafts.map(item => (
+                      <Link key={item.id} href={`/organizador/eventos/${item.id}/editar`} className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-xl border border-app-line px-3 py-2 text-sm font-medium">
+                        <span className="min-w-0 break-words">{item.eventName || "Convite sem nome"}</span><span className="shrink-0 text-app-brand-ink">Editar <ArrowRight className="inline size-4" aria-hidden="true" /></span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                <Link href="/organizador/assinatura/ofertas?tipo=creditos" className="flex min-h-11 items-center justify-center rounded-xl bg-app-brand px-3 py-2 text-center text-sm font-semibold text-app-brand-fg">Adicionar créditos</Link>
+                <Link href="/organizador/eventos" className="block py-2 text-center text-sm font-semibold text-app-brand-ink">Ver meus eventos</Link>
+                <p className="text-xs text-app-ink-muted">Após resolver, retorne à criação neste mesmo navegador e clique em Publicar convite. Nenhum crédito foi consumido.</p>
+              </section>
+            )}
             </fieldset>
             </div>
             <div className="studio-navigation">
