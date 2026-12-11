@@ -10,9 +10,12 @@ export function HomeMotion() {
   const introPlayed=useRef(false);
   const [paused,setPaused]=useState(false);
   useEffect(()=>{
-    const root=anchor.current?.closest<HTMLElement>(".cp-home");
-    const hero=root?.querySelector<HTMLElement>(".cp-home-hero");
-    if(!root||!hero||paused)return;
+    const homeElement=anchor.current?.closest<HTMLElement>(".cp-home");
+    const heroElement=homeElement?.querySelector<HTMLElement>(".cp-home-hero");
+    if(!homeElement||!heroElement||paused)return;
+    // Capture non-null DOM elements for asynchronous GSAP callbacks.
+    const root:HTMLElement=homeElement;
+    const hero:HTMLElement=heroElement;
     const media=window.matchMedia("(prefers-reduced-motion: reduce)");
     let disposed=false,generation=0;
     let teardown:(()=>void)|undefined;
@@ -20,7 +23,7 @@ export function HomeMotion() {
       generation++;
       teardown?.();
       teardown=undefined;
-      hero?.setAttribute("data-motion","false");
+      hero.setAttribute("data-motion","false");
     }
     function start(){
       if(disposed||media.matches)return;
@@ -43,7 +46,7 @@ export function HomeMotion() {
           loops.push({animation,trigger});
         };
         function revealNew(){
-          root!.querySelectorAll<HTMLElement>(".cp-home-section .cp-home-heading,.cp-home-section .cp-home-lead,.cp-category-media,.cp-step-image,.cp-home-offer-card,.cp-faq-list details,.cp-final-card > img,.cp-home-final .cp-home-heading,.cp-home-footer .cp-home-wrap").forEach((element)=>{
+          root.querySelectorAll<HTMLElement>(".cp-home-section .cp-home-heading,.cp-home-section .cp-home-lead,.cp-category-media,.cp-step-image,.cp-home-offer-card,.cp-faq-list details,.cp-final-card > img,.cp-home-final .cp-home-heading,.cp-home-footer .cp-home-wrap").forEach((element)=>{
             if(seen.has(element))return;
             seen.add(element);
             const picture=element.matches(".cp-category-media,.cp-step-image,.cp-final-card > img");
@@ -65,17 +68,17 @@ export function HomeMotion() {
               .fromTo(".cp-hero-script",{clipPath:"inset(-25% 100% -25% -8%)"},{clipPath:"inset(-25% -8% -25% -8%)",duration:1.45,ease:"steps(12)",clearProps:"clipPath"},"<.25")
               .fromTo(".cp-hero-copy .cp-home-lead,.cp-hero-copy .cp-home-actions,.cp-hero-note",{opacity:.3,y:12},{opacity:1,y:0,stagger:.12,duration:.6,clearProps:"transform,opacity"},"<.25");
           }
-          const aura=root!.querySelector(".cp-hero-aura");
-          if(aura)loop(hero!,gsap.to(aura,{scale:1.13,opacity:.68,duration:3.6,ease:"sine.inOut",repeat:-1,yoyo:true,paused:true}));
-          root!.querySelectorAll(".cp-hero-glint").forEach((element,index)=>{
-            loop(hero!,gsap.to(element,{y:-10-index*3,rotation:index%2?-12:12,opacity:.38,duration:2.2+index*.55,ease:"sine.inOut",repeat:-1,yoyo:true,paused:true}));
+          const aura=root.querySelector(".cp-hero-aura");
+          if(aura)loop(hero,gsap.to(aura,{scale:1.13,opacity:.68,duration:3.6,ease:"sine.inOut",repeat:-1,yoyo:true,paused:true}));
+          root.querySelectorAll(".cp-hero-glint").forEach((element,index)=>{
+            loop(hero,gsap.to(element,{y:-10-index*3,rotation:index%2?-12:12,opacity:.38,duration:2.2+index*.55,ease:"sine.inOut",repeat:-1,yoyo:true,paused:true}));
           });
-          const tag=root!.querySelector(".cp-hero-tag");
-          if(tag)loop(hero!,gsap.to(tag,{y:-7,duration:2.8,ease:"sine.inOut",repeat:-1,yoyo:true,paused:true}));
-          const photo=root!.querySelector(".cp-hero-photo");
-          if(photo)gsap.to(photo,{y:16,ease:"none",scrollTrigger:{trigger:hero!,start:"top top",end:"bottom top",scrub:.65}});
-          const footer=root!.querySelector(".cp-footer-bounce");
-          const footerRegion=root!.querySelector(".cp-home-footer");
+          const tag=root.querySelector(".cp-hero-tag");
+          if(tag)loop(hero,gsap.to(tag,{y:-7,duration:2.8,ease:"sine.inOut",repeat:-1,yoyo:true,paused:true}));
+          const photo=root.querySelector(".cp-hero-photo");
+          if(photo)gsap.to(photo,{y:16,ease:"none",scrollTrigger:{trigger:hero,start:"top top",end:"bottom top",scrub:.65}});
+          const footer=root.querySelector(".cp-footer-bounce");
+          const footerRegion=root.querySelector(".cp-home-footer");
           if(footer&&footerRegion)loop(footerRegion,gsap.timeline({repeat:-1,repeatDelay:1.5,paused:true}).to(footer,{y:-11,rotation:12,duration:.45,ease:"power2.out"}).to(footer,{y:0,rotation:0,duration:.65,ease:"bounce.out"}));
           revealNew();
         });
@@ -85,12 +88,12 @@ export function HomeMotion() {
         }
         // Offers may arrive through Suspense after the first layout.
         const mutations=new MutationObserver(()=>{context.add(revealNew);refresh();});
-        mutations.observe(root!,{childList:true,subtree:true});
+        mutations.observe(root,{childList:true,subtree:true});
         const resize=typeof ResizeObserver!=="undefined"?new ResizeObserver(refresh):null;
-        resize?.observe(root!);
+        resize?.observe(root);
         document.addEventListener("visibilitychange",updateLoops);
         window.addEventListener("resize",refresh);
-        hero!.setAttribute("data-motion","true");
+        hero.setAttribute("data-motion","true");
         refresh();
         teardown=()=>{
           mutations.disconnect();resize?.disconnect();window.removeEventListener("resize",refresh);
