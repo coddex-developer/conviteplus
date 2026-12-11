@@ -68,14 +68,219 @@
   color: var(--app-brand-ink);
 }
 
-/* Keep the editor full width and the preview action beside Continue. */
-.shell :global(.studio-workspace) { display: block; }
-.shell :global(.studio-navigation) { gap: .35rem; }
-@media (max-width: 40rem) {
-  .shell :global(.studio-navigation) { padding-inline: max(.5rem, env(safe-area-inset-left), env(safe-area-inset-right)); }
-  .shell :global(.studio-navigation) button { padding-inline: .6rem; font-size: .8rem; }
+/* Only the invitation studio owns a viewport-sized workspace. Ticketing is unchanged. */
+:global(body.invitation-studio-open) {
+  overflow: hidden;
 }
-@media (max-width: 23rem) {
-  .shell :global(.studio-navigation) button { gap: .25rem; }
-  .shell :global(.studio-navigation) button svg { width: .9rem; flex-shrink: 0; }
+:global(body.invitation-studio-open [data-app-shell="organizer"]) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+:global(body.invitation-studio-open [data-dashboard-column]) {
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+:global(body.invitation-studio-open [data-shell-topbar]) {
+  flex-shrink: 0;
+}
+:global(body.invitation-studio-open [data-dashboard-content]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.shell:global(.studio-shell) {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.shell :global(.studio-stepper) {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  padding: .25rem .65rem 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.shell :global(.studio-stepper) li { min-width: 0; }
+.shell :global(.studio-stepper) button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  gap: .35rem;
+  padding: .25rem .15rem .4rem;
+  font-size: .72rem;
+  white-space: nowrap;
+}
+.shell :global(.studio-stepper__number) {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex-shrink: 0;
+  font-size: .68rem;
+}
+.shell :global(.studio-stepper__number) svg { width: .85rem; height: .85rem; }
+.shell :global(.studio-compact-toolbar) {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 0 .75rem;
+}
+.shell :global(.studio-workspace) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  padding: 0 .65rem;
+  overflow: hidden;
+}
+.shell :global(.studio-workspace) > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+}
+.shell :global(.studio-panel) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  gap: 0;
+  border-radius: .8rem .8rem 0 0;
+  overflow: hidden;
+  box-shadow: none;
+}
+.shell :global(.studio-stage-content) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .8rem;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  padding: clamp(.65rem, 1.5cqi, 1rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: .75rem;
+}
+.shell :global(.studio-stage-content) > * { flex-shrink: 0; min-width: 0; }
+.shell :global(.studio-stage-content):focus-visible { outline: 2px solid var(--app-ring); outline-offset: -2px; }
+.shell :global(.studio-navigation) {
+  position: static;
+  inset: auto;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  min-height: 0;
+  gap: .4rem;
+  padding: .45rem .65rem calc(.45rem + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-top: 1px solid var(--app-line);
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.shell :global(.studio-navigation) > :first-child { justify-self: start; }
+.shell :global(.studio-navigation) > :last-child { justify-self: end; }
+.shell :global(.studio-navigation) button {
+  min-height: 44px;
+  max-width: 100%;
+  padding-inline: .75rem;
+  font-size: .8rem;
+  white-space: normal;
+}
+.shell :global(.studio-navigation__progress) {
+  display: block;
+  font-size: .7rem;
+  white-space: nowrap;
+}
+.shell :global(.studio-occasion-grid) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: .55rem;
+}
+.shell :global(.studio-occasion-card) {
+  min-height: 4.5rem;
+  padding: .65rem;
+  gap: .3rem;
+}
+.shell :global(.studio-details-panel) { gap: .75rem; }
+.shell :global(.studio-catalog-toolbar) { gap: .4rem; flex-wrap: nowrap; }
+.shell :global(.studio-catalog-filter) { width: min(12rem, 58%); min-height: 44px; font-size: .8rem; }
+.shell :global(.studio-template-grid) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  align-items: stretch;
+  gap: .65rem;
+}
+.shell :global(.studio-template-card) { display: flex; }
+.shell :global(.studio-template-card__select) {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: .45rem;
+  border-width: 1px;
+  padding: .4rem;
+  overflow: hidden;
+}
+.shell :global(.studio-template-card[data-selected="true"] .studio-template-card__select) {
+  border-width: 1px;
+  box-shadow: inset 0 0 0 1px var(--app-brand);
+}
+.shell :global(.studio-template-thumbnail) {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: .45rem;
+  background: var(--app-surface-muted);
+  container-type: inline-size;
+}
+.shell :global(.studio-template-thumbnail) > :global(.invitation-appearance) {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+}
+.shell :global(.studio-template-thumbnail .invitation-appearance__art) { max-height: 52cqi; }
+.shell :global(.studio-template-thumbnail .invitation-appearance__title) {
+  font-size: clamp(.8rem, 9cqi, 1.65rem);
+  overflow-wrap: anywhere;
+}
+.shell :global(.studio-template-meta) { width: 100%; min-height: 2.5rem; margin-top: auto; }
+@container (max-width: 55rem) {
+  .shell :global(.studio-stepper) { grid-template-columns: repeat(8, minmax(4.5rem,1fr)); }
+  .shell :global(.studio-stepper) button { flex-direction: column; gap: .15rem; font-size: .66rem; }
+}
+@container (max-width: 40rem) {
+  .shell :global(.studio-workspace) { padding-inline: .3rem; }
+  .shell :global(.studio-stage-content) { padding: .6rem; scrollbar-gutter: auto; }
+  .shell :global(.studio-template-grid) { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .45rem; }
+  .shell :global(.studio-template-meta) strong { font-size: .75rem; }
+  .shell :global(.studio-occasion-grid) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .shell :global(.studio-navigation) { padding-inline: .4rem; }
+  .shell :global(.studio-navigation) button { padding-inline: .5rem; gap: .25rem; font-size: .75rem; }
+}
+@media (max-height: 30rem) and (orientation: landscape) {
+  .shell :global(.studio-stepper) button { flex-direction: row; min-height: 2.25rem; }
+  .shell :global(.studio-compact-toolbar) button { min-height: 36px; }
 }
