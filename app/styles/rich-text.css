@@ -16,3 +16,59 @@
 
 .cp-rich-content figure { margin:1em 0; }
 .cp-rich-content figcaption { font-size:.85em; text-align:center; opacity:.85; }
+
+
+/* One shared editor surface, with formatting in normal document flow. */
+.cp-simple-editor {
+  min-width: 0;
+  border: 1px solid var(--app-line-strong, #a1a1aa);
+  border-radius: .75rem;
+  background: var(--app-surface, #fff);
+  color: var(--app-ink, #27272a);
+}
+.cp-simple-editor:focus-within {
+  border-color: var(--app-brand, #2563eb);
+  box-shadow: 0 0 0 1px var(--app-brand, #2563eb);
+}
+.cp-simple-editor-toolbar {
+  position: static;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .125rem;
+  padding: .25rem .45rem 0;
+}
+.cp-simple-editor-tool {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: .5rem;
+  color: var(--app-ink-muted, #52525b);
+}
+.cp-simple-editor-tool:hover { background: var(--app-surface-muted, #f4f4f5); }
+.cp-simple-editor-tool[aria-pressed="true"] {
+  color: var(--app-brand-ink, #1d4ed8);
+  background: var(--app-brand-soft, #dbeafe);
+}
+.cp-simple-editor-content {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 6.5rem;
+  padding: .5rem .75rem .75rem;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: inherit;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.cp-simple-editor-textarea {
+  resize: vertical;
+  background: transparent;
+  border: 0;
+  max-height: 24rem;
+}
+.cp-simple-editor-textarea:focus-visible { outline: none; }
+.cp-simple-editor-content[contenteditable="false"] { opacity: .7; }

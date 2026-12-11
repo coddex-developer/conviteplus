@@ -229,3 +229,37 @@ body.invitation-studio-open [data-app-shell="organizer"] { height: 100dvh; min-h
 body.invitation-studio-open [data-dashboard-column] { height: 100%; min-height: 0; padding-bottom: 0; overflow: hidden; }
 body.invitation-studio-open [data-shell-topbar] { flex-shrink: 0; }
 body.invitation-studio-open [data-dashboard-content] { display: flex; flex-direction: column; flex: 1 1 0%; min-height: 0; padding: 0; overflow: hidden; }
+
+
+/* iOS Safari/Chrome keep the layout viewport when the keyboard opens.
+   The visible viewport is measured by the invitation studio only. */
+html.invitation-studio-viewport,
+body.invitation-studio-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--studio-viewport-background, #f7f8fc);
+}
+@media (max-width: 1023px), (pointer: coarse) {
+  body.invitation-studio-open [data-app-shell="organizer"] {
+    position: fixed;
+    inset: auto 0 auto 0;
+    top: var(--studio-viewport-top, 0px);
+    height: var(--studio-viewport-height, 100dvh);
+    max-height: var(--studio-viewport-height, 100dvh);
+    min-height: 0;
+  }
+  body.invitation-studio-open .studio-stage-content {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  body.invitation-studio-open .studio-stage-content :is(input:not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]) {
+    font-size: 16px;
+  }
+  body.invitation-studio-open.studio-keyboard-open [data-shell-topbar],
+  body.invitation-studio-open.studio-keyboard-open .studio-compact-toolbar {
+    display: none;
+  }
+  body.invitation-studio-open.studio-keyboard-open .studio-navigation {
+    padding-bottom: .45rem;
+  }
+}

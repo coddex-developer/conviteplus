@@ -282,42 +282,54 @@ test("failed saves preserve input; real conflicts preserve the local copy across
   expect((await studio.db.collection("eventdbs").findOne({ _id: studio.eventId }))?.eventName).toBe("Publicação da outra sessão");
 });
 
-test("rich text options preserve private formatting and keyboard return on narrow screens", async ({ page, studio }) => {
+test("simple text editors preserve private formatting and scroll with their content", async ({ page, studio }) => {
   test.setTimeout(120000);
-  await page.setViewportSize({ width: 320, height: 1000 });
+  await page.setViewportSize({ width: 390, height: 844 });
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await openDetails(page, studio);
   const editor = page.getByRole("textbox", { name: "Mensagem aos convidados (opcional)", exact: true });
   const toolbar = page.getByRole("toolbar", { name: "Formatação do texto", exact: true }).first();
-  const more = toolbar.getByRole("button", { name: "Mais opções de formatação", exact: true });
-  const options = toolbar.getByRole("group", { name: "Mais opções", exact: true });
-  await expect(toolbar.getByRole("button")).toHaveCount(6);
-  await more.focus();
-  await more.press("Enter");
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  await expect(options.getByRole("button", { name: "Título 1", exact: true })).toBeFocused();
-  const bounds = await options.boundingBox();
-  expect(bounds).not.toBeNull();
-  expect(bounds!.x).toBeGreaterThanOrEqual(0);
-  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(321);
-  await page.keyboard.press("Escape");
-  await expect(options).toHaveCount(0);
-  await expect(more).toBeFocused();
-
-  await more.press("Enter");
-  await page.getByRole("textbox", { name: "Nome do evento", exact: true }).click();
-  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(toolbar.getByRole("button")).toHaveCount(4);
+  for (const name of ["Negrito", "Itálico", "Sublinhado", "Riscado"]) {
+    await expect(toolbar.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await expect(toolbar).toHaveCSS("position", "static");
+  await expect(page.getByRole("button", { name: "Mais opções de formatação" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Prévia desktop" })).toHaveCount(0);
   await editor.click();
-  await more.click();
-  await options.getByRole("button", { name: "Título 2", exact: true }).click();
-  await expect(options).toHaveCount(0);
-  await expect(editor.locator("h2")).toHaveText("Mensagem pública original.");
-  await expect.poll(async () => (await studio.db.collection("invitationdraftdbs").findOne({ eventId: studio.eventId }))?.snapshot?.design?.messageRich?.content?.[0]?.type, { timeout: 15000 }).toBe("heading");
+  await editor.evaluate(node => {
+    const range = document.createRange(); range.selectNodeContents(node);
+    const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
+  });
+  await toolbar.getByRole("button", { name: "Negrito", exact: true }).click();
+  await expect(editor.locator("strong")).toHaveText("Mensagem pública original.");
+  await expect.poll(async () => (await studio.db.collection("invitationdraftdbs").findOne({ eventId: studio.eventId }))?.snapshot?.design?.messageRich?.content?.[0]?.content?.[0]?.marks?.some((mark: { type: string }) => mark.type === "bold"), { timeout: 15000 }).toBe(true);
   await expectPublicUnchanged(page, studio);
   await openDetails(page, studio);
-  await expect(editor.locator("h2")).toHaveText("Mensagem pública original.");
+  await expect(editor.locator("strong")).toHaveText("Mensagem pública original.");
   expect(errors).toEqual([]);
+});
+
+test("studio uses available visual height when a mobile field receives focus", async ({ page, studio }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openDetails(page, studio);
+  await page.getByRole("textbox", { name: "Nome do evento", exact: true }).focus();
+  // Simulate the height reduction from the OS keyboard. Actual iOS keyboard
+  // behaviour still requires a physical-device check.
+  await page.setViewportSize({ width: 390, height: 430 });
+  await expect(page.locator("body")).toHaveClass(/studio-keyboard-open/);
+  const navigation = page.locator(".studio-navigation");
+  await expect(navigation).toBeVisible();
+  await expect.poll(async () => {
+    const box = await navigation.boundingBox();
+    return !!box && box.y >= 0 && box.y + box.height <= 431;
+  }).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1)).toBe(true);
+  await page.getByRole("textbox", { name: "Nome do evento", exact: true }).blur();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("body")).not.toHaveClass(/studio-keyboard-open/);
+  await expect(page.locator("[data-shell-topbar]")).toBeVisible();
 });
 
 test("restart is explicit, persistent and preserves published event and reserved gifts", async ({ page, studio }) => {

@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
+import { MarkdownTextarea } from "@/components/ui/markdown-textarea";
 import type { EventCore } from "@/lib/event-management-types";
 import { parseEventDateTime } from "@/lib/timezone";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
   const [pending, setPending] = useState(false);
   const [companions, setCompanions] = useState(initial?.allowCompanions ?? false);
   const [policy, setPolicy] = useState(initial?.companionPolicy ?? "anyone");
+  const [companionNotice, setCompanionNotice] = useState(initial?.companionNotice ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const cancelHref = initial ? `/organizador/eventos/${initial._id}` : "/organizador/eventos";
   const initialDeadline = localDateTimeValue(initial?.rsvpDeadline);
@@ -239,7 +241,7 @@ export function OrganizerEventForm({ initial }: { initial?: EventCore }) {
             </Field>
             {policy === "custom" && (
               <Field htmlFor="organizer-event-notice" label="Aviso para convidados" className="sm:col-span-2">
-                <Textarea id="organizer-event-notice" name="companionNotice" required maxLength={2000} defaultValue={initial?.companionNotice ?? ""} />
+                <MarkdownTextarea id="organizer-event-notice" name="companionNotice" label="Aviso para convidados" hideLabel required maxLength={2000} value={companionNotice} onChange={setCompanionNotice} disabled={pending} />
               </Field>
             )}
           </>
