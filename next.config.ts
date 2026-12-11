@@ -36,6 +36,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: globalSecurityHeaders(process.env.NODE_ENV === "production") },
       { source: "/notification-sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Service-Worker-Allowed", value: "/" }, { key: "Content-Type", value: "application/javascript; charset=utf-8" }] },
+      { source: "/studio-preview", headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy({ allowEmbedding: true }) }, { key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/convite/:path*", headers: [{ key: process.env.SECURITY_CSP_REPORT_ONLY === "true" ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy", value: contentSecurityPolicy({ allowEmbedding: true }) }] },
       {source:"/portaria/:path*",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Permissions-Policy",value:"camera=(self), microphone=(), geolocation=()"}]},
       {source:"/organizador/eventos/:id/portaria",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Permissions-Policy",value:"camera=(self), microphone=(), geolocation=()"}]},

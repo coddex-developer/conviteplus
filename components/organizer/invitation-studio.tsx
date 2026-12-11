@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { InvitationAppearance } from "@/components/invitation-appearance";
-import { InvitationView } from "@/components/invitation-view";
+import { StudioPreviewModal } from "@/components/organizer/studio-preview-modal";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
@@ -124,7 +124,6 @@ export function InvitationStudio({
   const [savedTemplates, setSavedTemplates] = useState<{ id: string; name: string; design: InvitationDesign }[]>([]);
   const [customizeTab, setCustomizeTab] = useState<"appearance" | "content">("appearance");
   const [catalogFilter, setCatalogFilter] = useState<"recommended" | "all">("recommended");
-  const [previewDevice, setPreviewDevice] = useState<"mobile" | "desktop">("mobile");
   const [zoomedTemplate, setZoomedTemplate] = useState<InvitationTemplateId | null>(null);
   const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [createdEventId, setCreatedEventId] = useState("");
@@ -711,13 +710,10 @@ export function InvitationStudio({
         canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => void applyHistory("undo")}
         onRedo={() => void applyHistory("redo")} onSave={savePrivateDraft} onRestore={restoreCurrent} recoveryAvailable={recoveryAvailable} onDownloadRecovery={downloadRecovery}
         needsReconnect={(!ready && saveState === "error") || (editing && sync.status === "error" && !sync.metadata)}
-        viewControls={<div className="studio-mobile-preview-switch">
-          <Button type="button" size="sm" className="min-h-11 px-2" disabled={!ready || saving || uploading} variant={!preview ? "default" : "outline"} aria-pressed={!preview} onClick={() => setPreview(false)}><Pencil aria-hidden="true" />Editar</Button>
-          <Button type="button" size="sm" className="min-h-11 px-2" disabled={!ready || saving || uploading} variant={preview ? "default" : "outline"} aria-pressed={preview} onClick={() => { replayOpening(); setPreview(true); }}><Eye aria-hidden="true" />Prévia</Button>
-        </div>} />
+        />
 
-      <div className={`studio-workspace ${!preview ? "studio-workspace--split" : ""} ${preview ? "studio-workspace--preview" : ""}`}>
-        <form onSubmit={submit} className={`${preview ? "hidden" : ""}`}>
+      <div className="studio-workspace">
+        <form onSubmit={submit}>
           <fieldset disabled={!ready || saving || uploading} className="studio-panel">
             {step === 0 && (
               <>
@@ -1066,7 +1062,6 @@ export function InvitationStudio({
                       <Button type="button" variant="outline" className="w-full sm:w-fit" disabled={draft.design.effect === "none"} onClick={() => {
                         setPreview(true);
                         testEffect();
-                        window.scrollTo({ top: 0, behavior: "instant" });
                       }}><Sparkles aria-hidden="true" />Testar efeito</Button>
                     </div>}
                     <p className={`studio-contrast ${contrast >= 4.5 ? "is-good" : "is-low"}`}>
@@ -1202,36 +1197,24 @@ export function InvitationStudio({
             <div className="studio-navigation">
               {step > 0 ? <Button onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
               <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>
+              <div className="flex min-w-0 items-center gap-1 sm:gap-2">
               <Button disabled={saving || uploading || !ready || Boolean(createdEventId)} type={step === reviewStep ? "button" : "submit"} onClick={step === reviewStep ? openFinalization : undefined}>
                 {saving ? "Salvando…" : step === reviewStep ? "Finalizar convite" : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
                 {step < reviewStep && <ArrowRight />}
               </Button>
+              <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" aria-label="Visualizar convite" title="Visualizar convite" aria-haspopup="dialog" disabled={!ready || saving || uploading} onClick={() => { replayOpening(); setPreview(true); }}><Eye aria-hidden="true" /></Button>
+              </div>
             </div>
           </fieldset>
         </form>
 
-        {(
-          <aside className={`${preview ? "block" : "hidden lg:block"} studio-preview`}>
-            <div className="studio-preview__header">
-              <div>
-                <p>Confira o convite antes de publicar</p>
-                <h2>Prévia do convidado</h2>
-              </div>
-              <div className="studio-tabs studio-tabs--device studio-desktop-device-switch">
-                <ControlButton aria-pressed={previewDevice === "mobile"} className="studio-tab" onClick={() => setPreviewDevice("mobile")} type="button">Celular</ControlButton>
-                <ControlButton aria-pressed={previewDevice === "desktop"} className="studio-tab" onClick={() => setPreviewDevice("desktop")} type="button">Desktop</ControlButton>
-              </div>
-            </div>
-            <div className="flex flex-wrap justify-center gap-2"><Button type="button" size="sm" variant="outline" disabled={draft.design.effect === "none"} onClick={testEffect}><Sparkles aria-hidden="true" />Experimentar efeito</Button>{draft.design.opening !== "none" && <Button type="button" size="sm" variant="outline" onClick={replayOpening}>Repetir abertura</Button>}</div>
-            <div className="studio-preview__frame" data-device={previewDevice}>
-              {<InvitationView key={openingRun} effectRun={previewAction === "effect" ? effectRun : 0} previewEvent={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }} />}
-            </div>
-
-            <small>Esta é uma prévia. Suas interações aqui não confirmam presença no evento.</small>
-            {preview && <div className={`studio-preview-return studio-preview-return--active ${step === reviewStep ? "studio-preview-return--final" : ""}`}><Button type="button" variant={step === reviewStep ? "outline" : "default"} onClick={() => { setPreview(false); window.scrollTo({ top: 0, behavior: "instant" }); }}><Pencil />{step === 5 ? "Voltar à personalização" : "Voltar"}</Button>{step === reviewStep && <Button type="button" disabled={!ready || saving || uploading || Boolean(createdEventId)} onClick={openFinalization}>Finalizar convite <Check /></Button>}</div>}
-          </aside>
-        )}
       </div>
+
+      <StudioPreviewModal open={preview} onOpenChange={setPreview}
+        event={{ ...previewEvent, ...(draft.design.dateDisplay !== "date" ? { dateOfEvent: draft.dateOfEvent, timeOfEvent: draft.timeOfEvent } : {}), invitationDesign: { ...draft.design, attentionMessage: draft.attentionMessage } }}
+        openingRun={openingRun} effectRun={previewAction === "effect" ? effectRun : 0}
+        canTestEffect={draft.design.effect !== "none"} canReplay={draft.design.opening !== "none"}
+        onTestEffect={testEffect} onReplay={replayOpening} />
 
       {giftEditor&&<GiftEditor item={giftEditor.index===undefined?undefined:draft.gifts[giftEditor.index]} onClose={()=>setGiftEditor(null)} onSave={gift=>{update({gifts:giftEditor.index===undefined?[...draft.gifts,gift]:draft.gifts.map((item,index)=>index===giftEditor.index?gift:item)});}}/>}
       <Dialog open={finalizeOpen} onOpenChange={(open) => !saving && setFinalizeOpen(open)}>
