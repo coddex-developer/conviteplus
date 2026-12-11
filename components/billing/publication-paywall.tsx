@@ -9,9 +9,9 @@ import {Dialog,DialogContent,DialogDescription,DialogTitle} from "@/components/u
 import {pendingCoverKey,uploadStoredCover,removeLocalCover} from "@/lib/studio-local-cover";
 import {PublicationBanner,PublicationBalance,fetchPublicationQuote,hasPublicationSubscription,type PublicationQuoteResponse} from "@/components/billing/publication-visual";
 
-function PublicationLoadingSkeleton(){
+function PublicationLoadingSkeleton({showEvent=true}:{showEvent?:boolean}){
   return <div role="status" aria-live="polite" aria-label="Consultando saldo e benefícios" className="space-y-3 motion-safe:animate-pulse">
-    <div aria-hidden="true" className="flex min-h-[74px] items-center gap-3 rounded-xl border border-app-line bg-app-surface p-3"><div className="size-12 shrink-0 rounded-lg bg-app-surface-muted"/><div className="h-5 w-2/3 rounded bg-app-surface-muted"/></div>
+    {showEvent&&<div aria-hidden="true" className="flex min-h-[74px] items-center gap-3 rounded-xl border border-app-line bg-app-surface p-3"><div className="size-12 shrink-0 rounded-lg bg-app-surface-muted"/><div className="h-5 w-2/3 rounded bg-app-surface-muted"/></div>}
     <section aria-hidden="true" className="overflow-hidden rounded-2xl border border-app-line bg-app-surface-muted/60">
       <div className="flex items-center gap-2 border-b border-app-line px-4 py-3"><div className="size-[30px] rounded-full bg-app-surface"/><p className="font-semibold">Créditos de publicação</p></div>
       <div className="divide-y divide-app-line px-4">{["Saldo disponível","Desconto ao publicar","Saldo após publicar"].map(label=><div key={label} className="flex min-h-[52px] items-center justify-between gap-2 py-3"><span className="text-sm text-app-ink-muted">{label}</span><div className="h-6 w-20 shrink-0 rounded bg-app-surface"/></div>)}</div>
@@ -19,7 +19,7 @@ function PublicationLoadingSkeleton(){
     </section>
   </div>;
 }
-export function PublicationPaywall({eventId,open,onOpenChange,onPublished}:{eventId:string;open:boolean;onOpenChange:(open:boolean)=>void;onPublished?:()=>void}){
+export function PublicationPaywall({eventId,open,onOpenChange,onPublished,prefetch=false,initialEvent,preparedQuote}:{eventId:string;open:boolean;onOpenChange:(open:boolean)=>void;onPublished?:()=>void;prefetch?:boolean;initialEvent?:PublicationQuoteResponse["event"];preparedQuote?:Promise<PublicationQuoteResponse>}){
   const router=useRouter();
   const [data,setData]=useState<PublicationQuoteResponse|null>(null);
   const [loading,setLoading]=useState(true);
@@ -28,23 +28,28 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished}:{even
   const [reload,setReload]=useState(0);
   const [imageProgress,setImageProgress]=useState<number|null>(null);
   const inFlight=useRef(false);
+  const enabled=open||prefetch;
+  const loadedAt=useRef(0);
   useEffect(()=>{
-    if(!open)return;
+    if(!enabled||!eventId)return;
     const controller=new AbortController();let sequence=0;let loadingQuote=false;
-    async function load(){
+    async function load(usePrepared=false){
       if(loadingQuote)return;
       loadingQuote=true;
       const current=++sequence;
       setLoading(true);
-      try{const result=await fetchPublicationQuote(eventId,controller.signal);if(!controller.signal.aborted&&current===sequence){setData(result);setError("");}}
+      try{const result=await (usePrepared&&preparedQuote?preparedQuote:fetchPublicationQuote(eventId,controller.signal));if(!controller.signal.aborted&&current===sequence){setData(result);loadedAt.current=Date.now();setError("");}}
       catch(cause){if(!controller.signal.aborted&&current===sequence){setData(null);setError(cause instanceof Error?cause.message:"Não foi possível consultar a publicação.");}}
       finally{loadingQuote=false;if(!controller.signal.aborted&&current===sequence)setLoading(false);}
     }
-    void load();
+    void load(reload===0);
     function refresh(){if(!inFlight.current)void load();}
-    window.addEventListener("focus",refresh);window.addEventListener("conviteplus:billing-changed",refresh);
-    return()=>{controller.abort();window.removeEventListener("focus",refresh);window.removeEventListener("conviteplus:billing-changed",refresh);};
-  },[eventId,open,reload]);
+    function focus(){if(Date.now()-loadedAt.current>30_000)refresh();}
+    window.addEventListener("focus",focus);window.addEventListener("conviteplus:billing-changed",refresh);
+    return()=>{controller.abort();window.removeEventListener("focus",focus);window.removeEventListener("conviteplus:billing-changed",refresh);};
+  },[eventId,enabled,reload,preparedQuote]);
+  useEffect(()=>{if(open&&loadedAt.current&&Date.now()-loadedAt.current>30_000)setReload(v=>v+1);},[open]);
+  const eventSummary=data?.event??initialEvent;
   const quote=data?.entitlements;
   const monthly=quote&&hasPublicationSubscription(quote);
   const already=quote?.existingPublicationRight===true;
@@ -67,6 +72,7 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished}:{even
         throw Error(result.message||"Não foi possível publicar o convite.");
       }
       if(image)void removeLocalCover(pendingCoverKey(eventId)).catch(()=>{});
+      setData(null);loadedAt.current=0;
       if(onPublished)onPublished();
       else {onOpenChange(false);router.refresh();}
       toast.success("Convite publicado");
@@ -74,17 +80,17 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished}:{even
     }catch(cause){setError(cause instanceof Error?cause.message:"Não foi possível publicar o convite.");}
     finally{inFlight.current=false;setPending(false);setImageProgress(null);}
   }
-  return <Dialog open={open} onOpenChange={next=>{if(!pending){if(!next){setData(null);setLoading(true);setError("");}onOpenChange(next);}}}>
+  return <Dialog open={open} onOpenChange={next=>{if(!pending){if(!next){setError("");}onOpenChange(next);}}}>
     <DialogContent showCloseButton={!pending} className="studio-publication-confirm-dialog gap-0 overflow-hidden rounded-[1.75rem] p-0 sm:max-w-lg">
       <PublicationBanner kind={insufficient?"insufficient":"publish"}>{insufficient?"Créditos insuficientes":"Publicação do convite"}</PublicationBanner>
       <div className="space-y-4 overflow-y-auto p-5 sm:p-6">
         <DialogTitle className="font-heading text-xl font-bold">{insufficient?"Seu saldo não é suficiente":already?"Convite já publicado":"Publicar este convite?"}</DialogTitle>
         <DialogDescription>{insufficient?"Adicione créditos para colocar seu convite no ar. Seu evento está salvo.":already?"Atualize seu convite no Studio sem consumir novos créditos.":"Confira o benefício que será utilizado antes de confirmar."}</DialogDescription>
-        {!loading&&data?.event&&<div className="flex min-h-[74px] min-w-0 items-center gap-3 rounded-xl border border-app-line bg-app-surface p-3">
-          {<span aria-hidden="true" className="size-12 shrink-0 rounded-lg bg-app-surface-muted bg-cover bg-center" style={data.event.image?{backgroundImage:"url("+JSON.stringify(data.event.image)+")"}:undefined}/>}
-          <p className="min-w-0 break-words font-semibold">{data.event.eventName}</p>
+        {eventSummary&&<div className="flex min-h-[74px] min-w-0 items-center gap-3 rounded-xl border border-app-line bg-app-surface p-3">
+          {<span aria-hidden="true" className="size-12 shrink-0 rounded-lg bg-app-surface-muted bg-cover bg-center" style={eventSummary.image?{backgroundImage:"url("+JSON.stringify(eventSummary.image)+")"}:undefined}/>}
+          <p className="min-w-0 break-words font-semibold">{eventSummary.eventName}</p>
         </div>}
-        {loading?<PublicationLoadingSkeleton/>:quote&&!already?<div className="space-y-3">
+        {loading?<PublicationLoadingSkeleton showEvent={!eventSummary}/>:quote&&!already?<div className="space-y-3">
           {(canCredit||insufficient)&&<PublicationBalance quote={quote} mode={insufficient?"insufficient":"publish"}/>}
           {canMonthly&&<section className="space-y-2 rounded-2xl border border-app-line bg-app-surface-muted p-4"><p className="flex items-center gap-2 font-semibold"><Check className="size-4 text-app-success-ink"/>{quote.subscription?.planName||"Sua assinatura"}</p><p className="text-sm text-app-ink-muted">Uma vaga do plano será utilizada. Nenhum crédito avulso será descontado.</p><p className="text-sm text-app-ink-muted">Eventos ativos: {quote.monthlyUsage.used} / {quote.monthlyUsage.limit??"Ilimitado"}.</p></section>}
           {!canCredit&&!insufficient&&!canMonthly&&<p className="rounded-xl bg-app-surface-muted p-3 text-sm">{quote.message}</p>}
@@ -99,7 +105,7 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished}:{even
           {!loading&&insufficient&&<><Link href="/organizador/assinatura/ofertas?tipo=creditos" className={buttonVariants({className:"min-h-11"})}>Adicionar créditos <ArrowRight className="size-4"/></Link><p className="text-xs text-app-ink-muted">Após adquirir créditos, volte a este evento e confirme a publicação.</p></>}
           {!loading&&quote&&!already&&!canMonthly&&!canCredit&&!insufficient&&<Link href="/organizador/assinatura" className={buttonVariants({className:"min-h-11"})}>Ver minha assinatura <ArrowRight className="size-4"/></Link>}
           {!loading&&!quote&&error&&<Button className="min-h-11" onClick={()=>setReload(v=>v+1)}>Tentar novamente</Button>}
-          <Button variant="outline" className="min-h-11" disabled={pending} onClick={()=>{setData(null);setLoading(true);setError("");onOpenChange(false);}}>{already?"Entendi":"Agora não"}</Button>
+          <Button variant="outline" className="min-h-11" disabled={pending} onClick={()=>{setError("");onOpenChange(false);}}>{already?"Entendi":"Agora não"}</Button>
         </div>
       </div>
     </DialogContent>
