@@ -48,7 +48,7 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,prefet
     window.addEventListener("focus",focus);window.addEventListener("conviteplus:billing-changed",refresh);
     return()=>{controller.abort();window.removeEventListener("focus",focus);window.removeEventListener("conviteplus:billing-changed",refresh);};
   },[eventId,enabled,reload,preparedQuote]);
-  useEffect(()=>{if(open&&loadedAt.current&&Date.now()-loadedAt.current>30_000)setReload(v=>v+1);},[open]);
+  useEffect(()=>{if(open&&loadedAt.current&&Date.now()-loadedAt.current>30_000){setLoading(true);setReload(v=>v+1);}},[open]);
   const eventSummary=data?.event??initialEvent;
   const quote=data?.entitlements;
   const monthly=quote&&hasPublicationSubscription(quote);
@@ -66,7 +66,7 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,prefet
       if(response.status===401){router.replace("/entrar");return;}
       if(!response.ok){
         if(result.code==="PUBLICATION_COST_CHANGED"||result.code==="NO_PUBLICATION_CREDITS"){
-          try{setData(await fetchPublicationQuote(eventId));}catch{setData(null);}
+          try{setData(await fetchPublicationQuote(eventId));loadedAt.current=Date.now();}catch{setData(null);loadedAt.current=0;}
           window.dispatchEvent(new Event("conviteplus:billing-check"));
         }
         throw Error(result.message||"Não foi possível publicar o convite.");
@@ -80,7 +80,7 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,prefet
     }catch(cause){setError(cause instanceof Error?cause.message:"Não foi possível publicar o convite.");}
     finally{inFlight.current=false;setPending(false);setImageProgress(null);}
   }
-  return <Dialog open={open} onOpenChange={next=>{if(!pending){if(!next){setError("");}onOpenChange(next);}}}>
+  return <Dialog open={open} onOpenChange={next=>{if(!pending){onOpenChange(next);}}}>
     <DialogContent showCloseButton={!pending} className="studio-publication-confirm-dialog gap-0 overflow-hidden rounded-[1.75rem] p-0 sm:max-w-lg">
       <PublicationBanner kind={insufficient?"insufficient":"publish"}>{insufficient?"Créditos insuficientes":"Publicação do convite"}</PublicationBanner>
       <div className="space-y-4 overflow-y-auto p-5 sm:p-6">
@@ -105,7 +105,7 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,prefet
           {!loading&&insufficient&&<><Link href="/organizador/assinatura/ofertas?tipo=creditos" className={buttonVariants({className:"min-h-11"})}>Adicionar créditos <ArrowRight className="size-4"/></Link><p className="text-xs text-app-ink-muted">Após adquirir créditos, volte a este evento e confirme a publicação.</p></>}
           {!loading&&quote&&!already&&!canMonthly&&!canCredit&&!insufficient&&<Link href="/organizador/assinatura" className={buttonVariants({className:"min-h-11"})}>Ver minha assinatura <ArrowRight className="size-4"/></Link>}
           {!loading&&!quote&&error&&<Button className="min-h-11" onClick={()=>setReload(v=>v+1)}>Tentar novamente</Button>}
-          <Button variant="outline" className="min-h-11" disabled={pending} onClick={()=>{setError("");onOpenChange(false);}}>{already?"Entendi":"Agora não"}</Button>
+          <Button variant="outline" className="min-h-11" disabled={pending} onClick={()=>onOpenChange(false)}>{already?"Entendi":"Agora não"}</Button>
         </div>
       </div>
     </DialogContent>
