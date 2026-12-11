@@ -89,15 +89,9 @@ async function putDraft(api: APIRequestContext, fixture: StudioFixture, state: S
   expect(response.status(), await response.text()).toBe(200);
   return response.json() as Promise<{ version: number; baseFingerprint: string }>;
 }
-async function openDraftMenu(page: Page) {
-  const menu = page.locator("[data-studio-draft-toolbar] details");
-  if (await menu.getAttribute("open") === null) await menu.locator("summary").click();
-}
 async function openDetails(page: Page, fixture: StudioFixture) {
   await page.goto(fixture.editor);
-  await openDraftMenu(page);
-  await expect(page.locator("[data-studio-draft-toolbar]").getByRole("button", { name: "Salvar rascunho", exact: true })).toBeEnabled();
-  await page.locator("[data-studio-draft-toolbar] details summary").click();
+  await expect(page.getByRole("button", { name: "Começar do zero", exact: true })).toBeEnabled();
   await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Evento/ }).click();
   await expect(page.getByRole("textbox", { name: "Nome do evento", exact: true })).toBeVisible();
 }
@@ -141,9 +135,10 @@ test("private autosave survives reload and undo/redo; only explicit publication 
   await openDetails(page, studio);
   await expect(name).toHaveValue("Texto recuperado após recarregar");
   await name.fill("Edição pronta para publicação");
-  await page.getByRole("button", { name: "Desfazer alteração", exact: true }).click();
+  await page.getByRole("region", { name: "Evento", exact: true }).focus();
+  await page.keyboard.press("Control+z");
   await expect(name).toHaveValue("Texto recuperado após recarregar");
-  await page.getByRole("button", { name: "Refazer alteração", exact: true }).click();
+  await page.keyboard.press("Control+Shift+z");
   await expect(name).toHaveValue("Edição pronta para publicação");
   await expectSaved(page, studio, "Edição pronta para publicação");
   await expectPublicUnchanged(page, studio);
@@ -228,15 +223,13 @@ test("failed initial loading and an unavailable local photo preserve text and CA
   await page.goto(studio.editor);
   const toolbar = page.locator("[data-studio-draft-toolbar]");
   await expect(toolbar.getByRole("alert").filter({ hasText: "Falha sintética ao carregar" })).toBeVisible();
-  await openDraftMenu(page);
-  await expect(toolbar.getByRole("button", { name: "Salvar rascunho", exact: true })).toBeDisabled();
+  await expect(toolbar.getByRole("button", { name: "Começar do zero", exact: true })).toBeDisabled();
   await expect(page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Evento/ })).toBeDisabled();
   expect(await page.evaluate(key => localStorage.getItem(key), studio.storageKey)).toBe(localCopy);
   expect((await readDraft(page.request, studio)).snapshot).toBeNull();
   failRead = false;
   await toolbar.getByRole("button", { name: "Reconectar salvamento", exact: true }).click();
-  await openDraftMenu(page);
-  await expect(toolbar.getByRole("button", { name: "Salvar rascunho", exact: true })).toBeEnabled();
+  await expect(toolbar.getByRole("button", { name: "Começar do zero", exact: true })).toBeEnabled();
   await expect(page.getByRole("textbox", { name: "Nome do evento", exact: true })).toHaveValue("Texto local aguardando conexão");
   await expect(page.getByRole("alert").filter({ hasText: "O texto do rascunho foi recuperado" })).toBeVisible();
   await expectSaved(page, studio, "Texto local aguardando conexão");
@@ -267,8 +260,7 @@ test("failed saves preserve input; real conflicts preserve the local copy across
   await expect(name).toHaveValue("Texto mantido durante a falha");
   await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "null")?.draft?.eventName, studio.storageKey)).toBe("Texto mantido durante a falha");
   await expectPublicUnchanged(page, studio);
-  await openDraftMenu(page);
-  await page.getByRole("button", { name: "Salvar rascunho", exact: true }).click();
+  await page.keyboard.press("Control+s");
   await expectSaved(page, studio, "Texto mantido durante a falha");
   await page.unroute(studio.api);
   const remote = await readDraft(page.request, studio);
@@ -276,8 +268,7 @@ test("failed saves preserve input; real conflicts preserve the local copy across
   await name.fill("Minha edição local em conflito");
   await expect(page.locator("[data-studio-draft-toolbar]").getByRole("status")).toHaveText("Rascunho alterado em outra sessão");
   await expect(name).toHaveValue("Minha edição local em conflito");
-  await openDraftMenu(page);
-  await expect(page.getByRole("button", { name: "Salvar rascunho", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Começar do zero", exact: true })).toBeEnabled();
   await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "null")?.draft?.eventName, studio.storageKey)).toBe("Minha edição local em conflito");
   expect((await readDraft(page.request, studio)).snapshot?.eventName).toBe("Publicação da outra sessão");
   const remoteState = await readDraft(page.request, studio);
@@ -285,12 +276,9 @@ test("failed saves preserve input; real conflicts preserve the local copy across
   expect(published.status(), await published.text()).toBe(200);
   await openDetails(page, studio);
   await expect(name).toHaveValue("Publicação da outra sessão");
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Baixar cópia anterior deste navegador", exact: true }).click();
-  const backup = await download, stream = await backup.createReadStream();
-  expect(backup.suggestedFilename()).toBe("copia-do-rascunho.json"); expect(stream).toBeTruthy();
-  let json = ""; for await (const chunk of stream!) json += chunk.toString();
-  expect(JSON.parse(json).draft.eventName).toBe("Minha edição local em conflito");
+  await expect(page.getByRole("button", { name: "Baixar cópia anterior deste navegador", exact: true })).toHaveCount(0);
+  const backup = await page.evaluate(key => JSON.parse(localStorage.getItem(`${key}:recovery`) ?? "null"), studio.storageKey);
+  expect(backup?.draft.eventName).toBe("Minha edição local em conflito");
   expect((await studio.db.collection("eventdbs").findOne({ _id: studio.eventId }))?.eventName).toBe("Publicação da outra sessão");
 });
 
@@ -332,50 +320,36 @@ test("rich text options preserve private formatting and keyboard return on narro
   expect(errors).toEqual([]);
 });
 
-test("restoration is explicit, preserves reservations and stays accessible in both themes", async ({ page, context, studio }, info) => {
+test("restart is explicit, persistent and preserves published event and reserved gifts", async ({ page, studio }) => {
   test.setTimeout(120000);
   const initial = await readDraft(page.request, studio);
   const saved = await putDraft(page.request, studio, initial, { ...initial.current, eventName: "Rascunho para descartar" });
   await openDetails(page, studio);
   const name = page.getByRole("textbox", { name: "Nome do evento", exact: true });
+  const restart = page.getByRole("button", { name: "Começar do zero", exact: true });
   await expect(name).toHaveValue("Rascunho para descartar");
-  await openDraftMenu(page);
-  await page.getByRole("button", { name: "Restaurar publicação", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Continuar editando", exact: true }).click();
+  await restart.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancelar", exact: true }).click();
   await expect(name).toHaveValue("Rascunho para descartar");
-  await openDraftMenu(page);
-  await page.getByRole("button", { name: "Restaurar publicação", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Descartar e restaurar", exact: true }).click();
+  await restart.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Limpar e recomeçar", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(name).toHaveValue(studio.originalName);
-  await expect(page.getByRole("button", { name: "Desfazer alteração", exact: true })).toBeDisabled();
-  const restored = await readDraft(page.request, studio);
-  expect(restored.snapshot).toBeNull(); expect(restored.version).toBeGreaterThan(saved.version);
+  await expect(page.locator('[aria-current="step"]')).toContainText("Ocasião");
+  await expect(page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Evento/ })).toBeDisabled();
+  const restarted = await readDraft(page.request, studio);
+  expect(restarted.snapshot).toMatchObject({ eventName: "", occasionSelected: false, templateSelected: false, image: "", gifts: [expect.objectContaining({ id: studio.giftId.toString() })] });
+  expect(restarted.version).toBeGreaterThan(saved.version);
   const stale = await page.request.put(studio.api, { headers: { Origin: origin }, data: { version: saved.version, baseFingerprint: saved.baseFingerprint, snapshot: studioDraftPayload(initial.current) } });
   expect(stale.status()).toBe(409);
   await expectPublicUnchanged(page, studio);
+  await page.reload();
+  await expect(restart).toBeEnabled();
+  await expect(page.locator('[aria-current="step"]')).toContainText("Ocasião");
+  await expect(page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Evento/ })).toBeDisabled();
+});
 
-  // A different session changes publication state. Restore must refresh that
-  // state; choosing "draft" afterwards still cannot PATCH the event or gifts.
-  const unpublish = await page.request.patch(`/api/organizador/eventos/${studio.eventId}`, { headers: { Origin: origin }, data: { published: false } });
-  expect(unpublish.status(), await unpublish.text()).toBe(200);
-  await openDraftMenu(page);
-  await page.getByRole("button", { name: "Restaurar publicação", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Descartar e restaurar", exact: true }).click();
-  await openDraftMenu(page);
-  await expect(page.getByRole("button", { name: "Restaurar evento", exact: true })).toBeVisible();
-  await page.locator("[data-studio-draft-toolbar] details summary").click();
-  const eventWrites: string[] = [];
-  page.on("request", request => { if (new URL(request.url()).pathname === studio.api && ["PUT", "PATCH"].includes(request.method())) eventWrites.push(request.method()); });
-  await name.fill("Rascunho após retirar do ar");
-  await expectSaved(page, studio, "Rascunho após retirar do ar");
-  await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Revisar/ }).click();
-  await page.getByRole("button", { name: "Finalizar convite", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /Salvar como rascunho/ }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(eventWrites.length).toBeGreaterThan(0); expect(eventWrites.every(method => method === "PUT")).toBe(true);
-  expect(await studio.db.collection("eventdbs").findOne({ _id: studio.eventId })).toMatchObject({ eventName: studio.originalName, published: false });
-  expect(await studio.db.collection("giftitemdbs").findOne({ _id: studio.giftId })).toEqual(studio.baseline.gift);
+test("compact studio keeps navigation visible and aligns models on desktop and mobile", async ({ page, context, studio }, info) => {
+  test.setTimeout(120000);
   await auditStudio(page, context, studio, info.project.name === "desktop" ? 1440 : 320, name => info.outputPath(name));
 });
 
@@ -387,31 +361,26 @@ async function auditStudio(page: Page, context: BrowserContext, fixture: StudioF
     await openDetails(page, fixture);
     await expect(page.locator("#invitation-studio-dateOfEvent")).toHaveAccessibleName("Escolha a data do evento: 12/06/2035");
     const editor = page.locator(".studio-workspace > form");
-    const eye = page.getByRole("button", { name: "Visualizar convite", exact: true });
     await expect(editor).toBeVisible();
-    await expect(page.locator(".studio-workspace > aside.studio-preview")).toHaveCount(0);
-    await expect(eye).toBeVisible();
-    await expect(page.getByRole("button", { name: "Desfazer alteração", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Refazer alteração", exact: true })).toBeVisible();
-    await eye.click();
-    const dialog = page.getByRole("dialog", { name: "Prévia do convidado" });
-    await expect(dialog).toBeVisible();
-    const frame = dialog.locator("iframe");
-    for (const [label, frameWidth, frameHeight] of [["Celular", 390, 844], ["Tablet", 768, 1024], ["Desktop", 1440, 900]] as const) {
-      await dialog.getByRole("button", { name: label, exact: true }).click();
-      await expect.poll(async () => frame.evaluate((node: HTMLIFrameElement) => [node.contentWindow?.innerWidth, node.contentWindow?.innerHeight])).toEqual([frameWidth, frameHeight]);
-      await expect(frame.contentFrame().locator(".invitation-view")).toBeVisible();
-      await expect(dialog.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `preview ${theme} at ${width}`).toBe(true);
-    const previewAudit = await new AxeBuilder({ page }).include('[data-slot="dialog-content"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    await writeFile(output(`studio-preview-${width}-${theme}-axe.json`), JSON.stringify(previewAudit.violations, null, 2));
-    expect(previewAudit.violations.map(violation => ({ id: violation.id, nodes: violation.nodes.map(node => ({ target: node.target, html: node.html, summary: node.failureSummary })) })), `preview ${theme} at ${width}`).toEqual([]);
-    await page.screenshot({ path: output(`studio-preview-${width}-${theme}.png`), fullPage: true });
-    await dialog.getByRole("button", { name: "Voltar à edição", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(editor).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${theme} at ${width}`).toBe(true);
+    await expect(page.getByRole("button", { name: "Visualizar convite", exact: true })).toHaveCount(0);
+    await expect(page.locator(".studio-heading")).toHaveCount(0);
+    await expect(page.locator("[data-studio-draft-toolbar] details")).toHaveCount(0);
+    const nav = page.locator(".studio-navigation"), stage = page.locator(".studio-stage-content");
+    const before = await nav.boundingBox();
+    expect(before).not.toBeNull();
+    await stage.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    expect(await nav.boundingBox()).toEqual(before);
+    expect(before!.y + before!.height).toBeLessThanOrEqual(1001);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Modelo/ }).click();
+    await page.getByRole("combobox", { name: "Filtro de modelos" }).selectOption("all");
+    const thumbnails = page.locator(".studio-template-thumbnail");
+    await expect(thumbnails.first()).toBeVisible();
+    const sizes = await thumbnails.evaluateAll(nodes => nodes.map(node => ({ width: node.clientWidth, height: node.clientHeight })));
+    expect(sizes.length).toBeGreaterThan(1);
+    expect(Math.max(...sizes.map(size => size.width)) - Math.min(...sizes.map(size => size.width))).toBeLessThanOrEqual(1);
+    expect(Math.max(...sizes.map(size => size.height)) - Math.min(...sizes.map(size => size.height))).toBeLessThanOrEqual(1);
+    await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Evento/ }).click();
     const audit = await new AxeBuilder({ page }).include("#main-content").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     await writeFile(output(`studio-${width}-${theme}-axe.json`), JSON.stringify(audit.violations, null, 2));
     expect(audit.violations.map(violation => ({ id: violation.id, nodes: violation.nodes.map(node => ({ target: node.target, html: node.html, summary: node.failureSummary })) })), `${theme} at ${width}`).toEqual([]);
