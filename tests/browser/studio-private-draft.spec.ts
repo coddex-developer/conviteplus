@@ -143,12 +143,10 @@ test("private autosave survives reload and undo/redo; only explicit publication 
   await expectSaved(page, studio, "Edição pronta para publicação");
   await expectPublicUnchanged(page, studio);
   await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Revisar/ }).click();
-  await page.getByRole("button", { name: "Finalizar convite", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /Salvar como rascunho/ }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Salvar como rascunho", exact: true })).toHaveCount(0);
   await expectPublicUnchanged(page, studio);
-  await page.getByRole("button", { name: "Finalizar convite", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /Salvar e atualizar convite/ }).click();
+  await page.getByRole("button", { name: "Atualizar convite", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/organizador/eventos/${studio.eventId}$`));
   const event = await studio.db.collection("eventdbs").findOne({ _id: studio.eventId });
   expect(event).toMatchObject({ eventName: "Edição pronta para publicação", published: true, invitationVersion: 1 });
@@ -159,6 +157,219 @@ test("private autosave survives reload and undo/redo; only explicit publication 
   expect(await studio.db.collection("invitationrevisiondbs").countDocuments({ eventId: studio.eventId, action: "publish" })).toBe(1);
   expect(await studio.db.collection("checkoutchargedbs").findOne({ _id: studio.chargeId })).toEqual(studio.baseline.charge);
   expect(await studio.db.collection("billingledgerdbs").countDocuments({ organizationId: studio.organizationId })).toBe(0);
+});
+
+test("new invitation goes directly to the credit quote and exposes API validation errors", async ({ page, studio }) => {
+  test.setTimeout(90000);
+  const state = await readDraft(page.request, studio);
+  const draft = { ...state.current, occasionSelected: true, templateSelected: true, gifts: [], locationUrl: "", localCoverPending: false };
+  const storageKey = `conviteplus:invitation-draft:${studio.organizationId}:new`;
+  await page.addInitScript(({ key, snapshot }) => {
+    if (location.pathname.endsWith("/novo")) localStorage.setItem(key, JSON.stringify({ draft: snapshot, step: 7, furthestStep: 7, flowVersion: 2 }));
+  }, { key: storageKey, snapshot: draft });
+
+  let creates = 0, publishes = 0;
+  await page.route("**/api/organizador/eventos", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    creates += 1;
+    if (creates === 1) {
+      return route.fulfill({ status: 400, json: { message: "Confira os dados do evento.", issues: [{ path: ["locationUrl"], message: "Informe uma URL válida do Google Maps" }] } });
+    }
+    return route.fulfill({ status: 201, json: { event: { _id: String(studio.eventId) } } });
+  });
+  await page.route("**/api/organizador/checkout?eventId=*", route => route.fulfill({ status: 200, json: {
+    event: { eventName: draft.eventName, published: false, localCoverPending: false },
+    entitlements: { availableCredits: 5, publicationCreditCost: 2, publicationAllowed: true, existingPublicationRight: false, benefitKind: "package", subscriptionStatus: "none", subscription: null, monthlyUsage: { used: 0, limit: null }, message: "" },
+  } }));
+  await page.route(`**/api/organizador/eventos/${studio.eventId}`, async route => {
+    if (route.request().method() !== "PATCH") return route.continue();
+    publishes += 1;
+    expect(route.request().postDataJSON()).toMatchObject({ published: true, benefitKind: "package", expectedPublicationCreditCost: 2 });
+    return route.fulfill({ status: 200, json: { event: { _id: String(studio.eventId), published: true } } });
+  });
+
+  await page.goto("/organizador/eventos/novo?modalidade=convite");
+  const publish = page.getByRole("button", { name: "Publicar convite", exact: true });
+  await expect(publish).toBeEnabled();
+  await publish.click();
+  await expect(page.locator("[data-studio-error]")).toContainText("Google Maps");
+  await expect(page.getByRole("region", { name: "Evento", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Link do Google Maps" })).toBeFocused();
+  expect(publishes).toBe(0);
+  await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Revisar/ }).click();
+  await publish.click();
+  const quote = page.getByRole("dialog");
+  await expect(quote.getByText("Saldo após publicar", { exact: true })).toBeVisible();
+  await expect(quote.getByRole("button", { name: "Confirmar publicação", exact: true })).toBeEnabled();
+  await expect(quote.getByRole("button", { name: "Voltar à edição", exact: true })).toBeVisible();
+  await expect(quote.getByText("Como deseja finalizar o convite?", { exact: true })).toHaveCount(0);
+  expect(creates).toBe(2);
+  expect(publishes).toBe(0);
+  await quote.getByRole("button", { name: "Confirmar publicação", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/organizador/eventos/${studio.eventId}import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { MongoClient, ObjectId, type Db, type Document } from "mongodb";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import type { StudioDraft, StudioDraftState } from "../../lib/studio-draft-types";
+import { studioDraftPayload } from "../../lib/studio-draft-client";
+
+const origin = "http://127.0.0.1:3100";
+const ciSecret = "ci-only-not-a-real-secret-0123456789";
+
+function isolatedDatabase() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri || process.env.TICKETING_ISOLATED_TEST_DATABASE !== "true" || process.env.JWT_SECRET !== ciSecret) throw Error("Isolated CI required");
+  const target = new URL(uri);
+  if (target.protocol !== "mongodb:" || target.hostname !== "127.0.0.1" || target.port !== "27017" ||
+      target.pathname !== "/conviteplus_ci_browser" || target.username || target.password) throw Error("Refusing non-local database");
+  return new MongoClient(uri);
+}
+
+type StudioFixture = {
+  db: Db; eventId: ObjectId; organizationId: ObjectId; userId: ObjectId; giftId: ObjectId; chargeId: ObjectId;
+  api: string; editor: string; originalName: string; storageKey: string; invitationToken: string;
+  baseline: { event: Document; gift: Document; charge: Document };
+};
+
+const test = base.extend<{ studio: StudioFixture }>({
+  studio: async ({ context }, runFixture, info) => {
+    const client = isolatedDatabase();
+    const eventId = new ObjectId(), organizationId = new ObjectId(), userId = new ObjectId(), giftId = new ObjectId(), chargeId = new ObjectId();
+    const accountId = new ObjectId(), token = randomBytes(32).toString("base64url");
+    const originalName = `Convite Studio ${info.project.name} ${eventId.toHexString().slice(-6)}`;
+    let connected = false;
+    try {
+      await client.connect(); connected = true;
+      const db = client.db(), now = new Date(), expiresAt = new Date(now.getTime() + 3600000);
+      const settings = await db.collection("adminsettingsdbs").findOne({ key: "primary" });
+      const mode = settings?.mercadoPagoTestMode === true ? "test" : "production";
+      await db.collection("organizationdbs").insertOne({ _id: organizationId, name: "Studio isolated fixture", active: true, createdAt: now });
+      await db.collection("userdbs").insertOne({ _id: userId, name: "Organizador sintético", login: `studio-${userId}@example.invalid`, role: "organizer", active: true, emailVerifiedAt: now, emailNotificationsEnabled: false, createdAt: now });
+      await db.collection("organizationmemberdbs").insertOne({ organizationId, userId, role: "owner", active: true });
+      await db.collection("sessiondbs").insertOne({ role: "organizer", subjectId: userId, organizationId, tokenHash: createHash("sha256").update(token).digest("hex"), authenticatedAt: now, createdAt: now, expiresAt });
+      // Synthetic approved state in the disposable DB; no provider or real purchase.
+      await db.collection("checkoutchargedbs").insertOne({ _id: chargeId, organizationId, checkoutId: new ObjectId(), mode, status: "approved", providerPaymentId: `ci-studio-${chargeId}`, packageCreditGrant: 3, packageCreditConsumed: 1, peoplePerEvent: 20, refundedAmountCents: 0 });
+      const design = { template: "onda-de-seda", message: "Mensagem pública original.", opening: "none", effect: "none", giftsEnabled: true };
+      await db.collection("eventdbs").insertOne({
+        _id: eventId, organizationId, eventName: originalName, dateOfEvent: "2035-06-12", timeOfEvent: "16:00", addressOfEvent: "Jardim sintético", city: "Brasília", state: "DF", image: "/images/logo.png",
+        locationUrl: "", published: true, archivedAt: null, ticketingMode: false, localCoverPending: false, guestQuotaGuard: 0,
+        billingGrant: { kind: "package", chargeId, peoplePerEvent: 20, mode, status: "active" },
+        invitationVersion: 0, invitationDraft: design, invitationPublished: design, guests: [],
+        allowOpenList: true, allowRsvpChanges: true, allowCompanions: false, maxCompanionsPerGuest: null, companionPolicy: "none", companionNotice: "", rsvpDeadline: null, emailNotificationsEnabled: false,
+      });
+      await db.collection("eventpublicationdbs").insertOne({ eventId, organizationId, chargeId, kind: "package", mode, peoplePerEvent: 20, status: "active", creditsConsumed: 1, creditAllocations: [{ creditChargeId: chargeId, credits: 1 }], activatedAt: now });
+      await db.collection("giftitemdbs").insertOne({ _id: giftId, eventId, name: "Presente público original", description: "Uma lembrança", quantity: 3, received: 0, order: 0, url: "", image: "", kind: "physical", pixKey: "", pixQr: "", pixCopyPaste: "", suggestedAmount: 0, reservations: [{ _id: new ObjectId(), accountId, guestName: "Pessoa sintética" }], receivedFrom: [], createdAt: now, updatedAt: now });
+      await context.addCookies([{ name: "conviteplus_organizer_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
+      const baseline = { event: (await db.collection("eventdbs").findOne({ _id: eventId }))!, gift: (await db.collection("giftitemdbs").findOne({ _id: giftId }))!, charge: (await db.collection("checkoutchargedbs").findOne({ _id: chargeId }))! };
+      await runFixture({ db, eventId, organizationId, userId, giftId, chargeId, baseline, originalName,
+        api: `/api/organizador/eventos/${eventId}/studio`, editor: `/organizador/eventos/${eventId}/editar`,
+        storageKey: `conviteplus:invitation-draft:${organizationId}:${eventId}`,
+        invitationToken: createHmac("sha256", ciSecret).update("conviteplus:event-invitation:" + eventId).digest("base64url"),
+      });
+    } finally {
+      // Stop this fixture's autosave before removing only its own records.
+      await Promise.all(context.pages().map(page => page.close()));
+      if (connected) {
+        const db = client.db();
+        for (const name of ["invitationdraftdbs", "invitationrevisiondbs", "giftitemdbs", "eventpublicationdbs", "rsvpdbs", "billingledgerdbs", "emailnotificationdbs"]) await db.collection(name).deleteMany({ eventId });
+        await db.collection("auditlogdbs").deleteMany({ organizationId, resourceId: eventId });
+        await db.collection("eventdbs").deleteOne({ _id: eventId, organizationId });
+        await db.collection("checkoutchargedbs").deleteOne({ _id: chargeId, organizationId });
+        await db.collection("notificationoutboxdbs").deleteMany({ organizationId });
+        await db.collection("sessiondbs").deleteMany({ subjectId: userId, organizationId });
+        await db.collection("organizationmemberdbs").deleteMany({ userId, organizationId });
+        await db.collection("userdbs").deleteOne({ _id: userId });
+        await db.collection("organizationdbs").deleteOne({ _id: organizationId });
+      }
+      await client.close();
+    }
+  },
+});
+
+async function readDraft(api: APIRequestContext, fixture: StudioFixture): Promise<StudioDraftState> {
+  const response = await api.get(fixture.api);
+  expect(response.status(), await response.text()).toBe(200);
+  return response.json();
+}
+async function putDraft(api: APIRequestContext, fixture: StudioFixture, state: StudioDraftState, snapshot: StudioDraft) {
+  const response = await api.put(fixture.api, { headers: { Origin: origin }, data: { version: state.version, baseFingerprint: state.baseFingerprint, snapshot: studioDraftPayload(snapshot) } });
+  expect(response.status(), await response.text()).toBe(200);
+  return response.json() as Promise<{ version: number; baseFingerprint: string }>;
+}
+async function openDetails(page: Page, fixture: StudioFixture) {
+  await page.goto(fixture.editor);
+  await expect(page.getByRole("button", { name: "Começar do zero", exact: true })).toBeEnabled();
+  await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Evento/ }).click();
+  await expect(page.getByRole("textbox", { name: "Nome do evento", exact: true })).toBeVisible();
+}
+async function expectSaved(page: Page, fixture: StudioFixture, name: string) {
+  await expect.poll(async () => (await fixture.db.collection("invitationdraftdbs").findOne({ eventId: fixture.eventId }))?.snapshot?.eventName, { timeout: 15000 }).toBe(name);
+  await expect(page.locator("[data-studio-draft-toolbar]").getByRole("status")).toContainText("Rascunho salvo às");
+}
+async function expectPublicUnchanged(page: Page, fixture: StudioFixture) {
+  const event = await fixture.db.collection("eventdbs").findOne({ _id: fixture.eventId });
+  // The transaction's guard counter/timestamp can advance; public content cannot.
+  for (const key of ["eventName", "image", "dateOfEvent", "timeOfEvent", "addressOfEvent", "city", "state", "published", "invitationVersion", "invitationDraft", "invitationPublished", "billingGrant", "guests"]) expect(event?.[key], key).toEqual(fixture.baseline.event[key]);
+  expect(await fixture.db.collection("giftitemdbs").findOne({ _id: fixture.giftId })).toEqual(fixture.baseline.gift);
+  expect(await fixture.db.collection("checkoutchargedbs").findOne({ _id: fixture.chargeId })).toEqual(fixture.baseline.charge);
+  expect(await fixture.db.collection("invitationrevisiondbs").countDocuments({ eventId: fixture.eventId })).toBe(0);
+  expect(await fixture.db.collection("billingledgerdbs").countDocuments({ organizationId: fixture.organizationId })).toBe(0);
+  const publicResponse = await page.request.get(`/api/rsvp/${fixture.eventId}/invitation`, { headers: { "X-Invitation-Token": fixture.invitationToken } });
+  expect(publicResponse.status(), await publicResponse.text()).toBe(200);
+  expect((await publicResponse.json()).eventName).toBe(fixture.originalName);
+}
+function publicPayload(state: StudioDraftState) {
+  const snapshot = studioDraftPayload(state.snapshot ?? state.current);
+  return {
+    eventName: snapshot.eventName, dateOfEvent: snapshot.dateOfEvent, timeOfEvent: snapshot.timeOfEvent, addressOfEvent: snapshot.addressOfEvent, city: snapshot.city, state: snapshot.state, image: snapshot.image,
+    locationUrl: snapshot.locationUrl, localCoverPending: false, allowCompanions: snapshot.allowCompanions, maxCompanionsPerGuest: snapshot.maxCompanionsPerGuest,
+    allowRsvpChanges: snapshot.allowRsvpChanges, allowOpenList: snapshot.allowOpenList, companionPolicy: snapshot.companionPolicy, companionNotice: snapshot.companionNotice, rsvpDeadline: null,
+    design: { ...snapshot.design, attentionMessage: snapshot.attentionMessage }, gifts: snapshot.gifts,
+    invitationVersion: state.invitationVersion, draftVersion: state.version, baseFingerprint: state.baseFingerprint, publishDesign: true,
+  };
+}
+
+test("private autosave survives reload and undo/redo; only explicit publication applies event and gifts", async ({ page, studio }) => {
+  test.setTimeout(120000);
+  const initial = await readDraft(page.request, studio);
+  await putDraft(page.request, studio, initial, { ...initial.current, eventName: "Primeiro rascunho privado", gifts: initial.current.gifts.map(gift => ({ ...gift, name: "Presente editado no rascunho" })) });
+  await expectPublicUnchanged(page, studio);
+  await openDetails(page, studio);
+  const name = page.getByRole("textbox", { name: "Nome do evento", exact: true });
+  await expect(name).toHaveValue("Primeiro rascunho privado");
+  await name.fill("Texto recuperado após recarregar");
+  await expectSaved(page, studio, "Texto recuperado após recarregar");
+  await openDetails(page, studio);
+  await expect(name).toHaveValue("Texto recuperado após recarregar");
+  await name.fill("Edição pronta para publicação");
+  await page.getByRole("region", { name: "Evento", exact: true }).focus();
+  await page.keyboard.press("Control+z");
+  await expect(name).toHaveValue("Texto recuperado após recarregar");
+  await page.keyboard.press("Control+Shift+z");
+  await expect(name).toHaveValue("Edição pronta para publicação");
+  await expectSaved(page, studio, "Edição pronta para publicação");
+  await expectPublicUnchanged(page, studio);
+  await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Revisar/ }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Salvar como rascunho", exact: true })).toHaveCount(0);
+  await expectPublicUnchanged(page, studio);
+  await page.getByRole("button", { name: "Atualizar convite", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/organizador/eventos/${studio.eventId}$`));
+  const event = await studio.db.collection("eventdbs").findOne({ _id: studio.eventId });
+  expect(event).toMatchObject({ eventName: "Edição pronta para publicação", published: true, invitationVersion: 1 });
+  const gift = await studio.db.collection("giftitemdbs").findOne({ _id: studio.giftId });
+  expect(gift?.name).toBe("Presente editado no rascunho");
+  expect(gift?.reservations).toEqual(studio.baseline.gift.reservations);
+  expect((await readDraft(page.request, studio)).snapshot).toBeNull();
+  expect(await studio.db.collection("invitationrevisiondbs").countDocuments({ eventId: studio.eventId, action: "publish" })).toBe(1);
+  expect(await studio.db.collection("checkoutchargedbs").findOne({ _id: studio.chargeId })).toEqual(studio.baseline.charge);
+  expect(await studio.db.collection("billingledgerdbs").countDocuments({ organizationId: studio.organizationId })).toBe(0);
+});
+
+));
+  expect(publishes).toBe(1);
+  expect(await studio.db.collection("checkoutchargedbs").findOne({ _id: studio.chargeId })).toEqual(studio.baseline.charge);
 });
 
 test("autosave serializes an in-flight edit and sends the newer text with the next CAS version", async ({ page, studio }) => {
