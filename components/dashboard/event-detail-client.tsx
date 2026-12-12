@@ -37,6 +37,7 @@ import {
 import { EventDetails } from "@/lib/event-management-types";
 import { formatDateTime } from "@/lib/date-format";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { EventOverviewSkeleton } from "@/components/organizer/event-overview-skeleton";
 import { PublishedEventOverview } from "@/components/organizer/published-event-overview";
 import { PublicationToggle } from "@/components/organizer/publication-toggle";
 import type { EffectivePublicationStatus } from "@/lib/event-publication-status";
@@ -191,7 +192,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
   }
 
   if (loading) {
-    return <PageSpinner label="Carregando evento" />;
+    return organizer ? <EventOverviewSkeleton /> : <PageSpinner label="Carregando evento" />;
   }
 
   if (!details) {
