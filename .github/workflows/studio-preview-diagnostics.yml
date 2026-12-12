@@ -1,0 +1,55 @@
+name: Studio preview diagnostics
+on:
+  push:
+    branches: ['feat/infantil-meninas-catalogo']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Regenerate and verify OpenAPI
+        run: |
+          node scripts/audit-api-routes.mjs --write
+          git diff --stat -- docs/openapi.json docs/openapi/paths
+          git diff --binary -- docs/openapi.json docs/openapi/paths > test-results/api-inventory/openapi-update.patch
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync, existsSync } from 'node:fs';
+          const files = execFileSync('git', ['ls-files','-z','--modified','--deleted','--others','--exclude-standard','--','docs/openapi.json','docs/openapi/paths']).toString().split('\0').filter(Boolean);
+          for (const path of new Set(files)) {
+            if (!/^docs\/(openapi\.json|openapi\/paths\/[a-f0-9]{64}\.json)$/.test(path)) throw Error('Unexpected generated path');
+            const value = existsSync(path) ? readFileSync(path).toString('base64') : null;
+            if(value===null){ console.log('CP_OPENAPI_DELETE '+path); continue; }
+            for(let i=0;i<value.length;i+=2048) console.log('CP_OPENAPI_CHUNK '+path+' '+i+' '+value.slice(i,i+2048));
+          }
+          NODE
+      - name: Save generated contract patch
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: studio-openapi-update
+          path: test-results/api-inventory/openapi-update.patch
+      - name: TypeScript diagnostics
+        if: success()
+        run: npm run typecheck
+      - name: Production build diagnostics
+        if: success()
+        run: npm run build
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/conviteplus_ci_build?replicaSet=rs0&directConnection=true
+          JWT_SECRET: ci-only-not-a-real-secret-0123456789
+          SETTINGS_ENCRYPTION_KEY: ci-only-not-a-real-key-012345678901
+          SECURITY_CSP_REPORT_ONLY: 'true'
+          NEXT_TELEMETRY_DISABLED: '1'
+          TICKETING_EXPERIMENTAL: 'false'
+          TICKETING_MARKETPLACE_TEST_ENABLED: 'false'
+          TICKETING_ISOLATED_TEST_DATABASE: 'false'
