@@ -73,12 +73,31 @@ export async function uploadCover(file: File, onProgress: (value: number) => voi
   return url;
 }
 
+/** Decode the stored image in memory: CSP connect-src intentionally excludes data: URLs. */
+export function storedCoverFile(dataUrl: string, basename: string): File {
+  const match = /^data:image\/(jpeg|png|webp);base64,/.exec(dataUrl);
+  if (!match) throw new Error("A foto salva é inválida. Volte à edição e selecione a imagem novamente.");
+  const encoded = dataUrl.slice(match[0].length);
+  const limit = 5 * 1024 * 1024;
+  if (encoded.length > Math.ceil(limit / 3) * 4) throw new Error("A foto salva ultrapassa 5 MB. Escolha uma imagem menor.");
+  let decoded: string;
+  try {
+    decoded = atob(encoded);
+  } catch {
+    throw new Error("A foto salva é inválida. Volte à edição e selecione a imagem novamente.");
+  }
+  if (!decoded.length || decoded.length > limit) throw new Error("A foto salva deve ter entre 1 byte e 5 MB. Selecione a imagem novamente.");
+  const bytes = new Uint8Array(decoded.length);
+  for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
+  const format = match[1];
+  return new File([bytes], basename + "." + (format === "jpeg" ? "jpg" : format), { type: "image/" + format });
+}
+
 export async function uploadStoredCover(key: string, onProgress: (value: number) => void = () => {}): Promise<string> {
   const cover = await readLocalCover(key);
   if (!cover || !isLocalCover(cover.dataUrl)) throw new Error("A foto está em outro navegador ou não está mais disponível. Abra o estúdio e selecione a imagem novamente.");
   if (cover.uploadedUrl) return cover.uploadedUrl;
-  const blob = await (await fetch(cover.dataUrl)).blob();
-  const url = await uploadCover(new File([blob], "convite.jpg", { type: "image/jpeg" }), onProgress);
+  const url = await uploadCover(storedCoverFile(cover.dataUrl, "convite"), onProgress);
   // Preserve a successful upload for retries if saving or publishing fails.
   await saveLocalCover(key, { ...cover, uploadedUrl: url });
   return url;
@@ -96,8 +115,7 @@ export async function uploadTicketCover(key:string,onProgress:(value:number)=>vo
  const cover=await readLocalCover(key);
  if(!cover||!/^data:image\/(jpeg|png|webp);base64,/.test(cover.dataUrl))throw Error("O banner está salvo em outro navegador. Volte às informações e selecione a imagem novamente.");
  if(cover.uploadedUrl)return cover.uploadedUrl;
- const blob=await (await fetch(cover.dataUrl)).blob();
- const url=await uploadCover(new File([blob],"banner."+ (blob.type==="image/jpeg"?"jpg":blob.type.split("/")[1]),{type:blob.type}),onProgress);
+ const url=await uploadCover(storedCoverFile(cover.dataUrl,"banner"),onProgress);
  await saveLocalCover(key,{...cover,uploadedUrl:url});
  return url;
 }
