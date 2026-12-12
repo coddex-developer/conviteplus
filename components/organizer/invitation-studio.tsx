@@ -39,10 +39,14 @@ import {
   INVITATION_EFFECTS,
   INVITATION_ORNAMENTS,
   INVITATION_TEMPLATE_CATALOG,
+  STUDIO_CATALOG_FILTERS,
+  studioCatalogTemplates,
+  type StudioCatalogFilter,
   OCCASION_CATALOG,
   designForTemplate,
   getInvitationTemplate,
   invitationContrastRatio,
+  pintadinhaPortrait,
   invitationDesignForClient,
   invitationDesignSchema,
   type InvitationDesign,
@@ -177,7 +181,7 @@ export function InvitationStudio({
   const [giftEditor, setGiftEditor] = useState<{ index?: number } | null>(null);
   const [savedTemplates, setSavedTemplates] = useState<{ id: string; name: string; design: InvitationDesign }[]>([]);
   const [customizeTab, setCustomizeTab] = useState<"appearance" | "content">("appearance");
-  const [catalogFilter, setCatalogFilter] = useState<"recommended" | "all">("recommended");
+  const [catalogFilter, setCatalogFilter] = useState<StudioCatalogFilter>("recommended");
   const [createdEventId, setCreatedEventId] = useState("");
   const [preparedEvent, setPreparedEvent] = useState<InvitationStudioEvent | null>(null);
   const resumeReview = useRef(false);
@@ -207,9 +211,11 @@ export function InvitationStudio({
 
   const occasion = OCCASION_CATALOG.find(({ id }) => id === draft.design.occasion) ?? OCCASION_CATALOG[0];
   const template = getInvitationTemplate(draft.design.template);
-  const recommended = useMemo(
-    () => draft.design.occasion === "outros" ? INVITATION_TEMPLATE_CATALOG : INVITATION_TEMPLATE_CATALOG.filter(({ occasion: value }) => value === draft.design.occasion),
-    [draft.design.occasion],
+  const fixedThemeArt = template.theme === "Galinha Pintadinha";
+  const themedPortrait = pintadinhaPortrait(template, draft.image);
+  const visibleTemplates = useMemo(
+    () => studioCatalogTemplates(catalogFilter, draft.design.occasion, draft.templateSelected ? draft.design.template : null),
+    [catalogFilter, draft.design.occasion, draft.design.template, draft.templateSelected],
   );
   const previewEvent = {
     _id: "draft",
@@ -571,11 +577,12 @@ export function InvitationStudio({
   }
 
   function selectOccasion(value: InvitationOccasion) {
-    const nextTemplate = INVITATION_TEMPLATE_CATALOG.find(({ occasion }) => occasion === value)
+    const nextTemplate = studioCatalogTemplates("recommended", value)[0]
       ?? INVITATION_TEMPLATE_CATALOG[0];
     update({
       occasionSelected: true,
       templateSelected: false,
+      ...((draft.image === template.photo || (template.theme === "Galinha Pintadinha" && draft.image === template.photo.replace(/\.webp$/, ".svg"))) && !draft.localCoverPending ? { image: "" } : {}),
       design: { ...designForTemplate(draft.design, nextTemplate.id), occasion: value },
     });
     setCatalogFilter(value === "outros" ? "all" : "recommended");
@@ -584,8 +591,10 @@ export function InvitationStudio({
   function selectTemplate(value: InvitationTemplateId) {
     update({
       templateSelected: true,
+      ...(value !== draft.design.template && (draft.image === template.photo || (template.theme === "Galinha Pintadinha" && draft.image === template.photo.replace(/\.webp$/, ".svg"))) && !draft.localCoverPending ? { image: "" } : {}),
       design: {
         ...designForTemplate(draft.design, value, draft.templateSelected),
+        ...(value !== draft.design.template ? { titleFont: "model", bodyFont: "model" } as const : {}),
         occasion: draft.design.occasion,
       },
     });
@@ -964,17 +973,18 @@ export function InvitationStudio({
             {step === 1 && (
               <>
                 <div className="studio-catalog-toolbar">
-                  <Select aria-label="Filtro de modelos" value={catalogFilter} className="studio-catalog-filter" onChange={event => setCatalogFilter(event.target.value === "all" ? "all" : "recommended")}>
-                    <option value="recommended">Recomendados</option>
-                    <option value="all">Todos os estilos</option>
+                  <Select aria-label="Filtro de modelos" value={catalogFilter} className="studio-catalog-filter" onChange={event => {
+                    const value = STUDIO_CATALOG_FILTERS.find(item => item.id === event.target.value);
+                    if (value) setCatalogFilter(value.id);
+                  }}>
+                    {STUDIO_CATALOG_FILTERS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
                   </Select>
                   <Button onClick={fillExample} size="sm" type="button" variant="ghost">Usar exemplo</Button>
                 </div>
                 <div className="min-w-0" aria-label="Modelos de convite"><TemplateGallery
-                  templates={catalogFilter === "recommended" ? recommended : INVITATION_TEMPLATE_CATALOG}
+                  templates={visibleTemplates}
+                  groupByCategory={catalogFilter === "all" || (catalogFilter === "recommended" && draft.design.occasion === "outros")}
                   selected={draft.templateSelected ? draft.design.template : null}
-                  design={draft.design}
-                  event={previewEvent}
                   onSelect={selectTemplate}
                 /></div>
                 {savedTemplates.length > 0 && (
@@ -1190,23 +1200,24 @@ export function InvitationStudio({
               <>
                 <section className="studio-details-panel">
                   <ControlInput ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
+                  {fixedThemeArt && <p className="text-sm text-app-ink-muted">A arte e os personagens da Galinha Pintadinha permanecem no convite. A foto da criança é opcional e aparece em uma moldura própria.</p>}
                   {draft.localCoverPending && !isLocalCover(draft.image) ? (
                     <p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm">A imagem local não está disponível neste navegador. Escolha a foto novamente ou selecione uma da biblioteca.</p>
                   ) : (
                     <div className="grid gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={draft.image || template.photo} alt="Imagem selecionada para o convite" className="mx-auto block max-h-72 w-full max-w-sm rounded-app-xl bg-app-surface-muted object-contain" />
-                      <Button type="button" variant="outline" onClick={() => setCropFile(cropOriginal.current ?? (draft.image || template.photo))}><Pencil />Ajustar recorte</Button>
+                      <img src={fixedThemeArt ? (themedPortrait || template.photo) : (draft.image || template.photo)} alt={fixedThemeArt ? (themedPortrait ? "Foto da criança selecionada" : "Arte fixa do tema Galinha Pintadinha") : "Imagem selecionada para o convite"} className="mx-auto block max-h-72 w-full max-w-sm rounded-app-xl bg-app-surface-muted object-contain" />
+                      {(!fixedThemeArt || themedPortrait) && <Button type="button" variant="outline" onClick={() => setCropFile(cropOriginal.current ?? (fixedThemeArt ? (themedPortrait || template.photo) : (draft.image || template.photo)))}><Pencil />Ajustar recorte</Button>}
                     </div>
                   )}
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => fileRef.current?.click()}><ImagePlus />Minha galeria</Button>
-                    <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => setShowLibrary(value => !value)}><Upload />Imagens do sistema</Button>
+                  <div className={fixedThemeArt ? "grid gap-2" : "grid grid-cols-2 gap-2"}>
+                    <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => fileRef.current?.click()}><ImagePlus />{fixedThemeArt ? (themedPortrait ? "Trocar foto da criança" : "Adicionar foto da criança") : "Minha galeria"}</Button>
+                    {!fixedThemeArt && <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => setShowLibrary(value => !value)}><Upload />Imagens do sistema</Button>}
                   </div>
-                  {showLibrary && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {!fixedThemeArt && showLibrary && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     {Array.from(new Map(INVITATION_TEMPLATE_CATALOG.map(item => [item.photo, item])).values()).map(item => <ControlButton type="button" key={item.photo} aria-pressed={draft.image === item.photo} onClick={() => chooseLibraryImage(item.photo)} className="overflow-hidden rounded-app-lg border border-app-line p-1 text-left"><span role="img" aria-label={item.label} className="block aspect-[4/3] rounded-lg bg-cover bg-center" style={{ backgroundImage: "url(" + JSON.stringify(item.photo) + ")" }} /><span className="block truncate px-1 py-1 text-xs">{item.label}</span></ControlButton>)}
                   </div>}
-                  {(draft.image || draft.localCoverPending) && <Button type="button" variant="ghost" onClick={() => chooseLibraryImage("")}><Trash2 />Usar imagem padrão do modelo</Button>}
+                  {(fixedThemeArt ? (themedPortrait || draft.localCoverPending) : (draft.image || draft.localCoverPending)) && <Button type="button" variant="ghost" onClick={() => chooseLibraryImage("")}><Trash2 />{fixedThemeArt ? "Remover foto da criança" : "Usar imagem padrão do modelo"}</Button>}
                   <p className="text-xs text-app-ink-muted">Fotos recortadas ficam neste navegador até a publicação. Imagens do sistema sem alterações não precisam de upload.</p>
                       <Field htmlFor={inputId("ornament")} label="Adornos">
                         <Select id={inputId("ornament")} value={draft.design.ornament} onChange={(event) => update({ design: { ...draft.design, ornament: event.target.value as InvitationDesign["ornament"] } })}>
@@ -1238,8 +1249,8 @@ export function InvitationStudio({
 
                 {customizeTab === "appearance" && (
                   <div className="studio-tab-panel">
-                    <Field htmlFor={inputId("subtitle")} label="Subtítulo (opcional)">
-                      <Input id={inputId("subtitle")} maxLength={120} placeholder="Você está convidado" value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
+                    <Field htmlFor={inputId("subtitle")} label={template.theme === "Galinha Pintadinha" ? "Idade ou subtítulo (opcional)" : "Subtítulo (opcional)"}>
+                      <Input id={inputId("subtitle")} maxLength={120} placeholder={template.theme === "Galinha Pintadinha" ? "Ex.: 2 aninhos" : "Você está convidado"} value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
                     </Field>
                     <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
                     {<StudioExperienceSelectors design={draft.design} onChange={design => {
@@ -1420,7 +1431,7 @@ export function InvitationStudio({
       </div>
 
       {giftEditor&&<GiftEditor item={giftEditor.index===undefined?undefined:draft.gifts[giftEditor.index]} onClose={()=>setGiftEditor(null)} onSave={gift=>{update({gifts:giftEditor.index===undefined?[...draft.gifts,gift]:draft.gifts.map((item,index)=>index===giftEditor.index?gift:item)});}}/>}
-      {cropFile && <StudioImageCrop file={cropFile} onClose={() => setCropFile(null)} onApply={applyCrop} />}
+      {cropFile && <StudioImageCrop file={cropFile} squareOnly={fixedThemeArt} onClose={() => setCropFile(null)} onApply={applyCrop} />}
       {createdEventId && preparedEvent && !published && !saving && (
         <PublicationPaywall
           eventId={createdEventId}

@@ -1,9 +1,9 @@
 "use client";
 import { Check } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ControlButton } from "@/components/ui/controls";
 import { InvitationAppearance } from "@/components/invitation-appearance";
-import { INVITATION_TEMPLATE_CATALOG, OCCASION_CATALOG, designForTemplate, type InvitationDesign, type InvitationTemplateId } from "@/lib/invitation-design";
+import { INVITATION_TEMPLATE_CATALOG, OCCASION_CATALOG, designForTemplate, studioCatalogGroup, DEFAULT_INVITATION_DESIGN, type InvitationTemplateId } from "@/lib/invitation-design";
 
 function TemplateThumbnail({ children }: { children: ReactNode }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -28,29 +28,42 @@ function TemplateThumbnail({ children }: { children: ReactNode }) {
 
 export function TemplateGallery({
   templates,
+  groupByCategory = false,
   selected,
-  design,
-  event,
   onSelect,
 }: {
   templates: typeof INVITATION_TEMPLATE_CATALOG;
+  groupByCategory?: boolean;
   selected: InvitationTemplateId | null;
-  design: InvitationDesign;
-  event: {
-    eventName: string;
-    dateOfEvent: string;
-    timeOfEvent: string;
-    addressOfEvent: string;
-    city: string;
-    state: string;
-    image?: string;
-  };
   onSelect: (id: InvitationTemplateId) => void;
 }) {
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const groups = new Map<string, typeof templates>();
+  for (const item of templates) {
+    const category = item.theme ? (groupByCategory ? `${studioCatalogGroup(item)} · ${item.theme}` : item.theme) : groupByCategory ? studioCatalogGroup(item) : "Modelos";
+    const group = groups.get(category) ?? [];
+    group.push(item);
+    groups.set(category, group);
+  }
+  const pageSize = 4;
+  if (!templates.length) return <p className="rounded-xl border border-app-line p-4 text-sm text-app-ink-muted">Nenhum modelo nesta categoria.</p>;
   return (
-    <div className="studio-template-grid">
-      {templates.map((item) => {
+    <div className="space-y-6">
+      {[...groups].map(([category, items]) => {
+        const showAll = Boolean(expanded[category]);
+        const initial = items.slice(0, pageSize);
+        const selectedItem = items.find(item => item.id === selected);
+        const visible = showAll ? items : selectedItem && !initial.includes(selectedItem) ? [...initial.slice(0, pageSize - 1), selectedItem] : initial;
+        return <section key={category} aria-label={category} className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">{category} <span className="font-normal text-app-ink-muted">· {items.length}</span></h2>
+            {items.length > pageSize && <ControlButton type="button" aria-expanded={showAll} onClick={() => setExpanded(old => ({ ...old, [category]: !showAll }))} className="rounded-lg border border-app-line px-3 py-1.5 text-xs font-semibold">{showAll ? "Ver menos" : "Ver todos"}</ControlButton>}
+          </div>
+          <div className="studio-template-grid">
+      {visible.map((item) => {
         const active = selected === item.id;
+        const example = (OCCASION_CATALOG.find(occasion => occasion.id === item.occasion) ?? OCCASION_CATALOG[0]);
+        const themedChild = item.theme === "Galinha Pintadinha";
         return (
           <article className="studio-template-card" data-selected={active ? "true" : undefined} key={item.id}>
             <ControlButton
@@ -60,15 +73,15 @@ export function TemplateGallery({
               type="button"
             >
               <TemplateThumbnail><InvitationAppearance
-                design={designForTemplate(design, item.id)}
-                event={{ ...event, image: undefined }}
+                design={{ ...designForTemplate(DEFAULT_INVITATION_DESIGN, item.id), subtitle: themedChild ? (item.id === "galinha-pintadinha-quintal" ? "1 aninho" : "2 aninhos") : example.label, message: themedChild ? "Venha brincar e festejar com a turma!" : example.example.message, dateDisplay: "date" }}
+                event={{ eventName: themedChild ? "Valentina" : item.occasion === "casamento" ? "Lia & Caio" : example.example.title, dateOfEvent: example.example.date, timeOfEvent: example.example.time, addressOfEvent: example.example.venue, city: "Brasília", state: "DF" }}
                 compact
               /></TemplateThumbnail>
               <div className="studio-template-meta flex items-center justify-between gap-2 px-1">
                 <div className="min-w-0">
                   <strong className="block text-sm">{item.label}</strong>
                   <span className="mt-0.5 block text-xs text-app-ink-muted">
-                    {OCCASION_CATALOG.find(({ id }) => id === item.occasion)?.label}
+                    {item.theme ?? OCCASION_CATALOG.find(({ id }) => id === item.occasion)?.label}
                   </span>
                 </div>
                 <span
@@ -81,6 +94,9 @@ export function TemplateGallery({
             </ControlButton>
           </article>
         );
+      })}
+          </div>
+        </section>;
       })}
     </div>
   );

@@ -21,6 +21,8 @@ function documentedMediaValue(path, node, value) {
   // Literal SVG paint belongs to the opt-in themed invitation illustrations,
   // not app surfaces or status colors. Keep all other token checks active.
   if (["components/invitation-theme-art.tsx", "components/themed-invitation-opening.tsx"].includes(path) && parent?.type === "JSXAttribute" && ["fill", "stroke"].includes(parent.name.name)) return true;
+  // Gradient stops are also part of the original SVG illustration, never UI chrome.
+  if (path === "components/invitation-theme-art.tsx" && parent?.type === "JSXAttribute" && parent.name.name === "stopColor" && parent.parent?.name?.name === "stop") return true;
   // Official third-party artwork, not an application status or surface color.
   if (path === "components/auth/email-login-form.tsx" && parent?.type === "JSXAttribute" && parent.name.name === "fill" && googleColors.has(value)) return true;
   // A color-input example is user-editable content, never a CSS value.

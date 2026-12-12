@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { BOTECO_CHAIR_PAINT } from "@/lib/invitation-art-colors";
 
 export function BotecoStrokes() {
   return <svg aria-hidden="true" className="cp-theme-strokes" viewBox="0 0 340 36" fill="none" strokeLinecap="round">
@@ -15,7 +16,8 @@ export function BotecoArt() {
   const id = useId();
   const paint = (name: string) => "url(#"+id+"-"+name+")";
   function chair(blue: boolean) {
-    const color=blue?"blue":"yellow", dark=blue?"#092b69":"#98600b", light=blue?"#8cd3ff":"#fff2a1";
+    const color=blue?"blue":"yellow";
+    const {dark,light}=BOTECO_CHAIR_PAINT[color];
     return <g stroke="#211b18" strokeWidth="3.1" strokeLinejoin="round" strokeLinecap="round">
       {/* Rear and front legs, slightly splayed like a real moulded plastic chair. */}
       <path d="M51 169L44 231L53 233L73 178M119 170L132 230L141 228L136 158" fill={dark}/>

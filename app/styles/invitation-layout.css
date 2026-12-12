@@ -1007,3 +1007,16 @@ html.dark {
   }
 }
 
+
+/* Original children's collection: independent compositions, editable shared colors and text. */
+.invitation-appearance[data-invitation-template="princesa-real"] { border: 1px solid color-mix(in srgb, var(--invitation-accent), transparent 55%); border-radius: 48% 48% 1.25rem 1.25rem / 8rem 8rem 1.25rem 1.25rem; overflow:hidden; }
+.invitation-appearance[data-invitation-template="princesa-real"] .invitation-appearance__paper { margin: 0 6% 6%; border: 3px double color-mix(in srgb,var(--invitation-accent),transparent 35%); border-radius: 1rem 1rem 4rem 4rem; }
+.invitation-appearance[data-invitation-template="sereia-encantada"] .invitation-appearance__paper { border-radius: 42% 42% 1.25rem 1.25rem / 2.8rem 2.8rem 1.25rem 1.25rem; position:relative; margin-top:-1.2rem; box-shadow:0 -8px 28px #13768720; }
+.invitation-appearance[data-invitation-template="sereia-encantada"] .invitation-appearance__eyebrow { letter-spacing:.24em; }
+.invitation-appearance[data-invitation-template="jardim-das-fadas"] .invitation-appearance__paper { margin: 0 5% 5%; border:1px solid color-mix(in srgb,var(--invitation-accent),transparent 45%); outline:1px solid color-mix(in srgb,var(--invitation-accent),transparent 70%); outline-offset:-7px; border-radius:.35rem 3rem .35rem 3rem; }
+.invitation-appearance[data-invitation-template="jardim-das-fadas"] .invitation-appearance__art { margin: 5% auto 0; width:90%; border-radius: 3rem .35rem 3rem .35rem; overflow:hidden; }
+.invitation-appearance[data-invitation-template="unicornio-magico"] .invitation-appearance__paper { border-radius:2.7rem; margin: -1rem 4% 4%; position:relative; border:3px solid color-mix(in srgb,var(--invitation-accent),white 65%); }
+.invitation-appearance[data-invitation-template="unicornio-magico"] .invitation-appearance__title { font-weight:800; letter-spacing:-.04em; }
+.invitation-appearance[data-invitation-template="fazendinha-musical"] .invitation-appearance__paper { border:2px dashed color-mix(in srgb,var(--invitation-accent),transparent 45%); margin:4%; border-radius:.85rem; }
+.invitation-appearance[data-invitation-template="fazendinha-musical"] .invitation-appearance__title { font-weight:900; letter-spacing:-.035em; }
+.invitation-appearance[data-invitation-template="fazendinha-musical"] .invitation-appearance__eyebrow { display:inline-block; padding:.25em .7em; border-radius:.3rem; background:color-mix(in srgb,var(--invitation-accent),transparent 86%); }

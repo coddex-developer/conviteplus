@@ -16,14 +16,15 @@ const ratios = [
 
 const clamp = (value: number) => Math.max(0, Math.min(100, value));
 
-export function StudioImageCrop({ file, onClose, onApply }: {
+export function StudioImageCrop({ file, onClose, onApply, squareOnly = false }: {
+  squareOnly?: boolean;
   file: File | string;
   onClose: () => void;
   onApply: (dataUrl: string) => Promise<void>;
 }) {
   const [loadedFile, setLoadedFile] = useState<File | string | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [format, setFormat] = useState<(typeof ratios)[number]["id"]>("vertical");
+  const [format, setFormat] = useState<(typeof ratios)[number]["id"]>(squareOnly ? "square" : "vertical");
   const [zoom, setZoom] = useState(100);
   const [x, setX] = useState(50);
   const [y, setY] = useState(50);
@@ -45,7 +46,7 @@ export function StudioImageCrop({ file, onClose, onApply }: {
       if (!picture.naturalWidth || !picture.naturalHeight) { setFailedFile(file); return; }
       image.current = picture;
       const aspect = picture.naturalWidth / picture.naturalHeight;
-      setFormat(aspect > 1.08 ? "horizontal" : aspect < 0.92 ? "vertical" : "square");
+      setFormat(squareOnly ? "square" : aspect > 1.08 ? "horizontal" : aspect < 0.92 ? "vertical" : "square");
       setLoadedFile(file);
       setFailedFile(null);
       setSize({ width: picture.naturalWidth, height: picture.naturalHeight });
@@ -58,7 +59,7 @@ export function StudioImageCrop({ file, onClose, onApply }: {
       picture.src = source.url;
     }).catch(() => { if (active) setFailedFile(file); });
     return () => { active = false; picture.onload = null; picture.onerror = null; image.current = null; release(); };
-  }, [file]);
+  }, [file, squareOnly]);
 
   const width = Math.min(size.width, size.height * ratio) / (zoom / 100);
   const height = width / ratio;
@@ -124,11 +125,11 @@ export function StudioImageCrop({ file, onClose, onApply }: {
     <DialogContent className="studio-crop-dialog max-w-lg overflow-y-auto">
       <DialogHeader>
         <DialogTitle>Recortar imagem</DialogTitle>
-        <DialogDescription>Escolha o formato e mova a foto dentro da moldura. Só a área demarcada será salva.</DialogDescription>
+        <DialogDescription>{squareOnly ? "Ajuste o retrato dentro da moldura. A arte temática não será alterada." : "Escolha o formato e mova a foto dentro da moldura. Só a área demarcada será salva."}</DialogDescription>
       </DialogHeader>
-      <div className="grid grid-cols-3 gap-2">
+      {!squareOnly && <div className="grid grid-cols-3 gap-2">
         {ratios.map(item => <Button key={item.id} type="button" size="sm" disabled={saving} variant={format === item.id ? "default" : "outline"} aria-pressed={format === item.id} onClick={() => { setFormat(item.id); setX(50); setY(50); }}>{item.label}</Button>)}
-      </div>
+      </div>}
       <div className="grid min-h-36 place-items-center rounded-app-xl bg-app-surface-muted p-3">
         {ready && width > 0 && height > 0 ? (
           <div className="relative cursor-grab touch-none select-none overflow-hidden outline-2 outline-offset-2 outline-white focus-visible:ring-2 focus-visible:ring-app-ink active:cursor-grabbing"
