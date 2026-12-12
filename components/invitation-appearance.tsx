@@ -1,12 +1,13 @@
 "use client";
 import { RichTextRenderer } from "@/components/ui/rich-text/rich-text-renderer";
+import { PintadinhaPortrait } from "@/components/pintadinha-portrait";
 import { ChristmasGarland, ChristmasTree } from "@/components/christmas-invitation-art";
 import { BotecoArt, BotecoStrokes, HalloweenArt } from "@/components/invitation-theme-art";
 import { themedInvitationFonts } from "@/lib/themed-invitation-fonts";
-import { invitationFontVariables } from "@/lib/invitation-fonts";
+import { invitationFontVariables, pintadinhaInvitationFont } from "@/lib/invitation-fonts";
 
 import { useEffect, useState } from "react";
-import { CalendarPlus, Gift, MapPin, UserRoundCheck } from "lucide-react";
+import { CalendarPlus, Gift, MapPin } from "lucide-react";
 import { formatEventDate } from "@/lib/date-format";
 import { DEFAULT_TIME_ZONE, parseEventDateTime } from "@/lib/timezone";
 import { DialogTrigger } from "@/components/ui/dialog";
@@ -132,7 +133,6 @@ export function InvitationAppearance({
   previewMode = false,
   showMapLink = true,
   showGiftAction = false,
-  showRsvpAction = false,
 }: {
   design: InvitationDesign;
   event: InvitationAppearanceEvent;
@@ -140,7 +140,6 @@ export function InvitationAppearance({
   previewMode?: boolean;
   showMapLink?: boolean;
   showGiftAction?: boolean;
-  showRsvpAction?: boolean;
 }) {
   const template = getInvitationTemplate(design.template);
   const family = familyForLayout(template.layout);
@@ -182,12 +181,9 @@ export function InvitationAppearance({
     const cover = <div className="invitation-appearance__art cp-collection-cover">
       <div role="img" aria-label={pintadinha ? "Personagens e cenário da Galinha Pintadinha" : `Imagem do evento ${event.eventName}`} className="invitation-appearance__image" style={{backgroundImage: `url(${JSON.stringify(image)})`, backgroundPosition: pintadinha ? "50% 50%" : `${design.photoPositionX}% ${design.photoPositionY}%`}} />
     </div>;
-    const themedScene = portrait && pintadinha ? <div className="cp-pintadinha-scene">
+    const themedScene = pintadinha ? <div className="cp-pintadinha-scene" data-has-portrait={portrait ? "true" : undefined}>
       {cover}
-      <div className="cp-pintadinha-portrait-frame">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="cp-pintadinha-portrait" src={portrait} alt={`Foto de ${event.eventName}`} style={{objectPosition: `${design.photoPositionX}% ${design.photoPositionY}%`}} />
-      </div>
+      {portrait && <PintadinhaPortrait photo={portrait} title={event.eventName} bolo={edition === "pintadinha-bolo"} position={`${design.photoPositionX}% ${design.photoPositionY}%`}/>}
     </div> : cover;
     const message = design.blocks.includes("message") && (design.messageRich || design.message || design.descriptionRich) ? <div className="cp-collection-message">
       {design.messageRich ? <RichTextRenderer value={design.messageRich} fallback={design.message} className="invitation-appearance__rich-message"/> : design.message && <p className="invitation-appearance__message">{design.message}</p>}
@@ -201,9 +197,8 @@ export function InvitationAppearance({
       {design.attentionMessage && <p className="invitation-appearance__attention">{design.attentionMessage}</p>}
       <nav aria-label="Ações do convite" className="invitation-appearance__actions">
         {showMapLink && event.locationUrl && <a href={event.locationUrl} rel="noopener noreferrer" target="_blank"><MapPin aria-hidden="true"/><span>Localização</span></a>}
-        {pintadinha && showRsvpAction && <a href="#invitation-rsvp-title"><UserRoundCheck aria-hidden="true"/><span>Confirmar presença</span></a>}
         {design.giftsEnabled && showGiftAction && <DialogTrigger type="button" className="invitation-gift-action"><Gift aria-hidden="true"/><span>{pintadinha ? "Lista de presentes" : "Presentes"}</span></DialogTrigger>}
-        {calendar && <a href={appleDevice ? calendar.apple : calendar.google} target={appleDevice ? undefined : "_blank"} rel={appleDevice ? undefined : "noopener noreferrer"}><CalendarPlus aria-hidden="true"/><span>Salvar no calendário</span></a>}
+        {!pintadinha && calendar && <a href={appleDevice ? calendar.apple : calendar.google} target={appleDevice ? undefined : "_blank"} rel={appleDevice ? undefined : "noopener noreferrer"}><CalendarPlus aria-hidden="true"/><span>Salvar no calendário</span></a>}
       </nav>
     </>;
     const body = <div className="cp-collection-body">{message}{details}{extras}</div>;
@@ -213,14 +208,14 @@ export function InvitationAppearance({
       data-invitation-template={template.id}
       data-invitation-edition={edition}
       data-custom-cover={customCover ? "true" : undefined}
-      className={["invitation-appearance","cp-collection",compact ? "invitation-appearance--compact" : "",invitationFontVariables].join(" ")}
+      className={["invitation-appearance","cp-collection",compact ? "invitation-appearance--compact" : "",invitationFontVariables,pintadinha ? pintadinhaInvitationFont : ""].join(" ")}
       style={{
         "--invitation-background": design.colors.background,
         "--invitation-card": design.colors.card,
         "--invitation-text": design.colors.text,
         "--invitation-accent": design.colors.button,
         "--cp-action-ink": invitationReadableInk(design.colors.button),
-        "--invite-title-font": INVITATION_FONT_OPTIONS[design.titleFont === "model" ? (template.modelTitleFont ?? "cormorant") : design.titleFont].family,
+        "--invite-title-font": pintadinha && design.titleFont === "model" ? "var(--font-invite-fredoka), var(--font-sans), sans-serif" : INVITATION_FONT_OPTIONS[design.titleFont === "model" ? (template.modelTitleFont ?? "cormorant") : design.titleFont].family,
         "--invite-body-font": INVITATION_FONT_OPTIONS[design.bodyFont === "model" ? (template.modelBodyFont ?? "outfit") : design.bodyFont].family,
         "--collection-image-width": `${design.photoWidth}%`,
         "--collection-art": `url(${JSON.stringify(template.photo)})`,

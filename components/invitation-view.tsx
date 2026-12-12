@@ -30,7 +30,7 @@ import { InvitationAppearance } from "@/components/invitation-appearance";
 import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
 import { InvitationAmbientBackground } from "@/components/invitation-ambient-background";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
-import { DEFAULT_INVITATION_DESIGN, invitationReadableInk, INVITATION_FONT_OPTIONS, type InvitationDesign } from "@/lib/invitation-design";
+import { DEFAULT_INVITATION_DESIGN, invitationReadableInk, INVITATION_FONT_OPTIONS, getInvitationTemplate, type InvitationDesign } from "@/lib/invitation-design";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { themedInvitationFonts } from "@/lib/themed-invitation-fonts";
 import { invitationFontVariables } from "@/lib/invitation-fonts";
@@ -413,6 +413,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
 
   const Container = previewMode ? "div" : "main";
   const invitationDesign = event.invitationDesign ?? DEFAULT_INVITATION_DESIGN;
+  const isPintadinha = getInvitationTemplate(invitationDesign.template).theme === "Galinha Pintadinha";
   const selectedEffect = invitationDesign.effect;
   const showEffect = selectedEffect !== "none" && (previewMode ? effectRun > 0 : success && status === "confirmed" && celebrationRun > 0);
   const openingKey = `${id}-${invitationDesign.opening}`;
@@ -436,7 +437,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   return (
     <PreserveInvitationTheme><Dialog open={giftsOpen && canViewGifts} onOpenChange={setGiftsOpen}>
     <Container
-      className={`app-scope invitation-view ${previewMode && !viewportPreview ? "invitation-view--preview relative isolate overflow-hidden" : dashboardMode ? "invitation-view--dashboard" : "invitation-view--public"} ${invitationFontVariables}${invitationDesign.backgroundMotion!=="none"?" cp-has-ambient":""}${ambientPaused?" cp-ambient-paused":""}`}
+      className={`app-scope invitation-view ${previewMode && !viewportPreview ? "invitation-view--preview relative isolate overflow-hidden" : dashboardMode ? "invitation-view--dashboard" : "invitation-view--public"} ${invitationFontVariables}${invitationDesign.backgroundMotion!=="none"?" cp-has-ambient":""}${ambientPaused?" cp-ambient-paused":""}${isPintadinha?" cp-pintadinha-view":""}`}
       style={{ backgroundColor: invitationDesign.colors.background, color: invitationReadableInk(invitationDesign.colors.background) }}
       onClickCapture={previewMode ? (click) => {
         if (click.target instanceof Element && click.target.closest("a")) click.preventDefault();
@@ -461,13 +462,13 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
       )}
 
       <InvitationAmbientBackground mode={invitationDesign.backgroundMotion} paused={ambientPaused}/>
-      {invitationDesign.backgroundMotion!=="none"&&<div className="cp-ambient-control"><InvitationButton type="button" aria-pressed={ambientPaused} onClick={()=>setAmbientPaused(p=>!p)}>{ambientPaused?"Ativar animações":"Pausar animações"}</InvitationButton></div>}
+      {previewMode && !viewportPreview && invitationDesign.backgroundMotion!=="none"&&<div className="cp-ambient-control"><InvitationButton type="button" aria-pressed={ambientPaused} onClick={()=>setAmbientPaused(p=>!p)}>{ambientPaused?"Ativar animações":"Pausar animações"}</InvitationButton></div>}
       {dashboardMode && <div className="mx-auto max-w-7xl px-4 pt-4"><Link className="text-sm font-semibold text-app-brand-ink" href={dashboardReturnTo}>Voltar aos meus convites</Link></div>}
       {openingVisible && invitationDesign.opening !== "none" && <InvitationOpening key={openingKey} mode={invitationDesign.opening} colors={invitationDesign.colors} title={event.eventName} compact={(previewMode && !viewportPreview) || dashboardMode} onReveal={() => setOpenedKey(openingKey)} />}
       <div className={`invitation-page @container ${openedKey === openingKey ? "invite-revealed" : ""}`} hidden={openingVisible}>
         <div className="invitation-page__grid">
           <div className="invitation-page__editorial">
-            <InvitationAppearance design={invitationDesign} event={event} previewMode={previewMode} showGiftAction={canViewGifts} showRsvpAction={!closed} />
+            <InvitationAppearance design={invitationDesign} event={event} previewMode={previewMode} showGiftAction={canViewGifts} />
           </div>
 
           <section
@@ -665,7 +666,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
           </DialogContent>
         )}
 
-        {invitationDesign.opening==="christmas-star"&&!openingVisible&&<div className="cp-xmas-replay"><InvitationButton type="button" onClick={()=>{setOpenedKey("");window.scrollTo({top:0,behavior:"auto"});}}>↻ Ver a abertura de novo</InvitationButton></div>}
+        {previewMode && !viewportPreview && invitationDesign.opening==="christmas-star"&&!openingVisible&&<div className="cp-xmas-replay"><InvitationButton type="button" onClick={()=>{setOpenedKey("");window.scrollTo({top:0,behavior:"auto"});}}>↻ Ver a abertura de novo</InvitationButton></div>}
         {!previewMode && !dashboardMode && (
           <footer className={`invitation-page__footer${hasSupport ? " invitation-page__footer--support" : ""}`}>
             <p>Momentos especiais merecem convites especiais.</p>

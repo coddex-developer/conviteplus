@@ -29,7 +29,7 @@ const backgroundLabels: Record<InvitationDesign["backgroundMotion"], string> = {
   none: "Sem animação", snow: "Neve suave", gold: "Luzes douradas", "snow-gold": "Neve e luzes douradas", petals: "Pétalas flutuantes", neon: "Luzes neon", stars: "Estrelas cintilantes", bubbles: "Bolhas", fireflies: "Vagalumes", hearts: "Corações flutuantes",
 };
 
-export function StudioExperienceSelectors({ design, onChange }: { design: InvitationDesign; onChange: (design: InvitationDesign) => void }) {
+export function StudioExperienceSelectors({ design, onChange, eventDate, eventTime }: { design: InvitationDesign; onChange: (design: InvitationDesign) => void; eventDate?: string; eventTime?: string }) {
   const [dateOpen, setDateOpen] = useState(false);
   const [openingOpen, setOpeningOpen] = useState(false);
   const [date, setDate] = useState(design.dateDisplay);
@@ -42,14 +42,14 @@ export function StudioExperienceSelectors({ design, onChange }: { design: Invita
   return <div className="grid gap-4 sm:grid-cols-2">
     <div className="space-y-2">
       <p className="text-sm font-semibold">Apresentação da data</p>
-      <Dialog open={dateOpen} onOpenChange={open=>{if(open){setDate(design.dateDisplay);setSampleDate(dateStringInTimeZone(DEFAULT_TIME_ZONE,new Date(Date.now()+14*86400000)));}setDateOpen(open);}}>
+      <Dialog open={dateOpen} onOpenChange={open=>{if(open){setDate(design.dateDisplay);setSampleDate(eventDate || dateStringInTimeZone(DEFAULT_TIME_ZONE,new Date(Date.now()+14*86400000)));}setDateOpen(open);}}>
         <DialogTrigger render={<ControlButton type="button" className="studio-visual-trigger"/>}><CalendarDays aria-hidden="true" className="size-5 shrink-0 text-app-brand-ink"/><span className="min-w-0 flex-1 text-left text-sm font-medium">{dateOptions.find(o=>o.value===design.dateDisplay)?.label}</span><ChevronDown aria-hidden="true" className="size-4 shrink-0"/></DialogTrigger>
         <DialogContent className="studio-visual-dialog">
-          <DialogHeader className="pr-9"><DialogTitle>Como deseja apresentar a data?</DialogTitle><DialogDescription>Selecione uma opção. Os exemplos usam uma data ilustrativa.</DialogDescription></DialogHeader>
+          <DialogHeader className="pr-9"><DialogTitle>Como deseja apresentar a data?</DialogTitle><DialogDescription>Selecione uma opção. Os exemplos usam a data e o horário informados no evento, quando disponíveis.</DialogDescription></DialogHeader>
           <div className="grid gap-3">
             {dateOptions.map(option=><div key={option.value} className={`studio-experience-choice ${date===option.value?"is-selected":""}`}>
               <ControlButton type="button" aria-pressed={date===option.value} className="grid w-full gap-1 text-left" onClick={()=>setDate(option.value)}><span className="flex items-center justify-between gap-2 font-semibold">{option.label}{date===option.value&&<Check aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink"/>}</span><span className="text-xs text-app-ink-muted">{option.description}</span></ControlButton>
-              <div className="rounded-xl p-3 text-center" style={sampleStyle}><InvitationDateDisplay mode={option.value} date={sampleDate} time="19:00"/></div>
+              <div className="rounded-xl p-3 text-center" style={sampleStyle}><InvitationDateDisplay mode={option.value} date={sampleDate} time={eventTime || "19:00"}/></div>
             </div>)}
           </div>
           <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={()=>setDateOpen(false)}>Cancelar</Button><Button type="button" onClick={()=>{onChange({...design,dateDisplay:date,blocks:design.blocks.includes("schedule")?design.blocks:[...design.blocks,"schedule"]});setDateOpen(false);}}>Aplicar</Button></div>

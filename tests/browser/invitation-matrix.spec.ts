@@ -81,6 +81,8 @@ for(const f of selectedMatrix() as Case[])for(const theme of ["light","dark"] as
   }
   const article=page.locator("article[data-invitation-layout]");
   await expect(article).toBeVisible();
+  await expect(page.locator(".cp-ambient-control")).toHaveCount(0);
+  await expect(page.locator(".cp-xmas-replay")).toHaveCount(0);
   await expect(article).toHaveAttribute("data-invitation-layout",f.layout);
   if(f.template==="natal-encantado"){
    await expect(page.locator(".cp-ambient")).toHaveAttribute("data-background-motion","snow-gold");

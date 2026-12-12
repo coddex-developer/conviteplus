@@ -175,28 +175,50 @@
 .cp-collection.invitation-appearance--compact[data-invitation-edition="pintadinha-bolo"] .cp-collection-details>div+div {border:0;}
 
 
-/* Portrait is a second, optional layer; the scene is never cropped to fit it. */
-.cp-pintadinha-scene {
-  display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); align-items:center;
-  background:linear-gradient(180deg,#58c9f6 0%,var(--invitation-background) 70%,var(--invitation-card) 100%);
-  gap:clamp(.35rem,2cqi,.8rem); padding:clamp(.35rem,2cqi,.9rem); isolation:isolate;
-}
+/* Art spans the whole hero; the optional portrait overlaps the outer corner.
+ * Preserve the original image ratio and reserve room below it for the frame. */
+.cp-pintadinha-scene { position:relative; isolation:isolate; }
 .cp-collection[data-invitation-edition^="pintadinha-"] .cp-pintadinha-scene .cp-collection-cover {
-  width:100%; min-width:0; margin:0; border-radius:clamp(.35rem,2cqi,1rem);
+  width:100%; margin:0; border-radius:0; background-color:var(--invitation-background);
 }
 .cp-collection[data-invitation-edition^="pintadinha-"] .cp-pintadinha-scene .invitation-appearance__image {
-  background-size:contain; background-position:center;
+  background-size:contain; background-position:center; background-repeat:no-repeat;
 }
+.cp-pintadinha-scene:has(.cp-pintadinha-portrait-frame) { margin-bottom:clamp(3rem,21cqi,10rem); z-index:2; }
 .cp-pintadinha-portrait-frame {
-  position:relative; width:100%; min-width:0; aspect-ratio:1; padding:clamp(.2rem,1.5cqi,.7rem);
-  border-radius:50%; background:linear-gradient(135deg,#ffe4a3,#df952e 55%,#a86321);
-  box-shadow:inset 0 0 0 1px #a86321,0 .16rem .35rem #63371140;
+  position:absolute; right:3%; bottom:0; transform:translateY(78%); width:clamp(3.6rem,27cqi,12rem); aspect-ratio:1;
+  margin:0; filter:drop-shadow(0 .2rem .25rem #4d270d50); isolation:isolate;
 }
 .cp-pintadinha-portrait {
-  display:block; width:100%; height:100%; aspect-ratio:1; border-radius:inherit; object-fit:cover;
-  border:clamp(1px,.4cqi,3px) solid #fff5c9;
+  position:absolute; display:block; inset:13%; width:74%; height:74%;
+  border-radius:50%; object-fit:cover; background:var(--invitation-card);
 }
-.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-pintadinha-portrait-frame {
-  border-radius:43% 47% 42% 45% / 44% 42% 48% 45%; background:linear-gradient(145deg,#fff2a2,#ffcf22 60%,#f3a700);
-  box-shadow:inset 0 0 0 1px #e5a800,0 .16rem .35rem #58305c40;
+.cp-pintadinha-frame-art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+.cp-pintadinha-portrait-frame[data-portrait-style="bolo"] .cp-pintadinha-portrait { inset:13%; width:74%; height:74%; border-radius:50%; }
+.cp-pintadinha-view .invitation-page__grid { gap:clamp(1rem,3vw,2rem); }
+.cp-pintadinha-view .invitation-rsvp-panel { border-radius:1.25rem; margin:0; }
+.cp-collection[data-invitation-edition^="pintadinha-"] .invitation-appearance__title {
+  font-size:clamp(1.65rem,11cqi,4.5rem); font-weight:700; line-height:1.12; letter-spacing:-.025em;
+  -webkit-text-stroke:clamp(2px,1.05cqi,6px) #fffdf4;
+  text-shadow:0 .07em 0 color-mix(in srgb,var(--invitation-accent),black 30%),0 .1em .12em #24204140;
+}
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .invitation-appearance__title {
+  color:#fffdf4; -webkit-text-stroke:clamp(2px,1cqi,6px) var(--invitation-accent);
+  text-shadow:0 .075em 0 #ffca25,0 .13em .12em #53205155;
+}
+.cp-collection[data-invitation-edition^="pintadinha-"] .cp-collection-paper { gap:clamp(1rem,4cqi,2rem); padding-inline:clamp(.9rem,5cqi,2.4rem); }
+.cp-collection[data-invitation-edition^="pintadinha-"] .cp-collection-details { grid-template-columns:minmax(0,1fr); gap:clamp(1rem,4cqi,1.8rem); }
+.cp-collection[data-invitation-edition^="pintadinha-"] .cp-collection-details>div+div { border-inline-start:0; }
+.cp-collection[data-invitation-edition^="pintadinha-"] .invitation-appearance__schedule { width:100%; gap:.5rem; }
+.cp-collection[data-invitation-edition^="pintadinha-"] .invitation-appearance__actions:empty { display:none; }
+.cp-pintadinha-actions-strip:has(.invitation-appearance__actions:empty):not(:has(.invitation-appearance__attention)) { display:none; }
+@container (max-width:22rem) {
+  .cp-collection[data-invitation-edition^="pintadinha-"] .cp-pintadinha-portrait-frame { width:27%; right:2%; }
+}
+@media(max-width:40rem) {
+  .cp-pintadinha-view .invitation-page__grid { padding-bottom:.75rem; }
+  .cp-pintadinha-view .invitation-rsvp-panel { margin-inline:.75rem; width:calc(100% - 1.5rem); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .cp-pintadinha-view .cp-ambient { display:none; }
 }

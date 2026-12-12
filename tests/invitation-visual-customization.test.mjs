@@ -162,3 +162,17 @@ test("Pintadinha portrait never replaces the character artwork, including legacy
   }
   assert.equal(d.pintadinhaPortrait(d.getInvitationTemplate("classic"), "https://example.test/child.jpg"), null);
 });
+
+test("Both Pintadinha invitations preserve selected effects, opening and date mode", () => {
+  for (const id of ["galinha-pintadinha-quintal", "galinha-pintadinha-bolo"]) {
+    for (const dateDisplay of ["date", "countdown", "both"]) {
+      const base=d.designForTemplate(d.DEFAULT_INVITATION_DESIGN,id);
+      const chosen={...base, dateDisplay, opening:"christmas-star", backgroundMotion:"snow-gold"};
+      assert.deepEqual(d.invitationDesignForClient(JSON.parse(JSON.stringify(chosen))),JSON.parse(JSON.stringify(chosen)));
+      const switched=d.designForTemplate(chosen,id,true);
+      assert.equal(switched.backgroundMotion,"snow-gold");
+      assert.equal(switched.opening,"christmas-star");
+      assert.equal(switched.dateDisplay,dateDisplay);
+    }
+  }
+});

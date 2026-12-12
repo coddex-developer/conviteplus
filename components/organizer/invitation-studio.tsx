@@ -1311,7 +1311,7 @@ export function InvitationStudio({
                       <Input id={inputId("subtitle")} maxLength={120} placeholder={template.theme === "Galinha Pintadinha" ? "Ex.: 2 aninhos" : "Você está convidado"} value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
                     </Field>
                     <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
-                    {<StudioExperienceSelectors design={draft.design} onChange={design => {
+                    {<StudioExperienceSelectors design={draft.design} eventDate={draft.dateOfEvent} eventTime={draft.timeOfEvent} onChange={design => {
                       update({ design });
                     }} />}
                     {<div className="grid min-w-0 gap-3">
