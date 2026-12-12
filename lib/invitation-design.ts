@@ -48,6 +48,8 @@ export const INVITATION_TEMPLATE_IDS = [
   "jardim-das-fadas",
   "unicornio-magico",
   "fazendinha-musical",
+  "galinha-pintadinha-quintal",
+  "galinha-pintadinha-bolo",
   "onda-de-seda-v2",
   "retrato-em-arco-v2",
   "votos-editoriais-v2",
@@ -109,6 +111,8 @@ export const INVITATION_PALETTES: Record<string, InvitationColors> = {
   fadas: { background: "#dceacb", card: "#fffbed", text: "#344a32", button: "#637d47" },
   unicornio: { background: "#e9dff8", card: "#fff5fc", text: "#63446c", button: "#8e529c" },
   fazendinha: { background: "#ffe7ad", card: "#fff9dd", text: "#583a25", button: "#a34632" },
+  pintadinhaQuintal: { background: "#c8ecff", card: "#edf9ff", text: "#183776", button: "#c41468" },
+  pintadinhaBolo: { background: "#c4e8ff", card: "#fff5e4", text: "#25245f", button: "#5630a0" },
   natal: { background: "#f5d5ae", card: "#fff0d8", text: "#85251f", button: "#345422" },
 };
 
@@ -128,7 +132,8 @@ export type InvitationTemplateDefinition = {
   backgroundMotion?: (typeof INVITATION_BACKGROUND_MOTIONS)[number];
   dateDisplay?: "date" | "countdown" | "both";
   childAudience?: readonly ("menino" | "menina")[];
-  collectionEdition?: "cinema" | "arch" | "editorial" | "botanical" | "collage" | "cloud" | "nursery" | "storybook" | "duet" | "letter" | "worlds";
+  theme?: string;
+  collectionEdition?: "pintadinha-quintal" | "pintadinha-bolo" | "cinema" | "arch" | "editorial" | "botanical" | "collage" | "cloud" | "nursery" | "storybook" | "duet" | "letter" | "worlds";
   replaces?: InvitationTemplateId;
   modelTitleFont?: Exclude<(typeof INVITATION_FONTS)[number], "model">;
   modelBodyFont?: Exclude<(typeof INVITATION_FONTS)[number], "model">;
@@ -184,6 +189,8 @@ export const INVITATION_TEMPLATE_CATALOG: InvitationTemplateDefinition[] = [
   { id: "jardim-das-fadas", label: "Jardim das Fadas", occasion: "festa-infantil", layout: "moldura", palette: "fadas", photo: "/invite-assets/infantil/jardim-das-fadas.svg", effect: "rising-petals", ornament: "none", coverShape: "plain", opening: "magic", backgroundMotion: "fireflies", dateDisplay: "both", childAudience: ["menina"], modelTitleFont: "playfair", modelBodyFont: "lora" },
   { id: "unicornio-magico", label: "Unicórnio Mágico", occasion: "festa-infantil", layout: "nuvem", palette: "unicornio", photo: "/invite-assets/infantil/unicornio-magico.svg", effect: "premium-confetti", ornament: "none", coverShape: "arch", opening: "magic", backgroundMotion: "stars", dateDisplay: "both", childAudience: ["menina"], modelTitleFont: "outfit", modelBodyFont: "montserrat" },
   { id: "fazendinha-musical", label: "Fazendinha Musical", occasion: "festa-infantil", layout: "varal", palette: "fazendinha", photo: "/invite-assets/infantil/fazendinha-musical.svg", effect: "confetti", ornament: "none", coverShape: "plain", opening: "balloons", backgroundMotion: "none", dateDisplay: "both", childAudience: ["menino", "menina"], modelTitleFont: "montserrat", modelBodyFont: "outfit" },
+  { id: "galinha-pintadinha-quintal", label: "Quintal da Festa", theme: "Galinha Pintadinha", occasion: "festa-infantil", layout: "nuvem", palette: "pintadinhaQuintal", photo: "/invite-assets/infantil/galinha-pintadinha-quintal.svg", effect: "confetti", ornament: "none", coverShape: "plain", opening: "none", backgroundMotion: "none", dateDisplay: "date", childAudience: ["menina"], collectionEdition: "pintadinha-quintal", modelTitleFont: "outfit", modelBodyFont: "outfit" },
+  { id: "galinha-pintadinha-bolo", label: "Festa do Bolo", theme: "Galinha Pintadinha", occasion: "festa-infantil", layout: "festa", palette: "pintadinhaBolo", photo: "/invite-assets/infantil/galinha-pintadinha-bolo.svg", effect: "premium-confetti", ornament: "none", coverShape: "plain", opening: "none", backgroundMotion: "none", dateDisplay: "date", childAudience: ["menina"], collectionEdition: "pintadinha-bolo", modelTitleFont: "montserrat", modelBodyFont: "outfit" },
   { id: "onda-de-seda-v2", label: "Onda de seda", occasion: "casamento", layout: "curva", palette: "cinema", photo: "/invite-assets/casal.jpg", effect: "hearts", ornament: "none", coverShape: "wave", collectionEdition: "cinema", replaces: "onda-de-seda", modelTitleFont: "dancing", modelBodyFont: "outfit" },
   { id: "retrato-em-arco-v2", label: "Retrato em arco", occasion: "casamento", layout: "arco", palette: "champagne", photo: "/invite-assets/colecao/arco-palaciano.svg", effect: "petals", ornament: "none", coverShape: "arch", collectionEdition: "arch", replaces: "retrato-em-arco", modelTitleFont: "cormorant", modelBodyFont: "lora" },
   { id: "votos-editoriais-v2", label: "Votos editoriais", occasion: "casamento", layout: "margem", palette: "papel", photo: "/invite-assets/casal.jpg", effect: "none", ornament: "none", coverShape: "plain", collectionEdition: "editorial", replaces: "votos-editoriais", modelTitleFont: "playfair", modelBodyFont: "outfit" },

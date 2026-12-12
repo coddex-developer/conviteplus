@@ -16,7 +16,7 @@ test("all catalog templates and palettes validate; accent ink stays readable", (
 });
 
 test("all supported template, palette, effect and opening combinations preserve serialized design", () => {
-  assert.equal(d.INVITATION_TEMPLATE_CATALOG.length, 45);
+  assert.equal(d.INVITATION_TEMPLATE_CATALOG.length, 47);
   const openings = d.INVITATION_OPENINGS;
   let checked = 0;
   for (const template of d.INVITATION_TEMPLATE_CATALOG) {
@@ -34,7 +34,7 @@ test("all supported template, palette, effect and opening combinations preserve 
       }
     }
   }
-  assert.equal(checked, 45 * Object.keys(d.INVITATION_PALETTES).length * d.INVITATION_EFFECTS.length * openings.length);
+  assert.equal(checked, 47 * Object.keys(d.INVITATION_PALETTES).length * d.INVITATION_EFFECTS.length * openings.length);
 });
 test("legacy template identifiers remain readable with original defaults", () => {
   const mappings = {classic: ["casamento", "mel"], celebration: ["aniversario", "coral"], garden: ["cha-de-bebe", "salvia"]};
@@ -132,4 +132,18 @@ test("premium redesigns replace gallery entries without mutating published ident
   assert.equal(d.studioCatalogTemplates("recommended","casamento").length,5);
   assert.equal(d.studioCatalogTemplates("recommended","cha-de-bebe").length,3);
   assert.equal(d.studioCatalogTemplates("recommended","cha-revelacao").length,3);
+});
+
+test("Galinha Pintadinha has two distinct editable girls catalog models", () => {
+  const ids = ["galinha-pintadinha-quintal", "galinha-pintadinha-bolo"];
+  const models = ids.map(id => d.getInvitationTemplate(id));
+  assert.equal(new Set(models.map(item => item.collectionEdition)).size,2);
+  assert.equal(new Set(models.map(item => item.photo)).size,2);
+  for (const item of models) {
+    assert.equal(item.theme,"Galinha Pintadinha");
+    assert.ok(d.studioCatalogTemplates("infantil-menina","festa-infantil").some(t=>t.id===item.id));
+    assert.ok(!d.studioCatalogTemplates("infantil-menino","festa-infantil").some(t=>t.id===item.id));
+    const custom = {...d.designForTemplate(d.DEFAULT_INVITATION_DESIGN,item.id),subtitle:"3 aninhos",message:"Minha festa",titleFont:"geist",colors:{background:"#eeeeff",card:"#ffffff",text:"#181818",button:"#334455"}};
+    assert.deepEqual(d.invitationDesignForClient(JSON.parse(JSON.stringify(custom))),JSON.parse(JSON.stringify(custom)));
+  }
 });

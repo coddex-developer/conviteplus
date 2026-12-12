@@ -1245,8 +1245,8 @@ export function InvitationStudio({
 
                 {customizeTab === "appearance" && (
                   <div className="studio-tab-panel">
-                    <Field htmlFor={inputId("subtitle")} label="Subtítulo (opcional)">
-                      <Input id={inputId("subtitle")} maxLength={120} placeholder="Você está convidado" value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
+                    <Field htmlFor={inputId("subtitle")} label={template.theme === "Galinha Pintadinha" ? "Idade ou subtítulo (opcional)" : "Subtítulo (opcional)"}>
+                      <Input id={inputId("subtitle")} maxLength={120} placeholder={template.theme === "Galinha Pintadinha" ? "Ex.: 2 aninhos" : "Você está convidado"} value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
                     </Field>
                     <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
                     {<StudioExperienceSelectors design={draft.design} onChange={design => {

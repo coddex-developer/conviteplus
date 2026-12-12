@@ -6,7 +6,7 @@ import { themedInvitationFonts } from "@/lib/themed-invitation-fonts";
 import { invitationFontVariables } from "@/lib/invitation-fonts";
 
 import { useEffect, useState } from "react";
-import { CalendarPlus, Gift, MapPin } from "lucide-react";
+import { CalendarPlus, Gift, MapPin, UserRoundCheck } from "lucide-react";
 import { formatEventDate } from "@/lib/date-format";
 import { DEFAULT_TIME_ZONE, parseEventDateTime } from "@/lib/timezone";
 import { DialogTrigger } from "@/components/ui/dialog";
@@ -131,6 +131,7 @@ export function InvitationAppearance({
   previewMode = false,
   showMapLink = true,
   showGiftAction = false,
+  showRsvpAction = false,
 }: {
   design: InvitationDesign;
   event: InvitationAppearanceEvent;
@@ -138,6 +139,7 @@ export function InvitationAppearance({
   previewMode?: boolean;
   showMapLink?: boolean;
   showGiftAction?: boolean;
+  showRsvpAction?: boolean;
 }) {
   const template = getInvitationTemplate(design.template);
   const family = familyForLayout(template.layout);
@@ -166,11 +168,13 @@ export function InvitationAppearance({
 
   if (template.collectionEdition) {
     const edition = template.collectionEdition;
+    const pintadinha = edition === "pintadinha-quintal" || edition === "pintadinha-bolo";
     const customCover = Boolean(event.image && event.image !== template.photo);
     const framed = edition === "arch" || edition === "botanical";
     const heading = <header className="cp-collection-heading">
-      <p className="invitation-appearance__eyebrow">{design.subtitle || "VOCÊ ESTÁ CONVIDADO"}</p>
+      {!pintadinha && <p className="invitation-appearance__eyebrow">{design.subtitle || "VOCÊ ESTÁ CONVIDADO"}</p>}
       <h2 className="invitation-appearance__title"><InvitationTitle title={event.eventName} /></h2>
+      {pintadinha && design.subtitle && <p className="cp-pintadinha-ribbon">{design.subtitle}</p>}
     </header>;
     const cover = <div className="invitation-appearance__art cp-collection-cover">
       <div role="img" aria-label={`Imagem do evento ${event.eventName}`} className="invitation-appearance__image" style={{backgroundImage: `url(${JSON.stringify(image)})`, backgroundPosition: `${design.photoPositionX}% ${design.photoPositionY}%`}} />
@@ -187,7 +191,8 @@ export function InvitationAppearance({
       {design.attentionMessage && <p className="invitation-appearance__attention">{design.attentionMessage}</p>}
       <nav aria-label="Ações do convite" className="invitation-appearance__actions">
         {showMapLink && event.locationUrl && <a href={event.locationUrl} rel="noopener noreferrer" target="_blank"><MapPin aria-hidden="true"/><span>Localização</span></a>}
-        {design.giftsEnabled && showGiftAction && <DialogTrigger type="button" className="invitation-gift-action"><Gift aria-hidden="true"/><span>Presentes</span></DialogTrigger>}
+        {pintadinha && showRsvpAction && <a href="#invitation-rsvp-title"><UserRoundCheck aria-hidden="true"/><span>Confirmar presença</span></a>}
+        {design.giftsEnabled && showGiftAction && <DialogTrigger type="button" className="invitation-gift-action"><Gift aria-hidden="true"/><span>{pintadinha ? "Lista de presentes" : "Presentes"}</span></DialogTrigger>}
         {calendar && <a href={appleDevice ? calendar.apple : calendar.google} target={appleDevice ? undefined : "_blank"} rel={appleDevice ? undefined : "noopener noreferrer"}><CalendarPlus aria-hidden="true"/><span>Salvar no calendário</span></a>}
       </nav>
     </>;
@@ -204,12 +209,15 @@ export function InvitationAppearance({
         "--invitation-card": design.colors.card,
         "--invitation-text": design.colors.text,
         "--invitation-accent": design.colors.button,
+        "--cp-action-ink": invitationReadableInk(design.colors.button),
         "--invite-title-font": INVITATION_FONT_OPTIONS[design.titleFont === "model" ? (template.modelTitleFont ?? "cormorant") : design.titleFont].family,
         "--invite-body-font": INVITATION_FONT_OPTIONS[design.bodyFont === "model" ? (template.modelBodyFont ?? "outfit") : design.bodyFont].family,
         "--collection-image-width": `${design.photoWidth}%`,
         "--collection-art": `url(${JSON.stringify(template.photo)})`,
       } as React.CSSProperties}>
       {edition === "cinema" ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
+        : edition === "pintadinha-quintal" ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
+        : edition === "pintadinha-bolo" ? <div className="invitation-appearance__paper cp-collection-paper">{heading}{message}{cover}{details}{extras}</div>
         : framed ? <div className="invitation-appearance__paper cp-collection-paper">
             <span className="cp-collection-frame" aria-hidden="true"/>
             <span className="cp-collection-emblem" aria-hidden="true">{edition === "arch" ? "✦" : "♡"}</span>

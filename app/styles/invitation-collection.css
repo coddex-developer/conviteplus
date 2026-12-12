@@ -99,3 +99,68 @@
 @container (min-width:29rem) { .cp-collection .cp-collection-details { grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); } }
 @media (prefers-reduced-motion:no-preference) { .cp-collection:not(.invitation-appearance--compact) .cp-collection-heading { animation:cp-collection-entrance .7s ease-out both; } }
 @keyframes cp-collection-entrance { from { opacity:0; transform:translateY(.55rem); } to { opacity:1; transform:translateY(0); } }
+
+/* Galinha Pintadinha: two original, isolated compositions. Data remains editable. */
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) {
+  border-radius:1.2rem;
+  background:var(--invitation-background);
+}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-paper {
+  gap:clamp(.8rem,4cqi,2rem);
+  background-color:var(--invitation-card);
+  background-image:radial-gradient(circle,color-mix(in srgb,var(--invitation-background),transparent 45%) 12%,transparent 14%);
+  background-size:clamp(14px,5cqi,24px) clamp(14px,5cqi,24px);
+}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__title {
+  font-size:clamp(2rem,12.5cqi,5.8rem); font-weight:900; letter-spacing:-.045em;
+  color:var(--invitation-accent); text-shadow:0 2px 0 var(--invitation-card),0 4px 0 color-mix(in srgb,var(--invitation-accent),transparent 70%);
+  line-height:1.05; margin:0;
+}
+.cp-pintadinha-ribbon {
+  max-width:100%; padding:.28em 1.2em; margin:0; border:2px solid color-mix(in srgb,var(--invitation-accent),var(--invitation-card) 65%);
+  border-radius:999px; background:#ffd951; color:#38224b;
+  font:800 clamp(.85rem,5cqi,1.8rem)/1.3 var(--invite-body-font); overflow-wrap:anywhere;
+  box-shadow:0 3px 0 #e9a82b;
+}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-cover {
+  aspect-ratio: 4/3!important; border-radius:0; background:var(--invitation-background);
+}
+.cp-collection[data-invitation-edition="pintadinha-quintal"] .cp-collection-cover .invitation-appearance__image,
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-cover .invitation-appearance__image {background-size:cover;}
+.cp-collection[data-invitation-edition="pintadinha-quintal"] .cp-collection-paper { margin-top:-3cqi; border-radius:52% 52% 0 0 / 6cqi 6cqi 0 0; padding-top:clamp(1rem,7cqi,3rem); }
+.cp-collection[data-invitation-edition="pintadinha-quintal"] .cp-collection-heading {
+  position:relative; padding:clamp(.65rem,4cqi,1.5rem); background:var(--invitation-card);
+  border:2px dashed color-mix(in srgb,var(--invitation-accent),var(--invitation-card) 50%); border-radius:38% 38% 29% 29% / 30% 30% 25% 25%;
+  box-shadow:0 .35rem 0 color-mix(in srgb,var(--invitation-accent),transparent 83%);
+}
+.cp-collection[data-invitation-edition="pintadinha-quintal"] .cp-collection-details { border:0; gap:.6rem; padding:0; }
+.cp-collection[data-invitation-edition="pintadinha-quintal"] .cp-collection-details>div {
+  padding:clamp(.55rem,3cqi,1.2rem); border:2px dashed color-mix(in srgb,var(--invitation-accent),var(--invitation-card) 68%);
+  border-radius:1.4rem; background:var(--invitation-card);
+}
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-paper {
+  padding:clamp(.85rem,5cqi,2.5rem);
+  background-image:repeating-linear-gradient(-35deg,transparent 0 12px,color-mix(in srgb,var(--invitation-background),transparent 80%) 12px 16px,transparent 16px 40px);
+}
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-heading {
+  padding:clamp(.7rem,5cqi,2rem); border:3px solid color-mix(in srgb,var(--invitation-accent),var(--invitation-card) 25%);
+  border-radius:1.1rem 1.1rem 40% 40% / 1.1rem 1.1rem 18% 18%;
+  background:var(--invitation-card); box-shadow:0 5px 0 color-mix(in srgb,var(--invitation-accent),transparent 72%);
+}
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-cover { width:var(--collection-image-width); border:3px solid var(--invitation-card); border-radius:1.1rem; box-shadow:0 .3rem .9rem color-mix(in srgb,var(--invitation-text),transparent 75%); }
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-details {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); border:2px dashed var(--invitation-accent); border-radius:1rem;
+  padding:clamp(.55rem,3cqi,1.25rem); background:var(--invitation-card); gap:.65rem;
+}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__actions {
+  display:flex; flex-wrap:wrap; justify-content:center;
+}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__actions :is(a,.invitation-gift-action) {
+  flex:1 1 7rem; min-width:0; min-height:44px; background:var(--invitation-accent); color:var(--cp-action-ink);
+  border:1px solid var(--invitation-accent); border-radius:.85rem; padding:.6rem .4rem; font-weight:700;
+  box-shadow:0 3px 0 color-mix(in srgb,var(--invitation-accent),var(--invitation-text) 25%);
+}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__actions :is(a,.invitation-gift-action):focus-visible { outline:3px solid var(--invitation-text);outline-offset:3px; }
+.cp-collection.invitation-appearance--compact:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-paper {gap:.5rem;padding:.7rem;}
+.cp-collection.invitation-appearance--compact:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-pintadinha-ribbon {font-size:.8rem;box-shadow:0 2px 0 #e9a82b;}
+.cp-collection.invitation-appearance--compact:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-heading {padding:.45rem;}

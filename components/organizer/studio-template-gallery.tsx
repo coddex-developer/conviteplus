@@ -40,7 +40,7 @@ export function TemplateGallery({
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const groups = new Map<string, typeof templates>();
   for (const item of templates) {
-    const category = groupByCategory ? studioCatalogGroup(item) : "Modelos";
+    const category = item.theme ? (groupByCategory ? `${studioCatalogGroup(item)} · ${item.theme}` : item.theme) : groupByCategory ? studioCatalogGroup(item) : "Modelos";
     const group = groups.get(category) ?? [];
     group.push(item);
     groups.set(category, group);
@@ -63,6 +63,7 @@ export function TemplateGallery({
       {visible.map((item) => {
         const active = selected === item.id;
         const example = (OCCASION_CATALOG.find(occasion => occasion.id === item.occasion) ?? OCCASION_CATALOG[0]);
+        const themedChild = item.theme === "Galinha Pintadinha";
         return (
           <article className="studio-template-card" data-selected={active ? "true" : undefined} key={item.id}>
             <ControlButton
@@ -72,15 +73,15 @@ export function TemplateGallery({
               type="button"
             >
               <TemplateThumbnail><InvitationAppearance
-                design={{ ...designForTemplate(DEFAULT_INVITATION_DESIGN, item.id), subtitle: example.label, message: example.example.message, dateDisplay: "date" }}
-                event={{ eventName: item.occasion === "casamento" ? "Lia & Caio" : example.example.title, dateOfEvent: example.example.date, timeOfEvent: example.example.time, addressOfEvent: example.example.venue, city: "Brasília", state: "DF" }}
+                design={{ ...designForTemplate(DEFAULT_INVITATION_DESIGN, item.id), subtitle: themedChild ? (item.id === "galinha-pintadinha-quintal" ? "1 aninho" : "2 aninhos") : example.label, message: themedChild ? "Venha brincar e festejar com a turma!" : example.example.message, dateDisplay: "date" }}
+                event={{ eventName: themedChild ? "Valentina" : item.occasion === "casamento" ? "Lia & Caio" : example.example.title, dateOfEvent: example.example.date, timeOfEvent: example.example.time, addressOfEvent: example.example.venue, city: "Brasília", state: "DF" }}
                 compact
               /></TemplateThumbnail>
               <div className="studio-template-meta flex items-center justify-between gap-2 px-1">
                 <div className="min-w-0">
                   <strong className="block text-sm">{item.label}</strong>
                   <span className="mt-0.5 block text-xs text-app-ink-muted">
-                    {OCCASION_CATALOG.find(({ id }) => id === item.occasion)?.label}
+                    {item.theme ?? OCCASION_CATALOG.find(({ id }) => id === item.occasion)?.label}
                   </span>
                 </div>
                 <span
