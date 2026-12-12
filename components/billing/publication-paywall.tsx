@@ -37,7 +37,7 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,cancel
       try{
         const result=await fetchPublicationQuote(eventId,request.signal);
         if(active&&!request.signal.aborted&&!succeeded.current)setData(result);
-      }catch(cause){
+      }catch{
         if(active&&!succeeded.current){
           setData(null);
           setError(request.signal.aborted?"A consulta demorou mais que o esperado. Tente novamente.":"Não foi possível consultar a publicação. Confira sua conexão e tente novamente.");
