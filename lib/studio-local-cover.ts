@@ -1,6 +1,6 @@
 "use client";
 
-import { prepareImageForUpload } from "@/lib/client-image-upload";
+import { localImageDataUrlToFile, prepareImageForUpload } from "@/lib/client-image-upload";
 
 
 type LocalCover = { dataUrl: string; uploadedUrl?: string };
@@ -77,8 +77,7 @@ export async function uploadStoredCover(key: string, onProgress: (value: number)
   const cover = await readLocalCover(key);
   if (!cover || !isLocalCover(cover.dataUrl)) throw new Error("A foto está em outro navegador ou não está mais disponível. Abra o estúdio e selecione a imagem novamente.");
   if (cover.uploadedUrl) return cover.uploadedUrl;
-  const blob = await (await fetch(cover.dataUrl)).blob();
-  const url = await uploadCover(new File([blob], "convite.jpg", { type: "image/jpeg" }), onProgress);
+  const url = await uploadCover(localImageDataUrlToFile(cover.dataUrl, "convite"), onProgress);
   // Preserve a successful upload for retries if saving or publishing fails.
   await saveLocalCover(key, { ...cover, uploadedUrl: url });
   return url;
@@ -96,8 +95,7 @@ export async function uploadTicketCover(key:string,onProgress:(value:number)=>vo
  const cover=await readLocalCover(key);
  if(!cover||!/^data:image\/(jpeg|png|webp);base64,/.test(cover.dataUrl))throw Error("O banner está salvo em outro navegador. Volte às informações e selecione a imagem novamente.");
  if(cover.uploadedUrl)return cover.uploadedUrl;
- const blob=await (await fetch(cover.dataUrl)).blob();
- const url=await uploadCover(new File([blob],"banner."+ (blob.type==="image/jpeg"?"jpg":blob.type.split("/")[1]),{type:blob.type}),onProgress);
+ const url=await uploadCover(localImageDataUrlToFile(cover.dataUrl, "banner"),onProgress);
  await saveLocalCover(key,{...cover,uploadedUrl:url});
  return url;
 }
