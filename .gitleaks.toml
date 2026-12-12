@@ -32,3 +32,11 @@ targetRules = ["generic-api-key"]
 paths = ['''^tests/security-oauth-flow\.test\.mjs$''']
 regexTarget = "secret"
 regexes = ['''^synthetic-independent-legacy-test-key-32-bytes$''']
+
+[[allowlists]]
+description = "Reviewed invitation template identifiers, not credentials (visual fixture and regression test only)"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^tests/(fixtures/invitation-visual\.json|invitation-visual-customization\.test\.mjs)$''']
+regexTarget = "secret"
+regexes = ['''^(jardim-emoldurado-v2|janela-do-quarto-v2|primeiro-capitulo-v2)$''']
