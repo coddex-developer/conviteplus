@@ -48,6 +48,7 @@ import {
   type StudioCatalogFilter,
   OCCASION_CATALOG,
   designForTemplate,
+  compatibleInvitationExperience,
   getInvitationTemplate,
   invitationContrastRatio,
   pintadinhaPortrait,
@@ -237,8 +238,8 @@ export function InvitationStudio({
     image: draft.image || template.photo,
     locationUrl: draft.locationUrl,
     invitationDesign: {
-      ...draft.design,
-      subtitle: draft.design.subtitle || occasion.label.toUpperCase(),
+      ...compatibleInvitationExperience(draft.design),
+      subtitle: fixedThemeArt ? draft.design.subtitle : draft.design.subtitle || occasion.label.toUpperCase(),
       message: draft.design.messageRich ? draft.design.message : draft.design.message || occasion.example.message,
       attentionMessage: draft.attentionMessage,
     },
@@ -788,7 +789,7 @@ export function InvitationStudio({
     const parsedFields = EventSchema.omit({ published: true }).safeParse(eventFields);
     if (!parsedFields.success) { showPublicationIssue(parsedFields.error.issues[0]); return; }
     if (!validOrganizerImage(image)) { showPublicationIssue({ path: ["image"] }); return; }
-    const parsedDesign = invitationDesignSchema.safeParse({ ...draft.design, attentionMessage: draft.attentionMessage });
+    const parsedDesign = invitationDesignSchema.safeParse({ ...compatibleInvitationExperience(draft.design), attentionMessage: draft.attentionMessage });
     if (!parsedDesign.success) {
       const issue = parsedDesign.error.issues[0];
       showPublicationIssue({ path: ["design", ...issue.path], message: issue.message });
@@ -809,7 +810,7 @@ export function InvitationStudio({
         showPublicationIssue({ path: ["localCoverPending"], message: "Selecione novamente a foto neste navegador." });
         return;
       }
-      const privateState = initialEvent ? await sync.flush({ ...draft, locationUrl: eventFields.locationUrl }) : null;
+      const privateState = initialEvent ? await sync.flush({ ...draft, design: parsedDesign.data, locationUrl: eventFields.locationUrl }) : null;
       const endpoint = initialEvent
         ? `/api/organizador/eventos/${initialEvent.id}/studio`
         : "/api/organizador/eventos";
@@ -1258,7 +1259,7 @@ export function InvitationStudio({
               <>
                 <section className="studio-details-panel">
                   <ControlInput ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
-                  {fixedThemeArt && <p className="text-sm text-app-ink-muted">A arte e os personagens da Galinha Pintadinha permanecem no convite. A foto da criança é opcional e aparece em uma moldura própria.</p>}
+                  {fixedThemeArt && <p className="text-sm text-app-ink-muted">A arte da Galinha Pintadinha ocupa toda a abertura. A foto da criança é opcional e aparece integrada à composição, em uma moldura abaixo dos personagens.</p>}
                   {draft.localCoverPending && !isLocalCover(draft.image) ? (
                     <p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm">A imagem local não está disponível neste navegador. Escolha a foto novamente ou selecione uma da biblioteca.</p>
                   ) : (
@@ -1493,7 +1494,7 @@ export function InvitationStudio({
       {cropFile && <StudioImageCrop file={cropFile} squareOnly={fixedThemeArt} onClose={() => setCropFile(null)} onApply={applyCrop} />}
       {previewOpen && <StudioPreviewModal open={previewOpen} onOpenChange={setPreviewOpen} event={previewEvent}
         openingRun={openingRun} effectRun={effectRun} canTestEffect={draft.design.effect !== "none"}
-        canReplay={Boolean(draft.design.opening && draft.design.opening !== "none")}
+        canReplay={previewEvent.invitationDesign.opening !== "none"}
         onTestEffect={() => setEffectRun(run => run + 1)} onReplay={() => { setEffectRun(0); setOpeningRun(run => run + 1); }} />}
       {createdEventId && preparedEvent && !published && !saving && (
         <PublicationPaywall

@@ -6,7 +6,7 @@ import { themedInvitationFonts } from "@/lib/themed-invitation-fonts";
 import { invitationFontVariables } from "@/lib/invitation-fonts";
 
 import { useEffect, useState } from "react";
-import { CalendarPlus, Gift, MapPin, UserRoundCheck } from "lucide-react";
+import { CalendarDays, CalendarPlus, Clock3, Gift, MapPin } from "lucide-react";
 import { formatEventDate } from "@/lib/date-format";
 import { DEFAULT_TIME_ZONE, parseEventDateTime } from "@/lib/timezone";
 import { DialogTrigger } from "@/components/ui/dialog";
@@ -103,13 +103,16 @@ function Countdown({ date, time, previewMode, label = "Falta pouco para celebrar
   return <><p className="invite-countdown-label">{label}</p><div className="invite-countdown" aria-label="Tempo restante para o evento">{units.map(([label, value]) => <span key={label}><strong>{value === null ? "–" : String(value).padStart(2,"0")}</strong><small>{label}</small></span>)}</div></>;
 }
 
-export function InvitationDateDisplay({ mode, date, time, previewMode = false, compact = false, countdownLabel }: { mode: InvitationDesign["dateDisplay"]; date: string; time: string; previewMode?: boolean; compact?: boolean; countdownLabel?: string }) {
+export function InvitationDateDisplay({ mode, date, time, previewMode = false, compact = false, countdownLabel, illustrated = false }: { mode: InvitationDesign["dateDisplay"]; date: string; time: string; previewMode?: boolean; compact?: boolean; countdownLabel?: string; illustrated?: boolean }) {
   const parts = eventDateParts(date);
   const valid = countdownTarget(date, time) !== null;
-  const showDate = compact || mode === "date" || (mode === "both" && valid) || (!previewMode && !valid);
-  return <div className="invitation-appearance__schedule">
-    {showDate && <><p className="invitation-appearance__eyebrow">{parts.eyebrow}</p><p className="invitation-appearance__date">{parts.date}</p><p className="invitation-appearance__time">Às {time}</p></>}
-    {!compact && mode !== "date" && <Countdown date={date} time={time} previewMode={previewMode} label={countdownLabel} />}
+  const showDate = mode !== "countdown" || (!previewMode && !valid);
+  return <div className="invitation-appearance__schedule" data-date-display={mode} data-compact={compact}>
+    {showDate && (illustrated ? <div className="cp-pintadinha-date-line">
+      <div className="cp-pintadinha-detail"><CalendarDays aria-hidden="true"/><div><p className="invitation-appearance__eyebrow">{parts.eyebrow}</p><p className="invitation-appearance__date">{parts.date}</p></div></div>
+      <div className="cp-pintadinha-detail"><Clock3 aria-hidden="true"/><div><p className="invitation-appearance__eyebrow">Horário</p><p className="invitation-appearance__time">{time}</p></div></div>
+    </div> : <><p className="invitation-appearance__eyebrow">{parts.eyebrow}</p><p className="invitation-appearance__date">{parts.date}</p><p className="invitation-appearance__time">Às {time}</p></>)}
+    {mode !== "date" && <Countdown date={date} time={time} previewMode={previewMode} label={countdownLabel} />}
   </div>;
 }
 
@@ -132,7 +135,6 @@ export function InvitationAppearance({
   previewMode = false,
   showMapLink = true,
   showGiftAction = false,
-  showRsvpAction = false,
 }: {
   design: InvitationDesign;
   event: InvitationAppearanceEvent;
@@ -140,7 +142,6 @@ export function InvitationAppearance({
   previewMode?: boolean;
   showMapLink?: boolean;
   showGiftAction?: boolean;
-  showRsvpAction?: boolean;
 }) {
   const template = getInvitationTemplate(design.template);
   const family = familyForLayout(template.layout);
@@ -182,28 +183,27 @@ export function InvitationAppearance({
     const cover = <div className="invitation-appearance__art cp-collection-cover">
       <div role="img" aria-label={pintadinha ? "Personagens e cenário da Galinha Pintadinha" : `Imagem do evento ${event.eventName}`} className="invitation-appearance__image" style={{backgroundImage: `url(${JSON.stringify(image)})`, backgroundPosition: pintadinha ? "50% 50%" : `${design.photoPositionX}% ${design.photoPositionY}%`}} />
     </div>;
-    const themedScene = portrait && pintadinha ? <div className="cp-pintadinha-scene">
-      {cover}
+    const portraitFrame = portrait && pintadinha ? <div className="cp-pintadinha-portrait-zone">
       <div className="cp-pintadinha-portrait-frame">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="cp-pintadinha-portrait" src={portrait} alt={`Foto de ${event.eventName}`} style={{objectPosition: `${design.photoPositionX}% ${design.photoPositionY}%`}} />
+        <span className="cp-pintadinha-portrait-decoration" aria-hidden="true">{edition === "pintadinha-quintal" ? "✿" : "🎀"}</span>
       </div>
-    </div> : cover;
+    </div> : null;
     const message = design.blocks.includes("message") && (design.messageRich || design.message || design.descriptionRich) ? <div className="cp-collection-message">
       {design.messageRich ? <RichTextRenderer value={design.messageRich} fallback={design.message} className="invitation-appearance__rich-message"/> : design.message && <p className="invitation-appearance__message">{design.message}</p>}
       {design.descriptionRich && <RichTextRenderer value={design.descriptionRich} className="invitation-appearance__rich-message"/>}
     </div> : null;
     const details = (design.blocks.includes("schedule") || design.blocks.includes("venue")) && <div className="cp-collection-details">
-      {design.blocks.includes("schedule") && <InvitationDateDisplay mode={design.dateDisplay} date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} compact={compact}/>}
-      {design.blocks.includes("venue") && <div className="invitation-appearance__venue"><p className="invitation-appearance__venue-name">{event.addressOfEvent}</p><p>{event.city}, {event.state}</p></div>}
+      {design.blocks.includes("schedule") && <InvitationDateDisplay mode={design.dateDisplay} date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} compact={compact} illustrated={pintadinha}/>}
+      {design.blocks.includes("venue") && (pintadinha ? <div className="invitation-appearance__venue cp-pintadinha-detail cp-pintadinha-location"><MapPin aria-hidden="true"/><div><p className="invitation-appearance__eyebrow">Local da festa</p><p className="invitation-appearance__venue-name">{event.addressOfEvent}</p><p>{[event.city,event.state].filter(Boolean).join(", ")}</p>{!compact && showMapLink && event.locationUrl && <a className="cp-pintadinha-map" href={event.locationUrl} target="_blank" rel="noopener noreferrer">Como chegar</a>}</div></div> : <div className="invitation-appearance__venue"><p className="invitation-appearance__venue-name">{event.addressOfEvent}</p><p>{event.city}, {event.state}</p></div>)}
     </div>;
     const extras = !compact && <>
       {design.attentionMessage && <p className="invitation-appearance__attention">{design.attentionMessage}</p>}
       <nav aria-label="Ações do convite" className="invitation-appearance__actions">
-        {showMapLink && event.locationUrl && <a href={event.locationUrl} rel="noopener noreferrer" target="_blank"><MapPin aria-hidden="true"/><span>Localização</span></a>}
-        {pintadinha && showRsvpAction && <a href="#invitation-rsvp-title"><UserRoundCheck aria-hidden="true"/><span>Confirmar presença</span></a>}
+        {!pintadinha && showMapLink && event.locationUrl && <a href={event.locationUrl} rel="noopener noreferrer" target="_blank"><MapPin aria-hidden="true"/><span>Localização</span></a>}
         {design.giftsEnabled && showGiftAction && <DialogTrigger type="button" className="invitation-gift-action"><Gift aria-hidden="true"/><span>{pintadinha ? "Lista de presentes" : "Presentes"}</span></DialogTrigger>}
-        {calendar && <a href={appleDevice ? calendar.apple : calendar.google} target={appleDevice ? undefined : "_blank"} rel={appleDevice ? undefined : "noopener noreferrer"}><CalendarPlus aria-hidden="true"/><span>Salvar no calendário</span></a>}
+        {!pintadinha && calendar && <a href={appleDevice ? calendar.apple : calendar.google} target={appleDevice ? undefined : "_blank"} rel={appleDevice ? undefined : "noopener noreferrer"}><CalendarPlus aria-hidden="true"/><span>Salvar no calendário</span></a>}
       </nav>
     </>;
     const body = <div className="cp-collection-body">{message}{details}{extras}</div>;
@@ -226,8 +226,16 @@ export function InvitationAppearance({
         "--collection-art": `url(${JSON.stringify(template.photo)})`,
       } as React.CSSProperties}>
       {edition === "cinema" ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
-        : edition === "pintadinha-quintal" ? <>{themedScene}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
-        : edition === "pintadinha-bolo" ? <>{themedScene}<div className="invitation-appearance__paper cp-collection-paper cp-pintadinha-bolo-intro">{heading}{message}{details}</div>{!compact && <div className="cp-pintadinha-actions-strip">{extras}</div>}</>
+        : pintadinha ? <>
+            <div className="cp-pintadinha-hero">
+              <div className="cp-pintadinha-brand" aria-label="Galinha Pintadinha"><span>Galinha</span><strong>Pintadinha</strong></div>
+              {cover}
+            </div>
+            <div className="invitation-appearance__paper cp-collection-paper cp-pintadinha-paper">
+              {portraitFrame}
+              {heading}{message}{details}{extras}
+            </div>
+          </>
         : framed ? <div className="invitation-appearance__paper cp-collection-paper">
             <span className="cp-collection-frame" aria-hidden="true"/>
             <span className="cp-collection-emblem" aria-hidden="true">{edition === "arch" ? "✦" : "♡"}</span>
@@ -291,8 +299,8 @@ export function InvitationAppearance({
             {design.descriptionRich&&<RichTextRenderer value={design.descriptionRich} className="invitation-appearance__rich-message"/>}
           </div>;
           if(block==="schedule")return <section key={block} className="cp-xmas-schedule">
-            {(compact||design.dateDisplay!=="countdown")&&(dateMatch&&date&&!Number.isNaN(date.getTime())?<div className="cp-xmas-date-row"><div className="cp-xmas-date-side">{weekday}</div><div className="cp-xmas-date-center"><span>{month}</span><strong>{dateMatch[3]}</strong><span>{dateMatch[1]}</span></div><div className="cp-xmas-date-side">{event.timeOfEvent}<small>HORAS</small></div></div>:<p>{parts.date} · {event.timeOfEvent}</p>)}
-            {!compact&&design.dateDisplay!=="date"&&<Countdown date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode}/>}
+            {(design.dateDisplay!=="countdown")&&(dateMatch&&date&&!Number.isNaN(date.getTime())?<div className="cp-xmas-date-row"><div className="cp-xmas-date-side">{weekday}</div><div className="cp-xmas-date-center"><span>{month}</span><strong>{dateMatch[3]}</strong><span>{dateMatch[1]}</span></div><div className="cp-xmas-date-side">{event.timeOfEvent}<small>HORAS</small></div></div>:<p>{parts.date} · {event.timeOfEvent}</p>)}
+            {design.dateDisplay!=="date"&&<Countdown date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode}/>}
           </section>;
           return <section key={block} className="cp-xmas-venue"><p className="cp-xmas-kicker">Local</p><p className="invitation-appearance__venue-name">{event.addressOfEvent}</p><p>{[event.city,event.state].filter(Boolean).join(" · ")}</p></section>;
         })}
@@ -343,11 +351,11 @@ export function InvitationAppearance({
       <div className="invitation-appearance__paper cp-theme-paper">
         {design.blocks.includes("message") && (design.messageRich || design.message) && (design.messageRich ? <RichTextRenderer value={design.messageRich} fallback={design.message} className="invitation-appearance__rich-message"/> : <p className="invitation-appearance__message">{design.message}</p>)}
         {design.blocks.includes("message") && design.descriptionRich && <RichTextRenderer value={design.descriptionRich} className="invitation-appearance__rich-message"/>}
-        {showSchedule && design.dateDisplay !== "date" && !compact && <section className="cp-theme-countdown"><InvitationDateDisplay mode="countdown" date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} countdownLabel={boteco ? "Falta pouco pro brinde!" : undefined}/></section>}
+        {showSchedule && design.dateDisplay !== "date" && <section className="cp-theme-countdown"><InvitationDateDisplay mode="countdown" date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} countdownLabel={boteco ? "Falta pouco pro brinde!" : undefined}/></section>}
         {(showSchedule || showVenue || !compact) && <div className="cp-theme-receipt">
           <p className="cp-theme-receipt__caption">{boteco ? "Anota aí, garçom!" : "A noite está marcada"}</p>
           <div className="cp-theme-receipt__heading"><strong>{boteco ? "COMANDA" : "O ENCONTRO"}</strong><span>{boteco ? "Mesa da festa" : "Prepare sua fantasia"}</span></div>
-          {showSchedule && (design.dateDisplay !== "countdown" || compact) && <>
+          {showSchedule && design.dateDisplay !== "countdown" && <>
             <div className="cp-theme-receipt__row"><span>Data</span><i aria-hidden="true"/><strong>{parts.date}</strong></div>
             <div className="cp-theme-receipt__row"><span>Horário</span><i aria-hidden="true"/><strong>{event.timeOfEvent}</strong></div>
           </>}

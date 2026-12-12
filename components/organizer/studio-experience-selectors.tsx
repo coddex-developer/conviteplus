@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { InvitationOpening } from "@/components/invitation-opening";
 import { InvitationDateDisplay } from "@/components/invitation-appearance";
 import { dateStringInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
-import { INVITATION_BACKGROUND_MOTIONS, type InvitationDesign } from "@/lib/invitation-design";
+import { INVITATION_BACKGROUND_MOTIONS, compatibleInvitationExperience, getInvitationTemplate, type InvitationDesign } from "@/lib/invitation-design";
 
 const dateOptions = [
   { value: "date", label: "Data tradicional", description: "Exibe a data e o horário do evento." },
@@ -29,7 +29,11 @@ const backgroundLabels: Record<InvitationDesign["backgroundMotion"], string> = {
   none: "Sem animação", snow: "Neve suave", gold: "Luzes douradas", "snow-gold": "Neve e luzes douradas", petals: "Pétalas flutuantes", neon: "Luzes neon", stars: "Estrelas cintilantes", bubbles: "Bolhas", fireflies: "Vagalumes", hearts: "Corações flutuantes",
 };
 
-export function StudioExperienceSelectors({ design, onChange }: { design: InvitationDesign; onChange: (design: InvitationDesign) => void }) {
+export function StudioExperienceSelectors({ design: savedDesign, onChange }: { design: InvitationDesign; onChange: (design: InvitationDesign) => void }) {
+  const design = compatibleInvitationExperience(savedDesign);
+  const childTheme = getInvitationTemplate(design.template).theme === "Galinha Pintadinha";
+  const availableOpenings = openingOptions.filter(option => !childTheme || !["can", "pumpkin", "christmas-star"].includes(option.value));
+  const availableMotions = INVITATION_BACKGROUND_MOTIONS.filter(value => !childTheme || !["snow", "snow-gold"].includes(value));
   const [dateOpen, setDateOpen] = useState(false);
   const [openingOpen, setOpeningOpen] = useState(false);
   const [date, setDate] = useState(design.dateDisplay);
@@ -63,7 +67,7 @@ export function StudioExperienceSelectors({ design, onChange }: { design: Invita
         <DialogContent className="studio-visual-dialog">
           <DialogHeader className="pr-9"><DialogTitle>Como deseja abrir o convite?</DialogTitle><DialogDescription>Escolha uma experiência e experimente o gesto abaixo antes de aplicar.</DialogDescription></DialogHeader>
           <div className="grid gap-2">
-            {openingOptions.map(option=><ControlButton key={option.value} type="button" aria-pressed={opening===option.value} className="studio-palette-choice" onClick={()=>{setOpening(option.value);resetOpening();}}><span className="flex items-center justify-between gap-2 font-semibold">{option.label}{opening===option.value&&<Check aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink"/>}</span><span className="text-xs text-app-ink-muted">{option.description}</span></ControlButton>)}
+            {availableOpenings.map(option=><ControlButton key={option.value} type="button" aria-pressed={opening===option.value} className="studio-palette-choice" onClick={()=>{setOpening(option.value);resetOpening();}}><span className="flex items-center justify-between gap-2 font-semibold">{option.label}{opening===option.value&&<Check aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink"/>}</span><span className="text-xs text-app-ink-muted">{option.description}</span></ControlButton>)}
           </div>
           <div className="overflow-hidden rounded-xl border border-app-line">
             {opening!=="none"&&!revealed ? <InvitationOpening key={replay} mode={opening} colors={design.colors} title="Uma noite especial" compact onReveal={()=>setRevealed(true)}/> : <div className="invite-revealed space-y-2 p-6 text-center" style={sampleStyle}><p className="text-xs uppercase tracking-widest">Você está convidado</p><p className="font-serif text-2xl">Uma noite especial</p><p>Uma celebração inesquecível.</p></div>}
@@ -76,9 +80,9 @@ export function StudioExperienceSelectors({ design, onChange }: { design: Invita
     <div className="space-y-2 sm:col-span-2">
       <label htmlFor="studio-background-motion" className="block text-sm font-semibold">Fundo animado</label>
       <ControlSelect id="studio-background-motion" value={design.backgroundMotion} onChange={event=>onChange({...design,backgroundMotion:event.target.value as InvitationDesign["backgroundMotion"]})}>
-        {INVITATION_BACKGROUND_MOTIONS.map(value=><option key={value} value={value}>{backgroundLabels[value]}</option>)}
+        {availableMotions.map(value=><option key={value} value={value}>{backgroundLabels[value]}</option>)}
       </ControlSelect>
-      <p className="text-xs text-app-ink-muted">Movimento contínuo, independente do modelo, da abertura e do efeito de confirmação.</p>
+      <p className="text-xs text-app-ink-muted">Animação decorativa da abertura do convite. Na prévia você pode testar o movimento; no convite publicado ele termina automaticamente.</p>
     </div>
   </div>;
 }

@@ -328,10 +328,25 @@ export function pintadinhaPortrait(template: InvitationTemplateDefinition, image
   return image;
 }
 
+/** Keep independent customization, but do not carry seasonal motion into the
+ * children's illustrated collection. Also covers invitations already published. */
+export function compatibleInvitationExperience(design: InvitationDesign): InvitationDesign {
+  const template = getInvitationTemplate(design.template);
+  if (template.theme !== "Galinha Pintadinha") return design;
+  const seasonalOpening = ["christmas-star", "can", "pumpkin"].includes(design.opening);
+  const seasonalMotion = ["snow", "snow-gold"].includes(design.backgroundMotion);
+  if (!seasonalOpening && !seasonalMotion) return design;
+  return {
+    ...design,
+    opening: seasonalOpening ? "none" : design.opening,
+    backgroundMotion: seasonalMotion ? (template.collectionEdition === "pintadinha-quintal" ? "bubbles" : "stars") : design.backgroundMotion,
+  };
+}
+
 /** First selection suggests a preset. Subsequent model changes may preserve independently chosen experiences. */
 export function designForTemplate(design: InvitationDesign, templateId: InvitationTemplateId, preserveExperience = false): InvitationDesign {
   const template = getInvitationTemplate(templateId);
-  return {
+  return compatibleInvitationExperience({
     ...design,
     template: templateId,
     occasion: template.occasion,
@@ -343,7 +358,7 @@ export function designForTemplate(design: InvitationDesign, templateId: Invitati
     ...(!preserveExperience && "opening" in template && template.opening ? { opening: template.opening } : {}),
     ...(!preserveExperience && "backgroundMotion" in template && template.backgroundMotion ? { backgroundMotion: template.backgroundMotion } : {}),
     ...(!preserveExperience && "dateDisplay" in template && template.dateDisplay ? { dateDisplay: template.dateDisplay } : {}),
-  };
+  });
 }
 
 export function invitationDesignForClient(value: unknown): InvitationDesign | null {
