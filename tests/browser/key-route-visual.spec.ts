@@ -145,3 +145,64 @@ test("draft publication shows a credit quote and routes insufficient balance to 
   await expect(page.getByRole("button",{name:"Confirmar publicação",exact:true})).toHaveCount(0);
   await expect(page.getByRole("link",{name:"Adicionar créditos",exact:true})).toHaveAttribute("href","/organizador/assinatura/ofertas?tipo=creditos");
 });
+
+test("local cover publication survives restrictive CSP and recovers a lost publication response",async({page,context})=>{
+  requireCI();
+  await context.addCookies([{name:"conviteplus_organizer_session",value:"B".repeat(43),url:origin,httpOnly:true,sameSite:"Lax"}]);
+  let uploads=0,publishes=0,published=false;
+  const image="https://res.cloudinary.com/ci/image/upload/cover.jpg";
+  await page.route("**/api/organizador/checkout?eventId="+draft+"&view=publication",route=>route.fulfill({json:{
+    entitlements:{availableCredits:published?2:5,publicationCreditCost:3,publicationAllowed:!published,existingPublicationRight:published,benefitKind:published?null:"package",subscriptionStatus:"inactive",subscription:null,monthlyUsage:{used:0,limit:0},message:""},
+    event:{eventName:"Convite de teste",published,localCoverPending:!published},
+  }}));
+  await page.route("**/api/organizador/uploads/image",async route=>{
+    uploads++;
+    expect(route.request().method()).toBe("POST");
+    if(uploads===1)return route.fulfill({status:503,json:{message:"Não foi possível enviar a imagem."}});
+    return route.fulfill({json:{url:image}});
+  });
+  await page.route("**/api/organizador/eventos/"+draft,async route=>{
+    if(route.request().method()!=="PATCH")return route.continue();
+    publishes++;
+    expect(route.request().postDataJSON()).toMatchObject({published:true,benefitKind:"package",expectedPublicationCreditCost:3,image});
+    published=true;
+    // Simulate a committed publication whose response never reaches the browser.
+    return route.abort("failed");
+  });
+  await page.goto("/organizador/eventos/"+draft);
+  await page.evaluate(async eventId=>{
+    const canvas=document.createElement("canvas");
+    canvas.width=32;canvas.height=32;
+    const drawing=canvas.getContext("2d")!;
+    drawing.fillStyle="red";drawing.fillRect(0,0,32,32);
+    const dataUrl=canvas.toDataURL("image/jpeg");
+    const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+      const request=indexedDB.open("conviteplus-studio",1);
+      request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("covers"))request.result.createObjectStore("covers");};
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error);
+    });
+    try{
+      await new Promise<void>((resolve,reject)=>{
+        const transaction=db.transaction("covers","readwrite");
+        transaction.oncomplete=()=>resolve();
+        transaction.onerror=()=>reject(transaction.error);
+        transaction.onabort=()=>reject(transaction.error);
+        transaction.objectStore("covers").put({dataUrl},"event:"+eventId);
+      });
+    }finally{db.close();}
+  },draft);
+  await page.locator("[data-event-hero]").getByRole("button",{name:"Publicar convite",exact:true}).click();
+  const confirm=page.getByRole("button",{name:"Confirmar publicação",exact:true});
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Não foi possível enviar a imagem.");
+  expect(uploads).toBe(1);
+  expect(publishes).toBe(0);
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(page.getByText("Convite publicado",{exact:true})).toBeVisible();
+  expect(uploads).toBe(2);
+  expect(publishes).toBe(1);
+  await expect(confirm).toHaveCount(0);
+});
