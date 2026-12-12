@@ -147,3 +147,18 @@ test("Galinha Pintadinha has two distinct editable girls catalog models", () => 
     assert.deepEqual(d.invitationDesignForClient(JSON.parse(JSON.stringify(custom))),JSON.parse(JSON.stringify(custom)));
   }
 });
+
+
+test("Pintadinha portrait never replaces the character artwork, including legacy assets", () => {
+  for (const id of ["galinha-pintadinha-quintal", "galinha-pintadinha-bolo"]) {
+    const template = d.getInvitationTemplate(id);
+    assert.equal(d.pintadinhaPortrait(template, ""), null);
+    assert.equal(d.pintadinhaPortrait(template, template.photo), null);
+    assert.equal(d.pintadinhaPortrait(template, template.photo.replace(/\.webp$/, ".svg")), null);
+    assert.equal(d.pintadinhaPortrait(template, "/invite-assets/casal.jpg"), null);
+    assert.equal(d.pintadinhaPortrait(template, "https://example.test/child.jpg"), "https://example.test/child.jpg");
+    assert.equal(d.pintadinhaPortrait(template, "data:image/jpeg;base64,example"), "data:image/jpeg;base64,example");
+    assert.ok(template.photo.endsWith(".webp"));
+  }
+  assert.equal(d.pintadinhaPortrait(d.getInvitationTemplate("classic"), "https://example.test/child.jpg"), null);
+});

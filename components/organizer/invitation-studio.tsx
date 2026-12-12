@@ -46,6 +46,7 @@ import {
   designForTemplate,
   getInvitationTemplate,
   invitationContrastRatio,
+  pintadinhaPortrait,
   invitationDesignForClient,
   invitationDesignSchema,
   type InvitationDesign,
@@ -210,6 +211,8 @@ export function InvitationStudio({
 
   const occasion = OCCASION_CATALOG.find(({ id }) => id === draft.design.occasion) ?? OCCASION_CATALOG[0];
   const template = getInvitationTemplate(draft.design.template);
+  const fixedThemeArt = template.theme === "Galinha Pintadinha";
+  const themedPortrait = pintadinhaPortrait(template, draft.image);
   const visibleTemplates = useMemo(
     () => studioCatalogTemplates(catalogFilter, draft.design.occasion, draft.templateSelected ? draft.design.template : null),
     [catalogFilter, draft.design.occasion, draft.design.template, draft.templateSelected],
@@ -1197,23 +1200,24 @@ export function InvitationStudio({
               <>
                 <section className="studio-details-panel">
                   <ControlInput ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
+                  {fixedThemeArt && <p className="text-sm text-app-ink-muted">A arte e os personagens da Galinha Pintadinha permanecem no convite. A foto da criança é opcional e aparece em uma moldura própria.</p>}
                   {draft.localCoverPending && !isLocalCover(draft.image) ? (
                     <p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm">A imagem local não está disponível neste navegador. Escolha a foto novamente ou selecione uma da biblioteca.</p>
                   ) : (
                     <div className="grid gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={draft.image || template.photo} alt="Imagem selecionada para o convite" className="mx-auto block max-h-72 w-full max-w-sm rounded-app-xl bg-app-surface-muted object-contain" />
-                      <Button type="button" variant="outline" onClick={() => setCropFile(cropOriginal.current ?? (draft.image || template.photo))}><Pencil />Ajustar recorte</Button>
+                      <img src={fixedThemeArt ? (themedPortrait || template.photo) : (draft.image || template.photo)} alt={fixedThemeArt ? (themedPortrait ? "Foto da criança selecionada" : "Arte fixa do tema Galinha Pintadinha") : "Imagem selecionada para o convite"} className="mx-auto block max-h-72 w-full max-w-sm rounded-app-xl bg-app-surface-muted object-contain" />
+                      {(!fixedThemeArt || themedPortrait) && <Button type="button" variant="outline" onClick={() => setCropFile(cropOriginal.current ?? (fixedThemeArt ? (themedPortrait || template.photo) : (draft.image || template.photo)))}><Pencil />Ajustar recorte</Button>}
                     </div>
                   )}
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => fileRef.current?.click()}><ImagePlus />Minha galeria</Button>
-                    <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => setShowLibrary(value => !value)}><Upload />Imagens do sistema</Button>
+                  <div className={fixedThemeArt ? "grid gap-2" : "grid grid-cols-2 gap-2"}>
+                    <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => fileRef.current?.click()}><ImagePlus />{fixedThemeArt ? (themedPortrait ? "Trocar foto da criança" : "Adicionar foto da criança") : "Minha galeria"}</Button>
+                    {!fixedThemeArt && <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => setShowLibrary(value => !value)}><Upload />Imagens do sistema</Button>}
                   </div>
-                  {showLibrary && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {!fixedThemeArt && showLibrary && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     {Array.from(new Map(INVITATION_TEMPLATE_CATALOG.map(item => [item.photo, item])).values()).map(item => <ControlButton type="button" key={item.photo} aria-pressed={draft.image === item.photo} onClick={() => chooseLibraryImage(item.photo)} className="overflow-hidden rounded-app-lg border border-app-line p-1 text-left"><span role="img" aria-label={item.label} className="block aspect-[4/3] rounded-lg bg-cover bg-center" style={{ backgroundImage: "url(" + JSON.stringify(item.photo) + ")" }} /><span className="block truncate px-1 py-1 text-xs">{item.label}</span></ControlButton>)}
                   </div>}
-                  {(draft.image || draft.localCoverPending) && <Button type="button" variant="ghost" onClick={() => chooseLibraryImage("")}><Trash2 />Usar imagem padrão do modelo</Button>}
+                  {(fixedThemeArt ? (themedPortrait || draft.localCoverPending) : (draft.image || draft.localCoverPending)) && <Button type="button" variant="ghost" onClick={() => chooseLibraryImage("")}><Trash2 />{fixedThemeArt ? "Remover foto da criança" : "Usar imagem padrão do modelo"}</Button>}
                   <p className="text-xs text-app-ink-muted">Fotos recortadas ficam neste navegador até a publicação. Imagens do sistema sem alterações não precisam de upload.</p>
                       <Field htmlFor={inputId("ornament")} label="Adornos">
                         <Select id={inputId("ornament")} value={draft.design.ornament} onChange={(event) => update({ design: { ...draft.design, ornament: event.target.value as InvitationDesign["ornament"] } })}>
@@ -1427,7 +1431,7 @@ export function InvitationStudio({
       </div>
 
       {giftEditor&&<GiftEditor item={giftEditor.index===undefined?undefined:draft.gifts[giftEditor.index]} onClose={()=>setGiftEditor(null)} onSave={gift=>{update({gifts:giftEditor.index===undefined?[...draft.gifts,gift]:draft.gifts.map((item,index)=>index===giftEditor.index?gift:item)});}}/>}
-      {cropFile && <StudioImageCrop file={cropFile} onClose={() => setCropFile(null)} onApply={applyCrop} />}
+      {cropFile && <StudioImageCrop file={cropFile} squareOnly={fixedThemeArt} onClose={() => setCropFile(null)} onApply={applyCrop} />}
       {createdEventId && preparedEvent && !published && !saving && (
         <PublicationPaywall
           eventId={createdEventId}

@@ -13,6 +13,7 @@ import { DialogTrigger } from "@/components/ui/dialog";
 import {
   getInvitationTemplate,
   invitationReadableInk,
+  pintadinhaPortrait,
   INVITATION_FONT_OPTIONS,
   type InvitationDesign,
 } from "@/lib/invitation-design";
@@ -143,8 +144,9 @@ export function InvitationAppearance({
 }) {
   const template = getInvitationTemplate(design.template);
   const family = familyForLayout(template.layout);
-  const legacyPintadinhaPhoto = template.theme === "Galinha Pintadinha" ? template.photo.replace(/\.webp$/, ".svg") : null;
-  const image = event.image === legacyPintadinhaPhoto ? template.photo : event.image || template.photo;
+  const fixedThemeArt = template.theme === "Galinha Pintadinha";
+  const portrait = pintadinhaPortrait(template, event.image);
+  const image = fixedThemeArt ? template.photo : event.image || template.photo;
   const [dimensions, setDimensions] = useState<{ source: string; ratio: number } | null>(null);
   useEffect(() => {
     let active = true;
@@ -170,7 +172,7 @@ export function InvitationAppearance({
   if (template.collectionEdition) {
     const edition = template.collectionEdition;
     const pintadinha = edition === "pintadinha-quintal" || edition === "pintadinha-bolo";
-    const customCover = Boolean(event.image && event.image !== template.photo && event.image !== legacyPintadinhaPhoto);
+    const customCover = !pintadinha && Boolean(event.image && event.image !== template.photo);
     const framed = edition === "arch" || edition === "botanical";
     const heading = <header className="cp-collection-heading">
       {!pintadinha && <p className="invitation-appearance__eyebrow">{design.subtitle || "VOCÊ ESTÁ CONVIDADO"}</p>}
@@ -178,8 +180,15 @@ export function InvitationAppearance({
       {pintadinha && design.subtitle && <p className="cp-pintadinha-ribbon">{design.subtitle}</p>}
     </header>;
     const cover = <div className="invitation-appearance__art cp-collection-cover">
-      <div role="img" aria-label={`Imagem do evento ${event.eventName}`} className="invitation-appearance__image" style={{backgroundImage: `url(${JSON.stringify(image)})`, backgroundPosition: `${design.photoPositionX}% ${design.photoPositionY}%`}} />
+      <div role="img" aria-label={pintadinha ? "Personagens e cenário da Galinha Pintadinha" : `Imagem do evento ${event.eventName}`} className="invitation-appearance__image" style={{backgroundImage: `url(${JSON.stringify(image)})`, backgroundPosition: pintadinha ? "50% 50%" : `${design.photoPositionX}% ${design.photoPositionY}%`}} />
     </div>;
+    const themedScene = portrait && pintadinha ? <div className="cp-pintadinha-scene">
+      {cover}
+      <div className="cp-pintadinha-portrait-frame">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="cp-pintadinha-portrait" src={portrait} alt={`Foto de ${event.eventName}`} style={{objectPosition: `${design.photoPositionX}% ${design.photoPositionY}%`}} />
+      </div>
+    </div> : cover;
     const message = design.blocks.includes("message") && (design.messageRich || design.message || design.descriptionRich) ? <div className="cp-collection-message">
       {design.messageRich ? <RichTextRenderer value={design.messageRich} fallback={design.message} className="invitation-appearance__rich-message"/> : design.message && <p className="invitation-appearance__message">{design.message}</p>}
       {design.descriptionRich && <RichTextRenderer value={design.descriptionRich} className="invitation-appearance__rich-message"/>}
@@ -217,8 +226,8 @@ export function InvitationAppearance({
         "--collection-art": `url(${JSON.stringify(template.photo)})`,
       } as React.CSSProperties}>
       {edition === "cinema" ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
-        : edition === "pintadinha-quintal" ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
-        : edition === "pintadinha-bolo" ? <><div className="invitation-appearance__paper cp-collection-paper cp-pintadinha-bolo-intro">{heading}{message}{details}</div>{cover}{!compact && <div className="cp-pintadinha-actions-strip">{extras}</div>}</>
+        : edition === "pintadinha-quintal" ? <>{themedScene}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
+        : edition === "pintadinha-bolo" ? <>{themedScene}<div className="invitation-appearance__paper cp-collection-paper cp-pintadinha-bolo-intro">{heading}{message}{details}</div>{!compact && <div className="cp-pintadinha-actions-strip">{extras}</div>}</>
         : framed ? <div className="invitation-appearance__paper cp-collection-paper">
             <span className="cp-collection-frame" aria-hidden="true"/>
             <span className="cp-collection-emblem" aria-hidden="true">{edition === "arch" ? "✦" : "♡"}</span>

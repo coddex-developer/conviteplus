@@ -109,7 +109,7 @@
   border:0; border-radius:0; box-shadow:none; background:var(--invitation-background);
 }
 .cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-cover { aspect-ratio:2.18/1!important; }
-.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"])[data-custom-cover="true"] .cp-collection-cover {aspect-ratio:4/3!important;}
+
 .cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-cover .invitation-appearance__image {background-size:cover;background-repeat:no-repeat;}
 .cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-paper {
   position:relative; padding:clamp(.9rem,6cqi,2.8rem) clamp(.75rem,6cqi,2.4rem); gap:clamp(.7rem,3.8cqi,1.65rem);
@@ -173,3 +173,30 @@
 .cp-collection.invitation-appearance--compact:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-details {gap:.25rem;padding:.15rem 0;}
 .cp-collection.invitation-appearance--compact[data-invitation-edition="pintadinha-bolo"] .cp-collection-details {grid-template-columns:1fr;}
 .cp-collection.invitation-appearance--compact[data-invitation-edition="pintadinha-bolo"] .cp-collection-details>div+div {border:0;}
+
+
+/* Portrait is a second, optional layer; the scene is never cropped to fit it. */
+.cp-pintadinha-scene {
+  display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); align-items:center;
+  background:linear-gradient(180deg,#58c9f6 0%,var(--invitation-background) 70%,var(--invitation-card) 100%);
+  gap:clamp(.35rem,2cqi,.8rem); padding:clamp(.35rem,2cqi,.9rem); isolation:isolate;
+}
+.cp-collection[data-invitation-edition^="pintadinha-"] .cp-pintadinha-scene .cp-collection-cover {
+  width:100%; min-width:0; margin:0; border-radius:clamp(.35rem,2cqi,1rem);
+}
+.cp-collection[data-invitation-edition^="pintadinha-"] .cp-pintadinha-scene .invitation-appearance__image {
+  background-size:contain; background-position:center;
+}
+.cp-pintadinha-portrait-frame {
+  position:relative; width:100%; min-width:0; aspect-ratio:1; padding:clamp(.2rem,1.5cqi,.7rem);
+  border-radius:50%; background:linear-gradient(135deg,#ffe4a3,#df952e 55%,#a86321);
+  box-shadow:inset 0 0 0 1px #a86321,0 .16rem .35rem #63371140;
+}
+.cp-pintadinha-portrait {
+  display:block; width:100%; height:100%; aspect-ratio:1; border-radius:inherit; object-fit:cover;
+  border:clamp(1px,.4cqi,3px) solid #fff5c9;
+}
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-pintadinha-portrait-frame {
+  border-radius:43% 47% 42% 45% / 44% 42% 48% 45%; background:linear-gradient(145deg,#fff2a2,#ffcf22 60%,#f3a700);
+  box-shadow:inset 0 0 0 1px #e5a800,0 .16rem .35rem #58305c40;
+}

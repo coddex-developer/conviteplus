@@ -318,6 +318,16 @@ export function getInvitationTemplate(id: InvitationTemplateId): InvitationTempl
   } satisfies InvitationTemplateDefinition;
 }
 
+/**
+ * Galinha Pintadinha keeps the bundled character scene independently of the
+ * organizer's optional portrait. Old drafts may still contain a bundled SVG
+ * or WebP in the event image field; none of these is a child portrait.
+ */
+export function pintadinhaPortrait(template: InvitationTemplateDefinition, image?: string | null): string | null {
+  if (template.theme !== "Galinha Pintadinha" || !image || image.startsWith("/invite-assets/")) return null;
+  return image;
+}
+
 /** First selection suggests a preset. Subsequent model changes may preserve independently chosen experiences. */
 export function designForTemplate(design: InvitationDesign, templateId: InvitationTemplateId, preserveExperience = false): InvitationDesign {
   const template = getInvitationTemplate(templateId);
