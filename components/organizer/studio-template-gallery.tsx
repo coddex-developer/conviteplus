@@ -69,7 +69,7 @@ export function TemplateGallery({
         return <section key={category} aria-label={category} className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">{category} <span className="font-normal text-app-ink-muted">· {items.length}</span></h2>
-            {items.length > pageSize && <button type="button" aria-expanded={showAll} onClick={() => setExpanded(old => ({ ...old, [category]: !showAll }))} className="rounded-lg border border-app-line px-3 py-1.5 text-xs font-semibold">{showAll ? "Ver menos" : "Ver todos"}</button>}
+            {items.length > pageSize && <ControlButton type="button" aria-expanded={showAll} onClick={() => setExpanded(old => ({ ...old, [category]: !showAll }))} className="rounded-lg border border-app-line px-3 py-1.5 text-xs font-semibold">{showAll ? "Ver menos" : "Ver todos"}</ControlButton>}
           </div>
           <div className="studio-template-grid">
       {visible.map((item) => {

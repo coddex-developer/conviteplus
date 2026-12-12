@@ -13,3 +13,11 @@ export function geometry(p:Presentation,sw:number,sh:number,max=384){
   const scale=(p.fit==="cover"?Math.max(w/sw,h/sh):Math.min(w/sw,h/sh))*p.zoom/100;
   return {w,h,r,iw:sw*scale,ih:sh*scale,x:(w-sw*scale)*p.x/100,y:(h-sh*scale)*p.y/100};
 }
+
+// Fixed content values for editing a logo and simulating its appearance in either theme.
+// They are not the active application's surface or status palette.
+export const OPAQUE_LOGO_BACKGROUND = "#ffffff";
+export const BRAND_PREVIEW_COLORS = {
+  dark: { background: "#161b29", color: "#f5f6fa" },
+  light: { background: "#ffffff", color: "#293046" },
+} as const;
