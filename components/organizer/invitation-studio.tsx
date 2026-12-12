@@ -579,7 +579,7 @@ export function InvitationStudio({
     update({
       occasionSelected: true,
       templateSelected: false,
-      ...(draft.image === template.photo && !draft.localCoverPending ? { image: "" } : {}),
+      ...((draft.image === template.photo || (template.theme === "Galinha Pintadinha" && draft.image === template.photo.replace(/\.webp$/, ".svg"))) && !draft.localCoverPending ? { image: "" } : {}),
       design: { ...designForTemplate(draft.design, nextTemplate.id), occasion: value },
     });
     setCatalogFilter(value === "outros" ? "all" : "recommended");
@@ -588,7 +588,7 @@ export function InvitationStudio({
   function selectTemplate(value: InvitationTemplateId) {
     update({
       templateSelected: true,
-      ...(value !== draft.design.template && draft.image === template.photo && !draft.localCoverPending ? { image: "" } : {}),
+      ...(value !== draft.design.template && (draft.image === template.photo || (template.theme === "Galinha Pintadinha" && draft.image === template.photo.replace(/\.webp$/, ".svg"))) && !draft.localCoverPending ? { image: "" } : {}),
       design: {
         ...designForTemplate(draft.design, value, draft.templateSelected),
         ...(value !== draft.design.template ? { titleFont: "model", bodyFont: "model" } as const : {}),

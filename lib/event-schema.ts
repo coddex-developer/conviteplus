@@ -59,7 +59,7 @@ export function parseEventUpdate(body: unknown) {
   return { success: true as const, data };
 }
 
-// Only checked-in, first-party SVG artwork is accepted as a local image.
+// Only exact, checked-in nested artwork paths are accepted as local images.
 const bundledInvitationArtwork = new Set([
   "/invite-assets/natal.svg",
   "/invite-assets/infantil/princesa-real.svg",
@@ -68,7 +68,9 @@ const bundledInvitationArtwork = new Set([
   "/invite-assets/infantil/unicornio-magico.svg",
   "/invite-assets/infantil/fazendinha-musical.svg",
   "/invite-assets/infantil/galinha-pintadinha-quintal.svg",
+  "/invite-assets/infantil/galinha-pintadinha-quintal.webp",
   "/invite-assets/infantil/galinha-pintadinha-bolo.svg",
+  "/invite-assets/infantil/galinha-pintadinha-bolo.webp",
   "/invite-assets/colecao/arco-palaciano.svg",
   "/invite-assets/colecao/jardim-botanico.svg",
   "/invite-assets/colecao/colo-de-nuvem.svg",

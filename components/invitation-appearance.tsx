@@ -143,7 +143,8 @@ export function InvitationAppearance({
 }) {
   const template = getInvitationTemplate(design.template);
   const family = familyForLayout(template.layout);
-  const image = event.image || template.photo;
+  const legacyPintadinhaPhoto = template.theme === "Galinha Pintadinha" ? template.photo.replace(/\.webp$/, ".svg") : null;
+  const image = event.image === legacyPintadinhaPhoto ? template.photo : event.image || template.photo;
   const [dimensions, setDimensions] = useState<{ source: string; ratio: number } | null>(null);
   useEffect(() => {
     let active = true;
@@ -169,7 +170,7 @@ export function InvitationAppearance({
   if (template.collectionEdition) {
     const edition = template.collectionEdition;
     const pintadinha = edition === "pintadinha-quintal" || edition === "pintadinha-bolo";
-    const customCover = Boolean(event.image && event.image !== template.photo);
+    const customCover = Boolean(event.image && event.image !== template.photo && event.image !== legacyPintadinhaPhoto);
     const framed = edition === "arch" || edition === "botanical";
     const heading = <header className="cp-collection-heading">
       {!pintadinha && <p className="invitation-appearance__eyebrow">{design.subtitle || "VOCÊ ESTÁ CONVIDADO"}</p>}
@@ -217,7 +218,7 @@ export function InvitationAppearance({
       } as React.CSSProperties}>
       {edition === "cinema" ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
         : edition === "pintadinha-quintal" ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
-        : edition === "pintadinha-bolo" ? <div className="invitation-appearance__paper cp-collection-paper">{heading}{message}{cover}{details}{extras}</div>
+        : edition === "pintadinha-bolo" ? <><div className="invitation-appearance__paper cp-collection-paper cp-pintadinha-bolo-intro">{heading}{message}{details}</div>{cover}{!compact && <div className="cp-pintadinha-actions-strip">{extras}</div>}</>
         : framed ? <div className="invitation-appearance__paper cp-collection-paper">
             <span className="cp-collection-frame" aria-hidden="true"/>
             <span className="cp-collection-emblem" aria-hidden="true">{edition === "arch" ? "✦" : "♡"}</span>

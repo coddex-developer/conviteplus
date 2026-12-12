@@ -100,67 +100,76 @@
 @media (prefers-reduced-motion:no-preference) { .cp-collection:not(.invitation-appearance--compact) .cp-collection-heading { animation:cp-collection-entrance .7s ease-out both; } }
 @keyframes cp-collection-entrance { from { opacity:0; transform:translateY(.55rem); } to { opacity:1; transform:translateY(0); } }
 
-/* Galinha Pintadinha: two original, isolated compositions. Data remains editable. */
+/* Galinha Pintadinha: illustrated, border-free invitations with live content. */
 .cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) {
-  border-radius:1.2rem;
-  background:var(--invitation-background);
-}
-.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-paper {
-  gap:clamp(.8rem,4cqi,2rem);
-  background-color:var(--invitation-card);
-  background-image:radial-gradient(circle,color-mix(in srgb,var(--invitation-background),transparent 45%) 12%,transparent 14%);
-  background-size:clamp(14px,5cqi,24px) clamp(14px,5cqi,24px);
-}
-.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__title {
-  font-size:clamp(2rem,12.5cqi,5.8rem); font-weight:900; letter-spacing:-.045em;
-  color:var(--invitation-accent); text-shadow:0 2px 0 var(--invitation-card),0 4px 0 color-mix(in srgb,var(--invitation-accent),transparent 70%);
-  line-height:1.05; margin:0;
-}
-.cp-pintadinha-ribbon {
-  max-width:100%; padding:.28em 1.2em; margin:0; border:2px solid color-mix(in srgb,var(--invitation-accent),var(--invitation-card) 65%);
-  border-radius:999px; background:#ffd951; color:#38224b;
-  font:800 clamp(.85rem,5cqi,1.8rem)/1.3 var(--invite-body-font); overflow-wrap:anywhere;
-  box-shadow:0 3px 0 #e9a82b;
+  background:var(--invitation-card); border-radius:1.15rem; overflow:hidden;
 }
 .cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-cover {
-  aspect-ratio: 4/3!important; border-radius:0; background:var(--invitation-background);
+  aspect-ratio:2.12/1!important; width:var(--collection-image-width,100%); margin-inline:auto;
+  border:0; border-radius:0; box-shadow:none; background:var(--invitation-background);
 }
-.cp-collection[data-invitation-edition="pintadinha-quintal"] .cp-collection-cover .invitation-appearance__image,
-.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-cover .invitation-appearance__image {background-size:cover;}
-.cp-collection[data-invitation-edition="pintadinha-quintal"] .cp-collection-paper { margin-top:-3cqi; border-radius:52% 52% 0 0 / 6cqi 6cqi 0 0; padding-top:clamp(1rem,7cqi,3rem); }
-.cp-collection[data-invitation-edition="pintadinha-quintal"] .cp-collection-heading {
-  position:relative; padding:clamp(.65rem,4cqi,1.5rem); background:var(--invitation-card);
-  border:2px dashed color-mix(in srgb,var(--invitation-accent),var(--invitation-card) 50%); border-radius:38% 38% 29% 29% / 30% 30% 25% 25%;
-  box-shadow:0 .35rem 0 color-mix(in srgb,var(--invitation-accent),transparent 83%);
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-cover { aspect-ratio:2.18/1!important; }
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"])[data-custom-cover="true"] .cp-collection-cover {aspect-ratio:4/3!important;}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-cover .invitation-appearance__image {background-size:cover;background-repeat:no-repeat;}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-paper {
+  position:relative; padding:clamp(.9rem,6cqi,2.8rem) clamp(.75rem,6cqi,2.4rem); gap:clamp(.7rem,3.8cqi,1.65rem);
+  border:0;box-shadow:none; background-color:var(--invitation-card); isolation:isolate;
 }
-.cp-collection[data-invitation-edition="pintadinha-quintal"] .cp-collection-details { border:0; gap:.6rem; padding:0; }
-.cp-collection[data-invitation-edition="pintadinha-quintal"] .cp-collection-details>div {
-  padding:clamp(.55rem,3cqi,1.2rem); border:2px dashed color-mix(in srgb,var(--invitation-accent),var(--invitation-card) 68%);
-  border-radius:1.4rem; background:var(--invitation-card);
+.cp-collection[data-invitation-edition="pintadinha-quintal"] .cp-collection-paper {
+  margin-top:-1.2cqi; padding-top:clamp(1rem,7cqi,3rem); border-radius:50% 50% 0 0 / 3cqi 3cqi 0 0;
+  background-image:radial-gradient(circle, color-mix(in srgb,var(--invitation-background),transparent 25%) 0 1.6px,transparent 2px);background-size:22px 22px;
 }
+.cp-collection[data-invitation-edition="pintadinha-quintal"] .cp-collection-paper::before {
+  content:"";position:absolute;left:0;right:0;top:-4.5cqi;height:6cqi;z-index:-1;
+  background:radial-gradient(ellipse at 50% 100%,var(--invitation-card) 67%,transparent 70%) 0 0 / 16.67% 100% repeat-x;
+}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-heading {
+  padding:0; border:0; border-radius:0; background:none; box-shadow:none; gap:clamp(.35rem,2cqi,.85rem); min-width:0;
+}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__title {
+  font-family:var(--invite-title-font);font-weight:900;font-size:clamp(2rem,13cqi,5.3rem);line-height:1.04;letter-spacing:-.045em;
+  color:var(--invitation-accent);margin:0;overflow-wrap:anywhere;text-wrap:balance;paint-order:stroke fill;
+  -webkit-text-stroke:clamp(1px,.75cqi,3px) var(--invitation-card);
+  text-shadow:0 .05em 0 color-mix(in srgb,var(--invitation-accent),black 20%),0 .09em .12em color-mix(in srgb,var(--invitation-accent),transparent 72%);
+}
+.cp-pintadinha-ribbon {
+  display:inline-block;max-width:100%;padding:.32em 1.3em;margin:0;
+  background:#ffdc45;color:#482150;font:800 clamp(.85rem,5.6cqi,1.7rem)/1.22 var(--invite-body-font);overflow-wrap:anywhere;
+  clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%);
+}
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-pintadinha-ribbon {
+  clip-path:none;border-radius:999px; padding:.32em .9em;background:var(--invitation-accent);color:var(--cp-action-ink);
+}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-message {max-width:33rem;margin-inline:auto;}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__message {font-size:clamp(.83rem,4cqi,1.15rem);line-height:1.48;font-weight:500;}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-details {
+  display:grid;grid-template-columns:1fr;border:0;border-radius:0;box-shadow:none;background:none;gap:clamp(.55rem,3cqi,1.2rem);padding:clamp(.5rem,2cqi,1rem) 0;
+}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-details>div {padding:0;border:0;border-radius:0;box-shadow:none;background:none;min-width:0;}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__date {font-size:clamp(1.3rem,7.6cqi,2.5rem);color:var(--invitation-accent);font-weight:900;line-height:1.1;}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__venue-name {font-size:clamp(.86rem,4.7cqi,1.3rem);font-weight:800;overflow-wrap:anywhere;}
 .cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-paper {
-  padding:clamp(.85rem,5cqi,2.5rem);
-  background-image:repeating-linear-gradient(-35deg,transparent 0 12px,color-mix(in srgb,var(--invitation-background),transparent 80%) 12px 16px,transparent 16px 40px);
+  padding-top:clamp(1.4rem,10cqi,3rem);padding-bottom:clamp(.5rem,3cqi,1.4rem);
+  background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--invitation-background),var(--invitation-card) 32%),var(--invitation-card) 75%);
 }
-.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-heading {
-  padding:clamp(.7rem,5cqi,2rem); border:3px solid color-mix(in srgb,var(--invitation-accent),var(--invitation-card) 25%);
-  border-radius:1.1rem 1.1rem 40% 40% / 1.1rem 1.1rem 18% 18%;
-  background:var(--invitation-card); box-shadow:0 5px 0 color-mix(in srgb,var(--invitation-accent),transparent 72%);
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-paper::before {
+  content:"";position:absolute;top:0;left:0;right:0;height:clamp(.4rem,3.4cqi,1rem);
+  background:repeating-linear-gradient(90deg,#ffcd38 0 14%,#f450a0 14% 28%,#1cace8 28% 42%,#9c66df 42% 56%);
+  clip-path:polygon(0 0,100% 0,100% 100%,93% 0,86% 100%,79% 0,72% 100%,65% 0,58% 100%,51% 0,44% 100%,37% 0,30% 100%,23% 0,16% 100%,9% 0,2% 100%);
 }
-.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-cover { width:var(--collection-image-width); border:3px solid var(--invitation-card); border-radius:1.1rem; box-shadow:0 .3rem .9rem color-mix(in srgb,var(--invitation-text),transparent 75%); }
-.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-details {
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); border:2px dashed var(--invitation-accent); border-radius:1rem;
-  padding:clamp(.55rem,3cqi,1.25rem); background:var(--invitation-card); gap:.65rem;
-}
-.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__actions {
-  display:flex; flex-wrap:wrap; justify-content:center;
-}
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-heading {gap:clamp(.25rem,1.5cqi,.75rem);}
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .invitation-appearance__title {font-size:clamp(2.1rem,14cqi,5.6rem);}
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-details {grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));align-items:center;}
+.cp-collection[data-invitation-edition="pintadinha-bolo"] .cp-collection-details>div+div {border-inline-start:1px solid color-mix(in srgb,var(--invitation-accent),transparent 75%);}
+.cp-pintadinha-actions-strip {padding:clamp(.8rem,4cqi,1.7rem);background:var(--invitation-card);}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__actions {display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;}
 .cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__actions :is(a,.invitation-gift-action) {
-  flex:1 1 7rem; min-width:0; min-height:44px; background:var(--invitation-accent); color:var(--cp-action-ink);
-  border:1px solid var(--invitation-accent); border-radius:.85rem; padding:.6rem .4rem; font-weight:700;
-  box-shadow:0 3px 0 color-mix(in srgb,var(--invitation-accent),var(--invitation-text) 25%);
+  flex:1 1 6.5rem;min-width:0;min-height:44px;background:var(--invitation-accent);color:var(--cp-action-ink);border:0;border-radius:.95rem;padding:.6rem .45rem;font-weight:700;box-shadow:0 3px 0 color-mix(in srgb,var(--invitation-accent),black 24%);overflow-wrap:anywhere;
 }
-.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__actions :is(a,.invitation-gift-action):focus-visible { outline:3px solid var(--invitation-text);outline-offset:3px; }
-.cp-collection.invitation-appearance--compact:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-paper {gap:.5rem;padding:.7rem;}
-.cp-collection.invitation-appearance--compact:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-pintadinha-ribbon {font-size:.8rem;box-shadow:0 2px 0 #e9a82b;}
-.cp-collection.invitation-appearance--compact:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-heading {padding:.45rem;}
+.cp-collection:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .invitation-appearance__actions :is(a,.invitation-gift-action):focus-visible {outline:3px solid var(--invitation-text);outline-offset:3px;}
+.cp-collection.invitation-appearance--compact:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-paper {gap:.38rem;padding:.65rem .5rem;}
+.cp-collection.invitation-appearance--compact:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-heading {padding:0;gap:.25rem;}
+.cp-collection.invitation-appearance--compact:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-pintadinha-ribbon {font-size:.78rem;}
+.cp-collection.invitation-appearance--compact:is([data-invitation-edition="pintadinha-quintal"],[data-invitation-edition="pintadinha-bolo"]) .cp-collection-details {gap:.25rem;padding:.15rem 0;}
+.cp-collection.invitation-appearance--compact[data-invitation-edition="pintadinha-bolo"] .cp-collection-details {grid-template-columns:1fr;}
+.cp-collection.invitation-appearance--compact[data-invitation-edition="pintadinha-bolo"] .cp-collection-details>div+div {border:0;}
