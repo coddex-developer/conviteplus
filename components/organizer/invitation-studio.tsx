@@ -574,11 +574,12 @@ export function InvitationStudio({
   }
 
   function selectOccasion(value: InvitationOccasion) {
-    const nextTemplate = INVITATION_TEMPLATE_CATALOG.find(({ occasion }) => occasion === value)
+    const nextTemplate = studioCatalogTemplates("recommended", value)[0]
       ?? INVITATION_TEMPLATE_CATALOG[0];
     update({
       occasionSelected: true,
       templateSelected: false,
+      ...(draft.image === template.photo && !draft.localCoverPending ? { image: "" } : {}),
       design: { ...designForTemplate(draft.design, nextTemplate.id), occasion: value },
     });
     setCatalogFilter(value === "outros" ? "all" : "recommended");
@@ -587,8 +588,10 @@ export function InvitationStudio({
   function selectTemplate(value: InvitationTemplateId) {
     update({
       templateSelected: true,
+      ...(value !== draft.design.template && draft.image === template.photo && !draft.localCoverPending ? { image: "" } : {}),
       design: {
         ...designForTemplate(draft.design, value, draft.templateSelected),
+        ...(value !== draft.design.template ? { titleFont: "model", bodyFont: "model" } as const : {}),
         occasion: draft.design.occasion,
       },
     });
@@ -979,8 +982,6 @@ export function InvitationStudio({
                   templates={visibleTemplates}
                   groupByCategory={catalogFilter === "all" || (catalogFilter === "recommended" && draft.design.occasion === "outros")}
                   selected={draft.templateSelected ? draft.design.template : null}
-                  design={draft.design}
-                  event={previewEvent}
                   onSelect={selectTemplate}
                 /></div>
                 {savedTemplates.length > 0 && (

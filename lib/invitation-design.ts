@@ -48,6 +48,17 @@ export const INVITATION_TEMPLATE_IDS = [
   "jardim-das-fadas",
   "unicornio-magico",
   "fazendinha-musical",
+  "onda-de-seda-v2",
+  "retrato-em-arco-v2",
+  "votos-editoriais-v2",
+  "jardim-emoldurado-v2",
+  "retrato-dividido-v2",
+  "colo-de-nuvem-v2",
+  "janela-do-quarto-v2",
+  "primeiro-capitulo-v2",
+  "dois-palpites-v2",
+  "envelope-surpresa-v2",
+  "dois-lados-da-historia-v2",
   "classic",
   "celebration",
   "garden",
@@ -76,6 +87,7 @@ export const INVITATION_FONT_OPTIONS: Record<(typeof INVITATION_FONTS)[number], 
 export type InvitationColors = { background: string; card: string; text: string; button: string };
 
 export const INVITATION_PALETTES: Record<string, InvitationColors> = {
+  cinema: { background: "#332b25", card: "#29231f", text: "#fff6e7", button: "#e8c98d" },
   marfim: { background: "#e6d6cc", card: "#fff6ed", text: "#4c2933", button: "#833953" },
   salvia: { background: "#d7dfd4", card: "#fbf8ea", text: "#283f34", button: "#526a4d" },
   papel: { background: "#dcd8d0", card: "#fcf7ee", text: "#2c2f32", button: "#484c50" },
@@ -116,6 +128,8 @@ export type InvitationTemplateDefinition = {
   backgroundMotion?: (typeof INVITATION_BACKGROUND_MOTIONS)[number];
   dateDisplay?: "date" | "countdown" | "both";
   childAudience?: readonly ("menino" | "menina")[];
+  collectionEdition?: "cinema" | "arch" | "editorial" | "botanical" | "collage" | "cloud" | "nursery" | "storybook" | "duet" | "letter" | "worlds";
+  replaces?: InvitationTemplateId;
   modelTitleFont?: Exclude<(typeof INVITATION_FONTS)[number], "model">;
   modelBodyFont?: Exclude<(typeof INVITATION_FONTS)[number], "model">;
 };
@@ -170,6 +184,17 @@ export const INVITATION_TEMPLATE_CATALOG: InvitationTemplateDefinition[] = [
   { id: "jardim-das-fadas", label: "Jardim das Fadas", occasion: "festa-infantil", layout: "moldura", palette: "fadas", photo: "/invite-assets/infantil/jardim-das-fadas.svg", effect: "rising-petals", ornament: "none", coverShape: "plain", opening: "magic", backgroundMotion: "fireflies", dateDisplay: "both", childAudience: ["menina"], modelTitleFont: "playfair", modelBodyFont: "lora" },
   { id: "unicornio-magico", label: "Unicórnio Mágico", occasion: "festa-infantil", layout: "nuvem", palette: "unicornio", photo: "/invite-assets/infantil/unicornio-magico.svg", effect: "premium-confetti", ornament: "none", coverShape: "arch", opening: "magic", backgroundMotion: "stars", dateDisplay: "both", childAudience: ["menina"], modelTitleFont: "outfit", modelBodyFont: "montserrat" },
   { id: "fazendinha-musical", label: "Fazendinha Musical", occasion: "festa-infantil", layout: "varal", palette: "fazendinha", photo: "/invite-assets/infantil/fazendinha-musical.svg", effect: "confetti", ornament: "none", coverShape: "plain", opening: "balloons", backgroundMotion: "none", dateDisplay: "both", childAudience: ["menino", "menina"], modelTitleFont: "montserrat", modelBodyFont: "outfit" },
+  { id: "onda-de-seda-v2", label: "Onda de seda", occasion: "casamento", layout: "curva", palette: "cinema", photo: "/invite-assets/casal.jpg", effect: "hearts", ornament: "none", coverShape: "wave", collectionEdition: "cinema", replaces: "onda-de-seda", modelTitleFont: "dancing", modelBodyFont: "outfit" },
+  { id: "retrato-em-arco-v2", label: "Retrato em arco", occasion: "casamento", layout: "arco", palette: "champagne", photo: "/invite-assets/colecao/arco-palaciano.svg", effect: "petals", ornament: "none", coverShape: "arch", collectionEdition: "arch", replaces: "retrato-em-arco", modelTitleFont: "cormorant", modelBodyFont: "lora" },
+  { id: "votos-editoriais-v2", label: "Votos editoriais", occasion: "casamento", layout: "margem", palette: "papel", photo: "/invite-assets/casal.jpg", effect: "none", ornament: "none", coverShape: "plain", collectionEdition: "editorial", replaces: "votos-editoriais", modelTitleFont: "playfair", modelBodyFont: "outfit" },
+  { id: "jardim-emoldurado-v2", label: "Jardim emoldurado", occasion: "casamento", layout: "moldura", palette: "salvia", photo: "/invite-assets/colecao/jardim-botanico.svg", effect: "petals", ornament: "none", coverShape: "plain", collectionEdition: "botanical", replaces: "jardim-emoldurado", modelTitleFont: "dancing", modelBodyFont: "lora" },
+  { id: "retrato-dividido-v2", label: "Retrato dividido", occasion: "casamento", layout: "dividido", palette: "champagne", photo: "/invite-assets/casal.jpg", effect: "rising-petals", ornament: "none", coverShape: "plain", collectionEdition: "collage", replaces: "retrato-dividido", modelTitleFont: "cormorant", modelBodyFont: "outfit" },
+  { id: "colo-de-nuvem-v2", label: "Colo de nuvem", occasion: "cha-de-bebe", layout: "nuvem", palette: "azul", photo: "/invite-assets/colecao/colo-de-nuvem.svg", effect: "hearts", ornament: "none", coverShape: "arch", collectionEdition: "cloud", replaces: "colo-de-nuvem", modelTitleFont: "dancing", modelBodyFont: "outfit" },
+  { id: "janela-do-quarto-v2", label: "Janela do quarto", occasion: "cha-de-bebe", layout: "janela", palette: "mel", photo: "/invite-assets/colecao/janela-do-quarto.svg", effect: "stars", ornament: "none", coverShape: "arch", collectionEdition: "nursery", replaces: "janela-do-quarto", modelTitleFont: "playfair", modelBodyFont: "outfit" },
+  { id: "primeiro-capitulo-v2", label: "Primeiro capítulo", occasion: "cha-de-bebe", layout: "livro", palette: "papel", photo: "/invite-assets/colecao/primeiro-capitulo.svg", effect: "petals", ornament: "none", coverShape: "plain", collectionEdition: "storybook", replaces: "primeiro-capitulo", modelTitleFont: "lora", modelBodyFont: "lora" },
+  { id: "dois-palpites-v2", label: "Dois palpites", occasion: "cha-revelacao", layout: "dueto", palette: "lilas", photo: "/invite-assets/colecao/dois-palpites.svg", effect: "reveal", ornament: "none", coverShape: "plain", collectionEdition: "duet", replaces: "dois-palpites", modelTitleFont: "playfair", modelBodyFont: "outfit" },
+  { id: "envelope-surpresa-v2", label: "Envelope surpresa", occasion: "cha-revelacao", layout: "envelope", palette: "marfim", photo: "/invite-assets/colecao/envelope-surpresa.svg", effect: "confetti", ornament: "none", coverShape: "plain", collectionEdition: "letter", replaces: "envelope-surpresa", modelTitleFont: "dancing", modelBodyFont: "lora", opening: "envelope" },
+  { id: "dois-lados-da-historia-v2", label: "Dois lados da história", occasion: "cha-revelacao", layout: "palpite", palette: "lilas", photo: "/invite-assets/colecao/dois-lados-da-historia.svg", effect: "reveal", ornament: "none", coverShape: "plain", collectionEdition: "worlds", replaces: "dois-lados-da-historia", modelTitleFont: "cormorant", modelBodyFont: "outfit" },
   { id: "natal-encantado", label: "Natal encantado", occasion: "encontro", layout: "christmas", palette: "natal", photo: "/invite-assets/natal.svg", effect: "magic", ornament: "none", coverShape: "plain", opening: "christmas-star", backgroundMotion: "snow-gold", dateDisplay: "both" },
 ];
 
@@ -184,9 +209,11 @@ export type StudioCatalogFilter = (typeof STUDIO_CATALOG_FILTERS)[number]["id"];
 
 export function curateInvitationTemplates(templates: readonly InvitationTemplateDefinition[]) {
   const seen = new Set<string>();
-  return templates.filter(template => {
+  const replacements = new Map(templates.filter(item => item.replaces).map(item => [item.replaces, item]));
+  // Replace the catalog entry, never the persisted identifier of a previous invitation.
+  return templates.map(item => replacements.get(item.id) ?? item).filter(template => {
     // A palette/font variant of the same composition and art is not a new model.
-    const key = [template.occasion, template.layout, template.photo, template.coverShape, [...(template.childAudience ?? [])].sort().join(",")].join("|");
+    const key = [template.occasion, template.collectionEdition ?? template.layout, template.photo, template.coverShape, [...(template.childAudience ?? [])].sort().join(",")].join("|");
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

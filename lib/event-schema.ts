@@ -59,9 +59,27 @@ export function parseEventUpdate(body: unknown) {
   return { success: true as const, data };
 }
 
+// Only checked-in, first-party SVG artwork is accepted as a local image.
+const bundledInvitationArtwork = new Set([
+  "/invite-assets/natal.svg",
+  "/invite-assets/infantil/princesa-real.svg",
+  "/invite-assets/infantil/sereia-encantada.svg",
+  "/invite-assets/infantil/jardim-das-fadas.svg",
+  "/invite-assets/infantil/unicornio-magico.svg",
+  "/invite-assets/infantil/fazendinha-musical.svg",
+  "/invite-assets/colecao/arco-palaciano.svg",
+  "/invite-assets/colecao/jardim-botanico.svg",
+  "/invite-assets/colecao/colo-de-nuvem.svg",
+  "/invite-assets/colecao/janela-do-quarto.svg",
+  "/invite-assets/colecao/primeiro-capitulo.svg",
+  "/invite-assets/colecao/dois-palpites.svg",
+  "/invite-assets/colecao/envelope-surpresa.svg",
+  "/invite-assets/colecao/dois-lados-da-historia.svg",
+]);
+
 export function validOrganizerImage(value: string) {
   // Exact bundled, first-party illustration; user-uploaded SVGs remain disallowed.
-  if (value === "/images/logo.png" || value === "/invite-assets/natal.svg") return true;
+  if (value === "/images/logo.png" || bundledInvitationArtwork.has(value)) return true;
   if (/^\/invite-assets\/[a-z0-9-]+\.(?:jpg|png|webp)$/i.test(value)) return true;
   try {
     const image = new URL(value);

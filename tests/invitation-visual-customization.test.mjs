@@ -16,7 +16,7 @@ test("all catalog templates and palettes validate; accent ink stays readable", (
 });
 
 test("all supported template, palette, effect and opening combinations preserve serialized design", () => {
-  assert.equal(d.INVITATION_TEMPLATE_CATALOG.length, 34);
+  assert.equal(d.INVITATION_TEMPLATE_CATALOG.length, 45);
   const openings = d.INVITATION_OPENINGS;
   let checked = 0;
   for (const template of d.INVITATION_TEMPLATE_CATALOG) {
@@ -34,7 +34,7 @@ test("all supported template, palette, effect and opening combinations preserve 
       }
     }
   }
-  assert.equal(checked, 34 * Object.keys(d.INVITATION_PALETTES).length * d.INVITATION_EFFECTS.length * openings.length);
+  assert.equal(checked, 45 * Object.keys(d.INVITATION_PALETTES).length * d.INVITATION_EFFECTS.length * openings.length);
 });
 test("legacy template identifiers remain readable with original defaults", () => {
   const mappings = {classic: ["casamento", "mel"], celebration: ["aniversario", "coral"], garden: ["cha-de-bebe", "salvia"]};
@@ -109,4 +109,27 @@ test("child catalog filters, original assets and backwards compatibility", () =>
   const original = girls[0];
   assert.equal(d.curateInvitationTemplates([original,{...original,palette:"rosa"}]).length,1);
   assert.ok(d.invitationDesignForClient({template:"memorias-polaroid"}));
+});
+
+test("premium redesigns replace gallery entries without mutating published identifiers", () => {
+  const ids = [["onda-de-seda","onda-de-seda-v2","cinema"],["retrato-em-arco","retrato-em-arco-v2","arch"],["votos-editoriais","votos-editoriais-v2","editorial"],["jardim-emoldurado","jardim-emoldurado-v2","botanical"],["retrato-dividido","retrato-dividido-v2","collage"],["colo-de-nuvem","colo-de-nuvem-v2","cloud"],["janela-do-quarto","janela-do-quarto-v2","nursery"],["primeiro-capitulo","primeiro-capitulo-v2","storybook"],["dois-palpites","dois-palpites-v2","duet"],["envelope-surpresa","envelope-surpresa-v2","letter"],["dois-lados-da-historia","dois-lados-da-historia-v2","worlds"]];
+  const all = d.studioCatalogTemplates("all","outros");
+  const editions = new Set();
+  for (const [oldId,newId,edition] of ids) {
+    const old = d.getInvitationTemplate(oldId), fresh = d.getInvitationTemplate(newId);
+    assert.equal(old.collectionEdition,undefined);
+    assert.equal(fresh.collectionEdition,edition);
+    assert.equal(fresh.replaces,oldId);
+    assert.equal(fresh.occasion,old.occasion);
+    assert.ok(!all.some(t=>t.id===oldId));
+    assert.ok(all.some(t=>t.id===newId));
+    assert.ok(d.studioCatalogTemplates("recommended",old.occasion,oldId).some(t=>t.id===oldId));
+    const customized = {...d.designForTemplate(d.DEFAULT_INVITATION_DESIGN,newId),titleFont:"geist",bodyFont:"lora",colors:{background:"#222222",card:"#ffffff",text:"#111111",button:"#333333"}};
+    assert.deepEqual(d.invitationDesignForClient(JSON.parse(JSON.stringify(customized))),customized);
+    editions.add(edition);
+  }
+  assert.equal(editions.size,11);
+  assert.equal(d.studioCatalogTemplates("recommended","casamento").length,5);
+  assert.equal(d.studioCatalogTemplates("recommended","cha-de-bebe").length,3);
+  assert.equal(d.studioCatalogTemplates("recommended","cha-revelacao").length,3);
 });

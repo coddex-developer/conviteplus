@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ControlButton } from "@/components/ui/controls";
 import { InvitationAppearance } from "@/components/invitation-appearance";
-import { INVITATION_TEMPLATE_CATALOG, OCCASION_CATALOG, designForTemplate, studioCatalogGroup, type InvitationDesign, type InvitationTemplateId } from "@/lib/invitation-design";
+import { INVITATION_TEMPLATE_CATALOG, OCCASION_CATALOG, designForTemplate, studioCatalogGroup, DEFAULT_INVITATION_DESIGN, type InvitationTemplateId } from "@/lib/invitation-design";
 
 function TemplateThumbnail({ children }: { children: ReactNode }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -30,23 +30,11 @@ export function TemplateGallery({
   templates,
   groupByCategory = false,
   selected,
-  design,
-  event,
   onSelect,
 }: {
   templates: typeof INVITATION_TEMPLATE_CATALOG;
   groupByCategory?: boolean;
   selected: InvitationTemplateId | null;
-  design: InvitationDesign;
-  event: {
-    eventName: string;
-    dateOfEvent: string;
-    timeOfEvent: string;
-    addressOfEvent: string;
-    city: string;
-    state: string;
-    image?: string;
-  };
   onSelect: (id: InvitationTemplateId) => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -74,6 +62,7 @@ export function TemplateGallery({
           <div className="studio-template-grid">
       {visible.map((item) => {
         const active = selected === item.id;
+        const example = (OCCASION_CATALOG.find(occasion => occasion.id === item.occasion) ?? OCCASION_CATALOG[0]);
         return (
           <article className="studio-template-card" data-selected={active ? "true" : undefined} key={item.id}>
             <ControlButton
@@ -83,8 +72,8 @@ export function TemplateGallery({
               type="button"
             >
               <TemplateThumbnail><InvitationAppearance
-                design={designForTemplate(design, item.id)}
-                event={{ ...event, image: undefined }}
+                design={{ ...designForTemplate(DEFAULT_INVITATION_DESIGN, item.id), subtitle: example.label, message: example.example.message, dateDisplay: "date" }}
+                event={{ eventName: item.occasion === "casamento" ? "Lia & Caio" : example.example.title, dateOfEvent: example.example.date, timeOfEvent: example.example.time, addressOfEvent: example.example.venue, city: "Brasília", state: "DF" }}
                 compact
               /></TemplateThumbnail>
               <div className="studio-template-meta flex items-center justify-between gap-2 px-1">

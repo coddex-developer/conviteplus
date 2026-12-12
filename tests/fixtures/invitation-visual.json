@@ -288,5 +288,82 @@
     "layout": "varal",
     "image": "/invite-assets/infantil/fazendinha-musical.svg",
     "id": "65a000000000000000000905"
+  },
+  {
+    "key": "onda-de-seda-v2",
+    "template": "onda-de-seda-v2",
+    "layout": "curva",
+    "image": "/invite-assets/casal.jpg",
+    "id": "65a000000000000000000951"
+  },
+  {
+    "key": "retrato-em-arco-v2",
+    "template": "retrato-em-arco-v2",
+    "layout": "arco",
+    "image": "/invite-assets/colecao/arco-palaciano.svg",
+    "id": "65a000000000000000000952"
+  },
+  {
+    "key": "votos-editoriais-v2",
+    "template": "votos-editoriais-v2",
+    "layout": "margem",
+    "image": "/invite-assets/casal.jpg",
+    "id": "65a000000000000000000953"
+  },
+  {
+    "key": "jardim-emoldurado-v2",
+    "template": "jardim-emoldurado-v2",
+    "layout": "moldura",
+    "image": "/invite-assets/colecao/jardim-botanico.svg",
+    "id": "65a000000000000000000954"
+  },
+  {
+    "key": "retrato-dividido-v2",
+    "template": "retrato-dividido-v2",
+    "layout": "dividido",
+    "image": "/invite-assets/casal.jpg",
+    "id": "65a000000000000000000955"
+  },
+  {
+    "key": "colo-de-nuvem-v2",
+    "template": "colo-de-nuvem-v2",
+    "layout": "nuvem",
+    "image": "/invite-assets/colecao/colo-de-nuvem.svg",
+    "id": "65a000000000000000000956"
+  },
+  {
+    "key": "janela-do-quarto-v2",
+    "template": "janela-do-quarto-v2",
+    "layout": "janela",
+    "image": "/invite-assets/colecao/janela-do-quarto.svg",
+    "id": "65a000000000000000000957"
+  },
+  {
+    "key": "primeiro-capitulo-v2",
+    "template": "primeiro-capitulo-v2",
+    "layout": "livro",
+    "image": "/invite-assets/colecao/primeiro-capitulo.svg",
+    "id": "65a000000000000000000958"
+  },
+  {
+    "key": "dois-palpites-v2",
+    "template": "dois-palpites-v2",
+    "layout": "dueto",
+    "image": "/invite-assets/colecao/dois-palpites.svg",
+    "id": "65a000000000000000000959"
+  },
+  {
+    "key": "envelope-surpresa-v2",
+    "template": "envelope-surpresa-v2",
+    "layout": "envelope",
+    "image": "/invite-assets/colecao/envelope-surpresa.svg",
+    "id": "65a000000000000000000960"
+  },
+  {
+    "key": "dois-lados-da-historia-v2",
+    "template": "dois-lados-da-historia-v2",
+    "layout": "palpite",
+    "image": "/invite-assets/colecao/dois-lados-da-historia.svg",
+    "id": "65a000000000000000000961"
   }
 ]

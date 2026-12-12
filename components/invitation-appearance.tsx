@@ -164,6 +164,80 @@ export function InvitationAppearance({
       ? "/invite-assets/eucalipto.webp"
       : null;
 
+  if (template.collectionEdition) {
+    const edition = template.collectionEdition;
+    const customCover = Boolean(event.image && event.image !== template.photo);
+    const framed = edition === "arch" || edition === "botanical";
+    const heading = <header className="cp-collection-heading">
+      <p className="invitation-appearance__eyebrow">{design.subtitle || "VOCÊ ESTÁ CONVIDADO"}</p>
+      <h2 className="invitation-appearance__title"><InvitationTitle title={event.eventName} /></h2>
+    </header>;
+    const cover = <div className="invitation-appearance__art cp-collection-cover">
+      <div role="img" aria-label={`Imagem do evento ${event.eventName}`} className="invitation-appearance__image" style={{backgroundImage: `url(${JSON.stringify(image)})`, backgroundPosition: `${design.photoPositionX}% ${design.photoPositionY}%`}} />
+    </div>;
+    const message = design.blocks.includes("message") && (design.messageRich || design.message || design.descriptionRich) ? <div className="cp-collection-message">
+      {design.messageRich ? <RichTextRenderer value={design.messageRich} fallback={design.message} className="invitation-appearance__rich-message"/> : design.message && <p className="invitation-appearance__message">{design.message}</p>}
+      {design.descriptionRich && <RichTextRenderer value={design.descriptionRich} className="invitation-appearance__rich-message"/>}
+    </div> : null;
+    const details = (design.blocks.includes("schedule") || design.blocks.includes("venue")) && <div className="cp-collection-details">
+      {design.blocks.includes("schedule") && <InvitationDateDisplay mode={design.dateDisplay} date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} compact={compact}/>}
+      {design.blocks.includes("venue") && <div className="invitation-appearance__venue"><p className="invitation-appearance__venue-name">{event.addressOfEvent}</p><p>{event.city}, {event.state}</p></div>}
+    </div>;
+    const extras = !compact && <>
+      {design.attentionMessage && <p className="invitation-appearance__attention">{design.attentionMessage}</p>}
+      <nav aria-label="Ações do convite" className="invitation-appearance__actions">
+        {showMapLink && event.locationUrl && <a href={event.locationUrl} rel="noopener noreferrer" target="_blank"><MapPin aria-hidden="true"/><span>Localização</span></a>}
+        {design.giftsEnabled && showGiftAction && <DialogTrigger type="button" className="invitation-gift-action"><Gift aria-hidden="true"/><span>Presentes</span></DialogTrigger>}
+        {calendar && <a href={appleDevice ? calendar.apple : calendar.google} target={appleDevice ? undefined : "_blank"} rel={appleDevice ? undefined : "noopener noreferrer"}><CalendarPlus aria-hidden="true"/><span>Salvar no calendário</span></a>}
+      </nav>
+    </>;
+    const body = <div className="cp-collection-body">{message}{details}{extras}</div>;
+    return <article
+      data-photo-orientation={orientation}
+      data-invitation-layout={template.layout}
+      data-invitation-template={template.id}
+      data-invitation-edition={edition}
+      data-custom-cover={customCover ? "true" : undefined}
+      className={["invitation-appearance","cp-collection",compact ? "invitation-appearance--compact" : "",invitationFontVariables].join(" ")}
+      style={{
+        "--invitation-background": design.colors.background,
+        "--invitation-card": design.colors.card,
+        "--invitation-text": design.colors.text,
+        "--invitation-accent": design.colors.button,
+        "--invite-title-font": INVITATION_FONT_OPTIONS[design.titleFont === "model" ? (template.modelTitleFont ?? "cormorant") : design.titleFont].family,
+        "--invite-body-font": INVITATION_FONT_OPTIONS[design.bodyFont === "model" ? (template.modelBodyFont ?? "outfit") : design.bodyFont].family,
+        "--collection-image-width": `${design.photoWidth}%`,
+        "--collection-art": `url(${JSON.stringify(template.photo)})`,
+      } as React.CSSProperties}>
+      {edition === "cinema" ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
+        : framed ? <div className="invitation-appearance__paper cp-collection-paper">
+            <span className="cp-collection-frame" aria-hidden="true"/>
+            <span className="cp-collection-emblem" aria-hidden="true">{edition === "arch" ? "✦" : "♡"}</span>
+            {heading}{customCover && cover}{body}
+          </div>
+        : edition === "editorial" ? <div className="invitation-appearance__paper cp-collection-paper">
+            <div className="cp-editorial-masthead" aria-hidden="true"><span>CELEBRAÇÃO</span><span>EDIÇÃO ESPECIAL</span></div>
+            {heading}<div className="cp-editorial-feature">{message}{cover}</div>{details}{extras}
+          </div>
+        : edition === "collage" ? <div className="invitation-appearance__paper cp-collection-paper">
+            <div className="cp-collage-top">{cover}{heading}</div>
+            <div className="cp-collage-bottom">{details}<span className="cp-collage-decoration" aria-hidden="true"/></div>
+            {message}{extras}
+          </div>
+        : edition === "storybook" || edition === "worlds" ? <div className="invitation-appearance__paper cp-collection-paper">
+            {heading}{cover}{body}<span className="cp-book-ribbon" aria-hidden="true"/>
+          </div>
+        : edition === "duet" ? <div className="invitation-appearance__paper cp-collection-paper">
+            {heading}{cover}{body}
+          </div>
+        : edition === "letter" ? <div className="invitation-appearance__paper cp-collection-paper">
+            <span className="cp-letter-seal" aria-hidden="true">♡</span>{heading}{body}{cover}
+          </div>
+        : <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>}
+      {ornament && <span className="cp-collection-ornament" aria-hidden="true" style={{backgroundImage:`url(${JSON.stringify(ornament)})`}}/>}
+    </article>;
+  }
+
   if (template.layout === "christmas") {
     const parts = eventDateParts(event.dateOfEvent);
     const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(event.dateOfEvent);
