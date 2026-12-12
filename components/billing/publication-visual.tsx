@@ -4,6 +4,7 @@ import { CreditCoins } from "@/components/ui/credit-coins";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export type PublicationQuote = {
+  code?: string;
   availableCredits: number;
   publicationCreditCost: number;
   publicationAllowed: boolean;
@@ -22,11 +23,19 @@ export type PublicationQuoteResponse = {
 export async function fetchPublicationQuote(eventId: string, signal?: AbortSignal): Promise<PublicationQuoteResponse> {
   const response = await fetch("/api/organizador/checkout?eventId="+encodeURIComponent(eventId)+"&view=publication", {cache:"no-store",signal});
   const result = await response.json() as PublicationQuoteResponse & {message?:string};
-  if (!response.ok || !result.entitlements) throw Error(result.message || "Não foi possível consultar o saldo.");
+  if (!response.ok || !result.entitlements) throw Error(result.message || "Não foi possível consultar os benefícios da publicação.");
   return result;
 }
 export function hasPublicationSubscription(quote: PublicationQuote) {
   return quote.subscriptionStatus === "active" || quote.subscriptionStatus === "cancellation_scheduled";
+}
+export function canPublishWithMonthlyPlan(quote: PublicationQuote) {
+  return hasPublicationSubscription(quote) && quote.publicationAllowed && quote.benefitKind === "monthly" && !quote.existingPublicationRight;
+}
+export function monthlyPublicationMessage(quote: PublicationQuote) {
+  if (quote.code === "GUEST_LIMIT_EXCEEDED") return "O plano atual não comporta a quantidade de pessoas deste evento.";
+  if (quote.code === "PLAN_LIMIT_REACHED" || (quote.monthlyUsage.limit !== null && quote.monthlyUsage.used >= quote.monthlyUsage.limit)) return "Seu plano atingiu o limite de eventos ativos. Gerencie seus eventos ou consulte sua assinatura.";
+  return "Não foi possível publicar pelo seu plano. Consulte sua assinatura.";
 }
 const number = new Intl.NumberFormat("pt-BR");
 export function PublicationBanner({kind,children,compact=false}:{kind:"publish"|"pause"|"paused"|"insufficient";children:ReactNode;compact?:boolean}) {
@@ -59,8 +68,8 @@ export function PublicationBalance({quote,mode}:{quote:PublicationQuote;mode:"pu
 }
 
 export function PublicationQuoteSkeleton({showEvent=true}:{showEvent?:boolean}) {
-  return <div role="status" aria-label="Consultando saldo e benefícios" data-publication-skeleton className="space-y-3">
-    <span className="sr-only">Consultando saldo e benefícios…</span>
+  return <div role="status" aria-label="Consultando benefícios da publicação" data-publication-skeleton className="space-y-3">
+    <span className="sr-only">Consultando benefícios da publicação…</span>
     <div aria-hidden="true" className="space-y-3">
       {showEvent&&<div className="flex min-w-0 items-center gap-3 rounded-xl border border-app-line p-3"><Skeleton className="size-12 shrink-0 rounded-lg motion-reduce:animate-none"/><Skeleton className="h-5 w-3/5 motion-reduce:animate-none"/></div>}
       <section className="overflow-hidden rounded-2xl border border-app-line bg-app-surface-muted/60">

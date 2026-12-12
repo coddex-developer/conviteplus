@@ -1,5 +1,2 @@
-import { PageSpinner } from "@/components/ui/page-spinner";
-
-export default function EventLoading() {
-  return <PageSpinner label="Carregando informações do evento" />;
-}
+import { EventOverviewSkeleton } from "@/components/organizer/event-overview-skeleton";
+export default function EventLoading() { return <EventOverviewSkeleton />; }

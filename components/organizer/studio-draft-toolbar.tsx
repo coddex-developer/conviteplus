@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { Eye, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
@@ -9,6 +9,7 @@ type Props = {
   editing: boolean; status: string; message: string; savedAt?: string | null;
   busy: boolean; localError: boolean; needsReconnect: boolean;
   onRestart: () => Promise<void>;
+  onPreview: () => void;
 };
 
 export function StudioDraftToolbar(props: Props) {
@@ -30,9 +31,14 @@ export function StudioDraftToolbar(props: Props) {
   return <div className="studio-compact-toolbar" data-studio-draft-toolbar>
     <div className="flex min-w-0 items-center justify-between gap-2">
       <p role="status" className="truncate text-xs text-app-ink-muted">{state}</p>
-      <Button variant="ghost" size="sm" className="min-h-11 shrink-0 gap-1.5 px-2" type="button" disabled={props.busy || restarting} onClick={() => { setError(""); setConfirm(true); }}>
-        <RotateCcw aria-hidden="true" className="size-4"/>Começar do zero
-      </Button>
+      <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="Ações do estúdio">
+        <Button variant="outline" size="icon" className="size-11 rounded-xl" type="button" aria-label="Prévia do convite" title="Prévia do convite" disabled={props.busy || restarting} onClick={props.onPreview}>
+          <Eye aria-hidden="true" className="size-5"/>
+        </Button>
+        <Button variant="ghost" size="icon" className="size-11 rounded-xl" type="button" aria-label="Começar do zero" title="Começar do zero" disabled={props.busy || restarting} onClick={() => { setError(""); setConfirm(true); }}>
+          <RotateCcw aria-hidden="true" className="size-5"/>
+        </Button>
+      </div>
     </div>
     {(props.localError || props.message || props.needsReconnect) && <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
       {props.localError && <p role="alert" className="text-app-danger-ink">Não foi possível salvar neste navegador.</p>}
@@ -42,7 +48,7 @@ export function StudioDraftToolbar(props: Props) {
     <Dialog open={confirm} onOpenChange={open => { if (!restarting) setConfirm(open); }}>
       <DialogContent showCloseButton={!restarting}>
         <DialogHeader><DialogTitle>Começar do zero?</DialogTitle>
-          <DialogDescription>Os dados e as escolhas deste rascunho serão limpos e você voltará à primeira etapa.{props.editing ? " O evento publicado, respostas e presentes já reservados ou recebidos serão preservados." : ""}</DialogDescription></DialogHeader>
+          <DialogDescription>Ao confirmar, os dados, a foto e as personalizações deste rascunho serão apagados, e você voltará à primeira etapa. Essa ação não poderá ser desfeita.{props.editing ? " Se o convite já estiver publicado, a versão pública, as respostas e os presentes já reservados ou recebidos serão preservados." : ""}</DialogDescription></DialogHeader>
         {error && <p role="alert" className="text-sm text-app-danger-ink">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" disabled={restarting} onClick={() => setConfirm(false)}>Cancelar</Button>

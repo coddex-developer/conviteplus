@@ -437,7 +437,16 @@ test("restart is explicit, persistent and preserves published event and reserved
   const name = page.getByRole("textbox", { name: "Nome do evento", exact: true });
   const restart = page.getByRole("button", { name: "Começar do zero", exact: true });
   await expect(name).toHaveValue("Rascunho para descartar");
+  const preview = page.getByRole("button", { name: "Prévia do convite", exact: true });
+  await expect(preview).toBeEnabled();
+  await preview.click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Prévia do convidado" })).toBeVisible();
+  await expect(page.frameLocator('iframe[title="Convite em Celular"]').getByText("Rascunho para descartar", {exact:true})).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Voltar à edição" }).click();
+  await expect(page.getByRole("region", { name: "Evento", exact: true })).toBeVisible();
+  await expect(name).toHaveValue("Rascunho para descartar");
   await restart.click();
+  await expect(page.getByRole("dialog")).toContainText("Essa ação não poderá ser desfeita.");
   await page.getByRole("dialog").getByRole("button", { name: "Cancelar", exact: true }).click();
   await expect(name).toHaveValue("Rascunho para descartar");
   await restart.click();
@@ -496,3 +505,47 @@ async function auditStudio(page: Page, context: BrowserContext, fixture: StudioF
     await page.screenshot({ path: output(`studio-${width}-${theme}.png`), fullPage: true });
   }
 }
+
+test("monthly studio publication is single-click and keeps loading feedback without credit confirmation", async ({page,studio}) => {
+  test.setTimeout(90000);
+  const state = await readDraft(page.request, studio);
+  const draft = {...state.current,occasionSelected:true,templateSelected:true,gifts:[],locationUrl:"",localCoverPending:false};
+  await page.addInitScript(({key,snapshot})=>{
+    if(location.pathname.endsWith("/novo"))localStorage.setItem(key,JSON.stringify({draft:snapshot,step:7,furthestStep:7,flowVersion:2}));
+  },{key:`conviteplus:invitation-draft:${studio.organizationId}:new`,snapshot:draft});
+  let created=0,published=0;
+  let release=()=>{}, releaseDetails=()=>{};
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  const detailsGate=new Promise<void>(resolve=>{releaseDetails=resolve;});
+  await page.route("**/api/organizador/eventos",async route=>{
+    if(route.request().method()!=="POST")return route.continue();
+    created++;
+    return route.fulfill({status:201,json:{event:{_id:String(studio.eventId)}}});
+  });
+  await page.route("**/api/organizador/checkout?eventId=*&view=publication",route=>route.fulfill({json:{
+    event:{eventName:draft.eventName,published:false,localCoverPending:false},
+    entitlements:{availableCredits:5,publicationCreditCost:2,publicationAllowed:true,existingPublicationRight:false,benefitKind:"monthly",subscriptionStatus:"active",subscription:{planName:"Mensal"},monthlyUsage:{used:0,limit:2},message:""},
+  }}));
+  await page.route(`**/api/organizador/eventos/${studio.eventId}`,async route=>{
+    if(route.request().method()==="GET"){await detailsGate;return route.continue();}
+    if(route.request().method()!=="PATCH")return route.continue();
+    published++;
+    expect(route.request().postDataJSON()).toEqual({published:true,benefitKind:"monthly"});
+    await gate;
+    return route.fulfill({json:{event:{_id:String(studio.eventId),published:true}}});
+  });
+  try {
+    await page.goto("/organizador/eventos/novo?modalidade=convite");
+    await page.getByRole("button",{name:"Publicar convite",exact:true}).click();
+    await expect.poll(()=>published).toBe(1);
+    await expect(page.getByRole("button",{name:"Publicando…",exact:true})).toBeDisabled();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(created).toBe(1);
+    release();
+    await expect(page).toHaveURL(new RegExp(`/organizador/eventos/${studio.eventId}$`));
+    await expect(page.locator("[data-event-overview-skeleton]").first()).toBeVisible();
+  } finally {release();releaseDetails();}
+  await expect(page.getByRole("link",{name:"Visualizar convite",exact:true})).toBeVisible();
+  expect(published).toBe(1);
+  expect(await studio.db.collection("checkoutchargedbs").findOne({_id:studio.chargeId})).toEqual(studio.baseline.charge);
+});
