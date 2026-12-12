@@ -180,7 +180,7 @@ export const STUDIO_CATALOG_FILTERS = [
   { id: "infantil-menino", label: "Infantil Menino" },
   { id: "infantil-menina", label: "Infantil Menina" },
 ] as const;
-export type StudioCatalogFilter = (typeof STUDIO_CATALOG_FILTERS)[number];
+export type StudioCatalogFilter = (typeof STUDIO_CATALOG_FILTERS)[number]["id"];
 
 export function curateInvitationTemplates(templates: readonly InvitationTemplateDefinition[]) {
   const seen = new Set<string>();
