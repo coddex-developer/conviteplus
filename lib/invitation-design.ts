@@ -43,6 +43,11 @@ export const INVITATION_TEMPLATE_IDS = [
   "boteco-brasileiro",
   "noite-de-halloween",
   "natal-encantado",
+  "princesa-real",
+  "sereia-encantada",
+  "jardim-das-fadas",
+  "unicornio-magico",
+  "fazendinha-musical",
   "classic",
   "celebration",
   "garden",
@@ -87,6 +92,11 @@ export const INVITATION_PALETTES: Record<string, InvitationColors> = {
   oceano: { background: "#142a43", card: "#203b56", text: "#edf7ff", button: "#a0d8f4" },
   boteco: { background: "#f5efdf", card: "#fff9ed", text: "#191919", button: "#f4c328" },
   halloween: { background: "#100a08", card: "#190e0a", text: "#ffdfba", button: "#ff843f" },
+  princesa: { background: "#eee2fa", card: "#fff7ec", text: "#45264f", button: "#8756ab" },
+  sereia: { background: "#c6ece9", card: "#eefdfa", text: "#205367", button: "#157988" },
+  fadas: { background: "#dceacb", card: "#fffbed", text: "#344a32", button: "#637d47" },
+  unicornio: { background: "#e9dff8", card: "#fff5fc", text: "#63446c", button: "#8e529c" },
+  fazendinha: { background: "#ffe7ad", card: "#fff9dd", text: "#583a25", button: "#a34632" },
   natal: { background: "#f5d5ae", card: "#fff0d8", text: "#85251f", button: "#345422" },
 };
 
@@ -105,6 +115,9 @@ export type InvitationTemplateDefinition = {
   opening?: (typeof INVITATION_OPENINGS)[number];
   backgroundMotion?: (typeof INVITATION_BACKGROUND_MOTIONS)[number];
   dateDisplay?: "date" | "countdown" | "both";
+  childAudience?: readonly ("menino" | "menina")[];
+  modelTitleFont?: Exclude<(typeof INVITATION_FONTS)[number], "model">;
+  modelBodyFont?: Exclude<(typeof INVITATION_FONTS)[number], "model">;
 };
 
 export const OCCASION_CATALOG: {
@@ -152,8 +165,52 @@ export const INVITATION_TEMPLATE_CATALOG: InvitationTemplateDefinition[] = [
   { id: "blocos-contemporaneos", label: "Blocos contemporâneos", occasion: "outros", layout: "blocos", palette: "oceano", photo: "/invite-assets/mesa.jpg", effect: "rising-hearts", ornament: "none", coverShape: "plain" },
   { id: "boteco-brasileiro", label: "Boteco brasileiro", occasion: "aniversario", layout: "boteco", palette: "boteco", photo: "/invite-assets/mesa.jpg", effect: "confetti", ornament: "none", coverShape: "plain", opening: "can", dateDisplay: "both" },
   { id: "noite-de-halloween", label: "Noite de Halloween", occasion: "outros", layout: "halloween", palette: "halloween", photo: "/invite-assets/festa.jpg", effect: "magic", ornament: "none", coverShape: "plain", opening: "pumpkin", dateDisplay: "both" },
+  { id: "princesa-real", label: "Princesa Real", occasion: "festa-infantil", layout: "arco", palette: "princesa", photo: "/invite-assets/infantil/princesa-real.svg", effect: "magic", ornament: "none", coverShape: "arch", opening: "magic", backgroundMotion: "gold", dateDisplay: "both", childAudience: ["menina"], modelTitleFont: "cormorant", modelBodyFont: "lora" },
+  { id: "sereia-encantada", label: "Sereia Encantada", occasion: "festa-infantil", layout: "curva", palette: "sereia", photo: "/invite-assets/infantil/sereia-encantada.svg", effect: "stars", ornament: "none", coverShape: "wave", opening: "magic", backgroundMotion: "bubbles", dateDisplay: "both", childAudience: ["menina"], modelTitleFont: "dancing", modelBodyFont: "outfit" },
+  { id: "jardim-das-fadas", label: "Jardim das Fadas", occasion: "festa-infantil", layout: "moldura", palette: "fadas", photo: "/invite-assets/infantil/jardim-das-fadas.svg", effect: "rising-petals", ornament: "none", coverShape: "plain", opening: "magic", backgroundMotion: "fireflies", dateDisplay: "both", childAudience: ["menina"], modelTitleFont: "playfair", modelBodyFont: "lora" },
+  { id: "unicornio-magico", label: "Unicórnio Mágico", occasion: "festa-infantil", layout: "nuvem", palette: "unicornio", photo: "/invite-assets/infantil/unicornio-magico.svg", effect: "premium-confetti", ornament: "none", coverShape: "arch", opening: "magic", backgroundMotion: "stars", dateDisplay: "both", childAudience: ["menina"], modelTitleFont: "outfit", modelBodyFont: "montserrat" },
+  { id: "fazendinha-musical", label: "Fazendinha Musical", occasion: "festa-infantil", layout: "varal", palette: "fazendinha", photo: "/invite-assets/infantil/fazendinha-musical.svg", effect: "confetti", ornament: "none", coverShape: "plain", opening: "balloons", backgroundMotion: "none", dateDisplay: "both", childAudience: ["menino", "menina"], modelTitleFont: "montserrat", modelBodyFont: "outfit" },
   { id: "natal-encantado", label: "Natal encantado", occasion: "encontro", layout: "christmas", palette: "natal", photo: "/invite-assets/natal.svg", effect: "magic", ornament: "none", coverShape: "plain", opening: "christmas-star", backgroundMotion: "snow-gold", dateDisplay: "both" },
 ];
+
+// Catalog filters do not change persisted occasion or invalidate old designs.
+export const STUDIO_CATALOG_FILTERS = [
+  { id: "recommended", label: "Recomendados" },
+  { id: "all", label: "Todos os estilos" },
+  { id: "infantil-menino", label: "Infantil Menino" },
+  { id: "infantil-menina", label: "Infantil Menina" },
+] as const;
+export type StudioCatalogFilter = (typeof STUDIO_CATALOG_FILTERS)[number];
+
+export function curateInvitationTemplates(templates: readonly InvitationTemplateDefinition[]) {
+  const seen = new Set<string>();
+  return templates.filter(template => {
+    // A palette/font variant of the same composition and art is not a new model.
+    const key = [template.occasion, template.layout, template.photo, template.coverShape, [...(template.childAudience ?? [])].sort().join(",")].join("|");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function studioCatalogTemplates(filter: StudioCatalogFilter, occasion: InvitationOccasion, selected?: InvitationTemplateId | null) {
+  const templates = curateInvitationTemplates(INVITATION_TEMPLATE_CATALOG);
+  // Keep a currently selected legacy template available while editing.
+  const existing = INVITATION_TEMPLATE_CATALOG.find(item => item.id === selected);
+  if (existing && !templates.some(item => item.id === selected)) templates.push(existing);
+  if (filter === "all") return templates;
+  if (filter === "recommended") return occasion === "outros" ? templates : templates.filter(item => item.occasion === occasion);
+  const audience = filter === "infantil-menino" ? "menino" : "menina";
+  return templates.filter(item => item.occasion === "festa-infantil" && (!item.childAudience || item.childAudience.includes(audience)));
+}
+
+export function studioCatalogGroup(template: InvitationTemplateDefinition) {
+  if (template.occasion === "festa-infantil") {
+    return template.childAudience?.includes("menina") && !template.childAudience.includes("menino")
+      ? "Infantil Menina" : "Infantil Menino";
+  }
+  return OCCASION_CATALOG.find(item => item.id === template.occasion)?.label ?? "Outros";
+}
 
 const legacyTemplates: Record<"classic" | "celebration" | "garden", { occasion: InvitationOccasion; palette: string }> = {
   classic: { occasion: "casamento", palette: "mel" },
@@ -209,7 +266,7 @@ export type InvitationDesign = z.infer<typeof invitationDesignSchema>;
 
 export const DEFAULT_INVITATION_DESIGN: InvitationDesign = invitationDesignSchema.parse({});
 
-export function getInvitationTemplate(id: InvitationTemplateId) {
+export function getInvitationTemplate(id: InvitationTemplateId): InvitationTemplateDefinition {
   const current = INVITATION_TEMPLATE_CATALOG.find((template) => template.id === id);
   if (current) return current;
   const legacy = legacyTemplates[id as keyof typeof legacyTemplates];

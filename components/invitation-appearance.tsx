@@ -281,14 +281,15 @@ export function InvitationAppearance({
       data-photo-orientation={orientation}
       data-invitation-family={family}
       data-invitation-layout={template.layout}
+      data-invitation-template={template.id}
       className={`invitation-appearance ${compact ? "invitation-appearance--compact" : ""} ${invitationFontVariables}`}
       style={{
         "--invitation-background": design.colors.background,
         "--invitation-card": design.colors.card,
         "--invitation-text": design.colors.text,
         "--invitation-accent": design.colors.button,
-        ...(design.titleFont !== "model" ? { "--invite-title-font": INVITATION_FONT_OPTIONS[design.titleFont]?.family } : {}),
-        ...(design.bodyFont !== "model" ? { "--invite-body-font": INVITATION_FONT_OPTIONS[design.bodyFont]?.family } : {}),
+        ...(design.titleFont !== "model" ? { "--invite-title-font": INVITATION_FONT_OPTIONS[design.titleFont]?.family } : template.modelTitleFont ? { "--invite-title-font": INVITATION_FONT_OPTIONS[template.modelTitleFont].family } : {}),
+        ...(design.bodyFont !== "model" ? { "--invite-body-font": INVITATION_FONT_OPTIONS[design.bodyFont]?.family } : template.modelBodyFont ? { "--invite-body-font": INVITATION_FONT_OPTIONS[template.modelBodyFont].family } : {}),
       } as React.CSSProperties}
     >
       <div className="invitation-appearance__art">

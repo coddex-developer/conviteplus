@@ -253,5 +253,40 @@
     "image": "/invite-assets/casal.jpg",
     "state": "unpublished",
     "id": "65a000000000000000000021"
+  },
+  {
+    "key": "princesa-real",
+    "template": "princesa-real",
+    "layout": "arco",
+    "image": "/invite-assets/infantil/princesa-real.svg",
+    "id": "65a000000000000000000901"
+  },
+  {
+    "key": "sereia-encantada",
+    "template": "sereia-encantada",
+    "layout": "curva",
+    "image": "/invite-assets/infantil/sereia-encantada.svg",
+    "id": "65a000000000000000000902"
+  },
+  {
+    "key": "jardim-das-fadas",
+    "template": "jardim-das-fadas",
+    "layout": "moldura",
+    "image": "/invite-assets/infantil/jardim-das-fadas.svg",
+    "id": "65a000000000000000000903"
+  },
+  {
+    "key": "unicornio-magico",
+    "template": "unicornio-magico",
+    "layout": "nuvem",
+    "image": "/invite-assets/infantil/unicornio-magico.svg",
+    "id": "65a000000000000000000904"
+  },
+  {
+    "key": "fazendinha-musical",
+    "template": "fazendinha-musical",
+    "layout": "varal",
+    "image": "/invite-assets/infantil/fazendinha-musical.svg",
+    "id": "65a000000000000000000905"
   }
 ]

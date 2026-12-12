@@ -1,9 +1,9 @@
 "use client";
 import { Check } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ControlButton } from "@/components/ui/controls";
 import { InvitationAppearance } from "@/components/invitation-appearance";
-import { INVITATION_TEMPLATE_CATALOG, OCCASION_CATALOG, designForTemplate, type InvitationDesign, type InvitationTemplateId } from "@/lib/invitation-design";
+import { INVITATION_TEMPLATE_CATALOG, OCCASION_CATALOG, designForTemplate, studioCatalogGroup, type InvitationDesign, type InvitationTemplateId } from "@/lib/invitation-design";
 
 function TemplateThumbnail({ children }: { children: ReactNode }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -28,12 +28,14 @@ function TemplateThumbnail({ children }: { children: ReactNode }) {
 
 export function TemplateGallery({
   templates,
+  groupByCategory = false,
   selected,
   design,
   event,
   onSelect,
 }: {
   templates: typeof INVITATION_TEMPLATE_CATALOG;
+  groupByCategory?: boolean;
   selected: InvitationTemplateId | null;
   design: InvitationDesign;
   event: {
@@ -47,9 +49,30 @@ export function TemplateGallery({
   };
   onSelect: (id: InvitationTemplateId) => void;
 }) {
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const groups = new Map<string, typeof templates>();
+  for (const item of templates) {
+    const category = groupByCategory ? studioCatalogGroup(item) : "Modelos";
+    const group = groups.get(category) ?? [];
+    group.push(item);
+    groups.set(category, group);
+  }
+  const pageSize = 4;
+  if (!templates.length) return <p className="rounded-xl border border-app-line p-4 text-sm text-app-ink-muted">Nenhum modelo nesta categoria.</p>;
   return (
-    <div className="studio-template-grid">
-      {templates.map((item) => {
+    <div className="space-y-6">
+      {[...groups].map(([category, items]) => {
+        const showAll = Boolean(expanded[category]);
+        const initial = items.slice(0, pageSize);
+        const selectedItem = items.find(item => item.id === selected);
+        const visible = showAll ? items : selectedItem && !initial.includes(selectedItem) ? [...initial.slice(0, pageSize - 1), selectedItem] : initial;
+        return <section key={category} aria-label={category} className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">{category} <span className="font-normal text-app-ink-muted">· {items.length}</span></h2>
+            {items.length > pageSize && <button type="button" aria-expanded={showAll} onClick={() => setExpanded(old => ({ ...old, [category]: !showAll }))} className="rounded-lg border border-app-line px-3 py-1.5 text-xs font-semibold">{showAll ? "Ver menos" : "Ver todos"}</button>}
+          </div>
+          <div className="studio-template-grid">
+      {visible.map((item) => {
         const active = selected === item.id;
         return (
           <article className="studio-template-card" data-selected={active ? "true" : undefined} key={item.id}>
@@ -81,6 +104,9 @@ export function TemplateGallery({
             </ControlButton>
           </article>
         );
+      })}
+          </div>
+        </section>;
       })}
     </div>
   );

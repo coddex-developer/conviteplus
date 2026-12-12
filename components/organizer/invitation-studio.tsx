@@ -39,6 +39,9 @@ import {
   INVITATION_EFFECTS,
   INVITATION_ORNAMENTS,
   INVITATION_TEMPLATE_CATALOG,
+  STUDIO_CATALOG_FILTERS,
+  studioCatalogTemplates,
+  type StudioCatalogFilter,
   OCCASION_CATALOG,
   designForTemplate,
   getInvitationTemplate,
@@ -177,7 +180,7 @@ export function InvitationStudio({
   const [giftEditor, setGiftEditor] = useState<{ index?: number } | null>(null);
   const [savedTemplates, setSavedTemplates] = useState<{ id: string; name: string; design: InvitationDesign }[]>([]);
   const [customizeTab, setCustomizeTab] = useState<"appearance" | "content">("appearance");
-  const [catalogFilter, setCatalogFilter] = useState<"recommended" | "all">("recommended");
+  const [catalogFilter, setCatalogFilter] = useState<StudioCatalogFilter>("recommended");
   const [createdEventId, setCreatedEventId] = useState("");
   const [preparedEvent, setPreparedEvent] = useState<InvitationStudioEvent | null>(null);
   const resumeReview = useRef(false);
@@ -207,9 +210,9 @@ export function InvitationStudio({
 
   const occasion = OCCASION_CATALOG.find(({ id }) => id === draft.design.occasion) ?? OCCASION_CATALOG[0];
   const template = getInvitationTemplate(draft.design.template);
-  const recommended = useMemo(
-    () => draft.design.occasion === "outros" ? INVITATION_TEMPLATE_CATALOG : INVITATION_TEMPLATE_CATALOG.filter(({ occasion: value }) => value === draft.design.occasion),
-    [draft.design.occasion],
+  const visibleTemplates = useMemo(
+    () => studioCatalogTemplates(catalogFilter, draft.design.occasion, draft.templateSelected ? draft.design.template : null),
+    [catalogFilter, draft.design.occasion, draft.design.template, draft.templateSelected],
   );
   const previewEvent = {
     _id: "draft",
@@ -964,14 +967,17 @@ export function InvitationStudio({
             {step === 1 && (
               <>
                 <div className="studio-catalog-toolbar">
-                  <Select aria-label="Filtro de modelos" value={catalogFilter} className="studio-catalog-filter" onChange={event => setCatalogFilter(event.target.value === "all" ? "all" : "recommended")}>
-                    <option value="recommended">Recomendados</option>
-                    <option value="all">Todos os estilos</option>
+                  <Select aria-label="Filtro de modelos" value={catalogFilter} className="studio-catalog-filter" onChange={event => {
+                    const value = STUDIO_CATALOG_FILTERS.find(item => item.id === event.target.value);
+                    if (value) setCatalogFilter(value.id);
+                  }}>
+                    {STUDIO_CATALOG_FILTERS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
                   </Select>
                   <Button onClick={fillExample} size="sm" type="button" variant="ghost">Usar exemplo</Button>
                 </div>
                 <div className="min-w-0" aria-label="Modelos de convite"><TemplateGallery
-                  templates={catalogFilter === "recommended" ? recommended : INVITATION_TEMPLATE_CATALOG}
+                  templates={visibleTemplates}
+                  groupByCategory={catalogFilter === "all" || (catalogFilter === "recommended" && draft.design.occasion === "outros")}
                   selected={draft.templateSelected ? draft.design.template : null}
                   design={draft.design}
                   event={previewEvent}
