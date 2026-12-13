@@ -272,6 +272,8 @@ export const invitationDesignSchema = z.object({
   occasion: z.enum(INVITATION_OCCASIONS).default("casamento"),
   accent: z.enum(["classic", "celebration", "garden"]).optional(),
   subtitle: z.string().trim().max(120).default(""),
+  ageValue: z.number().int().min(1).max(999).optional(),
+  ageUnit: z.enum(["months", "years"]).optional(),
   message: z.string().trim().max(10000).default(""),
   messageRich: richDocumentSchema.optional(),
   descriptionRich: richDocumentSchema.optional(),
@@ -299,6 +301,12 @@ export const invitationDesignSchema = z.object({
 export type InvitationDesign = z.infer<typeof invitationDesignSchema>;
 
 export const DEFAULT_INVITATION_DESIGN: InvitationDesign = invitationDesignSchema.parse({});
+
+export function invitationAgeLabel(design: Pick<InvitationDesign, "ageValue" | "ageUnit">): string {
+  const age = design.ageValue;
+  if (age == null || !Number.isInteger(age) || age < 1 || age > 999) return "";
+  return `${age} ${design.ageUnit === "months" ? (age === 1 ? "mês" : "meses") : (age === 1 ? "ano" : "anos")}`;
+}
 
 export function getInvitationTemplate(id: InvitationTemplateId): InvitationTemplateDefinition {
   const current = INVITATION_TEMPLATE_CATALOG.find((template) => template.id === id);
@@ -331,11 +339,10 @@ export function pintadinhaPortrait(template: InvitationTemplateDefinition, image
 /** First selection suggests a preset. Subsequent model changes may preserve independently chosen experiences. */
 export function designForTemplate(design: InvitationDesign, templateId: InvitationTemplateId, preserveExperience = false): InvitationDesign {
   const template = getInvitationTemplate(templateId);
-  return {
+  const next: InvitationDesign = {
     ...design,
     template: templateId,
     occasion: template.occasion,
-    accent: undefined,
     colors: { ...INVITATION_PALETTES[template.palette] },
     ornament: template.ornament,
     effect: preserveExperience ? design.effect : template.effect,
@@ -344,6 +351,8 @@ export function designForTemplate(design: InvitationDesign, templateId: Invitati
     ...(!preserveExperience && "backgroundMotion" in template && template.backgroundMotion ? { backgroundMotion: template.backgroundMotion } : {}),
     ...(!preserveExperience && "dateDisplay" in template && template.dateDisplay ? { dateDisplay: template.dateDisplay } : {}),
   };
+  delete next.accent;
+  return next;
 }
 
 export function invitationDesignForClient(value: unknown): InvitationDesign | null {

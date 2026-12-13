@@ -188,3 +188,9 @@ test("only the exact bundled Christmas vector is allowed as a new SVG cover",()=
  assert.equal(policy.allowedNewEventCover("/invite-assets/untrusted.svg"),false);
  assert.equal(policy.allowedNewEventCover("/invite-assets/natal.svg?x=1"),false);
 });
+
+
+test("bundled nested invitation covers pass server validation without allowing arbitrary SVG or traversal", () => {
+  for (const path of ["/invite-assets/infantil/galinha-pintadinha-quintal.webp", "/invite-assets/infantil/galinha-pintadinha-bolo.webp", "/invite-assets/infantil/princesa-real.svg", "/invite-assets/colecao/arco-palaciano.svg"]) assert.equal(policy.allowedNewEventCover(path), true, path);
+  for (const path of ["/invite-assets/infantil/unknown.svg", "/invite-assets/infantil/../natal.svg", "/invite-assets/infantil/galinha-pintadinha-bolo.webp?x=1", "/invite-assets/unknown.svg"]) assert.equal(policy.allowedNewEventCover(path), false, path);
+});

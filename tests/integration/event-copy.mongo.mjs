@@ -26,6 +26,10 @@ test("Mongo replica set: duplicating an event creates one draft, preserves bound
     const Member = load("models/OrganizationMemberDB.ts").default, Receipt = load("models/OrganizerEventCopyDB.ts").default;
     const Audit = load("models/AuditLogDB.ts").default, Config = load("models/EventTicketConfigDB.ts").default;
     stubs["lib/audit.ts"] = { recordAudit: async (entry, session) => { if (failAudit) throw Error("Synthetic audit failure"); return new Audit(entry).save({ session }); } };
+    // Exercise both product-launch configurations in this disposable test database.
+    // The production creation gate remains unchanged.
+    const launchGate = { ...load("lib/ticketing/creation-availability.ts"), TICKET_CREATION_PAUSED: true };
+    stubs["lib/ticketing/creation-availability.ts"] = launchGate;
     const { duplicateOrganizerEvent } = load("features/events/server/duplicate-event.ts");
     for (const model of Object.values(mongoose.models)) { await model.createCollection(); await model.init(); }
     const organization = await Organization.create({ name: "Copy fixture", active: true }), actorId = new mongoose.Types.ObjectId();
@@ -51,6 +55,12 @@ test("Mongo replica set: duplicating an event creates one draft, preserves bound
     failAudit = false;
     const ticketSource = await Event.create({ organizationId: organization._id, image: "/images/logo.png", eventName: "Ticket source", dateOfEvent: "2020-01-01", timeOfEvent: "10:00", addressOfEvent: "Local", city: "São Paulo", state: "SP", published: true, ticketingMode: true, ticketEndsAt: "2020-01-01T20:00:00Z" });
     await Config.create({ eventId: ticketSource._id, enabled: true, capacity: 20, allocated: 10, registrationClosesAt: new Date(), reviewedAt: new Date() });
+    const beforePausedCopy = await Event.countDocuments({});
+    const receiptsBeforePausedCopy = await Receipt.countDocuments({});
+    await assert.rejects(duplicateOrganizerEvent(scope, String(ticketSource._id), input), error => error.code === "TICKETING_COMING_SOON");
+    assert.equal(await Event.countDocuments({}), beforePausedCopy);
+    assert.equal(await Receipt.countDocuments({}), receiptsBeforePausedCopy);
+    launchGate.TICKET_CREATION_PAUSED = false;
     const ticketCopy = await duplicateOrganizerEvent(scope, String(ticketSource._id), input);
     const ticketDraft = await Event.findById(ticketCopy.id).lean();
     assert.equal(ticketDraft.ticketingMode, true); assert.equal(ticketDraft.published, false); assert.equal(ticketDraft.ticketEndsAt, null);

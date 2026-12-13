@@ -1093,7 +1093,7 @@ test("event capacity is organization scoped and preserves accounts without a sub
     "@/lib/admin-settings": { getPublicationCreditCost: async () => 1 },
     "@/models/BillingLedgerDB": { create: async () => [] },
     "@/models/CheckoutChargeDB": {
-      find: () => ({ session: () => ({ lean: async () => [] }) }),
+      find: () => ({ sort: () => ({ session: () => ({ lean: async () => [] }) }) }),
     },
     "@/models/EventPublicationDB": {},
     "@/models/RSVPDB": {},
@@ -1115,6 +1115,11 @@ test("event capacity is organization scoped and preserves accounts without a sub
       },
     },
     "@/models/EventDB": {
+      find(filter) {
+        assert.equal(filter.organizationId, orgId);
+        assert.equal(filter.published, false);
+        return { select: () => ({ sort: () => ({ limit: () => ({ session: transaction => { assert.equal(transaction, session); return { lean: async () => [] }; } }) }) }) };
+      },
       countDocuments(filter) {
         assert.equal(filter.organizationId, orgId);
         assert.equal(filter.archivedAt, null);
@@ -1131,7 +1136,7 @@ test("event capacity is organization scoped and preserves accounts without a sub
   count = 2;
   await billing.requireEventCapacity(orgId, session);
   subscription.expiresAt = new Date(0);
-  await assert.rejects(billing.requireEventCapacity(orgId, session), /rascunho atual/i);
+  await assert.rejects(billing.requireEventCapacity(orgId, session), error => error.code === "FREE_DRAFT_LIMIT_REACHED" && /rascunhos gratuitos/i.test(error.message));
   knownOrganization = false;
   await assert.rejects(billing.requireEventCapacity(orgId, session), /indisponível/i);
 });

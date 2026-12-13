@@ -2,10 +2,11 @@
 
 import { ControlButton, ControlSelect } from "@/components/ui/controls";
 import { useState, type CSSProperties } from "react";
-import { CalendarDays, Check, ChevronDown, MailOpen, RotateCcw } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, MailOpen, Play, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { InvitationOpening } from "@/components/invitation-opening";
+import { InvitationAmbientBackground } from "@/components/invitation-ambient-background";
 import { InvitationDateDisplay } from "@/components/invitation-appearance";
 import { dateStringInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import { INVITATION_BACKGROUND_MOTIONS, type InvitationDesign } from "@/lib/invitation-design";
@@ -32,6 +33,8 @@ const backgroundLabels: Record<InvitationDesign["backgroundMotion"], string> = {
 export function StudioExperienceSelectors({ design, onChange }: { design: InvitationDesign; onChange: (design: InvitationDesign) => void }) {
   const [dateOpen, setDateOpen] = useState(false);
   const [openingOpen, setOpeningOpen] = useState(false);
+  const [backgroundOpen, setBackgroundOpen] = useState(false);
+  const [backgroundReplay, setBackgroundReplay] = useState(0);
   const [date, setDate] = useState(design.dateDisplay);
   const [opening, setOpening] = useState(design.opening);
   const [sampleDate, setSampleDate] = useState("");
@@ -75,10 +78,31 @@ export function StudioExperienceSelectors({ design, onChange }: { design: Invita
     </div>
     <div className="space-y-2 sm:col-span-2">
       <label htmlFor="studio-background-motion" className="block text-sm font-semibold">Fundo animado</label>
-      <ControlSelect id="studio-background-motion" value={design.backgroundMotion} onChange={event=>onChange({...design,backgroundMotion:event.target.value as InvitationDesign["backgroundMotion"]})}>
-        {INVITATION_BACKGROUND_MOTIONS.map(value=><option key={value} value={value}>{backgroundLabels[value]}</option>)}
-      </ControlSelect>
-      <p className="text-xs text-app-ink-muted">Movimento contínuo, independente do modelo, da abertura e do efeito de confirmação.</p>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <ControlSelect className="min-w-0 flex-1 basis-36" id="studio-background-motion" value={design.backgroundMotion} onChange={event=>onChange({...design,backgroundMotion:event.target.value as InvitationDesign["backgroundMotion"]})}>
+          {INVITATION_BACKGROUND_MOTIONS.map(value=><option key={value} value={value}>{backgroundLabels[value]}</option>)}
+        </ControlSelect>
+        <Dialog open={backgroundOpen} onOpenChange={open=>{if(open)setBackgroundReplay(value=>value+1);setBackgroundOpen(open);}}>
+          <DialogTrigger render={<Button type="button" variant="outline" size="sm" disabled={design.backgroundMotion==="none"} className="shrink-0 whitespace-nowrap"/>}><Play aria-hidden="true" className="size-4"/>Testar efeito</DialogTrigger>
+          <DialogContent className="studio-visual-dialog">
+            <DialogHeader className="pr-9"><DialogTitle>{backgroundLabels[design.backgroundMotion]}</DialogTitle><DialogDescription>Veja como o efeito aparece no convite. O teste não altera suas configurações.</DialogDescription></DialogHeader>
+            <div className="relative isolate grid min-h-64 place-items-center overflow-hidden rounded-xl border border-app-line p-6 text-center" style={{background:design.colors.background,color:design.colors.text}}>
+              <div className="relative z-0 w-full max-w-xs space-y-2 rounded-xl p-6" style={sampleStyle}>
+                <p className="text-xs uppercase tracking-widest">Você está convidado</p>
+                <p className="text-2xl font-semibold">Uma celebração especial</p>
+                <p className="text-sm">Venha festejar com a gente!</p>
+              </div>
+              {backgroundOpen && <InvitationAmbientBackground key={backgroundReplay} mode={design.backgroundMotion}/>}
+            </div>
+            <p className="hidden text-xs text-app-ink-muted motion-reduce:block">Seu dispositivo está configurado para reduzir movimentos; a animação foi desativada.</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" onClick={()=>setBackgroundReplay(value=>value+1)}><RotateCcw aria-hidden="true"/>Testar novamente</Button>
+              <Button type="button" onClick={()=>setBackgroundOpen(false)}>Fechar</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+      <p className="text-xs text-app-ink-muted">Animação decorativa de curta duração, independente da abertura e do efeito de confirmação.</p>
     </div>
   </div>;
 }

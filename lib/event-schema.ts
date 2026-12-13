@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isBundledEventCover } from "@/lib/cloudinary-upload-policy";
 import {richDocumentSchema,richTextToPlain} from "@/lib/rich-text/document";
 import { isGoogleMapsUrl } from "@/lib/google-maps";
 
@@ -59,32 +60,10 @@ export function parseEventUpdate(body: unknown) {
   return { success: true as const, data };
 }
 
-// Only exact, checked-in nested artwork paths are accepted as local images.
-const bundledInvitationArtwork = new Set([
-  "/invite-assets/natal.svg",
-  "/invite-assets/infantil/princesa-real.svg",
-  "/invite-assets/infantil/sereia-encantada.svg",
-  "/invite-assets/infantil/jardim-das-fadas.svg",
-  "/invite-assets/infantil/unicornio-magico.svg",
-  "/invite-assets/infantil/fazendinha-musical.svg",
-  "/invite-assets/infantil/galinha-pintadinha-quintal.svg",
-  "/invite-assets/infantil/galinha-pintadinha-quintal.webp",
-  "/invite-assets/infantil/galinha-pintadinha-bolo.svg",
-  "/invite-assets/infantil/galinha-pintadinha-bolo.webp",
-  "/invite-assets/colecao/arco-palaciano.svg",
-  "/invite-assets/colecao/jardim-botanico.svg",
-  "/invite-assets/colecao/colo-de-nuvem.svg",
-  "/invite-assets/colecao/janela-do-quarto.svg",
-  "/invite-assets/colecao/primeiro-capitulo.svg",
-  "/invite-assets/colecao/dois-palpites.svg",
-  "/invite-assets/colecao/envelope-surpresa.svg",
-  "/invite-assets/colecao/dois-lados-da-historia.svg",
-]);
 
 export function validOrganizerImage(value: string) {
   // Exact bundled, first-party illustration; user-uploaded SVGs remain disallowed.
-  if (value === "/images/logo.png" || bundledInvitationArtwork.has(value)) return true;
-  if (/^\/invite-assets\/[a-z0-9-]+\.(?:jpg|png|webp)$/i.test(value)) return true;
+  if (isBundledEventCover(value)) return true;
   try {
     const image = new URL(value);
     return image.protocol === "https:" && !image.username && !image.password;
