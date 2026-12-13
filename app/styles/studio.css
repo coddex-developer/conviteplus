@@ -28,7 +28,7 @@
 /* Compact studio navigation: the stepper scrolls horizontally on narrow screens. */
 @media (max-width: 767px) {
   .studio-stepper { grid-template-columns: repeat(8, minmax(5.25rem, 1fr)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
-  .studio-panel input[type="time"] { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
+  .studio-panel input[type="time"] { min-width: 0; max-width: 100%; -webkit-appearance: auto; appearance: auto; }
   .studio-panel input[type="time"]::-webkit-date-and-time-value { min-height: 1.25em; text-align: left; }
 }
 
