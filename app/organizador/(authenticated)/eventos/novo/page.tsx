@@ -1,11 +1,10 @@
+import { BackLink } from "@/components/ui/back-link";
 import { TICKET_CREATION_PAUSED, TICKET_CREATION_MESSAGE } from "@/lib/ticketing/creation-availability";
 import { ticketValue } from "@/lib/ticketing/settings";
 import TicketEventForm from "@/components/organizer/ticket-event-form";
 import { OrganizerEventForm } from "@/components/organizer/organizer-event-form";
 import { InvitationStudio } from "@/components/organizer/invitation-studio";
 import { Suspense } from "react";
-import Link from "next/link";
-import { ArrowLeft, Sparkles } from "lucide-react";
 import { EventJourneyCard } from "@/components/organizer/event-journey-card";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import { featureEnabled } from "@/lib/feature-flags";
@@ -27,17 +26,16 @@ async function NewEvent({ searchParams }: { searchParams: Promise<{ modalidade?:
   if (modalidade === "convite") {
     if (studio) return <InvitationStudio organizationId={String(scope.organizationId)} />;
     return <section className="mx-auto max-w-3xl space-y-5">
-      <Link href="/organizador/eventos/novo" className="text-sm font-semibold text-app-brand-ink">← Escolher outra modalidade</Link>
-      <PageHeader eyebrow="Criação" title="Novo convite" description="Configure os detalhes da celebração e crie um rascunho." />
+      <BackLink href="/organizador/eventos/novo">Escolher outra modalidade</BackLink>
+      <PageHeader title="Novo convite" description="Configure os detalhes da celebração e crie um rascunho." />
       <OrganizerEventForm />
     </section>;
   }
   return <section className="mx-auto w-full min-w-0 max-w-6xl space-y-4 sm:space-y-6" data-event-journey-picker>
     <header className="relative isolate overflow-hidden rounded-app-xl px-1 py-2 sm:px-2">
-      <Link href="/organizador/eventos" className="mb-3 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-app-brand-ink"><ArrowLeft aria-hidden="true" className="size-4"/>Meus eventos</Link>
-      <p className="mb-2 flex w-fit items-center gap-1.5 rounded-full bg-app-brand-soft px-3 py-1.5 text-xs font-semibold text-app-brand-ink"><Sparkles aria-hidden="true" className="size-4"/>Nova criação</p>
-      <h1 className="font-heading text-[clamp(1.65rem,5vw,2.5rem)] font-bold leading-tight tracking-tight text-app-ink">Criar novo evento</h1>
-      <p className="mt-2 text-sm leading-relaxed text-app-ink-muted sm:text-base">Escolha o tipo de jornada e comece agora.</p>
+      <BackLink href="/organizador/eventos" className="mb-3">Meus eventos</BackLink>
+      <h1 className="font-heading text-[clamp(1.65rem,5vw,2.5rem)] font-bold leading-tight tracking-tight text-app-ink">Novo evento</h1>
+      <p className="mt-2 text-sm leading-relaxed text-app-ink-muted sm:text-base">Escolha como deseja criar seu evento.</p>
     </header>
     {modalidade === "ingressos" && !ticketing && !TICKET_CREATION_PAUSED && <p role="alert" className="rounded-xl border border-app-line p-4 text-sm">{unavailable}</p>}
     <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
