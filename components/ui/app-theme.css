@@ -474,3 +474,87 @@ html.cp-theme-reveal::view-transition-new(root) { z-index: 2; animation: cp-them
 .cp-app-theme .cp-event-primary {background:var(--app-event-primary);color:var(--app-event-action-bg);border-color:var(--app-event-art-fill);}
 .cp-app-theme .cp-event-primary:hover {background:var(--app-event-primary-hover);color:var(--app-event-action-bg);}
 .cp-app-theme .cp-event-published {background:var(--app-event-published-bg);color:var(--app-event-published-ink);}
+
+/* Named subscription tiers, matching the public catalogue, in every application theme. */
+.cp-app-theme .cp-plan-bronze {
+  --app-plan-line: #dcb699;
+  --app-plan-gradient-start: #ffe4d0;
+  --app-plan-gradient-middle: #fff7ef;
+  --app-plan-gradient-end: #eac4a5;
+  --app-plan-ink: #63331d;
+  --app-plan-price: #773c22;
+  --app-plan-check-bg: #fbe7d6;
+  --app-plan-check-ink: #773c22;
+  --app-plan-action: #854724;
+  --app-plan-action-hover: #673417;
+  --app-plan-action-ink: #ffffff;
+}
+.cp-app-theme[data-theme="dark"] .cp-plan-bronze {
+  --app-plan-line: #996445;
+  --app-plan-gradient-start: #422719;
+  --app-plan-gradient-middle: #39251f;
+  --app-plan-gradient-end: #583421;
+  --app-plan-ink: #ffe9d9;
+  --app-plan-price: #f6c5a5;
+  --app-plan-check-bg: #573727;
+  --app-plan-check-ink: #ffd1b1;
+  --app-plan-action: #a55d36;
+  --app-plan-action-hover: #b97048;
+  --app-plan-action-ink: #ffffff;
+}
+@media (prefers-color-scheme:dark) {
+  .cp-app-theme[data-theme="system"] .cp-plan-bronze {
+  --app-plan-line: #996445;
+  --app-plan-gradient-start: #422719;
+  --app-plan-gradient-middle: #39251f;
+  --app-plan-gradient-end: #583421;
+  --app-plan-ink: #ffe9d9;
+  --app-plan-price: #f6c5a5;
+  --app-plan-check-bg: #573727;
+  --app-plan-check-ink: #ffd1b1;
+  --app-plan-action: #a55d36;
+  --app-plan-action-hover: #b97048;
+  --app-plan-action-ink: #ffffff;
+}
+}
+.cp-app-theme .cp-plan-silver {
+  --app-plan-line: #b8c7d9;
+  --app-plan-gradient-start: #e4ecf6;
+  --app-plan-gradient-middle: #f6f9fc;
+  --app-plan-gradient-end: #ccd8e6;
+  --app-plan-ink: #32465c;
+  --app-plan-price: #40546d;
+  --app-plan-check-bg: #e4ecf6;
+  --app-plan-check-ink: #40546d;
+  --app-plan-action: #435b76;
+  --app-plan-action-hover: #31465f;
+  --app-plan-action-ink: #ffffff;
+}
+.cp-app-theme[data-theme="dark"] .cp-plan-silver {
+  --app-plan-line: #64778f;
+  --app-plan-gradient-start: #26364b;
+  --app-plan-gradient-middle: #202b3b;
+  --app-plan-gradient-end: #384c64;
+  --app-plan-ink: #eaf2fc;
+  --app-plan-price: #c3d4e7;
+  --app-plan-check-bg: #394d65;
+  --app-plan-check-ink: #e0ebf9;
+  --app-plan-action: #435b76;
+  --app-plan-action-hover: #526c89;
+  --app-plan-action-ink: #ffffff;
+}
+@media (prefers-color-scheme:dark) {
+  .cp-app-theme[data-theme="system"] .cp-plan-silver {
+  --app-plan-line: #64778f;
+  --app-plan-gradient-start: #26364b;
+  --app-plan-gradient-middle: #202b3b;
+  --app-plan-gradient-end: #384c64;
+  --app-plan-ink: #eaf2fc;
+  --app-plan-price: #c3d4e7;
+  --app-plan-check-bg: #394d65;
+  --app-plan-check-ink: #e0ebf9;
+  --app-plan-action: #435b76;
+  --app-plan-action-hover: #526c89;
+  --app-plan-action-ink: #ffffff;
+}
+}
