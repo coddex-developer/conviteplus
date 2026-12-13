@@ -5,7 +5,8 @@ import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, CalendarDays, CheckCircle2, Ticket, UsersRound } from "lucide-react";
-import { PremiumCrown } from "@/components/ui/premium-crown";
+import { PlanArtwork } from "@/components/billing/plan-artwork";
+import { monthlyPlanAppearance } from "@/lib/billing/plan-appearance";
 import { CreditCoins } from "@/components/ui/credit-coins";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { CheckoutButton } from "@/components/billing/checkout-button";
@@ -43,13 +44,13 @@ async function Billing() {
         <Link href="/organizador/assinatura/pagamentos" className={buttonVariants({ variant: "outline" })}>Histórico de pagamentos</Link>
       </div>
       {active && row ? (
-        <section className="overflow-hidden rounded-[2rem] border border-app-brand/15 bg-app-surface shadow-app-sm">
-          <div className="relative isolate overflow-hidden bg-app-brand-soft p-6 sm:p-9">
-            <span aria-hidden="true" className="absolute -right-10 -top-16 size-64 rounded-full border-[24px] border-app-brand/10" />
+        <section className={`overflow-hidden rounded-[2rem] border bg-app-surface shadow-app-sm cp-plan-${monthlyPlanAppearance(row.planName)} cp-plan-card`}>
+          <div className="relative isolate overflow-hidden cp-plan-banner p-6 sm:p-9">
+            <span aria-hidden="true" className="absolute -right-10 -top-16 size-64 rounded-full border-[24px] border-current/10" />
             <div className="relative max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-full bg-app-surface px-3 py-1.5 text-xs font-semibold text-app-success-ink"><CheckCircle2 className="size-4" />{scheduled ? "Cancelamento programado" : "Plano em uso"}</span>
-              <h2 className="mt-4 flex flex-wrap items-center gap-3 font-heading text-4xl font-semibold text-app-brand-ink"><PremiumCrown size={42} /> {row.planName}</h2>
-              <p className="mt-3 max-w-lg text-sm leading-6 text-app-brand-ink">Você tem acesso aos benefícios da sua assinatura.{hasCredits && " Seus créditos avulsos ficam guardados enquanto o plano estiver ativo."}</p>
+              <h2 className="mt-4 flex flex-wrap items-center gap-3 font-heading text-4xl font-semibold"><PlanArtwork name={row.planName} size={56} /> {row.planName}</h2>
+              <p className="mt-3 max-w-lg text-sm leading-6">Você tem acesso aos benefícios da sua assinatura.{hasCredits && " Seus créditos avulsos ficam guardados enquanto o plano estiver ativo."}</p>
               <p className="mt-5 font-heading text-2xl font-semibold">{formatBrl(row.priceCents)} <span className="text-sm font-normal">/ mês</span></p>
             </div>
           </div>
@@ -60,7 +61,7 @@ async function Billing() {
           </div>
           {row.pendingPlanName && row.pendingChangeEffectiveAt && <div className="mx-6 mb-4 rounded-app-lg bg-app-warning-soft p-4 text-sm text-app-warning-ink"><strong>Alteração programada: {row.pendingPlanName}</strong><p className="mt-1">Prevista para {formatDateTimeInTimeZone(row.pendingChangeEffectiveAt)}{row.pendingPriceCents != null ? ` · ${formatBrl(row.pendingPriceCents)} por mês` : ""}. Os benefícios e o preço atuais seguem válidos até essa data.</p></div>}
           <div className="flex flex-wrap items-center gap-3 border-t border-app-line px-6 py-4 sm:px-8">
-            {canRenew && row && renewalMode && <CheckoutButton planId={String(row.planId)} monthly testMode={renewalMode === "test"} renewal />}
+            {canRenew && row && renewalMode && <CheckoutButton planId={String(row.planId)} monthly testMode={renewalMode === "test"} renewal appearance={monthlyPlanAppearance(row.planName)} />}
             {!scheduled && owner && <><SubscriptionManagementDialog planName={row.planName} coverageUntil={row.expiresAt} /><SubscriptionManagementDialog planName={row.planName} coverageUntil={row.expiresAt} cancelOnly /></>}
             {!scheduled && !owner && <p className="text-sm text-app-ink-muted">Somente o proprietário da organização pode alterar ou cancelar a assinatura.</p>}
             {scheduled && <p className="text-sm text-app-ink-muted">Você poderá contratar novamente após o fim da cobertura atual.</p>}
