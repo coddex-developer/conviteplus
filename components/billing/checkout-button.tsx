@@ -1,10 +1,11 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import type { PlanAppearance } from "@/lib/billing/plan-appearance";
 import { Button } from "@/components/ui/button";
 import { PendingCheckoutDialog, type PendingCheckout } from "@/components/billing/pending-checkout-dialog";
 
-export function CheckoutButton({ planId, monthly, renewal = false, appearance }: { planId: string; monthly: boolean; testMode: boolean; renewal?: boolean; appearance?: "gold" | "violet" }) {
+export function CheckoutButton({ planId, monthly, renewal = false, appearance }: { planId: string; monthly: boolean; testMode: boolean; renewal?: boolean; appearance?: PlanAppearance }) {
   const inFlight=useRef(false);
   const [pending, setPending] = useState(false);
   const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(null);
@@ -48,7 +49,7 @@ export function CheckoutButton({ planId, monthly, renewal = false, appearance }:
   return <>
   <form onSubmit={event=>{void open(event);}} className="space-y-3">
     {message && <p role="alert" className="text-sm text-app-danger-ink">{message}</p>}
-    <Button type="submit" disabled={pending} size="lg" className={`w-full ${appearance === "gold" ? "cp-plan-gold cp-plan-purchase" : appearance === "violet" ? "cp-plan-violet cp-plan-purchase" : ""}`}>
+    <Button type="submit" disabled={pending} size="lg" className={`w-full ${appearance ? `cp-plan-${appearance} cp-plan-purchase` : ""}`}>
       {pending ? "Abrindo checkout…" : label}
     </Button>
   </form>
