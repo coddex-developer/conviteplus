@@ -26,6 +26,9 @@ test("all fifteen destinations are unique and point to existing pages",()=>{
 test("legacy redirect URL remains available but is not duplicated in menu",()=>{
  assert.equal(eventDestinationHref(id,"studioLegacy"),base+"/personalizar");
  assert.ok(!ids(nav()).includes("studioLegacy"));
+ assert.equal(eventDestinationHref(id,"report"),base+"/relatorio");
+ assert.ok(!ids(nav()).includes("report"));
+ assert.ok(!ids(nav({mode:"ticket"})).includes("report"));
 });
 test("RSVP and ticket menus do not mix product-specific destinations",()=>{
  const rsvp=ids(nav()),ticket=ids(nav({mode:"ticket"}));
@@ -52,8 +55,8 @@ test("unknown or unverified scope and invalid IDs fail closed",()=>{
  assert.equal(eventDestinationHref("bad","overview"),null);
  assert.deepEqual(ids(nav({mode:"ticket",capabilities:Object.create({manageTickets:true})})),["overview"]);
 });
-test("archived navigation exposes only explicitly authorized read-only reporting",()=>{
- assert.deepEqual(ids(nav({archived:true})),["overview","report"]);
- assert.deepEqual(ids(nav({archived:true,mode:"ticket"})),["overview","report"]);
+test("archived navigation exposes only the overview",()=>{
+ assert.deepEqual(ids(nav({archived:true})),["overview"]);
+ assert.deepEqual(ids(nav({archived:true,mode:"ticket"})),["overview"]);
  assert.deepEqual(ids(nav({archived:true,capabilities:{}})),["overview"]);
 });
