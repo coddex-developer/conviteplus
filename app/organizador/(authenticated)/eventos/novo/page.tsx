@@ -42,7 +42,6 @@ async function NewEvent({ searchParams }: { searchParams: Promise<{ modalidade?:
       <EventJourneyCard kind="invitation" href="/organizador/eventos/novo?modalidade=convite" />
       <EventJourneyCard kind="ticket" comingSoon={TICKET_CREATION_PAUSED} initiallyOpen={TICKET_CREATION_PAUSED && modalidade === "ingressos"} href={ticketing ? "/organizador/eventos/novo?modalidade=ingressos" : undefined} unavailableReason={ticketing ? undefined : unavailable}/>
     </div>
-    <p className="text-xs leading-relaxed text-app-ink-muted sm:text-sm">Os rascunhos não consomem créditos de publicação. A publicação e a abertura de inscrições acontecem somente depois da sua revisão.</p>
   </section>;
 }
 export default function Page(props: { searchParams: Promise<{ modalidade?: string }> }) {
