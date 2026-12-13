@@ -21,13 +21,14 @@ export const metadata: Metadata = {
 };
 
 
+const weddingPreview = "/images/home/wedding-invitation-preview.avif";
 const examples = [
-  { title: "Casamentos", image: "/invite-assets/colecao/jardim-botanico.svg" },
-  { title: "Aniversários", image: "/invite-assets/colecao/envelope-surpresa.svg" },
-  { title: "Chá de bebê", image: "/invite-assets/colecao/colo-de-nuvem.svg" },
-  { title: "Festas infantis", image: "/invite-assets/infantil/jardim-das-fadas.svg" },
-  { title: "Chá revelação", image: "/invite-assets/colecao/dois-palpites.svg" },
-  { title: "Festas temáticas", image: "/invite-assets/infantil/unicornio-magico.svg" },
+  { title: "Casamentos", headline: "Uma celebração especial", detail: "Celebre o amor em cada detalhe.", photo: "/invite-assets/casal.jpg", date: "12 • JUN • 2027", theme: "wedding" },
+  { title: "Aniversários", headline: "Mariana faz 30!", detail: "Uma festa do seu jeito.", photo: "/invite-assets/bolo.jpg", date: "18 • JUL • 2027", theme: "birthday" },
+  { title: "Chá de bebê", headline: "À espera de Noah", detail: "O amor cresce a cada dia.", photo: "/invite-assets/ursinho.jpg", date: "22 • AGO • 2027", theme: "baby" },
+  { title: "Festas infantis", headline: "Luna faz 5!", detail: "Uma aventura cheia de magia.", photo: "/invite-assets/baloes.jpg", date: "05 • SET • 2027", theme: "kids" },
+  { title: "Chá revelação", headline: "Menino ou menina?", detail: "Compartilhe a surpresa.", photo: "/invite-assets/colecao/dois-palpites.svg", date: "10 • OUT • 2027", theme: "reveal" },
+  { title: "Formaturas", headline: "Uma nova conquista", detail: "Celebre um novo capítulo.", photo: "/invite-assets/formatura.jpg", date: "11 • DEZ • 2027", theme: "graduation" },
 ];
 const steps = [
   { title: "Crie seu convite", text: "Escolha um estilo e personalize com os detalhes do evento.", image: "/images/home/personalize.svg" },
@@ -46,8 +47,20 @@ function CreateLink({ children = "Criar meu convite" }: { children?: string }) {
 function Brand() {
   return <Link href="/" className="cp-home-brand" aria-label="ConvitePlus, início"><BrandLogo icon alt="" width={40} height={40} className="cp-home-brand-icon"/><span>Convite<span>Plus</span></span></Link>;
 }
-function Gallery({ duplicate = false }: { duplicate?: boolean }) {
-  return <div className="cps-gallery-track" aria-hidden={duplicate || undefined}>{examples.map(item => <figure key={item.title} className="cps-gallery-item"><div className="cps-gallery-art"><Image src={item.image} alt={duplicate ? "" : item.title} fill sizes="(max-width: 600px) 160px, 235px" unoptimized/></div><figcaption>{item.title}</figcaption></figure>)}</div>;
+function Gallery() {
+  return <div className="cps-model-stack" aria-label="Inspirações de convites digitais">
+    {examples.map(item => <article key={item.theme} className="cps-model-card" data-model-theme={item.theme}>
+      <div className="cps-model-backdrop" aria-hidden="true"><Image src={item.photo} alt="" fill sizes="(max-width: 800px) 92vw, 850px" unoptimized={item.photo.endsWith(".svg")}/></div>
+      <div className="cps-model-copy"><p className="cps-model-kicker">Convite digital</p><h3>{item.title}</h3><p>{item.detail}</p></div>
+      <div className="cps-model-preview">
+        {item.theme === "wedding" ? <Image src={weddingPreview} width={280} height={556} alt="Prévia do convite Uma celebração especial, com a fotografia do casal, data e local" className="cps-model-screenshot" unoptimized/> :
+          <div className="cps-model-invite">
+            <div className="cps-model-invite-photo"><Image src={item.photo} alt="" fill sizes="220px" unoptimized={item.photo.endsWith(".svg")}/></div>
+            <div className="cps-model-invite-copy"><small>Você é nosso convidado!</small><strong>{item.headline}</strong><span>{item.date}</span><span className="cps-model-invite-rsvp">Confirme sua presença</span></div>
+          </div>}
+      </div>
+    </article>)}
+  </div>;
 }
 export default function Home() {
   return <main className="cp-home cp-sales">
@@ -69,9 +82,9 @@ export default function Home() {
         </div>
         <div className="cps-hero-visual">
           <div className="cps-hero-bg"><Image src="/invite-assets/casal.jpg" alt="Casal celebrando seu casamento" fill priority sizes="(max-width: 800px) 90vw, 50vw"/></div>
-          <div className="cps-phone cp-hero-photo"><Image src="/invite-assets/colecao/jardim-botanico.svg" alt="Arte de inspiração para convite digital" fill sizes="240px" unoptimized/></div>
+          <div className="cps-phone cp-hero-photo"><Image src={weddingPreview} alt="Prévia do convite Uma celebração especial com foto do casal" fill sizes="(max-width: 480px) 145px, 240px" priority unoptimized/></div>
           <div className="cps-hero-badge cp-hero-tag"><Check size={22} aria-hidden="true"/><div><strong>Presença confirmada</strong><small>Respostas em um só lugar</small></div></div>
-          <span className="cps-visual-label">Composição ilustrativa</span>
+          <span className="cps-visual-label">Prévia ilustrativa</span>
         </div>
       </div>
       <div className="cp-home-wrap cps-benefit-line"><span><Check size={16}/> Sem precisar de designer</span><span><Check size={16}/> Compartilhamento por link</span><span><Check size={16}/> Confirmação de presença</span></div>
@@ -88,9 +101,9 @@ export default function Home() {
       </div>
     </div></section>
     <section id="modelos" className="cp-home-section cps-gallery"><div className="cp-home-wrap cps-section-intro">
-      <p className="cp-home-kicker">Um estilo para cada momento</p><h2 className="cp-home-heading">Encontre a inspiração para seu evento.</h2><p className="cp-home-lead">Do casamento à festa infantil, deixe cada detalhe com a sua identidade.</p>
-    </div><div className="cps-gallery-window" tabIndex={0} role="region" aria-label="Galeria de inspirações, deslize para explorar"><div className="cps-gallery-flow"><Gallery/><Gallery duplicate/></div></div>
-    <div className="cp-home-wrap cps-gallery-bottom"><CreateLink>Criar com meu estilo</CreateLink><small>Artes ilustrativas da coleção de convites.</small></div></section>
+      <p className="cp-home-kicker">Um estilo para cada momento</p><h2 className="cp-home-heading">Encontre a inspiração para seu evento.</h2><p className="cp-home-lead">Veja como seu convite pode ficar. Role para descobrir cada ocasião.</p>
+    </div><div className="cp-home-wrap"><Gallery/></div>
+    <div className="cp-home-wrap cps-gallery-bottom"><CreateLink>Criar com meu estilo</CreateLink><small>Exemplos ilustrativos de personalização.</small></div></section>
     <section id="como-funciona" className="cp-home-section cp-home-steps cps-steps"><div className="cp-home-wrap">
       <div className="cps-section-intro"><p className="cp-home-kicker">Simples de verdade</p><h2 className="cp-home-heading">Seu convite em três passos.</h2></div>
       <div className="cp-step-grid">{steps.map((step,index)=><article key={step.title} className="cp-step"><Image src={step.image} alt="" width={560} height={340} unoptimized className="cp-step-image"/><div className="cp-step-content"><span className="cp-step-num">0{index+1}</span><h3>{step.title}</h3><p>{step.text}</p></div></article>)}</div>

@@ -81,7 +81,10 @@ test("public homepage preserves native scrolling and omits retired sections",asy
   await expect(page.locator(".cp-home-hero")).toHaveAttribute("data-motion","false");
   await expect(page.getByRole("button",{name:"Pausar animações",exact:true})).toBeHidden();
   await expect(page.locator(".cp-home canvas,.cp-demo,#benefits")).toHaveCount(0);
-  await expect(page.locator(".cps-gallery-track:not([aria-hidden=true]) .cps-gallery-item")).toHaveCount(6);
+  await expect(page.locator(".cps-model-stack .cps-model-card")).toHaveCount(6);
+  await expect(page.locator(".cps-model-card").first()).toHaveCSS("position","relative");
+  await expect(page.locator(".cps-gallery-window")).toHaveCount(0);
+  await expect.poll(()=>page.locator(".cps-phone img").evaluate(element=>{const image=element as HTMLImageElement;return image.complete&&image.naturalWidth===280;})).toBe(true);
   await expect(page.locator(".cp-hero-photo")).toBeVisible();
   await expect.poll(()=>page.locator(".cps-hero-bg img").evaluate(element=>{const image=element as HTMLImageElement;return image.complete&&image.naturalWidth>0;})).toBe(true);
   await page.locator("#faq").scrollIntoViewIfNeeded();
@@ -101,8 +104,10 @@ test("homepage GSAP motion respects pause and reduced motion",async({page})=>{
   await page.emulateMedia({reducedMotion:"no-preference"});
   await page.goto("/");
   await expect(page.locator(".cp-home-hero")).toHaveAttribute("data-motion","true");
+  if(await page.evaluate(()=>innerHeight>=520)) await expect(page.locator(".cps-model-card").first()).toHaveCSS("position","sticky");
   await page.getByRole("button",{name:"Pausar animações",exact:true}).click();
   await expect(page.locator(".cp-home-hero")).toHaveAttribute("data-motion","false");
+  await expect(page.locator(".cps-model-card").first()).toHaveCSS("position","relative");
   await expect(page.locator(".cp-home h1")).toBeVisible();
   await page.getByRole("button",{name:"Retomar animações",exact:true}).click();
   await expect(page.locator(".cp-home-hero")).toHaveAttribute("data-motion","true");
