@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, LogOut, Menu, Search, UserRound, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Menu, Search, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLogo } from "@/components/brand-logo";
 import { ControlButton } from "@/components/ui/controls";
 import { ThemeMenu } from "@/components/ui/app-theme";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AppShellSearch } from "./app-shell-search";
-import { activeShellHref, shellDestinations, type AppRole, type ShellNavigation } from "./app-shell-navigation";
+import { activeShellHref, shellDestinations, type AppRole, type ShellLink, type ShellNavigation } from "./app-shell-navigation";
 
 type Profile = { name: string; email?: string | null; picture?: string | null };
 type Modal = "menu" | "search" | "account";
@@ -48,6 +48,51 @@ function Navigation({ navigation, activeHref, compact = false, onNavigate }: {
         <Icon aria-hidden="true" className="size-[18px] shrink-0" /><span className={compact ? "sr-only" : ""}>{name}</span>
       </Link>)}
     </div>)}
+  </nav>;
+}
+
+/** Admin-only accordion. Other roles retain their existing navigation. */
+function AdminNavigation({ navigation, activeHref, compact = false, onNavigate }: {
+  navigation: ShellNavigation; activeHref?: string; compact?: boolean; onNavigate?: () => void;
+}) {
+  const id = useId();
+  const activeGroup = navigation.groups.find(group => group.icon && group.items.some(item => item.href === activeHref))?.label ?? null;
+  // A newly selected route reveals its own section; explicit toggles may collapse it.
+  const [selection, setSelection] = useState<{ href?: string; group: string | null }>({ href: activeHref, group: activeGroup });
+  const expanded = selection.href === activeHref ? selection.group : activeGroup;
+  function itemLink({ href, label, icon: Icon }: ShellLink, nested = false) {
+    const active = activeHref === href;
+    return <Link key={href} href={href} onClick={onNavigate} title={compact ? label : undefined}
+      aria-current={active ? "page" : undefined}
+      className={`flex min-h-11 min-w-0 items-center rounded-app-lg text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-app-ring ${compact ? "justify-center px-1" : "gap-2.5 px-3"} ${active ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink"} ${nested && !compact ? "min-h-11" : ""}`}>
+      <Icon aria-hidden="true" className="size-[18px] shrink-0" />
+      <span className={compact ? "sr-only" : "min-w-0 flex-1 leading-snug"}>{label}</span>
+      {active && !compact && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-app-brand" />}
+    </Link>;
+  }
+  return <nav aria-label="Navegação principal" data-admin-accordion className="space-y-2">
+    {navigation.groups.map(({ label, items, icon: GroupIcon }, index) => {
+      if (!GroupIcon) return <div key={label} data-shell-group className="space-y-1 border-b border-app-line pb-3">
+        {!compact && <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-app-ink-muted">{label}</p>}
+        {items.map(item => itemLink(item))}
+      </div>;
+      const open = expanded === label;
+      const containsActive = activeGroup === label;
+      const panelId = id + "-group-" + index;
+      return <div key={label} data-shell-group className="min-w-0">
+        <ControlButton type="button" aria-expanded={open} aria-controls={panelId}
+          aria-label={label} title={compact ? label : undefined}
+          onClick={() => setSelection({ href: activeHref, group: open ? null : label })}
+          className={`flex min-h-11 w-full min-w-0 items-center rounded-app-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-app-ring ${compact ? "justify-center px-1" : "gap-2.5 px-3 text-left"} ${containsActive ? "bg-app-brand-soft text-app-brand-ink" : open ? "bg-app-surface-muted text-app-ink" : "text-app-ink-muted hover:bg-app-surface-muted hover:text-app-ink"}`}>
+          <GroupIcon aria-hidden="true" className="size-[18px] shrink-0" />
+          <span className={compact ? "sr-only" : "min-w-0 flex-1 leading-snug"}>{label}</span>
+          {!compact && <ChevronDown aria-hidden="true" className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />}
+        </ControlButton>
+        <div id={panelId} hidden={!open} className={compact ? "mt-1 space-y-1" : "ml-4 mt-1 space-y-0.5 border-l border-app-line pl-2"}>
+          {items.map(item => itemLink(item, true))}
+        </div>
+      </div>;
+    })}
   </nav>;
 }
 
@@ -120,7 +165,7 @@ export function AppShell({ role, navigation, children, notifications, profile, o
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-4">
         {!compact && summary ? <div className="space-y-2 px-1">{summary}</div> : null}
-        <Navigation navigation={navigation} activeHref={activeHref} compact={compact} />
+        {role === "admin" ? <AdminNavigation navigation={navigation} activeHref={activeHref} compact={compact} /> : <Navigation navigation={navigation} activeHref={activeHref} compact={compact} />}
       </div>
       {role === "organizer" ? <div className="shrink-0 space-y-2 border-t border-app-line p-3">
         {compact ? compactSidebarAccount : sidebarAccount}
@@ -151,11 +196,22 @@ export function AppShell({ role, navigation, children, notifications, profile, o
       {navigation.quickLinks.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={close} aria-label={label} aria-current={activeHref === href ? "page" : undefined} className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-app-lg px-0.5 text-[10px] font-semibold ${activeHref === href ? "bg-app-brand-soft text-app-brand-ink" : "text-app-ink-muted"}`}><Icon aria-hidden="true" className="size-[18px]" /><span className="max-w-full text-center leading-tight">{href === navigation.home ? "Início" : role === "admin" && href === "/admin/planos" ? "Planos" : role === "admin" && href === "/admin/organizadores" ? "Orgs." : role === "admin" && href === "/admin/configuracoes" ? "Ajustes" : label}</span></Link>)}
     </nav>
     <Dialog open={isOpen("menu")} onOpenChange={next => !next && close()}>
-      <DialogContent finalFocus={menuButton} onClick={closeOnLink} showCloseButton={false} className="left-0 top-0 h-dvh max-h-dvh w-[min(22rem,calc(100%-2rem))] translate-x-0 translate-y-0 content-start rounded-l-none rounded-r-2xl sm:max-w-sm">
-        <DialogHeader><div className="flex items-center justify-between gap-2"><DialogTitle>Menu de navegação</DialogTitle><ControlButton type="button" aria-label="Fechar menu" onClick={close} className="inline-flex size-11 shrink-0 items-center justify-center rounded-app-lg hover:bg-app-surface-muted"><X aria-hidden="true" className="size-5" /></ControlButton></div><DialogDescription>{organization || navigation.title}</DialogDescription></DialogHeader>
-        {summary}
-        <Navigation navigation={navigation} activeHref={activeHref} onNavigate={close} />
-        {role === "organizer" && <div className="space-y-2 border-t border-app-line pt-3">{sidebarAccount}<ControlButton type="button" disabled={loggingOut} onClick={() => void logout()} className="flex min-h-11 w-full items-center gap-3 rounded-app-lg px-3 text-sm font-medium text-app-ink-muted hover:bg-app-surface-muted disabled:opacity-60"><LogOut aria-hidden="true" className="size-5 shrink-0" />{loggingOut ? "Saindo…" : "Sair da conta"}</ControlButton></div>}
+      <DialogContent finalFocus={menuButton} onClick={closeOnLink} showCloseButton={false}
+        className={`left-0 top-0 h-dvh max-h-dvh w-[min(22rem,calc(100%-2rem))] translate-x-0 translate-y-0 rounded-l-none rounded-r-2xl sm:max-w-sm ${role === "admin" ? "flex flex-col gap-0 overflow-hidden p-0" : "content-start"}`}>
+        <DialogHeader className={role === "admin" ? "shrink-0 gap-0 border-b border-app-line px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]" : undefined}>
+          <div className="flex items-center justify-between gap-2"><DialogTitle>Menu de navegação</DialogTitle><ControlButton type="button" aria-label="Fechar menu" onClick={close} className="inline-flex size-11 shrink-0 items-center justify-center rounded-app-lg hover:bg-app-surface-muted"><X aria-hidden="true" className="size-5" /></ControlButton></div>
+          <DialogDescription>{organization || navigation.title}</DialogDescription>
+        </DialogHeader>
+        {role === "admin" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]" data-admin-menu-scroll>
+            {summary}
+            <AdminNavigation navigation={navigation} activeHref={activeHref} onNavigate={close} />
+          </div>
+        ) : <>
+          {summary}
+          <Navigation navigation={navigation} activeHref={activeHref} onNavigate={close} />
+          {role === "organizer" && <div className="space-y-2 border-t border-app-line pt-3">{sidebarAccount}<ControlButton type="button" disabled={loggingOut} onClick={() => void logout()} className="flex min-h-11 w-full items-center gap-3 rounded-app-lg px-3 text-sm font-medium text-app-ink-muted hover:bg-app-surface-muted disabled:opacity-60"><LogOut aria-hidden="true" className="size-5 shrink-0" />{loggingOut ? "Saindo…" : "Sair da conta"}</ControlButton></div>}
+        </>}
       </DialogContent>
     </Dialog>
     <Dialog open={isOpen("account")} onOpenChange={next => !next && close()}>
