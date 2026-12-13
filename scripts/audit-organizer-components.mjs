@@ -21,7 +21,7 @@ function load(file) { if (cache.has(file))
     const compiler = await compile('@import "./app/globals.css";\n@import "./components/ui/foundation/foundation.css";\n@import "./components/ui/app-theme.css";\n@import "./components/ui/controls.css";', { base: root, onDependency: () => { } });
     const css = compiler.build(scanner.scan());
     const { OrganizerEventsManager } = load(path.join(root, 'components/organizer/organizer-events-manager.tsx'));
-    const { OrganizerEventReport } = load(path.join(root, 'components/organizer/organizer-event-report.tsx'));
+    const { OrganizerEventOverviewActions } = load(path.join(root, 'components/organizer/organizer-event-report.tsx'));
     const { OrganizerFinancialOverview } = load(path.join(root, 'components/organizer/organizer-financial-overview.tsx'));
     const { EventNextSteps } = load(path.join(root, 'components/organizer/event-next-steps.tsx'));
     const { AppPage } = load(path.join(root, 'components/ui/app-surfaces.tsx'));
@@ -31,7 +31,7 @@ function load(file) { if (cache.has(file))
     const fixtures = [
         { name: 'eventos', view: React.createElement(OrganizerEventsManager, { events, filters: { q: '', etapa: 'todos', modalidade: 'todos', archived: false }, total: 35, nextCursor: id }) },
         { name: 'proximo-passo', view: React.createElement(AppPage, { as: 'section', className: 'space-y-5' }, React.createElement(PageHeader, { title: 'Uma nova celebração', description: 'Visão geral do evento' }), React.createElement(EventNextSteps, { input: { id, ticket: false, archived: false, ended: false, publication: 'draft', detailsReady: true, coverReady: false } })) },
-        { name: 'relatorio', view: React.createElement(OrganizerEventReport, { data: { id, eventName: 'Festival de música independente', dateOfEvent: '2026-01-15', timeOfEvent: '18:00', ticket: true, ended: true, archived: false, counts: { issued: 40, used: 170, reserved: 5, cancelled: 8 }, companions: 0, total: 223, minDate: '2026-12-09' } }) },
+        { name: 'acoes-evento', view: React.createElement(OrganizerEventOverviewActions, { data: { id, eventName: 'Festival de música independente', ticket: true, archived: false, minDate: '2026-12-09' } }) },
         { name: 'recebimentos', view: React.createElement(AppPage, { as: 'section', className: 'space-y-5' }, React.createElement(PageHeader, { title: 'Recebimentos', description: 'Acompanhe valores, pedidos e a conta que recebe suas vendas.' }), React.createElement(OrganizerFinancialOverview, { testMode: true, totals: { approvedGross: 123456, net: 105000, released: 70000, pending: 35000, commission: 9876, providerFees: 8400, refunds: 4500, disputes: 10000, review: 2, unknown: 3, missingFees: 1 } })) }
     ];
     const out = process.env.ORGANIZER_PREVIEW_OUTPUT || path.join(root, 'test-results', 'organizer-components');
