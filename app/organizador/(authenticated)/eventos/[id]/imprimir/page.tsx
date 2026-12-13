@@ -1,6 +1,6 @@
+import { BackLink } from "@/components/ui/back-link";
 import "@/components/ui/fixed-surfaces.css";
 import { BrandLogo } from "@/components/brand-logo";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, MapPin, UsersRound } from "lucide-react";
 import { PrintButton } from "@/components/organizer/print-button";
@@ -42,7 +42,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <main className="min-h-screen bg-app-canvas px-3 py-6 sm:px-6 print:bg-white print:p-0">
       <div className="mx-auto mb-4 flex max-w-[210mm] items-center justify-between gap-3 print:hidden">
-        <Link href={`${base}/convidados`} className="text-sm font-medium text-app-ink-muted underline underline-offset-4">← Voltar à lista</Link>
+        <BackLink href={`${base}/convidados`}>Voltar à lista</BackLink>
         <PrintButton />
       </div>
       <article className="cp-print-palette mx-auto min-h-[297mm] w-full max-w-[210mm] bg-white text-app-ink shadow-app-lg print:min-h-0 print:max-w-none print:shadow-none">
