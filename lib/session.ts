@@ -3,9 +3,10 @@ import type { NextRequest, NextResponse } from "next/server";
 import type { ClientSession, Types } from "mongoose";
 import dbConnect from "@/lib/mongodb";
 import SessionDB from "@/models/SessionDB";
+import { ADMIN_SESSION_SECONDS } from "@/lib/admin-session-policy";
 
 type SessionRole = "admin" | "organizer" | "guest";
-const SESSION_SECONDS = { admin: 2 * 60 * 60, organizer: 8 * 60 * 60, guest: 8 * 60 * 60 } as const;
+const SESSION_SECONDS = { admin: ADMIN_SESSION_SECONDS, organizer: 8 * 60 * 60, guest: 8 * 60 * 60 } as const;
 
 function tokenHash(token: string | undefined) {
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
@@ -35,18 +36,20 @@ export async function issueSession(
 ) {
   await dbConnect();
   const token = randomBytes(32).toString("base64url");
+  const authenticatedAt = security?.authenticatedAt ?? new Date();
+  const expiresAt = security?.expiresAt ?? new Date((role === "admin" ? authenticatedAt.getTime() : Date.now()) + SESSION_SECONDS[role] * 1000);
   const row = {
     tokenHash: tokenHash(token),
     role,
     subjectId,
     organizationId,
-    expiresAt: security?.expiresAt ?? new Date(Date.now() + SESSION_SECONDS[role] * 1000),
-    authenticatedAt: security?.authenticatedAt ?? new Date(),
+    expiresAt,
+    authenticatedAt,
     ...(role === "admin" && security ? { credentialVersion: security.credentialVersion, mfaVersion: security.mfaVersion } : {}),
     ...(role === "organizer" && security ? { financialMfaVersion: security.financialMfaVersion, financialMfaVerifiedAt: security.financialMfaVerifiedAt } : {}),
   };
   const created = security?.session ? await new SessionDB(row).save({ session: security.session }) : await SessionDB.create(row);
-  setSessionCookie(response, role, token, security?.expiresAt);
+  setSessionCookie(response, role, token, role === "admin" ? expiresAt : security?.expiresAt);
   return created._id;
 }
 

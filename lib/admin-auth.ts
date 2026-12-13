@@ -4,6 +4,7 @@ import { cache } from "react";
 import { connection, NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import { readSession } from "@/lib/session";
+import { ADMIN_SESSION_SECONDS } from "@/lib/admin-session-policy";
 import UserDB from "@/models/UserDB";
 import AdminMfaDB from "@/models/AdminMfaDB";
 import {
@@ -77,11 +78,11 @@ export async function getAdminSession(request: NextRequest) {
 }
 
 /** Sensitive changes require a recently completed password + MFA authentication. */
-export async function getFreshAdminSession(request: NextRequest, maxAgeMs = 15 * 60 * 1000) {
+export async function getFreshAdminSession(request: NextRequest, maxAgeMs = ADMIN_SESSION_SECONDS * 1000) {
   const actor = await getAdminSession(request);
   if (!actor) return null;
   const age = Date.now() - actor.authenticatedAt.getTime();
-  return Number.isFinite(age) && age >= 0 && age <= maxAgeMs ? actor : null;
+  return Number.isFinite(age) && age >= 0 && age < maxAgeMs ? actor : null;
 }
 
 export const hasValidAdminSession = cache(async () => {
