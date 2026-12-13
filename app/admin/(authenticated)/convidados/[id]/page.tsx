@@ -1,7 +1,7 @@
+import { BackLink } from "@/components/ui/back-link";
 import { adminListReturn } from "@/features/platform";
 import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
 import { resolveProfilePicture } from "@/lib/shared-profile-picture";
-import Link from "next/link";
 import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 import { CalendarDays, CreditCard, Mail, Phone, ShieldCheck } from "lucide-react";
@@ -34,7 +34,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const events = eventIds.length ? await EventDB.find({ _id: { $in: eventIds } }).select("eventName dateOfEvent timeOfEvent published archivedAt").lean() : [];
   const eventMap = new Map(events.map((event) => [String(event._id), event]));
   return <AppPage as="section" className="max-w-5xl space-y-6 p-4 sm:p-7">
-    <Link href={returnTo} className="text-sm underline underline-offset-4">Voltar aos convidados</Link>
+    <BackLink href={returnTo}>Voltar aos convidados</BackLink>
     <div className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs sm:p-6">
       <div className="flex items-start gap-4">
         {picture ? <Image unoptimized src={picture} width={64} height={64} alt="" className="size-16 rounded-full object-cover" /> : <span className="grid size-16 shrink-0 place-items-center rounded-full bg-app-brand-soft font-heading text-xl font-semibold text-app-brand-ink">{(guest.name?.trim()?.[0] ?? "C").toUpperCase()}</span>}
