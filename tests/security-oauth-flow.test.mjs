@@ -9,10 +9,10 @@ const { NextRequest } = nextServer;
 const origin = "https://app.example.invalid";
 const revision = "507f1f77bcf86cd799439010";
 
-async function durableOAuthFixture() {
+async function durableOAuthFixture({ tested = false } = {}) {
   const rows = new Map(), reads = [], revisionsTested = [];
   let administrator = false;
-  const entry = { clientId: "fixture-client", origin, encryptedSecret: "", revokedAt: null };
+  const entry = { clientId: "fixture-client", origin, encryptedSecret: "", revokedAt: null, ...(tested ? { testedAt: new Date() } : {}) };
   const loader = securityModuleLoader({
     "shared/http/contract.ts": contractTestDependencies(),
     "lib/mongodb.ts": async () => {},
@@ -177,5 +177,41 @@ test("legacy OAuth settings saved by the admin remain readable without Google en
       if (previous[name] === undefined) delete process.env[name];
       else process.env[name] = previous[name];
     }
+  }
+});
+
+test("guest and organizer OAuth starts request explicit account selection with fresh state", async () => {
+  const previous = process.env.VERCEL_ENV;
+  try {
+    process.env.VERCEL_ENV = "production";
+    await withSettingsKey(async () => {
+      const fixture = await durableOAuthFixture({ tested: true });
+      const states = new Set();
+      for (const [mode, next] of [
+        ["organizer", "/organizador/assinatura/ofertas?tipo=mensal&plano=507f1f77bcf86cd799439010"],
+        ["login", "/convidado"],
+      ]) {
+        const start = await fixture.start.GET(new NextRequest(
+          origin + "/api/guest/auth/google?" + new URLSearchParams({ mode, next }),
+        ));
+        assert.equal(start.status, 307);
+        const authorization = new URL(start.headers.get("location"));
+        assert.equal(authorization.origin, "https://accounts.google.com");
+        assert.equal(authorization.searchParams.get("prompt"), "select_account");
+        assert.equal(authorization.searchParams.get("redirect_uri"), origin + "/api/guest/auth/google/callback");
+        assert.equal(authorization.searchParams.get("code_challenge_method"), "S256");
+        const state = authorization.searchParams.get("state");
+        assert.match(state, /^[A-Za-z0-9_-]{43}$/);
+        assert.equal(states.has(state), false);
+        states.add(state);
+        assert.equal(start.cookies.get("conviteplus_google_oauth_state").value, state);
+        const row = fixture.rows.get(createHash("sha256").update(state).digest("hex"));
+        assert.equal(row.mode, mode);
+        assert.equal(row.nextPath, next);
+      }
+    });
+  } finally {
+    if (previous === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = previous;
   }
 });
