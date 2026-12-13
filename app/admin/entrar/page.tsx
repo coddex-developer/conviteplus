@@ -355,7 +355,7 @@ export default function LoginPage() {
                     ) : (
                       <div className="space-y-3 rounded-app-xl border border-app-line bg-app-canvas p-3 sm:p-4">
                         <Field htmlFor="mfa-code" label={enrollment ? "3. Código de 6 dígitos" : "Código de 6 dígitos"} required>
-                          <input
+                          <ControlInput
                             ref={codeInput}
                             id="mfa-code"
                             className="h-16 w-full min-w-0 rounded-app-lg border border-app-line-strong bg-app-surface px-3 text-center font-mono text-2xl font-semibold tracking-[0.35em] text-app-ink tabular-nums shadow-app-xs outline-none transition placeholder:text-app-ink-muted/50 focus:border-app-brand focus:ring-4 focus:ring-app-brand/10 disabled:opacity-60 sm:text-3xl"
