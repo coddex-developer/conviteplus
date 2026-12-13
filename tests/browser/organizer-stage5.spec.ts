@@ -22,12 +22,40 @@ test("organizer search covers the stored list and returns with its URL filters",
   await page.screenshot({ path: info.outputPath("organizer-filter-return.png"), fullPage: true });
 });
 
-test("organizer report distinguishes RSVP from entry and exports the authorized filtered CSV", async ({ page }, info) => {
+test("organizer overview consolidates reporting and exports authorized filtered CSV", async ({ page }, info) => {
   await page.goto(`/organizador/eventos/${rsvp}/relatorio`);
-  await expect(page.getByRole("heading", { name: "Relatório do evento", exact: true })).toBeVisible();
-  await expect(page.getByText("Este relatório não registra nem presume comparecimento físico.", { exact: false })).toBeVisible();
-  await expect(page.getByText("Pessoas confirmadas", { exact: true }).locator("..")).toContainText("3");
-  await page.getByRole("link", { name: "Confirmado", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/organizador/eventos/${rsvp}import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { writeFile } from "node:fs/promises";
+
+const origin = "http://127.0.0.1:3100", rsvp = "670000000000000000000001", ticket = "650000000000000000000001";
+test.beforeEach(async ({ context }) => {
+  await context.addCookies([{ name: "conviteplus_organizer_session", value: "A".repeat(43), url: origin, httpOnly: true, sameSite: "Lax" }]);
+});
+
+test("organizer search covers the stored list and returns with its URL filters", async ({ page }, info) => {
+  await page.goto("/organizador/eventos");
+  await page.getByRole("search", { name: "Buscar eventos" }).getByRole("searchbox").fill("Convite publicado do piloto");
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await expect(page).toHaveURL(/q=Convite\+publicado\+do\+piloto/);
+  await expect(page.getByRole("status").filter({ hasText: /eventos? encontrados?/ })).toContainText("1 evento encontrado");
+  const card = page.getByRole("link").filter({ has: page.getByRole("heading", { name: "Convite publicado do piloto", exact: true }) });
+  await card.click();
+  await expect(page.getByRole("heading", { name: "Convite publicado do piloto", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Voltar à lista filtrada", exact: true }).click();
+  await expect(page).toHaveURL(/q=Convite\+publicado\+do\+piloto/);
+  await expect(page.getByRole("searchbox")).toHaveValue("Convite publicado do piloto");
+  await page.screenshot({ path: info.outputPath("organizer-filter-return.png"), fullPage: true });
+});
+
+test("organizer overview consolidates reporting and exports authorized filtered CSV", async ({ page }, info) => {
+  await page.goto(`/organizador/eventos/${rsvp}/relatorio`);
+));
+  await expect(page.getByRole("heading", { name: "Ações do evento", exact: true })).toBeVisible();
+  await expect(page.getByText("não o comparecimento físico", { exact: false })).toBeVisible();
+  await expect(page.getByText("Total de pessoas confirmadas", { exact: true }).locator("..")).toContainText("3");
+  await expect(page.getByRole("navigation", { name: "Seções do evento" }).getByRole("link", { name: "Relatório", exact: true })).toHaveCount(0);
+  await page.goto(`/organizador/eventos/${rsvp}/convidados?estado=confirmed`);
   await expect(page).toHaveURL(/convidados\?estado=confirmed/);
   await expect(page.getByText("Pessoa confirmada CI", { exact: true })).toBeVisible();
   await expect(page.getByText("Pessoa pendente CI", { exact: true })).toHaveCount(0);
@@ -39,7 +67,77 @@ test("organizer report distinguishes RSVP from entry and exports the authorized 
   let csv = ""; for await (const chunk of stream!) csv += chunk.toString();
   expect(csv).toContain('"Pessoa confirmada CI"'); expect(csv).not.toContain("Pessoa pendente CI"); expect(csv).not.toMatch(/tokenHash|tokenExpiresAt|googleSub/);
   await page.goto(`/organizador/eventos/${ticket}/relatorio`);
-  await expect(page.getByText("Entradas registradas", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/organizador/eventos/${ticket}import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { writeFile } from "node:fs/promises";
+
+const origin = "http://127.0.0.1:3100", rsvp = "670000000000000000000001", ticket = "650000000000000000000001";
+test.beforeEach(async ({ context }) => {
+  await context.addCookies([{ name: "conviteplus_organizer_session", value: "A".repeat(43), url: origin, httpOnly: true, sameSite: "Lax" }]);
+});
+
+test("organizer search covers the stored list and returns with its URL filters", async ({ page }, info) => {
+  await page.goto("/organizador/eventos");
+  await page.getByRole("search", { name: "Buscar eventos" }).getByRole("searchbox").fill("Convite publicado do piloto");
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await expect(page).toHaveURL(/q=Convite\+publicado\+do\+piloto/);
+  await expect(page.getByRole("status").filter({ hasText: /eventos? encontrados?/ })).toContainText("1 evento encontrado");
+  const card = page.getByRole("link").filter({ has: page.getByRole("heading", { name: "Convite publicado do piloto", exact: true }) });
+  await card.click();
+  await expect(page.getByRole("heading", { name: "Convite publicado do piloto", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Voltar à lista filtrada", exact: true }).click();
+  await expect(page).toHaveURL(/q=Convite\+publicado\+do\+piloto/);
+  await expect(page.getByRole("searchbox")).toHaveValue("Convite publicado do piloto");
+  await page.screenshot({ path: info.outputPath("organizer-filter-return.png"), fullPage: true });
+});
+
+test("organizer overview consolidates reporting and exports authorized filtered CSV", async ({ page }, info) => {
+  await page.goto(`/organizador/eventos/${rsvp}/relatorio`);
+  await expect(page).toHaveURL(new RegExp(`/organizador/eventos/${rsvp}import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { writeFile } from "node:fs/promises";
+
+const origin = "http://127.0.0.1:3100", rsvp = "670000000000000000000001", ticket = "650000000000000000000001";
+test.beforeEach(async ({ context }) => {
+  await context.addCookies([{ name: "conviteplus_organizer_session", value: "A".repeat(43), url: origin, httpOnly: true, sameSite: "Lax" }]);
+});
+
+test("organizer search covers the stored list and returns with its URL filters", async ({ page }, info) => {
+  await page.goto("/organizador/eventos");
+  await page.getByRole("search", { name: "Buscar eventos" }).getByRole("searchbox").fill("Convite publicado do piloto");
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await expect(page).toHaveURL(/q=Convite\+publicado\+do\+piloto/);
+  await expect(page.getByRole("status").filter({ hasText: /eventos? encontrados?/ })).toContainText("1 evento encontrado");
+  const card = page.getByRole("link").filter({ has: page.getByRole("heading", { name: "Convite publicado do piloto", exact: true }) });
+  await card.click();
+  await expect(page.getByRole("heading", { name: "Convite publicado do piloto", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Voltar à lista filtrada", exact: true }).click();
+  await expect(page).toHaveURL(/q=Convite\+publicado\+do\+piloto/);
+  await expect(page.getByRole("searchbox")).toHaveValue("Convite publicado do piloto");
+  await page.screenshot({ path: info.outputPath("organizer-filter-return.png"), fullPage: true });
+});
+
+test("organizer overview consolidates reporting and exports authorized filtered CSV", async ({ page }, info) => {
+  await page.goto(`/organizador/eventos/${rsvp}/relatorio`);
+));
+  await expect(page.getByRole("heading", { name: "Ações do evento", exact: true })).toBeVisible();
+  await expect(page.getByText("não o comparecimento físico", { exact: false })).toBeVisible();
+  await expect(page.getByText("Total de pessoas confirmadas", { exact: true }).locator("..")).toContainText("3");
+  await expect(page.getByRole("navigation", { name: "Seções do evento" }).getByRole("link", { name: "Relatório", exact: true })).toHaveCount(0);
+  await page.goto(`/organizador/eventos/${rsvp}/convidados?estado=confirmed`);
+  await expect(page).toHaveURL(/convidados\?estado=confirmed/);
+  await expect(page.getByText("Pessoa confirmada CI", { exact: true })).toBeVisible();
+  await expect(page.getByText("Pessoa pendente CI", { exact: true })).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exportar participantes CSV", exact: true }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe(`participantes-${rsvp}.csv`);
+  const stream = await file.createReadStream(); expect(stream).toBeTruthy();
+  let csv = ""; for await (const chunk of stream!) csv += chunk.toString();
+  expect(csv).toContain('"Pessoa confirmada CI"'); expect(csv).not.toContain("Pessoa pendente CI"); expect(csv).not.toMatch(/tokenHash|tokenExpiresAt|googleSub/);
+  await page.goto(`/organizador/eventos/${ticket}/relatorio`);
+  ));
+  await expect(page.getByText("Entradas validadas", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Duplicar evento", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Preparar uma nova edição", exact: true })).toBeVisible();
@@ -55,7 +153,7 @@ test("organizer finance, account and task destinations remain readable in both t
   const routes = [
     ["inicio", "/organizador", "Próximos eventos"],
     ["recebimentos", "/organizador/ingressos/recebimentos", "Recebimentos de ingressos"],
-    ["relatorio", `/organizador/eventos/${ticket}/relatorio`, "Relatório do evento"],
+    ["visao-geral", `/organizador/eventos/${ticket}`, "Ações do evento"],
     ["convidados", `/organizador/eventos/${rsvp}/convidados`, "Convidados"],
     ["notificacoes", "/organizador/notificacoes?tipo=pedidos&leitura=nao-lidas", "Central de notificações"],
     ["ajuda", "/organizador/ajuda?situacao=open", "Ajuda e atendimento"],
