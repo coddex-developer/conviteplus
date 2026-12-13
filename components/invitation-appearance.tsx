@@ -4,7 +4,6 @@ import { ChristmasGarland, ChristmasTree } from "@/components/christmas-invitati
 import { BotecoArt, BotecoStrokes, HalloweenArt } from "@/components/invitation-theme-art";
 import { themedInvitationFonts } from "@/lib/themed-invitation-fonts";
 import { invitationFontVariables } from "@/lib/invitation-fonts";
-
 import { useEffect, useState } from "react";
 import { CalendarPlus, Gift, MapPin } from "lucide-react";
 import { calendarLinks, Countdown, eventDateParts, InvitationDateDisplay } from "./invitation-date-display";
