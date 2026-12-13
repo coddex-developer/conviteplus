@@ -8,6 +8,7 @@ import { getBillingCatalog } from "@/lib/billing/catalog-service";
 import { getMercadoPagoCheckout } from "@/lib/mercado-pago-checkout";
 import { getPublicationCreditCost } from "@/lib/admin-settings";
 import { formatBrl } from "@/lib/billing-display";
+import { monthlyPlanTier } from "@/lib/billing/plan-appearance";
 import { offerBenefits } from "@/lib/billing/offer-benefits";
 import { PlanDescription } from "@/components/billing/plan-description";
 
@@ -23,14 +24,6 @@ const getHomeOffers=cache(async()=>{
     return {catalog,cost,groups:groups.filter(group=>group.offers.length>0)};
   }catch{console.error("home_catalog_unavailable");return null;}
 });
-// The plan name determines the presentation only; pricing and entitlements stay in the catalog.
-function monthlyPlanTier(name: string): "bronze" | "silver" | "gold" | "standard" {
-  const normalized = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (/\b(bronze)\b/.test(normalized)) return "bronze";
-  if (/\b(prata|silver)\b/.test(normalized)) return "silver";
-  if (/\b(ouro|gold)\b/.test(normalized)) return "gold";
-  return "standard";
-}
 export async function HomePlanLink(){
   return (await getHomeOffers())?<a href="#planos">Planos</a>:null;
 }
