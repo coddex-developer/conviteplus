@@ -96,7 +96,12 @@ test("Mongo MFA: enrollment, replay/concurrency, recovery, credential invalidati
     const restoredCookie = cookie(restoredLogin, "conviteplus_admin_session");
     await Session.updateMany({ role: "admin" }, { $set: { authenticatedAt: new Date(Date.now() - 20 * 60000) } });
     const request = new NextRequest(origin + "/api/auth", { headers: { Cookie: restoredCookie } });
-    assert.ok(await auth.getAdminSession(request)); assert.equal(await auth.getFreshAdminSession(request), null);
+    assert.ok(await auth.getAdminSession(request)); assert.ok(await auth.getFreshAdminSession(request), "twenty minutes must not block administrative changes");
+    await Session.updateMany({ role: "admin" }, { $set: { authenticatedAt: new Date(Date.now() - 119 * 60000) } });
+    assert.ok(await auth.getFreshAdminSession(request), "authorization remains valid until two hours");
+    await Session.updateMany({ role: "admin" }, { $set: { authenticatedAt: new Date(Date.now() - 121 * 60000) } });
+    assert.equal(await auth.getFreshAdminSession(request), null, "fresh authentication still has a hard two-hour limit");
+    await Session.updateMany({ role: "admin" }, { $set: { authenticatedAt: new Date() } });
 
     await resetRate();
     const rollback = await start();
