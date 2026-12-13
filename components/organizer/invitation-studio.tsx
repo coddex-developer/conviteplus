@@ -1079,6 +1079,9 @@ export function InvitationStudio({
                   <Field htmlFor={inputId("eventName")} label="Nome do evento" required>
                     <Input id={inputId("eventName")} maxLength={120} required value={draft.eventName} onChange={(event) => update({ eventName: event.target.value })} placeholder={occasion.example.title} />
                   </Field>
+                  <Field htmlFor={inputId("subtitle")} label="Subtítulo (opcional)">
+                    <Input id={inputId("subtitle")} maxLength={120} placeholder="Você está convidado" value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
+                  </Field>
                   <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 [&>*]:min-w-0">
                     <Field htmlFor={inputId("ageValue")} label="Idade (opcional)">
                       <Input id={inputId("ageValue")} type="number" inputMode="numeric" min={1} max={999} step={1} placeholder="Ex.: 2" value={draft.design.ageValue ?? ""} onChange={event => { const raw = event.target.value; const age = Number(raw); if (raw === "" || (Number.isInteger(age) && age >= 1 && age <= 999)) update({ design: { ...draft.design, ageValue: raw === "" ? undefined : age } }); }} />
@@ -1318,9 +1321,6 @@ export function InvitationStudio({
 
                 {customizeTab === "appearance" && (
                   <div className="studio-tab-panel">
-                    <Field htmlFor={inputId("subtitle")} label="Subtítulo (opcional)">
-                      <Input id={inputId("subtitle")} maxLength={120} placeholder="Você está convidado" value={draft.design.subtitle} onChange={(event) => update({ design: { ...draft.design, subtitle: event.target.value } })} />
-                    </Field>
                     <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
                     {<StudioExperienceSelectors design={draft.design} onChange={design => {
                       update({ design });
