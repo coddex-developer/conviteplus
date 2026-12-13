@@ -175,7 +175,7 @@ export function PaymentStatus({ orderId, paymentId, canManageCheckout = false }:
     return (
       <section className="relative isolate overflow-hidden rounded-[1.75rem] border border-app-line bg-app-surface shadow-app-md">
         <div className="relative isolate overflow-hidden bg-app-success-soft px-5 py-7 text-center sm:px-8">
-          {data.order.paymentState === "approved" && <ConfirmationEffect effect="premium-confetti" color="#43ad88" runKey={orderId} scoped />}
+          {data.order.paymentState === "approved" && <ConfirmationEffect effect="premium-confetti" color="var(--app-success)" runKey={orderId} scoped />}
           <div className="relative mx-auto grid h-32 w-48 place-items-center">
             <div aria-hidden="true" className="absolute size-28 rounded-full border border-app-line bg-app-surface/65 shadow-app-sm"/>
             <div aria-hidden="true" className="absolute size-36 rounded-full border border-app-line opacity-60"/>
