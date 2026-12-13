@@ -1258,7 +1258,7 @@ export function InvitationStudio({
               <>
                 <section className="studio-details-panel">
                   <ControlInput ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
-                  {fixedThemeArt && <p className="text-sm text-app-ink-muted">A capa da Galinha Pintadinha permanece em largura total. A foto opcional aparece centralizada, em uma moldura própria abaixo do título.</p>}
+                  {fixedThemeArt && <p className="text-sm text-app-ink-muted">A capa da Galinha Pintadinha permanece em largura total. A foto opcional aparece centralizada, em uma moldura circular própria acima do título.</p>}
                   {draft.localCoverPending && !isLocalCover(draft.image) ? (
                     <p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm">A imagem local não está disponível neste navegador. Escolha a foto novamente ou selecione uma da biblioteca.</p>
                   ) : (
