@@ -119,6 +119,8 @@ function publicationIssueTarget(issue: StudioPublicationIssue, draft: Draft) {
       const question = typeof index === "number" ? draft.design.questions[index] : undefined;
       return { step: 3, label: typeof index === "number" ? `Pergunta ${index + 1}` : "Perguntas personalizadas", input: question ? (questionField === "options" ? `question-options-${question.id}` : questionField === "type" ? `question-type-${question.id}` : `question-${question.id}`) : undefined };
     }
+    if (field === "blocks") return { step: 3, label: "Blocos visíveis", input: "visible-blocks" };
+    if (field === "subtitle" || field === "ageValue" || field === "ageUnit") return { step: 2, label: field === "subtitle" ? "Subtítulo" : "Idade", input: field };
     if (field === "occasion") return { step: 0, label: "Ocasião", input: undefined };
     if (field === "template") return { step: 1, label: "Modelo", input: undefined };
     if (field === "attentionMessage") return { step: 2, label: "Orientações adicionais", input: "attentionMessage" };
@@ -189,7 +191,6 @@ export function InvitationStudio({
   const [draftLimitDetails, setDraftLimitDetails] = useState<DraftLimitDetails | null>(null);
   const [giftEditor, setGiftEditor] = useState<{ index?: number } | null>(null);
   const [savedTemplates, setSavedTemplates] = useState<{ id: string; name: string; design: InvitationDesign }[]>([]);
-  const [customizeTab, setCustomizeTab] = useState<"appearance" | "content">("appearance");
   const [catalogFilter, setCatalogFilter] = useState<StudioCatalogFilter>("recommended");
   const [createdEventId, setCreatedEventId] = useState("");
   const [preparedEvent, setPreparedEvent] = useState<InvitationStudioEvent | null>(null);
@@ -503,7 +504,6 @@ export function InvitationStudio({
       setDraft(next);
       setStep(0);
       setFurthestStep(0);
-      setCustomizeTab("appearance");
       setCatalogFilter("recommended");
       setShowLibrary(false);
       setPreviewOpen(false);
@@ -739,7 +739,6 @@ export function InvitationStudio({
     if (target) {
       goTo(target.step);
       issueInputRef.current = target.input ?? null;
-      if (target.step === 5) setCustomizeTab(issue.path?.[1] === "blocks" ? "content" : "appearance");
     }
     setError(publicationIssueMessage(issue, target?.label));
   }
@@ -1165,7 +1164,7 @@ export function InvitationStudio({
             {step === 3 && (
               <>
                 <section className="studio-details-panel">
-                  <label className="studio-toggle"><ControlInput type="checkbox" checked={Boolean(draft.rsvpDeadline)} onChange={event => event.target.checked ? updateDeadlineDate(draft.dateOfEvent) : update({ rsvpDeadline: "" })} disabled={!draft.dateOfEvent} />Definir prazo de resposta</label>
+                  <label className="studio-toggle"><ControlInput type="checkbox" checked={Boolean(draft.rsvpDeadline)} onChange={event => event.target.checked ? updateDeadlineDate(draft.dateOfEvent) : update({ rsvpDeadline: "" })} disabled={!draft.dateOfEvent} /><span><span className="block">Definir prazo de resposta</span><span className="block text-xs font-normal text-app-ink-muted">Limita até quando os convidados podem responder ao convite.</span></span></label>
                   {draft.rsvpDeadline && (<div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] gap-3 [&>*]:min-w-0 [&_input]:min-w-0">
                       <Field
                         error={scheduleIssue?.field === "rsvpDeadline" ? scheduleIssue.message : undefined}
@@ -1204,7 +1203,7 @@ export function InvitationStudio({
                   <div className="studio-tab-panel">
                     <label className="studio-toggle">
                       <ControlInput checked={draft.allowCompanions} onChange={(event) => update({ allowCompanions: event.target.checked })} type="checkbox" />
-                      Permitir acompanhantes
+                      <span><span className="block">Permitir acompanhantes</span><span className="block text-xs font-normal text-app-ink-muted">Autoriza convidados a informar outras pessoas que irão com eles.</span></span>
                     </label>
                     {draft.allowCompanions && (
                       <div className="studio-participation-box">
@@ -1229,8 +1228,8 @@ export function InvitationStudio({
                       </div>
                     )}
                     <div className="studio-checks">
-                      <label><ControlInput checked={draft.allowRsvpChanges} onChange={(event) => update({ allowRsvpChanges: event.target.checked })} type="checkbox" />Permitir alterar a resposta</label>
-                      <label><ControlInput checked={draft.allowOpenList} onChange={(event) => update({ allowOpenList: event.target.checked })} type="checkbox" />Receber pedidos na lista aberta</label>
+                      <label><ControlInput checked={draft.allowRsvpChanges} onChange={(event) => update({ allowRsvpChanges: event.target.checked })} type="checkbox" /><span><span className="block">Permitir alterar a resposta</span><span className="block text-xs font-normal text-app-ink-muted">Permite revisar uma confirmação de presença já enviada.</span></span></label>
+                      <label><ControlInput checked={draft.allowOpenList} onChange={(event) => update({ allowOpenList: event.target.checked })} type="checkbox" /><span><span className="block">Receber pedidos na lista aberta</span><span className="block text-xs font-normal text-app-ink-muted">Permite receber solicitações de pessoas que ainda não estão na lista de convidados.</span></span></label>
                      </div>
                     <details className="studio-advanced">
                       <summary>Perguntas personalizadas · {draft.design.questions.length}/5</summary>
@@ -1264,6 +1263,40 @@ export function InvitationStudio({
                     </details>
                     <small className="text-app-ink-muted">Limites, permissões e demais regras continuam validados pelo servidor.</small>
                    </div>
+                 </section>
+                 <section className="studio-details-panel">
+                   <h2>Blocos visíveis no convite</h2>
+                   <p className="text-sm text-app-ink-muted">Escolha quais informações serão exibidas aos convidados. Desativar um bloco não apaga os dados preenchidos.</p>
+                   <fieldset id={inputId("visible-blocks")} tabIndex={-1} className="grid min-w-0 gap-3">
+                     <legend className="sr-only">Informações exibidas no convite</legend>
+                     {([
+                       ["message", "Mensagem e descrição", "Exibe a mensagem aos convidados e a descrição do evento, quando preenchidas."],
+                       ["schedule", "Data e horário", "Exibe a data, o horário e a contagem regressiva conforme o modo de data escolhido."],
+                       ["venue", "Local do evento", "Exibe o endereço e, quando disponível, o link de localização."],
+                     ] as const).map(([block, label, description]) => (
+                       <label key={block} className="flex min-w-0 items-start gap-3 rounded-app-xl border border-app-line p-3">
+                         <ControlInput
+                           className="mt-1 shrink-0"
+                           checked={draft.design.blocks.includes(block)}
+                           disabled={draft.design.blocks.length === 1 && draft.design.blocks.includes(block)}
+                           onChange={(event) => update({
+                             design: {
+                               ...draft.design,
+                               blocks: event.target.checked
+                                 ? [...draft.design.blocks, block]
+                                 : draft.design.blocks.filter((item) => item !== block),
+                             },
+                           })}
+                           type="checkbox"
+                         />
+                         <span className="min-w-0">
+                           <span className="block text-sm font-semibold">{label}</span>
+                           <span className="mt-1 block text-xs leading-relaxed text-app-ink-muted">{description}</span>
+                         </span>
+                       </label>
+                     ))}
+                   </fieldset>
+                   <p className="text-xs text-app-ink-muted">Mantenha pelo menos um bloco visível. As opções de participação e confirmação de presença não são alteradas por estes seletores.</p>
                  </section>
                </>
              )}
@@ -1302,24 +1335,6 @@ export function InvitationStudio({
 
             {step === 5 && (
               <>
-                <div className="studio-tabs" aria-label="Áreas de personalização">
-                  {([
-                    ["appearance", "Aparência"],
-                    ["content", "Blocos visíveis"],
-                  ] as const).map(([value, label]) => (
-                    <ControlButton
-                      aria-pressed={customizeTab === value}
-                      className="studio-tab"
-                      key={value}
-                      onClick={() => setCustomizeTab(value)}
-                      type="button"
-                    >
-                      {label}
-                    </ControlButton>
-                  ))}
-                </div>
-
-                {customizeTab === "appearance" && (
                   <div className="studio-tab-panel">
                     <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
                     {<StudioExperienceSelectors design={draft.design} onChange={design => {
@@ -1345,37 +1360,6 @@ export function InvitationStudio({
                       {contrast >= 4.5 ? <Check /> : <CircleAlert />} Contraste {contrast.toFixed(1)}:1 · {contrast >= 4.5 ? "adequado" : "aumente o contraste"}
                     </p>
                   </div>
-                )}
-
-                {customizeTab === "content" && (
-                  <div className="studio-tab-panel">
-                    <fieldset className="studio-checks">
-                      <legend>Blocos visíveis</legend>
-                      {([
-                        ["message", "Mensagem"],
-                        ["schedule", "Data e horário"],
-                        ["venue", "Local"],
-                      ] as const).map(([block, label]) => (
-                        <label key={block}>
-                          <ControlInput
-                            checked={draft.design.blocks.includes(block)}
-                            disabled={draft.design.blocks.length === 1 && draft.design.blocks.includes(block)}
-                            onChange={(event) => update({
-                              design: {
-                                ...draft.design,
-                                blocks: event.target.checked
-                                  ? [...draft.design.blocks, block]
-                                  : draft.design.blocks.filter((item) => item !== block),
-                              },
-                            })}
-                            type="checkbox"
-                          />
-                          {label}
-                        </label>
-                      ))}
-                    </fieldset>
-                  </div>
-                )}
 
               </>
             )}
