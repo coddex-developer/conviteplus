@@ -339,11 +339,10 @@ export function pintadinhaPortrait(template: InvitationTemplateDefinition, image
 /** First selection suggests a preset. Subsequent model changes may preserve independently chosen experiences. */
 export function designForTemplate(design: InvitationDesign, templateId: InvitationTemplateId, preserveExperience = false): InvitationDesign {
   const template = getInvitationTemplate(templateId);
-  return {
+  const next: InvitationDesign = {
     ...design,
     template: templateId,
     occasion: template.occasion,
-    accent: undefined,
     colors: { ...INVITATION_PALETTES[template.palette] },
     ornament: template.ornament,
     effect: preserveExperience ? design.effect : template.effect,
@@ -352,6 +351,8 @@ export function designForTemplate(design: InvitationDesign, templateId: Invitati
     ...(!preserveExperience && "backgroundMotion" in template && template.backgroundMotion ? { backgroundMotion: template.backgroundMotion } : {}),
     ...(!preserveExperience && "dateDisplay" in template && template.dateDisplay ? { dateDisplay: template.dateDisplay } : {}),
   };
+  delete next.accent;
+  return next;
 }
 
 export function invitationDesignForClient(value: unknown): InvitationDesign | null {
