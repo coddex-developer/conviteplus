@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { cache } from "react";
 import { connection } from "next/server";
 import { ArrowUpRight, Check, Coins, Crown } from "lucide-react";
@@ -47,7 +48,9 @@ export async function HomePlans(){
         <div className="cp-home-offer-grid">{offers.map(plan=>{
           const params=new URLSearchParams({tipo:monthly?"mensal":"creditos",plano:String(plan._id)});
           const next="/organizador/assinatura/ofertas?"+params.toString();
-          return <article key={String(plan._id)} className="cp-home-offer-card" data-plan-tier={monthly ? monthlyPlanTier(plan.name) : "standard"}>
+          const tier = monthly ? monthlyPlanTier(plan.name) : "standard";
+          return <article key={String(plan._id)} className="cp-home-offer-card" data-plan-tier={tier}>
+            {tier !== "standard" && <div className="cp-home-plan-art"><Image src={`/images/brand/plan-${tier}.svg`} width={256} height={200} alt="" unoptimized /></div>}
             <p className="cp-home-offer-tag">{monthly?"Assinatura":"Pacote avulso"}</p><h4>{plan.name}</h4>
             <p className="cp-home-price">{formatBrl(plan.priceCents)}<small>{monthly?"/mês":" pagamento único"}</small></p>
             <PlanDescription description={plan.description} rich={plan.descriptionRich}/>
