@@ -12,6 +12,7 @@ import { DEFAULT_TIME_ZONE, parseEventDateTime } from "@/lib/timezone";
 import { DialogTrigger } from "@/components/ui/dialog";
 import {
   getInvitationTemplate,
+  invitationAgeLabel,
   invitationReadableInk,
   pintadinhaPortrait,
   INVITATION_FONT_OPTIONS,
@@ -159,6 +160,8 @@ export function InvitationAppearance({
   const ratio = dimensions?.source === image ? dimensions.ratio : null;
   const orientation = ratio == null ? "unknown" : ratio < 0.92 ? "vertical" : ratio > 1.08 ? "horizontal" : "square";
   const calendar = calendarLinks(event);
+  const ageLabel = invitationAgeLabel(design);
+  const ageLine = ageLabel ? <p className="invitation-appearance__eyebrow invitation-appearance__age">{ageLabel}</p> : null;
   const [appleDevice, setAppleDevice] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setAppleDevice(/iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent)), 0);
@@ -178,7 +181,7 @@ export function InvitationAppearance({
     const heading = <header className="cp-collection-heading">
       {!pintadinha && <p className="invitation-appearance__eyebrow">{design.subtitle || "VOCÊ ESTÁ CONVIDADO"}</p>}
       <h2 className="invitation-appearance__title"><InvitationTitle title={event.eventName} /></h2>
-      {pintadinha && design.subtitle && <p className="cp-pintadinha-ribbon">{design.subtitle}</p>}
+      {pintadinha ? <>{(ageLabel || (design.subtitle.trim().toLocaleLowerCase("pt-BR") !== "outros" && design.subtitle)) && <p className="cp-pintadinha-ribbon">{ageLabel || design.subtitle}</p>}{ageLabel && design.subtitle && design.subtitle.trim().toLocaleLowerCase("pt-BR") !== "outros" && <p className="invitation-appearance__eyebrow">{design.subtitle}</p>}</> : ageLine}
     </header>;
     const cover = <div className="invitation-appearance__art cp-collection-cover">
       <div role="img" aria-label={pintadinha ? "Personagens e cenário da Galinha Pintadinha" : `Imagem do evento ${event.eventName}`} className="invitation-appearance__image" style={{backgroundImage: `url(${JSON.stringify(image)})`, backgroundPosition: pintadinha ? "50% 50%" : `${design.photoPositionX}% ${design.photoPositionY}%`}} />
@@ -276,6 +279,7 @@ export function InvitationAppearance({
       <header className="cp-xmas-hero">
         <p className="cp-xmas-kicker">{design.subtitle||"Com carinho, você está convidado"}</p>
         <h2 className="invitation-appearance__title">{event.eventName}</h2>
+        {ageLine}
         <span className="cp-xmas-divider" aria-hidden="true">❧ ✦ ❧</span>
       </header>
       {image!==template.photo&&<div className="invitation-appearance__art cp-xmas-photo" style={{width:design.photoWidth+"%"}}>
@@ -331,6 +335,7 @@ export function InvitationAppearance({
         <p className="cp-theme-kicker">{design.subtitle || "Você está convidado"}</p>
         <p className="cp-theme-headline">{boteco ? "Bora comemorar?" : "Uma noite de mistérios"}</p>
         <h2 className="invitation-appearance__title">{event.eventName}</h2>
+        {ageLine}
         {boteco ? <svg aria-hidden="true" className="cp-boteco-underline" viewBox="0 0 230 34"><path d="M11 4Q-2 28 37 24L198 16Q225 7 216 29M96 5L85 31M113 5L103 31" stroke="#e9b519" strokeWidth="7" fill="none" strokeLinecap="round"/></svg> : null}
       </header>
       <div className="invitation-appearance__art cp-theme-photo" style={{width:design.photoWidth+"%"}}>
@@ -416,6 +421,7 @@ export function InvitationAppearance({
         <h2 className="invitation-appearance__title">
           <InvitationTitle title={event.eventName} />
         </h2>
+        {ageLine}
 
         {design.blocks.includes("message") && (design.messageRich || design.message) && (
           design.messageRich ? <RichTextRenderer value={design.messageRich} fallback={design.message} className="invitation-appearance__rich-message"/> : <p className="invitation-appearance__message">{design.message}</p>
