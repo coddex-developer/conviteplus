@@ -225,7 +225,7 @@ export function InvitationAppearance({
         "--collection-art": `url(${JSON.stringify(template.photo)})`,
       } as React.CSSProperties}>
       {edition === "cinema" ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
-        : pintadinha ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{framedPortrait}{body}</div></>
+        : pintadinha ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{framedPortrait}{heading}{body}</div></>
         : framed ? <div className="invitation-appearance__paper cp-collection-paper">
             <span className="cp-collection-frame" aria-hidden="true"/>
             <span className="cp-collection-emblem" aria-hidden="true">{edition === "arch" ? "✦" : "♡"}</span>
