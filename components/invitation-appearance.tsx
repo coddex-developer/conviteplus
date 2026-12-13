@@ -6,7 +6,7 @@ import { themedInvitationFonts } from "@/lib/themed-invitation-fonts";
 import { invitationFontVariables } from "@/lib/invitation-fonts";
 
 import { useEffect, useState } from "react";
-import { CalendarPlus, Gift, MapPin, UserRoundCheck } from "lucide-react";
+import { CalendarPlus, Gift, MapPin } from "lucide-react";
 import { formatEventDate } from "@/lib/date-format";
 import { DEFAULT_TIME_ZONE, parseEventDateTime } from "@/lib/timezone";
 import { DialogTrigger } from "@/components/ui/dialog";
@@ -133,7 +133,6 @@ export function InvitationAppearance({
   previewMode = false,
   showMapLink = true,
   showGiftAction = false,
-  showRsvpAction = false,
 }: {
   design: InvitationDesign;
   event: InvitationAppearanceEvent;
@@ -142,7 +141,6 @@ export function InvitationAppearance({
   previewMode?: boolean;
   showMapLink?: boolean;
   showGiftAction?: boolean;
-  showRsvpAction?: boolean;
 }) {
   const staticPresentation = compact || catalogThumbnail;
   const template = getInvitationTemplate(design.template);
@@ -185,13 +183,12 @@ export function InvitationAppearance({
     const cover = <div className="invitation-appearance__art cp-collection-cover">
       <div role="img" aria-label={pintadinha ? "Personagens e cenário da Galinha Pintadinha" : `Imagem do evento ${event.eventName}`} className="invitation-appearance__image" style={{backgroundImage: `url(${JSON.stringify(image)})`, backgroundPosition: pintadinha ? "50% 50%" : `${design.photoPositionX}% ${design.photoPositionY}%`}} />
     </div>;
-    const themedScene = portrait && pintadinha ? <div className="cp-pintadinha-scene">
-      {cover}
+    const framedPortrait = portrait && pintadinha ? <div className="cp-pintadinha-portrait-slot">
       <div className="cp-pintadinha-portrait-frame">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="cp-pintadinha-portrait" src={portrait} alt={`Foto de ${event.eventName}`} style={{objectPosition: `${design.photoPositionX}% ${design.photoPositionY}%`}} />
       </div>
-    </div> : cover;
+    </div> : null;
     const message = design.blocks.includes("message") && (design.messageRich || design.message || design.descriptionRich) ? <div className="cp-collection-message">
       {design.messageRich ? <RichTextRenderer value={design.messageRich} fallback={design.message} className="invitation-appearance__rich-message"/> : design.message && <p className="invitation-appearance__message">{design.message}</p>}
       {design.descriptionRich && <RichTextRenderer value={design.descriptionRich} className="invitation-appearance__rich-message"/>}
@@ -202,12 +199,11 @@ export function InvitationAppearance({
     </div>;
     const extras = !staticPresentation && <>
       {design.attentionMessage && <p className="invitation-appearance__attention">{design.attentionMessage}</p>}
-      <nav aria-label="Ações do convite" className="invitation-appearance__actions">
+      {(Boolean(showMapLink && event.locationUrl) || Boolean(design.giftsEnabled && showGiftAction) || Boolean(calendar)) && <nav aria-label="Ações do convite" className="invitation-appearance__actions">
         {showMapLink && event.locationUrl && <a href={event.locationUrl} rel="noopener noreferrer" target="_blank"><MapPin aria-hidden="true"/><span>Localização</span></a>}
-        {pintadinha && showRsvpAction && <a href="#invitation-rsvp-title"><UserRoundCheck aria-hidden="true"/><span>Confirmar presença</span></a>}
         {design.giftsEnabled && showGiftAction && <DialogTrigger type="button" className="invitation-gift-action"><Gift aria-hidden="true"/><span>{pintadinha ? "Lista de presentes" : "Presentes"}</span></DialogTrigger>}
         {calendar && <a href={appleDevice ? calendar.apple : calendar.google} target={appleDevice ? undefined : "_blank"} rel={appleDevice ? undefined : "noopener noreferrer"}><CalendarPlus aria-hidden="true"/><span>Salvar no calendário</span></a>}
-      </nav>
+      </nav>}
     </>;
     const body = <div className="cp-collection-body">{message}{details}{extras}</div>;
     return <article
@@ -225,12 +221,11 @@ export function InvitationAppearance({
         "--cp-action-ink": invitationReadableInk(design.colors.button),
         "--invite-title-font": INVITATION_FONT_OPTIONS[design.titleFont === "model" ? (template.modelTitleFont ?? "cormorant") : design.titleFont].family,
         "--invite-body-font": INVITATION_FONT_OPTIONS[design.bodyFont === "model" ? (template.modelBodyFont ?? "outfit") : design.bodyFont].family,
-        "--collection-image-width": `${design.photoWidth}%`,
+        "--collection-image-width": pintadinha ? "100%" : `${design.photoWidth}%`,
         "--collection-art": `url(${JSON.stringify(template.photo)})`,
       } as React.CSSProperties}>
       {edition === "cinema" ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
-        : edition === "pintadinha-quintal" ? <>{themedScene}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
-        : edition === "pintadinha-bolo" ? <>{themedScene}<div className="invitation-appearance__paper cp-collection-paper cp-pintadinha-bolo-intro">{heading}{message}{details}</div>{!staticPresentation && <div className="cp-pintadinha-actions-strip">{extras}</div>}</>
+        : pintadinha ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{framedPortrait}{body}</div></>
         : framed ? <div className="invitation-appearance__paper cp-collection-paper">
             <span className="cp-collection-frame" aria-hidden="true"/>
             <span className="cp-collection-emblem" aria-hidden="true">{edition === "arch" ? "✦" : "♡"}</span>
