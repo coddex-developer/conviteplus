@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 const fixtures=JSON.parse(readFileSync("tests/fixtures/invitation-visual.json","utf8"));
 export const effects=["none","confetti","hearts","petals","stars","fireworks","reveal","magic","premium-confetti","rising-hearts","rising-petals"];
 export const openings=["none","envelope","magic","can","pumpkin","balloons","christmas-star"];
-const models=[...fixtures.filter(f=>!f.state&&!f.design),{key:"boteco-brasileiro",template:"boteco-brasileiro",layout:"boteco",image:"/invite-assets/mesa.jpg"},{key:"noite-de-halloween",template:"noite-de-halloween",layout:"halloween",image:"/invite-assets/festa.jpg"},{key:"natal-encantado",template:"natal-encantado",layout:"christmas",image:"/invite-assets/natal.svg"}];
+const models=[{key:"galinha-pintadinha-quintal",template:"galinha-pintadinha-quintal",layout:"nuvem",image:"/invite-assets/infantil/galinha-pintadinha-quintal.webp"},{key:"galinha-pintadinha-bolo",template:"galinha-pintadinha-bolo",layout:"festa",image:"/invite-assets/infantil/galinha-pintadinha-bolo.webp"},...fixtures.filter(f=>!f.state&&!f.design),{key:"boteco-brasileiro",template:"boteco-brasileiro",layout:"boteco",image:"/invite-assets/mesa.jpg"},{key:"noite-de-halloween",template:"noite-de-halloween",layout:"halloween",image:"/invite-assets/festa.jpg"},{key:"natal-encantado",template:"natal-encantado",layout:"christmas",image:"/invite-assets/natal.svg"}];
 export const allMatrix=models.flatMap((f,mi)=>effects.flatMap((effect,ei)=>openings.map((opening,oi)=>({
  ...f,
  id:"65c000000000"+String(1+mi*effects.length*openings.length+ei*openings.length+oi).padStart(12,"0"),
