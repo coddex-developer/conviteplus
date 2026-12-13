@@ -3,6 +3,7 @@ import { Geist_Mono, Outfit, Montserrat } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { GlobalToaster } from "@/components/ui/sonner";
+import { PwaRegistration } from "@/components/pwa-registration";
 
 const montserratHeading = Montserrat({subsets:['latin'],variable:'--font-heading'});
 
@@ -20,6 +21,7 @@ export const metadata: Metadata = {
     apple: '/api/public/brand-logo?variant=icon',
     shortcut: '/api/public/brand-logo?variant=icon'
   },
+  appleWebApp: { capable: true, title: "ConvitePlus", statusBarStyle: "default" },
   title: "ConvitePlus | Eventos para celebrar",
   description: "Descubra eventos especiais e celebre cada momento com a ConvitePlus.",
 };
@@ -32,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         {children}
+        <PwaRegistration/>
         <GlobalToaster/>
       </body>
     </html>
