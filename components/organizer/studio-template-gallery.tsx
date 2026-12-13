@@ -75,7 +75,7 @@ export function TemplateGallery({
               <TemplateThumbnail><InvitationAppearance
                 design={{ ...designForTemplate(DEFAULT_INVITATION_DESIGN, item.id), subtitle: themedChild ? (item.id === "galinha-pintadinha-quintal" ? "1 aninho" : "2 aninhos") : example.label, message: themedChild ? "Venha brincar e festejar com a turma!" : example.example.message, dateDisplay: "date" }}
                 event={{ eventName: themedChild ? "Valentina" : item.occasion === "casamento" ? "Lia & Caio" : example.example.title, dateOfEvent: example.example.date, timeOfEvent: example.example.time, addressOfEvent: example.example.venue, city: "Brasília", state: "DF" }}
-                compact
+                catalogThumbnail
               /></TemplateThumbnail>
               <div className="studio-template-meta flex items-center justify-between gap-2 px-1">
                 <div className="min-w-0">
