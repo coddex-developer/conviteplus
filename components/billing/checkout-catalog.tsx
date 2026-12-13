@@ -5,7 +5,8 @@ import { requestTimeMs } from "@/lib/server-request-time";
 import { BillingComingSoon } from "@/components/billing/billing-coming-soon";
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { PremiumCrown } from "@/components/ui/premium-crown";
+import { PlanArtwork } from "@/components/billing/plan-artwork";
+import { monthlyPlanAppearance } from "@/lib/billing/plan-appearance";
 import { CreditCoins } from "@/components/ui/credit-coins";
 import type { Types } from "mongoose";
 import { CheckoutButton } from "@/components/billing/checkout-button";
@@ -40,12 +41,13 @@ function PlanOptions({ offers, monthly, available, testMode }: {
   return (
     <div className="space-y-3">
       {!available && <p className="rounded-app-xl border border-app-line bg-app-surface px-4 py-3 text-sm text-app-ink-muted">{checkoutUnavailableMessage}</p>}
-      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {offers.map((plan) => {
           const features = offerBenefits(plan, monthly);
+          const appearance = monthly ? monthlyPlanAppearance(plan.name) : "violet";
 
           return (
-            <AppSurface as="article" key={String(plan._id)} className={`group flex min-w-0 flex-col overflow-hidden rounded-[1.5rem] border transition hover:shadow-app-md ${monthly ? "cp-plan-gold cp-plan-card" : "cp-plan-violet cp-plan-card"} ${available ? "" : "opacity-60"}`}>
+            <AppSurface as="article" key={String(plan._id)} className={`group flex min-w-0 flex-col overflow-hidden rounded-[1.5rem] border transition hover:shadow-app-md cp-plan-${appearance} cp-plan-card ${available ? "" : "opacity-60"}`}>
               <div className={`relative isolate flex min-h-40 items-center justify-between gap-3 overflow-hidden px-5 py-5 sm:px-6 cp-plan-banner`}>
                 <svg aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full opacity-20" viewBox="0 0 480 180" preserveAspectRatio="none"><path d="M0 150 C130 70 320 220 480 40 V180 H0Z" fill="currentColor"/><path d="M220 0 C330 90 400 20 480 100 V0Z" fill="currentColor" opacity=".4"/></svg>
                 <div className="min-w-0 space-y-2">
@@ -53,7 +55,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
                   <h3 className="break-words font-heading text-2xl font-bold leading-tight">{plan.name}</h3>
                   <PlanDescription description={plan.description} rich={plan.descriptionRich} />
                 </div>
-                {monthly ? <PremiumCrown size={88} className="shrink-0" /> : <CreditCoins size={88} className="shrink-0" />}
+                {monthly ? <PlanArtwork name={plan.name} size={96} className="w-20 shrink-0 sm:w-24" /> : <CreditCoins size={88} className="shrink-0" />}
               </div>
               <div className="flex-1 space-y-4 p-5 sm:p-6">
                 <p className="flex flex-wrap items-baseline gap-x-2">
@@ -68,7 +70,7 @@ function PlanOptions({ offers, monthly, available, testMode }: {
                 </ul>
               </div>
               <div className="px-5 pb-5 sm:px-6 sm:pb-6">
-                {available ? <CheckoutButton planId={String(plan._id)} monthly={monthly} testMode={testMode} appearance={monthly ? "gold" : "violet"} /> : (
+                {available ? <CheckoutButton planId={String(plan._id)} monthly={monthly} testMode={testMode} appearance={appearance} /> : (
                   <ControlButton type="button" disabled className="min-h-11 w-full cursor-not-allowed rounded-full bg-app-surface text-sm font-semibold text-app-ink-muted">
                     Contratação indisponível
                   </ControlButton>
