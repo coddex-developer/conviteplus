@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { CreditOdometer } from "@/components/organizer/credit-odometer";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight, CalendarDays, CheckCircle2, Ticket, UsersRound } from "lucide-react";
+import { ArrowRight, CalendarDays, CheckCircle2, ReceiptText, Ticket, UsersRound } from "lucide-react";
 import { PlanArtwork } from "@/components/billing/plan-artwork";
 import { monthlyPlanAppearance } from "@/lib/billing/plan-appearance";
 import { CreditCoins } from "@/components/ui/credit-coins";
@@ -31,7 +31,7 @@ async function Billing() {
   const active = billing.subscriptionStatus === "active" || billing.subscriptionStatus === "cancellation_scheduled";
   const scheduled = billing.subscriptionStatus === "cancellation_scheduled";
   const hasCredits = billing.availableCredits > 0;
-  if (!(active && row) && !hasCredits) return <AppPage as="section" className="space-y-6"><PageHeader title="Assinatura e créditos" description="Consulte sua cobertura e escolha como publicar seus próximos convites." actions={<Link href="/organizador/assinatura/pagamentos" className={buttonVariants({ variant: "outline" })}>Histórico de pagamentos</Link>} /><AppSurface className="space-y-4 p-5 sm:p-6"><h2 className="font-heading text-xl font-semibold">{row ? "Sua cobertura não está ativa" : "Prepare seu primeiro convite"}</h2><p className="max-w-2xl text-sm leading-6 text-app-ink-muted">{row ? `Consulte os pagamentos e as opções disponíveis para continuar. A última cobertura de ${row.planName} tem data de término em ${formatDateTimeInTimeZone(row.expiresAt)}.` : "Você pode começar por um rascunho e revisar as opções disponíveis antes de publicar."}</p><div className="flex flex-wrap gap-2"><Link href="/organizador/assinatura/ofertas" className={buttonVariants({})}>Ver opções disponíveis</Link><Link href="/organizador/eventos" className={buttonVariants({ variant: "outline" })}>Ver meus eventos</Link></div></AppSurface></AppPage>;
+  if (!(active && row) && !hasCredits) return <AppPage as="section" className="space-y-6"><PageHeader title="Assinatura e créditos" description="Consulte sua cobertura e escolha como publicar seus próximos convites." actions={<Link href="/organizador/assinatura/pagamentos" aria-label="Histórico de pagamentos" title="Histórico de pagamentos" className={buttonVariants({ variant: "outline", className: "min-h-11 min-w-11 shrink-0 gap-2" })}><ReceiptText aria-hidden="true" className="size-5" /><span className="hidden sm:inline">Histórico de pagamentos</span></Link>} /><AppSurface className="space-y-4 p-5 sm:p-6"><h2 className="font-heading text-xl font-semibold">{row ? "Sua cobertura não está ativa" : "Prepare seu primeiro convite"}</h2><p className="max-w-2xl text-sm leading-6 text-app-ink-muted">{row ? `Consulte os pagamentos e as opções disponíveis para continuar. A última cobertura de ${row.planName} tem data de término em ${formatDateTimeInTimeZone(row.expiresAt)}.` : "Você pode começar por um rascunho e revisar as opções disponíveis antes de publicar."}</p><div className="flex flex-wrap gap-2"><Link href="/organizador/assinatura/ofertas" className={buttonVariants({})}>Ver opções disponíveis</Link><Link href="/organizador/eventos" className={buttonVariants({ variant: "outline" })}>Ver meus eventos</Link></div></AppSurface></AppPage>;
   const limit = billing.monthlyUsage.limit;
   const now = await requestTimeMs();
   const manualRenewal = Boolean(active && row && row.status === "active" && !row.providerSubscriptionId && !row.pastDueAt && row.expiresAt.getTime() - now <= 7 * 86400000);
@@ -39,9 +39,9 @@ async function Billing() {
   const canRenew = manualRenewal && row && renewalMode ? Boolean(await PlanDB.exists({_id:row.planId, available:true,purchaseKind:"monthly",priceCents:{$gt:0}})) && (await getMercadoPagoCheckout(renewalMode)).availability.monthly : false;
   return (
     <AppPage as="section" className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="font-heading text-3xl font-semibold sm:text-4xl">{active && row ? (hasCredits ? "Assinatura e créditos" : "Sua assinatura") : "Seus créditos"}</h1></div>
-        <Link href="/organizador/assinatura/pagamentos" className={buttonVariants({ variant: "outline" })}>Histórico de pagamentos</Link>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0"><h1 className="font-heading text-3xl font-semibold sm:text-4xl">{active && row ? (hasCredits ? "Assinatura e créditos" : "Sua assinatura") : "Seus créditos"}</h1></div>
+        <Link href="/organizador/assinatura/pagamentos" aria-label="Histórico de pagamentos" title="Histórico de pagamentos" className={buttonVariants({ variant: "outline", className: "min-h-11 min-w-11 shrink-0 gap-2" })}><ReceiptText aria-hidden="true" className="size-5" /><span className="hidden sm:inline">Histórico de pagamentos</span></Link>
       </div>
       {active && row ? (
         <section className={`overflow-hidden rounded-[2rem] border bg-app-surface shadow-app-sm cp-plan-${monthlyPlanAppearance(row.planName)} cp-plan-card`}>
