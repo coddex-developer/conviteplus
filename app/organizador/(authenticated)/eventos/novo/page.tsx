@@ -1,3 +1,4 @@
+import { TICKET_CREATION_PAUSED, TICKET_CREATION_MESSAGE } from "@/lib/ticketing/creation-availability";
 import { ticketValue } from "@/lib/ticketing/settings";
 import TicketEventForm from "@/components/organizer/ticket-event-form";
 import { OrganizerEventForm } from "@/components/organizer/organizer-event-form";
@@ -20,8 +21,8 @@ async function NewEvent({ searchParams }: { searchParams: Promise<{ modalidade?:
     ticketValue("TICKETING_EXPERIMENTAL"),
     OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, active: true, role: "owner" }),
   ]);
-  const ticketing = ticketFlag === "true" && Boolean(owner);
-  const unavailable = !owner ? "A criação de eventos com ingressos exige acesso de proprietário da organização." : "A modalidade de ingressos ainda não está disponível para esta organização.";
+  const ticketing = !TICKET_CREATION_PAUSED && ticketFlag === "true" && Boolean(owner);
+  const unavailable = TICKET_CREATION_PAUSED ? TICKET_CREATION_MESSAGE : !owner ? "A criação de eventos com ingressos exige acesso de proprietário da organização." : "A modalidade de ingressos ainda não está disponível para esta organização.";
   if (modalidade === "ingressos" && ticketing) return <TicketEventForm draftScope={String(scope.organizationId)+":"+String(scope.userId)} />;
   if (modalidade === "convite") {
     if (studio) return <InvitationStudio organizationId={String(scope.organizationId)} />;
@@ -38,10 +39,10 @@ async function NewEvent({ searchParams }: { searchParams: Promise<{ modalidade?:
       <h1 className="font-heading text-[clamp(1.65rem,5vw,2.5rem)] font-bold leading-tight tracking-tight text-app-ink">Criar novo evento</h1>
       <p className="mt-2 text-sm leading-relaxed text-app-ink-muted sm:text-base">Escolha o tipo de jornada e comece agora.</p>
     </header>
-    {modalidade === "ingressos" && !ticketing && <p role="alert" className="rounded-xl border border-app-line p-4 text-sm">{unavailable}</p>}
+    {modalidade === "ingressos" && !ticketing && !TICKET_CREATION_PAUSED && <p role="alert" className="rounded-xl border border-app-line p-4 text-sm">{unavailable}</p>}
     <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
       <EventJourneyCard kind="invitation" href="/organizador/eventos/novo?modalidade=convite" />
-      <EventJourneyCard kind="ticket" href={ticketing ? "/organizador/eventos/novo?modalidade=ingressos" : undefined} unavailableReason={ticketing ? undefined : unavailable}/>
+      <EventJourneyCard kind="ticket" comingSoon={TICKET_CREATION_PAUSED} initiallyOpen={TICKET_CREATION_PAUSED && modalidade === "ingressos"} href={ticketing ? "/organizador/eventos/novo?modalidade=ingressos" : undefined} unavailableReason={ticketing ? undefined : unavailable}/>
     </div>
     <p className="text-xs leading-relaxed text-app-ink-muted sm:text-sm">Os rascunhos não consomem créditos de publicação. A publicação e a abertura de inscrições acontecem somente depois da sua revisão.</p>
   </section>;

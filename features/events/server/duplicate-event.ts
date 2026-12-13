@@ -1,3 +1,4 @@
+import { TICKET_CREATION_PAUSED, TICKET_CREATION_MESSAGE } from "@/lib/ticketing/creation-availability";
 import { createHash } from "node:crypto";
 import type { Types } from "mongoose";
 import EventDB from "@/models/EventDB";
@@ -29,6 +30,7 @@ export async function duplicateOrganizerEvent(scope: Scope, sourceId: string, in
         if (!await EventDB.exists({ _id: receipt.copiedEventId, organizationId: scope.organizationId }).session(session)) throw new EventCopyError("O rascunho desta solicitação foi removido. Inicie uma nova duplicação.", "COPY_REMOVED", 409);
         return { id: String(receipt.copiedEventId), replayed: true };
       }
+      if (source.ticketingMode && TICKET_CREATION_PAUSED) throw new EventCopyError(TICKET_CREATION_MESSAGE, "TICKETING_COMING_SOON", 403);
       const scheduleIssue = validateEventSchedule(input);
       if (scheduleIssue) throw new EventCopyError(scheduleIssue.message, "INVALID_SCHEDULE", 400);
       if (source.ticketingMode) await requireTicketEventCapacity(scope.organizationId, session);

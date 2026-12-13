@@ -1,3 +1,4 @@
+import { TICKET_CREATION_PAUSED, TICKET_CREATION_MESSAGE } from "@/lib/ticketing/creation-availability";
 import { ImageOwnershipError } from "@/lib/managed-event-images";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { ticketValue } from "@/lib/ticketing/settings";
@@ -75,6 +76,7 @@ async function handlePOST(request: NextRequest) {
     }
     const { design, gifts, ticketingMode, ...fields } = body.data;
     if (!ticketingMode && [fields.ticketDescription,fields.ticketDescriptionRich,fields.ticketCategory,fields.ticketAgeRating,fields.ticketEndsAt].some(value=>value!==undefined)) return NextResponse.json({message:"Campos exclusivos de eventos com ingressos."},{status:400});
+    if (ticketingMode && TICKET_CREATION_PAUSED) return NextResponse.json({ code: "TICKETING_COMING_SOON", message: TICKET_CREATION_MESSAGE }, { status: 403 });
     if (ticketingMode && ((await ticketValue("TICKETING_EXPERIMENTAL")) !== "true" || request.headers.get("origin") !== request.nextUrl.origin || !await OrganizationMemberDB.exists({ organizationId: scope.organizationId, userId: scope.userId, active: true, role: "owner" }))) return NextResponse.json({ message: "Modalidade indisponível." }, { status: 403 });
     if (design && !(await featureEnabled("inviteEditor"))) {
       return NextResponse.json({ message: "A personalização de convites está indisponível." }, { status: 403 });
