@@ -1,10 +1,11 @@
 "use client";
 import { ControlButton, ControlInput, ControlTextarea } from "@/components/ui/controls";
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { BackLink } from "@/components/ui/back-link";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowLeft,
+  Braces,
+  Search,
   CalendarClock,
   Eye,
   MailQuestionMark,
@@ -15,7 +16,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/page-spinner";
-import { CopyableVariables } from "@/components/ui/copyable-variables";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import {
   Dialog,
   DialogContent,
@@ -157,6 +158,12 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
   const [previewKey, setPreviewKey] = useState<EmailTemplateKey | null>(null);
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewSubject, setPreviewSubject] = useState("");
+  const [variableTarget, setVariableTarget] = useState<"subject" | "body" | null>(null);
+  const [variableSearch, setVariableSearch] = useState("");
+  const subjectInput = useRef<HTMLInputElement>(null);
+  const bodyInput = useRef<HTMLTextAreaElement>(null);
+  const insertion = useRef({ start: 0, end: 0, key: "confirmed" as EmailTemplateKey });
+  const restoreFocus = useRef<"subject" | "body" | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -207,6 +214,47 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
   const activeTemplate = templates[activeKey];
   const dirty = !isSameTemplate(activeTemplate, savedTemplates[activeKey]);
   const editingDisabled = !customizing || togglingCustom;
+
+  const visibleVariables = EMAIL_VARIABLES.filter(variable => {
+    const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    return normalize(variable.name + " " + variable.description).includes(normalize(variableSearch.trim()));
+  });
+
+  function openVariables(field: "subject" | "body") {
+    const input = field === "subject" ? subjectInput.current : bodyInput.current;
+    const length = activeTemplate[field].length;
+    insertion.current = { start: input?.selectionStart ?? length, end: input?.selectionEnd ?? length, key: activeKey };
+    restoreFocus.current = null;
+    setVariableSearch("");
+    setVariableTarget(field);
+  }
+
+  async function chooseVariable(name: string) {
+    if (!variableTarget) return;
+    const token = `{{${name}}}`;
+    if (editingDisabled) {
+      const copied = await copyTextToClipboard(token);
+      if (copied) toast.success("Variável copiada", { id: "template-variable" });
+      else toast.error("Não foi possível copiar. Selecione o código manualmente.");
+      return;
+    }
+    if (insertion.current.key !== activeKey) { setVariableTarget(null); return; }
+    const field = variableTarget;
+    const value = templates[activeKey][field];
+    const { start, end } = insertion.current;
+    const next = value.slice(0, start) + token + value.slice(end);
+    if (next.length > (field === "subject" ? 300 : 10000)) {
+      toast.error("Limite de caracteres atingido");
+      return;
+    }
+    updateTemplate(activeKey, field, next);
+    restoreFocus.current = field;
+    setVariableTarget(null);
+    const input = field === "subject" ? subjectInput : bodyInput;
+    window.requestAnimationFrame(() => {
+      input.current?.setSelectionRange(start + token.length, start + token.length);
+    });
+  }
 
   function switchTab(key: EmailTemplateKey) {
     router.replace(`${eventPath}/modelos?modelo=${key}`);
@@ -342,21 +390,12 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
   return (
 
     <main className="min-h-[calc(100vh-68px)] bg-app-canvas">
-      <div className="mx-auto w-full max-w-6xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12">
-        <Link
-          className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
-          href={eventPath}
-        >
-          <ArrowLeft className="size-4" />
-          Voltar para o evento
-        </Link>
+      <div className="mx-auto w-full min-w-0 max-w-6xl px-2 pb-10 pt-3 sm:px-5 sm:pt-5">
+        {!organizer && <BackLink className="mb-4" href={eventPath}>Voltar ao evento</BackLink>}
 
         <div className="max-w-2xl">
-          <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-primary uppercase">
-            Notificações por e-mail
-          </p>
           <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-            Modelos de notificações
+            Modelos de mensagens
           </h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {eventName
@@ -399,10 +438,10 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
         {loading ? (
           <div className="mt-6 rounded-3xl border border-border/70 bg-card"><PageSpinner mode="section" label="Carregando modelos" /></div>
         ) : (
-          <div className="mt-5 grid gap-5 lg:grid-cols-[270px_minmax(0,1fr)] lg:items-start">
+          <div className="mt-5 grid min-w-0 gap-4 lg:grid-cols-[250px_minmax(0,1fr)] lg:items-start">
             <nav
               aria-label="Modelos de e-mail"
-              className="flex gap-2 overflow-x-auto rounded-2xl border border-border/70 bg-card/80 p-2 shadow-sm lg:grid lg:gap-1.5 lg:p-3"
+              className="grid min-w-0 grid-cols-1 gap-2 rounded-2xl border border-border/70 bg-card/80 p-2 shadow-sm sm:grid-cols-3 lg:grid-cols-1 lg:p-3"
               role="tablist"
             >
               {EMAIL_TEMPLATE_KEYS.map((key) => {
@@ -419,7 +458,8 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
                 return (
                   <ControlButton
                     aria-selected={isActive}
-                    className={`flex min-w-max flex-1 items-center gap-3 rounded-xl px-3 py-3 text-left transition lg:w-full lg:flex-none ${
+                    aria-controls={`template-panel-${key}`}
+                    className={`flex min-h-14 w-full min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left whitespace-normal transition ${
                       isActive
                         ? "bg-primary/10 text-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -440,11 +480,11 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
                       <Icon aria-hidden="true" className="size-4" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold">
+                      <span className="block break-words text-sm leading-5 font-semibold">
                         {EMAIL_TEMPLATE_LABELS[key]}
                       </span>
-                      <span className="hidden text-xs opacity-75 lg:block">
-                        {isCustomized ? "Personalizado" : "Padrão do ConvitePlus"}
+                      <span className="block text-xs opacity-75">
+                        {isCustomized ? "Personalizado" : "Padrão"}
                       </span>
                     </span>
                     {hasChanges && (
@@ -460,7 +500,7 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
 
             <section
               aria-labelledby={`template-tab-${activeKey}`}
-              className="min-h-[520px] rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-8"
+              className="min-w-0 rounded-3xl border border-border/70 bg-card p-3.5 shadow-sm sm:p-6"
               id={`template-panel-${activeKey}`}
               role="tabpanel"
               tabIndex={0}
@@ -494,9 +534,11 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
               )}
 
               <div className="mt-5 space-y-5">
-                <label className="block space-y-2">
-                  <span className="text-sm font-semibold">Assunto</span>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="template-subject" className="text-sm font-semibold">Assunto</label><Button type="button" variant="outline" className="min-h-10" onClick={() => openVariables("subject")}><Braces aria-hidden="true" />{editingDisabled ? "Ver variáveis" : "Inserir variável"}</Button></div>
                   <ControlInput
+                    id="template-subject"
+                    ref={subjectInput}
                     className={inputClass}
                     disabled={editingDisabled}
                     maxLength={300}
@@ -505,11 +547,13 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
                     }
                     value={activeTemplate.subject}
                   />
-                </label>
+                </div>
 
-                <label className="block space-y-2">
-                  <span className="text-sm font-semibold">Mensagem</span>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="template-body" className="text-sm font-semibold">Mensagem</label><Button type="button" variant="outline" className="min-h-10" onClick={() => openVariables("body")}><Braces aria-hidden="true" />{editingDisabled ? "Ver variáveis" : "Inserir variável"}</Button></div>
                   <ControlTextarea
+                    id="template-body"
+                    ref={bodyInput}
                     className={textareaClass}
                     disabled={editingDisabled}
                     maxLength={10000}
@@ -518,13 +562,8 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
                     }
                     value={activeTemplate.body}
                   />
-                </label>
-
-                <CopyableVariables
-                  description="Na mensagem, aceita **negrito** e [texto](https://link)."
-                  toastId="copy-template-variable"
-                  variables={EMAIL_VARIABLES}
-                />
+                  <p className="text-xs text-muted-foreground">A mensagem aceita **negrito** e [texto](https://link).</p>
+                </div>
               </div>
 
               <div className="mt-6 flex flex-col-reverse gap-2 border-t border-border/70 pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -570,6 +609,21 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
         )}
       </div>
 
+
+      <Dialog open={variableTarget !== null} onOpenChange={open => { if (!open) setVariableTarget(null); }}>
+        <DialogContent className="sm:max-w-lg" finalFocus={() => restoreFocus.current === "subject" ? subjectInput.current : restoreFocus.current === "body" ? bodyInput.current : undefined}>
+          <DialogHeader>
+            <DialogTitle>{editingDisabled ? "Variáveis disponíveis" : "Inserir variável"}</DialogTitle>
+            <DialogDescription>{editingDisabled ? "Escolha um código para copiar." : `Escolha a informação que deseja inserir no ${variableTarget === "subject" ? "assunto" : "texto da mensagem"}. Os dados são preenchidos automaticamente no envio.`}</DialogDescription>
+          </DialogHeader>
+          <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><ControlInput aria-label="Buscar variável" placeholder="Buscar por nome ou informação" className="min-h-11 w-full pl-9" value={variableSearch} onChange={event => setVariableSearch(event.target.value)} /></div>
+          <div className="grid min-w-0 gap-2">
+            {visibleVariables.map(variable => <ControlButton key={variable.name} type="button" onClick={() => void chooseVariable(variable.name)} className="flex min-h-14 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-app-line bg-app-surface px-3 py-2 text-left hover:border-app-brand/40 hover:bg-app-brand-soft"><span className="min-w-0"><span className="block text-sm font-semibold whitespace-normal">{variable.description}</span><code className="block break-all text-xs text-app-ink-muted">{`{{${variable.name}}}`}</code></span><Braces className="size-4 shrink-0 text-app-brand-ink" aria-hidden="true" /></ControlButton>)}
+            {visibleVariables.length === 0 && <p className="py-4 text-center text-sm text-app-ink-muted">Nenhuma variável encontrada.</p>}
+          </div>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setVariableTarget(null)}>Fechar</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         onOpenChange={(nextOpen) => !nextOpen && setPreviewKey(null)}
