@@ -22,6 +22,14 @@ const getHomeOffers=cache(async()=>{
     return {catalog,cost,groups:groups.filter(group=>group.offers.length>0)};
   }catch{console.error("home_catalog_unavailable");return null;}
 });
+// The plan name determines the presentation only; pricing and entitlements stay in the catalog.
+function monthlyPlanTier(name: string): "bronze" | "silver" | "gold" | "standard" {
+  const normalized = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\b(bronze)\b/.test(normalized)) return "bronze";
+  if (/\b(prata|silver)\b/.test(normalized)) return "silver";
+  if (/\b(ouro|gold)\b/.test(normalized)) return "gold";
+  return "standard";
+}
 export async function HomePlanLink(){
   return (await getHomeOffers())?<a href="#planos">Planos</a>:null;
 }
@@ -39,7 +47,7 @@ export async function HomePlans(){
         <div className="cp-home-offer-grid">{offers.map(plan=>{
           const params=new URLSearchParams({tipo:monthly?"mensal":"creditos",plano:String(plan._id)});
           const next="/organizador/assinatura/ofertas?"+params.toString();
-          return <article key={String(plan._id)} className="cp-home-offer-card">
+          return <article key={String(plan._id)} className="cp-home-offer-card" data-plan-tier={monthly ? monthlyPlanTier(plan.name) : "standard"}>
             <p className="cp-home-offer-tag">{monthly?"Assinatura":"Pacote avulso"}</p><h4>{plan.name}</h4>
             <p className="cp-home-price">{formatBrl(plan.priceCents)}<small>{monthly?"/mês":" pagamento único"}</small></p>
             <PlanDescription description={plan.description} rich={plan.descriptionRich}/>
