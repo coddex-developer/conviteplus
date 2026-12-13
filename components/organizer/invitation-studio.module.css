@@ -226,7 +226,7 @@
 .shell :global(.studio-template-sheet) {
   position: absolute;
   top: 50%; left: 50%;
-  width: 256px;
+  width: 390px;
   transform: translate(-50%, -50%) scale(var(--studio-thumb-scale, .5));
   transform-origin: center;
 }
@@ -235,10 +235,6 @@
   max-width: none;
   min-width: 0;
   margin: 0;
-}
-.shell :global(.studio-template-thumbnail .invitation-appearance__title) {
-  font-size: 1.4rem;
-  overflow-wrap: anywhere;
 }
 .shell :global(.studio-template-meta) { width: 100%; min-height: 2.5rem; margin-top: auto; }
 .shell :global(.studio-template-meta strong) { white-space: normal; overflow-wrap: anywhere; }
