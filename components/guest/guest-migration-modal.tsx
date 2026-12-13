@@ -3,7 +3,7 @@
 import { ControlButton, ControlInput } from "@/components/ui/controls";
 import { FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -106,13 +106,12 @@ export function GuestMigrationModal({
               >
                 Continuar com e-mail
               </Button>
-              <form action="/api/guest/auth/google" method="get">
-                <ControlInput name="mode" type="hidden" value="link" />
-                <ControlInput name="next" type="hidden" value="/convidado" />
-                <Button className="w-full" size="lg" type="submit" variant="outline">
-                  Continuar com Google
-                </Button>
-              </form>
+              <a
+                href="/api/guest/auth/google?mode=link&next=%2Fconvidado"
+                className={buttonVariants({ variant: "outline", size: "lg", className: "w-full" })}
+              >
+                Continuar com Google
+              </a>
             </div>
           )}
 

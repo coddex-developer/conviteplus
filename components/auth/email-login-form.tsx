@@ -1,12 +1,11 @@
 "use client";
 
-import { ControlInput } from "@/components/ui/controls";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Mail } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { GuestAuthShell } from "@/components/guest/guest-auth-shell";
 import { readGuestLoginDraft, writeGuestLoginDraft, type LoginRole } from "@/lib/guest-login";
@@ -175,15 +174,11 @@ export function GuestLoginForm({
             ou
             <span className="h-px flex-1 bg-app-line" />
           </div>
-          <form action="/api/guest/auth/google" method="get">
-            <ControlInput name="mode" type="hidden" value={organizer ? "organizer" : "login"} />
-            <ControlInput name="next" type="hidden" value={returnTo} />
-            <Button
-              className="h-12 w-full"
-              size="lg"
-              type="submit"
-              variant="outline"
-            >
+          {/* Use a native document navigation for the cross-origin OAuth redirect. */}
+          <a
+            href={`/api/guest/auth/google?mode=${organizer ? "organizer" : "login"}&next=${encodeURIComponent(returnTo)}`}
+            className={buttonVariants({ variant: "outline", size: "lg", className: "h-12 w-full" })}
+          >
               <svg aria-hidden="true" className="size-5" viewBox="0 0 48 48">
                 <path
                   fill="#EA4335"
@@ -203,8 +198,7 @@ export function GuestLoginForm({
                 />
               </svg>
               Continuar com Google
-            </Button>
-          </form>
+          </a>
         </>
       ) : null}
 

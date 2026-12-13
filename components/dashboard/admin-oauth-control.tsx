@@ -1,7 +1,6 @@
 "use client";
 import { AppSurface } from "@/components/ui/app-surfaces";
 
-import Link from "next/link";
 import { LogIn, Power } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
@@ -98,7 +97,7 @@ export function AdminOAuthControl({ revisions, enabled, origin, legacy = null, e
             <code className="mt-1 block break-all">{revision.origin}/api/guest/auth/google/callback</code>
           </p>
           {!revision.revoked && <div className="flex flex-wrap gap-2">
-            <Link href={`/api/guest/auth/google?mode=test&revision=${revision.id}`} prefetch={false} className={buttonVariants({ variant: "outline" })}>Testar com Google</Link>
+            <a href={`/api/guest/auth/google?mode=test&revision=${encodeURIComponent(revision.id)}`} className={buttonVariants({ variant: "outline" })}>Testar com Google</a>
             {revision.tested && !revision.selected && <Button type="button" disabled={busy} onClick={() => void send("PATCH", { action: "activate", id: revision.id })}>Ativar revisão</Button>}
             <Button type="button" variant="ghost" disabled={busy} onClick={() => setRevokeId(revision.id)}>Revogar</Button>
           </div>}
