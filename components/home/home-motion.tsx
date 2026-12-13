@@ -46,12 +46,12 @@ export function HomeMotion() {
           loops.push({animation,trigger});
         };
         function revealNew(){
-          root.querySelectorAll<HTMLElement>(".cp-home-section .cp-home-heading,.cp-home-section .cp-home-lead,.cp-category-media,.cp-step-image,.cp-home-offer-card,.cp-faq-list details,.cp-final-card > img,.cp-home-final .cp-home-heading,.cp-home-footer .cp-home-wrap").forEach((element)=>{
+          root.querySelectorAll<HTMLElement>(".cp-home-section .cp-home-heading,.cp-home-section .cp-home-lead,.cp-category-media,.cp-step-image,.cp-home-offer-card,.cp-faq-list details,.cp-final-card > img,.cp-home-final .cp-home-heading,.cp-home-footer .cp-home-wrap,[data-sales-image],[data-sales-reveal]").forEach((element)=>{
             if(seen.has(element))return;
             seen.add(element);
-            const picture=element.matches(".cp-category-media,.cp-step-image,.cp-final-card > img");
+            const picture=element.matches(".cp-category-media,.cp-step-image,.cp-final-card > img,[data-sales-image]");
             // Never hide server-rendered content while waiting for scripts or a distant trigger.
-            gsap.fromTo(element,picture?{clipPath:"inset(0% 0% 100% 0%)",opacity:.8}:{y:18,opacity:.35},{
+            gsap.fromTo(element,picture?{clipPath:"inset(0% 0% 12% 0%)",opacity:.85}:{y:18,opacity:.35},{
               ...(picture?{clipPath:"inset(0% 0% 0% 0%)",opacity:1}:{y:0,opacity:1}),
               duration:picture ? .95 : .65,ease:picture?"power3.out":"power2.out",immediateRender:false,
               clearProps:picture?"clipPath,opacity":"transform,opacity",
@@ -65,9 +65,11 @@ export function HomeMotion() {
             const intro=gsap.timeline({defaults:{ease:"power2.out"}});
             intro.fromTo(".cp-hero-copy .cp-home-kicker",{opacity:0,y:12},{opacity:1,y:0,duration:.5,clearProps:"transform,opacity"})
               .fromTo(".cp-hero-copy h1",{opacity:.4,y:14},{opacity:1,y:0,duration:.65,clearProps:"transform,opacity"},"<.12")
-              .fromTo(".cp-hero-script",{clipPath:"inset(-25% 100% -25% -8%)"},{clipPath:"inset(-25% -8% -25% -8%)",duration:1.45,ease:"steps(12)",clearProps:"clipPath"},"<.25")
+
               .fromTo(".cp-hero-copy .cp-home-lead,.cp-hero-copy .cp-home-actions,.cp-hero-note",{opacity:.3,y:12},{opacity:1,y:0,stagger:.12,duration:.6,clearProps:"transform,opacity"},"<.25");
           }
+          const salesPhone=root.querySelector(".cps-phone");
+          if(salesPhone)loop(hero,gsap.to(salesPhone,{rotation:1.5,duration:3.2,ease:"sine.inOut",repeat:-1,yoyo:true,paused:true}));
           const aura=root.querySelector(".cp-hero-aura");
           if(aura)loop(hero,gsap.to(aura,{scale:1.13,opacity:.68,duration:3.6,ease:"sine.inOut",repeat:-1,yoyo:true,paused:true}));
           root.querySelectorAll(".cp-hero-glint").forEach((element,index)=>{
@@ -81,6 +83,8 @@ export function HomeMotion() {
           const footerRegion=root.querySelector(".cp-home-footer");
           if(footer&&footerRegion)loop(footerRegion,gsap.timeline({repeat:-1,repeatDelay:1.5,paused:true}).to(footer,{y:-11,rotation:12,duration:.45,ease:"power2.out"}).to(footer,{y:0,rotation:0,duration:.65,ease:"bounce.out"}));
           revealNew();
+          const finalPhoto=root.querySelector(".cps-final-photo img");
+          if(finalPhoto)gsap.fromTo(finalPhoto,{scale:1.06},{scale:1.15,ease:"none",scrollTrigger:{trigger:finalPhoto,start:"top bottom",end:"bottom top",scrub:.7}});
         });
         function refresh(){
           if(frame)return;
