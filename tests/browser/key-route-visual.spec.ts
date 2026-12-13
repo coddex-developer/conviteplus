@@ -77,19 +77,19 @@ test("public homepage preserves native scrolling and omits retired sections",asy
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.goto("/");
   await expect(page.locator(".cp-home h1")).toBeVisible();
-  await expect(page.locator(".cp-hero-script")).toHaveText("inesquecível.");
-  await expect(page.locator(".cp-film")).toHaveAttribute("data-motion","false");
+  await expect(page.locator(".cp-home h1")).toContainText("Organize sem complicação.");
+  await expect(page.locator(".cp-home-hero")).toHaveAttribute("data-motion","false");
   await expect(page.getByRole("button",{name:"Pausar animações",exact:true})).toBeHidden();
   await expect(page.locator(".cp-home canvas,.cp-demo,#benefits")).toHaveCount(0);
-  await expect(page.locator(".cp-category")).toHaveCount(8);
+  await expect(page.locator(".cps-gallery-track:not([aria-hidden=true]) .cps-gallery-item")).toHaveCount(6);
   await expect(page.locator(".cp-hero-photo")).toBeVisible();
-  await expect.poll(()=>page.locator(".cp-hero-photo").evaluate(element=>{const image=element as HTMLImageElement;return image.complete&&image.naturalWidth>=1000;})).toBe(true);
+  await expect.poll(()=>page.locator(".cps-hero-bg img").evaluate(element=>{const image=element as HTMLImageElement;return image.complete&&image.naturalWidth>0;})).toBe(true);
   await page.locator("#faq").scrollIntoViewIfNeeded();
   await expect(page.getByRole("link",{name:"Recebi um convite",exact:true})).toHaveAttribute("href","/convidado/entrar");
   const offers=page.locator("#planos");
   if(await offers.count()){
     await expect(offers.locator(".cp-home-offer-card").first()).toBeVisible();
-    await expect(page.locator('.cp-home a[href="#planos"]')).toHaveCount(2);
+    await expect(page.locator('.cp-home a[href="#planos"]')).toHaveCount(1);
   }else{
     await expect(page.locator('.cp-home a[href="#planos"]')).toHaveCount(0);
   }
@@ -100,14 +100,14 @@ test("homepage GSAP motion respects pause and reduced motion",async({page})=>{
   requireCI();
   await page.emulateMedia({reducedMotion:"no-preference"});
   await page.goto("/");
-  await expect(page.locator(".cp-film")).toHaveAttribute("data-motion","true");
+  await expect(page.locator(".cp-home-hero")).toHaveAttribute("data-motion","true");
   await page.getByRole("button",{name:"Pausar animações",exact:true}).click();
-  await expect(page.locator(".cp-film")).toHaveAttribute("data-motion","false");
-  await expect(page.locator(".cp-hero-script")).toBeVisible();
+  await expect(page.locator(".cp-home-hero")).toHaveAttribute("data-motion","false");
+  await expect(page.locator(".cp-home h1")).toBeVisible();
   await page.getByRole("button",{name:"Retomar animações",exact:true}).click();
-  await expect(page.locator(".cp-film")).toHaveAttribute("data-motion","true");
+  await expect(page.locator(".cp-home-hero")).toHaveAttribute("data-motion","true");
   await page.emulateMedia({reducedMotion:"reduce"});
-  await expect(page.locator(".cp-film")).toHaveAttribute("data-motion","false");
+  await expect(page.locator(".cp-home-hero")).toHaveAttribute("data-motion","false");
   await page.locator("#faq").scrollIntoViewIfNeeded();
   await expect(page.locator("#faq h2")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
