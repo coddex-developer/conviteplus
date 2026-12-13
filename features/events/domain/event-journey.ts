@@ -5,9 +5,9 @@ export type EventJourneyInput = {
 };
 export function eventJourney(input: EventJourneyInput) {
   const base = `/organizador/eventos/${input.id}`;
-  if (input.archived) return { title: "Este evento está arquivado", description: "Consulte os resultados ou use os detalhes para preparar um novo rascunho.", action: "Ver relatório", href: `${base}/relatorio`, checklist: [] };
+  if (input.archived) return { title: "Este evento está arquivado", description: "Consulte os resultados ou use os detalhes para preparar um novo rascunho.", action: "Ver ações do evento", href: `${base}#event-overview-actions`, checklist: [] };
   if (input.cancelled) return { title: "Evento cancelado", description: "Acompanhe os participantes e o andamento dos pedidos no histórico.", action: "Acompanhar participantes", href: `${base}/ingressos/participantes`, checklist: [] };
-  if (input.ended) return { title: "Como foi o seu evento?", description: input.ticket ? "Veja as entradas registradas e prepare a comunicação depois do evento." : "Veja as respostas recebidas e prepare a comunicação depois do evento.", action: "Ver relatório do evento", href: `${base}/relatorio`, checklist: [] };
+  if (input.ended) return { title: "Como foi o seu evento?", description: input.ticket ? "Veja as entradas registradas e prepare a comunicação depois do evento." : "Veja as respostas recebidas e prepare a comunicação depois do evento.", action: "Ver ações do evento", href: `${base}#event-overview-actions`, checklist: [] };
   const checklist = input.ticket ? [
     { label: "Informações e imagem", complete: input.detailsReady && input.coverReady, href: `${base}/editar` },
     { label: "Inscrições e lotes configurados", complete: input.ticketsEnabled === true, href: `${base}/ingressos` },
