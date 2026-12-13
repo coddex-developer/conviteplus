@@ -66,3 +66,8 @@
 }
 .cp-sales .cp-home-offer-card:is([data-plan-tier="bronze"],[data-plan-tier="silver"],[data-plan-tier="gold"]) .cp-home-primary:hover{background:var(--tier-hover);border-color:var(--tier-hover)}
 .cp-sales .cp-home-offer-card[data-plan-tier="gold"]{box-shadow:0 12px 32px var(--tier-shadow)}
+
+/* Compact, decorative tier illustrations, with a small motion accent. */
+.cp-sales .cp-home-plan-art{display:flex;justify-content:center;align-items:center;min-height:92px;margin:-12px -6px -6px;overflow:hidden}
+.cp-sales .cp-home-plan-art img{display:block;width:clamp(110px,12vw,148px);height:auto;max-width:100%;object-fit:contain}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){.cp-sales .cp-home-plan-art img{transition:transform .35s ease}.cp-sales .cp-home-offer-card:hover .cp-home-plan-art img{transform:translateY(-4px) scale(1.035)}}
