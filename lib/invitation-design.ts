@@ -272,6 +272,8 @@ export const invitationDesignSchema = z.object({
   occasion: z.enum(INVITATION_OCCASIONS).default("casamento"),
   accent: z.enum(["classic", "celebration", "garden"]).optional(),
   subtitle: z.string().trim().max(120).default(""),
+  ageValue: z.number().int().min(1).max(999).optional(),
+  ageUnit: z.enum(["months", "years"]).optional(),
   message: z.string().trim().max(10000).default(""),
   messageRich: richDocumentSchema.optional(),
   descriptionRich: richDocumentSchema.optional(),
@@ -299,6 +301,12 @@ export const invitationDesignSchema = z.object({
 export type InvitationDesign = z.infer<typeof invitationDesignSchema>;
 
 export const DEFAULT_INVITATION_DESIGN: InvitationDesign = invitationDesignSchema.parse({});
+
+export function invitationAgeLabel(design: Pick<InvitationDesign, "ageValue" | "ageUnit">): string {
+  const age = design.ageValue;
+  if (age == null || !Number.isInteger(age) || age < 1 || age > 999) return "";
+  return `${age} ${design.ageUnit === "months" ? (age === 1 ? "mês" : "meses") : (age === 1 ? "ano" : "anos")}`;
+}
 
 export function getInvitationTemplate(id: InvitationTemplateId): InvitationTemplateDefinition {
   const current = INVITATION_TEMPLATE_CATALOG.find((template) => template.id === id);
