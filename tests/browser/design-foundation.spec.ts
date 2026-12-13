@@ -125,32 +125,24 @@ test("modern image import previews local files and supports removal and validati
  await expect(page.getByText("Alterações salvas",{exact:true})).toBeVisible();
 });
 
-test("custom time picker confirms exact minutes, enforces bounds and retains the form payload",async({page})=>{
+test("native time picker preserves exact minutes, bounds and form payload",async({page})=>{
  test.skip(process.env.VERCEL_ENV!=="preview","Catalog requires preview");
  await page.goto("/dev/ui");
  await expect(page.locator('[data-foundation-ready="true"]')).toBeVisible();
  const time=page.locator("#catalog-time");
- await expect(time).toHaveText("12:00");
- await time.click();
- const dialog=page.getByRole("dialog",{name:"Selecionar horário"});
- await dialog.getByRole("textbox",{name:"Hora",exact:true}).fill("08");
- await expect(dialog.getByRole("button",{name:"Confirmar horário"})).toBeDisabled();
- await dialog.getByRole("textbox",{name:"Hora",exact:true}).fill("18");
- await dialog.getByRole("textbox",{name:"Minuto",exact:true}).fill("37");
- await dialog.getByRole("button",{name:"Cancelar",exact:true}).click();
- await expect(time).toHaveText("12:00");
- await time.click();
- await dialog.getByRole("textbox",{name:"Hora",exact:true}).fill("18");
- await dialog.getByRole("textbox",{name:"Minuto",exact:true}).fill("37");
- await dialog.getByRole("button",{name:"Aumentar minuto",exact:true}).click();
- await expect(dialog.getByRole("textbox",{name:"Minuto",exact:true})).toHaveValue("38");
- await dialog.getByRole("textbox",{name:"Minuto",exact:true}).press("ArrowDown");
- await expect(dialog.getByRole("textbox",{name:"Minuto",exact:true})).toHaveValue("37");
- await dialog.getByRole("button",{name:"Confirmar horário"}).click();
- await expect(time).toHaveText("18:37");
+ await expect(time).toHaveAttribute("type","time");
+ await expect(time).toHaveAttribute("step","60");
+ await expect(time).toHaveValue("12:00");
+ await time.fill("08:00");
+ expect(await time.evaluate(node=>(node as HTMLInputElement).checkValidity())).toBe(false);
+ await page.getByRole("button",{name:"Salvar horário de exemplo"}).click();
+ await expect(page.getByText("Horário enviado: nenhum")).toBeVisible();
+ await time.fill("18:37");
+ expect(await time.evaluate(node=>(node as HTMLInputElement).checkValidity())).toBe(true);
  await page.getByRole("button",{name:"Salvar horário de exemplo"}).click();
  await expect(page.getByText("Horário enviado: 18:37")).toBeVisible();
- await expect(page.locator('input[type="time"],input[type="date"]')).toHaveCount(0);
+ await expect(page.locator('input[type="date"]')).toHaveCount(0);
+ await expect(page.locator('input[type="time"]')).toHaveCount(1);
 });
 
 
