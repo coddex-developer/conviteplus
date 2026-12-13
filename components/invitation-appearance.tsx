@@ -129,6 +129,7 @@ export function InvitationAppearance({
   design,
   event,
   compact = false,
+  catalogThumbnail = false,
   previewMode = false,
   showMapLink = true,
   showGiftAction = false,
@@ -137,11 +138,13 @@ export function InvitationAppearance({
   design: InvitationDesign;
   event: InvitationAppearanceEvent;
   compact?: boolean;
+  catalogThumbnail?: boolean;
   previewMode?: boolean;
   showMapLink?: boolean;
   showGiftAction?: boolean;
   showRsvpAction?: boolean;
 }) {
+  const staticPresentation = compact || catalogThumbnail;
   const template = getInvitationTemplate(design.template);
   const family = familyForLayout(template.layout);
   const fixedThemeArt = template.theme === "Galinha Pintadinha";
@@ -194,10 +197,10 @@ export function InvitationAppearance({
       {design.descriptionRich && <RichTextRenderer value={design.descriptionRich} className="invitation-appearance__rich-message"/>}
     </div> : null;
     const details = (design.blocks.includes("schedule") || design.blocks.includes("venue")) && <div className="cp-collection-details">
-      {design.blocks.includes("schedule") && <InvitationDateDisplay mode={design.dateDisplay} date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} compact={compact}/>}
+      {design.blocks.includes("schedule") && <InvitationDateDisplay mode={design.dateDisplay} date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} compact={staticPresentation}/>}
       {design.blocks.includes("venue") && <div className="invitation-appearance__venue"><p className="invitation-appearance__venue-name">{event.addressOfEvent}</p><p>{event.city}, {event.state}</p></div>}
     </div>;
-    const extras = !compact && <>
+    const extras = !staticPresentation && <>
       {design.attentionMessage && <p className="invitation-appearance__attention">{design.attentionMessage}</p>}
       <nav aria-label="Ações do convite" className="invitation-appearance__actions">
         {showMapLink && event.locationUrl && <a href={event.locationUrl} rel="noopener noreferrer" target="_blank"><MapPin aria-hidden="true"/><span>Localização</span></a>}
@@ -227,7 +230,7 @@ export function InvitationAppearance({
       } as React.CSSProperties}>
       {edition === "cinema" ? <>{cover}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
         : edition === "pintadinha-quintal" ? <>{themedScene}<div className="invitation-appearance__paper cp-collection-paper">{heading}{body}</div></>
-        : edition === "pintadinha-bolo" ? <>{themedScene}<div className="invitation-appearance__paper cp-collection-paper cp-pintadinha-bolo-intro">{heading}{message}{details}</div>{!compact && <div className="cp-pintadinha-actions-strip">{extras}</div>}</>
+        : edition === "pintadinha-bolo" ? <>{themedScene}<div className="invitation-appearance__paper cp-collection-paper cp-pintadinha-bolo-intro">{heading}{message}{details}</div>{!staticPresentation && <div className="cp-pintadinha-actions-strip">{extras}</div>}</>
         : framed ? <div className="invitation-appearance__paper cp-collection-paper">
             <span className="cp-collection-frame" aria-hidden="true"/>
             <span className="cp-collection-emblem" aria-hidden="true">{edition === "arch" ? "✦" : "♡"}</span>
@@ -292,17 +295,17 @@ export function InvitationAppearance({
           </div>;
           if(block==="schedule")return <section key={block} className="cp-xmas-schedule">
             {(compact||design.dateDisplay!=="countdown")&&(dateMatch&&date&&!Number.isNaN(date.getTime())?<div className="cp-xmas-date-row"><div className="cp-xmas-date-side">{weekday}</div><div className="cp-xmas-date-center"><span>{month}</span><strong>{dateMatch[3]}</strong><span>{dateMatch[1]}</span></div><div className="cp-xmas-date-side">{event.timeOfEvent}<small>HORAS</small></div></div>:<p>{parts.date} · {event.timeOfEvent}</p>)}
-            {!compact&&design.dateDisplay!=="date"&&<Countdown date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode}/>}
+            {!staticPresentation&&design.dateDisplay!=="date"&&<Countdown date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode}/>}
           </section>;
           return <section key={block} className="cp-xmas-venue"><p className="cp-xmas-kicker">Local</p><p className="invitation-appearance__venue-name">{event.addressOfEvent}</p><p>{[event.city,event.state].filter(Boolean).join(" · ")}</p></section>;
         })}
-        {!compact&&design.attentionMessage&&<p className="invitation-appearance__attention">{design.attentionMessage}</p>}
-        {!compact&&<nav aria-label="Ações do convite" className="invitation-appearance__actions cp-xmas-actions">
+        {!staticPresentation&&design.attentionMessage&&<p className="invitation-appearance__attention">{design.attentionMessage}</p>}
+        {!staticPresentation&&<nav aria-label="Ações do convite" className="invitation-appearance__actions cp-xmas-actions">
           {showMapLink&&event.locationUrl&&<a href={event.locationUrl} rel="noopener noreferrer" target="_blank"><MapPin aria-hidden="true"/><span>Como chegar</span></a>}
           {calendar&&<a href={appleDevice?calendar.apple:calendar.google} target={appleDevice?undefined:"_blank"} rel={appleDevice?undefined:"noopener noreferrer"}><CalendarPlus aria-hidden="true"/><span>Salvar na agenda</span></a>}
           {design.giftsEnabled&&showGiftAction&&<DialogTrigger type="button" className="invitation-gift-action"><Gift aria-hidden="true"/><span>Lista de presentes</span></DialogTrigger>}
         </nav>}
-        {!compact&&<p className="cp-xmas-wishes">Feliz Natal! Te espero lá.</p>}
+        {!staticPresentation&&<p className="cp-xmas-wishes">Feliz Natal! Te espero lá.</p>}
       </div>
       <div className="cp-xmas-art-footer"><ChristmasTree lit compact/></div>
     </article>;
@@ -343,7 +346,7 @@ export function InvitationAppearance({
       <div className="invitation-appearance__paper cp-theme-paper">
         {design.blocks.includes("message") && (design.messageRich || design.message) && (design.messageRich ? <RichTextRenderer value={design.messageRich} fallback={design.message} className="invitation-appearance__rich-message"/> : <p className="invitation-appearance__message">{design.message}</p>)}
         {design.blocks.includes("message") && design.descriptionRich && <RichTextRenderer value={design.descriptionRich} className="invitation-appearance__rich-message"/>}
-        {showSchedule && design.dateDisplay !== "date" && !compact && <section className="cp-theme-countdown"><InvitationDateDisplay mode="countdown" date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} countdownLabel={boteco ? "Falta pouco pro brinde!" : undefined}/></section>}
+        {showSchedule && design.dateDisplay !== "date" && !staticPresentation && <section className="cp-theme-countdown"><InvitationDateDisplay mode="countdown" date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} countdownLabel={boteco ? "Falta pouco pro brinde!" : undefined}/></section>}
         {(showSchedule || showVenue || !compact) && <div className="cp-theme-receipt">
           <p className="cp-theme-receipt__caption">{boteco ? "Anota aí, garçom!" : "A noite está marcada"}</p>
           <div className="cp-theme-receipt__heading"><strong>{boteco ? "COMANDA" : "O ENCONTRO"}</strong><span>{boteco ? "Mesa da festa" : "Prepare sua fantasia"}</span></div>
@@ -355,13 +358,13 @@ export function InvitationAppearance({
             <div className="cp-theme-receipt__row"><span>Local</span><i aria-hidden="true"/><strong>{event.addressOfEvent}</strong></div>
             <div className="cp-theme-receipt__row"><span>Cidade</span><i aria-hidden="true"/><strong>{[event.city,event.state].filter(Boolean).join(" · ")}</strong></div>
           </>}
-          {!compact && design.attentionMessage && <p className="invitation-appearance__attention">{design.attentionMessage}</p>}
-          {!compact && <nav aria-label="Ações do convite" className="invitation-appearance__actions cp-theme-actions">
+          {!staticPresentation && design.attentionMessage && <p className="invitation-appearance__attention">{design.attentionMessage}</p>}
+          {!staticPresentation && <nav aria-label="Ações do convite" className="invitation-appearance__actions cp-theme-actions">
             {showMapLink && event.locationUrl && <a href={event.locationUrl} rel="noopener noreferrer" target="_blank"><MapPin aria-hidden="true"/><span>Ver no mapa</span></a>}
             {calendar && <a href={appleDevice ? calendar.apple : calendar.google} target={appleDevice ? undefined : "_blank"} rel={appleDevice ? undefined : "noopener noreferrer"}><CalendarPlus aria-hidden="true"/><span>Salvar na agenda</span></a>}
             {design.giftsEnabled && showGiftAction && <DialogTrigger type="button" className="invitation-gift-action"><Gift aria-hidden="true"/><span>Lista de presentes</span></DialogTrigger>}
           </nav>}
-          {!compact && <p className="cp-theme-total">{boteco ? "Sua presença não tem preço!" : "Te espero… se tiver coragem!"}</p>}
+          {!staticPresentation && <p className="cp-theme-total">{boteco ? "Sua presença não tem preço!" : "Te espero… se tiver coragem!"}</p>}
         </div>}
         {boteco ? <BotecoStrokes/> : <span className="cp-halloween-stars" aria-hidden="true">✦ · ☾ · ✦</span>}
       </div>
@@ -426,7 +429,7 @@ export function InvitationAppearance({
 
         {!compact && <span aria-hidden="true" className="invitation-appearance__rule" />}
 
-        {design.blocks.includes("schedule") && <InvitationDateDisplay mode={design.dateDisplay} date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} compact={compact} />}
+        {design.blocks.includes("schedule") && <InvitationDateDisplay mode={design.dateDisplay} date={event.dateOfEvent} time={event.timeOfEvent} previewMode={previewMode} compact={staticPresentation} />}
 
         {design.blocks.includes("venue") && (
           <div className="invitation-appearance__venue">
@@ -435,11 +438,11 @@ export function InvitationAppearance({
           </div>
         )}
 
-        {!compact && design.attentionMessage && (
+        {!staticPresentation && design.attentionMessage && (
           <p className="invitation-appearance__attention">{design.attentionMessage}</p>
         )}
 
-        {!compact && (
+        {!staticPresentation && (
           <nav aria-label="Ações do convite" className="invitation-appearance__actions">
             {showMapLink && event.locationUrl && (
               <a href={event.locationUrl} rel="noopener noreferrer" target="_blank">
