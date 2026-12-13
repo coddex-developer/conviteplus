@@ -63,7 +63,7 @@ export default function Home() {
           <p className="cp-home-kicker">Convites digitais e gestão de convidados</p>
           <h1 id="home-title">Convide melhor.<br/><em>Organize sem complicação.</em></h1>
           <p className="cp-home-lead">Crie um convite digital incrível, envie pelo WhatsApp e descubra quem vai ao seu evento. Tudo em um só lugar.</p>
-          <div className="cp-home-actions"><CreateLink children="Começar gratuitamente"/><a href="#modelos" className="cp-home-secondary">Ver inspirações</a></div>
+          <div className="cp-home-actions"><CreateLink>Começar gratuitamente</CreateLink><a href="#modelos" className="cp-home-secondary">Ver inspirações</a></div>
           <p className="cp-hero-note"><Check size={17} aria-hidden="true"/> Crie e visualize grátis. Escolha como publicar depois.</p>
           <HomeMotion/>
         </div>
@@ -90,14 +90,14 @@ export default function Home() {
     <section id="modelos" className="cp-home-section cps-gallery"><div className="cp-home-wrap cps-section-intro">
       <p className="cp-home-kicker">Um estilo para cada momento</p><h2 className="cp-home-heading">Encontre a inspiração para seu evento.</h2><p className="cp-home-lead">Do casamento à festa infantil, deixe cada detalhe com a sua identidade.</p>
     </div><div className="cps-gallery-window" tabIndex={0} role="region" aria-label="Galeria de inspirações, deslize para explorar"><div className="cps-gallery-flow"><Gallery/><Gallery duplicate/></div></div>
-    <div className="cp-home-wrap cps-gallery-bottom"><CreateLink children="Criar com meu estilo"/><small>Artes ilustrativas da coleção de convites.</small></div></section>
+    <div className="cp-home-wrap cps-gallery-bottom"><CreateLink>Criar com meu estilo</CreateLink><small>Artes ilustrativas da coleção de convites.</small></div></section>
     <section id="como-funciona" className="cp-home-section cp-home-steps cps-steps"><div className="cp-home-wrap">
       <div className="cps-section-intro"><p className="cp-home-kicker">Simples de verdade</p><h2 className="cp-home-heading">Seu convite em três passos.</h2></div>
       <div className="cp-step-grid">{steps.map((step,index)=><article key={step.title} className="cp-step"><Image src={step.image} alt="" width={560} height={340} unoptimized className="cp-step-image"/><div className="cp-step-content"><span className="cp-step-num">0{index+1}</span><h3>{step.title}</h3><p>{step.text}</p></div></article>)}</div>
     </div></section>
     <Suspense fallback={null}><HomePlans/></Suspense>
     <section id="faq" className="cp-home-section cp-home-faq"><div className="cp-home-wrap cp-faq-grid"><div><p className="cp-home-kicker">Perguntas frequentes</p><h2 className="cp-home-heading">Tudo claro para começar.</h2></div><div className="cp-faq-list">{questions.map(({q,a})=><details key={q}><summary>{q}<ChevronDown size={19} aria-hidden="true"/></summary><p>{a}</p></details>)}</div></div></section>
-    <section id="organizador" className="cp-home-final cps-final"><div className="cp-home-wrap"><div className="cps-final-content"><div className="cps-final-photo" data-sales-image><Image src="/invite-assets/festa.jpg" alt="" fill sizes="100vw"/></div><div className="cps-final-copy"><h2 className="cp-home-heading">Menos preocupação.<br/>Mais celebração.</h2><p className="cp-home-lead">O seu próximo evento começa aqui.</p><CreateLink children="Criar meu convite agora"/></div></div></div></section>
+    <section id="organizador" className="cp-home-final cps-final"><div className="cp-home-wrap"><div className="cps-final-content"><div className="cps-final-photo" data-sales-image><Image src="/invite-assets/festa.jpg" alt="" fill sizes="100vw"/></div><div className="cps-final-copy"><h2 className="cp-home-heading">Menos preocupação.<br/>Mais celebração.</h2><p className="cp-home-lead">O seu próximo evento começa aqui.</p><CreateLink>Criar meu convite agora</CreateLink></div></div></div></section>
     <footer className="cp-home-footer"><div className="cp-home-wrap"><Brand/><nav aria-label="Rodapé"><Link href="/entrar">Organizador</Link><Link href="/convidado/entrar">Recebi um convite</Link><Link href="/privacidade">Privacidade</Link></nav></div></footer>
     <HomeAnalytics measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}/>
   </main>;
