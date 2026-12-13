@@ -29,7 +29,6 @@ export async function eventHubForOrganizer(eventId: string) {
     authorized: true,
     archived,
     capabilities: {
-      report: !ticket || ticketingEnabled === "true" && Boolean(owner),
       edit: !archived && (!ticket || ticketingEnabled === "true" && Boolean(owner)),
       viewPublishedInvitation,
       guests: !ticket && !archived,
