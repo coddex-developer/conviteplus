@@ -15,7 +15,7 @@ export function searchHelp(articles:HelpArticle[], query:string, category?:strin
     const title=normalizeHelp(a.title),meta=normalizeHelp([a.summary,a.keywords??"",helpCategories[a.category]].join(" ")),body=normalizeHelp(a.body);
     let score=0;
     for(const term of terms){
-      const variants=[term,...(synonyms[term]??[])];
+      const variants=[term,...(Object.hasOwn(synonyms,term)?synonyms[term]:[])];
       const best=Math.max(...variants.map(v=>title.includes(v)?8:meta.includes(v)?4:body.includes(v)?1:0));
       if(!best)return {article:a,score:-1};
       score+=best;
