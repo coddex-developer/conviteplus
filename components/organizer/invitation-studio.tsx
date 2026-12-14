@@ -831,6 +831,7 @@ export function InvitationStudio({
         })}
       </ol>
 
+      <div className="flex shrink-0 justify-end px-3"><Link href={"/ajuda/"+(["escolher-modelo","escolher-modelo","dados-evento","perguntas-personalizadas","imagem-convite","personalizar-convite","lista-de-presentes","publicar-convite"][step]??"previa-convite")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center text-xs font-semibold text-app-brand-ink underline underline-offset-4">Ajuda nesta etapa</Link></div>
       <StudioDraftToolbar editing={editing} status={!ready && sync.status !== "error" ? "loading" : !editing && saveState === "saving" ? "saving" : sync.status}
         message={sync.message} savedAt={sync.metadata?.updatedAt ?? localSavedAt}
         busy={!ready || saving || uploading || Boolean(createdEventId)} localError={saveState === "error"}
