@@ -68,7 +68,7 @@ test("organizer event API isolates tenants and rejects other session roles",asyn
 test("organizer creation entry and guest wallet are reachable",async({context,page},info)=>{
  await session(context,"organizer","A");
  await page.goto("/organizador/eventos/novo");
- await expect(page.getByRole("heading",{name:/O que você deseja criar|Novo convite/})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Novo evento",exact:true})).toBeVisible();
  await capture(page,info.outputPath("panel-creation.png"));
  await context.clearCookies();
  await session(context,"guest","E");

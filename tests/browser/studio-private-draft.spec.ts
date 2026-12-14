@@ -491,7 +491,8 @@ async function auditStudio(page: Page, context: BrowserContext, fixture: StudioF
     expect(before!.y + before!.height).toBeLessThanOrEqual(1001);
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Modelo/ }).click();
-    await page.getByRole("combobox", { name: "Filtro de modelos" }).selectOption("all");
+    await page.getByRole("combobox", { name: "Filtro de modelos" }).click();
+    await page.getByRole("option", { name: "Todos os estilos", exact: true }).click();
     const thumbnails = page.locator(".studio-template-thumbnail");
     await expect(thumbnails.first()).toBeVisible();
     const sizes = await thumbnails.evaluateAll(nodes => nodes.map(node => ({ width: node.clientWidth, height: node.clientHeight })));
@@ -556,7 +557,8 @@ test("Pintadinha catalog and guest preview share the same typography and stacked
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openDetails(page, studio);
   await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Modelo/ }).click();
-  await page.getByRole("combobox", { name: "Filtro de modelos" }).selectOption("infantil-menina");
+  await page.getByRole("combobox", { name: "Filtro de modelos" }).click();
+  await page.getByRole("option", { name: "Infantil Menina", exact: true }).click();
   const preview = page.getByRole("button", { name: "Prévia do convite", exact: true });
   for (const id of ["galinha-pintadinha-quintal", "galinha-pintadinha-bolo"]) {
     const thumbnail = page.locator(`.studio-template-thumbnail [data-invitation-template="${id}"]`);

@@ -1,12 +1,13 @@
 import {
   Bell, BookOpen, Building2, CalendarDays, ClipboardList, CreditCard, Crown,
   Database, House, LifeBuoy, Mail, Megaphone, Package, Plug, Settings2,
-  ShieldCheck, Star, Ticket, UserRound, Wallet, Webhook, Zap, ReceiptText, type LucideIcon,
+  ShieldCheck, Star, Ticket, UserRound, Wallet, Webhook, Zap, ReceiptText,
+  ChartNoAxesCombined, FileText, MailOpen, MessageCircle, Settings, ShoppingBag, Target, UsersRound, type LucideIcon,
 } from "lucide-react";
 
 export type AppRole = "admin" | "organizer" | "guest";
 export type ShellLink = { href: string; label: string; icon: LucideIcon };
-export type ShellGroup = { label: string; items: ShellLink[] };
+export type ShellGroup = { label: string; items: ShellLink[]; icon?: LucideIcon };
 export type ShellNavigation = {
   home: string;
   title: string;
@@ -64,11 +65,11 @@ export function shellNavigation(role: AppRole, flags: { ticketingEnabled?: boole
   }
   const groups: ShellGroup[] = [
     { label: "Visão do negócio", items: [link("/admin", "Visão geral", House), link("/admin/pendencias", "Pendências", ClipboardList)] },
-    { label: "Gestão comercial", items: [link("/admin/planos", "Planos e créditos", Package), link("/admin/assinaturas", "Assinaturas", Star), link("/admin/pagamentos", "Pagamentos", CreditCard), link("/admin/ingressos", "Ingressos", Ticket)] },
-    { label: "Marketing", items: [link("/admin/marketing", "Publicidade e remarketing", Megaphone), link("/admin/marketing/audiencia", "Audiência", Megaphone)] },
-    { label: "Usuários e conteúdo", items: [link("/admin/organizadores", "Organizadores", Building2), link("/admin/convidados", "Convidados", UserRound), link("/admin/eventos", "Eventos", CalendarDays)] },
-    { label: "Comunicação", items: [link("/admin/notificacoes", "Notificações", Bell), link("/admin/automacoes", "Automações", Zap), link("/admin/notificacoes/emails", "Histórico de e-mails", Mail), link("/admin/configuracoes/email", "E-mail e SMTP", Mail), link("/admin/suporte", "Suporte", LifeBuoy), link("/admin/documentacao", "Central de ajuda", BookOpen)] },
-    { label: "Plataforma", items: [link("/admin/configuracoes/integracoes", "Integrações", Plug), link("/admin/configuracoes", "Configurações", Settings2), link("/admin/prontidao", "Prontidão de segurança", ShieldCheck), link("/admin/saude", "Saúde do banco", Database), link("/admin/webhooks", "Webhooks", Webhook), link("/admin/logs", "Auditoria", ClipboardList)] },
+    { label: "Gestão comercial", icon: ShoppingBag, items: [link("/admin/planos", "Planos e créditos", Package), link("/admin/assinaturas", "Assinaturas", Star), link("/admin/pagamentos", "Pagamentos", CreditCard), link("/admin/ingressos", "Ingressos", Ticket)] },
+    { label: "Marketing", icon: Target, items: [link("/admin/marketing", "Publicidade e remarketing", Megaphone), link("/admin/marketing/audiencia", "Audiência", ChartNoAxesCombined)] },
+    { label: "Usuários e conteúdo", icon: UsersRound, items: [link("/admin/organizadores", "Organizadores", Building2), link("/admin/convidados", "Convidados", UserRound), link("/admin/eventos", "Eventos", CalendarDays)] },
+    { label: "Comunicação", icon: MessageCircle, items: [link("/admin/notificacoes", "Notificações", Bell), link("/admin/automacoes", "Automações", Zap), link("/admin/notificacoes/emails", "Histórico de e-mails", MailOpen), link("/admin/configuracoes/email", "E-mail e SMTP", Mail), link("/admin/suporte", "Suporte", LifeBuoy), link("/admin/documentacao", "Central de ajuda", BookOpen)] },
+    { label: "Plataforma", icon: Settings, items: [link("/admin/configuracoes/integracoes", "Integrações", Plug), link("/admin/configuracoes", "Configurações", Settings2), link("/admin/prontidao", "Prontidão de segurança", ShieldCheck), link("/admin/saude", "Saúde do banco", Database), link("/admin/webhooks", "Webhooks", Webhook), link("/admin/logs", "Auditoria", FileText)] },
   ];
   const shortcuts = ["/admin", "/admin/eventos", "/admin/organizadores", "/admin/planos", "/admin/configuracoes"];
   const all = groups.flatMap(group => group.items);

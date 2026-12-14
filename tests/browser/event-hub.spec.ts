@@ -52,8 +52,12 @@ test("ticket, gate, archived and foreign organization preserve distinct capabili
  await expect(nav.getByRole("link",{name:"Convidados",exact:true})).toHaveCount(0);
  await page.goto(eventUrl(archived));
  await expect(page.locator("[data-event-hero]")).toContainText("Arquivado");
- await expect(nav.getByRole("link")).toHaveCount(2);
- await expect(nav.getByRole("link",{name:"Relatório",exact:true})).toBeVisible();
+ await expect(nav.getByRole("link")).toHaveCount(1);
+ await expect(nav.getByRole("link",{name:"Visão geral",exact:true})).toHaveAttribute("aria-current","page");
+ await expect(nav.getByRole("link",{name:"Relatório",exact:true})).toHaveCount(0);
+ await page.goto(eventUrl(archived)+"/relatorio");
+ await expect(page).toHaveURL(new RegExp(eventUrl(archived)+"$"));
+ await expect(page.locator("[data-event-hero]")).toContainText("Arquivado");
  await signIn(context,"G");
  await page.goto(eventUrl(ticket)+"/portaria");
  await expect(nav.getByRole("link",{name:"Portaria",exact:true})).toBeVisible();
