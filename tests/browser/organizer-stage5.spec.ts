@@ -125,3 +125,26 @@ test("event toolbar keeps category icons and smoothly fits search and filter act
   await expect(toolbar).toHaveAttribute("data-compact","false");
   await expect(submit).toBeVisible();
 });
+
+
+test("gift list keeps search, add action and summary cards within the mobile viewport", async ({ page }) => {
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 780 });
+    await page.goto(`/organizador/eventos/${rsvp}/presentes`);
+    await expect(page.getByRole("heading", { name: "Lista de presentes", exact: true })).toBeVisible();
+    const search = page.getByRole("textbox", { name: "Buscar presente ou convidado" });
+    const add = page.getByRole("button", { name: "Adicionar presente", exact: true });
+    await expect(search).toBeVisible();
+    await expect(add).toBeVisible();
+    const a = await search.boundingBox(), b = await add.boundingBox();
+    expect(a && b).toBeTruthy();
+    if (width < 640) expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y);
+    else expect(a!.x + a!.width).toBeLessThanOrEqual(b!.x);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await search.fill("sem-resultado-ci-123");
+    await expect(search).toHaveValue("sem-resultado-ci-123");
+    await search.clear();
+    await page.getByRole("group", { name: "Filtrar presentes" }).getByRole("button", { name: "Pix", exact: true }).click();
+    await expect(page.getByRole("group", { name: "Filtrar presentes" }).getByRole("button", { name: "Pix", exact: true })).toHaveAttribute("aria-pressed", "true");
+  }
+});
