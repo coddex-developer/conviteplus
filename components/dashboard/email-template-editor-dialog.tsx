@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Eye, RotateCcw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ControlButton } from "@/components/ui/controls";
+import { useConfirmAction } from "@/components/ui/use-confirm-action";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DEFAULT_EMAIL_TEMPLATES, EMAIL_TEMPLATE_LABELS, renderEmailTemplate, validateEmailTemplate, type EmailRenderVariables, type EmailTemplate, type EmailTemplateKey } from "@/lib/email-notifications";
 import { decodeEmailDocument, encodeEmailDocument, isVisualEmailBody, legacyEmailDocument, subjectDocument } from "@/lib/email-template-document";
@@ -38,6 +40,7 @@ type Props = {
 };
 
 export function EmailTemplateEditorDialog({ templateKey, initialTemplate, variables, onClose, onSave }: Props) {
+  const { confirmAction, confirmationDialog } = useConfirmAction();
   const [original] = useState(() => initialVisual(initialTemplate));
   const [draft, setDraft] = useState(original);
   const [editorInitial, setEditorInitial] = useState(original);
@@ -60,14 +63,14 @@ export function EmailTemplateEditorDialog({ templateKey, initialTemplate, variab
     return () => window.removeEventListener("beforeunload", preventLoss);
   }, [dirty]);
 
-  function close() {
+  async function close() {
     if (saving) return;
-    if (dirty && !window.confirm("Descartar as alterações que ainda não foram salvas?")) return;
+    if (dirty && !await confirmAction("As alterações que ainda não foram salvas serão descartadas.", { title: "Sair da edição?", confirmLabel: "Descartar", destructive: true })) return;
     onClose();
   }
 
-  function restore() {
-    if (dirty && !window.confirm("Substituir o conteúdo atual pelo modelo padrão?")) return;
+  async function restore() {
+    if (dirty && !await confirmAction("O conteúdo em edição será substituído pelo modelo padrão.", { title: "Usar modelo padrão?", confirmLabel: "Substituir", destructive: true })) return;
     const restored = initialVisual(DEFAULT_EMAIL_TEMPLATES[templateKey]);
     setDraft(restored);
     setEditorInitial(restored);
@@ -87,7 +90,7 @@ export function EmailTemplateEditorDialog({ templateKey, initialTemplate, variab
     finally { setSaving(false); }
   }
 
-  return <Dialog open onOpenChange={open => { if (!open) close(); }}>
+  return <><Dialog open onOpenChange={open => { if (!open) void close(); }}>
     <DialogContent
       viewportClassName="fixed inset-0 z-50 flex items-stretch justify-end p-0 lg:p-3"
       className="flex h-[100dvh] max-h-full w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 p-0 lg:h-full lg:w-[min(90vw,1280px)] lg:rounded-2xl lg:border"
@@ -98,7 +101,7 @@ export function EmailTemplateEditorDialog({ templateKey, initialTemplate, variab
           <DialogTitle>Editar modelo</DialogTitle>
           <DialogDescription className="mt-1 truncate">{EMAIL_TEMPLATE_LABELS[templateKey]}</DialogDescription>
         </div>
-        <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={restore}><RotateCcw /> <span className="hidden sm:inline">Usar padrão</span><span className="sm:hidden">Padrão</span></Button>
+        <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => void restore()}><RotateCcw /> <span className="hidden sm:inline">Usar padrão</span><span className="sm:hidden">Padrão</span></Button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:overflow-hidden">
         <section className="min-w-0 px-3 py-4 sm:px-5 lg:min-h-0 lg:overflow-y-auto">
@@ -115,7 +118,7 @@ export function EmailTemplateEditorDialog({ templateKey, initialTemplate, variab
             }}
           /> : <div className="space-y-3 rounded-xl border border-border p-4">
             <p role="alert" className="text-sm">Não foi possível abrir este modelo com segurança. Você pode cancelar para preservar o conteúdo salvo ou restaurar o modelo padrão.</p>
-            <Button type="button" variant="outline" onClick={restore}>Restaurar padrão</Button>
+            <Button type="button" variant="outline" onClick={() => void restore()}>Restaurar padrão</Button>
           </div>}
           {issues.length > 0 && <div role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-sm">
             <p className="font-semibold">Revise antes de salvar</p>
@@ -123,9 +126,9 @@ export function EmailTemplateEditorDialog({ templateKey, initialTemplate, variab
           </div>}
         </section>
         <section className="min-w-0 border-t border-border bg-muted/30 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
-          <button type="button" aria-expanded={previewOpen} className="flex min-h-12 w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold lg:hidden" onClick={() => setPreviewOpen(value => !value)}>
+          <ControlButton type="button" aria-expanded={previewOpen} className="flex min-h-12 w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold lg:hidden" onClick={() => setPreviewOpen(value => !value)}>
             <Eye className="size-4" /> Prévia do e-mail <ChevronDown className={"ml-auto size-4 transition-transform " + (previewOpen ? "rotate-180" : "")} />
-          </button>
+          </ControlButton>
           <div className={(previewOpen ? "block" : "hidden") + " px-3 pb-4 sm:px-5 lg:block lg:py-4"}>
             <div className="mb-3 hidden items-center gap-2 text-sm font-semibold lg:flex"><Eye className="size-4" /> Prévia do e-mail</div>
             <p className="mb-3 text-xs text-muted-foreground">Confira como a mensagem ficará com os dados do convidado. As alterações aparecem automaticamente.</p>
@@ -135,9 +138,9 @@ export function EmailTemplateEditorDialog({ templateKey, initialTemplate, variab
       </div>
       <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
         {pending && <p className="w-full text-xs text-muted-foreground">Aplique ou cancele a configuração do botão antes de salvar.</p>}
-        <Button type="button" variant="outline" disabled={saving} onClick={close}>Cancelar</Button>
+        <Button type="button" variant="outline" disabled={saving} onClick={() => void close()}>Cancelar</Button>
         <Button type="button" disabled={saving || pending || !ready} onClick={() => void save()}><Save /> {saving ? "Salvando..." : "Salvar alterações"}</Button>
       </footer>
     </DialogContent>
-  </Dialog>;
+  </Dialog>{confirmationDialog}</>;
 }
