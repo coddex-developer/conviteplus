@@ -30,7 +30,7 @@ const literal = (value: unknown) => ({ $literal: value });
 const fallback = (value: unknown, empty: unknown = "") => ({ $ifNull: [value, empty] });
 const labels: Record<string, string> = {
   name: "Nome", phone: "Telefone", status: "Resposta", companionCount: "Acompanhantes", childCompanionCount: "Crianças",
-  giftReserved: "Presente reservado", giftReleased: "Reserva liberada", confirmed: "Vai participar", maybe: "Talvez",
+  accountLinked: "Vinculação da conta", giftReserved: "Presente reservado", giftReleased: "Reserva liberada", confirmed: "Vai participar", maybe: "Talvez",
   declined: "Não vai participar", pending: "Aguardando resposta", approved: "Aprovado", rejected: "Recusado",
 };
 const responseTitle = {
@@ -42,6 +42,7 @@ const responseTitle = {
 };
 const activityTitle = {
   $switch: { branches: [
+    { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $eq: ["$change.field", "accountLinked"] } } } }, 0] }, then: "Convidado vinculado" },
     { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $in: ["$$change.field", ["giftReserved", "giftReleased"]] } } } }, 0] }, then: "Lista de presentes atualizada" },
     { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $and: [{ $eq: ["$$change.field", "status"] }, { $eq: ["$$change.to", "declined"] }] } } } }, 0] }, then: "Participação atualizada" },
     { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $and: [{ $eq: ["$$change.field", "status"] }, { $eq: ["$$change.to", "confirmed"] }] } } } }, 0] }, then: "Presença confirmada" },
@@ -188,10 +189,12 @@ function toItem(row: RawNotice, principal: NotificationPrincipal): NotificationI
     const gift = changes.some(change => ["giftReserved", "giftReleased"].includes(change.field));
     if (confirmed) { title = "Presença confirmada"; tone = "success"; }
     if (declined) { title = "Participação atualizada"; tone = "warning"; }
+    const linked = changes.some(change => change.field === "accountLinked");
     if (gift) title = "Lista de presentes atualizada";
+    if (linked) { title = "Convidado vinculado"; tone = "success"; }
     description = `${row.actorName || "Convidado"} · ${row.eventName}`;
     for (const change of changes) details.push({ label: labels[change.field] ?? change.field, value: `${readableValue(change.field, change.from)} → ${readableValue(change.field, change.to)}` });
-    href = admin ? `/admin/notificacoes/historico/change/${row.sourceId}` : `/organizador/eventos/${row.eventId}/${gift ? "presentes" : "confirmacoes"}`;
+    href = admin ? `/admin/notificacoes/historico/change/${row.sourceId}` : `/organizador/eventos/${row.eventId}/${gift ? "presentes" : linked ? "convidados" : "confirmacoes"}`;
     actionLabel = gift ? "Ver presentes" : "Ver convidado";
   } else if (row.source === "rsvp") {
     tone = row.status === "confirmed" ? "success" : row.status === "declined" ? "warning" : "activity";
