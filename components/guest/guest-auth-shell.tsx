@@ -12,7 +12,7 @@ import { PageSpinner } from "@/components/ui/page-spinner";
  */
 export function GuestAuthShell({ children, organizer = false }: { children: ReactNode; organizer?: boolean }) {
   return (
-    <main className="relative isolate grid min-h-screen overflow-hidden bg-app-canvas text-app-ink lg:grid-cols-[minmax(0,1.05fr)_minmax(28rem,0.95fr)]">
+    <main className="relative isolate grid min-h-dvh overflow-hidden bg-app-canvas text-app-ink lg:grid-cols-[minmax(0,1.05fr)_minmax(28rem,0.95fr)]">
       <div aria-hidden="true" className="decorative-background decorative-background-auth" />
 
       <section className="relative hidden flex-col justify-between overflow-hidden p-10 lg:flex xl:p-16">
@@ -37,8 +37,8 @@ export function GuestAuthShell({ children, organizer = false }: { children: Reac
         <p className="relative text-xs text-app-ink-muted"><BrandName/> · Momentos bem cuidados</p>
       </section>
 
-      <section className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-8 lg:border-l lg:border-app-line lg:bg-app-surface/55 lg:px-12">
-        <div className="w-full max-w-md">
+      <section className="flex min-h-dvh items-center justify-center px-4 py-5 sm:px-8 sm:py-8 lg:border-l lg:border-app-line lg:bg-app-surface/55 lg:px-12">
+        <div className="w-full max-w-[420px]">
           <div className="mb-6 flex items-center justify-between gap-3 lg:hidden">
           <Link className="flex items-center gap-2.5" href="/">
             <BrandLogo alt="" width={110} height={64} className="h-16 w-auto max-w-[110px]" />
@@ -50,11 +50,11 @@ export function GuestAuthShell({ children, organizer = false }: { children: Reac
             className="text-xs font-medium text-app-ink-muted transition hover:text-app-ink"
             href="/"
           >
-            Ver eventos
+            Início
           </Link>
         </div>
 
-        <div className="cp-enter rounded-[1.75rem] border border-app-line bg-app-surface p-6 shadow-app-md sm:p-8">
+        <div className="cp-enter rounded-app-xl border border-app-line bg-app-surface p-4 shadow-app-xs sm:p-7">
           {children}
         </div>
 
