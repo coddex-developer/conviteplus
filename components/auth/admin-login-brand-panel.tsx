@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BrandLogo } from "@/components/brand-logo";
+import { BrandLogo, BrandName } from "@/components/brand-logo";
 import { Check, Sparkles } from "lucide-react";
 
 const panelHighlights = [
@@ -20,9 +20,9 @@ export function AdminLoginBrandPanel() {
     </div>
 
     <Link className="relative flex items-center gap-3" href="/">
-      <span className="flex size-11 items-center justify-center rounded-app-lg bg-app-brand-fg/12 font-bold"><BrandLogo width={44} height={44} icon alt="" className="size-full rounded-md p-1" /></span>
+      <span className="flex h-16 w-24 items-center justify-center"><BrandLogo width={96} height={64} alt="" className="h-16 w-auto" /></span>
       <span className="font-heading text-xl font-semibold tracking-tight">
-        ConvitePlus
+        <BrandName/>
       </span>
     </Link>
 
@@ -51,7 +51,7 @@ export function AdminLoginBrandPanel() {
     </div>
 
     <p className="relative text-xs text-app-brand-fg/60">
-      ConvitePlus · Celebre bons momentos.
+      <BrandName/> · Celebre bons momentos.
     </p>
   </section>
   );
