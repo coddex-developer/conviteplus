@@ -43,11 +43,15 @@ async function handlePATCH(request: NextRequest) {
     let original="",full="",icon="",email="",presentation={...defaults};
     if(!reset){
       try{
-        const s=await readBrandSettings();presentation=parsedPresentation.success?parsedPresentation.data:s.presentation;
+        const s=await readBrandSettings();presentation=parsedPresentation.success?{...s.presentation,...parsedPresentation.data}:s.presentation;
+        const imageKeys=["shape","size","fit","zoom","x","y","radius","background"] as const;
+        if(!hasLogo&&imageKeys.every(key=>presentation[key]===s.presentation[key])){
+          original=s.original;full=s.full;icon=s.icon;email=s.email;
+        }else{
         const bytes=hasLogo?Buffer.from((input.logo as string).split(",")[1],"base64"):await readBrandSource(s.original);
         const images=await renderBrand(bytes,presentation);
         original=hasLogo?await uploadBrandLogo(input.logo as string):s.original;
-        [full,icon,email]=await Promise.all([uploadBrandLogo(images.full),uploadBrandLogo(images.icon),uploadBrandLogo(images.email)]);
+        [full,icon,email]=await Promise.all([uploadBrandLogo(images.full),uploadBrandLogo(images.icon),uploadBrandLogo(images.email)]); }
       }catch{logApiError("/api/admin/branding");return NextResponse.json({message:"Não foi possível preparar a logo. Confira a imagem e o Cloudinary."},{status:502,headers});}
     }
     await dbConnect();
