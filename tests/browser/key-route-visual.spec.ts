@@ -132,13 +132,14 @@ test("draft publication shows a credit quote and routes insufficient balance to 
   }});});
   await page.goto("/organizador/eventos/"+draft);
   const hero=page.locator("[data-event-hero]");
-  await expect(hero.getByRole("link",{name:"Visualizar convite",exact:true})).toHaveCount(0);
+  await expect(hero.getByRole("link",{name:"Visualizar convite",exact:true})).toBeVisible();
+  await expect(hero.getByRole("button",{name:"Copiar link do convite",exact:true})).toHaveCount(0);
   await hero.getByRole("button",{name:"Publicar convite",exact:true}).click();
   await expect(page.locator("[data-publication-skeleton]")).toBeVisible();
   await expect(page.getByRole("button",{name:"Confirmar publicação",exact:true})).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Agora não",exact:true})).toBeInViewport();
   releaseQuote();
-  await expect(page.getByText("Saldo após publicar",{exact:true})).toBeVisible();
+  await expect(page.getByText("Custo da publicação",{exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"Confirmar publicação",exact:true})).toBeInViewport();
   await expect(page.getByRole("button",{name:"Agora não",exact:true})).toBeInViewport();
   await expect(page.getByRole("button",{name:"Confirmar publicação",exact:true})).toBeEnabled();
@@ -146,7 +147,7 @@ test("draft publication shows a credit quote and routes insufficient balance to 
   balance=1;
   await hero.getByRole("button",{name:"Publicar convite",exact:true}).click();
   await expect(page.getByText("Seu saldo não é suficiente",{exact:true})).toBeVisible();
-  await expect(page.getByText("Créditos que faltam",{exact:true})).toBeVisible();
+  await expect(page.getByText("Faltam 2 créditos.",{exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"Confirmar publicação",exact:true})).toHaveCount(0);
   await expect(page.getByRole("link",{name:"Adicionar créditos",exact:true})).toHaveAttribute("href","/organizador/assinatura/ofertas?tipo=creditos");
 });
