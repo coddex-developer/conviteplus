@@ -6,6 +6,8 @@ import { CalendarClock, MailQuestionMark, MailX, Pencil, RotateCcw } from "lucid
 import { toast } from "sonner";
 import { BackLink } from "@/components/ui/back-link";
 import { Button } from "@/components/ui/button";
+import { ControlSelect } from "@/components/ui/controls";
+import { useConfirmAction } from "@/components/ui/use-confirm-action";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { DEFAULT_EMAIL_TEMPLATES, EMAIL_TEMPLATE_DESCRIPTIONS, EMAIL_TEMPLATE_KEYS, EMAIL_TEMPLATE_LABELS, type EmailRenderVariables, type EmailTemplate, type EmailTemplateKey, type EmailTemplateMap } from "@/lib/email-notifications";
 import { EmailTemplateEditorDialog, EmailTemplatePreview } from "./email-template-editor-dialog";
@@ -85,6 +87,7 @@ function buildPreviewVariables(
 
 export function EventTemplatesClient({ eventId, organizer = false }: Props) {
   const router = useRouter();
+  const { confirmAction, confirmationDialog } = useConfirmAction();
   const searchParams = useSearchParams();
   const requested = searchParams.get("modelo");
   const activeKey: EmailTemplateKey = EMAIL_TEMPLATE_KEYS.includes(requested as EmailTemplateKey) ? requested as EmailTemplateKey : "confirmed";
@@ -149,17 +152,18 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
   }
 
   async function restoreDefaults() {
-    if (!window.confirm("Voltar aos modelos padrão deste evento? As personalizações deixam de ser usadas.")) return;
+    if (!await confirmAction("As mensagens personalizadas deste evento serão substituídas pelos modelos padrão.", { title: "Restaurar os modelos padrão?", confirmLabel: "Restaurar", destructive: true })) return;
     setResetting(true);
     try {
       const response = await fetch(endpoint, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ emailTemplatesCustom: false }),
+        body: JSON.stringify({ emailTemplatesCustom: false, emailTemplates: cloneTemplates(DEFAULT_EMAIL_TEMPLATES) }),
       });
       if (response.status === 401) { router.replace(loginPath); return; }
       if (!response.ok) throw new Error("Não foi possível restaurar os modelos.");
       setCustomizing(false);
+      setStored(cloneTemplates(DEFAULT_EMAIL_TEMPLATES));
       toast.success("Modelos padrão em uso");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível restaurar os modelos.");
@@ -182,9 +186,9 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
             <div className="flex flex-wrap items-center gap-3 border-b border-border p-3 sm:p-4">
               <div className="min-w-0 flex-1">
                 <label htmlFor="reminder-type" className="mb-1 block text-xs font-medium text-muted-foreground">Tipo de lembrete</label>
-                <select id="reminder-type" className="min-h-11 w-full max-w-md rounded-lg border border-border bg-background px-3 pr-8 text-sm font-medium" value={activeKey} disabled={resetting} onChange={event => router.replace(`${eventPath}/modelos?modelo=${event.target.value}`, { scroll: false })}>
+                <ControlSelect id="reminder-type" className="min-h-11 w-full max-w-md rounded-lg border border-border bg-background px-3 pr-8 text-sm font-medium" value={activeKey} disabled={resetting} onChange={event => router.replace(`${eventPath}/modelos?modelo=${event.target.value}`, { scroll: false })}>
                   {EMAIL_TEMPLATE_KEYS.map(key => <option key={key} value={key}>{EMAIL_TEMPLATE_LABELS[key]}</option>)}
-                </select>
+                </ControlSelect>
               </div>
               <Button type="button" className="min-h-11 self-end" disabled={resetting} onClick={() => setEditingKey(activeKey)}><Pencil /> Editar modelo</Button>
             </div>
@@ -201,6 +205,7 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
           </section>
         )}
       </div>
+      {confirmationDialog}
       {editingKey && <EmailTemplateEditorDialog key={editingKey} templateKey={editingKey} initialTemplate={templates[editingKey]} variables={previewVariables} onClose={() => setEditingKey(null)} onSave={template => saveModel(editingKey, template)} />}
     </main>
   );
