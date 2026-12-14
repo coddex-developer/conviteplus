@@ -146,7 +146,7 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,cancel
       </div>:<>
       <div className="cp-publication-scroll min-h-0 space-y-3 overflow-y-auto p-4 sm:space-y-4 sm:p-6" aria-busy={loading||pending}>
         <DialogTitle className="font-heading text-xl font-bold">{insufficient?"Seu saldo não é suficiente":already?"Convite já publicado":"Publicar este convite?"}</DialogTitle>
-        <DialogDescription>{insufficient?"Adicione créditos para colocar seu convite no ar. Seu evento está salvo.":already?"Atualize seu convite no Estúdio.":"Confira o benefício que será utilizado antes de confirmar."}</DialogDescription>
+        <DialogDescription>{insufficient?"Seu convite está salvo. Adicione créditos para publicar.":already?"O convite já está disponível.":"Confirme para disponibilizar o convite."}</DialogDescription>
         {loading&&!data?<PublicationQuoteSkeleton showEvent={false}/>:quote&&!already?<div className="space-y-3">
           {(canCredit||insufficient)&&<div className="rounded-xl border border-app-line p-3">
             <div className="flex items-center justify-between gap-2"><span className="text-sm">Custo da publicação</span><strong className="tabular-nums">{quote.publicationCreditCost} {quote.publicationCreditCost===1?"crédito":"créditos"}</strong></div>

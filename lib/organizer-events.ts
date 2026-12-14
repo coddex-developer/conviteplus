@@ -403,7 +403,7 @@ export async function updateOrganizerEvent(
       if (config && !config.enabled && detailsChanged) await Config.updateOne({ eventId: event._id }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     }
     if (!event.ticketingMode && [fields.ticketDescription,fields.ticketDescriptionRich,fields.ticketCategory,fields.ticketAgeRating,fields.ticketEndsAt].some(value=>value!==undefined)) throw new EventPlanLimitError("Campos exclusivos de eventos com ingressos.", "EVENT_NOT_READY", 409);
-    const previousPublished = event.published === true && await isEventPublicationActive(event);
+    const previousPublished = event.published === true && (fields.published === undefined || await isEventPublicationActive(event));
     const previousSchedule = {
       dateOfEvent: event.dateOfEvent,
       timeOfEvent: event.timeOfEvent,

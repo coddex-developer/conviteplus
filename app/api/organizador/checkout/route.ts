@@ -127,7 +127,7 @@ async function handleGET(request: NextRequest) {
     };
     if (eventId) {
       const event = await EventDB.findOne({ _id: eventId, organizationId: scope.organizationId, archivedAt: null })
-        .select("_id eventName image localCoverPending dateOfEvent timeOfEvent addressOfEvent city state published")
+        .select("_id organizationId billingGrant eventName image localCoverPending dateOfEvent timeOfEvent addressOfEvent city state published")
         .lean();
       if (!event) return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento não encontrado." }, { status: 404 });
       return NextResponse.json({
@@ -142,7 +142,7 @@ async function handleGET(request: NextRequest) {
           addressOfEvent: event.addressOfEvent,
           city: event.city,
           state: event.state,
-          published: event.published !== false,
+          published: event.published !== false && await isEventPublicationActive(event),
         },
       }, { headers: { "Cache-Control": "private, no-store" } });
     }

@@ -108,6 +108,8 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
   event.published = true;
   publication.validUntil = new Date(Date.now()-1);
   event.billingGrant.validUntil = publication.validUntil;
+  assert.equal((await billing.getAvailablePublicationCredits(org)).available,1);
+  assert.equal(await billing.isEventPublicationActive(event),false);
   charges[0].packageCreditGrant = 30010;
   await billing.activateEventPublication(org,eventId,{},'package',5);
   assert.equal(charged,12);

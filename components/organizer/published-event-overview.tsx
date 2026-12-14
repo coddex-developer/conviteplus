@@ -61,7 +61,7 @@ export function PublishedEventOverview({details:{event,stats},basePath,onSetting
         <path d="M760 0 C650 120 1050 100 850 300 H1000 V0Z" fill="var(--app-event-art-fill)" opacity=".18"/>
         <path d="M580 0 C740 18 850 170 1000 35" stroke="var(--app-event-art-accent)" strokeWidth="2" opacity=".55" fill="none"/>
       </svg>
-      <div className="mb-1 flex justify-end gap-1" aria-label="Ações rápidas do convite">
+      <div className="mb-1 flex justify-end gap-1" role="group" aria-label="Ações rápidas do convite">
         <Link className={iconClass} href={published&&publicInvitationHref?publicInvitationHref:`${basePath}/visualizar`} title="Visualizar convite" aria-label="Visualizar convite"><Eye aria-hidden="true" className="size-5"/></Link>
         {published&&publicInvitationHref&&<Button type="button" variant="ghost" className={iconClass+" p-0"} title={copied?"Link copiado":"Copiar link do convite"} aria-label={copied?"Link copiado":"Copiar link do convite"} onClick={()=>void copyLink()}>{copied?<Check aria-hidden="true" className="size-5"/>:<Link2 aria-hidden="true" className="size-5"/>}</Button>}
         {!archived&&<Button type="button" variant="ghost" className={iconClass+" p-0"} title="Mais opções" aria-label="Mais opções" onClick={onSettings}><MoreHorizontal aria-hidden="true" className="size-5"/></Button>}

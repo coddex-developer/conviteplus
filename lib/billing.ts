@@ -679,6 +679,8 @@ export async function activateEventPublication(
             priorCreditAllocations,
             mode,
             status: "active",
+            suspendedAt: null,
+            suspendedReason: null,
             activatedAt,
             validUntil,
           },
