@@ -1,7 +1,10 @@
 import mongoose, { type InferSchemaType, type Model } from "mongoose";
 
 const reservation = new mongoose.Schema({
-  accountId: { type: mongoose.Schema.Types.ObjectId, required: true },
+  accountId: { type: mongoose.Schema.Types.ObjectId, default: null, required: function(this: { guestId?: unknown }) { return !this.guestId; } },
+  guestId: { type: mongoose.Schema.Types.ObjectId, ref: "RSVPDB", default: null },
+  reservedAt: { type: Date, default: null },
+  assisted: { type: Boolean, default: false },
   guestName: { type: String, required: true },
 });
 
@@ -25,7 +28,7 @@ const schema = new mongoose.Schema({
 
 type GiftItem = InferSchemaType<typeof schema>;
 const cachedModel = mongoose.models.GiftItemDB;
-if (cachedModel && (!cachedModel.schema.path("description") || !cachedModel.schema.path("order") || !cachedModel.schema.path("kind"))) {
+if (cachedModel && (!cachedModel.schema.path("description") || !cachedModel.schema.path("order") || !cachedModel.schema.path("kind") || !cachedModel.schema.path("reservations.guestId"))) {
   mongoose.deleteModel("GiftItemDB");
 }
 const GiftItemDB = (mongoose.models.GiftItemDB as Model<GiftItem> | undefined)
