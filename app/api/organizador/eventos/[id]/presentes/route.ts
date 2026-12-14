@@ -6,12 +6,19 @@ import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-
 import { giftIdSchema, giftInput, hasAvailableGift } from "@/lib/gift-list";
 import EventDB from "@/models/EventDB";
 import GiftItemDB from "@/models/GiftItemDB";
+import RSVPDB from "@/models/RSVPDB";
+import { withDbTransaction } from "@/lib/db-transaction";
+import { recordAudit } from "@/lib/audit";
+import { BillingError, requireGuestCapacity } from "@/lib/billing";
+import { invitationDesignForClient } from "@/lib/invitation-design";
 
 const changeSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("add"), gift: giftInput }).strict(),
   z.object({ action: z.literal("edit"), id: giftIdSchema, gift: giftInput }).strict(),
   z.object({ action: z.literal("reorder"), id: giftIdSchema, order: z.number().int().min(0).max(100) }).strict(),
   z.object({ action: z.literal("receive"), id: giftIdSchema, reservationId: giftIdSchema.optional() }).strict(),
+  z.object({ action: z.literal("reserveForGuest"), id: giftIdSchema, guestId: giftIdSchema }).strict(),
+  z.object({ action: z.literal("releaseAssisted"), id: giftIdSchema, reservationId: giftIdSchema }).strict(),
   z.object({ action: z.literal("remove"), id: giftIdSchema }).strict(),
 ]);
 
@@ -25,6 +32,29 @@ async function handlePOST(request: NextRequest, { params }: { params: Promise<{ 
     const event = await EventDB.exists({ _id: id, organizationId: scope.organizationId, archivedAt: null });
     if (!event) return NextResponse.json({ message: "Evento ativo não encontrado." }, { status: 404 });
     const change = parsed.data;
+    if (change.action === "reserveForGuest" || change.action === "releaseAssisted") {
+      const saved = await withDbTransaction(async session => {
+        await requireGuestCapacity(id, session, 0);
+        const active = await EventDB.findOne({ _id: id, organizationId: scope.organizationId, archivedAt: null }).select("invitationPublished").session(session).lean();
+        if (!active) return false;
+        const target = { eventId: id, _id: change.id, kind: { $ne: "pix" as const } };
+        if (change.action === "reserveForGuest") {
+          if (invitationDesignForClient(active.invitationPublished)?.giftsEnabled !== true) return false;
+          const guest = await RSVPDB.findOne({ _id: change.guestId, eventId: id, accountId: null, status: { $ne: "declined" } }).session(session);
+          if (!guest) return false;
+          const gift = await GiftItemDB.findOneAndUpdate({ ...target, "reservations.guestId": { $ne: guest._id }, $expr: hasAvailableGift },
+            { $push: { reservations: { guestId: guest._id, accountId: null, guestName: guest.name, assisted: true, reservedAt: new Date() } } }, { session });
+          if (!gift) return false;
+        } else {
+          const gift = await GiftItemDB.findOneAndUpdate({ ...target, reservations: { $elemMatch: { _id: change.reservationId, assisted: true, accountId: null } } },
+            { $pull: { reservations: { _id: change.reservationId } } }, { session });
+          if (!gift) return false;
+        }
+        await recordAudit({ actorId: scope.userId, organizationId: scope.organizationId, role: "organizer", resourceId: change.id, action: change.action === "reserveForGuest" ? "gift.assisted_reserve" : "gift.assisted_release" }, session);
+        return true;
+      });
+      return saved ? NextResponse.json({ saved: true }) : NextResponse.json({ message: "Convidado ou presente indisponível. Atualize a lista." }, { status: 409 });
+    }
     if (change.action === "add") {
       if (await GiftItemDB.countDocuments({ eventId: id }) >= 100) return NextResponse.json({ message: "A lista comporta até 100 itens." }, { status: 409 });
       await GiftItemDB.create({ eventId: id, ...change.gift, order: await GiftItemDB.countDocuments({ eventId: id }) });
@@ -42,11 +72,11 @@ async function handlePOST(request: NextRequest, { params }: { params: Promise<{ 
         }, { status: 409 });
       }
       const result = await GiftItemDB.findOneAndUpdate(
-        { eventId: id, _id: change.id },
+        { eventId: id, _id: change.id, $expr: { $lte: [{ $add: ["$received", { $size: "$reservations" }] }, change.gift.quantity] } },
         { $set: change.gift },
         { new: true, runValidators: true },
       );
-      return result ? NextResponse.json({ saved: true }) : NextResponse.json({ message: "Presente não encontrado." }, { status: 404 });
+      return result ? NextResponse.json({ saved: true }) : NextResponse.json({ message: "A disponibilidade mudou. Atualize a lista." }, { status: 409 });
     }
     if (change.action === "reorder") {
       const target = await GiftItemDB.findOne({ eventId: id, _id: change.id }).select("_id order").lean();
@@ -62,17 +92,19 @@ async function handlePOST(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ saved: true });
     }
     const target = { eventId: id, _id: change.id, ...(change.action === "receive" ? { kind: { $ne: "pix" as const } } : {}) };
-    const reservation = change.action === "receive" && change.reservationId
-      ? (await GiftItemDB.findOne({ ...target, "reservations._id": change.reservationId }).select("reservations").lean())
-        ?.reservations.find((item) => String(item._id) === change.reservationId) : undefined;
     const result = change.action === "remove"
       ? await GiftItemDB.findOneAndDelete({ ...target, received: 0, reservations: { $size: 0 } })
       : change.reservationId
-        ? reservation && await GiftItemDB.findOneAndUpdate({ ...target, "reservations._id": change.reservationId },
-          { $inc: { received: 1 }, $pull: { reservations: { _id: change.reservationId } }, $push: { receivedFrom: reservation } })
+        ? await withDbTransaction(async session => {
+            const reservation = (await GiftItemDB.findOne({ ...target, "reservations._id": change.reservationId }).select("reservations").session(session).lean())
+              ?.reservations.find(item => String(item._id) === change.reservationId);
+            return reservation && await GiftItemDB.findOneAndUpdate({ ...target, "reservations._id": change.reservationId },
+              { $inc: { received: 1 }, $pull: { reservations: { _id: change.reservationId } }, $push: { receivedFrom: reservation } }, { session });
+          })
         : await GiftItemDB.findOneAndUpdate({ ...target, $expr: hasAvailableGift }, { $inc: { received: 1 } });
     return result ? NextResponse.json({ saved: true }) : NextResponse.json({ message: "O estado do presente mudou. Atualize a lista." }, { status: 409 });
-  } catch {
+  } catch (error) {
+    if (error instanceof BillingError) return NextResponse.json({ message: error.message }, { status: error.status });
     return NextResponse.json({ message: "Não foi possível atualizar a lista de presentes." }, { status: 500 });
   }
 }
