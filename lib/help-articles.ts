@@ -1,3 +1,4 @@
+import { extraHelpArticles } from "@/lib/help-seed-content";
 
 export const helpCategories = {
   organizadores: "Para organizadores",
@@ -52,4 +53,4 @@ const baseHelpArticles: HelpArticle[] = [
   },
 ];
 
-export const initialHelpArticles = baseHelpArticles;
+export const initialHelpArticles: HelpArticle[] = [...baseHelpArticles,...extraHelpArticles];
