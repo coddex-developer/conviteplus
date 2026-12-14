@@ -207,10 +207,11 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
     if ((dashboardAccess || invitation.kind === "individual") && !existing) {
       return NextResponse.json({ message: "Este convite já não está vinculado a um destinatário disponível." }, { status: 409 });
     }
+    const preserveAssisted = Boolean(existing && invitation.kind === "individual" && !existing.accountId && existing.status !== "pending" && event.allowRsvpChanges === false);
     if (
       existing &&
       existing.status !== "pending" &&
-      event.allowRsvpChanges === false
+      event.allowRsvpChanges === false && !preserveAssisted
     ) {
       return NextResponse.json(
         { message: "As alterações de confirmação estão desativadas para este evento" },
@@ -223,18 +224,19 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ message: "O número de crianças não pode superar o total de acompanhantes." }, { status: 400 });
     }
     const changed = !existing || existing.status !== result.data.status || existing.companionCount !== companionCount || (existing.childCompanionCount ?? 0) !== childCompanionCount || existing.name !== name || JSON.stringify(Object.entries(existing.answers instanceof Map ? Object.fromEntries(existing.answers) : existing.answers ?? {}).sort()) !== JSON.stringify(Object.entries(answers).sort());
-    const fields = { name, accountId, phone, status: result.data.status, companionCount, childCompanionCount, answers, ...(changed ? { guestResponseAt: new Date(), guestResponseReadAt: null, guestResponseDismissedAt: null } : {}) };
+    const fields = preserveAssisted ? { accountId, name: existing!.name, phone: phone ?? existing!.phone, status: existing!.status, companionCount: existing!.companionCount ?? 0, childCompanionCount: existing!.childCompanionCount ?? 0, answers: existing!.answers } : { name, accountId, phone: phone ?? existing?.phone ?? null, status: result.data.status, companionCount, childCompanionCount, answers, assistedChannel: null, assistedAt: null, ...(changed ? { guestResponseAt: new Date(), guestResponseReadAt: null, guestResponseDismissedAt: null } : {}) };
     const response = await withDbTransaction(async (session) => {
       if (!await lockGuestForWrite(accountId, session)) return null;
-      await requireGuestCapacity(event._id, session, fields.status === "declined" ? 0 : 1 + companionCount, existing?._id);
+      await requireGuestCapacity(event._id, session, fields.status === "declined" ? 0 : 1 + fields.companionCount, existing?._id);
       if (invitation.kind === "individual" && existing) {
           const valid = await IndividualInvitationDB.updateOne({
             _id: invitation._id, tokenHash: invitation.tokenHash, revokedAt: null, expiresAt: { $gt: new Date() },
-          }, { $inc: { uses: 1 } }, { session });
+            ...(invitation.claimable === true && invitation.email === null ? { claimable: true, email: null } : { email: account.email }),
+          }, { $inc: { uses: 1 }, $set: { email: account.email, claimable: false } }, { session });
           if (!valid.modifiedCount) return null;
           const updated = await RSVPDB.findOneAndUpdate({
             _id: existing._id, eventId: event._id, accountId: { $in: [null, accountId] },
-            ...(event.allowRsvpChanges === false ? { status: "pending" } : {}),
+            ...(event.allowRsvpChanges === false ? { status: preserveAssisted ? existing.status : "pending" } : {}),
           }, fields, { session, new: true, runValidators: true });
           if (!updated) throw new InvitationChangedError();
           return updated;
@@ -264,7 +266,7 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
     }
 
 
-    if (changed) {
+    if (changed && !preserveAssisted) {
       try {
         await recordRSVPChanges({
           accountId, eventId: event._id, guestName: name, phone: phone ?? "",
