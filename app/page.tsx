@@ -7,7 +7,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { HomeAnalytics } from "@/components/home-analytics";
 import { PublicAccountAccess } from "@/components/public-account-access";
 import { HomeMotion } from "@/components/home/home-motion";
-import { HomePlans, HomePlanLink } from "@/components/home/home-plans";
+import { HomePlans } from "@/components/home/home-plans";
 import { publicSiteOrigin, homeTitle, homeDescription } from "@/lib/public-site-seo";
 import "./styles/home-sales.css";
 
@@ -45,7 +45,7 @@ function CreateLink({ children = "Criar meu convite" }: { children?: string }) {
   return <Link href="/entrar" data-home-cta="create" className="cp-home-primary">{children}<ArrowUpRight size={19} aria-hidden="true"/></Link>;
 }
 function Brand() {
-  return <Link href="/" className="cp-home-brand" aria-label="ConvitePlus, início"><BrandLogo icon alt="" width={40} height={40} className="cp-home-brand-icon"/><span>Convite<span>Plus</span></span></Link>;
+  return <Link href="/" className="cp-home-brand" aria-label="Página inicial"><BrandLogo alt="" width={180} height={72} className="cp-home-brand-image"/></Link>;
 }
 function Gallery() {
   return <div className="cps-model-stack" aria-label="Inspirações de convites digitais">
@@ -67,7 +67,6 @@ export default function Home() {
     <a href="#inicio" className="cp-home-skip">Pular para o conteúdo</a>
     <header className="cp-home-header"><div className="cp-home-nav">
       <Brand/>
-      <nav aria-label="Seções" className="cp-home-nav-links"><a href="#modelos">Modelos</a><a href="#como-funciona">Como funciona</a><Suspense fallback={null}><HomePlanLink/></Suspense></nav>
       <div className="cp-home-header-actions"><PublicAccountAccess/></div>
     </div></header>
     <section id="inicio" className="cp-home-hero cps-hero" data-motion="false" aria-labelledby="home-title">
