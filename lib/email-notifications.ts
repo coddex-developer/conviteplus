@@ -1,4 +1,4 @@
-import { decodeEmailDocument, emailDocumentVariables, isVisualEmailBody, renderEmailDocument } from "./email-template-document";
+import { EMAIL_BODY_LIMIT, decodeEmailDocument, emailDocumentVariables, isVisualEmailBody, renderEmailDocument } from "./email-template-document";
 
 export type EmailTemplateKey = "confirmed" | "maybe" | "declined";
 
@@ -239,7 +239,7 @@ export function validateEmailTemplate(
   const issues: string[] = [];
   const visual = isVisualEmailBody(template.body);
   const document = decodeEmailDocument(template.body);
-  if (visual && !document) issues.push("O conteúdo da mensagem é inválido ou excede o limite permitido.");
+  if ((visual && !document) || (!visual && template.body.length > EMAIL_BODY_LIMIT)) issues.push("O conteúdo da mensagem é inválido ou excede o limite permitido.");
   const used = new Set<string>([
     ...collectTemplateVariables(template.subject),
     ...(document ? emailDocumentVariables(document) : collectTemplateVariables(template.body)),
@@ -257,6 +257,7 @@ export function validateEmailTemplate(
     }
   }
 
+  if (template.subject.length > 300) issues.push("O assunto pode ter até 300 caracteres.");
   if (!template.subject.trim()) {
     issues.push("Informe o assunto do e-mail.");
   }
