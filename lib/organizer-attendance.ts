@@ -6,6 +6,8 @@ import type { GuestStatus } from "@/lib/event-management-types";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
 import RSVPDB from "@/models/RSVPDB";
+import GiftItemDB from "@/models/GiftItemDB";
+import IndividualInvitationDB from "@/models/IndividualInvitationDB";
 import { invitationDesignForClient } from "@/lib/invitation-design";
 import { flushNotificationDeliveriesSoon } from "@/lib/notification-center/flush";
 
@@ -99,12 +101,31 @@ export async function saveOrganizerGuest(scope: Scope, eventId: string, guest: G
   });
 }
 
+export async function setOrganizerGuestArrival(scope: Scope, eventId: string, guestId: string, arrived: boolean) {
+  return withDbTransaction(async session => {
+    const event = await EventDB.exists({ ...scopeFilter(scope, eventId), archivedAt: null, ticketingMode: { $ne: true } }).session(session);
+    if (!event) return null;
+    await requireGuestCapacity(event._id, session, 0);
+    const row = await RSVPDB.findOne({ _id: guestId, eventId: event._id }).session(session);
+    if (!row || (arrived && row.status !== "confirmed")) return null;
+    if (Boolean(row.checkedInAt) !== arrived) {
+      row.checkedInAt = arrived ? new Date() : null;
+      await row.save({ session });
+      await recordAudit({ actorId: scope.userId, role: "organizer", organizationId: scope.organizationId, resourceId: row._id, action: arrived ? "event.guest_arrived" : "event.guest_arrival_undo" }, session);
+    }
+    return { checkedInAt: row.checkedInAt?.toISOString() ?? null };
+  });
+}
+
 export async function removeOrganizerGuest(scope: Scope, eventId: string, guestId: string) {
   return withDbTransaction(async (session) => {
     const event = await EventDB.exists({ ...scopeFilter(scope, eventId), archivedAt: null }).session(session);
     if (!event) return false;
     const row = await RSVPDB.findOneAndDelete({ _id: guestId, eventId: event._id }, { session });
     if (!row) return false;
+    await IndividualInvitationDB.deleteMany({ eventId: event._id, guestId: row._id }, { session });
+    await GiftItemDB.updateMany({ eventId: event._id, "reservations.guestId": row._id }, { $pull: { reservations: { guestId: row._id, accountId: null } } }, { session });
+    await GiftItemDB.updateMany({ eventId: event._id, "receivedFrom.guestId": row._id }, { $pull: { receivedFrom: { guestId: row._id, accountId: null } } }, { session });
     if (row.accountId) {
       await ParticipationRequestDB.updateMany(
         { eventId: event._id, accountId: row.accountId, status: "approved" },
