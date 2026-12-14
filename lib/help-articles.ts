@@ -41,7 +41,7 @@ const baseHelpArticles: HelpArticle[] = [
     summary: "Abra seu convite, verifique o e-mail e envie sua resposta.",
     category: "convidados",
     state: "published",
-    body: "Abra o link enviado pelo organizador. Escolha se vai, se ainda está em dúvida ou se não vai. Use o e-mail indicado pelo organizador para verificar sua identidade. Se o convite permitir acompanhantes, informe também quem vai com você.\n\nConsulte sua resposta na sua área de convidado. Se o evento aceitar alterações e o prazo estiver aberto, você pode atualizar a resposta.",
+    body: "Abra o link enviado pelo organizador. Escolha se vai, se ainda está em dúvida ou se não vai. Se o organizador definiu um e-mail no convite individual, use esse endereço. Caso contrário, utilize seu próprio e-mail verificado. Se o convite permitir acompanhantes, informe também quem vai com você.\n\nConsulte sua resposta na sua área de convidado. Se o evento aceitar alterações e o prazo estiver aberto, você pode atualizar a resposta.\n\nNão usa internet ou não tem e-mail? Informe sua resposta diretamente ao organizador. Ele pode registrar sua presença sem criar uma conta para você. Consulte [a participação assistida](/ajuda/participacao-assistida-convidados).",
   },
   {
     slug: "convite-invalido",
@@ -49,7 +49,7 @@ const baseHelpArticles: HelpArticle[] = [
     summary: "Saiba o que conferir quando um convite não abre ou o e-mail não é aceito.",
     category: "perguntas",
     state: "published",
-    body: "Abra o link completo enviado pelo organizador. Se o link venceu, peça uma nova emissão. Se o e-mail não for aceito, confirme com o organizador qual foi usado na emissão.\n\nSe você já tem uma conta com um e-mail diferente, saia e verifique o e-mail indicado no convite antes de responder.",
+    body: "Abra o link completo enviado pelo organizador. Se o link venceu, peça uma nova emissão. Se o e-mail não for aceito, confirme com o organizador qual foi usado na emissão.\n\nSe o convite tiver um e-mail definido e sua conta for diferente, saia e verifique o endereço indicado antes de responder. Se houver uma vinculação incorreta, procure o suporte. Revogar o link não desfaz uma conta já vinculada. Consulte [os cuidados com convites individuais](/ajuda/vincular-convidado-manual).",
   },
 ];
 
