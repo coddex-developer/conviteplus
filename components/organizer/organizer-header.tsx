@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { CreditCoins } from "@/components/ui/credit-coins";
 import { PlanArtwork } from "@/components/billing/plan-artwork";
 import { monthlyPlanAppearance } from "@/lib/billing/plan-appearance";
@@ -32,6 +33,8 @@ function CreditBalance({ count }: { count: number }) {
 }
 
 export function OrganizerDashboardShell({ children, organization, availableCredits, profile, activePlan, planValidity, canBuyPlans, canBuyCredits, ticketingEnabled, canReceive }: Props) {
+  const pathname = usePathname();
+  if (/^\/organizador\/eventos\/[^/]+\/visualizar\/?$/.test(pathname)) return <main id="main-content" className="min-h-dvh min-w-0 w-full bg-app-canvas">{children}</main>;
   const planCard = activePlan ? <div className={`flex min-w-0 items-center gap-2.5 rounded-app-xl border cp-plan-${monthlyPlanAppearance(activePlan)} cp-plan-card cp-plan-banner p-3`}>
     <PlanArtwork name={activePlan} size={36} className="shrink-0" />
     <div className="min-w-0"><strong className="block break-words text-sm">{activePlan}</strong>{planValidity && <p className="mt-1 text-xs leading-snug">Válido até {planValidity}</p>}</div>

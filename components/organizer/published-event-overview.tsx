@@ -62,7 +62,7 @@ export function PublishedEventOverview({details:{event,stats},basePath,onSetting
         <path d="M580 0 C740 18 850 170 1000 35" stroke="var(--app-event-art-accent)" strokeWidth="2" opacity=".55" fill="none"/>
       </svg>
       <div className="mb-1 flex justify-end gap-1" role="group" aria-label="Ações rápidas do convite">
-        <Link className={iconClass} href={published&&publicInvitationHref?publicInvitationHref:`${basePath}/visualizar`} title="Visualizar convite" aria-label="Visualizar convite"><Eye aria-hidden="true" className="size-5"/></Link>
+        <Link className={iconClass} href={published&&publicInvitationHref?publicInvitationHref:`${basePath}/visualizar`} target={published&&publicInvitationHref?"_blank":undefined} rel={published&&publicInvitationHref?"noopener noreferrer":undefined} title="Visualizar convite" aria-label="Visualizar convite"><Eye aria-hidden="true" className="size-5"/></Link>
         {published&&publicInvitationHref&&<Button type="button" variant="ghost" className={iconClass+" p-0"} title={copied?"Link copiado":"Copiar link do convite"} aria-label={copied?"Link copiado":"Copiar link do convite"} onClick={()=>void copyLink()}>{copied?<Check aria-hidden="true" className="size-5"/>:<Link2 aria-hidden="true" className="size-5"/>}</Button>}
         <Button id="event-overview-actions" type="button" variant="ghost" className={iconClass+" p-0"} title="Ajustes" aria-label="Mais opções" aria-haspopup="dialog" onClick={onSettings}><MoreHorizontal aria-hidden="true" className="size-5"/></Button>
       </div>
