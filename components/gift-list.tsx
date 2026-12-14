@@ -62,11 +62,11 @@ function GiftCards({ items, canReserve = false, pending = false, preview = false
   const [query,setQuery]=useState("");
   const pix=items.filter(item=>item.kind==="pix");
   const physical=items.filter(item=>item.kind!=="pix");
-  const normalized=query.trim().toLocaleLowerCase("pt-BR");
+  const normalize=(text:string)=>text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR");
+  const normalized=normalize(query.trim());
   const visible=physical.filter(item=>{
-    const status=giftStatus(item);
-    return (filter==="all" || filter===status || (filter==="reserved" && status==="mine")) &&
-      (!normalized || (item.name+" "+item.description).toLocaleLowerCase("pt-BR").includes(normalized));
+    return (filter==="all" || (filter==="available" && (item.available??item.quantity)>0) || (filter==="reserved" && ((item.reserved??0)>0 || item.mine)) || (filter==="received" && (item.received??0)>0)) &&
+      (!normalized || normalize(item.name+" "+item.description).includes(normalized));
   }).sort((a,b)=>statusOrder[giftStatus(a)]-statusOrder[giftStatus(b)]);
   return <div className="min-w-0 space-y-3">
     {pix.map((item,index)=><article key={item.id??"pix-"+index} className="min-w-0 rounded-app-xl border border-app-line bg-app-brand-soft p-3 sm:flex sm:items-center sm:justify-between sm:gap-4">
@@ -76,10 +76,10 @@ function GiftCards({ items, canReserve = false, pending = false, preview = false
           <p className="mt-1 text-sm font-medium text-app-brand-ink">{item.suggestedAmount?"Valor sugerido: "+(item.suggestedAmount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}):"Contribuição de valor livre"}</p>
         </div></div><div className="sm:shrink-0"><PixContribution item={item} preview={preview}/></div>
     </article>)}
-    {physical.length>1&&<div className="space-y-2">
-      {physical.length>4&&<label className="flex items-center gap-2 rounded-app-lg border border-app-line bg-app-surface px-3"><Search aria-hidden="true" className="size-4 shrink-0 text-app-ink-muted"/><InvitationInput aria-label="Buscar presentes" placeholder="Buscar presente..." className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none" value={query} onChange={e=>setQuery(e.target.value)}/></label>}
+    {(physical.length>1||filter!=="all"||query!=="")&&<div className="space-y-2">
+      {(physical.length>4||query!=="")&&<label className="flex items-center gap-2 rounded-app-lg border border-app-line bg-app-surface px-3"><Search aria-hidden="true" className="size-4 shrink-0 text-app-ink-muted"/><InvitationInput aria-label="Buscar presentes" placeholder="Buscar presente..." className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none" value={query} onChange={e=>setQuery(e.target.value)}/></label>}
       <div role="group" aria-label="Filtrar presentes" className="flex gap-1 overflow-x-auto pb-1">
-        {([["all","Todos"],["available","Disponíveis"],["reserved","Reservados"],["received","Recebidos"]] as const).map(([value,label])=><Button key={value} type="button" size="sm" variant={filter===value?"default":"outline"} aria-pressed={filter===value} className="shrink-0 rounded-full px-3" onClick={()=>setFilter(value)}>{label}</Button>)}
+        {([["all","Todos"],["available","Disponíveis"],["reserved","Reservados"],["received","Recebidos"]] as const).map(([value,label])=><Button key={value} type="button" size="sm" variant={filter===value?"default":"outline"} aria-pressed={filter===value} className="min-h-11 shrink-0 rounded-full px-3" onClick={()=>setFilter(value)}>{label}</Button>)}
       </div>
     </div>}
     {!preview&&!canReserve&&physical.some(item=>giftStatus(item)==="available")&&<p className="rounded-app-lg bg-app-surface-muted px-3 py-2 text-xs leading-5 text-app-ink-muted">Responda ao convite com seu e-mail para reservar um presente.</p>}
@@ -100,12 +100,12 @@ function GiftCards({ items, canReserve = false, pending = false, preview = false
               </p>
               {!unavailable&&item.url&&<a className="mt-1 inline-block text-xs underline underline-offset-4" href={item.url} target="_blank" rel="noopener noreferrer">Ver na loja</a>}
             </div>
-            {!unavailable&&(preview||canReserve)&&<Button type="button" size="sm" variant={status==="mine"?"outline":"default"} disabled={preview||pending} className="w-full sm:w-auto sm:shrink-0" onClick={()=>onChange?.(item)}>{status==="mine"?"Liberar minha reserva":"Reservar presente"}</Button>}
+            {!unavailable&&(preview||canReserve)&&<Button type="button" size="sm" variant={status==="mine"?"outline":"default"} disabled={preview||pending} className="min-h-11 w-full sm:w-auto sm:shrink-0" onClick={()=>onChange?.(item)}>{status==="mine"?"Liberar minha reserva":"Reservar presente"}</Button>}
           </div>
         </li>;
       })}
     </ul>
-    {physical.length>0&&!visible.length&&<p className="py-4 text-center text-sm text-app-ink-muted">Nenhum presente corresponde ao filtro.</p>}
+    {physical.length>0&&!visible.length&&<div className="py-4 text-center text-sm text-app-ink-muted"><p>Nenhum presente corresponde ao filtro.</p><Button type="button" variant="ghost" onClick={()=>{setFilter("all");setQuery("");}}>Limpar filtros</Button></div>}
   </div>;
 }
 
