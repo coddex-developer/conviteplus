@@ -3,8 +3,8 @@
 import { Node, mergeAttributes, type JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { TextSelection, NodeSelection } from "@tiptap/pm/state";
-import { useRef, useState } from "react";
+import { Selection as PMSelection, NodeSelection } from "@tiptap/pm/state";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Heading2, Plus, Link2, Pencil, Trash2, Undo2, Redo2 } from "lucide-react";
 import { EMAIL_VARIABLES } from "@/lib/email-notifications";
 import { plainEmailSubject, safeEmailUrl } from "@/lib/email-template-document";
@@ -45,6 +45,7 @@ type Props = {
   samples: Record<string, string>;
   disabled: boolean;
   onChange: (subject: string, body: JSONContent) => void;
+  onPendingChange: (pending: boolean) => void;
 };
 
 type Selection = { field: "subject" | "body"; from: number; to: number };
@@ -52,17 +53,19 @@ type ButtonDraft = { label: string; href: string; position?: number; kind: "butt
 const defaults = { label: "Acessar meu convite", href: "{{link_convite}}" };
 const linkChoices = [{ value: "{{link_convite}}", label: "Abrir o convite" }, { value: "{{link_dashboard}}", label: "Abrir a área do convidado" }];
 
-export function EmailVisualEditor({ initialSubject, initialBody, samples, disabled, onChange }: Props) {
+export function EmailVisualEditor({ initialSubject, initialBody, samples, disabled, onChange, onPendingChange }: Props) {
   const selection = useRef<Selection>({ field: "body", from: 1, to: 1 });
   const subjectRef = useRef<Editor | null>(null);
   const bodyRef = useRef<Editor | null>(null);
   const changeRef = useRef(onChange);
-  changeRef.current = onChange;
+  useLayoutEffect(() => { changeRef.current = onChange; }, [onChange]);
   const [picker, setPicker] = useState(false);
   const [search, setSearch] = useState("");
   const [buttonDraft, setButtonDraft] = useState<ButtonDraft | null>(null);
   const [error, setError] = useState("");
   const [selectedVariable, setSelectedVariable] = useState<{ field: "subject" | "body"; name: string; position: number } | null>(null);
+
+  useEffect(() => { onPendingChange(buttonDraft !== null); }, [buttonDraft, onPendingChange]);
 
   function notify() {
     if (subjectRef.current && bodyRef.current) changeRef.current(plainEmailSubject(subjectRef.current.getJSON()), bodyRef.current.getJSON());
@@ -120,11 +123,13 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
         return true;
       },
     },
-    onCreate: ({ editor }) => { bodyRef.current = editor; selection.current = { field: "body", from: editor.state.doc.content.size - 1, to: editor.state.doc.content.size - 1 }; },
+    onCreate: ({ editor }) => { bodyRef.current = editor; const end = PMSelection.atEnd(editor.state.doc); selection.current = { field: "body", from: end.from, to: end.to }; },
     onFocus: ({ editor }) => remember("body", editor),
     onSelectionUpdate: ({ editor }) => inspect("body", editor),
     onUpdate: notify,
   });
+
+  useEffect(() => { subject?.setEditable(!disabled, false); body?.setEditable(!disabled, false); }, [subject, body, disabled]);
 
   function insertVariable(name: string) {
     const { field, from, to } = selection.current;
@@ -150,14 +155,12 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
   function openButton(kind: ButtonDraft["kind"]) {
     if (!body) return;
     if (selection.current.field === "subject") {
-      const position = body.state.doc.content.size - 1;
-      selection.current = { field: "body", from: position, to: position };
+      const end = PMSelection.atEnd(body.state.doc);
+      selection.current = { field: "body", from: end.from, to: end.to };
+      body.view.dispatch(body.state.tr.setSelection(end));
     }
     setPicker(false); setError("");
-    const current = body.state.selection;
-    if (kind === "button" && current instanceof NodeSelection && current.node.type.name === "emailButton") {
-      setButtonDraft({ kind, position: current.from, label: current.node.attrs.label, href: current.node.attrs.href });
-    } else setButtonDraft({ kind, ...defaults });
+    setButtonDraft(kind === "button" ? { kind, ...defaults } : { kind, label: body.state.doc.textBetween(selection.current.from, selection.current.to, " ") || "Abrir link", href: "" });
   }
   function applyButton() {
     if (!body || !buttonDraft || disabled) return;
@@ -188,7 +191,7 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
   function focusBody() {
     if (!body) return null;
     if (selection.current.field === "subject") {
-      const end = TextSelection.atEnd(body.state.doc);
+      const end = PMSelection.atEnd(body.state.doc);
       body.view.dispatch(body.state.tr.setSelection(end));
     }
     return body.chain().focus();
