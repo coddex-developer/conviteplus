@@ -5,13 +5,14 @@ import {
   EMAIL_VARIABLES,
   validateEmailTemplate,
 } from "@/lib/email-notifications";
+import { EMAIL_DOCUMENT_STORAGE_LIMIT } from "@/lib/email-template-document";
 import { getEventEmailPreview } from "@/lib/email-preview";
 import dbConnect from "@/lib/mongodb";
 import EventDB from "@/models/EventDB";
 
 const EmailTemplateSchema = z.object({
   subject: z.string().trim().max(300),
-  body: z.string().trim().max(10000),
+  body: z.string().trim().max(EMAIL_DOCUMENT_STORAGE_LIMIT),
 });
 
 const IntervalSchema = z.coerce.number().int().min(0).max(365);
