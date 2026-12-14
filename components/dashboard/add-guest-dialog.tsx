@@ -44,7 +44,7 @@ export function AddGuestDialog({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(organizer ? { name, phone, status: "pending" } : { name, phone }),
+          body: JSON.stringify(organizer ? { name, phone: phone.trim() || null, status: "pending" } : { name, phone }),
         },
       );
       const data = (await response.json()) as { message?: string };
@@ -80,7 +80,7 @@ export function AddGuestDialog({
             Adicionar convidado
           </DialogTitle>
           <DialogDescription>
-            A pessoa entra como pendente e poderá responder com o telefone informado.
+            {organizer ? "O convidado entra como pendente, sem precisar de uma conta. Na lista de convidados, você pode registrar sua resposta ou gerar um link individual, se disponível." : "O convidado será incluído como pendente. O telefone é um dado de contato, não uma forma de autenticação."}
           </DialogDescription>
         </DialogHeader>
 
@@ -96,13 +96,13 @@ export function AddGuestDialog({
             />
           </label>
           <label className="block space-y-2 text-sm font-medium">
-            Telefone com DDD
+            {organizer ? "Telefone / WhatsApp (opcional)" : "Telefone com DDD"}
             <BrazilianPhoneInput
               autoComplete="tel"
               className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
               onChange={setPhone}
               placeholder="(11) 99999-9999"
-              required
+              required={!organizer}
               value={phone}
             />
           </label>
