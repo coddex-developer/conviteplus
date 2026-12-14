@@ -260,7 +260,7 @@ export function validateEmailTemplate(
   if (!template.subject.trim()) {
     issues.push("Informe o assunto do e-mail.");
   }
-  if (!template.body.trim()) {
+  if (!template.body.trim() || (document && !renderEmailDocument(document).text.trim())) {
     issues.push("Informe o conteúdo da mensagem.");
   }
 
@@ -283,7 +283,8 @@ export function renderEmailTemplate(
   const document = decodeEmailDocument(template.body);
   if (isVisualEmailBody(template.body) && !document) throw new Error("Modelo visual inválido.");
   const used = new Set([...collectTemplateVariables(template.subject), ...(document ? emailDocumentVariables(document) : collectTemplateVariables(template.body))]);
-  const text = document ? renderEmailDocument(document, variables).text : substitute(template.body);
+  const visualContent = document ? renderEmailDocument(document, variables) : null;
+  const text = visualContent?.text ?? substitute(template.body);
 
   const requiredAll = new Set<string>([
     ...REQUIRED_VARIABLES.confirmed,
@@ -304,8 +305,8 @@ export function renderEmailTemplate(
   return {
     subject,
     text,
-    html: document
-      ? buildEmailHtml(renderEmailDocument(document, variables).html, "", { hideFooter: true, logoOrigin: variables.link_dashboard || variables.link_convite })
+    html: visualContent
+      ? buildEmailHtml(visualContent.html, "", { hideFooter: true, logoOrigin: variables.link_dashboard || variables.link_convite })
       : buildEmailHtml(emailBodyToHtml(text), variables.link_convite, { logoOrigin: variables.link_dashboard || variables.link_convite }),
   };
 }
