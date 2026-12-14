@@ -19,6 +19,8 @@ import {
   ArrowRight,
   Check,
   CircleAlert,
+  CalendarDays,
+  MapPin,
   ImagePlus,
   LoaderCircle,
   Pencil,
@@ -836,7 +838,7 @@ export function InvitationStudio({
         onPreview={() => { setEffectRun(0); setOpeningRun(run => run + 1); setPreviewOpen(true); }}
         needsReconnect={(!ready && saveState === "error") || (editing && sync.status === "error" && !sync.metadata)} />
 
-      <div className="studio-workspace">
+      <div className={`studio-workspace${step === 2 || step === 3 || step === 4 || step === 6 || step === reviewStep ? " studio-workspace--form" : ""}`}>
         <form onSubmit={submit} className="studio-panel">
           <div className="studio-stage-content" ref={contentRef} tabIndex={0} role="region" aria-label={steps[step]}>
             <fieldset disabled={!ready || saving || uploading || Boolean(createdEventId)} className="studio-stage-fields">
@@ -906,6 +908,7 @@ export function InvitationStudio({
             {step === 2 && (
               <>
                 <section className="studio-details-panel">
+                  <div className="studio-form-intro"><span className="studio-form-intro-icon"><CalendarDays aria-hidden="true" className="size-5" /></span><div className="min-w-0"><h2 className="!text-base">Evento</h2><p className="text-xs text-app-ink-muted">Defina os detalhes principais do seu evento.</p></div></div>
                   <h2>Informações principais</h2>
                   <Field htmlFor={inputId("eventName")} label="Nome do evento" required>
                     <Input id={inputId("eventName")} maxLength={120} required value={draft.eventName} onChange={(event) => update({ eventName: event.target.value })} placeholder={occasion.example.title} />
@@ -924,7 +927,7 @@ export function InvitationStudio({
                       </Select>
                     </Field>
                   </div>
-                  <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] [&>*]:min-w-0 [&_input]:min-w-0">
+                  <div className="studio-schedule-grid">
                     <Field
                       error={scheduleIssue?.field === "dateOfEvent" ? scheduleIssue.message : undefined}
                       htmlFor={inputId("dateOfEvent")}
@@ -961,7 +964,7 @@ export function InvitationStudio({
                     </Field>
 
                   </div>
-                  <h2>Localização</h2>
+                  <h2 className="flex items-center gap-2"><MapPin aria-hidden="true" className="size-4 text-app-brand-ink" />Localização</h2>
                   <Field htmlFor={inputId("addressOfEvent")} label="Endereço" required>
                     <Input id={inputId("addressOfEvent")} required maxLength={160} placeholder="Rua, número, bairro e local" value={draft.addressOfEvent} onChange={event => update({ addressOfEvent: event.target.value })} />
                   </Field>
