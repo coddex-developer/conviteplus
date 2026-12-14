@@ -1,12 +1,19 @@
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { readBrandLogo } from "@/lib/brand-logo";
+import { DEFAULT_BRAND_NAME } from "@/lib/brand-presentation";
+import { readBrandLogo, readBrandSettings } from "@/lib/brand-logo";
 
 const headers = { "Cache-Control": "no-store, max-age=0", "X-Content-Type-Options": "nosniff" };
 
 async function handleGET(request: Request) {
-  const v=new URL(request.url).searchParams.get("variant");const variant=v==="icon"||v==="original"||v==="email"?v:"full";const icon=variant==="icon";
+  const v=new URL(request.url).searchParams.get("variant");
+  if(v==="identity"){
+    let name=DEFAULT_BRAND_NAME,showName=false;
+    try{const {presentation}=await readBrandSettings();name=presentation.name??DEFAULT_BRAND_NAME;showName=presentation.showName??false;}catch{logApiError("/api/public/brand-logo");}
+    return Response.json({name,showName},{headers});
+  }
+  const variant=v==="icon"||v==="original"||v==="email"?v:"full";const icon=variant==="icon";
   try {
     const logo = await readBrandLogo(variant);
     if (logo) return new Response(null, { status: 307, headers: { ...headers, Location: logo } });

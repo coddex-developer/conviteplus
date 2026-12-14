@@ -1,9 +1,11 @@
 import {z} from "zod";
+export const DEFAULT_BRAND_NAME = "ConvitePlus";
+export const brandNameSchema=z.string().trim().min(1).max(60).refine(value=>Array.from(value).every(char=>char.charCodeAt(0)>=32&&char.charCodeAt(0)!==127));
 export const shapes=["original","circle","square","rounded","rectangle","pill"] as const;
-export const presentationSchema=z.object({shape:z.enum(shapes),size:z.enum(["small","normal","large"]),fit:z.enum(["contain","cover"]),zoom:z.number().int().min(100).max(200),x:z.number().int().min(0).max(100),y:z.number().int().min(0).max(100),radius:z.number().int().min(0).max(50),background:z.string().regex(/^(transparent|#[0-9a-fA-F]{6})$/)}).strict();
+export const presentationSchema=z.object({name:brandNameSchema.optional(),showName:z.boolean().optional(),shape:z.enum(shapes),size:z.enum(["small","normal","large"]),fit:z.enum(["contain","cover"]),zoom:z.number().int().min(100).max(200),x:z.number().int().min(0).max(100),y:z.number().int().min(0).max(100),radius:z.number().int().min(0).max(50),background:z.string().regex(/^(transparent|#[0-9a-fA-F]{6})$/)}).strict();
 export type Presentation=z.infer<typeof presentationSchema>;
-export const defaults:Presentation={shape:"original",size:"normal",fit:"contain",zoom:100,x:50,y:50,radius:0,background:"transparent"};
-export function normalizePresentation(input:unknown){const p=presentationSchema.safeParse(input);return p.success?p.data:{...defaults};}
+export const defaults:Presentation={name:DEFAULT_BRAND_NAME,showName:false,shape:"original",size:"normal",fit:"contain",zoom:100,x:50,y:50,radius:0,background:"transparent"};
+export function normalizePresentation(input:unknown){const p=presentationSchema.safeParse(input);return p.success?{...defaults,...p.data}:{...defaults};}
 export const factor=(size:Presentation["size"])=>({small:.72,normal:.86,large:1})[size];
 export function geometry(p:Presentation,sw:number,sh:number,max=384){
   sw=Math.max(1,sw);sh=Math.max(1,sh);
