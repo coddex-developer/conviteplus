@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { IndividualInvitationControls } from "@/components/organizer/individual-invitation-controls";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ function GuestForm({ eventId, row, allowCompanions, maxCompanionsPerGuest, quest
   const [pending, setPending] = useState(false);
   const [status,setStatus]=useState<GuestStatus>(row?.status ?? "pending");
   const [added,setAdded]=useState<{id:string;name:string;phone:string}|null>(null);
-  const prefix = row?.id ?? "novo";
+  const prefix = useId();
   const endpoint = `/api/organizador/eventos/${eventId}/convidados${row ? `?convidado=${row.id}` : ""}`;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
