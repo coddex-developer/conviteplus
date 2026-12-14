@@ -32,7 +32,6 @@ import { StudioExperienceSelectors } from "@/components/organizer/studio-experie
 import { GiftEditor, giftPayload } from "@/components/organizer/gift-editor";
 import { GiftItemSummary } from "@/components/gift-list";
 import { StudioVisualSelectors } from "@/components/organizer/studio-visual-selectors";
-import { StudioExtras } from "@/components/organizer/studio-extras";
 import { StudioImageCrop } from "@/components/organizer/studio-image-crop";
 import { isLocalCover, pendingCoverKey, readLocalCover, saveLocalCover, removeLocalCover, uploadStoredCover } from "@/lib/studio-local-cover";
 import { EventSchema, validOrganizerImage } from "@/lib/event-schema";
@@ -1123,13 +1122,6 @@ export function InvitationStudio({
                     </div>
                   ))}
                 </div>
-                {initialEvent && (
-                  <StudioExtras
-                    eventId={initialEvent.id}
-                    design={{ ...draft.design, attentionMessage: draft.attentionMessage }}
-                    onApplyDesign={(applied) => update({ design: applied, attentionMessage: applied.attentionMessage })}
-                  />
-                )}
                 <p className="studio-review-note">
                   {published
                     ? "Salvar alterações mantém o mesmo link e a validade atual."
