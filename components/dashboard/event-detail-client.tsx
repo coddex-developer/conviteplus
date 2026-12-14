@@ -49,7 +49,7 @@ const statusBadges: Record<EffectivePublicationStatus, { label: string; tone: st
   published: { label: "Publicado", tone: "bg-app-success/10 text-app-success-ink", dot: "bg-app-success" },
   draft: { label: "Rascunho", tone: "bg-app-warning/10 text-app-warning-ink", dot: "bg-app-warning" },
   paused: { label: "Despublicado", tone: "bg-app-warning/10 text-app-warning-ink", dot: "bg-app-warning" },
-  expired: { label: "Cobertura expirada", tone: "bg-app-danger/10 text-app-danger-ink", dot: "bg-app-danger" },
+  expired: { label: "Expirado", tone: "bg-app-danger/10 text-app-danger-ink", dot: "bg-app-danger" },
   archived: { label: "Arquivado", tone: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
 };
 
@@ -425,14 +425,12 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
-            {organizer && publicationStatus === "published" && <Button type="button" variant="outline" className="min-h-11 justify-start" onClick={shareInvitation}><Copy aria-hidden="true" className="size-4" />Copiar link do convite</Button>}
             {organizer && publicationStatus !== "archived" && <Link href={`${basePath}/imprimir`} className="flex min-h-11 items-center gap-2 rounded-xl border border-app-line px-3 text-sm font-semibold"><Printer aria-hidden="true" className="size-4"/>Imprimir lista</Link>}
             {organizer && publicationStatus !== "archived" && <div className="grid gap-2 rounded-xl border border-app-line p-3 text-sm">
-              <p className="font-semibold">Publicação e regras de presença</p>
+              <p className="font-semibold">Regras de presença</p>
               <p>{event.allowRsvpChanges ? "Alteração de resposta ativa" : "Alteração de resposta desativada"}</p>
               {event.rsvpDeadline && <p>Prazo: {formatDateTime(event.rsvpDeadline)}</p>}
               {event.allowCompanions && <p>{event.maxCompanionsPerGuest == null ? "Acompanhantes permitidos" : `Até ${event.maxCompanionsPerGuest} acompanhante(s)`}</p>}
-              <PublicationToggle eventId={eventId} status={publicationStatus ?? "draft"} onChanged={refreshDetails} onlyUnpublish />
             </div>}
             {!organizer && <ControlButton
               className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"

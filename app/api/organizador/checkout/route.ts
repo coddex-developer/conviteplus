@@ -12,7 +12,7 @@ import UserDB from "@/models/UserDB";
 import EventDB from "@/models/EventDB";
 import SubscriptionDB from "@/models/SubscriptionDB";
 import mongoose from "mongoose";
-import { countEventPeople, getBillingEntitlements } from "@/lib/billing";
+import { countEventPeople, getBillingEntitlements, isEventPublicationActive } from "@/lib/billing";
 import { createCheckoutReturnToken } from "@/lib/checkout-return";
 import {checkoutDeadlinePassed,closeUnpaidCheckout} from "@/lib/checkout-closure";
 
@@ -80,7 +80,7 @@ async function handleGET(request: NextRequest) {
       const [buyer, event] = await Promise.all([
         UserDB.findById(scope.userId).select("login active role").lean(),
         EventDB.findOne({ _id: eventId, organizationId: scope.organizationId, archivedAt: null })
-          .select("_id eventName image localCoverPending published").lean(),
+          .select("_id organizationId billingGrant eventName image localCoverPending published").lean(),
       ]);
       if (!buyer || !buyer.active || buyer.role !== "organizer") return organizerAuthorizationError();
       if (!event) return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento não encontrado." }, { status: 404 });
@@ -92,7 +92,7 @@ async function handleGET(request: NextRequest) {
           eventName: event.eventName,
           image: event.image,
           localCoverPending: event.localCoverPending === true,
-          published: event.published !== false,
+          published: event.published !== false && await isEventPublicationActive(event),
         },
       }, { headers: { "Cache-Control": "private, no-store" } });
     }
@@ -216,13 +216,13 @@ async function handlePOST(request: NextRequest) {
     let localCoverPending = false;
     if (eventId) {
       const event = await EventDB.findOne({ _id: eventId, organizationId: scope.organizationId, archivedAt: null })
-        .select("_id eventName localCoverPending dateOfEvent timeOfEvent addressOfEvent city state published")
+        .select("_id organizationId billingGrant eventName localCoverPending dateOfEvent timeOfEvent addressOfEvent city state published")
         .lean();
       if (!event) return NextResponse.json({ code: "EVENT_NOT_READY", message: "Evento não encontrado.", eventId }, { status: 404 });
       if (!event.eventName || !event.dateOfEvent || !event.timeOfEvent || !event.addressOfEvent || !event.city || !event.state) {
         return NextResponse.json({ code: "EVENT_NOT_READY", message: "Complete as informações do evento antes de contratar.", eventId }, { status: 409 });
       }
-      if (event.published !== false) {
+      if (event.published !== false && await isEventPublicationActive(event)) {
         return NextResponse.json({ code: "EVENT_ALREADY_PUBLISHED", message: "Este evento já está publicado.", eventId }, { status: 409 });
       }
       localCoverPending = event.localCoverPending === true;

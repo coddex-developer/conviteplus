@@ -105,5 +105,18 @@ export async function scheduleFunnelNotifications(now = new Date()) {
     }
   }
 
+  if (settings.invitation_expiring.enabled) {
+    const horizon = new Date(now.getTime()+7*86_400_000);
+    const rows=await EventDB.find({archivedAt:null,published:true,ticketingMode:{$ne:true},"billingGrant.kind":"package","billingGrant.status":"active","billingGrant.mode":"production","billingGrant.validUntil":{$gt:now,$lte:horizon}}).select("organizationId eventName billingGrant").sort({"billingGrant.validUntil":1}).limit(BATCH).lean();
+    const owners=await ownersByOrganization(rows.flatMap(row=>row.organizationId?[row.organizationId]:[]));
+    for(const row of rows){
+      const owner=owners.get(String(row.organizationId)), expiry=row.billingGrant?.validUntil;
+      if(!owner||!expiry||!row.organizationId)continue;
+      const days=Math.ceil((expiry.getTime()-now.getTime())/86_400_000);
+      if(![7,3,1].includes(days))continue;
+      count("invitation_expiring",await enqueueNotification({type:"invitation_expiring",recipientUserId:owner,organizationId:row.organizationId,eventId:row._id,mode,delayMinutes:0,payload:{eventName:row.eventName,eventId:String(row._id),expiresAt:expiry.toISOString()},dedupeKey:`invitation_expiring:${row._id}:${expiry.toISOString()}:${days}`}));
+    }
+  }
+
   return counts;
 }

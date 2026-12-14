@@ -2,6 +2,7 @@ import { withApiContract, logApiError } from "@/shared/http/contract";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
+import { withDbTransaction } from "@/lib/db-transaction";
 import SubscriptionDB from "@/models/SubscriptionDB";
 import EventPublicationDB from "@/models/EventPublicationDB";
 import EventDB from "@/models/EventDB";
@@ -119,8 +120,20 @@ async function handleGET(request: NextRequest) {
       }
     }
 
-    // Prepaid publication rights are not suspended by time. Refund and dispute handling remains in reconciliation.
-    const packageRightsExpired = 0;
+    // The request-time guard already denies expired links; this job reconciles persisted status.
+    // Match the exact cycle so a concurrent republication cannot be expired by an older cron run.
+    const expiredPackages = await EventPublicationDB.find({ kind: "package", status: "active", validUntil: { $lte: now, $ne: null } }).sort({ validUntil: 1 }).limit(200).lean();
+    let packageRightsExpired = 0;
+    for (const right of expiredPackages) {
+      const changed = await withDbTransaction(async session => {
+        const expired = await EventPublicationDB.updateOne({ _id: right._id, kind: "package", status: "active", validUntil: right.validUntil }, { $set: { status: "expired", suspendedAt: now, suspendedReason: "publication_expired" } }, { session });
+        if (!expired.modifiedCount) return false;
+        await EventDB.updateOne({ _id: right.eventId, organizationId: right.organizationId, ticketingMode: { $ne: true }, "billingGrant.kind": "package", "billingGrant.status": "active", "billingGrant.validUntil": right.validUntil }, { $set: { published: false, "billingGrant.status": "expired" } }, { session });
+        await BillingLedgerDB.create([{ organizationId: right.organizationId, eventId: right.eventId, chargeId: right.chargeId, mode: right.mode, kind: "publication_suspended", state: "expired", metadata: { reason: "publication_expired", validUntil: right.validUntil }, actorRole: "system" }], { session });
+        return true;
+      });
+      if (changed) packageRightsExpired++;
+    }
 
     const expiredCharges = await CheckoutChargeDB.countDocuments({
       status: "approved",

@@ -10,6 +10,7 @@ import { Types as MongoTypes } from "mongoose";
 import BillingLedgerDB from "@/models/BillingLedgerDB";
 import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
 import { getPublicationCreditCost } from "@/lib/admin-settings";
+import { creditPublicationExpiry, creditPublicationWithinValidity } from "@/lib/credit-publication-validity";
 
 export type BillingErrorCode =
   | "PLAN_REQUIRED"
@@ -69,6 +70,7 @@ export async function requireEventCapacity(organizationId: Types.ObjectId, sessi
     archivedAt: null,
     ticketingMode: { $ne: true },
     published: false,
+    billingGrant: null,
   };
   const draftCount = await EventDB.countDocuments(draftFilter).session(session);
   if (draftCount < draftLimit) return;
@@ -292,7 +294,7 @@ export async function getBillingEntitlements(
           mode,
           status: "approved",
         }).lean();
-        existingRight = Boolean(charge);
+        existingRight = Boolean(charge) && creditPublicationWithinValidity(publication.validUntil, now.getTime());
       } else {
         existingRight = (subscriptionStatus === "active" || subscriptionStatus === "cancellation_scheduled") &&
           Boolean(subscription && subscription.expiresAt > now);
@@ -464,8 +466,8 @@ export async function activateEventPublication(
         mode,
         status: "approved",
       }).session(session).lean();
-      if (charge && people <= previous.peoplePerEvent) {
-        const validUntil = null;
+      if (charge && people <= previous.peoplePerEvent && creditPublicationWithinValidity(previous.validUntil, now.getTime())) {
+        const validUntil = previous.validUntil ?? null;
         {
           return {
             kind: "package",
@@ -633,7 +635,7 @@ export async function activateEventPublication(
       );
     }
     const activatedAt = now;
-    const validUntil = null;
+    const validUntil = creditPublicationExpiry(activatedAt);
     const grant: PublicationGrant = {
       kind: "package",
       chargeId: primary._id,
@@ -718,6 +720,8 @@ export async function activateEventPublication(
         benefitKind: "package",
         peoplePerEvent: primary.peoplePerEvent,
         creditsConsumed: publicationCreditCost,
+        activatedAt,
+        validUntil,
       },
       actorRole: "organizer",
     }], { session });
@@ -756,7 +760,8 @@ export async function isEventPublicationActive(
   const now = new Date();
   const mode = await mercadoPagoActiveMode();
   if (event.billingGrant.status && event.billingGrant.status !== "active") return false;
-  // Prepaid publication rights do not expire by date; approval and revocation still apply.
+  // Credit balance never expires, but each new package publication has its own validity.
+  if (event.billingGrant.kind === "package" && !creditPublicationWithinValidity(event.billingGrant.validUntil, now.getTime())) return false;
   if (event.billingGrant.mode && event.billingGrant.mode !== mode) return false;
   if (event.billingGrant.kind === "monthly") {
     const subscription = await SubscriptionDB.findOne({ organizationId: event.organizationId }).lean();

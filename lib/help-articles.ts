@@ -18,6 +18,14 @@ export const initialHelpArticles: HelpArticle[] = [
     body: "1. Abra **Meus eventos** e escolha **Novo evento**.\n2. Preencha o nome, a data, o horário e o endereço.\n3. Na tela do evento, adicione pessoas em **Convidados** e revise o resultado em **Prévia do convite**.\n4. Publique o evento quando estiver pronto. Use **Convite individual** na lista de convidados, quando disponível, para emitir um link com validade e destinatário definidos.",
   },
   {
+    slug: "publicacao-e-creditos",
+    title: "Como funcionam a publicação e os créditos",
+    summary: "Saiba quando seus créditos são utilizados e como funciona a validade do convite.",
+    category: "organizadores",
+    state: "published",
+    body: "Crie e salve seu convite no Estúdio. Na página de gerenciamento, escolha Publicar quando estiver pronto. Salvar ou editar não desconta créditos.\n\nOs créditos comprados não vencem. Cada nova publicação avulsa vale 30 dias, contados da confirmação. Ao despublicar, o link fica indisponível e o consumo anterior não é devolvido. Publicar novamente com créditos inicia um novo prazo de 30 dias pelo custo vigente.\n\nEditar um convite ativo mantém o mesmo link e a validade original. Após o vencimento, suas informações, convidados, respostas e presentes continuam no painel; uma republicação reativa o mesmo link. A data do evento e o prazo de confirmação são independentes da validade da publicação.\n\nAssinaturas seguem os limites e a vigência do plano. Convites antigos contratados sem prazo de publicação mantêm a condição anterior até serem publicados novamente.",
+  },
+  {
     slug: "responder-convite",
     title: "Como confirmar minha presença",
     summary: "Abra seu convite, verifique o e-mail e envie sua resposta.",

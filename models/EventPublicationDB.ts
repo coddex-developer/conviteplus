@@ -33,6 +33,7 @@ const schema = new mongoose.Schema({
   suspendedReason: { type: String, default: null },
 }, { timestamps: true });
 schema.index({ organizationId: 1, kind: 1, status: 1 });
+schema.index({ kind: 1, status: 1, validUntil: 1 });
 schema.index({ organizationId: 1, creditChargeId: 1 });
 schema.index({ organizationId: 1, subscriptionId: 1 });
 

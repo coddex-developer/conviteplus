@@ -229,6 +229,21 @@ export const NOTIFICATION_CATALOG: Record<string, NotificationDefinition> = {
       return await SubscriptionDB.exists({organizationId:entry.organizationId,expiresAt,status:"expired"})?SEND:{action:"cancel",reason:"Assinatura renovada ou alterada"};
     },
   },
+  invitation_expiring: {
+    label: "Convite perto de vencer", category: "event", audience: "Organizador",
+    trigger: "Publicação avulsa a 7, 3 ou 1 dia do vencimento", defaultDelayMinutes: 0, defaultEnabled: true, essential: false,
+    render: p => ({
+      subject: "Seu convite vence em breve", heading: "Validade do convite",
+      paragraphs: [`O convite “${text(p.eventName,"Seu convite")}” estará disponível até ${when(p.expiresAt)}. Confira a validade no gerenciamento do evento.`],
+      ctaLabel: "Gerenciar convite", ctaPath: `/organizador/eventos/${text(p.eventId)}`,
+    }),
+    revalidate: async entry => {
+      const base=await activeRecipient(entry);if(base.action!=="send")return base;
+      const expiresAt=new Date(text(entry.payload?.expiresAt));
+      if(!(expiresAt.getTime()>Date.now()))return {action:"cancel",reason:"A publicação já venceu"};
+      return await EventDB.exists({_id:entry.eventId,organizationId:entry.organizationId,archivedAt:null,published:true,"billingGrant.kind":"package","billingGrant.status":"active","billingGrant.validUntil":expiresAt})?SEND:{action:"cancel",reason:"A publicação mudou"};
+    },
+  },
   subscription_expiring: {
     label: "Assinatura perto de vencer", category: "event", audience: "Organizador",
     trigger: "Cobertura mensal real próxima do vencimento", defaultDelayMinutes: 3 * 24 * 60, defaultEnabled: true, essential: false,
