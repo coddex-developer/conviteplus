@@ -348,17 +348,21 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     setSaving(true);
     setResponseError("");
     try {
-      await saveInvitationResponse(event._id, { name, status, companionCount: effectiveCompanionCount,
+      const saved = await saveInvitationResponse(event._id, { name, status, companionCount: effectiveCompanionCount,
         childCompanionCount: Math.min(childCompanionCount, effectiveCompanionCount), invitationToken, answers });
+      setStatus(saved.status);
+      setCompanionCount(saved.companionCount);
+      setChildCompanionCount(saved.childCompanionCount);
+      setWillBringCompanion(saved.companionCount > 0);
       setSuccess(true);
       announceResponseSaved();
-      if (status === "confirmed") setCelebrationRun(value => value + 1);
+      if (saved.status === "confirmed") setCelebrationRun(value => value + 1);
       window.dispatchEvent(new Event("guest-notifications-changed"));
       clearRsvpDraft(event._id);
       toast.success("Resposta registrada", {
-        description: status === "confirmed"
+        description: saved.status === "confirmed"
           ? "Sua presença foi confirmada."
-          : status === "maybe"
+          : saved.status === "maybe"
             ? "Registramos sua resposta como talvez."
             : "Registramos que você não poderá comparecer.",
       });
