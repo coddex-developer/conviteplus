@@ -11,6 +11,7 @@ import { invitationMayUseEmail, resolveInvitation } from "@/lib/individual-invit
 import { withDbTransaction } from "@/lib/db-transaction";
 import { BillingError, EventPlanLimitError, isEventPublicationActive, requireGuestCapacity } from "@/lib/billing";
 import IndividualInvitationDB from "@/models/IndividualInvitationDB";
+import GiftItemDB from "@/models/GiftItemDB";
 import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
 import { sendRsvpResponseEmails } from "@/lib/rsvp-response-email";
 import EventDB from "@/models/EventDB";
@@ -239,6 +240,10 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
             ...(event.allowRsvpChanges === false ? { status: preserveAssisted ? existing.status : "pending" } : {}),
           }, fields, { session, new: true, runValidators: true });
           if (!updated) throw new InvitationChangedError();
+          if (!existing.accountId) {
+            await GiftItemDB.updateMany({ eventId: event._id, "reservations.guestId": existing._id }, { $set: { "reservations.$[entry].accountId": account._id } }, { session, arrayFilters: [{ "entry.guestId": existing._id, "entry.accountId": null }] });
+            await GiftItemDB.updateMany({ eventId: event._id, "receivedFrom.guestId": existing._id }, { $set: { "receivedFrom.$[entry].accountId": account._id } }, { session, arrayFilters: [{ "entry.guestId": existing._id, "entry.accountId": null }] });
+          }
           return updated;
       }
       if (existing) {
@@ -266,19 +271,21 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
     }
 
 
-    if (changed && !preserveAssisted) {
+    const linkedNow = invitation.kind === "individual" && Boolean(existing && !existing.accountId);
+    if (linkedNow || (changed && !preserveAssisted)) {
       try {
         await recordRSVPChanges({
           accountId, eventId: event._id, guestName: name, phone: phone ?? "",
           changes: [
-            ...(!existing || existing.status !== response.status ? [{ field: "status" as const, from: existing?.status ?? "pending", to: response.status }] : []),
-            ...(existing && existing.name !== name ? [{ field: "name" as const, from: existing.name, to: name }] : []),
-            ...((existing?.companionCount ?? 0) !== companionCount ? [{ field: "companionCount" as const, from: existing?.companionCount ?? 0, to: companionCount }] : []),
-            ...((existing?.childCompanionCount ?? 0) !== childCompanionCount ? [{ field: "childCompanionCount" as const, from: existing?.childCompanionCount ?? 0, to: childCompanionCount }] : []),
+            ...(linkedNow ? [{ field: "accountLinked" as const, from: "Sem conta vinculada", to: "Conta vinculada" }] : []),
+            ...(!preserveAssisted && (!existing || existing.status !== response.status) ? [{ field: "status" as const, from: existing?.status ?? "pending", to: response.status }] : []),
+            ...(!preserveAssisted && existing && existing.name !== name ? [{ field: "name" as const, from: existing.name, to: name }] : []),
+            ...(!preserveAssisted && (existing?.companionCount ?? 0) !== companionCount ? [{ field: "companionCount" as const, from: existing?.companionCount ?? 0, to: companionCount }] : []),
+            ...(!preserveAssisted && (existing?.childCompanionCount ?? 0) !== childCompanionCount ? [{ field: "childCompanionCount" as const, from: existing?.childCompanionCount ?? 0, to: childCompanionCount }] : []),
           ],
         });
       } catch { logApiError("/api/rsvp/[eventId]"); }
-      await sendRsvpResponseEmails({ eventId, accountId, name, status: result.data.status, companionCount, childCompanionCount, updated: Boolean(existing && existing.status !== "pending") });
+      if (!preserveAssisted) await sendRsvpResponseEmails({ eventId, accountId, name, status: result.data.status, companionCount, childCompanionCount, updated: Boolean(existing && existing.status !== "pending") });
     }
 
     const responseJson = NextResponse.json(
