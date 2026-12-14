@@ -1,6 +1,6 @@
 "use client";
 
-import { BrandLogo } from "@/components/brand-logo";
+import { BrandLogo, BrandName } from "@/components/brand-logo";
 import { AdminLoginBrandPanel } from "@/components/auth/admin-login-brand-panel";
 import Link from "next/link";
 import Image from "next/image";
@@ -141,7 +141,7 @@ export default function LoginPage() {
 
   function saveRecoveryCodes() {
     if (!enrollment) return;
-    const file = new Blob(["ConvitePlus — códigos de recuperação administrativos\nGuarde em local privado. Cada código só pode ser usado uma vez, junto à sua senha.\n\n" + enrollment.recoveryCodes.join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
+    const file = new Blob(["Plataforma — códigos de recuperação administrativos\nGuarde em local privado. Cada código só pode ser usado uma vez, junto à sua senha.\n\n" + enrollment.recoveryCodes.join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(file);
     const link = document.createElement("a"); link.href = url; link.download = "conviteplus-recuperacao.txt"; link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -202,9 +202,9 @@ export default function LoginPage() {
                 className="mb-10 inline-flex items-center gap-2.5 md:hidden"
                 href="/"
               >
-                <span className="flex size-10 items-center justify-center rounded-app-md bg-app-brand text-sm font-bold text-app-brand-fg"><BrandLogo width={40} height={40} icon alt="" className="size-full rounded-md p-1" /></span>
+                <span className="flex h-16 w-24 items-center justify-center"><BrandLogo width={96} height={64} alt="" className="h-16 w-auto" /></span>
                 <span className="font-heading text-lg font-semibold tracking-tight">
-                  ConvitePlus
+                  <BrandName/>
                 </span>
               </Link>
 
@@ -225,7 +225,7 @@ export default function LoginPage() {
                 {enrollment ? "Proteja seu acesso" : mfaRequired ? "Verifique sua identidade" : "Boas-vindas de volta"}
               </h2>
               <p className="mt-2 text-sm leading-6 text-app-ink-muted">
-                {enrollment ? "Configure a conta ConvitePlus em um aplicativo autenticador. O código não é enviado por e-mail nem por SMS." : mfaRequired ? (recoveryMode ? "Informe um dos códigos de recuperação guardados para configurar um novo autenticador." : "Abra seu autenticador e informe o código de seis dígitos da conta ConvitePlus.") : "Entre para administrar a plataforma ConvitePlus."}
+                {enrollment ? "Configure a conta da plataforma em um aplicativo autenticador. O código não é enviado por e-mail nem por SMS." : mfaRequired ? (recoveryMode ? "Informe um dos códigos de recuperação guardados para configurar um novo autenticador." : "Abra seu autenticador e informe o código de seis dígitos da conta da plataforma.") : "Entre para administrar a plataforma."}
               </p>
 
               {checkingSession ? (
@@ -269,7 +269,7 @@ export default function LoginPage() {
                       </div>
                     ) : <>
                     {enrollment ? <div className="min-w-0 space-y-4 rounded-app-md border border-app-line p-4">
-                      <h3 className="font-semibold">1. Adicione a conta ConvitePlus</h3>
+                      <h3 className="font-semibold">1. Adicione a conta da plataforma</h3>
                       <p className="text-sm leading-6 text-app-ink-muted">Abra o Google Authenticator, Microsoft Authenticator ou Senhas do iPhone. Escaneie o QR Code ou, no mesmo celular, copie a chave para cadastrar um código baseado em tempo (TOTP).</p>
                       {qrCode ? <Image unoptimized alt="QR code para configurar o autenticador administrativo" className="mx-auto h-auto max-w-full rounded-md" src={qrCode} width={220} height={220} /> : null}
                       <p className="text-sm text-app-ink-muted">Chave para configuração manual:</p>
