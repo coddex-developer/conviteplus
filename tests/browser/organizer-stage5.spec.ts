@@ -25,8 +25,15 @@ test("organizer search covers the stored list and returns with its URL filters",
 test("organizer overview consolidates reporting and exports authorized filtered CSV", async ({ page }, info) => {
   await page.goto(`/organizador/eventos/${rsvp}/relatorio`);
   await expect(page).toHaveURL(url => url.pathname === `/organizador/eventos/${rsvp}`);
-  await expect(page.getByRole("heading", { name: "Ações do evento", exact: true })).toBeVisible();
-  await expect(page.getByText("não o comparecimento físico", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ações do evento", exact: true })).toHaveCount(0);
+  const settings = page.getByRole("dialog", { name: "Ajustes" });
+  if (!(await settings.isVisible())) await page.getByRole("button", { name: "Mais opções", exact: true }).click();
+  await expect(settings).toBeVisible();
+  await expect(settings.getByText("não o comparecimento físico", { exact: false })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Exportar participantes CSV", exact: true })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Duplicar evento", exact: true })).toBeVisible();
+  await expect(settings.getByText("Regras de presença", { exact: true })).toHaveCount(0);
+  await settings.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByText("Total de pessoas confirmadas", { exact: true }).locator("..")).toContainText("3");
   await expect(page.getByRole("navigation", { name: "Seções do evento" }).getByRole("link", { name: "Relatório", exact: true })).toHaveCount(0);
   await page.goto(`/organizador/eventos/${rsvp}/convidados?estado=confirmed`);
