@@ -4,8 +4,8 @@ Baseline de schemas e código em master 72f3fa0. As listas persistidas abaixo s�
 
 | Entidade | Estado existente | Rótulos e pontos de verificação |
 |---|---|---|
-| Evento | published, archivedAt, ticketingMode; estado efetivo draft/published/paused/expired/archived | Rascunho, publicado, despublicado, cobertura expirada, arquivado. Encerramento RSVP e cancelamento de ingresso são dimensões distintas |
-| Publicação | active, suspended, expired, revoked | Cobertura vinculada a plano ou pacote; não expirar crédito avulso por data |
+| Evento | published, archivedAt, ticketingMode; estado efetivo draft/published/paused/expired/archived | Rascunho, publicado, despublicado, expirado, arquivado. Encerramento RSVP e cancelamento de ingresso são dimensões distintas |
+| Publicação | active, suspended, expired, revoked | Cobertura vinculada a plano ou pacote; saldo de crédito avulso não expira, novas publicações avulsas duram 30 dias desde a ativação. Atualização não reinicia o prazo. |
 | Convite individual | IndividualInvitationDB; não presumir enum de ciclo de vida | Mapeamento de criado/enviado/aberto/respondido/expirado/revogado ainda proposto |
 | RSVP | pending, confirmed, maybe, declined | Pendente, vou, talvez, não vou; mudanças respeitam prazo e limite total |
 | Pedido ingresso | creating, pending, review, approved, refunded, charged_back, in_mediation, expired | Não emitir com base em retorno de navegador; verificar provedor, idempotência e capacidade |

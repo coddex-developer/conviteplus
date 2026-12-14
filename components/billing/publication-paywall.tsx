@@ -7,7 +7,7 @@ import {toast} from "sonner";
 import {Button,buttonVariants} from "@/components/ui/button";
 import {Dialog,DialogContent,DialogDescription,DialogTitle} from "@/components/ui/dialog";
 import {pendingCoverKey,uploadStoredCover,removeLocalCover} from "@/lib/studio-local-cover";
-import {PublicationBanner,PublicationBalance,PublicationQuoteSkeleton,fetchPublicationQuote,hasPublicationSubscription,canPublishWithMonthlyPlan,monthlyPublicationMessage,type PublicationQuoteResponse} from "@/components/billing/publication-visual";
+import {PublicationQuoteSkeleton,fetchPublicationQuote,hasPublicationSubscription,canPublishWithMonthlyPlan,monthlyPublicationMessage,type PublicationQuoteResponse} from "@/components/billing/publication-visual";
 
 export function PublicationPaywall({eventId,open,onOpenChange,onPublished,cancelLabel="Agora não",initialQuote=null}:{eventId:string;open:boolean;onOpenChange:(open:boolean)=>void;onPublished?:()=>void;cancelLabel?:string;initialQuote?:PublicationQuoteResponse|null}){
   const router=useRouter();
@@ -136,8 +136,7 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,cancel
     setData(null);setLoading(true);setError("");setNavigationSlow(false);onOpenChange(false);
   }
   return <Dialog open={open} onOpenChange={next=>{if(!next)close();else if(!pending&&!completed)onOpenChange(true);}}>
-    <DialogContent showCloseButton={!pending&&!completed} className="studio-publication-confirm-dialog cp-publication-flow gap-0 overflow-hidden rounded-[1.75rem] p-0 sm:max-w-lg">
-      <PublicationBanner compact kind={completed?"paused":insufficient?"insufficient":"publish"}>{completed?"Publicação concluída":insufficient?"Créditos insuficientes":"Publicação do convite"}</PublicationBanner>
+    <DialogContent showCloseButton={!pending&&!completed} className="studio-publication-confirm-dialog cp-publication-flow gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-sm">
       {completed?<div className="space-y-4 p-5 text-center sm:p-6">
         <div className="mx-auto grid size-12 place-items-center rounded-full bg-app-success-soft text-app-success-ink"><Check aria-hidden="true" className="size-6"/></div>
         <DialogTitle className="font-heading text-xl font-bold">Convite publicado!</DialogTitle>
@@ -147,14 +146,14 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,cancel
       </div>:<>
       <div className="cp-publication-scroll min-h-0 space-y-3 overflow-y-auto p-4 sm:space-y-4 sm:p-6" aria-busy={loading||pending}>
         <DialogTitle className="font-heading text-xl font-bold">{insufficient?"Seu saldo não é suficiente":already?"Convite já publicado":"Publicar este convite?"}</DialogTitle>
-        <DialogDescription>{insufficient?"Adicione créditos para colocar seu convite no ar. Seu evento está salvo.":already?"Atualize seu convite no Estúdio.":"Confira o benefício que será utilizado antes de confirmar."}</DialogDescription>
-        {data?.event&&<div className="flex min-w-0 items-center gap-3 rounded-xl border border-app-line bg-app-surface p-3">
-          {data.event.image&&<span aria-hidden="true" className="size-12 shrink-0 rounded-lg bg-cover bg-center" style={{backgroundImage:"url("+JSON.stringify(data.event.image)+")"}}/>}
-          <p className="min-w-0 break-words font-semibold">{data.event.eventName}</p>
-        </div>}
-        {loading&&!data?<PublicationQuoteSkeleton/>:quote&&!already?<div className="space-y-3">
-          {(canCredit||insufficient)&&<PublicationBalance quote={quote} mode={insufficient?"insufficient":"publish"}/>}
-          {canMonthly&&<section className="space-y-2 rounded-2xl border border-app-line bg-app-surface-muted p-4"><p className="flex items-center gap-2 font-semibold"><Check className="size-4 text-app-success-ink"/>{quote.subscription?.planName||"Sua assinatura"}</p><p className="text-sm text-app-ink-muted">Uma vaga do plano será utilizada.</p><p className="text-sm text-app-ink-muted">Eventos ativos: {quote.monthlyUsage.used} / {quote.monthlyUsage.limit??"Ilimitado"}.</p></section>}
+        <DialogDescription>{insufficient?"Seu convite está salvo. Adicione créditos para publicar.":already?"O convite já está disponível.":"Confirme para disponibilizar o convite."}</DialogDescription>
+        {loading&&!data?<PublicationQuoteSkeleton showEvent={false}/>:quote&&!already?<div className="space-y-3">
+          {(canCredit||insufficient)&&<div className="rounded-xl border border-app-line p-3">
+            <div className="flex items-center justify-between gap-2"><span className="text-sm">Custo da publicação</span><strong className="tabular-nums">{quote.publicationCreditCost} {quote.publicationCreditCost===1?"crédito":"créditos"}</strong></div>
+            <p className="mt-1 text-xs text-app-ink-muted">Saldo disponível: {quote.availableCredits} · Validade: 30 dias</p>
+            {insufficient&&<p className="mt-1 text-xs text-app-danger-ink">Faltam {Math.max(0,quote.publicationCreditCost-quote.availableCredits)} créditos.</p>}
+          </div>}
+          {canMonthly&&<p className="text-sm">{quote.subscription?.planName||"Sua assinatura"} · Incluído no plano</p>}
           {!canCredit&&!insufficient&&!canMonthly&&<p className="rounded-xl bg-app-surface-muted p-3 text-sm">{monthly?monthlyPublicationMessage(quote):quote.message}</p>}
           {data?.event?.localCoverPending&&<p className="text-xs text-app-ink-muted">A foto salva neste navegador será enviada ao publicar. Continue usando este navegador.</p>}
         </div>:null}
@@ -163,7 +162,7 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,cancel
         {error&&<p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm text-app-danger-ink">{error}</p>}
       </div>
       <div className="cp-publication-actions grid shrink-0 gap-2 border-t border-app-line bg-app-surface px-4 py-3 sm:px-6 sm:py-4">
-        {!loading&&canCredit&&<p className="text-xs text-app-ink-muted">Os créditos serão descontados ao concluir a publicação.</p>}
+        <Link href="/ajuda/publicacao-e-creditos" className="text-center text-xs text-app-brand-ink underline underline-offset-2">Como funciona</Link>
         {loading&&!data&&<div aria-hidden="true" className="h-11 animate-pulse rounded-full bg-app-line/70 motion-reduce:animate-none"/>}
         {canCredit&&<Button className="min-h-11" disabled={pending||loading} onClick={()=>void publish("package")}>{pending?<LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none"/>:<Send aria-hidden="true" className="size-4"/>}{pending?"Publicando…":"Confirmar publicação"}</Button>}
         {canMonthly&&<Button className="min-h-11" disabled={pending||loading} onClick={()=>void publish("monthly")}>{pending&&<LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none"/>}{pending?"Publicando…":"Publicar convite"}</Button>}

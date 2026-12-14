@@ -1,7 +1,7 @@
 import { allowedNewEventCover } from "@/lib/cloudinary-upload-policy";
 import { claimEventImages } from "@/lib/managed-event-images";
 import {richTextToPlain} from "@/lib/rich-text/document";
-import { EventPlanLimitError, publicationGrant, requireEventCapacity } from "@/lib/billing";
+import { EventPlanLimitError, publicationGrant, requireEventCapacity, isEventPublicationActive } from "@/lib/billing";
 import type { Types } from "mongoose";
 import { eventSlug } from "@/lib/event-slug";
 import { recordAudit } from "@/lib/audit";
@@ -9,6 +9,7 @@ import { withDbTransaction } from "@/lib/db-transaction";
 import type { EventSchema } from "@/lib/event-schema";
 import type { InvitationDesign } from "@/lib/invitation-design";
 import EventDB from "@/models/EventDB";
+import EventPublicationDB from "@/models/EventPublicationDB";
 import GiftItemDB from "@/models/GiftItemDB";
 import RSVPDB from "@/models/RSVPDB";
 import type { z } from "zod";
@@ -263,7 +264,9 @@ export async function updateOrganizerStudioEvent(
 
     const nextVersion = invitationVersion + 1;
     // Convite no ar: campos gerais são lidos ao vivo, então o design publicado é atualizado junto, de forma atômica.
-    const applyToPublished = publishDesign || event.published !== false;
+    const applyToPublished = event.published !== false;
+    // publishDesign is a legacy client hint for saving a visible design, never a billing operation.
+    void publishDesign;
     if (applyToPublished && fields.localCoverPending) throw new StudioEventConflictError("Envie a imagem antes de atualizar um convite publicado.");
     const updated = await EventDB.updateOne(
       {
@@ -327,7 +330,7 @@ export async function updateOrganizerStudioEvent(
       role: "organizer",
       organizationId: scope.organizationId,
       resourceId: event._id,
-      action: applyToPublished ? "event.studio_publish" : "event.studio_save",
+      action: "event.studio_save",
     }, session);
 
     if (privateDraft && privateDraft.version > 0) {
@@ -400,7 +403,7 @@ export async function updateOrganizerEvent(
       if (config && !config.enabled && detailsChanged) await Config.updateOne({ eventId: event._id }, { $set: { reviewedAt: null, reviewedBy: null, reviewVersion: 0 } }, { session });
     }
     if (!event.ticketingMode && [fields.ticketDescription,fields.ticketDescriptionRich,fields.ticketCategory,fields.ticketAgeRating,fields.ticketEndsAt].some(value=>value!==undefined)) throw new EventPlanLimitError("Campos exclusivos de eventos com ingressos.", "EVENT_NOT_READY", 409);
-    const previousPublished = event.published === true;
+    const previousPublished = event.published === true && (fields.published === undefined || await isEventPublicationActive(event));
     const previousSchedule = {
       dateOfEvent: event.dateOfEvent,
       timeOfEvent: event.timeOfEvent,
@@ -426,7 +429,9 @@ export async function updateOrganizerEvent(
     const initialDesign = fields.published === true && event.invitationDraft
       ? { invitationPublished: event.invitationDraft }
       : {};
-    const updated = await EventDB.findOneAndUpdate(filter, { $set: { ...fields, ...initialDesign, ...(replacePendingCover ? { localCoverPending: false } : {}), ...(grant ? { billingGrant: grant } : {}) } }, { session, new: true, runValidators: true })
+    const closeCreditCycle = fields.published === false && previousPublished && event.billingGrant?.kind === "package";
+    if (closeCreditCycle) await EventPublicationDB.updateOne({ eventId: event._id, organizationId: scope.organizationId, kind: "package", status: "active" }, { $set: { status: "suspended", suspendedAt: new Date(), suspendedReason: "organizer_unpublished" } }, { session });
+    const updated = await EventDB.findOneAndUpdate(filter, { $set: { ...fields, ...initialDesign, ...(replacePendingCover ? { localCoverPending: false } : {}), ...(grant ? { billingGrant: grant } : {}), ...(closeCreditCycle ? { "billingGrant.status": "suspended" } : {}) } }, { session, new: true, runValidators: true })
       .select(ORGANIZER_EVENT_FIELDS).lean();
     if (!updated) return null;
     await recordAudit({

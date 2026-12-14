@@ -16,5 +16,6 @@ export async function getEffectivePublicationStatus(event: StatusSource): Promis
   const active = await isEventPublicationActive(event);
   if (event.published !== false) return active ? "published" : "expired";
   if (!event.billingGrant) return "draft";
+  if (event.billingGrant.kind === "package" && event.billingGrant.status === "suspended") return "paused";
   return active ? "paused" : "expired";
 }

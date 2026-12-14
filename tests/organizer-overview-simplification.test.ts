@@ -8,7 +8,7 @@ test("monthly benefits reflect real capacity and no fictitious renewal feature",
   assert.deepEqual(offerBenefits({maxActiveEvents:1,peoplePerEvent:1},true),["Até 1 evento ativo ao mesmo tempo","Até 1 pessoa por evento"]);
 });
 test("credits reflect real package size and never claim a monthly entitlement", () => {
-  assert.deepEqual(offerBenefits({maxActiveEvents:5,peoplePerEvent:80},false),["5 créditos de publicação","Até 80 pessoas por evento","Créditos sem prazo de validade","Publicação sem prazo financeiro de validade"]);
+  assert.deepEqual(offerBenefits({maxActiveEvents:5,peoplePerEvent:80},false),["5 créditos de publicação","Até 80 pessoas por evento","Créditos sem prazo de validade","30 dias por publicação avulsa"]);
 });
 test("missing legacy capacities are not shown as undefined or invented", () => {
   assert.deepEqual(offerBenefits({},true),[]);

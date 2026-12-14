@@ -48,6 +48,7 @@ export type EventCore = {
   allowRsvpChanges: boolean;
   allowOpenList: boolean;
   published: boolean;
+  billingGrant?: { kind: "package" | "monthly"; validUntil?: string | null; status?: string } | null;
   rsvpDeadline?: string | null;
 };
 

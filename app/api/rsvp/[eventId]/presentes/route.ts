@@ -12,7 +12,7 @@ import EventDB from "@/models/EventDB";
 import GiftItemDB from "@/models/GiftItemDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import RSVPDB from "@/models/RSVPDB";
-import { isEventPublicationActive } from "@/lib/billing";
+import { BillingError, isEventPublicationActive, requireGuestCapacity } from "@/lib/billing";
 import { invitationDesignForClient } from "@/lib/invitation-design";
 import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
 import { sendGiftReservationEmail } from "@/lib/gift-reservation-email";
@@ -65,6 +65,7 @@ async function handlePOST(request: NextRequest, { params }: Context) {
     const target = { eventId, _id: parsed.data.id, kind: { $ne: "pix" as const } };
     const gift = await withDbTransaction(async session => {
       if (!await lockGuestForWrite(access.accountId!, session)) return null;
+      await requireGuestCapacity(eventId, session, 0);
       return parsed.data.action === "reserve"
       ? await GiftItemDB.findOneAndUpdate({ ...target, "reservations.accountId": { $ne: access.accountId }, $expr: hasAvailableGift },
         { $push: { reservations: { accountId: access.accountId, guestName: access.name } } }, { session })
@@ -81,7 +82,8 @@ async function handlePOST(request: NextRequest, { params }: Context) {
       await sendGiftReservationEmail({ eventId, guestName: access.name, giftName: gift.name, action: parsed.data.action });
     }
     return NextResponse.json({ items: await readGiftList(eventId, access.accountId), canReserve: true }, { headers });
-  } catch {
+  } catch (error) {
+    if (error instanceof BillingError) return NextResponse.json({ message: "Convite indisponível." }, { status: 409, headers });
     return NextResponse.json({ message: "Não foi possível atualizar a reserva." }, { status: 500, headers });
   }
 }

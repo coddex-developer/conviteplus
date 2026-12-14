@@ -76,6 +76,8 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
     else process.env.CONVITEPLUS_FREE_DRAFT_LIMIT = oldLimit;
   }
   await billing.activateEventPublication(org, eventId, {}, 'package');
+  assert.equal(publication.validUntil.getTime()-publication.activatedAt.getTime(),30*86400000);
+  const firstExpiry=publication.validUntil.getTime();
   assert.equal((await billing.getAvailablePublicationCredits(org)).available, 30006);
   assert.equal(charged, 2);
   assert.equal(publication.priorCreditAllocations[0].credits, 2);
@@ -83,6 +85,7 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
   await billing.activateEventPublication(org, eventId, {}, 'package');
   assert.equal((await billing.getAvailablePublicationCredits(org)).available, 30006);
   assert.equal(charged, 2);
+  assert.equal(publication.validUntil.getTime(),firstExpiry);
   event.published = false;
   configuredCost = 5;
   await assert.rejects(billing.activateEventPublication(org, eventId, {}, 'package', 2), error => error.code === 'PUBLICATION_COST_CHANGED' && error.details.publicationCreditCost === 5);
@@ -92,6 +95,7 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
   await billing.activateEventPublication(org, eventId, {}, 'package', 5);
   assert.equal(charged, 7);
   assert.equal(publication.creditsConsumed, 5);
+  assert.equal(publication.validUntil.getTime()-publication.activatedAt.getTime(),30*86400000);
   assert.equal((await billing.getAvailablePublicationCredits(org)).available, 30001);
   assert.equal(ledger.filter(entry => entry.kind === 'credit_consumed').at(-1).metadata.creditsConsumed, 5);
   event.published = false;
@@ -100,4 +104,15 @@ test('republicação desconta novamente, preserva consumo anterior e repetição
   assert.equal(charged, 7);
   assert.equal(event.published, false);
   assert.equal(ledger.filter((entry) => entry.kind === 'credit_consumed').length, 2);
+  // Expiration can precede the daily cron. A retry after expiry must buy a new cycle.
+  event.published = true;
+  publication.validUntil = new Date(Date.now()-1);
+  event.billingGrant.validUntil = publication.validUntil;
+  assert.equal((await billing.getAvailablePublicationCredits(org)).available,1);
+  assert.equal(await billing.isEventPublicationActive(event),false);
+  charges[0].packageCreditGrant = 30010;
+  await billing.activateEventPublication(org,eventId,{},'package',5);
+  assert.equal(charged,12);
+  assert.equal(publication.validUntil.getTime()-publication.activatedAt.getTime(),30*86400000);
+  assert.equal(ledger.filter(entry=>entry.kind==='credit_consumed').length,3);
 });

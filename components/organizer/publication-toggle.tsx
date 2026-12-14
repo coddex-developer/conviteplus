@@ -1,65 +1,50 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EyeOff, Send } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PublicationPaywall } from "@/components/billing/publication-paywall";
-import { PublicationBanner, PublicationBalance, PublicationQuoteSkeleton, fetchPublicationQuote, hasPublicationSubscription, type PublicationQuote } from "@/components/billing/publication-visual";
 import type { EffectivePublicationStatus } from "@/lib/event-publication-status";
 
 export function PublicationToggle({eventId,status,onChanged,heroClassName,onlyUnpublish=false}:{
   eventId:string;status:EffectivePublicationStatus;onChanged?:()=>void;heroClassName?:string;onlyUnpublish?:boolean;
 }) {
   const router=useRouter();
-  const [phase,setPhase]=useState<"closed"|"confirm"|"done">("closed");
-  const [quote,setQuote]=useState<PublicationQuote|null>(null);
+  const [confirm,setConfirm]=useState(false);
   const [pending,setPending]=useState(false);
   const [error,setError]=useState("");
-  const [attempt,setAttempt]=useState(0);
   const [paywallOpen,setPaywallOpen]=useState(false);
   const busy=useRef(false);
-  useEffect(()=>{
-    if(phase!=="confirm")return;
-    const controller=new AbortController();
-    void fetchPublicationQuote(eventId,controller.signal).then(data=>{
-      if(!controller.signal.aborted)setQuote(data.entitlements);
-    }).catch(cause=>{if(!controller.signal.aborted)setError(cause instanceof Error?cause.message:"Não foi possível consultar o saldo.");});
-    return()=>controller.abort();
-  },[phase,eventId,attempt]);
   async function unpublish(){
-    if(busy.current||!quote)return;
+    if(busy.current)return;
     busy.current=true;setPending(true);setError("");
     try{
       const response=await fetch(`/api/organizador/eventos/${encodeURIComponent(eventId)}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({published:false})});
       if(response.status===401){router.replace("/entrar");return;}
       const result=await response.json().catch(()=>({})) as {message?:string};
       if(!response.ok)throw Error(result.message||"Não foi possível despublicar.");
-      setPhase("done");
-      router.refresh();onChanged?.();
-      void fetchPublicationQuote(eventId).then(data=>setQuote(data.entitlements)).catch(()=>{});
+      toast.success("Convite despublicado");
+      setConfirm(false);router.refresh();onChanged?.();
     }catch(cause){setError(cause instanceof Error?cause.message:"Não foi possível despublicar.");}
     finally{busy.current=false;setPending(false);}
   }
   if(status==="archived")return null;
   const isPublished=status==="published";
   return <>
-    {isPublished?<Button type="button" variant="outline" className="min-h-12 gap-2 rounded-xl px-3" onClick={()=>{setQuote(null);setError("");setPhase("confirm");}}><EyeOff aria-hidden="true" className="size-4 text-primary"/>Despublicar</Button>:
-      !onlyUnpublish&&<Button type="button" variant={heroClassName?"outline":"default"} className={heroClassName??"min-h-12 gap-2 rounded-xl px-3"} onClick={()=>setPaywallOpen(true)} aria-label="Publicar convite"><Send aria-hidden="true" className="size-4 shrink-0"/><span>Publicar<span className={heroClassName?" hidden sm:inline":""}> convite</span></span></Button>}
-    <Dialog open={phase!=="closed"} onOpenChange={open=>{if(!open&&!pending)setPhase("closed");}}>
-      <DialogContent showCloseButton={!pending} className="studio-publication-confirm-dialog gap-0 overflow-hidden rounded-[1.75rem] p-0 sm:max-w-lg">
-        <PublicationBanner compact kind={phase==="done"?"paused":"pause"}>{phase==="done"?"Publicação encerrada":"Atenção à republicação"}</PublicationBanner>
-        <div className="space-y-4 overflow-y-auto p-5 sm:p-6">
-          <DialogTitle className="font-heading text-xl font-bold">{phase==="done"?"Convite despublicado":"Despublicar este convite?"}</DialogTitle>
-          <DialogDescription>{phase==="done"?"Seu convite está fora do ar. O mesmo link, as respostas e os presentes foram preservados.":"O link ficará indisponível para os convidados. Suas respostas e presentes serão preservados."}</DialogDescription>
-          {quote?<><PublicationBalance quote={quote} mode="pause"/><p className="text-sm leading-relaxed text-app-ink-muted">Despublicar não devolve nem desconta créditos. {hasPublicationSubscription(quote)?"Ao voltar a publicar, poderá utilizar uma vaga da assinatura, conforme seus limites. Se publicar com créditos avulsos, haverá novo consumo.":"Ao publicar novamente, será cobrado o custo vigente de uma nova publicação, mesmo que o convite seja o mesmo."} Atualizar um convite que continua publicado no Studio é gratuito.</p></>:!error&&<PublicationQuoteSkeleton showEvent={false}/>}
-          {error&&<p role="alert" className="text-sm text-app-danger-ink">{error}</p>}
-          <div className="grid gap-2">
-            {phase==="done"?<Button className="min-h-11" onClick={()=>setPhase("closed")}>Entendi</Button>:<>
-              {!quote&&error?<Button className="min-h-11" onClick={()=>{setError("");setAttempt(v=>v+1);}}>Tentar novamente</Button>:<Button type="button" variant="destructive" className="min-h-11" disabled={pending||!quote} onClick={()=>void unpublish()}>{pending?"Despublicando…":"Confirmar despublicação"}</Button>}
-              <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={()=>setPhase("closed")}>Manter convite publicado</Button>
-            </>}
-          </div>
+    {isPublished?<Button type="button" variant="outline" className={heroClassName??"min-h-11 gap-2 rounded-xl px-3"} onClick={()=>{setError("");setConfirm(true);}}><EyeOff aria-hidden="true" className="size-4 shrink-0"/>Despublicar</Button>:
+      !onlyUnpublish&&<Button type="button" variant={heroClassName?"outline":"default"} className={heroClassName??"min-h-11 gap-2 rounded-xl px-3"} onClick={()=>setPaywallOpen(true)} aria-label={status==="draft"?"Publicar convite":"Republicar convite"}><Send aria-hidden="true" className="size-4 shrink-0"/>{status==="draft"?"Publicar":"Republicar"}</Button>}
+    <Dialog open={confirm} onOpenChange={open=>{if(!pending)setConfirm(open);}}>
+      <DialogContent showCloseButton={!pending} className="gap-4 rounded-2xl p-5 sm:max-w-sm">
+        <DialogTitle className="font-heading text-xl font-bold">Despublicar convite?</DialogTitle>
+        <DialogDescription>O link ficará indisponível. Uma nova publicação usa novos créditos, quando avulsa.</DialogDescription>
+        <Link href="/ajuda/publicacao-e-creditos" className="text-xs text-app-brand-ink underline underline-offset-2">Saiba mais</Link>
+        {error&&<p role="alert" className="text-sm text-app-danger-ink">{error}</p>}
+        <div className="grid gap-2">
+          <Button type="button" variant="destructive" className="min-h-11" disabled={pending} onClick={()=>void unpublish()}>{pending?"Despublicando…":"Confirmar despublicação"}</Button>
+          <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={()=>setConfirm(false)}>Cancelar</Button>
         </div>
       </DialogContent>
     </Dialog>

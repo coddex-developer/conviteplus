@@ -9,6 +9,6 @@ export function offerBenefits(plan: { maxActiveEvents?: number | null; peoplePer
       : `${limit} ${limit === 1 ? "crédito" : "créditos"} de publicação`);
   }
   if (typeof people === "number" && Number.isFinite(people) && people > 0) result.push(`Até ${people} ${people === 1 ? "pessoa" : "pessoas"} por evento`);
-  if (!monthly) result.push("Créditos sem prazo de validade", "Publicação sem prazo financeiro de validade");
+  if (!monthly) result.push("Créditos sem prazo de validade", "30 dias por publicação avulsa");
   return result;
 }

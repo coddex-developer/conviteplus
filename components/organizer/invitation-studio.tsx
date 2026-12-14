@@ -3,7 +3,6 @@ import type { StudioDraft as Draft } from "@/lib/studio-draft-types";
 import { StudioDraftToolbar } from "@/components/organizer/studio-draft-toolbar";
 import { StudioPreviewModal } from "@/components/organizer/studio-preview-modal";
 import { EventOverviewSkeleton } from "@/components/organizer/event-overview-skeleton";
-import { fetchPublicationQuote, canPublishWithMonthlyPlan, type PublicationQuoteResponse } from "@/components/billing/publication-visual";
 import { TemplateGallery } from "@/components/organizer/studio-template-gallery";
 import { useStudioDraft } from "@/components/organizer/use-studio-draft";
 import { useStudioHistory } from "@/components/organizer/use-studio-history";
@@ -29,7 +28,6 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { PublicationPaywall } from "@/components/billing/publication-paywall";
 import { StudioExperienceSelectors } from "@/components/organizer/studio-experience-selectors";
 import { GiftEditor, giftPayload } from "@/components/organizer/gift-editor";
 import { GiftItemSummary } from "@/components/gift-list";
@@ -87,9 +85,7 @@ export function InvitationStudio({
   initialEvent?: InvitationStudioEvent;
 }) {
   const router = useRouter();
-  // Once a local creation becomes a server draft, keep this editor mounted.
-  const [connectedEvent, setConnectedEvent] = useState<InvitationStudioEvent | null>(null);
-  const initialEvent = connectedEvent ?? serverEvent;
+  const initialEvent = serverEvent;
   const editing = Boolean(initialEvent);
   const storageKey = `conviteplus:invitation-draft:${organizationId}:${initialEvent?.id ?? "new"}`;
   const imageStorageKey = initialEvent ? pendingCoverKey(initialEvent.id) : storageKey;
@@ -97,7 +93,7 @@ export function InvitationStudio({
   const stepperRef = useRef<HTMLOListElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const restarting = useRef(false);
-  const publicationInFlight = useRef(false);
+  const saveInFlight = useRef(false);
   const issueInputRef = useRef<string | null>(null);
   const [cropFile, setCropFile] = useState<File | string | null>(null);
   const cropOriginal = useRef<File | string | null>(null);
@@ -117,7 +113,6 @@ export function InvitationStudio({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [openingRun, setOpeningRun] = useState(0);
   const [effectRun, setEffectRun] = useState(0);
-  const [publicationQuote, setPublicationQuote] = useState<PublicationQuoteResponse | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState("");
@@ -126,8 +121,6 @@ export function InvitationStudio({
   const [savedTemplates, setSavedTemplates] = useState<{ id: string; name: string; design: InvitationDesign }[]>([]);
   const [catalogFilter, setCatalogFilter] = useState<StudioCatalogFilter>("recommended");
   const [createdEventId, setCreatedEventId] = useState("");
-  const [preparedEvent, setPreparedEvent] = useState<InvitationStudioEvent | null>(null);
-  const resumeReview = useRef(false);
   const sync = useStudioDraft({ eventId: initialEvent?.id, draft, ready, paused: saving || Boolean(createdEventId) });
   const { initialize: initializeDraft } = sync;
   const history = useStudioHistory();
@@ -328,10 +321,9 @@ export function InvitationStudio({
         if (loaded.draft.localCoverPending && !isLocalCover(cover?.dataUrl ?? "")) {
           setError("O texto do rascunho foi recuperado. A foto local não está disponível; escolha a imagem novamente antes de publicar.");
         }
-        if (initialEvent && (resumeReview.current || saved?.resumeReview === true) && loaded.draft.occasionSelected && loaded.draft.templateSelected) {
+        if (initialEvent && saved?.resumeReview === true && loaded.draft.occasionSelected && loaded.draft.templateSelected) {
           setStep(reviewStep);
           setFurthestStep(reviewStep);
-          resumeReview.current = false;
         } else if (saved?.draft && design && compatibleEdit && !loaded.recoveredElsewhere) {
           const migrate = (value: number) => saved.flowVersion === 2 ? value : ([0, 2, 1, 5, 7][value] ?? 0);
           const restoredStep = Math.min(Math.max(migrate(saved.step ?? 0), 0), reviewStep);
@@ -664,7 +656,7 @@ export function InvitationStudio({
       goTo(step + 1);
       return;
     }
-    void preparePublication();
+    void saveInvitation();
   }
 
   function showPublicationIssue(issue: StudioPublicationIssue) {
@@ -676,11 +668,10 @@ export function InvitationStudio({
     setError(publicationIssueMessage(issue, target?.label));
   }
 
-  async function preparePublication() {
-    if (!ready || saving || uploading || createdEventId || publicationInFlight.current) return;
+  async function saveInvitation() {
+    if (!ready || saving || uploading || createdEventId || saveInFlight.current) return;
     setError("");
     setDraftLimitDetails(null);
-    setPublicationQuote(null);
     if (invalidGifts) { goTo(6); setError("Confira o nome e a quantidade dos presentes."); return; }
     if (missing.length) {
       goTo(!draft.occasionSelected ? 0 : !draft.templateSelected ? 1 : detailMissing.length ? 2 : 4);
@@ -707,7 +698,7 @@ export function InvitationStudio({
       city: draft.city,
       state: draft.state,
       image,
-      localCoverPending: Boolean(draft.localCoverPending && !publishExistingDesign),
+      localCoverPending: false,
       locationUrl: draft.locationUrl.trim(),
       allowCompanions: draft.allowCompanions,
       maxCompanionsPerGuest: draft.allowCompanions ? draft.maxCompanionsPerGuest : null,
@@ -727,7 +718,7 @@ export function InvitationStudio({
       return;
     }
 
-    publicationInFlight.current = true;
+    saveInFlight.current = true;
     setSaving(true);
     try {
       // A new draft is local until it receives an event ID. Save it immediately
@@ -746,7 +737,7 @@ export function InvitationStudio({
         ? `/api/organizador/eventos/${initialEvent.id}/studio`
         : "/api/organizador/eventos";
       let finalImage = image;
-      if (publishExistingDesign && draft.localCoverPending) {
+      if (draft.localCoverPending) {
         setUploading(true);
         setUploadProgress(0);
         finalImage = await uploadStoredCover(imageStorageKey, setUploadProgress);
@@ -797,109 +788,18 @@ export function InvitationStudio({
       }
       const id = result.event._id;
       setCreatedEventId(id);
-      if (cover && !publishExistingDesign && imageStorageKey !== pendingCoverKey(id)) {
-        try { await saveLocalCover(pendingCoverKey(id), cover); }
-        catch {
-          try { localStorage.removeItem(storageKey); } catch { /* A cópia anterior continua recuperável. */ }
-          toast.error("Evento salvo, mas não foi possível transferir a foto local. Abra a edição e selecione novamente a imagem.");
-          router.replace(`/organizador/eventos/${id}/editar`);
-          return;
-        }
-      }
-      if (!draft.localCoverPending || publishExistingDesign || imageStorageKey !== pendingCoverKey(id)) {
-        await removeLocalCover(imageStorageKey).catch(() => {});
-      }
-      try { localStorage.removeItem(storageKey); } catch { /* O evento já foi salvo no servidor. */ }
-      if (publishExistingDesign) {
-        toast.success("Convite publicado atualizado.");
-        setNavigating(true);
-        router.replace(`/organizador/eventos/${id}`);
-        return;
-      }
-      const persisted: InvitationStudioEvent = {
-        id,
-        invitationVersion: result.version ?? result.event.invitationVersion ?? (initialEvent ? initialEvent.invitationVersion + 1 : 0),
-        published: false,
-        draft: { ...draft, image: finalImage, locationUrl: eventFields.locationUrl },
-      };
-      setPreparedEvent(persisted);
-      // This is navigation metadata, not a competing copy of the server draft.
-      // It also preserves step 8 if the user refreshes the browser.
-      try {
-        localStorage.setItem(`conviteplus:invitation-draft:${organizationId}:${id}`, JSON.stringify({
-          flowVersion: 2, step: reviewStep, furthestStep: reviewStep,
-          invitationVersion: persisted.invitationVersion, resumeReview: true,
-        }));
-      } catch { /* The server draft is already committed. */ }
-      if (!initialEvent) {
-        // Give the saved event its canonical editing URL without a page load.
-        window.history.replaceState(null, "", `/organizador/eventos/${id}/editar`);
-      }
-      // Only an authorized monthly slot is automatic; package publication still requires consent.
-      let quote: PublicationQuoteResponse;
-      const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 15000);
-      try { quote = await fetchPublicationQuote(id, controller.signal); }
-      catch { return; } // Keep the saved draft; confirmation can retry the quote.
-      finally { window.clearTimeout(timer); }
-      setPublicationQuote(quote);
-      if (quote.entitlements.existingPublicationRight && quote.event?.published) {
-        setNavigating(true);
-        router.replace(`/organizador/eventos/${id}`);
-        return;
-      }
-      if (canPublishWithMonthlyPlan(quote.entitlements)) {
-        try {
-          if (draft.localCoverPending) { setUploading(true); setUploadProgress(0); }
-          const monthlyImage = draft.localCoverPending ? await uploadStoredCover(pendingCoverKey(id), setUploadProgress) : undefined;
-          const response = await fetch(`/api/organizador/eventos/${encodeURIComponent(id)}`, {
-            method: "PATCH", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ published: true, benefitKind: "monthly", ...(monthlyImage ? { image: monthlyImage } : {}) }),
-          });
-          if (response.status === 401) { router.replace("/entrar"); return; }
-          const result = await response.json() as { message?: string; code?: string };
-          if (!response.ok) throw new Error(result.code === "PLAN_LIMIT_REACHED" ? "Seu plano atingiu o limite de eventos ativos." : result.message || "Não foi possível publicar o convite.");
-          if (monthlyImage) void removeLocalCover(pendingCoverKey(id)).catch(() => {});
-          try { localStorage.removeItem(`conviteplus:invitation-draft:${organizationId}:${id}`); } catch { /* Published on the server. */ }
-          window.dispatchEvent(new Event("conviteplus:billing-check"));
-          toast.success("Convite publicado");
-          setNavigating(true);
-          router.replace(`/organizador/eventos/${id}`);
-        } catch (cause) {
-          // A retry must reuse the persisted draft, not create a duplicate.
-          resumeReview.current = true;
-          setReady(false);
-          setConnectedEvent(persisted);
-          setPreparedEvent(null);
-          setCreatedEventId("");
-          setStep(reviewStep);
-          setFurthestStep(reviewStep);
-          history.reset();
-          setError(cause instanceof Error ? cause.message : "Não foi possível publicar o convite. Tente novamente.");
-        }
-      }
+      await removeLocalCover(imageStorageKey).catch(() => {});
+      try { localStorage.removeItem(storageKey); } catch { /* The server already saved the event. */ }
+      toast.success(editing ? "Alterações salvas." : "Convite salvo.");
+      setNavigating(true);
+      router.replace(`/organizador/eventos/${id}`);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Não foi possível salvar o convite.");
     } finally {
-      publicationInFlight.current = false;
+      saveInFlight.current = false;
       setSaving(false);
       setUploading(false);
     }
-  }
-
-  function closePublication() {
-    if (!preparedEvent) return;
-    // Close immediately and keep the review visible. Reconnect to the saved
-    // event's latest CAS metadata and assigned gift IDs before enabling edits.
-    resumeReview.current = true;
-    setReady(false);
-    setConnectedEvent(preparedEvent);
-    setPreparedEvent(null);
-    setPublicationQuote(null);
-    setCreatedEventId("");
-    setStep(reviewStep);
-    setFurthestStep(reviewStep);
-    history.reset();
   }
 
   if (navigating) return <EventOverviewSkeleton />;
@@ -1118,7 +1018,7 @@ export function InvitationStudio({
                     {Array.from(new Map(INVITATION_TEMPLATE_CATALOG.map(item => [item.photo, item])).values()).map(item => <ControlButton type="button" key={item.photo} aria-pressed={draft.image === item.photo} onClick={() => chooseLibraryImage(item.photo)} className="overflow-hidden rounded-app-lg border border-app-line p-1 text-left"><span role="img" aria-label={item.label} className="block aspect-[4/3] rounded-lg bg-cover bg-center" style={{ backgroundImage: "url(" + JSON.stringify(item.photo) + ")" }} /><span className="block truncate px-1 py-1 text-xs">{item.label}</span></ControlButton>)}
                   </div>}
                   {(fixedThemeArt ? (themedPortrait || draft.localCoverPending) : (draft.image || draft.localCoverPending)) && <Button type="button" variant="ghost" onClick={() => chooseLibraryImage("")}><Trash2 />{fixedThemeArt ? "Remover foto" : "Usar imagem padrão do modelo"}</Button>}
-                  <p className="text-xs text-app-ink-muted">Fotos recortadas ficam neste navegador até a publicação. Imagens do sistema sem alterações não precisam de upload.</p>
+                  <p className="text-xs text-app-ink-muted">Fotos recortadas ficam neste navegador até salvar o convite. Imagens do sistema sem alterações não precisam de upload.</p>
                       <Field htmlFor={inputId("ornament")} label="Adornos">
                         <Select id={inputId("ornament")} value={draft.design.ornament} onChange={(event) => update({ design: { ...draft.design, ornament: event.target.value as InvitationDesign["ornament"] } })}>
                           {INVITATION_ORNAMENTS.map((value) => <option key={value} value={value}>{ornamentLabels[value]}</option>)}
@@ -1232,8 +1132,8 @@ export function InvitationStudio({
                 )}
                 <p className="studio-review-note">
                   {published
-                    ? "As alterações são salvas em privado. Atualizar mantém o mesmo link."
-                    : "Seu rascunho é salvo automaticamente. Publique quando estiver pronto."}
+                    ? "Salvar alterações mantém o mesmo link e a validade atual."
+                    : "Salve o convite para gerenciá-lo e publicar quando estiver pronto."}
                 </p>
               </>
             )}
@@ -1261,7 +1161,7 @@ export function InvitationStudio({
                 )}
                 <Link href="/organizador/assinatura/ofertas?tipo=creditos" className="flex min-h-11 items-center justify-center rounded-xl bg-app-brand px-3 py-2 text-center text-sm font-semibold text-app-brand-fg">Adicionar créditos</Link>
                 <Link href="/organizador/eventos" className="block py-2 text-center text-sm font-semibold text-app-brand-ink">Ver meus eventos</Link>
-                <p className="text-xs text-app-ink-muted">Após resolver, retorne à criação neste mesmo navegador e clique em Publicar convite. Nenhum crédito foi consumido.</p>
+                <p className="text-xs text-app-ink-muted">Após resolver, retorne à criação neste mesmo navegador e clique em Salvar convite. Nenhum crédito foi consumido.</p>
               </section>
             )}
             </fieldset>
@@ -1269,9 +1169,9 @@ export function InvitationStudio({
             <div className="studio-navigation">
               {step > 0 ? <Button disabled={!ready || saving || uploading || Boolean(createdEventId)} onClick={() => goTo(step - 1)} type="button" variant="outline"><ArrowLeft />Voltar</Button> : <span />}
               <span className="studio-navigation__progress">{step + 1} de {steps.length}</span>
-              <Button disabled={saving || uploading || !ready || Boolean(createdEventId)} type={step === reviewStep ? "button" : "submit"} onClick={step === reviewStep ? () => void preparePublication() : undefined}>
+              <Button disabled={saving || uploading || !ready || Boolean(createdEventId)} type={step === reviewStep ? "button" : "submit"} onClick={step === reviewStep ? () => void saveInvitation() : undefined}>
                 {saving && <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />}
-                {saving ? (step === reviewStep ? (published ? "Atualizando…" : "Publicando…") : "Aguarde…") : step === reviewStep ? (published ? "Atualizar convite" : "Publicar convite") : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
+                {saving ? "Salvando…" : step === reviewStep ? (editing ? "Salvar alterações" : "Salvar convite") : step === 6 && !draft.design.giftsEnabled ? "Pular etapa" : "Continuar"}
                 {!saving && step < reviewStep && <ArrowRight />}
               </Button>
             </div>
@@ -1285,20 +1185,6 @@ export function InvitationStudio({
         openingRun={openingRun} effectRun={effectRun} canTestEffect={draft.design.effect !== "none"}
         canReplay={Boolean(draft.design.opening && draft.design.opening !== "none")}
         onTestEffect={() => setEffectRun(run => run + 1)} onReplay={() => { setEffectRun(0); setOpeningRun(run => run + 1); }} />}
-      {createdEventId && preparedEvent && !published && !saving && (
-        <PublicationPaywall
-          eventId={createdEventId}
-          initialQuote={publicationQuote}
-          onOpenChange={(open) => { if (!open) closePublication(); }}
-          onPublished={() => {
-            try { localStorage.removeItem(`conviteplus:invitation-draft:${organizationId}:${createdEventId}`); } catch { /* Published on the server. */ }
-            setNavigating(true);
-            router.replace(`/organizador/eventos/${createdEventId}`);
-          }}
-          cancelLabel="Voltar à edição"
-          open
-        />
-      )}
     </section>
   );
 }
