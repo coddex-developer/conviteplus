@@ -1,6 +1,6 @@
+import { BackLink } from "@/components/ui/back-link";
 import { adminListReturn } from "@/features/platform";
 import { AppPage } from "@/components/ui/app-surfaces";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CreditCard, TicketCheck } from "lucide-react";
 import { AdminAccountManager } from "@/components/dashboard/admin-account-manager";
@@ -28,7 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   })));
   return (
     <AppPage as="section" className="max-w-4xl space-y-5 p-4 sm:p-7">
-      <Link href={returnTo} className="text-sm underline underline-offset-4">Voltar aos organizadores</Link>
+      <BackLink href={returnTo}>Voltar aos organizadores</BackLink>
       <div className="rounded-app-xl border border-app-line bg-app-surface p-5">
         <PageHeader eyebrow="Organizador" title={user.name} />
         <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">

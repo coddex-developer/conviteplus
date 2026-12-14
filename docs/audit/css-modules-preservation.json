@@ -1,6 +1,6 @@
 {
   "baselineCommit": "f4f6ab4f68dc909d0ef550971c27aa178b2714ea",
-  "sha256": "3170a4fb0966eda4f6b8d9bd016dd8e52af373300919ad42d9251981501f1697",
+  "sha256": "e84ad675dc00de4c7c9ffd7df84d927dbd6df26fe2c35dd7b35ec5cf74e28097",
   "modules": [
     "app/styles/legacy-base.css",
     "app/styles/app-tokens.css",
@@ -10,5 +10,17 @@
     "app/styles/invitation-interactions.css",
     "app/styles/ticketing.css",
     "app/styles/rich-text.css"
+  ],
+  "originalSha256": "3170a4fb0966eda4f6b8d9bd016dd8e52af373300919ad42d9251981501f1697",
+  "reviewedCommit": "1fddd5141b382423e464f505e9a4e7e43c58399d",
+  "reviewedChanges": [
+    "Invitation layout: additive rules for the original children's collection.",
+    "Studio: additive checkout and publication panels, viewport/keyboard handling; native time input appearance restored.",
+    "Rich text: additive shared editor rules."
+  ],
+  "additionalModules": [
+    "app/styles/invitation-themes.css",
+    "app/styles/invitation-collection.css",
+    "app/styles/home-experience.css"
   ]
 }

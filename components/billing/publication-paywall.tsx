@@ -37,10 +37,10 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,cancel
       try{
         const result=await fetchPublicationQuote(eventId,request.signal);
         if(active&&!request.signal.aborted&&!succeeded.current)setData(result);
-      }catch(cause){
+      }catch{
         if(active&&!succeeded.current){
           setData(null);
-          setError(request.signal.aborted?"A consulta demorou mais que o esperado. Tente novamente.":cause instanceof Error?cause.message:"Não foi possível consultar a publicação.");
+          setError(request.signal.aborted?"A consulta demorou mais que o esperado. Tente novamente.":"Não foi possível consultar a publicação. Confira sua conexão e tente novamente.");
         }
       }finally{
         window.clearTimeout(timeout);
@@ -68,33 +68,67 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,cancel
     const timer=window.setTimeout(()=>setNavigationSlow(true),6000);
     return()=>window.clearTimeout(timer);
   },[completed,onPublished]);
+  function finishPublication(image?:string){
+    succeeded.current=true;setCompleted(true);
+    if(image)void removeLocalCover(pendingCoverKey(eventId)).catch(()=>{});
+    toast.success("Convite publicado");
+    if(onPublished){
+      onPublished();
+    }else{
+      window.dispatchEvent(new Event("conviteplus:billing-check"));
+      onOpenChange(false);router.refresh();
+    }
+  }
   async function publish(kind:"monthly"|"package"){
     if(inFlight.current||succeeded.current||loading||!quote||!(kind==="monthly"?canMonthly:canCredit))return;
     inFlight.current=true;setPending(true);setError("");
+    let image:string|undefined;
+    let awaitingConfirmation=false;
     try{
-      const image=data?.event?.localCoverPending?await uploadStoredCover(pendingCoverKey(eventId),setImageProgress):undefined;
+      if(data?.event?.localCoverPending){
+        setImageProgress(0);
+        image=await uploadStoredCover(pendingCoverKey(eventId),setImageProgress);
+        setImageProgress(null);
+      }
+      awaitingConfirmation=true;
       const response=await fetch(`/api/organizador/eventos/${encodeURIComponent(eventId)}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({published:true,benefitKind:kind,...(kind==="package"?{expectedPublicationCreditCost:quote.publicationCreditCost}:{}),...(image?{image}:{})})});
-      const result=await response.json() as {code?:string;message?:string};
       if(response.status===401){router.replace("/entrar");return;}
+      const result=await response.json() as {code?:string;message?:string;issues?:{message?:string}[];event?:{published?:boolean}};
       if(!response.ok){
+        if(response.status<500)awaitingConfirmation=false;
         if(result.code==="PUBLICATION_COST_CHANGED"||result.code==="NO_PUBLICATION_CREDITS"){
           try{setData(await fetchPublicationQuote(eventId));}catch{setData(null);}
           window.dispatchEvent(new Event("conviteplus:billing-check"));
         }
-        throw Error(result.message||"Não foi possível publicar o convite.");
+        throw Error(result.issues?.[0]?.message||result.message||"Não foi possível publicar o convite.");
       }
-      // The mutation has succeeded. Keep the confirmation locked while the
-      // next route loads, so stale quote data cannot appear as another charge.
-      succeeded.current=true;setCompleted(true);
-      if(image)void removeLocalCover(pendingCoverKey(eventId)).catch(()=>{});
-      toast.success("Convite publicado");
-      if(onPublished){
-        onPublished();
+      if(result.event?.published!==true)throw Error("Não foi possível confirmar a publicação.");
+      awaitingConfirmation=false;
+      // Keep the confirmation locked while the next route loads.
+      finishPublication(image);
+    }catch(cause){
+      if(succeeded.current)return;
+      if(awaitingConfirmation){
+        // The server may have committed even when its response was lost.
+        // Consult the authoritative event and balance before allowing another attempt.
+        const controller=new AbortController();
+        const timeout=window.setTimeout(()=>controller.abort(),15000);
+        try{
+          const latest=await fetchPublicationQuote(eventId,controller.signal);
+          if(latest.event?.published===true){finishPublication(image);return;}
+          if(typeof latest.event?.published!=="boolean")throw Error("Estado da publicação indisponível.");
+          setData(latest);
+          setError("A publicação não foi confirmada. Seu rascunho continua salvo. Confira o saldo atualizado e tente novamente.");
+        }catch{
+          setData(null);
+          setError("Não foi possível verificar se o convite foi publicado. Consulte o estado e o saldo antes de tentar novamente.");
+        }finally{window.clearTimeout(timeout);window.dispatchEvent(new Event("conviteplus:billing-check"));}
       }else{
-        window.dispatchEvent(new Event("conviteplus:billing-check"));
-        onOpenChange(false);router.refresh();
+        const message=cause instanceof Error?cause.message:"";
+        const generic=cause instanceof TypeError||/^(Load failed|Failed to fetch|NetworkError|The operation was aborted)/i.test(message);
+        setError(!message||generic?"Não foi possível preparar ou enviar a foto. Volte à edição para conferir a imagem ou tente novamente.":message);
       }
-    }catch(cause){setError(cause instanceof Error?cause.message:"Não foi possível publicar o convite.");}
+    }
     finally{inFlight.current=false;setPending(false);setImageProgress(null);}
   }
   function close(){

@@ -35,7 +35,7 @@ test("next step reflects draft, active coverage, expired, archived and actual ti
   assert.match(eventJourney({ ...base, publication: "published" }).href, /confirmacoes$/);
   assert.match(eventJourney({ ...base, ended: true }).description, /respostas/);
   assert.match(eventJourney({ ...base, ticket: true, ended: true }).description, /entradas registradas/);
-  assert.match(eventJourney({ ...base, archived: true }).href, /relatorio$/);
+  assert.match(eventJourney({ ...base, archived: true }).href, /#event-overview-actions$/);
   assert.match(eventJourney({ ...base, ticket: true, ticketsEnabled: true, salesClosed: true }).title, /encerradas/);
   assert.match(eventJourney({ ...base, ticket: true, cancelled: true }).title, /cancelado/);
   const paused = eventJourney({ ...base, ticket: true, ticketsEnabled: true, publication: "paused" });

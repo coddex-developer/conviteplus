@@ -1,9 +1,9 @@
 "use client";
 
+import { BackLink } from "@/components/ui/back-link";
 import "@/components/ui/fixed-surfaces.css";
 import { ControlButton } from "@/components/ui/controls";
 import { BrandLogo } from "@/components/brand-logo";
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EventDetails, GuestStatus } from "@/lib/event-management-types";
@@ -94,12 +94,8 @@ export function EventPrintClient({ eventId }: Props) {
       <main className="flex min-h-screen items-center justify-center px-4">
         <section className="rounded-2xl border border-border bg-card p-8 text-center">
           <h1 className="font-heading text-xl font-semibold">Lista indisponível</h1>
-          <Link
-            className="mt-4 inline-flex text-sm font-semibold text-primary"
-            href={`/admin/eventos/${eventId}`}
-          >
-            Voltar ao evento
-          </Link>
+          <BackLink className="mt-4"
+            href={`/admin/eventos/${eventId}`}>Voltar ao evento</BackLink>
         </section>
       </main>
     );
@@ -115,12 +111,7 @@ export function EventPrintClient({ eventId }: Props) {
   return (
     <main className="min-h-screen bg-muted/50 px-3 py-6 sm:px-6 print:bg-white print:p-0">
       <div className="print-toolbar mx-auto mb-4 flex max-w-[210mm] items-center justify-between gap-3 print:hidden">
-        <Link
-          className="text-sm font-medium text-muted-foreground hover:text-primary"
-          href={`/admin/eventos/${eventId}`}
-        >
-          ← Voltar ao evento
-        </Link>
+        <BackLink href={`/admin/eventos/${eventId}`}>Voltar ao evento</BackLink>
         <ControlButton
           className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm"
           onClick={() => window.print()}

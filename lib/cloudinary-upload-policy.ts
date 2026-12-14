@@ -35,11 +35,38 @@ export function managedEventImage(value: unknown) {
   } catch { return null; }
 }
 
+// Only exact, checked-in nested artwork paths are accepted as local images.
+const bundledInvitationArtwork = new Set([
+  "/invite-assets/natal.svg",
+  "/invite-assets/infantil/princesa-real.svg",
+  "/invite-assets/infantil/sereia-encantada.svg",
+  "/invite-assets/infantil/jardim-das-fadas.svg",
+  "/invite-assets/infantil/unicornio-magico.svg",
+  "/invite-assets/infantil/fazendinha-musical.svg",
+  "/invite-assets/infantil/galinha-pintadinha-quintal.svg",
+  "/invite-assets/infantil/galinha-pintadinha-quintal.webp",
+  "/invite-assets/infantil/galinha-pintadinha-bolo.svg",
+  "/invite-assets/infantil/galinha-pintadinha-bolo.webp",
+  "/invite-assets/colecao/arco-palaciano.svg",
+  "/invite-assets/colecao/jardim-botanico.svg",
+  "/invite-assets/colecao/colo-de-nuvem.svg",
+  "/invite-assets/colecao/janela-do-quarto.svg",
+  "/invite-assets/colecao/primeiro-capitulo.svg",
+  "/invite-assets/colecao/dois-palpites.svg",
+  "/invite-assets/colecao/envelope-surpresa.svg",
+  "/invite-assets/colecao/dois-lados-da-historia.svg",
+]);
+
+/** Local catalogue assets are shared by client and server validation. */
+export function isBundledEventCover(value: string) {
+  return value === "/images/logo.png" || bundledInvitationArtwork.has(value) || /^\/invite-assets\/[a-z0-9-]+\.(?:jpg|png|webp)$/i.test(value);
+}
+
 /** Existing images stay displayable; new covers use uploads or the existing template hosts. */
 export function allowedNewEventCover(value: unknown, previous?: unknown) {
   if (typeof value !== "string") return false;
   if (value === previous) return true;
-  if (value === "/images/logo.png" || value === "/invite-assets/natal.svg" || /^\/invite-assets\/[a-z0-9-]+\.(jpg|png|webp)$/i.test(value)) return true;
+  if (isBundledEventCover(value)) return true;
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.port || url.username || url.password) return false;

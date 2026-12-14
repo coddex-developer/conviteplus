@@ -75,7 +75,6 @@ async function Content({ params, searchParams }: Props) {
       {!cancelled && salesEnded && <span className="rounded-full bg-app-surface-muted px-3 py-1 text-app-ink-muted">Vendas encerradas</span>}
       {event.published && (!paused || cancelled) && <Link href={href} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline" })}>Ver página</Link>}
       {!cancelled && <Link href={root + "/editar"} className={buttonVariants({ variant: "outline" })}>Editar informações</Link>}
-      <Link href={root + "/relatorio"} className={buttonVariants({ variant: "outline" })}>Relatório</Link>
     </div>
     {event.published && <TicketPublicationPanel eventId={id} eventName={event.eventName} href={href} paused={paused} cancelled={cancelled} />}
     <section aria-labelledby="ticket-operations" className="space-y-3">

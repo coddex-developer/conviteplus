@@ -491,7 +491,8 @@ async function auditStudio(page: Page, context: BrowserContext, fixture: StudioF
     expect(before!.y + before!.height).toBeLessThanOrEqual(1001);
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Modelo/ }).click();
-    await page.getByRole("combobox", { name: "Filtro de modelos" }).selectOption("all");
+    await page.getByRole("combobox", { name: "Filtro de modelos" }).click();
+    await page.getByRole("option", { name: "Todos os estilos", exact: true }).click();
     const thumbnails = page.locator(".studio-template-thumbnail");
     await expect(thumbnails.first()).toBeVisible();
     const sizes = await thumbnails.evaluateAll(nodes => nodes.map(node => ({ width: node.clientWidth, height: node.clientHeight })));
@@ -548,4 +549,44 @@ test("monthly studio publication is single-click and keeps loading feedback with
   await expect(page.getByRole("link",{name:"Visualizar convite",exact:true})).toBeVisible();
   expect(published).toBe(1);
   expect(await studio.db.collection("checkoutchargedbs").findOne({_id:studio.chargeId})).toEqual(studio.baseline.charge);
+});
+
+
+test("Pintadinha catalog and guest preview share the same typography and stacked event details", async ({ page, studio }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openDetails(page, studio);
+  await page.getByRole("list", { name: "Etapas do convite" }).getByRole("button", { name: /Modelo/ }).click();
+  await page.getByRole("combobox", { name: "Filtro de modelos" }).click();
+  await page.getByRole("option", { name: "Infantil Menina", exact: true }).click();
+  const preview = page.getByRole("button", { name: "Prévia do convite", exact: true });
+  for (const id of ["galinha-pintadinha-quintal", "galinha-pintadinha-bolo"]) {
+    const thumbnail = page.locator(`.studio-template-thumbnail [data-invitation-template="${id}"]`);
+    await expect(thumbnail).toBeVisible();
+    await expect(thumbnail).not.toHaveClass(/invitation-appearance--compact/);
+    await expect(thumbnail.locator("a, button, nav")).toHaveCount(0);
+    const metrics = (element: Element) => {
+      const title = element.querySelector(".invitation-appearance__title")!;
+      const details = element.querySelector(".cp-collection-details")!;
+      const style = getComputedStyle(title);
+      return {
+        font: style.fontFamily,
+        weight: style.fontWeight,
+        columns: getComputedStyle(details).gridTemplateColumns.split(" ").length,
+        sizeRatio: parseFloat(style.fontSize) / (element as HTMLElement).offsetWidth,
+      };
+    };
+    const catalog = await thumbnail.evaluate(metrics);
+    expect(catalog.columns).toBe(1);
+    await thumbnail.locator("xpath=ancestor::button").click();
+    await preview.click();
+    const result = page.frameLocator('iframe[title="Convite em Celular"]').locator(`[data-invitation-template="${id}"]`);
+    await expect(result).toBeVisible();
+    const rendered = await result.evaluate(metrics);
+    expect(rendered.columns).toBe(1);
+    expect(rendered.font).toBe(catalog.font);
+    expect(rendered.weight).toBe(catalog.weight);
+    expect(Math.abs(rendered.sizeRatio - catalog.sizeRatio)).toBeLessThan(0.015);
+    await page.getByRole("button", { name: "Voltar à edição", exact: true }).click();
+  }
 });

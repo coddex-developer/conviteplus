@@ -22,12 +22,14 @@ test("organizer search covers the stored list and returns with its URL filters",
   await page.screenshot({ path: info.outputPath("organizer-filter-return.png"), fullPage: true });
 });
 
-test("organizer report distinguishes RSVP from entry and exports the authorized filtered CSV", async ({ page }, info) => {
+test("organizer overview consolidates reporting and exports authorized filtered CSV", async ({ page }, info) => {
   await page.goto(`/organizador/eventos/${rsvp}/relatorio`);
-  await expect(page.getByRole("heading", { name: "Relatório do evento", exact: true })).toBeVisible();
-  await expect(page.getByText("Este relatório não registra nem presume comparecimento físico.", { exact: false })).toBeVisible();
-  await expect(page.getByText("Pessoas confirmadas", { exact: true }).locator("..")).toContainText("3");
-  await page.getByRole("link", { name: "Confirmado", exact: true }).click();
+  await expect(page).toHaveURL(url => url.pathname === `/organizador/eventos/${rsvp}`);
+  await expect(page.getByRole("heading", { name: "Ações do evento", exact: true })).toBeVisible();
+  await expect(page.getByText("não o comparecimento físico", { exact: false })).toBeVisible();
+  await expect(page.getByText("Total de pessoas confirmadas", { exact: true }).locator("..")).toContainText("3");
+  await expect(page.getByRole("navigation", { name: "Seções do evento" }).getByRole("link", { name: "Relatório", exact: true })).toHaveCount(0);
+  await page.goto(`/organizador/eventos/${rsvp}/convidados?estado=confirmed`);
   await expect(page).toHaveURL(/convidados\?estado=confirmed/);
   await expect(page.getByText("Pessoa confirmada CI", { exact: true })).toBeVisible();
   await expect(page.getByText("Pessoa pendente CI", { exact: true })).toHaveCount(0);
@@ -39,7 +41,8 @@ test("organizer report distinguishes RSVP from entry and exports the authorized 
   let csv = ""; for await (const chunk of stream!) csv += chunk.toString();
   expect(csv).toContain('"Pessoa confirmada CI"'); expect(csv).not.toContain("Pessoa pendente CI"); expect(csv).not.toMatch(/tokenHash|tokenExpiresAt|googleSub/);
   await page.goto(`/organizador/eventos/${ticket}/relatorio`);
-  await expect(page.getByText("Entradas registradas", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(url => url.pathname === `/organizador/eventos/${ticket}`);
+  await expect(page.getByText("Entradas validadas", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Duplicar evento", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Preparar uma nova edição", exact: true })).toBeVisible();
@@ -55,7 +58,7 @@ test("organizer finance, account and task destinations remain readable in both t
   const routes = [
     ["inicio", "/organizador", "Próximos eventos"],
     ["recebimentos", "/organizador/ingressos/recebimentos", "Recebimentos de ingressos"],
-    ["relatorio", `/organizador/eventos/${ticket}/relatorio`, "Relatório do evento"],
+    ["visao-geral", `/organizador/eventos/${ticket}`, "Ações do evento"],
     ["convidados", `/organizador/eventos/${rsvp}/convidados`, "Convidados"],
     ["notificacoes", "/organizador/notificacoes?tipo=pedidos&leitura=nao-lidas", "Central de notificações"],
     ["ajuda", "/organizador/ajuda?situacao=open", "Ajuda e atendimento"],

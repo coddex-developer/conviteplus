@@ -46,12 +46,16 @@ export async function inventory(root){
  const rawOutsideUi=files.flatMap(file=>file.path.startsWith("components/ui/")?[]:file.findings.filter(finding=>finding.kind==="raw-control").map(finding=>({path:file.path,...finding})));
  return {schemaVersion:2,rawOutsideUi,method:"TSX AST direct calls and controls; dynamic attributes, aliases, delegated components and runtime validation require manual review",counts,files};
 }
+// Native time is explicitly approved only through the shared TimePicker.
+export function forbiddenNativeDateTime(path,finding){
+ return finding.kind==="native-date-time" && !(path==="components/ui/time-picker.tsx" && finding.detail==="time");
+}
 async function main(){
  const root=resolve(process.argv[2]??"."),out=resolve(process.argv[3]??"test-results/form-migration/inventory.json");
  const result=await inventory(root);
  await mkdir(dirname(out),{recursive:true});await writeFile(out,JSON.stringify(result,null,2)+"\n");
  console.log("Form migration inventory:",JSON.stringify({files:result.files.length,counts:result.counts}));
- const forbidden=[...result.rawOutsideUi,...result.files.flatMap(f=>f.findings.filter(x=>["browser-alert","native-date-time"].includes(x.kind)).map(x=>({path:f.path,...x})))];
- if(forbidden.length){console.error("Forbidden raw controls outside components/ui, browser alerts, or native date/time pickers:",forbidden);process.exitCode=1;}
+ const forbidden=[...result.rawOutsideUi,...result.files.flatMap(f=>f.findings.filter(x=>x.kind==="browser-alert"||forbiddenNativeDateTime(f.path,x)).map(x=>({path:f.path,...x})))];
+ if(forbidden.length){console.error("Forbidden raw controls outside components/ui, browser alerts, or unapproved native date/time pickers:",forbidden);process.exitCode=1;}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)await main();

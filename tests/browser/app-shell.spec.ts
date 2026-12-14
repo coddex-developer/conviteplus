@@ -110,6 +110,7 @@ for (const account of roles) {
     await expect(dialog).not.toBeVisible();
     await expect(open).toBeFocused();
     await open.click();
+    if (account.role === "admin") await dialog.getByRole("button", { name: "Usuários e conteúdo", exact: true }).click();
     await dialog.getByRole("navigation", { name: "Navegação principal" }).getByRole("link", { name: account.destination, exact: true }).click();
     await expect(page).toHaveURL(origin + account.destinationHref);
     await expect(dialog).not.toBeVisible();
@@ -132,4 +133,44 @@ test("organizer manager cannot discover owner receipt destinations in navigation
     if (!count) await expect(dialog.getByText("Nenhuma página encontrada. Tente outro nome.")).toBeVisible();
     await page.keyboard.press("Escape");
   }
+});
+
+test("admin accordion opens one group at a time, restores the active route and leaves the close control accessible", async ({ page, context }) => {
+  await signIn(context, "admin", "D");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin");
+  const open = page.getByRole("button", { name: "Abrir menu", exact: true });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Menu de navegação", exact: true });
+  const nav = dialog.getByRole("navigation", { name: "Navegação principal" });
+  const commercial = nav.getByRole("button", { name: "Gestão comercial", exact: true });
+  const marketing = nav.getByRole("button", { name: "Marketing", exact: true });
+  await expect(nav.getByRole("button", { expanded: true })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Visão geral", exact: true })).toBeVisible();
+  await commercial.click();
+  await expect(commercial).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.getByRole("link", { name: "Pagamentos", exact: true })).toBeVisible();
+  await marketing.click();
+  await expect(commercial).toHaveAttribute("aria-expanded", "false");
+  await expect(marketing).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.getByRole("link", { name: "Pagamentos", exact: true })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Audiência", exact: true })).toBeVisible();
+  await marketing.press("Enter");
+  await expect(marketing).toHaveAttribute("aria-expanded", "false");
+  await nav.getByRole("button", { name: "Usuários e conteúdo" }).click();
+  await nav.getByRole("link", { name: "Eventos", exact: true }).click();
+  await expect(page).toHaveURL(origin + "/admin/eventos");
+  await open.click();
+  await expect(nav.getByRole("button", { name: "Usuários e conteúdo" })).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.getByRole("link", { name: "Eventos", exact: true })).toHaveAttribute("aria-current", "page");
+  await dialog.getByRole("button", { name: "Comunicação", exact: true }).click();
+  await dialog.locator("[data-admin-menu-scroll]").evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(dialog.getByRole("button", { name: "Fechar menu" })).toBeInViewport();
+  await dialog.getByRole("button", { name: "Fechar menu" }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const desktop = page.locator("[data-shell-sidebar]");
+  await expect(desktop.getByRole("button", { name: "Usuários e conteúdo", exact: true })).toHaveAttribute("aria-expanded", "true");
+  await desktop.getByRole("button", { name: "Recolher menu lateral" }).click();
+  await desktop.getByRole("button", { name: "Marketing", exact: true }).click();
+  await expect(desktop.getByRole("link", { name: "Audiência", exact: true })).toBeVisible();
 });

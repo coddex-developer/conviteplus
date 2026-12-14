@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
-import { ArrowLeft, House, UsersRound, CircleCheck, Gift, ChartNoAxesCombined, Mail, Send, FileText, Ticket, ScanLine, Settings, type LucideIcon } from "lucide-react";
+import { ArrowLeft, House, UsersRound, CircleCheck, Gift, Mail, Send, FileText, Ticket, ScanLine, Settings, type LucideIcon } from "lucide-react";
 import { organizerReturnHref } from "../domain/organizer-list-query";
 import { eventVisibleNavigation } from "../domain/event-visible-navigation";
 import styles from "./event-hub.module.css";
 
-const icons: Record<string, LucideIcon> = { overview: House, report: ChartNoAxesCombined, edit: Settings, guests: UsersRound, responses: CircleCheck, gifts: Gift, emailHistory: Mail, broadcast: Send, templates: FileText, sales: Ticket, participants: UsersRound, gate: ScanLine };
+const icons: Record<string, LucideIcon> = { overview: House, edit: Settings, guests: UsersRound, responses: CircleCheck, gifts: Gift, emailHistory: Mail, broadcast: Send, templates: FileText, sales: Ticket, participants: UsersRound, gate: ScanLine };
 const shortLabels: Record<string,string> = {responses:"Pedidos",emailHistory:"E-mails",broadcast:"Avisos",templates:"Modelos",edit:"Editar"};
 export type EventHubLink = { id: string; group: string; label: string; href: string };
 const OverviewNavigationContext = createContext<ReactNode>(null);

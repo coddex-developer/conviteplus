@@ -56,3 +56,14 @@ test("organizer separates ticket revenue from ConvitePlus purchases with distinc
   ]);
   assert.equal(shellNavigation("organizer",{ticketingEnabled:true,canReceive:false}).groups.some(group=>group.label==="Vendas de ingressos"),false);
 });
+
+test("admin menu destinations have distinct icons and only the five secondary groups are collapsible", () => {
+  const navigation = shellNavigation("admin");
+  const items = navigation.groups.flatMap(group => group.items);
+  const groupIcons = navigation.groups.flatMap(group => group.icon ? [group.icon] : []);
+  assert.equal(navigation.groups[0].label, "Visão do negócio");
+  assert.equal(navigation.groups[0].icon, undefined);
+  assert.equal(groupIcons.length, 5);
+  const allIcons = [...items.map(item => item.icon), ...groupIcons];
+  assert.equal(new Set(allIcons).size, allIcons.length);
+});

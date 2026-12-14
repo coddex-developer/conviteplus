@@ -1,10 +1,11 @@
 "use client";
 import { ControlButton, ControlInput, ControlTextarea } from "@/components/ui/controls";
-import Link from "next/link";
+import { BackLink } from "@/components/ui/back-link";
 import { useEffect, useState } from "react";
+import { useTemplateVariables } from "./use-template-variables";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowLeft,
+  Braces,
   CalendarClock,
   Eye,
   MailQuestionMark,
@@ -15,7 +16,6 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/page-spinner";
-import { CopyableVariables } from "@/components/ui/copyable-variables";
 import {
   Dialog,
   DialogContent,
@@ -29,7 +29,6 @@ import {
   EMAIL_TEMPLATE_DESCRIPTIONS,
   EMAIL_TEMPLATE_KEYS,
   EMAIL_TEMPLATE_LABELS,
-  EMAIL_VARIABLES,
   renderEmailTemplate,
   type EmailRenderVariables,
   type EmailTemplate,
@@ -158,6 +157,7 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewSubject, setPreviewSubject] = useState("");
 
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       fetch(endpoint, {
@@ -207,6 +207,9 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
   const activeTemplate = templates[activeKey];
   const dirty = !isSameTemplate(activeTemplate, savedTemplates[activeKey]);
   const editingDisabled = !customizing || togglingCustom;
+
+  const variablePicker = useTemplateVariables({ activeKey, activeTemplate, editingDisabled, updateTemplate });
+  const { subjectInput, bodyInput, openVariables } = variablePicker;
 
   function switchTab(key: EmailTemplateKey) {
     router.replace(`${eventPath}/modelos?modelo=${key}`);
@@ -342,21 +345,12 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
   return (
 
     <main className="min-h-[calc(100vh-68px)] bg-app-canvas">
-      <div className="mx-auto w-full max-w-6xl px-4 pb-14 pt-8 sm:px-6 sm:pt-12">
-        <Link
-          className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-primary"
-          href={eventPath}
-        >
-          <ArrowLeft className="size-4" />
-          Voltar para o evento
-        </Link>
+      <div className="mx-auto w-full min-w-0 max-w-6xl px-2 pb-10 pt-3 sm:px-5 sm:pt-5">
+        {!organizer && <BackLink className="mb-4" href={eventPath}>Voltar ao evento</BackLink>}
 
         <div className="max-w-2xl">
-          <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-primary uppercase">
-            Notificações por e-mail
-          </p>
           <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-            Modelos de notificações
+            Modelos de mensagens
           </h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {eventName
@@ -399,10 +393,10 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
         {loading ? (
           <div className="mt-6 rounded-3xl border border-border/70 bg-card"><PageSpinner mode="section" label="Carregando modelos" /></div>
         ) : (
-          <div className="mt-5 grid gap-5 lg:grid-cols-[270px_minmax(0,1fr)] lg:items-start">
+          <div className="mt-5 grid min-w-0 gap-4 lg:grid-cols-[250px_minmax(0,1fr)] lg:items-start">
             <nav
               aria-label="Modelos de e-mail"
-              className="flex gap-2 overflow-x-auto rounded-2xl border border-border/70 bg-card/80 p-2 shadow-sm lg:grid lg:gap-1.5 lg:p-3"
+              className="grid min-w-0 grid-cols-1 gap-2 rounded-2xl border border-border/70 bg-card/80 p-2 shadow-sm sm:grid-cols-3 lg:grid-cols-1 lg:p-3"
               role="tablist"
             >
               {EMAIL_TEMPLATE_KEYS.map((key) => {
@@ -419,7 +413,8 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
                 return (
                   <ControlButton
                     aria-selected={isActive}
-                    className={`flex min-w-max flex-1 items-center gap-3 rounded-xl px-3 py-3 text-left transition lg:w-full lg:flex-none ${
+                    aria-controls={`template-panel-${key}`}
+                    className={`flex min-h-14 w-full min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left whitespace-normal transition ${
                       isActive
                         ? "bg-primary/10 text-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -440,11 +435,11 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
                       <Icon aria-hidden="true" className="size-4" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold">
+                      <span className="block break-words text-sm leading-5 font-semibold">
                         {EMAIL_TEMPLATE_LABELS[key]}
                       </span>
-                      <span className="hidden text-xs opacity-75 lg:block">
-                        {isCustomized ? "Personalizado" : "Padrão do ConvitePlus"}
+                      <span className="block text-xs opacity-75">
+                        {isCustomized ? "Personalizado" : "Padrão"}
                       </span>
                     </span>
                     {hasChanges && (
@@ -460,7 +455,7 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
 
             <section
               aria-labelledby={`template-tab-${activeKey}`}
-              className="min-h-[520px] rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-8"
+              className="min-w-0 rounded-3xl border border-border/70 bg-card p-3.5 shadow-sm sm:p-6"
               id={`template-panel-${activeKey}`}
               role="tabpanel"
               tabIndex={0}
@@ -494,9 +489,11 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
               )}
 
               <div className="mt-5 space-y-5">
-                <label className="block space-y-2">
-                  <span className="text-sm font-semibold">Assunto</span>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="template-subject" className="text-sm font-semibold">Assunto</label><Button type="button" variant="outline" className="min-h-10" onClick={() => openVariables("subject")}><Braces aria-hidden="true" />{editingDisabled ? "Ver variáveis" : "Inserir variável"}</Button></div>
                   <ControlInput
+                    id="template-subject"
+                    ref={subjectInput}
                     className={inputClass}
                     disabled={editingDisabled}
                     maxLength={300}
@@ -505,11 +502,13 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
                     }
                     value={activeTemplate.subject}
                   />
-                </label>
+                </div>
 
-                <label className="block space-y-2">
-                  <span className="text-sm font-semibold">Mensagem</span>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="template-body" className="text-sm font-semibold">Mensagem</label><Button type="button" variant="outline" className="min-h-10" onClick={() => openVariables("body")}><Braces aria-hidden="true" />{editingDisabled ? "Ver variáveis" : "Inserir variável"}</Button></div>
                   <ControlTextarea
+                    id="template-body"
+                    ref={bodyInput}
                     className={textareaClass}
                     disabled={editingDisabled}
                     maxLength={10000}
@@ -518,13 +517,8 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
                     }
                     value={activeTemplate.body}
                   />
-                </label>
-
-                <CopyableVariables
-                  description="Na mensagem, aceita **negrito** e [texto](https://link)."
-                  toastId="copy-template-variable"
-                  variables={EMAIL_VARIABLES}
-                />
+                  <p className="text-xs text-muted-foreground">A mensagem aceita **negrito** e [texto](https://link).</p>
+                </div>
               </div>
 
               <div className="mt-6 flex flex-col-reverse gap-2 border-t border-border/70 pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -570,6 +564,8 @@ export function EventTemplatesClient({ eventId, organizer = false }: Props) {
         )}
       </div>
 
+
+      {variablePicker.dialog}
 
       <Dialog
         onOpenChange={(nextOpen) => !nextOpen && setPreviewKey(null)}

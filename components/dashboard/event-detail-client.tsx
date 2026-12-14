@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/components/ui/back-link";
 import { ControlButton } from "@/components/ui/controls";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -42,7 +43,7 @@ import { PublishedEventOverview } from "@/components/organizer/published-event-o
 import { PublicationToggle } from "@/components/organizer/publication-toggle";
 import type { EffectivePublicationStatus } from "@/lib/event-publication-status";
 
-type Props = { eventId: string; organizer?: boolean; publicationStatus?: EffectivePublicationStatus; organizerIntro?: ReactNode; publicInvitationHref?: string };
+type Props = { eventId: string; organizer?: boolean; publicationStatus?: EffectivePublicationStatus; organizerIntro?: ReactNode; organizerActions?: ReactNode; publicInvitationHref?: string };
 
 const statusBadges: Record<EffectivePublicationStatus, { label: string; tone: string; dot: string }> = {
   published: { label: "Publicado", tone: "bg-app-success/10 text-app-success-ink", dot: "bg-app-success" },
@@ -52,7 +53,7 @@ const statusBadges: Record<EffectivePublicationStatus, { label: string; tone: st
   archived: { label: "Arquivado", tone: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
 };
 
-export function EventDetailClient({ eventId, organizer = false, publicationStatus, organizerIntro, publicInvitationHref }: Props) {
+export function EventDetailClient({ eventId, organizer = false, publicationStatus, organizerIntro, organizerActions, publicInvitationHref }: Props) {
   // No admin o estado segue o campo `published`; no organizador vem calculado no servidor.
   const publicationActive = !organizer || publicationStatus === "published";
   const router = useRouter();
@@ -203,9 +204,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
           <p className="mt-2 text-sm text-muted-foreground">
             Não foi possível encontrar este evento.
           </p>
-          <Link className="mt-5 inline-flex text-sm font-semibold text-primary" href={organizer ? "/organizador/eventos" : "/admin"}>
-            Voltar ao dashboard
-          </Link>
+          <BackLink className="mt-5" href={organizer ? "/organizador/eventos" : "/admin"}>Voltar ao dashboard</BackLink>
         </section>
       </main>
     );
@@ -242,7 +241,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
             publicInvitationHref={publicInvitationHref}
             basePath={basePath}
             onSettings={() => setAdjustmentsOpen(true)}
-          >{guestSection}</PublishedEventOverview>
+          >{guestSection}{organizerActions}</PublishedEventOverview>
         ) : <>
         <section
           aria-labelledby="event-title"

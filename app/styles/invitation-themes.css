@@ -172,7 +172,7 @@
 
 /* Optional animated background. The decoration never receives pointer events. */
 .cp-has-ambient { position:relative; }
-.cp-ambient { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:3; contain:layout paint; }
+.cp-ambient { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:3; contain:layout paint; animation:cp-ambient-finish 4.8s linear forwards; }
 .cp-ambient span { position:absolute; left:var(--particle-x); top:var(--particle-y); width:var(--particle-size); height:var(--particle-size); pointer-events:none; opacity:.36; animation:cp-ambient-shimmer var(--particle-duration) var(--particle-delay) ease-in-out infinite; }
 .cp-ambient [data-particle="snow"] { top:-4%; color:#fffdf2; width:auto;height:auto; font-size:var(--particle-size); text-shadow:0 1px 4px #a78055; animation:cp-ambient-fall var(--particle-duration) var(--particle-delay) linear infinite; }
 .cp-ambient [data-particle="gold"] { border-radius:50%; background:#fff4b8; box-shadow:0 0 9px 3px #ffd67a; }
@@ -183,16 +183,14 @@
 .cp-ambient [data-particle="hearts"] { top:104%; font-size:var(--particle-size); color:#d97396; animation:cp-ambient-rise var(--particle-duration) var(--particle-delay) linear infinite; }
 .cp-ambient [data-particle="neon"] { border-radius:50%; background:radial-gradient(circle,#b864ff36,transparent 68%); animation:cp-ambient-drift var(--particle-duration) var(--particle-delay) ease-in-out infinite; }
 .cp-ambient [data-particle="neon"]:nth-child(2n) { background:radial-gradient(circle,#36daff36,transparent 68%); }
+@keyframes cp-ambient-finish { 0%,80% { opacity:1; visibility:visible; } 100% { opacity:0; visibility:hidden; } }
 @keyframes cp-ambient-fall { 0%{top:-4%;transform:translateX(0) rotate(0);opacity:0} 10%{opacity:.5} 90%{opacity:.42} 100%{top:104%;transform:translateX(var(--particle-drift)) rotate(180deg);opacity:0} }
 @keyframes cp-ambient-rise { 0%{top:104%;opacity:0;transform:translateX(0)} 10%,90%{opacity:.4} 100%{top:-4%;opacity:0;transform:translateX(var(--particle-drift))} }
 @keyframes cp-ambient-shimmer { 0%,100%{opacity:.12;transform:scale(.65)} 50%{opacity:.5;transform:scale(1.2)} }
 @keyframes cp-ambient-drift { 0%,100%{opacity:.14;transform:translate(0,0)} 50%{opacity:.5;transform:translate(var(--particle-drift),-18px)} }
 .cp-ambient[data-paused="true"] span { animation-play-state:paused; opacity:0; }
-.cp-ambient-control { position:relative; z-index:4; display:flex; justify-content:center; padding:.3rem .6rem; }
-.cp-ambient-control button { font-size:.72rem; min-height:44px; padding:.3rem .8rem; border:1px solid currentColor; border-radius:999px; background:inherit; }
-.cp-ambient-control button:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
-@media(prefers-reduced-motion:reduce) { .cp-ambient,.cp-ambient-control{display:none} }
-@media print { .cp-ambient,.cp-ambient-control,.cp-xmas-replay{display:none!important} }
+@media(prefers-reduced-motion:reduce) { .cp-ambient{display:none} }
+@media print { .cp-ambient,.cp-xmas-replay{display:none!important} }
 
 /* Original Christmas artwork, independent of the model's user-editable color palette. */
 .cp-xmas-art-colors { --cp-xmas-green:#496c28; --cp-xmas-green-light:#809b42; --cp-xmas-green-dark:#263d17; --cp-xmas-red:#981f26; --cp-xmas-red-light:#d74752; --cp-xmas-gold:#efc15a; --cp-xmas-gold-dark:#b67b30; --cp-xmas-cream:#fff2bd; --cp-xmas-wood:#8a5832; }
@@ -276,5 +274,8 @@
 .cp-rsvp-christmas .invitation-rsvp-panel__primary { border-radius:999px; }
 .cp-xmas-replay { display:flex;justify-content:center;margin:1.1rem auto; }
 .cp-xmas-replay button { border:1px solid currentColor;border-radius:999px;min-height:44px;padding:.6rem 1rem;font-weight:650; }
-.cp-ambient-paused .cp-xmas-light,.cp-ambient-paused .cp-xmas-hanging { animation-play-state:paused; }
 @media(prefers-reduced-motion:reduce) { .cp-xmas-hanging,.cp-xmas-light,.cp-xmas-target-ring,.cp-xmas-lit-star,.cp-xmas-spark-burst i{animation:none!important} .cp-xmas-spark-burst{display:none} }
+
+/* Decorative motion in the invitation finishes automatically; opening interactions are unchanged. */
+.cp-has-ambient .cp-xmas-invitation .cp-xmas-hanging { animation-iteration-count:1; }
+.cp-has-ambient .cp-xmas-invitation .cp-xmas-light { animation-iteration-count:2; }

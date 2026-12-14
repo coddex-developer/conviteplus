@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/ui/back-link";
 import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
 import { PersonalDataControls } from "@/components/privacy/personal-data-controls";
 import Link from "next/link";
@@ -25,8 +26,8 @@ async function Security() {
   const enabled = Boolean(org.publicContactUserId && String(org.publicContactUserId) === String(scope.userId));
   const anotherOwner = Boolean(org.publicContactUserId && !enabled);
   return <AppPage as="section" className="mx-auto max-w-3xl space-y-5">
-    <Link href="/organizador/conta" className="text-sm font-medium text-app-brand-ink">Voltar à conta</Link>
-    <PageHeader eyebrow="Minha conta" title="Privacidade e segurança" description="Controle o acesso e a visibilidade do seu contato." />
+    <BackLink href="/organizador/conta">Voltar à conta</BackLink>
+    <PageHeader title="Privacidade e segurança" description="Controle o acesso e a visibilidade do seu contato." />
     <AppSurface className="space-y-3 p-5 sm:p-6">
       <h2 className="font-heading text-lg font-semibold">Segurança da conta</h2>
       <dl className="space-y-3 text-sm"><div><dt className="text-app-ink-muted">E-mail de acesso</dt><dd className="break-all font-medium">{user.login}</dd></div><div><dt className="text-app-ink-muted">Verificação de e-mail</dt><dd>{user.emailVerifiedAt ? "Verificado" : "Pendente"}</dd></div></dl>

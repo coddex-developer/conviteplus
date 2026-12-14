@@ -12,8 +12,11 @@ const cookies = {
   organizer: "conviteplus_organizer_session=" + "A".repeat(43),
   guest: "conviteplus_guest_session=" + "E".repeat(43),
 };
+function isNotificationRoute(route: string) {
+  return route === "/api/notification-center" || route.startsWith("/api/notification-center/");
+}
 function rolesFor(route: string): Role[] {
-  if (route.startsWith("/api/atendimento/")) return ["admin", "organizer", "guest"];
+  if (route.startsWith("/api/atendimento/") || isNotificationRoute(route)) return ["admin", "organizer", "guest"];
   if (route.startsWith("/api/organizador/")) return ["organizer"];
   if (route.startsWith("/api/guest/") || route.startsWith("/api/rsvp/")) return ["guest"];
   if (/^\/api\/(?:admin\/|dashboard\/|event(?:\/|$)|auth$)/.test(route)) return ["admin"];
@@ -21,7 +24,7 @@ function rolesFor(route: string): Role[] {
 }
 function pathFor(route: string, useEvent = false, role: Role = "admin") {
   let path = route.replace(/\[([^\]]+)\]/g, (_m, name: string) => name === "type" ? "request" : name === "mode" ? "test" : (useEvent && ["id", "eventId"].includes(name) ? eventId : missing));
-  if (route.startsWith("/api/atendimento")) path += "?role=" + role;
+  if (route.startsWith("/api/atendimento") || isNotificationRoute(route)) path += "?role=" + role;
   return path;
 }
 
@@ -39,11 +42,15 @@ test("all private HTTP operations enforce role separation and CSRF with live ses
     for (const row of inventory.routes) for (const op of row.operations.filter(op => op.kind === "private")) {
       const allowed = rolesFor(row.route);
       for (const role of ["admin", "organizer", "guest"] as const) {
-        if (allowed.includes(role)) continue;
-        const response = await clients[role].fetch(pathFor(row.route), { method: op.method, maxRedirects: 0, headers: { "Content-Type": "application/json" }, ...(op.body !== "none" ? { data: Buffer.from("{") } : {}) });
-        const status = response.status(); results.push({ route: row.route, method: op.method, role, check: "role", status });
-        if (![401, 403, 404].includes(status)) failures.push(`${op.method} ${row.route}: ${role} returned ${status}`);
-        if (!response.headers()["x-request-id"]) failures.push(`${op.method} ${row.route}: no correlation ID`);
+        // Shared notification endpoints require the session for the explicitly requested
+        // role. Exercise every mismatched role rather than treating them as unrestricted.
+        const targets = isNotificationRoute(row.route) ? allowed.filter(target => target !== role) : allowed.includes(role) ? [] : [allowed[0]];
+        for (const target of targets) {
+          const response = await clients[role].fetch(pathFor(row.route, false, target), { method: op.method, maxRedirects: 0, headers: { "Content-Type": "application/json" }, ...(op.body !== "none" ? { data: Buffer.from("{") } : {}) });
+          const status = response.status(); results.push({ route: row.route, method: op.method, role, target, check: "role", status });
+          if (![401, 403, 404].includes(status)) failures.push(`${op.method} ${row.route}: ${role} targeting ${target} returned ${status}`);
+          if (!response.headers()["x-request-id"]) failures.push(`${op.method} ${row.route}: no correlation ID`);
+        }
       }
       if (["POST", "PUT", "PATCH", "DELETE"].includes(op.method)) {
         for (const role of allowed) {

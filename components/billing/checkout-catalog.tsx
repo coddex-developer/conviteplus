@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/ui/back-link";
 import { AppSurface } from "@/components/ui/app-surfaces";
 import { PlanDescription } from "@/components/billing/plan-description";
 import { ControlButton } from "@/components/ui/controls";
@@ -143,9 +144,7 @@ export async function CheckoutOrders({ organizationId, orderId }: { organization
         </ul>
       ) : <p className="text-sm text-app-ink-muted">Pedido não encontrado.</p>}
       {orderId && (
-        <Link href="/organizador/assinatura/ofertas" className="text-sm font-medium text-app-brand-ink underline underline-offset-4">
-          Voltar para as ofertas
-        </Link>
+        <BackLink href="/organizador/assinatura/ofertas">Voltar para as ofertas</BackLink>
       )}
     </AppSurface>
   );

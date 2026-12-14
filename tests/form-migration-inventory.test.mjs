@@ -1,5 +1,5 @@
 import {test,expect} from "vitest";
-import {inspectFormSource,inventory} from "../scripts/audit-form-controls.mjs";
+import {inspectFormSource,inventory,forbiddenNativeDateTime} from "../scripts/audit-form-controls.mjs";
 test("form inventory recognizes native date controls and browser alerts but not app confirmation methods",()=>{
  const items=inspectFormSource("app/demo/page.tsx",[
   'const demo=()=>{ window.confirm("Continuar?"); alert("Falha"); app.confirm("x"); };',
@@ -17,11 +17,12 @@ test("raw button and hidden input are never exempt from the inventory",()=>{
  expect(findings.filter(item=>item.kind==="raw-control").map(item=>item.detail)).toEqual(["button","input:hidden"]);
  expect(findings.filter(item=>item.kind==="protected-invitation-control")).toHaveLength(1);
 });
-test("repository contains zero raw controls outside components/ui and no native alerts or date/time inputs",async()=>{
+test("repository contains zero raw controls outside components/ui and no native alerts or unapproved native date/time inputs",async()=>{
  const result=await inventory(process.cwd());
  expect(result.rawOutsideUi).toEqual([]);
  expect(result.counts["browser-alert"]??0).toBe(0);
- expect(result.counts["native-date-time"]??0).toBe(0);
+ expect(result.files.flatMap(file=>file.findings.filter(finding=>forbiddenNativeDateTime(file.path,finding)))).toEqual([]);
+ expect(result.files.flatMap(file=>file.findings.filter(finding=>finding.kind==="native-date-time").map(finding=>[file.path,finding.detail]))).toEqual([["components/ui/time-picker.tsx","time"]]);
 });
 
 test("ESLint rejects raw controls in screens and permits their implementation inside UI",async()=>{
