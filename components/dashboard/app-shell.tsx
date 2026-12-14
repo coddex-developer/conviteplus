@@ -6,7 +6,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Menu, Search, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
-import { BrandLogo } from "@/components/brand-logo";
+import { BrandLogo, BrandName } from "@/components/brand-logo";
 import { ControlButton } from "@/components/ui/controls";
 import { ThemeMenu } from "@/components/ui/app-theme";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -155,9 +155,9 @@ export function AppShell({ role, navigation, children, notifications, profile, o
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:rounded-app-md focus:bg-app-surface focus:p-3">Ir para o conteúdo</a>
     <aside data-shell-sidebar className={`sticky top-3 ml-3 hidden h-[calc(100dvh-1.5rem)] shrink-0 flex-col overflow-hidden rounded-[1.5rem] border border-app-line bg-app-surface lg:flex print:hidden ${compact ? "w-20" : "w-64"}`}>
       <div className="flex min-h-16 shrink-0 items-center gap-2 border-b border-app-line px-3">
-        {!compact && <Link href={navigation.home} aria-label={`ConvitePlus, ${navigation.title}`} className="flex min-w-0 flex-1 items-center gap-2">
+        {!compact && <Link href={navigation.home} aria-label={navigation.title} className="flex min-w-0 flex-1 items-center gap-2">
           <BrandLogo alt="" icon width={36} height={36} className="size-9 shrink-0 rounded-lg" />
-          <span className="min-w-0"><span className="block font-heading text-sm font-semibold">ConvitePlus</span><span className="block truncate text-xs text-app-ink-muted">{organization || navigation.title}</span></span>
+          <span className="min-w-0"><span className="block font-heading text-sm font-semibold"><BrandName/></span><span className="block truncate text-xs text-app-ink-muted">{organization || navigation.title}</span></span>
         </Link>}
         <ControlButton type="button" onClick={toggleCompact} aria-label={compact ? "Expandir menu lateral" : "Recolher menu lateral"} title={compact ? "Expandir menu lateral" : "Recolher menu lateral"} className="mx-auto inline-flex size-11 shrink-0 items-center justify-center rounded-app-lg hover:bg-app-surface-muted">
           {compact ? <ChevronRight aria-hidden="true" className="size-5" /> : <ChevronLeft aria-hidden="true" className="size-5" />}
@@ -170,7 +170,7 @@ export function AppShell({ role, navigation, children, notifications, profile, o
       {role === "organizer" ? <div className="shrink-0 space-y-2 border-t border-app-line p-3">
         {compact ? compactSidebarAccount : sidebarAccount}
         <ControlButton type="button" aria-label="Sair da conta" title={compact ? "Sair da conta" : undefined} disabled={loggingOut} onClick={() => void logout()} className={`flex min-h-11 w-full items-center rounded-app-lg text-sm font-medium text-app-ink-muted hover:bg-app-surface-muted disabled:opacity-60 ${compact ? "justify-center" : "gap-3 px-3"}`}><LogOut aria-hidden="true" className="size-5 shrink-0" /><span className={compact ? "sr-only" : ""}>{loggingOut ? "Saindo…" : "Sair da conta"}</span></ControlButton>
-      </div> : <div className="border-t border-app-line p-3 text-center text-xs text-app-ink-muted">{compact ? "CP" : "ConvitePlus · Seu painel"}</div>}
+      </div> : <div className="border-t border-app-line p-3 text-center text-xs text-app-ink-muted">{compact ? "Painel" : <><BrandName/> · Seu painel</>}</div>}
     </aside>
     <div data-dashboard-column className="flex min-w-0 flex-1 flex-col pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-0">
       <header data-shell-topbar className="sticky top-0 z-40 border-b border-app-line bg-app-canvas/95 backdrop-blur-xl print:hidden">
@@ -215,7 +215,7 @@ export function AppShell({ role, navigation, children, notifications, profile, o
       </DialogContent>
     </Dialog>
     <Dialog open={isOpen("account")} onOpenChange={next => !next && close()}>
-      <DialogContent finalFocus={accountButton} onClick={closeOnLink}><DialogHeader><DialogTitle>Seu perfil</DialogTitle><DialogDescription>Gerencie sua conta no ConvitePlus.</DialogDescription></DialogHeader>
+      <DialogContent finalFocus={accountButton} onClick={closeOnLink}><DialogHeader><DialogTitle>Seu perfil</DialogTitle><DialogDescription>Gerencie sua conta na plataforma.</DialogDescription></DialogHeader>
         <div className="flex items-center gap-3 rounded-app-xl bg-app-surface-muted p-4"><Avatar profile={profile} large /><div className="min-w-0"><p className="break-words font-heading text-lg font-semibold">{profile.name}</p>{profile.email && <p className="break-all text-xs text-app-ink-muted">{profile.email}</p>}</div></div>
         {accountSummary}
         <nav aria-label="Opções da conta" className="space-y-1">{navigation.accountLinks.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={close} className="flex min-h-11 items-center gap-3 rounded-app-lg px-3 py-2 text-sm font-medium hover:bg-app-surface-muted"><Icon aria-hidden="true" className="size-5 shrink-0" />{label}</Link>)}</nav>
