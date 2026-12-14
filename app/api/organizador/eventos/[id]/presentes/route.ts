@@ -2,6 +2,7 @@ import { authorizeOrganizerEventRoute } from "@/features/accounts/server/organiz
 import { withApiContract } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { literalSearch } from "@/features/events/domain/organizer-list-query";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
 import { giftIdSchema, giftInput, hasAvailableGift } from "@/lib/gift-list";
 import EventDB from "@/models/EventDB";
@@ -108,6 +109,28 @@ async function handlePOST(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ message: "Não foi possível atualizar a lista de presentes." }, { status: 500 });
   }
 }
+
+async function handleGET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const headers = { "Cache-Control": "private, no-store" };
+  try {
+    const scope = await getOrganizerScope(request);
+    if (!scope) return organizerAuthorizationError();
+    const { id } = await params;
+    if (!giftIdSchema.safeParse(id).success || !await EventDB.exists({ _id: id, organizationId: scope.organizationId, archivedAt: null, ticketingMode: { $ne: true } })) return NextResponse.json({ message: "Evento não encontrado." }, { status: 404, headers });
+    const query = (request.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 100);
+    const rows = await RSVPDB.find({ eventId: id, accountId: null, status: { $ne: "declined" }, ...(query ? { name: { $regex: literalSearch(query), $options: "i" } } : {}) }).select("_id name").sort({ name: 1, _id: 1 }).limit(30).lean();
+    return NextResponse.json({ guests: rows.map(row => ({ id: String(row._id), name: row.name })) }, { headers });
+  } catch {
+    return NextResponse.json({ message: "Não foi possível consultar os convidados." }, { status: 500, headers });
+  }
+}
+
+export const GET = withApiContract({
+  method: "GET", route: "/api/organizador/eventos/[id]/presentes", kind: "private",
+  authorize: authorizeOrganizerEventRoute,
+  body: { type: "none" }, origin: "none",
+  rate: { limit: 60, seconds: 60 },
+}, handleGET);
 
 export const POST = withApiContract({
   method: "POST", route: "/api/organizador/eventos/[id]/presentes", kind: "private",
