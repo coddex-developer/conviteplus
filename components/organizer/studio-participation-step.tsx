@@ -8,7 +8,7 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { DatePicker } from "@/components/ui/date-picker";
 import { TimePicker } from "@/components/ui/time-picker";
 import { MarkdownTextarea } from "@/components/ui/markdown-textarea";
-import { Trash2 } from "lucide-react";
+import { Trash2, UsersRound } from "lucide-react";
 import { inputId } from "./studio-publication-fields";
 
 type Props = {
@@ -27,8 +27,9 @@ export function StudioParticipationStep({ draft, update, today, currentTime, sch
   return (
     <>
     <section className="studio-details-panel">
-      <label className="studio-toggle"><ControlInput type="checkbox" checked={Boolean(draft.rsvpDeadline)} onChange={event => event.target.checked ? updateDeadlineDate(draft.dateOfEvent) : update({ rsvpDeadline: "" })} disabled={!draft.dateOfEvent} /><span><span className="block">Definir prazo de resposta</span><span className="block text-xs font-normal text-app-ink-muted">Limita até quando os convidados podem responder ao convite.</span></span></label>
-      {draft.rsvpDeadline && (<div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] gap-3 [&>*]:min-w-0 [&_input]:min-w-0">
+      <div className="studio-form-intro"><span className="studio-form-intro-icon"><UsersRound aria-hidden="true" className="size-5" /></span><div className="min-w-0"><h2 className="!text-base">Participação</h2><p className="text-xs text-app-ink-muted">Defina como os convidados irão responder ao convite.</p></div></div>
+      <label className="studio-toggle studio-option-row"><ControlInput type="checkbox" checked={Boolean(draft.rsvpDeadline)} onChange={event => event.target.checked ? updateDeadlineDate(draft.dateOfEvent) : update({ rsvpDeadline: "" })} disabled={!draft.dateOfEvent} /><span><span className="block">Definir prazo de resposta</span><span className="block text-xs font-normal text-app-ink-muted">Limita até quando os convidados podem responder ao convite.</span></span></label>
+      {draft.rsvpDeadline && (<div className="studio-schedule-grid">
           <Field
             error={scheduleIssue?.field === "rsvpDeadline" ? scheduleIssue.message : undefined}
             htmlFor={inputId("deadline-date")}
@@ -63,8 +64,8 @@ export function StudioParticipationStep({ draft, update, today, currentTime, sch
     </section>
     <section className="studio-details-panel">
       <h2>Participação dos convidados</h2>
-      <div className="studio-tab-panel">
-        <label className="studio-toggle">
+      <div className="studio-tab-panel studio-participation-options">
+        <label className="studio-toggle studio-option-row studio-switch-row">
           <ControlInput checked={draft.allowCompanions} onChange={(event) => update({ allowCompanions: event.target.checked })} type="checkbox" />
           <span><span className="block">Permitir acompanhantes</span><span className="block text-xs font-normal text-app-ink-muted">Autoriza convidados a informar outras pessoas que irão com eles.</span></span>
         </label>
@@ -90,9 +91,9 @@ export function StudioParticipationStep({ draft, update, today, currentTime, sch
             )}
           </div>
         )}
-        <div className="studio-checks">
-          <label><ControlInput checked={draft.allowRsvpChanges} onChange={(event) => update({ allowRsvpChanges: event.target.checked })} type="checkbox" /><span><span className="block">Permitir alterar a resposta</span><span className="block text-xs font-normal text-app-ink-muted">Permite revisar uma confirmação de presença já enviada.</span></span></label>
-          <label><ControlInput checked={draft.allowOpenList} onChange={(event) => update({ allowOpenList: event.target.checked })} type="checkbox" /><span><span className="block">Receber pedidos na lista aberta</span><span className="block text-xs font-normal text-app-ink-muted">Permite receber solicitações de pessoas que ainda não estão na lista de convidados.</span></span></label>
+        <div className="studio-checks studio-participation-options">
+          <label className="studio-option-row studio-switch-row"><ControlInput checked={draft.allowRsvpChanges} onChange={(event) => update({ allowRsvpChanges: event.target.checked })} type="checkbox" /><span><span className="block">Permitir alterar a resposta</span><span className="block text-xs font-normal text-app-ink-muted">Permite revisar uma confirmação de presença já enviada.</span></span></label>
+          <label className="studio-option-row studio-switch-row"><ControlInput checked={draft.allowOpenList} onChange={(event) => update({ allowOpenList: event.target.checked })} type="checkbox" /><span><span className="block">Receber pedidos na lista aberta</span><span className="block text-xs font-normal text-app-ink-muted">Permite receber solicitações de pessoas que ainda não estão na lista de convidados.</span></span></label>
          </div>
         <details className="studio-advanced">
           <summary>Perguntas personalizadas · {draft.design.questions.length}/5</summary>
