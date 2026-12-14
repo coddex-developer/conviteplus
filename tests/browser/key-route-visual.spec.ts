@@ -212,3 +212,23 @@ test("local cover publication survives restrictive CSP and recovers a lost publi
   expect(publishes).toBe(1);
   await expect(confirm).toHaveCount(0);
 });
+
+
+test("private invitation preview uses the real invitation and accessible floating actions", async ({page,context}) => {
+  requireCI();
+  await context.addCookies([{name:"conviteplus_organizer_session",value:"B".repeat(43),url:origin,httpOnly:true,sameSite:"Lax"}]);
+  await page.setViewportSize({width:375,height:667});
+  await page.goto("/organizador/eventos/"+draft+"/visualizar");
+  await expect(page.getByRole("heading",{name:"Prévia do convite",exact:true})).toBeVisible();
+  await expect(page.locator("[data-dashboard-quick-nav]")).toHaveCount(0);
+  await expect(page.locator(".invitation-view")).toBeVisible();
+  await expect(page.getByRole("link",{name:"Voltar ao evento",exact:true})).toHaveAttribute("href","/organizador/eventos/"+draft);
+  await expect(page.getByText("Confira o convite antes de publicar.",{exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Abrir opções da prévia"}).click();
+  await expect(page.getByRole("button",{name:"Testar abertura",exact:true})).toBeInViewport();
+  await expect(page.getByRole("button",{name:"Testar efeito de confirmação",exact:true})).toBeInViewport();
+  await expect(page.getByRole("link",{name:"Editar convite",exact:true})).toHaveAttribute("href","/organizador/eventos/"+draft+"/editar");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button",{name:"Abrir opções da prévia"})).toBeFocused();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
