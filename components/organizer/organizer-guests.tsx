@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { IndividualInvitationControls } from "@/components/organizer/individual-invitation-controls";
 import { Button } from "@/components/ui/button";
-import { Info, Link2, UserRoundPlus } from "lucide-react";
+import { Check, Info, Link2, UserRoundPlus } from "lucide-react";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -18,7 +18,7 @@ const labels: Record<GuestStatus, string> = { pending: "Pendente", confirmed: "V
 type Question = { id: string; prompt: string; type?: string; options?: string[]; required?: boolean };
 const channels = { phone: "Ligação", whatsapp: "WhatsApp", person: "Pessoalmente", other: "Outro meio" } as const;
 type Channel = keyof typeof channels;
-type GuestRow = { id: string; name: string; phone: string; status: GuestStatus; companionCount: number; childCompanionCount?: number; linked: boolean; assistedChannel?: Channel | null; assistedAt?: string | null; assistedNote?: string; respondedOnline?: boolean; answers?: Record<string, string> };
+type GuestRow = { id: string; name: string; phone: string; status: GuestStatus; companionCount: number; childCompanionCount?: number; linked: boolean; assistedChannel?: Channel | null; assistedAt?: string | null; assistedNote?: string; respondedOnline?: boolean; checkedInAt?: string | null; answers?: Record<string, string> };
 
 function GuestForm({ eventId, row, allowCompanions, maxCompanionsPerGuest, questions, invitationsEnabled }: { eventId: string; row?: GuestRow; allowCompanions: boolean; maxCompanionsPerGuest: number | null; questions: Question[]; invitationsEnabled: boolean }) {
   const router = useRouter();
@@ -98,6 +98,27 @@ function GuestForm({ eventId, row, allowCompanions, maxCompanionsPerGuest, quest
   );
 }
 
+function GuestArrival({ eventId, row }: { eventId: string; row: GuestRow }) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  async function toggle() {
+    if (pending) return;
+    setPending(true);
+    try {
+      const response = await fetch(`/api/organizador/eventos/${eventId}/convidados?convidado=${row.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ arrived: !row.checkedInAt }),
+      });
+      const result = await response.json() as { message?: string };
+      if (!response.ok) throw new Error(result.message ?? "Não foi possível registrar a chegada.");
+      toast.success(row.checkedInAt ? "Registro de chegada desfeito" : "Chegada registrada");
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível registrar a chegada.");
+    } finally { setPending(false); }
+  }
+  return <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => void toggle()}>{row.checkedInAt ? "Desfazer chegada" : "Registrar chegada"}</Button>;
+}
+
 function GuestRemoval({ eventId, row }: { eventId: string; row: GuestRow }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -161,6 +182,8 @@ export function OrganizerGuests({ eventId, guests, archived, invitationsEnabled,
                 {!archived && <GuestRemoval eventId={eventId} row={row} />}
               </div>
               <p className="flex flex-wrap items-center gap-2 text-xs text-app-ink-muted"><Link2 aria-hidden="true" className="size-3.5"/>{row.linked?"Conta vinculada":"Sem conta vinculada"}{row.status!=="pending"&&<span>· {row.assistedChannel?"Registrado pelo organizador via "+channels[row.assistedChannel]:row.respondedOnline?"Respondido pelo convidado":!row.linked?"Registro manual":"Resposta registrada"}</span>}</p>
+              {row.checkedInAt && <p className="flex items-center gap-1.5 text-xs font-medium text-app-success-ink"><Check aria-hidden="true" className="size-3.5"/> Chegada registrada · {new Date(row.checkedInAt).toLocaleString("pt-BR")}</p>}
+              {!archived && (row.status === "confirmed" || row.checkedInAt) && <GuestArrival eventId={eventId} row={row}/>}
               {row.assistedNote&&<p className="break-words text-xs text-app-ink-muted">Observação interna: {row.assistedNote}</p>}
               {Object.keys(row.answers ?? {}).length > 0 && (
                 <dl className="grid gap-2 rounded-xl bg-app-surface-muted/60 p-3 text-sm">
