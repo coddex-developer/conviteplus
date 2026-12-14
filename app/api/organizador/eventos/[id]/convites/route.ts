@@ -15,7 +15,7 @@ import RSVPDB from "@/models/RSVPDB";
 import { isEventPublicationActive } from "@/lib/billing";
 
 const idSchema = z.string().regex(/^[a-f0-9]{24}$/i);
-const issueSchema = z.object({ guestId: idSchema, email: z.email().trim().toLowerCase().max(254), days: z.number().int().min(1).max(90) }).strict();
+const issueSchema = z.object({ guestId: idSchema, email: z.email().trim().toLowerCase().max(254).nullable().optional(), days: z.number().int().min(1).max(90) }).strict();
 const revokeSchema = z.object({ guestId: idSchema }).strict();
 
 type Context = { params: Promise<{ id: string }> };
@@ -28,9 +28,10 @@ async function handlePOST(request: NextRequest, { params }: Context) {
     const { id } = await params;
     const body = issueSchema.safeParse(await request.json().catch(() => null));
     if (!mongoose.isObjectIdOrHexString(id) || !body.success) return NextResponse.json({ message: "Confira o destinatário e a validade do convite." }, { status: 400 });
-    const { guestId, email, days } = body.data;
+    const { guestId, days } = body.data;
+    const email = body.data.email ?? null;
     const token = individualInvitationToken();
-    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + (email ? days : Math.min(days, 7)) * 24 * 60 * 60 * 1000);
     const outcome = await withDbTransaction(async (session) => {
       const event = await EventDB.findOne({
         _id: id,
@@ -41,9 +42,9 @@ async function handlePOST(request: NextRequest, { params }: Context) {
       if (!event || !(await isEventPublicationActive(event))) return "missing";
       const guest = await RSVPDB.findOne({ _id: guestId, eventId: event._id }).select("accountId").session(session);
       if (!guest) return "missing";
-      if (guest.accountId && !(await GuestAccountDB.exists({ _id: guest.accountId, email, emailVerified: true }).session(session))) return "email";
+      if (guest.accountId && (!email || !(await GuestAccountDB.exists({ _id: guest.accountId, email, emailVerified: true }).session(session)))) return "email";
       const row = await IndividualInvitationDB.findOneAndUpdate({ eventId: event._id, guestId },
-        { $set: { email, tokenHash: invitationDigest(token), expiresAt, revokedAt: null, uses: 0 } },
+        { $set: { email, claimable: email === null, tokenHash: invitationDigest(token), expiresAt, revokedAt: null, uses: 0 } },
         { upsert: true, new: true, session, runValidators: true });
       await recordAudit({ actorId: scope.userId, role: "organizer", organizationId: scope.organizationId, resourceId: row._id, action: "invitation.issue" }, session);
       return "ok";
