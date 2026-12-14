@@ -1,4 +1,4 @@
-import { BrandLogo } from "@/components/brand-logo";
+import { BrandLogo, BrandName } from "@/components/brand-logo";
 import Link from "next/link";
 import { ReactNode } from "react";
 import { PageSpinner } from "@/components/ui/page-spinner";
@@ -17,11 +17,9 @@ export function GuestAuthShell({ children, organizer = false }: { children: Reac
 
       <section className="relative hidden flex-col justify-between overflow-hidden p-10 lg:flex xl:p-16">
         <Link className="relative flex w-fit items-center gap-3" href="/">
-          <span className="grid size-11 place-items-center rounded-full bg-app-surface shadow-app-sm">
-            <BrandLogo icon alt="" width={30} height={30} className="size-8 rounded-xl" />
-          </span>
+          <BrandLogo alt="" width={120} height={72} className="h-[72px] w-auto max-w-[120px]" />
           <span>
-            <span className="block font-heading text-lg font-semibold">ConvitePlus</span>
+            <span className="block font-heading text-lg font-semibold"><BrandName/></span>
             <span className="block text-xs text-app-ink-muted">{organizer ? "Espaço do organizador" : "Espaço do convidado"}</span>
           </span>
         </Link>
@@ -36,18 +34,16 @@ export function GuestAuthShell({ children, organizer = false }: { children: Reac
             {organizer ? "Crie experiências, acompanhe respostas e mantenha sua equipe sincronizada." : "Acompanhe convites, confirme presença e veja tudo sobre os próximos encontros."}
           </p>
         </div>
-        <p className="relative text-xs text-app-ink-muted">ConvitePlus · Momentos bem cuidados</p>
+        <p className="relative text-xs text-app-ink-muted"><BrandName/> · Momentos bem cuidados</p>
       </section>
 
       <section className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-8 lg:border-l lg:border-app-line lg:bg-app-surface/55 lg:px-12">
         <div className="w-full max-w-md">
           <div className="mb-6 flex items-center justify-between gap-3 lg:hidden">
           <Link className="flex items-center gap-2.5" href="/">
-            <span className="grid size-10 place-items-center rounded-full bg-app-surface shadow-app-xs">
-              <BrandLogo icon alt="" width={28} height={28} className="size-7 rounded-lg" />
-            </span>
+            <BrandLogo alt="" width={110} height={64} className="h-16 w-auto max-w-[110px]" />
             <span className="font-heading text-base font-semibold tracking-tight">
-              ConvitePlus
+              <BrandName/>
             </span>
           </Link>
           <Link
