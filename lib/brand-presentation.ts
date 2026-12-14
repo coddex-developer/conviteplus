@@ -1,6 +1,6 @@
 import {z} from "zod";
 export const DEFAULT_BRAND_NAME = "ConvitePlus";
-export const brandNameSchema=z.string().trim().min(1).max(60).refine(value=>!/[\x00-\x1f\x7f]/.test(value));
+export const brandNameSchema=z.string().trim().min(1).max(60).refine(value=>Array.from(value).every(char=>char.charCodeAt(0)>=32&&char.charCodeAt(0)!==127));
 export const shapes=["original","circle","square","rounded","rectangle","pill"] as const;
 export const presentationSchema=z.object({name:brandNameSchema.optional(),showName:z.boolean().optional(),shape:z.enum(shapes),size:z.enum(["small","normal","large"]),fit:z.enum(["contain","cover"]),zoom:z.number().int().min(100).max(200),x:z.number().int().min(0).max(100),y:z.number().int().min(0).max(100),radius:z.number().int().min(0).max(50),background:z.string().regex(/^(transparent|#[0-9a-fA-F]{6})$/)}).strict();
 export type Presentation=z.infer<typeof presentationSchema>;
