@@ -1,3 +1,5 @@
+import { decodeEmailDocument, emailDocumentVariables, isVisualEmailBody, renderEmailDocument } from "./email-template-document";
+
 export type EmailTemplateKey = "confirmed" | "maybe" | "declined";
 
 export const EMAIL_TEMPLATE_KEYS: EmailTemplateKey[] = [
@@ -165,7 +167,7 @@ export function isValidEmailButtonUrl(value: string) {
 export function buildEmailHtml(
   bodyHtml: string,
   linkConvite: string,
-  options?: { buttonLabel?: string; logoOrigin?: string },
+  options?: { buttonLabel?: string; logoOrigin?: string; hideFooter?: boolean },
 ) {
   const safeLink = escapeHtml(linkConvite || "");
   let logoUrl = "";
@@ -210,11 +212,9 @@ export function buildEmailHtml(
         buttonLabel +
         "</a></td></tr>"
       : "",
-    '<tr><td style="padding:28px 28px 32px;color:' +
+    options?.hideFooter ? "" : '<tr><td style="padding:28px 28px 32px;color:' +
       MUTED_COLOR +
-      ';font-size:12px;line-height:1.6;border-top:1px solid #f0f0f4;">',
-    "Você está recebendo este e-mail porque está associado a um evento no ConvitePlus. Para gerenciar suas preferências de notificações, acesse sua área de convidado.",
-    "</td></tr>",
+      ';font-size:12px;line-height:1.6;border-top:1px solid #f0f0f4;">Você está recebendo este e-mail porque está associado a um evento no ConvitePlus. Para gerenciar suas preferências de notificações, acesse sua área de convidado.</td></tr>',
     "</table>",
     "</td></tr>",
     "</table>",
@@ -237,9 +237,12 @@ export function validateEmailTemplate(
   type: EmailTemplateKey,
 ) {
   const issues: string[] = [];
+  const visual = isVisualEmailBody(template.body);
+  const document = decodeEmailDocument(template.body);
+  if (visual && !document) issues.push("O conteúdo da mensagem é inválido ou excede o limite permitido.");
   const used = new Set<string>([
     ...collectTemplateVariables(template.subject),
-    ...collectTemplateVariables(template.body),
+    ...(document ? emailDocumentVariables(document) : collectTemplateVariables(template.body)),
   ]);
 
   for (const variable of used) {
@@ -250,9 +253,7 @@ export function validateEmailTemplate(
 
   for (const required of REQUIRED_VARIABLES[type]) {
     if (!used.has(required)) {
-      issues.push(
-        `A variável obrigatória {{${required}}} está ausente do modelo.`,
-      );
+      issues.push(`Inclua a informação obrigatória: ${EMAIL_VARIABLES.find(variable => variable.name === required)?.description ?? required}.`);
     }
   }
 
@@ -279,7 +280,10 @@ export function renderEmailTemplate(
     });
 
   const subject = substitute(template.subject);
-  const text = substitute(template.body);
+  const document = decodeEmailDocument(template.body);
+  if (isVisualEmailBody(template.body) && !document) throw new Error("Modelo visual inválido.");
+  const used = new Set([...collectTemplateVariables(template.subject), ...(document ? emailDocumentVariables(document) : collectTemplateVariables(template.body))]);
+  const text = document ? renderEmailDocument(document, variables).text : substitute(template.body);
 
   const requiredAll = new Set<string>([
     ...REQUIRED_VARIABLES.confirmed,
@@ -288,7 +292,7 @@ export function renderEmailTemplate(
   ]);
   for (const name of requiredAll) {
     if (
-      usedVariable(template, name) &&
+      used.has(name) &&
       !(variables as unknown as Record<string, string>)[name]
     ) {
       throw new Error(
@@ -300,15 +304,12 @@ export function renderEmailTemplate(
   return {
     subject,
     text,
-    html: buildEmailHtml(emailBodyToHtml(text), variables.link_convite, { logoOrigin: variables.link_dashboard || variables.link_convite }),
+    html: document
+      ? buildEmailHtml(renderEmailDocument(document, variables).html, "", { hideFooter: true, logoOrigin: variables.link_dashboard || variables.link_convite })
+      : buildEmailHtml(emailBodyToHtml(text), variables.link_convite, { logoOrigin: variables.link_dashboard || variables.link_convite }),
   };
 }
 
-function usedVariable(template: EmailTemplate, name: string) {
-  return new RegExp(`\\{\\{\\s*${name}\\s*\\}\\}`).test(
-    `${template.subject} ${template.body}`,
-  );
-}
 
 export function resolveEventTemplate(
   event: {
