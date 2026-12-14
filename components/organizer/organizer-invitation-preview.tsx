@@ -1,4 +1,5 @@
 "use client";
+import { ControlButton } from "@/components/ui/controls";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -62,12 +63,12 @@ export function OrganizerInvitationPreview({ event, archived = false }: { event:
     <div ref={actions} className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-[60] flex flex-col items-end gap-2 print:hidden">
       {open && <div id="preview-actions" role="group" aria-label="Ações da prévia" className="flex flex-col items-end gap-2">
         {!archived && <Link href={`${base}/editar`} className={actionClass} title="Editar convite" aria-label="Editar convite"><Pencil aria-hidden="true" className="size-5"/></Link>}
-        <button type="button" className={actionClass} onClick={replayOpening} title="Testar abertura" aria-label="Testar abertura"><RotateCcw aria-hidden="true" className="size-5"/></button>
-        <button type="button" className={actionClass} onClick={testEffect} title="Testar efeito de confirmação" aria-label="Testar efeito de confirmação"><Sparkles aria-hidden="true" className="size-5"/></button>
+        <ControlButton type="button" className={actionClass} onClick={replayOpening} title="Testar abertura" aria-label="Testar abertura"><RotateCcw aria-hidden="true" className="size-5"/></ControlButton>
+        <ControlButton type="button" className={actionClass} onClick={testEffect} title="Testar efeito de confirmação" aria-label="Testar efeito de confirmação"><Sparkles aria-hidden="true" className="size-5"/></ControlButton>
       </div>}
-      <button ref={trigger} type="button" className="grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-xl shadow-primary/25 transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-ring" aria-label={open ? "Fechar opções da prévia" : "Abrir opções da prévia"} aria-expanded={open} aria-controls={open ? "preview-actions" : undefined} title={open ? "Fechar opções" : "Opções da prévia"} onClick={() => setOpen(value => !value)}>
+      <ControlButton ref={trigger} type="button" className="grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-xl shadow-primary/25 transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-ring" aria-label={open ? "Fechar opções da prévia" : "Abrir opções da prévia"} aria-expanded={open} aria-controls={open ? "preview-actions" : undefined} title={open ? "Fechar opções" : "Opções da prévia"} onClick={() => setOpen(value => !value)}>
         {open ? <X aria-hidden="true" className="size-6"/> : <Ellipsis aria-hidden="true" className="size-6"/>}
-      </button>
+      </ControlButton>
     </div>
   </section>;
 }
