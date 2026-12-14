@@ -162,7 +162,7 @@ export function PublicationPaywall({eventId,open,onOpenChange,onPublished,cancel
         {error&&<p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm text-app-danger-ink">{error}</p>}
       </div>
       <div className="cp-publication-actions grid shrink-0 gap-2 border-t border-app-line bg-app-surface px-4 py-3 sm:px-6 sm:py-4">
-        <Link href="/ajuda/publicacao-e-creditos" className="text-center text-xs text-app-brand-ink underline underline-offset-2">Como funciona</Link>
+        <Link href="/ajuda/publicacao-e-creditos" target="_blank" rel="noopener noreferrer" className="text-center text-xs text-app-brand-ink underline underline-offset-2">Como funciona</Link>
         {loading&&!data&&<div aria-hidden="true" className="h-11 animate-pulse rounded-full bg-app-line/70 motion-reduce:animate-none"/>}
         {canCredit&&<Button className="min-h-11" disabled={pending||loading} onClick={()=>void publish("package")}>{pending?<LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none"/>:<Send aria-hidden="true" className="size-4"/>}{pending?"Publicando…":"Confirmar publicação"}</Button>}
         {canMonthly&&<Button className="min-h-11" disabled={pending||loading} onClick={()=>void publish("monthly")}>{pending&&<LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none"/>}{pending?"Publicando…":"Publicar convite"}</Button>}
