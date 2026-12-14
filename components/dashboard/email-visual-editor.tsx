@@ -60,6 +60,7 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
   const changeRef = useRef(onChange);
   useLayoutEffect(() => { changeRef.current = onChange; }, [onChange]);
   const [picker, setPicker] = useState(false);
+  const insertion = useRef<Selection>({ field: "body", from: 1, to: 1 });
   const [targetField, setTargetField] = useState<Selection["field"]>("body");
   const [search, setSearch] = useState("");
   const [buttonDraft, setButtonDraft] = useState<ButtonDraft | null>(null);
@@ -117,7 +118,7 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
     editorProps: {
       attributes: { role: "textbox", "aria-label": "Mensagem do e-mail", "aria-multiline": "true", class: "cp-rich-content prose max-w-none min-h-64 p-3.5 outline-none break-words [&_p]:my-1.5 dark:prose-invert" },
       handleClickOn: (view, _pos, node, nodePos, _event, direct) => {
-        if (!direct || node.type.name !== "emailButton" || disabled) return false;
+        if (!direct || node.type.name !== "emailButton" || !view.editable) return false;
         view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));
         setPicker(false);
         setError("");
@@ -131,37 +132,40 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
     onUpdate: notify,
   });
 
-  useEffect(() => { subject?.setEditable(!disabled, false); body?.setEditable(!disabled, false); }, [subject, body, disabled]);
+  useEffect(() => { subject?.setEditable(!disabled && !picker && !buttonDraft, false); body?.setEditable(!disabled && !picker && !buttonDraft, false); }, [subject, body, disabled, picker, buttonDraft]);
 
   function insertVariable(name: string) {
-    const { field, from, to } = selection.current;
+    const { field, from, to } = insertion.current;
     const editor = field === "subject" ? subject : body;
     if (!editor || disabled) return;
+    editor.setEditable(true, false);
     editor.chain().focus().insertContentAt({ from, to }, { type: "emailVariable", attrs: { name } }).run();
     setPicker(false); setSelectedVariable(null); setSearch("");
   }
   function openPicker() {
-    setButtonDraft(null); setSearch(""); setTargetField(selection.current.field); setPicker(value => !value);
+    if (buttonDraft || disabled) return;
+    setButtonDraft(null); setSearch(""); insertion.current = { ...selection.current }; setTargetField(selection.current.field); setPicker(value => !value);
   }
   function editSelectedVariable() {
-    if (!selectedVariable) return;
+    if (!selectedVariable || buttonDraft || disabled) return;
     selection.current = { field: selectedVariable.field, from: selectedVariable.position, to: selectedVariable.position + 1 };
     openPicker();
   }
   function removeVariable() {
-    if (!selectedVariable) return;
+    if (!selectedVariable || picker || buttonDraft || disabled) return;
     const editor = selectedVariable.field === "subject" ? subject : body;
     editor?.chain().focus().deleteRange({ from: selectedVariable.position, to: selectedVariable.position + 1 }).run();
     setSelectedVariable(null); setPicker(false);
   }
   function openButton(kind: ButtonDraft["kind"]) {
-    if (!body) return;
+    if (!body || buttonDraft || picker || disabled) return;
     if (selection.current.field === "subject") {
       const end = PMSelection.atEnd(body.state.doc);
       selection.current = { field: "body", from: end.from, to: end.to };
       body.view.dispatch(body.state.tr.setSelection(end));
     }
     setPicker(false); setError("");
+    insertion.current = { ...selection.current };
     setButtonDraft(kind === "button" ? { kind, ...defaults } : { kind, label: body.state.doc.textBetween(selection.current.from, selection.current.to, " ") || "Abrir link", href: "" });
   }
   function applyButton() {
@@ -170,13 +174,14 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
     if (!label || label.length > 120 || href.length > 2048 || !safeEmailUrl(href, buttonDraft.kind === "button")) {
       setError("Informe um texto e um endereço válido (http ou https)."); return;
     }
+    body.setEditable(true, false);
     if (buttonDraft.kind === "link") {
-      body.chain().focus().insertContentAt({ from: selection.current.from, to: selection.current.to }, { type: "text", text: label, marks: [{ type: "link", attrs: { href } }] }).run();
+      body.chain().focus().insertContentAt({ from: insertion.current.from, to: insertion.current.to }, { type: "text", text: label, marks: [{ type: "link", attrs: { href } }] }).run();
     } else if (buttonDraft.position !== undefined) {
       const node = body.state.doc.nodeAt(buttonDraft.position);
       if (node?.type.name === "emailButton") body.view.dispatch(body.state.tr.setNodeMarkup(buttonDraft.position, undefined, { label, href }));
     } else {
-      const from = selection.current.from;
+      const from = insertion.current.from;
       const resolved = body.state.doc.resolve(Math.min(from, body.state.doc.content.size));
       // Insert after the current paragraph/list, keeping all existing text intact.
       const position = resolved.depth ? resolved.after(1) : from;
@@ -184,14 +189,23 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
     }
     setButtonDraft(null); setError("");
   }
+  function duplicateButton() {
+    if (!body || buttonDraft?.position === undefined || disabled) return;
+    const { label, href, position } = buttonDraft;
+    if (!label.trim() || !safeEmailUrl(href.trim(), true)) { setError("Revise o texto e o destino do botão."); return; }
+    body.setEditable(true, false);
+    body.chain().focus().insertContentAt(position + 1, [{ type: "emailButton", attrs: { label: label.trim(), href: href.trim() } }, { type: "paragraph" }]).run();
+    setButtonDraft(null);
+  }
   function removeButton() {
     if (!body || buttonDraft?.position === undefined) return;
+    body.setEditable(true, false);
     const node = body.state.doc.nodeAt(buttonDraft.position);
     if (node?.type.name === "emailButton") body.chain().focus().deleteRange({ from: buttonDraft.position, to: buttonDraft.position + node.nodeSize }).run();
     setButtonDraft(null);
   }
   function focusBody() {
-    if (!body) return null;
+    if (!body || picker || buttonDraft || disabled) return null;
     if (selection.current.field === "subject") {
       const end = PMSelection.atEnd(body.state.doc);
       body.view.dispatch(body.state.tr.setSelection(end));
@@ -236,7 +250,7 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
           {buttonDraft.kind === "button" && <label className="block space-y-1 text-xs font-medium">Para onde leva?<ControlSelect aria-label="Destino do botão" className="min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm" value={destination} onChange={e => setButtonDraft({ ...buttonDraft, href: e.target.value === "custom" ? "" : e.target.value })}>{linkChoices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}<option value="custom">Usar outro link</option></ControlSelect></label>}
           {(destination === "custom" || buttonDraft.kind === "link") && <label className="block space-y-1 text-xs font-medium">Endereço do link<ControlInput type="url" inputMode="url" className="h-10 w-full" placeholder="https://..." maxLength={2048} value={buttonDraft.href} onChange={e => setButtonDraft({ ...buttonDraft, href: e.target.value })} /></label>}
           {error && <p role="alert" className="text-xs text-app-danger-ink">{error}</p>}
-          <div className="flex flex-wrap items-center justify-end gap-2">{buttonDraft.position !== undefined && <Button type="button" variant="ghost" className="mr-auto" onClick={removeButton}><Trash2 /> Excluir</Button>}<Button type="button" variant="ghost" onClick={() => setButtonDraft(null)}>Cancelar</Button><Button type="button" onClick={applyButton}>Aplicar</Button></div>
+          <div className="flex flex-wrap items-center justify-end gap-2">{buttonDraft.position !== undefined && <Button type="button" variant="ghost" className="mr-auto" onClick={removeButton}><Trash2 /> Excluir</Button>}{buttonDraft.position !== undefined && <Button type="button" variant="ghost" onClick={duplicateButton}>Duplicar</Button>}<Button type="button" variant="ghost" onClick={() => setButtonDraft(null)}>Cancelar</Button><Button type="button" onClick={applyButton}>Aplicar</Button></div>
         </section>}
         <EditorContent editor={body} />
       </div>
