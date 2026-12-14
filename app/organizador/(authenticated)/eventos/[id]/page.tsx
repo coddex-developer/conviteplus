@@ -28,7 +28,7 @@ async function OrganizerEventDetail({ params }: Props) {
     return <AppPage as="section" className="space-y-6"><PageHeader title={event.eventName} description="Acompanhe a preparação, as inscrições e as entradas." /><EventNextSteps input={data.journey} /><TicketEventDashboard eventId={id} organizationId={String(scope.organizationId)} /><OrganizerEventOverviewActions data={data} /></AppPage>;
   }
   const data = await organizerEventReport(id);
-  return <EventDetailClient eventId={id} organizer publicationStatus={publicationStatus} publicInvitationHref={publicationStatus === "published" ? `/convite/${encodeURIComponent(id)}?token=${encodeURIComponent(createInvitationToken(id))}` : undefined} organizerIntro={publicationStatus === "published" || publicationStatus === "archived" ? undefined : <EventNextSteps input={data.journey} />} organizerActions={<OrganizerEventOverviewActions data={data} />} />;
+  return <EventDetailClient eventId={id} organizer publicationStatus={publicationStatus} publicInvitationHref={publicationStatus === "published" ? `/convite/${encodeURIComponent(id)}?token=${encodeURIComponent(createInvitationToken(id))}` : undefined} organizerIntro={publicationStatus === "published" || publicationStatus === "archived" ? undefined : <EventNextSteps input={data.journey} />} organizerActions={<OrganizerEventOverviewActions data={data} settings />} />;
 }
 
 export default function Page({ params }: Props) {
