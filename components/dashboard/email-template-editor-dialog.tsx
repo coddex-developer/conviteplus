@@ -120,7 +120,7 @@ export function EmailTemplateEditorDialog({ templateKey, initialTemplate, variab
             <p role="alert" className="text-sm">Não foi possível abrir este modelo com segurança. Você pode cancelar para preservar o conteúdo salvo ou restaurar o modelo padrão.</p>
             <Button type="button" variant="outline" onClick={() => void restore()}>Restaurar padrão</Button>
           </div>}
-          {issues.length > 0 && <div role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-sm">
+          {issues.length > 0 && <div role="alert" className="mt-3 rounded-xl border border-app-line bg-app-danger-soft text-app-danger-ink p-3 text-sm">
             <p className="font-semibold">Revise antes de salvar</p>
             <ul className="mt-1 list-disc space-y-1 pl-5">{issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul>
           </div>}
