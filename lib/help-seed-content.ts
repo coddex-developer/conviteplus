@@ -452,5 +452,49 @@ export const extraHelpArticles: HelpArticle[] = [
     "state": "published",
     "featured": false,
     "sortOrder": 50
+  },
+  {
+    "category": "organizadores",
+    "slug": "participacao-assistida-convidados",
+    "title": "Como cadastrar e confirmar convidados sem conta",
+    "summary": "Inclua pessoas que não usam internet, registre respostas e acompanhe a participação sem exigir um e-mail.",
+    "keywords": "idosos acessibilidade cadastro manual confirmação assistida telefone whatsapp acompanhantes conta presença",
+    "body": "## Participar do evento não exige ter uma conta\n\nO cadastro na lista de convidados é diferente do cadastro de uma conta no ConvitePlus. Uma pessoa pode participar normalmente, mesmo sem e-mail, celular ou acesso à internet. Para entrar na área digital, ela precisa verificar seu e-mail ou usar o Google, quando disponível.\n\n## Como cadastrar\n\n1. Abra **Meus eventos**, escolha o evento publicado e acesse **Convidados**.\n2. Abra **Adicionar convidado** e informe o nome completo. O telefone/WhatsApp é opcional e serve apenas para contato.\n3. Escolha **Pendente**, **Vou**, **Talvez** ou **Não vou**, de acordo com a resposta recebida.\n4. Se confirmou presença, registre os acompanhantes adultos e crianças permitidos pelo evento. O convidado principal não entra na quantidade de acompanhantes.\n5. Informe se recebeu a confirmação por ligação, WhatsApp, pessoalmente ou outro meio. Se houver perguntas personalizadas, registre as respostas fornecidas. Use a observação interna somente quando necessário.\n6. Salve. A lista indica a origem da resposta e se há uma conta vinculada.\n\n## Exemplo: uma pessoa idosa que confirmou por telefone\n\nDona Maria diz que vai à festa com um acompanhante adulto. Cadastre o nome, selecione **Vou**, informe um adulto acompanhante e escolha **Ligação**. Não invente endereço de e-mail nem crie uma conta em nome dela. O registro conta como duas pessoas, respeitando a capacidade do evento.\n\n## O que os estados significam\n\n| Indicação | Significado |\n| --- | --- |\n| Pendente | Ainda não há resposta |\n| Vou | Presença confirmada |\n| Talvez | Resposta incerta |\n| Não vou | Não comparecerá |\n| Sem conta vinculada | Cadastro do evento, sem acesso digital associado |\n| Conta vinculada | Uma conta autenticada foi associada ao cadastro |\n\nA situação da presença e a vinculação são independentes. Enquanto não houver conta vinculada, o organizador pode registrar e corrigir a resposta. Depois do vínculo, a resposta passa a ser gerenciada pelo convidado conforme as regras do evento.\n\n## Próximos passos\n\n- Se a pessoa quiser acesso digital, veja [como vincular uma conta posteriormente](/ajuda/vincular-convidado-manual).\n- Para reservar em nome dela, consulte [reservas assistidas de presentes](/ajuda/reserva-assistida-presentes).\n- No dia do evento, consulte [registro de chegada pelo nome](/ajuda/registrar-chegada-convidados).\n\nNão compartilhe a lista nem suas observações internas com pessoas sem autorização. Os limites do plano continuam valendo.",
+    "state": "published",
+    "featured": true,
+    "sortOrder": 32
+  },
+  {
+    "category": "organizadores",
+    "slug": "vincular-convidado-manual",
+    "title": "Como vincular uma conta a um convidado cadastrado manualmente",
+    "summary": "Compartilhe um convite individual com segurança e aproveite o cadastro já existente, mesmo sem saber o e-mail da pessoa.",
+    "keywords": "link individual vinculação cadastro manual email whatsapp google expiração revogar duplicidade",
+    "body": "## Quando usar o convite individual\n\nSe já cadastrou a pessoa manualmente e ela deseja responder pela internet, use o **Convite individual** desse cadastro, quando a emissão estiver disponível. O link geral não identifica o registro manual e pode causar uma entrada adicional.\n\n## Passo a passo\n\n1. No evento publicado, abra **Convidados** e localize a pessoa.\n2. Abra **Convite individual**. Se souber o e-mail correto, preencha-o. Caso contrário, deixe vazio para um convidado sem conta vinculada.\n3. Defina a validade. Links com destinatário definido aceitam até 90 dias; sem e-mail definido, até sete dias.\n4. Gere o link e copie-o ou use **Enviar pelo WhatsApp**, quando houver um número de celular válido. O botão abre o WhatsApp para compartilhamento; o ConvitePlus não envia a mensagem sozinho.\n5. A pessoa abre o link completo, autentica-se com e-mail verificado (ou Google, quando disponível) e registra sua resposta. A conta fica associada ao cadastro original.\n6. Consulte o estado **Conta vinculada** na lista e a notificação de vinculação.\n\n## Cuidados com links privados\n\n**Prefira definir o e-mail do destinatário sempre que souber o endereço correto.** Sem e-mail definido, o link funciona como uma credencial privada: a primeira conta verificada que concluir a vinculação pode assumir aquele cadastro. Envie diretamente à pessoa, nunca a grupos, redes sociais ou listas públicas.\n\nGerar outro link invalida o anterior. Use **Revogar link** se perder o controle sobre o compartilhamento. Revogar um link não desvincula uma conta já associada. Se uma conta incorreta tiver sido vinculada, procure o suporte antes de excluir ou recriar o cadastro.\n\n## Se a presença já foi registrada\n\nQuando o evento permite alterações, o convidado pode atualizar sua resposta ao vincular a conta. Se as alterações estiverem desativadas e já houver resposta registrada, ela será mantida. Reservas de presentes assistidas acompanham o cadastro após a vinculação.\n\nSe a pessoa já respondeu pelo link geral com sua conta, não tente criar outra conta. Revise a lista e peça orientação ao suporte para resolver registros duplicados. A plataforma não realiza fusões automáticas de cadastros.\n\nA vinculação depende de publicação ativa, convite válido, prazo de confirmação aberto e autenticação. Não é necessário criar senha ou contratar SMS.",
+    "state": "published",
+    "featured": false,
+    "sortOrder": 33
+  },
+  {
+    "category": "organizadores",
+    "slug": "reserva-assistida-presentes",
+    "title": "Como reservar presentes para convidados sem conta",
+    "summary": "Registre reservas em nome de pessoas cadastradas manualmente e acompanhe quem entregou cada presente.",
+    "keywords": "presente reserva assistida convidado manual cancelar entrega recebido pix disponibilidade",
+    "body": "## Registrar uma reserva\n\n1. Abra o evento publicado com a lista de presentes ativada.\n2. Acesse **Lista de presentes**. No menu de ações de um presente físico disponível, escolha **Reservar para convidado**.\n3. Busque o nome e selecione uma pessoa cadastrada nesse evento, sem conta vinculada e que não tenha recusado a participação.\n4. Confirme a reserva. A lista desconta uma unidade da disponibilidade e indica o nome, a data e a origem assistida do registro.\n\nSe a pessoa não aparecer, cadastre-a primeiro em **Convidados**. A busca mostra até 30 resultados de cada vez; digite o nome para localizar o cadastro correto.\n\n## Acompanhar e corrigir\n\n- A unidade reservada deixa de estar disponível para outras pessoas; quando todas as unidades estiverem comprometidas, o card público mostra a situação de indisponibilidade.\n- Use **Confirmar recebido** quando o presente chegar. Essa ação registra a entrega e não libera a unidade para uma nova reserva.\n- Use **Liberar reserva** para desfazer uma reserva assistida que ainda não esteja associada a uma conta. Depois da vinculação, o convidado pode gerenciar sua reserva conforme as regras do evento.\n- O sistema verifica a quantidade disponível e impede duas reservas do mesmo presente pelo mesmo cadastro assistido.\n\nContribuições Pix são transferências diretas: não há reserva física nem confirmação automática de pagamento por esse fluxo. Os nomes e dados das reservas são restritos ao painel do organizador.",
+    "state": "published",
+    "featured": false,
+    "sortOrder": 34
+  },
+  {
+    "category": "organizadores",
+    "slug": "registrar-chegada-convidados",
+    "title": "Como registrar a chegada de convidados pelo nome",
+    "summary": "Use a lista do evento para registrar quem chegou, sem exigir celular, código QR ou conta digital.",
+    "keywords": "portaria chegada check-in presença nome lista convidados manual desfazer",
+    "body": "## No dia do evento\n\n1. Abra o evento publicado e ativo, entre em **Convidados** e use a busca pelo nome.\n2. Confira se a pessoa está na situação **Vou**. Se ela não possui conta e ainda está pendente, registre a confirmação assistida antes de marcar a chegada.\n3. Clique em **Registrar chegada**. A lista exibirá a data e o horário do registro.\n4. Se registrou a chegada da pessoa errada, use **Desfazer chegada**.\n\nA chegada é independente da confirmação de presença: confirmar que alguém pretende ir não significa que a pessoa já chegou. O registro é feito para o convidado principal, não individualmente para cada acompanhante. Não registra pagamento, emissão de ingresso ou validação de QR Code.\n\nEste recurso pertence à lista tradicional de convidados; eventos com ingressos possuem um fluxo de portaria próprio. O organizador não precisa criar contas para pessoas que não usam internet.",
+    "state": "published",
+    "featured": false,
+    "sortOrder": 35
   }
 ];
