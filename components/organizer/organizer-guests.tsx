@@ -5,7 +5,8 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { IndividualInvitationControls } from "@/components/organizer/individual-invitation-controls";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Info, Link2, UserRoundPlus } from "lucide-react";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -14,11 +15,16 @@ import type { GuestStatus } from "@/lib/event-management-types";
 
 const labels: Record<GuestStatus, string> = { pending: "Pendente", confirmed: "Vou", maybe: "Talvez", declined: "Não vou" };
 
-type GuestRow = { id: string; name: string; phone: string; status: GuestStatus; companionCount: number; childCompanionCount?: number; linked: boolean; answers?: Record<string, string> };
+type Question = { id: string; prompt: string; type?: string; options?: string[]; required?: boolean };
+const channels = { phone: "Ligação", whatsapp: "WhatsApp", person: "Pessoalmente", other: "Outro meio" } as const;
+type Channel = keyof typeof channels;
+type GuestRow = { id: string; name: string; phone: string; status: GuestStatus; companionCount: number; childCompanionCount?: number; linked: boolean; assistedChannel?: Channel | null; assistedAt?: string | null; assistedNote?: string; respondedOnline?: boolean; answers?: Record<string, string> };
 
-function GuestForm({ eventId, row }: { eventId: string; row?: GuestRow }) {
+function GuestForm({ eventId, row, allowCompanions, maxCompanionsPerGuest, questions, invitationsEnabled }: { eventId: string; row?: GuestRow; allowCompanions: boolean; maxCompanionsPerGuest: number | null; questions: Question[]; invitationsEnabled: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  const [status,setStatus]=useState<GuestStatus>(row?.status ?? "pending");
+  const [added,setAdded]=useState<{id:string;name:string;phone:string}|null>(null);
   const prefix = row?.id ?? "novo";
   const endpoint = `/api/organizador/eventos/${eventId}/convidados${row ? `?convidado=${row.id}` : ""}`;
 
@@ -34,13 +40,14 @@ function GuestForm({ eventId, row }: { eventId: string; row?: GuestRow }) {
         body: JSON.stringify({
           name: data.get("name"),
           phone: String(data.get("phone") ?? "").trim() || null,
-          status: data.get("status") ?? row?.status ?? "pending",
+          status: row?.linked ? row.status : status,
+          ...(!row?.linked && status!=="pending" ? { companionCount: status==="confirmed" ? Number(data.get("adults")??0)+Number(data.get("children")??0):0, childCompanionCount: status==="confirmed"?Number(data.get("children")??0):0, assistedChannel: data.get("channel")||"other", assistedNote: String(data.get("note")??""), ...(questions.length&&status==="confirmed"?{answers:Object.fromEntries(questions.map(q=>[q.id,String(data.get("answer-"+q.id)??"")]))}:{}) } : {}),
         }),
       });
       if (response.status === 401) { router.replace("/entrar"); return; }
-      const result = await response.json() as { message?: string };
+      const result = await response.json() as { message?: string; id?: string };
       if (!response.ok) throw new Error(result.message ?? "Não foi possível salvar.");
-      if (!row) form.reset();
+      if (!row) { if(result.id)setAdded({id:result.id,name:String(data.get("name")),phone:String(data.get("phone")??"")}); form.reset(); setStatus("pending"); }
       toast.success(row ? "Convidado atualizado" : "Convidado adicionado");
       router.refresh();
     } catch (error) {
@@ -50,23 +57,40 @@ function GuestForm({ eventId, row }: { eventId: string; row?: GuestRow }) {
     }
   }
 
+  if (added) return <div className="space-y-3">
+    <div className="rounded-app-lg bg-app-success-soft p-3 text-app-success-ink"><p className="font-semibold">{added.name} está na lista!</p><p className="mt-1 text-sm">A pessoa não precisa ter uma conta para participar. {invitationsEnabled?"Se desejar, envie um convite individual para vincular a conta depois.": "Você pode registrar a presença manualmente."}</p></div>
+    {invitationsEnabled&&<IndividualInvitationControls eventId={eventId} guestId={added.id} phone={added.phone}/>}
+    <Button type="button" variant="outline" onClick={()=>setAdded(null)}>Adicionar outro convidado</Button>
+  </div>;
+
   return (
     <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
-      <Field htmlFor={`${prefix}-name`} label="Nome" required>
+      <Field htmlFor={`${prefix}-name`} label="Nome completo" required>
         <Input id={`${prefix}-name`} name="name" required minLength={2} maxLength={100} defaultValue={row?.name} />
       </Field>
-      <Field htmlFor={`${prefix}-phone`} label="Telefone">
+      <Field htmlFor={`${prefix}-phone`} label="Telefone / WhatsApp (opcional)">
         <Input id={`${prefix}-phone`} name="phone" type="tel" defaultValue={row?.phone} />
       </Field>
       {row?.linked ? (
         <p className="self-center text-sm text-app-ink-muted">Presença atualizada pelo próprio convidado.</p>
       ) : (
         <Field htmlFor={`${prefix}-status`} label="Resposta">
-          <Select id={`${prefix}-status`} name="status" defaultValue={row?.status ?? "pending"}>
+          <Select id={`${prefix}-status`} name="status" value={status} onChange={event=>setStatus(event.target.value as GuestStatus)}>
             {Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </Select>
         </Field>
       )}
+      {!row?.linked&&status!=="pending"&&<>
+        {status==="confirmed"&&allowCompanions&&<div className="grid grid-cols-2 gap-2 sm:col-span-3">
+          <Field htmlFor={prefix+"-adults"} label="Adultos acompanhantes"><Input id={prefix+"-adults"} name="adults" type="number" inputMode="numeric" min={0} max={maxCompanionsPerGuest??10000} defaultValue={Math.max(0,(row?.companionCount??0)-(row?.childCompanionCount??0))}/></Field>
+          <Field htmlFor={prefix+"-children"} label="Crianças acompanhantes"><Input id={prefix+"-children"} name="children" type="number" inputMode="numeric" min={0} max={maxCompanionsPerGuest??10000} defaultValue={row?.childCompanionCount??0}/></Field>
+          {maxCompanionsPerGuest!==null&&<p className="col-span-2 text-xs text-app-ink-muted">Limite: {maxCompanionsPerGuest} acompanhantes além do convidado.</p>}
+        </div>}
+        <Field className="sm:col-span-3" htmlFor={prefix+"-channel"} label="Confirmação recebida por"><Select id={prefix+"-channel"} name="channel" defaultValue={row?.assistedChannel??"other"}>{Object.entries(channels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</Select></Field>
+        <Field className="sm:col-span-3" htmlFor={prefix+"-note"} label="Observação interna (opcional)"><Textarea id={prefix+"-note"} name="note" maxLength={300} rows={2} defaultValue={row?.assistedNote}/></Field>
+        {status==="confirmed"&&questions.map(q=><Field key={q.id} className="sm:col-span-3" htmlFor={prefix+"-answer-"+q.id} label={q.prompt}>{q.type==="choice"?<Select id={prefix+"-answer-"+q.id} name={"answer-"+q.id} defaultValue={row?.answers?.[q.id]??""}><option value="">Não informado</option>{q.options?.map(option=><option key={option} value={option}>{option}</option>)}</Select>:<Input id={prefix+"-answer-"+q.id} name={"answer-"+q.id} maxLength={500} defaultValue={row?.answers?.[q.id]??""}/>}</Field>)}
+      </>}
+      {!row&&<p className="flex gap-2 rounded-app-lg bg-app-surface-muted p-3 text-sm text-app-ink-muted sm:col-span-3"><Info className="mt-0.5 size-4 shrink-0" aria-hidden="true"/> Basta informar o nome. Registre a presença aqui se a pessoa não usa internet. O telefone é apenas para contato; o login continua por e-mail.</p>}
       <div className="sm:col-span-3">
         <Button type="submit" disabled={pending} className="min-h-11">{pending ? "Salvando…" : row ? "Salvar convidado" : "Adicionar convidado"}</Button>
       </div>
@@ -113,16 +137,16 @@ function GuestRemoval({ eventId, row }: { eventId: string; row: GuestRow }) {
   );
 }
 
-export function OrganizerGuests({ eventId, guests, archived, invitationsEnabled, questions = [] }: {
+export function OrganizerGuests({ eventId, guests, archived, invitationsEnabled, questions = [], allowCompanions = false, maxCompanionsPerGuest = null }: {
   eventId: string; guests: GuestRow[]; archived: boolean; invitationsEnabled: boolean;
-  questions?: { id: string; prompt: string }[];
+  questions?: Question[]; allowCompanions?: boolean; maxCompanionsPerGuest?: number | null;
 }) {
   return (
     <div className="space-y-5">
       {!archived && (
         <details className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
-          <summary className="cursor-pointer font-heading font-semibold">Adicionar convidado</summary>
-          <div className="mt-4"><GuestForm eventId={eventId} /></div>
+          <summary className="cursor-pointer font-heading font-semibold"><span className="inline-flex items-center gap-2"><UserRoundPlus className="size-4" aria-hidden="true"/> Adicionar convidado</span></summary>
+          <div className="mt-4"><GuestForm eventId={eventId} questions={questions} allowCompanions={allowCompanions} maxCompanionsPerGuest={maxCompanionsPerGuest} invitationsEnabled={invitationsEnabled}/></div>
         </details>
       )}
       {guests.length > 0 && (
@@ -136,6 +160,8 @@ export function OrganizerGuests({ eventId, guests, archived, invitationsEnabled,
                 </div>
                 {!archived && <GuestRemoval eventId={eventId} row={row} />}
               </div>
+              <p className="flex flex-wrap items-center gap-2 text-xs text-app-ink-muted"><Link2 aria-hidden="true" className="size-3.5"/>{row.linked?"Conta vinculada":"Sem conta vinculada"}{row.status!=="pending"&&<span>· {row.assistedChannel?"Registrado pelo organizador via "+channels[row.assistedChannel]:row.respondedOnline?"Respondido pelo convidado":!row.linked?"Registro manual":"Resposta registrada"}</span>}</p>
+              {row.assistedNote&&<p className="break-words text-xs text-app-ink-muted">Observação interna: {row.assistedNote}</p>}
               {Object.keys(row.answers ?? {}).length > 0 && (
                 <dl className="grid gap-2 rounded-xl bg-app-surface-muted/60 p-3 text-sm">
                   {Object.entries(row.answers ?? {}).map(([questionId, answer]) => (
@@ -148,11 +174,11 @@ export function OrganizerGuests({ eventId, guests, archived, invitationsEnabled,
               )}
               {!archived && (
                 <details>
-                  <summary className="cursor-pointer text-sm font-medium text-app-brand-ink">Editar dados de {row.name}</summary>
-                  <div className="mt-4"><GuestForm eventId={eventId} row={row} /></div>
+                  <summary className="cursor-pointer text-sm font-medium text-app-brand-ink">{row.linked?"Editar dados":"Registrar presença / editar"}</summary>
+                  <div className="mt-4"><GuestForm eventId={eventId} row={row} questions={questions} allowCompanions={allowCompanions} maxCompanionsPerGuest={maxCompanionsPerGuest} invitationsEnabled={invitationsEnabled}/></div>
                 </details>
               )}
-              {invitationsEnabled && <IndividualInvitationControls eventId={eventId} guestId={row.id} />}
+              {invitationsEnabled && <IndividualInvitationControls eventId={eventId} guestId={row.id} phone={row.phone} linked={row.linked}/>}
             </li>
           ))}
         </ul>
