@@ -6,8 +6,11 @@ const schema = new mongoose.Schema<HelpArticle>({
   slug: { type: String, required: true, unique: true },
   title: { type: String, required: true },
   summary: { type: String, required: true },
-  category: { type: String, enum: ["organizadores", "convidados", "perguntas"], required: true },
+  category: { type: String, enum: ["organizadores", "estudio", "publicacao", "convidados", "financeiro", "conta", "aplicativo", "problemas", "perguntas"], required: true },
   body: { type: String, required: true },
+  keywords: { type: String, default: "" },
+  featured: { type: Boolean, default: false },
+  sortOrder: { type: Number, default: 100 },
   state: { type: String, enum: ["draft", "published", "archived"], required: true },
 }, { timestamps: true });
 
