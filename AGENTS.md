@@ -28,3 +28,31 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, from this file's directory run `npx --no-install next internal agent-feedback-instructions` once without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+
+## ConvitePlus — governança obrigatória
+
+### Coordenação e custo
+O agente principal atua como orquestrador. Antes de editar, identifique o fluxo real, a arquitetura existente, os perfis afetados (administrador, organizador, convidado e público), os contratos de API, os testes e os componentes reutilizáveis. Tarefa simples: execute diretamente. Delegue explicitamente a especialistas de .codex/agents apenas se a divisão reduzir risco, retrabalho ou tempo. Limite a dois subagentes simultâneos, com escopos e arquivos não sobrepostos; não delegue recursivamente. Reutilize achados, leia arquivos relevantes e peça resultados curtos com evidências, não transcrições. Aguarde dependências antes de integrar. O orquestrador decide a integração e responde pela validação; nenhum especialista pode publicar ou mesclar autonomamente.
+
+- Mudança visual transversal ou novo padrão: ui_ux define o padrão primeiro; frontend implementa; quality_security revisa riscos materiais.
+- API, persistência ou regra de negócio: backend_api; coordene frontend apenas se houver impacto no contrato ou na interface.
+- Segurança, autorização, pagamentos, dados, concorrência, regressões ou mudanças transversais: revisão independente por quality_security antes de concluir.
+- Marketing, preços, conversão e comunicação: marketing_sales apenas quando pertinentes; não alterar preços, publicar campanhas ou assumir compromissos sem autorização.
+- Correção pequena: não criar uma equipe completa. Use as mesmas normas e testes proporcionais ao risco.
+
+### Engenharia (todos os desenvolvedores)
+- TypeScript rigoroso; não introduzir any, casts inseguros, supressões de lint ou erros de tipo para mascarar problemas. Validar dados externos nas fronteiras, preferindo os utilitários e schemas existentes.
+- Separar UI, domínio, persistência e contratos; reutilizar componentes e funções existentes, preservar contratos e permissões por perfil. Preferir soluções simples, sem abstração prematura, duplicação ou crescimento artificial de arquivos.
+- Ao substituir código, verificar referências estáticas e dinâmicas, convenções de rotas Next.js, feature flags, tarefas agendadas, migrações e integrações antes de remover a implementação antiga. Não deixar código morto, páginas órfãs, imports, variáveis ou dependências comprovadamente inúteis. Não confundir código desativado intencionalmente com código morto.
+- Antes de implementar lógica complexa, verificar package.json e lockfile. Preferir biblioteca existente ou solução consolidada se reduzir complexidade real; avaliar manutenção, segurança, licença comercial, compatibilidade Next/React/TypeScript, tamanho e SSR. Não instalar dependências duplicadas ou desnecessárias; justificar adições e atualizar lockfile.
+- Preservar os modelos de convite aprovados, dados de usuários, autenticação, pagamentos e flags de ingressos. Não abrir vendas nem alterar ambiente de produção sem autorização específica.
+
+### Design System e interface
+- Usar componentes em components/ui, tokens semânticos existentes, controles compartilhados e documentação em docs/redefinicao. Mesma entidade, mesma estrutura visual base em todos os painéis: cards/listas de eventos, campos, modais, calendários, filtros, navegação, estados vazios, loading, erros e feedback. Variantes apenas quando o contexto justificar; ações e dados dependem das permissões de cada perfil.
+- Preservar identidade aprovada, tema claro/escuro, hierarquia, espaçamento, tipografia e ícones consistentes; evitar títulos e marcas redundantes, botões duplicados e poluição visual. Não usar alertas nativos nem reinventar controles existentes.
+- Testar celular, tablet e desktop, teclado, foco, contraste, nomes acessíveis e ausência de overflow; usar evidência visual quando disponível. Não alterar a arte dos modelos de convite como efeito colateral.
+- Prioridade da auditoria inicial: comparar admin/eventos, organizador/eventos e convidado/convites; mapear divergências e consolidar uma base de apresentação tipada, sem unificar permissões ou regras de negócio. Depois estender às demais rotas.
+
+### Critérios de entrega
+Antes de concluir, revisar o diff, verificar duplicações/código morto e executar os comandos aplicáveis: npm run lint, npm run typecheck, npm test, npm run build e testes Playwright relevantes. Reaproveitar scripts e workflows existentes; para UI, considerar scripts/audit-form-controls.mjs e testes da fundação visual. Testes dependentes de banco/credenciais devem usar ambiente isolado, nunca produção. Não alegar que testes passaram se não executados. Registrar comandos, resultados, evidência, pendências e riscos; bloquear aprovação diante de regressão relevante ou verificação obrigatória não satisfeita. Não publicar nem mesclar sem autorização aplicável.
