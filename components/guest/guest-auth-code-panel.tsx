@@ -99,7 +99,7 @@ export function GuestAuthCodePanel({
 
         <Button
           className="h-11 w-full"
-          disabled={submitting || codeExpired || code.length !== 6}
+          disabled={submitting || resending || codeExpired || code.length !== 6}
           size="lg"
           type="submit"
         >
