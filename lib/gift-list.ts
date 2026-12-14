@@ -33,8 +33,8 @@ export async function readGiftList(eventId: string, accountId?: string, organize
     quantity: item.quantity, received: item.received, reserved: item.reservations.length,
     available: item.quantity - item.received - item.reservations.length,
     mine: Boolean(accountId && item.reservations.some((row) => String(row.accountId) === accountId)),
-    reservations: organizer ? item.reservations.map((row) => ({ id: String(row._id), name: row.guestName })) : [],
-    receivedFrom: organizer ? (item.receivedFrom ?? []).map((row) => ({ id: String(row._id), name: row.guestName })) : [],
+    reservations: organizer ? item.reservations.map((row) => ({ id: String(row._id), name: row.guestName, assisted: row.assisted === true, canRelease: row.assisted === true && !row.accountId, reservedAt: row.reservedAt instanceof Date ? row.reservedAt.toISOString() : null })) : [],
+    receivedFrom: organizer ? (item.receivedFrom ?? []).map((row) => ({ id: String(row._id), name: row.guestName, assisted: row.assisted === true, canRelease: row.assisted === true && !row.accountId, reservedAt: row.reservedAt instanceof Date ? row.reservedAt.toISOString() : null })) : [],
   }));
 }
 
