@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -15,6 +16,7 @@ import { readBrandSettings } from "@/lib/brand-logo";
 import { DEFAULT_BRAND_NAME } from "@/lib/brand-presentation";
 
 export async function generateMetadata(): Promise<Metadata> {
+  await connection();
   const origin=publicSiteOrigin();
   let name=DEFAULT_BRAND_NAME;try{name=(await readBrandSettings()).presentation.name??name;}catch{/* Keep fallback available. */}
   const homeTitle="Convites digitais interativos com confirmação de presença | "+name;
