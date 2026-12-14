@@ -11,9 +11,9 @@ type Props = { params: Promise<{ id: string }> };
 async function Gifts({ params }: Props) {
   const { id } = await params;
   const event = await getOrganizerPageEvent(id);
-  return <AppPage as="section" className="space-y-5">
-    <PageHeader eyebrow="Celebração" title="Lista de presentes" description="Organize itens, reservas e recebimentos do evento." />
-    <p className="text-sm text-app-ink-muted">Confirme o recebimento dos presentes físicos quando eles chegarem. Contribuições Pix são transferidas diretamente e não têm confirmação automática nesta lista.</p>
+  return <AppPage as="section" className="min-w-0 space-y-4">
+    <PageHeader title="Lista de presentes" />
+    <p className="text-sm text-app-ink-muted">Confirme a entrega dos presentes físicos. O Pix é transferido diretamente, sem confirmação automática.</p>
     <OrganizerGifts eventId={id} archived={Boolean(event.archivedAt)} items={await readGiftList(id, undefined, true)} />
   </AppPage>;
 }

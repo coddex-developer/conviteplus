@@ -3,7 +3,7 @@ import {useConfirmAction} from "@/components/ui/use-confirm-action";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, Clock3, Gift, MoreHorizontal, Plus, Search, UserRound } from "lucide-react";
+import { Check, Clock3, Gift, MoreHorizontal, Plus, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { type GiftItem } from "@/components/gift-list";
 import { GiftTypeIcon } from "@/components/gift-type-icon";
@@ -45,50 +45,50 @@ export function OrganizerGifts({ eventId, items, archived }: { eventId: string; 
   }
 
 
-  return <div className="space-y-5">
+  return <div className="min-w-0 space-y-4">
     <div className="grid grid-cols-3 gap-2 sm:gap-3">
-      {([["available","Disponíveis",Gift],["reserved","Reservados",Clock3],["received","Recebidos",Check]] as const).map(([key,label,Icon])=><Button key={key} type="button" variant="outline" aria-pressed={filter===key} onClick={()=>setFilter(filter===key?"all":key)} className={"h-auto min-w-0 flex-col items-start whitespace-normal rounded-app-xl bg-app-surface p-3 text-left sm:p-4 "+(filter===key?"border-app-brand ring-1 ring-app-brand":"border-app-line")}>
+      {([["available","Disponíveis",Gift],["reserved","Reservados",Clock3],["received","Recebidos",Check]] as const).map(([key,label,Icon])=><Button key={key} type="button" variant="outline" aria-pressed={filter===key} onClick={()=>setFilter(filter===key?"all":key)} className={"h-auto! min-w-0 flex-col items-start gap-1.5 whitespace-normal! rounded-xl! bg-app-surface px-2.5 py-3 text-left sm:p-4 "+(filter===key?"border-app-brand ring-1 ring-app-brand":"border-app-line")}>
         <Icon aria-hidden="true" className="size-4 text-app-ink-muted"/>
         <strong className="font-heading text-xl tabular-nums sm:text-2xl">{totals[key]}</strong>
-        <span className="break-words text-xs text-app-ink-muted">{label}</span>
+        <span className="w-full break-words text-xs font-medium leading-tight text-app-ink-muted">{label}</span>
       </Button>)}
     </div>
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="relative min-w-0 flex-1 basis-48"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-app-ink-muted"/><Input aria-label="Buscar presente ou convidado" placeholder="Buscar presente ou convidado" className="pl-9" value={query} onChange={event=>setQuery(event.target.value)}/></label>
-      {!archived&&<Button type="button" disabled={pending||items.length>=100} onClick={()=>setEditor({})}><Plus/>Adicionar presente</Button>}
+    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1"><Input aria-label="Buscar presente ou convidado" placeholder="Buscar presentes ou convidados" className="min-w-0 w-full h-11!" value={query} onChange={event=>setQuery(event.target.value)}/></div>
+      {!archived&&<Button type="button" className="h-11! w-full sm:w-auto" disabled={pending||items.length>=100} onClick={()=>setEditor({})}><Plus aria-hidden="true"/>Adicionar presente</Button>}
     </div>
-    <div role="group" aria-label="Filtrar presentes" className="flex flex-wrap gap-1.5">
-      {([["all","Todos"],["available","Disponíveis"],["reserved","Reservados"],["received","Recebidos"],["pix","Pix"]] as const).map(([key,label])=><Button key={key} size="sm" variant={filter===key?"default":"outline"} type="button" aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}</Button>)}
+    <div role="group" aria-label="Filtrar presentes" className="flex min-w-0 flex-wrap gap-1.5">
+      {([["all","Todos"],["available","Disponíveis"],["reserved","Reservados"],["received","Recebidos"],["pix","Pix"]] as const).map(([key,label])=><Button key={key} size="sm" variant={filter===key?"default":"outline"} type="button" aria-pressed={filter===key} className="h-9! max-w-full rounded-lg! px-2.5" onClick={()=>setFilter(key)}>{label}</Button>)}
     </div>
     {message&&<p role="status" className="text-sm">{message}</p>}
     {!items.length&&<p className="rounded-xl border border-dashed border-app-line p-6 text-center text-sm text-app-ink-muted">Adicione um presente físico ou uma contribuição Pix para começar.</p>}
     {items.length>0&&!visible.length&&<p className="rounded-xl border border-dashed border-app-line p-6 text-center text-sm text-app-ink-muted">Nenhum presente encontrado.</p>}
-    <ul className="grid items-start gap-3 xl:grid-cols-2">
+    <ul className="grid min-w-0 items-start gap-3 xl:grid-cols-2">
       {visible.map(item=>{
         const index=items.findIndex(row=>row.id===item.id);
         const pix=item.kind==="pix", open=expanded===item.id;
-        return <li key={item.id} className="min-w-0 space-y-3 rounded-app-xl border border-app-line bg-app-surface p-3 shadow-app-xs sm:p-4">
+        return <li key={item.id} className="min-w-0 space-y-3 rounded-xl border border-app-line bg-app-surface p-3 shadow-app-xs sm:p-4">
           <div className="flex min-w-0 items-start gap-3">
-            {item.image?<div role="img" aria-label={item.name} className="size-20 shrink-0 rounded-app-lg bg-app-surface-muted bg-cover bg-center" style={{backgroundImage:"url("+JSON.stringify(item.image)+")"}}/>:<span className="grid size-20 shrink-0 place-items-center rounded-app-lg bg-app-surface-muted"><GiftTypeIcon kind={item.kind}/></span>}
+            {item.image?<div role="img" aria-label={item.name} className="size-14 shrink-0 rounded-app-lg sm:size-20 bg-app-surface-muted bg-cover bg-center" style={{backgroundImage:"url("+JSON.stringify(item.image)+")"}}/>:<span className="grid size-14 shrink-0 place-items-center rounded-app-lg sm:size-20 bg-app-surface-muted"><GiftTypeIcon kind={item.kind}/></span>}
             <div className="min-w-0 flex-1">
               <p className="text-xs text-app-ink-muted">{pix?"Presente via Pix":"Presente físico"}</p>
-              <h3 className="mt-1 break-words font-semibold">{item.name}</h3>
-              {item.description&&<p className="mt-1 break-words text-sm text-app-ink-muted">{item.description}</p>}
+              <h3 className="mt-1 [overflow-wrap:anywhere] font-semibold">{item.name}</h3>
+              {item.description&&<p className="mt-1 [overflow-wrap:anywhere] text-sm text-app-ink-muted">{item.description}</p>}
               {pix?<p className="mt-1 text-xs text-app-ink-muted">{item.suggestedAmount?"Valor sugerido: "+(item.suggestedAmount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}):"Valor livre"}</p>:<div className="mt-2 flex flex-wrap gap-1.5 text-xs">
                 {item.available>0&&<span className="rounded-full bg-app-success-soft px-2 py-1 text-app-success-ink">{item.available===1?"1 disponível":item.available+" disponíveis"}</span>}
                 {item.reserved>0&&<span className="rounded-full bg-app-brand-soft px-2 py-1 text-app-brand-ink">{item.reserved===1?"1 reservado":item.reserved+" reservados"}</span>}
                 {item.received>0&&<span className="rounded-full bg-app-surface-muted px-2 py-1 text-app-ink-muted">{item.received===1?"1 recebido":item.received+" recebidos"}</span>}
               </div>}
             </div>
-            {!archived&&<Button type="button" variant="ghost" size="icon" aria-label={"Ações de "+item.name} aria-expanded={open} onClick={()=>setExpanded(open?null:item.id)}><MoreHorizontal aria-hidden="true"/></Button>}
+            {!archived&&<Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={"Ações de "+item.name} aria-expanded={open} onClick={()=>setExpanded(open?null:item.id)}><MoreHorizontal aria-hidden="true"/></Button>}
           </div>
           {pix?<p className="text-xs text-app-ink-muted">Transferência direta · sem reserva ou confirmação automática</p>:<>
             {item.reservations.length>0&&<section className="space-y-2 border-t border-app-line pt-3">
               <h4 className="text-xs font-semibold text-app-ink-muted">Reservado por</h4>
               {item.reservations.map(reservation=><div key={reservation.id} className="flex flex-wrap items-center gap-2 rounded-app-lg bg-app-surface-muted p-2">
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-app-brand-soft text-app-brand-ink"><UserRound aria-hidden="true" className="size-4"/></span>
-                <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{reservation.name}</p><p className="text-xs text-app-ink-muted">Aguardando entrega</p></div>
-                {!archived&&<Button size="sm" variant="outline" disabled={pending} onClick={async()=>{if(await confirmAction("Confirma o recebimento do presente de "+reservation.name+"?",{title:"Confirmar recebimento",confirmLabel:"Confirmar"}))void change({action:"receive",id:item.id,reservationId:reservation.id})}}><Check aria-hidden="true"/>Confirmar recebido</Button>}
+                <div className="min-w-0 flex-1"><p className="[overflow-wrap:anywhere] text-sm font-semibold">{reservation.name}</p><p className="text-xs text-app-ink-muted">Aguardando entrega</p></div>
+                {!archived&&<Button size="sm" variant="outline" className="h-9! w-full sm:w-auto" disabled={pending} onClick={async()=>{if(await confirmAction("Confirma o recebimento do presente de "+reservation.name+"?",{title:"Confirmar recebimento",confirmLabel:"Confirmar"}))void change({action:"receive",id:item.id,reservationId:reservation.id})}}><Check aria-hidden="true"/>Confirmar recebido</Button>}
               </div>)}
             </section>}
             {item.received>0&&<section className="space-y-2 border-t border-app-line pt-3">
