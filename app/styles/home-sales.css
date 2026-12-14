@@ -99,3 +99,19 @@
 }
 @media(max-width:480px){.cp-sales .cps-model-card{grid-template-columns:minmax(0,1fr) minmax(0,.9fr);min-height:280px;border-radius:21px;padding:16px;gap:10px}.cp-sales .cps-model-copy h3{font-size:clamp(20px,6.2vw,29px)}.cp-sales .cps-model-screenshot,.cp-sales .cps-model-invite{width:min(100%,144px);border-width:3px;border-radius:12px}.cp-sales .cps-model-invite-copy{gap:6px;padding:6px}.cp-sales .cps-model-invite-copy .cps-model-invite-rsvp{padding:4px 5px}}
 @media(prefers-reduced-motion:reduce){.cp-sales .cps-model-card{position:relative;top:auto}}
+
+/* Single-row sticky header, with the existing account controls. */
+.cp-sales .cp-home-header{position:sticky;top:0;z-index:60;background:#fff;box-shadow:0 5px 24px #24162e0c;overflow:visible}
+.cp-sales .cp-home-nav{min-height:88px;flex-wrap:nowrap;gap:16px;padding-block:8px}
+.cp-sales .cp-home-brand{flex:0 1 auto;min-width:0;max-width:64%;gap:10px;letter-spacing:-.03em}
+.cp-sales .cp-home-brand-image{display:block;width:auto;height:72px;max-width:180px;object-fit:contain;flex-shrink:1}
+.cp-sales .cp-home-brand-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#252034;font-size:clamp(15px,2vw,23px)}
+.cp-sales .cp-home-header-actions{flex:0 0 auto;margin-left:auto}
+.cp-sales section[id]{scroll-margin-top:104px}
+.cp-sales .cp-home-footer .cp-home-brand{max-width:100%}
+@media(max-width:800px){
+  .cp-sales .cp-home-nav{min-height:88px;padding-inline:16px;gap:10px}
+  .cp-sales .cp-home-brand-image{height:68px;max-width:min(148px,38vw)}
+  .cp-sales .cp-home-header-actions>div{flex-wrap:nowrap}
+}
+@media(max-width:360px){.cp-sales .cp-home-nav{padding-inline:10px;gap:6px}.cp-sales .cp-home-brand-image{max-width:30vw}.cp-sales .cp-home-brand-name{font-size:14px}}
