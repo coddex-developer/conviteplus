@@ -9,7 +9,7 @@ import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Heading2, Pl
 import { EMAIL_VARIABLES } from "@/lib/email-notifications";
 import { plainEmailSubject, safeEmailUrl } from "@/lib/email-template-document";
 import { Button } from "@/components/ui/button";
-import { ControlInput } from "@/components/ui/controls";
+import { ControlButton, ControlInput, ControlSelect } from "@/components/ui/controls";
 
 const variableLabel = (name: string) => EMAIL_VARIABLES.find(v => v.name === name)?.description ?? name;
 
@@ -60,6 +60,7 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
   const changeRef = useRef(onChange);
   useLayoutEffect(() => { changeRef.current = onChange; }, [onChange]);
   const [picker, setPicker] = useState(false);
+  const [targetField, setTargetField] = useState<Selection["field"]>("body");
   const [search, setSearch] = useState("");
   const [buttonDraft, setButtonDraft] = useState<ButtonDraft | null>(null);
   const [error, setError] = useState("");
@@ -73,6 +74,7 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
   function remember(field: Selection["field"], editor: Editor) {
     const { from, to } = editor.state.selection;
     selection.current = { field, from, to };
+    setTargetField(field);
   }
   function inspect(field: Selection["field"], editor: Editor) {
     remember(field, editor);
@@ -139,7 +141,7 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
     setPicker(false); setSelectedVariable(null); setSearch("");
   }
   function openPicker() {
-    setButtonDraft(null); setSearch(""); setPicker(value => !value);
+    setButtonDraft(null); setSearch(""); setTargetField(selection.current.field); setPicker(value => !value);
   }
   function editSelectedVariable() {
     if (!selectedVariable) return;
@@ -222,18 +224,18 @@ export function EmailVisualEditor({ initialSubject, initialBody, samples, disabl
         </div>
         {selectedVariable && !picker && <div className="flex flex-wrap items-center gap-1 border-b border-border bg-muted/30 px-2 py-1"><span className="mr-auto text-xs">{variableLabel(selectedVariable.name)}</span><Button type="button" variant="ghost" size="sm" onMouseDown={e => e.preventDefault()} onClick={editSelectedVariable}><Pencil /> Trocar</Button><Button type="button" variant="ghost" size="sm" onMouseDown={e => e.preventDefault()} onClick={removeVariable}><Trash2 /> Remover</Button></div>}
         {picker && <section aria-label="Informações personalizadas" className="space-y-2 border-b border-border bg-muted/20 p-3">
-          <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">O que deseja incluir no {selection.current.field === "subject" ? "assunto" : "texto"}?</p><Button type="button" variant="ghost" size="sm" onClick={() => setPicker(false)}>Fechar</Button></div>
+          <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">O que deseja incluir no {targetField === "subject" ? "assunto" : "texto"}?</p><Button type="button" variant="ghost" size="sm" onClick={() => setPicker(false)}>Fechar</Button></div>
           <ControlInput aria-label="Buscar informação" placeholder="Buscar informação" className="h-10 w-full" value={search} onChange={e => setSearch(e.target.value)} />
           <div className="max-h-52 space-y-1 overflow-y-auto">
-            {EMAIL_VARIABLES.filter(v => v.description.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR"))).map(v => <button type="button" key={v.name} className="block min-h-11 w-full rounded-lg px-2 py-1.5 text-left hover:bg-primary/10" onClick={() => insertVariable(v.name)}><span className="block text-sm font-medium">{v.description}</span><span className="block truncate text-xs text-muted-foreground">Ex.: {samples[v.name] || "Não informado"}</span></button>)}
+            {EMAIL_VARIABLES.filter(v => v.description.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR"))).map(v => <ControlButton type="button" key={v.name} className="block min-h-11 w-full rounded-lg px-2 py-1.5 text-left hover:bg-primary/10" onClick={() => insertVariable(v.name)}><span className="block text-sm font-medium">{v.description}</span><span className="block truncate text-xs text-muted-foreground">Ex.: {samples[v.name] || "Não informado"}</span></ControlButton>)}
           </div>
         </section>}
         {buttonDraft && <section aria-label="Configurar botão ou link" className="space-y-2 border-b border-border bg-muted/20 p-3">
           <p className="text-sm font-semibold">{buttonDraft.kind === "button" ? "Personalizar botão" : "Inserir link"}</p>
           <label className="block space-y-1 text-xs font-medium">Texto<ControlInput className="h-10 w-full" maxLength={120} value={buttonDraft.label} onChange={e => setButtonDraft({ ...buttonDraft, label: e.target.value })} /></label>
-          {buttonDraft.kind === "button" && <label className="block space-y-1 text-xs font-medium">Para onde leva?<select className="min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm" value={destination} onChange={e => setButtonDraft({ ...buttonDraft, href: e.target.value === "custom" ? "" : e.target.value })}>{linkChoices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}<option value="custom">Usar outro link</option></select></label>}
+          {buttonDraft.kind === "button" && <label className="block space-y-1 text-xs font-medium">Para onde leva?<ControlSelect aria-label="Destino do botão" className="min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm" value={destination} onChange={e => setButtonDraft({ ...buttonDraft, href: e.target.value === "custom" ? "" : e.target.value })}>{linkChoices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}<option value="custom">Usar outro link</option></ControlSelect></label>}
           {(destination === "custom" || buttonDraft.kind === "link") && <label className="block space-y-1 text-xs font-medium">Endereço do link<ControlInput type="url" inputMode="url" className="h-10 w-full" placeholder="https://..." maxLength={2048} value={buttonDraft.href} onChange={e => setButtonDraft({ ...buttonDraft, href: e.target.value })} /></label>}
-          {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-xs text-app-danger-ink">{error}</p>}
           <div className="flex flex-wrap items-center justify-end gap-2">{buttonDraft.position !== undefined && <Button type="button" variant="ghost" className="mr-auto" onClick={removeButton}><Trash2 /> Excluir</Button>}<Button type="button" variant="ghost" onClick={() => setButtonDraft(null)}>Cancelar</Button><Button type="button" onClick={applyButton}>Aplicar</Button></div>
         </section>}
         <EditorContent editor={body} />
