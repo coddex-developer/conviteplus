@@ -2,13 +2,50 @@
 import {useConfirmAction} from "@/components/ui/use-confirm-action";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Check, Clock3, Gift, MoreHorizontal, Plus, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { type GiftItem } from "@/components/gift-list";
 import { GiftTypeIcon } from "@/components/gift-type-icon";
-import { Input } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { GiftEditor, giftPayload, type GiftDraft } from "@/components/organizer/gift-editor";
+
+function AssistedGiftDialog({ eventId, item, onClose, onReserve }: { eventId: string; item: GiftItem; onClose: () => void; onReserve: (guestId: string) => Promise<boolean> }) {
+  const [query,setQuery] = useState("");
+  const [rows,setRows] = useState<{id:string;name:string}[]>([]);
+  const [selected,setSelected] = useState("");
+  const [pending,setPending] = useState(false);
+  const [searched,setSearched] = useState(false);
+  const [error,setError] = useState("");
+  async function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true); setError(""); setSelected(""); setRows([]);
+    try {
+      const response = await fetch(`/api/organizador/eventos/${eventId}/presentes?q=${encodeURIComponent(query.trim())}`, { cache: "no-store" });
+      const data = await response.json() as {guests?: {id:string;name:string}[]; message?: string};
+      if (!response.ok) throw new Error(data.message ?? "Não foi possível buscar.");
+      setRows(data.guests ?? []); setSearched(true);
+    } catch (err) { setError(err instanceof Error ? err.message : "Não foi possível buscar."); }
+    finally { setPending(false); }
+  }
+  async function reserve() {
+    if (!selected || pending) return;
+    setPending(true); setError("");
+    try { if (await onReserve(selected)) onClose(); else setError("Não foi possível reservar. Confira a disponibilidade e tente novamente."); }
+    finally { setPending(false); }
+  }
+  return <Dialog open onOpenChange={open=>{if(!open&&!pending)onClose()}}>
+    <DialogContent className="sm:max-w-md">
+      <DialogHeader><DialogTitle>Reservar para convidado</DialogTitle><DialogDescription>{item.name} · Para pessoas que ainda não têm conta vinculada. A reserva ficará na lista do evento.</DialogDescription></DialogHeader>
+      <form onSubmit={search} className="flex items-end gap-2"><Field className="min-w-0 flex-1" label="Nome do convidado" htmlFor="assisted-guest-search"><Input id="assisted-guest-search" type="search" value={query} onChange={e=>setQuery(e.target.value)} maxLength={100} placeholder="Buscar pelo nome"/></Field><Button type="submit" disabled={pending}>Buscar</Button></form>
+      {error&&<p role="alert" className="text-sm text-app-danger-ink">{error}</p>}
+      {searched&&!rows.length&&<p className="text-sm text-app-ink-muted">Nenhum convidado sem conta encontrado. Adicione-o na lista de convidados primeiro.</p>}
+      {rows.length>0&&<fieldset className="max-h-60 space-y-1 overflow-y-auto"><legend className="text-xs text-app-ink-muted">Escolha uma pessoa (até 30 resultados)</legend>{rows.map(row=><label key={row.id} className="flex min-h-11 items-center gap-2 rounded-app-lg border border-app-line p-2 text-sm"><Input type="radio" className="size-4 shrink-0 p-0" name="assisted-guest" value={row.id} checked={selected===row.id} onChange={()=>setSelected(row.id)}/><span className="break-words">{row.name}</span></label>)}</fieldset>}
+      <Button type="button" disabled={pending||!selected} onClick={()=>void reserve()}>Confirmar reserva</Button>
+    </DialogContent>
+  </Dialog>;
+}
 
 export function OrganizerGifts({ eventId, items, archived }: { eventId: string; items: GiftItem[]; archived: boolean }) {
  const {confirmAction,confirmationDialog}=useConfirmAction();
@@ -18,6 +55,7 @@ export function OrganizerGifts({ eventId, items, archived }: { eventId: string; 
   const [query,setQuery]=useState("");
   const [filter,setFilter]=useState<"all"|"available"|"reserved"|"received"|"pix">("all");
   const [expanded,setExpanded]=useState<string|null>(null);
+  const [assistedItem,setAssistedItem]=useState<GiftItem|null>(null);
   const physical=items.filter(item=>item.kind!=="pix");
   const totals=physical.reduce((sum,item)=>({available:sum.available+Math.max(0,item.available),reserved:sum.reserved+item.reserved,received:sum.received+item.received}),{available:0,reserved:0,received:0});
   const normalize=(text:string)=>text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR");
@@ -87,8 +125,9 @@ export function OrganizerGifts({ eventId, items, archived }: { eventId: string; 
               <h4 className="text-xs font-semibold text-app-ink-muted">Reservado por</h4>
               {item.reservations.map(reservation=><div key={reservation.id} className="flex flex-wrap items-center gap-2 rounded-app-lg bg-app-surface-muted p-2">
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-app-brand-soft text-app-brand-ink"><UserRound aria-hidden="true" className="size-4"/></span>
-                <div className="min-w-0 flex-1"><p className="[overflow-wrap:anywhere] text-sm font-semibold">{reservation.name}</p><p className="text-xs text-app-ink-muted">Aguardando entrega</p></div>
+                <div className="min-w-0 flex-1"><p className="[overflow-wrap:anywhere] text-sm font-semibold">{reservation.name}</p><p className="text-xs text-app-ink-muted">{reservation.assisted ? "Reserva assistida · " : ""}Aguardando entrega{reservation.reservedAt ? " · "+new Date(reservation.reservedAt).toLocaleDateString("pt-BR") : ""}</p></div>
                 {!archived&&<Button size="sm" variant="outline" className="h-9! w-full sm:w-auto" disabled={pending} onClick={async()=>{if(await confirmAction("Confirma o recebimento do presente de "+reservation.name+"?",{title:"Confirmar recebimento",confirmLabel:"Confirmar"}))void change({action:"receive",id:item.id,reservationId:reservation.id})}}><Check aria-hidden="true"/>Confirmar recebido</Button>}
+                {!archived&&reservation.canRelease&&<Button type="button" size="sm" variant="ghost" disabled={pending} onClick={async()=>{if(await confirmAction("Liberar a reserva de "+reservation.name+"?",{title:"Liberar reserva",confirmLabel:"Liberar"}))void change({action:"releaseAssisted",id:item.id,reservationId:reservation.id})}}>Liberar reserva</Button>}
               </div>)}
             </section>}
             {item.received>0&&<section className="space-y-2 border-t border-app-line pt-3">
@@ -102,6 +141,7 @@ export function OrganizerGifts({ eventId, items, archived }: { eventId: string; 
             <Button size="sm" variant="outline" disabled={pending} onClick={()=>setEditor({item})}>Editar</Button>
             <Button size="sm" variant="outline" disabled={pending||index===0} onClick={()=>void change({action:"reorder",id:item.id,order:index-1})}>Subir</Button>
             <Button size="sm" variant="outline" disabled={pending||index===items.length-1} onClick={()=>void change({action:"reorder",id:item.id,order:index+1})}>Descer</Button>
+            {!pix&&item.available>0&&<Button type="button" size="sm" variant="outline" disabled={pending} onClick={()=>setAssistedItem(item)}>Reservar para convidado</Button>}
             {!pix&&item.available>0&&<Button size="sm" variant="outline" disabled={pending} onClick={async()=>{if(await confirmAction("Registrar um presente recebido fora da lista?",{title:"Confirmar recebimento",confirmLabel:"Confirmar"}))void change({action:"receive",id:item.id})}}>Recebido fora da lista</Button>}
             {!item.reserved&&!item.received&&<Button size="sm" variant="ghost" disabled={pending} onClick={async()=>{if(await confirmAction("Remover este presente?",{title:"Remover presente",confirmLabel:"Remover"}))void change({action:"remove",id:item.id})}}>Remover</Button>}
           </div>}
@@ -109,6 +149,7 @@ export function OrganizerGifts({ eventId, items, archived }: { eventId: string; 
       })}
     </ul>
     {editor&&<GiftEditor item={editor.item} onClose={()=>setEditor(null)} onSave={gift=>change(editor.item?.id?{action:"edit",id:editor.item.id,gift:giftPayload(gift)}:{action:"add",gift:giftPayload(gift)})}/>}
+    {assistedItem&&<AssistedGiftDialog eventId={eventId} item={assistedItem} onClose={()=>setAssistedItem(null)} onReserve={guestId=>change({action:"reserveForGuest",id:assistedItem.id,guestId})}/>}
     {confirmationDialog}
   </div>;
 }

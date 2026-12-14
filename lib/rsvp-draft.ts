@@ -5,6 +5,7 @@ export type RsvpDraft = {
   email: string;
   status: RsvpStatusValue;
   companionCount: number;
+  childCompanionCount?: number;
   answers?: Record<string, string>;
   /** Momento (epoch ms) em que o código enviado expira. */
   expiresAt: number;
@@ -28,6 +29,7 @@ function isRsvpDraft(value: unknown): value is RsvpDraft {
     typeof draft.email === "string" &&
     STATUS_VALUES.includes(draft.status as RsvpStatusValue) &&
     typeof draft.companionCount === "number" &&
+    (draft.childCompanionCount === undefined || (typeof draft.childCompanionCount === "number" && Number.isSafeInteger(draft.childCompanionCount) && draft.childCompanionCount >= 0 && draft.childCompanionCount <= (draft.companionCount as number))) &&
     typeof draft.expiresAt === "number" &&
     typeof draft.resendAt === "number" &&
     typeof draft.remainingResends === "number"

@@ -18,11 +18,12 @@ export async function resolveInvitation(eventId: string, token: unknown) {
   await dbConnect();
   const entry = await IndividualInvitationDB.findOne({
     eventId, tokenHash: invitationDigest(token), revokedAt: null, expiresAt: { $gt: new Date() },
-  }).select("guestId tokenHash +email").lean<{ _id: unknown; guestId: unknown; tokenHash: string; email: string }>();
+  }).select("guestId tokenHash claimable +email").lean<{ _id: unknown; guestId: unknown; tokenHash: string; email: string | null; claimable?: boolean }>();
   if (!entry || !(await RSVPDB.exists({ _id: entry.guestId, eventId }))) return null;
   return { kind: "individual" as const, ...entry };
 }
 
 export function invitationMayUseEmail(invitation: Awaited<ReturnType<typeof resolveInvitation>>, email: string) {
-  return invitation?.kind === "legacy" || (invitation?.kind === "individual" && invitation.email === email.trim().toLowerCase());
+  const normalized = email.trim().toLowerCase();
+  return Boolean(normalized && (invitation?.kind === "legacy" || (invitation?.kind === "individual" && (invitation.email === normalized || (invitation.claimable === true && invitation.email === null)))));
 }

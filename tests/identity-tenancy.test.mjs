@@ -955,6 +955,7 @@ test("guest lists and participation decisions stop before reading rows from anot
   assert.equal(await attendance.organizerConfirmations(owner, otherEventId), null);
   assert.equal(await attendance.saveOrganizerGuest(owner, otherEventId, { name: "Teste", phone: null, status: "pending" }), null);
   assert.equal(await attendance.removeOrganizerGuest(owner, otherEventId, ownEventId), false);
+  assert.equal(await attendance.setOrganizerGuestArrival(owner, otherEventId, ownEventId, true), null);
   assert.equal(await attendance.decideOrganizerRequest(owner, otherEventId, ownEventId, "approved"), "missing");
 });
 
@@ -999,6 +1000,10 @@ test("individual invitations are scoped to the event, active row and verified re
     assert.ok(lookup.expiresAt.$gt instanceof Date);
     assert.equal(invitation.invitationMayUseEmail(match, " Guest@Example.test "), true);
     assert.equal(invitation.invitationMayUseEmail(match, "someone@example.test"), false);
+    assert.equal(invitation.invitationMayUseEmail({ ...match, email: null, claimable: true }, "someone@example.test"), true);
+    assert.equal(invitation.invitationMayUseEmail({ ...match, email: null, claimable: false }, "someone@example.test"), false);
+    assert.equal(invitation.invitationMayUseEmail({ ...match, email: null, claimable: true }, ""), false);
+    assert.equal(invitation.invitationMayUseEmail({ ...match, email: "guest@example.test", claimable: false }, "someone@example.test"), false);
   });
   assert.equal(await invitation.resolveInvitation(otherEventId, token), null);
   guestExists = false;

@@ -3,7 +3,8 @@ import mongoose from "mongoose";
 const schema = new mongoose.Schema({
   eventId: { type: mongoose.Schema.Types.ObjectId, ref: "EventDB", required: true },
   guestId: { type: mongoose.Schema.Types.ObjectId, ref: "RSVPDB", required: true },
-  email: { type: String, lowercase: true, trim: true, required: true, select: false },
+  email: { type: String, lowercase: true, trim: true, default: null, select: false },
+  claimable: { type: Boolean, default: false },
   tokenHash: { type: String, required: true, unique: true },
   expiresAt: { type: Date, required: true },
   revokedAt: { type: Date, default: null },

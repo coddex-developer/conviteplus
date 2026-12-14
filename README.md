@@ -24,6 +24,10 @@ por e-mail. O espaço da organização reúne eventos, convidados, confirmaçõe
 pedidos de participação. Convidados entram pela opção **Convidado** no site ou
 abrem diretamente o link de convite que receberam.
 
+## Participação assistida de convidados
+
+O organizador pode cadastrar pessoas sem conta e registrar confirmações, acompanhantes, presentes e chegada pelo nome. Quando necessário, um convite individual permite vincular posteriormente uma conta com e-mail verificado, sem usar o telefone como autenticação. Consulte o [guia de participação assistida](docs/participacao-assistida.md) para instruções, regras de segurança e checklist de homologação.
+
 ## Atendimento
 
 Em **Suporte**, os chamados têm histórico de mensagens e podem ser resolvidos

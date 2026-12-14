@@ -38,7 +38,7 @@ export default async function Page({ params, searchParams }: {
       </form>
       <div className="flex flex-wrap items-center gap-3"><ParticipantExportButton eventId={id} status={data.status} />{(data.q || data.status) && <Link href={`${base}/convidados`} className="text-sm text-app-brand-ink underline">Limpar filtros</Link>}</div>
       <p className="text-xs text-app-ink-muted">O CSV inclui todos os convidados do estado escolhido, até 10.000 por arquivo. A busca por nome filtra somente a consulta na tela.</p>
-      <OrganizerGuests eventId={id} guests={data.guests} archived={data.archived} invitationsEnabled={invitationsEnabled} questions={data.questions} />
+      <OrganizerGuests eventId={id} guests={data.guests} archived={data.archived} invitationsEnabled={invitationsEnabled} questions={data.questions} allowCompanions={data.allowCompanions} maxCompanionsPerGuest={data.maxCompanionsPerGuest} />
       {data.total === 0 && <EmptyState title={data.q || data.status ? "Nenhum convidado com esses filtros" : "A lista está pronta para começar"} description={data.q || data.status ? "Limpe os filtros ou procure outro nome." : "Adicione um convidado ou compartilhe seu convite publicado para receber respostas."} />}
       {data.legacy.length > 0 && (
         <section className="rounded-app-lg border border-app-line bg-app-surface p-4">
