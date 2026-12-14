@@ -40,13 +40,14 @@ type Props = {
 export function EmailTemplateEditorDialog({ templateKey, initialTemplate, variables, onClose, onSave }: Props) {
   const [original] = useState(() => initialVisual(initialTemplate));
   const [draft, setDraft] = useState(original);
+  const [editorInitial, setEditorInitial] = useState(original);
   const [editorVersion, setEditorVersion] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState(false);
   const [issues, setIssues] = useState<string[]>([]);
   const dirty = draft.subject !== original.subject || draft.body !== original.body || pending;
-  const body = decodeEmailDocument(draft.body);
+  const body = useMemo(() => decodeEmailDocument(editorInitial.body), [editorInitial.body]);
   // Do not replace a corrupt stored visual document with an empty editor.
   const ready = body !== null;
   useEffect(() => {
@@ -67,7 +68,9 @@ export function EmailTemplateEditorDialog({ templateKey, initialTemplate, variab
 
   function restore() {
     if (dirty && !window.confirm("Substituir o conteúdo atual pelo modelo padrão?")) return;
-    setDraft(initialVisual(DEFAULT_EMAIL_TEMPLATES[templateKey]));
+    const restored = initialVisual(DEFAULT_EMAIL_TEMPLATES[templateKey]);
+    setDraft(restored);
+    setEditorInitial(restored);
     setEditorVersion(n => n + 1);
     setIssues([]);
     setPending(false);
@@ -101,7 +104,7 @@ export function EmailTemplateEditorDialog({ templateKey, initialTemplate, variab
         <section className="min-w-0 px-3 py-4 sm:px-5 lg:min-h-0 lg:overflow-y-auto">
           {ready ? <EmailVisualEditor
             key={editorVersion}
-            initialSubject={subjectDocument(draft.subject)}
+            initialSubject={subjectDocument(editorInitial.subject)}
             initialBody={body}
             samples={variables}
             disabled={saving}
