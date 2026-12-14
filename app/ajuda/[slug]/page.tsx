@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { HelpMarkdown } from "@/components/help/help-markdown";
+import { HelpFeedback } from "@/components/help/help-feedback";
 import { readPublishedArticle, readHelpArticles } from "@/lib/help-content";
 import { helpCategories } from "@/lib/help-articles";
 import { helpCategory, readingMinutes, relatedHelp } from "@/lib/help-search";
@@ -33,6 +34,7 @@ async function Article({params,searchParams}:Props){
    </header>
    <HelpMarkdown content={article.body} showContents/>
   </article>
+  <HelpFeedback key={article.slug} slug={article.slug}/>
   {related.length>0&&<section className="space-y-3"><h2 className="font-heading text-xl font-semibold">Artigos relacionados</h2><ul className="divide-y divide-app-line overflow-hidden rounded-app-lg border border-app-line bg-app-surface">{related.map(a=><li key={a.slug}><Link href={"/ajuda/"+a.slug+(query.size?"?"+query:"")} className="flex items-center gap-3 p-3 text-sm font-semibold hover:bg-app-surface-muted"><FileText aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink"/><span className="flex-1">{a.title}</span><ChevronRight aria-hidden="true" className="size-4"/></Link></li>)}</ul></section>}
   <section className="space-y-3 rounded-app-lg border border-app-line bg-app-surface p-4"><h2 className="font-semibold">Precisa de mais ajuda?</h2><p className="text-sm text-app-ink-muted">Consulte outros artigos ou abra um chamado pelo seu perfil.</p><div className="flex flex-wrap gap-3 text-sm font-semibold text-app-brand-ink"><Link href="/ajuda" className="underline underline-offset-4">Outros artigos</Link><Link href="/organizador/ajuda" className="underline underline-offset-4">Atendimento do organizador</Link><Link href="/convidado/ajuda" className="underline underline-offset-4">Atendimento do convidado</Link></div></section>
  </div>;
