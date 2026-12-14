@@ -16,7 +16,7 @@ const RSVPChangeNotificationSchema = new mongoose.Schema(
         _id: false,
         field: {
           type: String,
-          enum: ["name", "phone", "status", "companionCount", "childCompanionCount", "giftReserved", "giftReleased"],
+          enum: ["name", "phone", "status", "companionCount", "childCompanionCount", "giftReserved", "giftReleased", "accountLinked"],
           required: true,
         },
         from: { type: mongoose.Schema.Types.Mixed, required: true },
@@ -38,7 +38,7 @@ if (
     !cachedChangeField ||
     !("enumValues" in cachedChangeField) ||
     !Array.isArray(cachedChangeField.enumValues) ||
-    !cachedChangeField.enumValues.includes("giftReserved"))
+    !cachedChangeField.enumValues.includes("accountLinked"))
 ) {
   mongoose.deleteModel("RSVPChangeNotificationDB");
 }

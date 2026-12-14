@@ -171,11 +171,12 @@ function ConfirmCodeContent() {
           code,
           status: draft.status,
           companionCount: draft.companionCount,
+          childCompanionCount: draft.childCompanionCount ?? 0,
           invitationToken: token,
           answers: draft.answers ?? {},
         }),
       });
-      const data = (await response.json()) as { message?: string; code?: string };
+      const data = (await response.json()) as { message?: string; code?: string; status?: RsvpDraft["status"] };
       if (response.status === 403 && data.code === "account_suspended") { window.location.replace("/conta/suspensa?tipo=guest"); return; }
       if (!response.ok) {
         if (data.message?.toLowerCase().includes("expir")) {
@@ -187,9 +188,9 @@ function ConfirmCodeContent() {
       }
       clearRsvpDraft(id);
       toast.success("Resposta registrada", {
-        description: "Abrindo sua área para acompanhar os eventos.",
+        description: data.message ?? "Abrindo sua área para acompanhar os eventos.",
       });
-      if (draft.status === "confirmed" && design && design.effect !== "none") {
+      if ((data.status ?? draft.status) === "confirmed" && design && design.effect !== "none") {
         setCelebrating(true);
         window.setTimeout(() => window.location.replace("/convidado"), design.effect === "fireworks" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? FIREWORKS_DURATION_MS : 1600);
       } else {

@@ -8,6 +8,7 @@ export async function saveInvitationResponse(eventId: string, input: InvitationR
   const response = await fetch(`/api/rsvp/${encodeURIComponent(eventId)}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal: AbortSignal.timeout(20000),
   });
-  const data = await response.json() as { message?: string };
+  const data = await response.json() as { message?: string; status?: InvitationResponseInput["status"]; companionCount?: number; childCompanionCount?: number };
   if (!response.ok) throw new Error(data.message ?? "Não foi possível enviar sua resposta.");
+  return { status: data.status ?? input.status, companionCount: data.companionCount ?? input.companionCount, childCompanionCount: data.childCompanionCount ?? input.childCompanionCount, message: data.message };
 }

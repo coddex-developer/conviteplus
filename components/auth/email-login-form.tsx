@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Mail } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
@@ -30,6 +30,10 @@ export function GuestLoginForm({
     ? "/entrar/codigo"
     : `${organizer ? "/entrar/codigo" : "/convidado/entrar/codigo"}?next=${encodeURIComponent(returnTo)}`;
   const [email, setEmail] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setEmail(current => current || readGuestLoginDraft(role)?.email || ""), 0);
+    return () => window.clearTimeout(timer);
+  }, [role]);
   const [sending, setSending] = useState(false);
   const [requestError, setRequestError] = useState("");
   const emailInput = useRef<HTMLInputElement>(null);
@@ -123,15 +127,10 @@ export function GuestLoginForm({
 
   return (
     <GuestAuthShell organizer={organizer}>
-      <div className="text-center">
-        <span className="mx-auto flex size-12 items-center justify-center rounded-app-xl bg-app-brand-soft text-app-brand-ink">
-          <Mail className="size-6" />
-        </span>
-        <h1 className="mt-4 font-heading text-2xl font-semibold tracking-tight">
-          {organizer ? "Acesso do organizador" : "Acesso do convidado"}
-        </h1>
+      <div>
+        <h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">Acesse sua conta</h1>
         <p className="mt-2 text-sm leading-6 text-app-ink-muted">
-          {organizer ? "Entre com seu e-mail para criar e gerenciar seus convites." : "Entre com seu e-mail para ver seus eventos e confirmações."}
+          {organizer ? "Informe seu e-mail para gerenciar seus eventos." : "Informe seu e-mail para acessar seus convites."}
         </p>
       </div>
 
@@ -146,11 +145,14 @@ export function GuestLoginForm({
           <Input
             ref={emailInput}
             aria-describedby={requestError ? "guest-email-error" : undefined}
+            aria-invalid={Boolean(requestError)}
+            autoCapitalize="none"
+            spellCheck={false}
             autoComplete="email"
             className="h-12"
             id="guest-email"
             onChange={(event) => { setEmail(event.target.value); setRequestError(""); }}
-            placeholder="voce@exemplo.com"
+            placeholder="nome@exemplo.com"
             required
             type="email"
             value={email}
@@ -163,7 +165,7 @@ export function GuestLoginForm({
           size="lg"
           type="submit"
         >
-          {sending ? "Enviando código..." : "Continuar com e-mail"}
+          {sending ? "Enviando código..." : "Continuar"}
         </Button>
       </form>
 
@@ -202,7 +204,7 @@ export function GuestLoginForm({
         </>
       ) : null}
 
-      <Link href={"/conta/suspensa?tipo=" + role} className="mt-5 block text-center text-sm font-medium text-app-brand-ink underline">Minha conta está suspensa · Atendimento</Link>
+      <Link href={"/conta/suspensa?tipo=" + role} className="mt-4 block text-center text-xs font-medium text-app-ink-muted underline">Problemas com sua conta? Atendimento</Link>
       <p className="mt-6 border-t border-app-line pt-4 text-center text-xs leading-5 text-app-ink-muted">
         {organizer
           ? <Link className="underline" href="/convidado/entrar">Acesso do convidado</Link>

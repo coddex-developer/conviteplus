@@ -27,7 +27,7 @@ import { ClosedInvitation } from "@/components/closed-invitation";
 import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import { InvitationOpening } from "@/components/invitation-opening";
 import { InvitationAppearance } from "@/components/invitation-appearance";
-import { GuestGiftList, PreviewGiftList } from "@/components/gift-list";
+import { GiftListHeaderArt, GuestGiftList, PreviewGiftList } from "@/components/gift-list";
 import { InvitationAmbientBackground } from "@/components/invitation-ambient-background";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
 import { DEFAULT_INVITATION_DESIGN, invitationReadableInk, INVITATION_FONT_OPTIONS, type InvitationDesign } from "@/lib/invitation-design";
@@ -348,17 +348,21 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
     setSaving(true);
     setResponseError("");
     try {
-      await saveInvitationResponse(event._id, { name, status, companionCount: effectiveCompanionCount,
+      const saved = await saveInvitationResponse(event._id, { name, status, companionCount: effectiveCompanionCount,
         childCompanionCount: Math.min(childCompanionCount, effectiveCompanionCount), invitationToken, answers });
+      setStatus(saved.status);
+      setCompanionCount(saved.companionCount);
+      setChildCompanionCount(saved.childCompanionCount);
+      setWillBringCompanion(saved.companionCount > 0);
       setSuccess(true);
       announceResponseSaved();
-      if (status === "confirmed") setCelebrationRun(value => value + 1);
+      if (saved.status === "confirmed") setCelebrationRun(value => value + 1);
       window.dispatchEvent(new Event("guest-notifications-changed"));
       clearRsvpDraft(event._id);
       toast.success("Resposta registrada", {
-        description: status === "confirmed"
+        description: saved.status === "confirmed"
           ? "Sua presença foi confirmada."
-          : status === "maybe"
+          : saved.status === "maybe"
             ? "Registramos sua resposta como talvez."
             : "Registramos que você não poderá comparecer.",
       });
@@ -652,10 +656,11 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         </div>
 
         {canViewGifts && giftsOpen && (
-          <DialogContent style={giftTheme} className="invitation-gift-dialog sm:max-w-xl" showCloseButton>
-            <DialogHeader className="pr-8">
-              <DialogTitle>Lista de presentes</DialogTitle>
-              <DialogDescription>{previewMode ? "Prévia da lista. Nenhuma reserva será realizada." : "Confira as sugestões do organizador e escolha seu presente."}</DialogDescription>
+          <DialogContent style={giftTheme} className="invitation-gift-dialog sm:max-w-2xl" showCloseButton>
+            <DialogHeader className="relative isolate overflow-hidden rounded-app-xl bg-app-brand-soft p-4 pr-28 sm:pr-40">
+              <GiftListHeaderArt />
+              <DialogTitle className="relative text-xl">Lista de presentes</DialogTitle>
+              <DialogDescription className="relative">{previewMode ? "Prévia da lista. Nenhuma reserva será realizada." : "Escolha um presente e surpreenda os anfitriões."}</DialogDescription>
             </DialogHeader>
             {previewMode
               ? <PreviewGiftList items={event.previewGifts ?? []} embedded />

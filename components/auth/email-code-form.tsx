@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MailCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
   GuestAuthLoading,
@@ -52,7 +52,7 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
 
   async function submitCode(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
-    if (!draft || submitting) return;
+    if (!draft || submitting || resending || expiresAt <= Date.now()) return;
     setCodeError("");
     if (code.length !== 6) {
       setCodeError("Digite o código de 6 dígitos enviado ao seu e-mail.");
@@ -92,7 +92,7 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
   }
 
   async function resendCode() {
-    if (!draft || resending || resendAt > Date.now()) return;
+    if (!draft || resending || submitting || resendAt > Date.now()) return;
     setResendError("");
     setResending(true);
     try {
@@ -172,17 +172,15 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
 
   return (
     <GuestAuthShell organizer={organizer}>
-      <p className="text-[11px] font-semibold tracking-[0.16em] text-app-brand uppercase">
-        Acesso por e-mail
+      <div className="flex size-12 items-center justify-center rounded-app-xl bg-app-brand-soft text-app-brand-ink">
+        <MailCheck aria-hidden="true" className="size-6" />
+      </div>
+      <h1 className="mt-4 font-heading text-2xl font-semibold tracking-tight sm:text-3xl">Confirme seu e-mail</h1>
+      <p className="mt-2 text-sm leading-6 text-app-ink-muted">
+        {organizer ? "Se o e-mail estiver cadastrado, você receberá um código de 6 dígitos em" : "Enviamos um código de 6 dígitos para"}
       </p>
-      <h1 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
-        Digite o código de acesso
-      </h1>
-
-      <p className="mt-3 text-sm leading-6 text-app-ink-muted">
-        {organizer ? "Se o e-mail estiver cadastrado, você receberá o código em" : "Enviamos um código de 6 dígitos para"}{" "}
-        <span className="font-semibold text-app-ink">{draft.email}</span>.
-      </p>
+      <p className="mt-1 break-all text-sm font-semibold text-app-ink">{draft.email}</p>
+      <Link className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-app-brand-ink underline" href={loginHref}>Alterar e-mail</Link>
 
       <GuestAuthCodePanel
         code={code}
@@ -194,7 +192,7 @@ export function GuestLoginCodeForm({ returnTo, role = "guest" }: { returnTo: str
         onSubmit={submitCode}
         resendAt={resendAt}
         resending={resending}
-        submitLabel="Entrar"
+        submitLabel="Confirmar acesso"
         submitting={submitting}
         submittingLabel="Verificando..."
         error={codeError}

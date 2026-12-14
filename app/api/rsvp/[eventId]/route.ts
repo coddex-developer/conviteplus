@@ -11,6 +11,7 @@ import { invitationMayUseEmail, resolveInvitation } from "@/lib/individual-invit
 import { withDbTransaction } from "@/lib/db-transaction";
 import { BillingError, EventPlanLimitError, isEventPublicationActive, requireGuestCapacity } from "@/lib/billing";
 import IndividualInvitationDB from "@/models/IndividualInvitationDB";
+import GiftItemDB from "@/models/GiftItemDB";
 import { recordRSVPChanges } from "@/lib/rsvp-change-notification";
 import { sendRsvpResponseEmails } from "@/lib/rsvp-response-email";
 import EventDB from "@/models/EventDB";
@@ -172,13 +173,32 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
       event.allowCompanions && result.data.status === "confirmed"
         ? result.data.companionCount
         : 0;
+    const existing = await RSVPDB.findOne({
+      eventId: event._id,
+      ...(invitation.kind === "individual" ? { _id: invitation.guestId, accountId: { $in: [null, accountId] } } : { accountId }),
+    });
+    if ((dashboardAccess || invitation.kind === "individual") && !existing) {
+      return NextResponse.json({ message: "Este convite já não está vinculado a um destinatário disponível." }, { status: 409 });
+    }
+    const preserveAssisted = Boolean(existing && invitation.kind === "individual" && !existing.accountId && existing.status !== "pending" && event.allowRsvpChanges === false);
+    if (
+      existing &&
+      existing.status !== "pending" &&
+      event.allowRsvpChanges === false && !preserveAssisted
+    ) {
+      return NextResponse.json(
+        { message: "As alterações de confirmação estão desativadas para este evento" },
+        { status: 403 },
+      );
+    }
+
     const questions = invitationDesignForClient(event.invitationPublished ?? event.invitationDraft)?.questions ?? [];
     for (const question of questions) {
       const answer = result.data.answers[question.id]?.trim() ?? "";
-      if (question.required && !answer) {
+      if (!preserveAssisted && question.required && !answer) {
         return NextResponse.json({ message: `Responda: ${question.prompt}` }, { status: 400 });
       }
-      if (answer && question.type === "choice" && !question.options.includes(answer)) {
+      if (!preserveAssisted && answer && question.type === "choice" && !question.options.includes(answer)) {
         return NextResponse.json({ message: `Escolha uma opção válida para: ${question.prompt}` }, { status: 400 });
       }
     }
@@ -189,7 +209,7 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
       }),
     );
     if (
-      event.maxCompanionsPerGuest != null &&
+      !preserveAssisted && event.maxCompanionsPerGuest != null &&
       companionCount > event.maxCompanionsPerGuest
     ) {
       return NextResponse.json(
@@ -200,43 +220,31 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const existing = await RSVPDB.findOne({
-      eventId: event._id,
-      ...(invitation.kind === "individual" ? { _id: invitation.guestId, accountId: { $in: [null, accountId] } } : { accountId }),
-    });
-    if ((dashboardAccess || invitation.kind === "individual") && !existing) {
-      return NextResponse.json({ message: "Este convite já não está vinculado a um destinatário disponível." }, { status: 409 });
-    }
-    if (
-      existing &&
-      existing.status !== "pending" &&
-      event.allowRsvpChanges === false
-    ) {
-      return NextResponse.json(
-        { message: "As alterações de confirmação estão desativadas para este evento" },
-        { status: 403 },
-      );
-    }
-
     const childCompanionCount = result.data.childCompanionCount ?? Math.min(existing?.childCompanionCount ?? 0, companionCount);
-    if (childCompanionCount > companionCount) {
+    if (!preserveAssisted && childCompanionCount > companionCount) {
       return NextResponse.json({ message: "O número de crianças não pode superar o total de acompanhantes." }, { status: 400 });
     }
-    const changed = !existing || existing.status !== result.data.status || existing.companionCount !== companionCount || (existing.childCompanionCount ?? 0) !== childCompanionCount || existing.name !== name || JSON.stringify(Object.entries(existing.answers instanceof Map ? Object.fromEntries(existing.answers) : existing.answers ?? {}).sort()) !== JSON.stringify(Object.entries(answers).sort());
-    const fields = { name, accountId, phone, status: result.data.status, companionCount, childCompanionCount, answers, ...(changed ? { guestResponseAt: new Date(), guestResponseReadAt: null, guestResponseDismissedAt: null } : {}) };
+    const changed = !existing || !existing.accountId || existing.status !== result.data.status || existing.companionCount !== companionCount || (existing.childCompanionCount ?? 0) !== childCompanionCount || existing.name !== name || JSON.stringify(Object.entries(existing.answers instanceof Map ? Object.fromEntries(existing.answers) : existing.answers ?? {}).sort()) !== JSON.stringify(Object.entries(answers).sort());
+    const fields = preserveAssisted ? { accountId, name: existing!.name, phone: phone ?? existing!.phone, status: existing!.status, companionCount: existing!.companionCount ?? 0, childCompanionCount: existing!.childCompanionCount ?? 0, answers: existing!.answers } : { name, accountId, phone: phone ?? existing?.phone ?? null, status: result.data.status, companionCount, childCompanionCount, answers, assistedChannel: null, assistedAt: null, ...(changed ? { guestResponseAt: new Date(), guestResponseReadAt: null, guestResponseDismissedAt: null } : {}) };
     const response = await withDbTransaction(async (session) => {
       if (!await lockGuestForWrite(accountId, session)) return null;
-      await requireGuestCapacity(event._id, session, fields.status === "declined" ? 0 : 1 + companionCount, existing?._id);
+      await requireGuestCapacity(event._id, session, fields.status === "declined" ? 0 : 1 + fields.companionCount, existing?._id);
       if (invitation.kind === "individual" && existing) {
           const valid = await IndividualInvitationDB.updateOne({
             _id: invitation._id, tokenHash: invitation.tokenHash, revokedAt: null, expiresAt: { $gt: new Date() },
-          }, { $inc: { uses: 1 } }, { session });
+            ...(invitation.claimable === true && invitation.email === null ? { claimable: true, email: null } : { email: account.email }),
+          }, { $inc: { uses: 1 }, $set: { email: account.email, claimable: false } }, { session });
           if (!valid.modifiedCount) return null;
           const updated = await RSVPDB.findOneAndUpdate({
-            _id: existing._id, eventId: event._id, accountId: { $in: [null, accountId] },
-            ...(event.allowRsvpChanges === false ? { status: "pending" } : {}),
+            _id: existing._id, eventId: event._id, accountId: existing.accountId ?? null,
+            updatedAt: existing.updatedAt,
+            ...(event.allowRsvpChanges === false ? { status: preserveAssisted ? existing.status : "pending" } : {}),
           }, fields, { session, new: true, runValidators: true });
           if (!updated) throw new InvitationChangedError();
+          if (!existing.accountId) {
+            await GiftItemDB.updateMany({ eventId: event._id, "reservations.guestId": existing._id }, { $set: { "reservations.$[entry].accountId": account._id } }, { session, arrayFilters: [{ "entry.guestId": existing._id, "entry.accountId": null }] });
+            await GiftItemDB.updateMany({ eventId: event._id, "receivedFrom.guestId": existing._id }, { $set: { "receivedFrom.$[entry].accountId": account._id } }, { session, arrayFilters: [{ "entry.guestId": existing._id, "entry.accountId": null }] });
+          }
           return updated;
       }
       if (existing) {
@@ -254,7 +262,7 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    if (result.data.name?.trim() && account.name?.trim() !== name) {
+    if (!preserveAssisted && result.data.name?.trim() && account.name?.trim() !== name) {
       account.name = name;
       await account.save();
     }
@@ -264,23 +272,25 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
     }
 
 
-    if (changed) {
+    const linkedNow = invitation.kind === "individual" && Boolean(existing && !existing.accountId);
+    if (linkedNow || (changed && !preserveAssisted)) {
       try {
         await recordRSVPChanges({
           accountId, eventId: event._id, guestName: name, phone: phone ?? "",
           changes: [
-            ...(!existing || existing.status !== response.status ? [{ field: "status" as const, from: existing?.status ?? "pending", to: response.status }] : []),
-            ...(existing && existing.name !== name ? [{ field: "name" as const, from: existing.name, to: name }] : []),
-            ...((existing?.companionCount ?? 0) !== companionCount ? [{ field: "companionCount" as const, from: existing?.companionCount ?? 0, to: companionCount }] : []),
-            ...((existing?.childCompanionCount ?? 0) !== childCompanionCount ? [{ field: "childCompanionCount" as const, from: existing?.childCompanionCount ?? 0, to: childCompanionCount }] : []),
+            ...(linkedNow ? [{ field: "accountLinked" as const, from: "Sem conta vinculada", to: "Conta vinculada" }] : []),
+            ...(!preserveAssisted && (!existing || existing.status !== response.status) ? [{ field: "status" as const, from: existing?.status ?? "pending", to: response.status }] : []),
+            ...(!preserveAssisted && existing && existing.name !== name ? [{ field: "name" as const, from: existing.name, to: name }] : []),
+            ...(!preserveAssisted && (existing?.companionCount ?? 0) !== companionCount ? [{ field: "companionCount" as const, from: existing?.companionCount ?? 0, to: companionCount }] : []),
+            ...(!preserveAssisted && (existing?.childCompanionCount ?? 0) !== childCompanionCount ? [{ field: "childCompanionCount" as const, from: existing?.childCompanionCount ?? 0, to: childCompanionCount }] : []),
           ],
         });
       } catch { logApiError("/api/rsvp/[eventId]"); }
-      await sendRsvpResponseEmails({ eventId, accountId, name, status: result.data.status, companionCount, childCompanionCount, updated: Boolean(existing && existing.status !== "pending") });
+      if (!preserveAssisted) await sendRsvpResponseEmails({ eventId, accountId, name, status: result.data.status, companionCount, childCompanionCount, updated: Boolean(existing && existing.status !== "pending") });
     }
 
     const responseJson = NextResponse.json(
-      { message: "Resposta registrada", responseId: String(response._id) },
+      { message: preserveAssisted ? "Conta vinculada. A resposta registrada pelo organizador foi mantida." : "Resposta registrada", responseId: String(response._id), status: response.status, companionCount: response.companionCount ?? 0, childCompanionCount: response.childCompanionCount ?? 0 },
       { status: existing ? 200 : 201 },
     );
     if (!identity) await issueSession(responseJson, "guest", accountId);

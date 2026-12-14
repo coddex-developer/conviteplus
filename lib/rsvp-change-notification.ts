@@ -5,7 +5,7 @@ import type { ClientSession, Types } from "mongoose";
 import { flushNotificationDeliveriesSoon } from "@/lib/notification-center/flush";
 
 export type RSVPChange = {
-  field: "name" | "phone" | "status" | "companionCount" | "childCompanionCount" | "giftReserved" | "giftReleased";
+  field: "name" | "phone" | "status" | "companionCount" | "childCompanionCount" | "giftReserved" | "giftReleased" | "accountLinked";
   from: string | number;
   to: string | number;
 };
