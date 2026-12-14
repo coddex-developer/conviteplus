@@ -172,34 +172,6 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
       event.allowCompanions && result.data.status === "confirmed"
         ? result.data.companionCount
         : 0;
-    const questions = invitationDesignForClient(event.invitationPublished ?? event.invitationDraft)?.questions ?? [];
-    for (const question of questions) {
-      const answer = result.data.answers[question.id]?.trim() ?? "";
-      if (question.required && !answer) {
-        return NextResponse.json({ message: `Responda: ${question.prompt}` }, { status: 400 });
-      }
-      if (answer && question.type === "choice" && !question.options.includes(answer)) {
-        return NextResponse.json({ message: `Escolha uma opção válida para: ${question.prompt}` }, { status: 400 });
-      }
-    }
-    const answers = Object.fromEntries(
-      questions.flatMap((question) => {
-        const answer = result.data.answers[question.id]?.trim() ?? "";
-        return answer ? [[question.id, answer]] : [];
-      }),
-    );
-    if (
-      event.maxCompanionsPerGuest != null &&
-      companionCount > event.maxCompanionsPerGuest
-    ) {
-      return NextResponse.json(
-        {
-          message: `O limite deste evento é de ${event.maxCompanionsPerGuest + 1} pessoa(s), incluindo o convidado principal, adultos e crianças.`,
-        },
-        { status: 400 },
-      );
-    }
-
     const existing = await RSVPDB.findOne({
       eventId: event._id,
       ...(invitation.kind === "individual" ? { _id: invitation.guestId, accountId: { $in: [null, accountId] } } : { accountId }),
@@ -219,8 +191,36 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
+    const questions = invitationDesignForClient(event.invitationPublished ?? event.invitationDraft)?.questions ?? [];
+    for (const question of questions) {
+      const answer = result.data.answers[question.id]?.trim() ?? "";
+      if (!preserveAssisted && question.required && !answer) {
+        return NextResponse.json({ message: `Responda: ${question.prompt}` }, { status: 400 });
+      }
+      if (!preserveAssisted && answer && question.type === "choice" && !question.options.includes(answer)) {
+        return NextResponse.json({ message: `Escolha uma opção válida para: ${question.prompt}` }, { status: 400 });
+      }
+    }
+    const answers = Object.fromEntries(
+      questions.flatMap((question) => {
+        const answer = result.data.answers[question.id]?.trim() ?? "";
+        return answer ? [[question.id, answer]] : [];
+      }),
+    );
+    if (
+      !preserveAssisted && event.maxCompanionsPerGuest != null &&
+      companionCount > event.maxCompanionsPerGuest
+    ) {
+      return NextResponse.json(
+        {
+          message: `O limite deste evento é de ${event.maxCompanionsPerGuest + 1} pessoa(s), incluindo o convidado principal, adultos e crianças.`,
+        },
+        { status: 400 },
+      );
+    }
+
     const childCompanionCount = result.data.childCompanionCount ?? Math.min(existing?.childCompanionCount ?? 0, companionCount);
-    if (childCompanionCount > companionCount) {
+    if (!preserveAssisted && childCompanionCount > companionCount) {
       return NextResponse.json({ message: "O número de crianças não pode superar o total de acompanhantes." }, { status: 400 });
     }
     const changed = !existing || existing.status !== result.data.status || existing.companionCount !== companionCount || (existing.childCompanionCount ?? 0) !== childCompanionCount || existing.name !== name || JSON.stringify(Object.entries(existing.answers instanceof Map ? Object.fromEntries(existing.answers) : existing.answers ?? {}).sort()) !== JSON.stringify(Object.entries(answers).sort());
@@ -256,7 +256,7 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    if (result.data.name?.trim() && account.name?.trim() !== name) {
+    if (!preserveAssisted && result.data.name?.trim() && account.name?.trim() !== name) {
       account.name = name;
       await account.save();
     }
@@ -282,7 +282,7 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
     }
 
     const responseJson = NextResponse.json(
-      { message: "Resposta registrada", responseId: String(response._id) },
+      { message: preserveAssisted ? "Conta vinculada. A resposta registrada pelo organizador foi mantida." : "Resposta registrada", responseId: String(response._id), status: response.status, companionCount: response.companionCount ?? 0, childCompanionCount: response.childCompanionCount ?? 0 },
       { status: existing ? 200 : 201 },
     );
     if (!identity) await issueSession(responseJson, "guest", accountId);
