@@ -239,7 +239,7 @@ export const extraHelpArticles: HelpArticle[] = [
     "title": "Como organizar a lista de convidados",
     "summary": "Cadastre pessoas e acompanhe os dados do evento.",
     "keywords": "organizador adicionar convidados lista",
-    "body": "No painel do organizador, abra o evento e a área **Convidados**. Cadastre as pessoas pelos controles disponíveis e revise nomes e endereços de e-mail antes de emitir convites.\n\nAcompanhe as respostas e mantenha as informações atualizadas. Não exponha a lista a pessoas sem autorização.",
+    "body": "No painel do organizador, abra o evento e a área **Convidados**. Basta informar o nome; o telefone é opcional e serve para contato, não para login.\n\n**Se o convidado não usa internet:** registre a resposta, acompanhantes permitidos e o meio pelo qual recebeu a confirmação. Na lista de presentes, reserve um item físico em nome de um convidado sem conta vinculada. No dia do evento, busque o nome e registre a chegada dos convidados confirmados.\n\n**Se quiser confirmar pela internet:** gere um convite individual, quando disponível. O e-mail pode ser informado pelo próprio convidado, após autenticação. Links sem e-mail definido valem até sete dias; envie apenas ao destinatário, nunca em grupos, pois a primeira conta verificada poderá vincular-se ao cadastro. Use um e-mail previamente definido quando souber o endereço correto.\n\nAcompanhe a situação da presença e da conta separadamente. Não exponha a lista a pessoas sem autorização.",
     "state": "published",
     "featured": false,
     "sortOrder": 31
