@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field, Input, Select } from "@/components/ui/field";
-import { MarkdownTextarea } from "@/components/ui/markdown-textarea";
+import { HelpMarkdownEditor } from "@/components/help/help-markdown-editor";
 import { Button } from "@/components/ui/button";
 import { helpCategories, type HelpArticle } from "@/lib/help-articles";
 
@@ -18,11 +18,13 @@ export function HelpArticleForm({ article }: { article?: HelpArticle }) {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
+    if(body.trim().length<10){toast.error("Escreva pelo menos 10 caracteres no conteúdo.");return;}
+    const fields=Object.fromEntries(new FormData(form));
     setPending(true);
     try {
       const result = await fetch("/api/admin/documentacao", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        body: JSON.stringify({...fields,body,featured:fields.featured==="on",sortOrder:Number(fields.sortOrder||100)}),
       });
       if (!result.ok) throw new Error((await result.json()).message);
       if (!article) { form.reset(); setBody(""); }
@@ -47,8 +49,11 @@ export function HelpArticleForm({ article }: { article?: HelpArticle }) {
       <option value="draft">Rascunho</option><option value="published">Publicado</option><option value="archived">Arquivado</option>
     </Select></Field>
     <Field label="Resumo" htmlFor={id + "-summary"} required className="sm:col-span-2"><Input id={id + "-summary"} name="summary" defaultValue={article?.summary} required minLength={10} maxLength={250} /></Field>
-    <Field label="Conteúdo" htmlFor={id + "-body"} hint="Você pode usar Markdown." required className="sm:col-span-2">
-      <MarkdownTextarea id={id + "-body"} label="Conteúdo" hideLabel name="body" value={body} onChange={setBody} required minLength={10} maxLength={18000} rows={8} disabled={pending} />
+    <Field label="Palavras-chave" htmlFor={id+"-keywords"} hint="Inclua termos e sinônimos de pesquisa." className="sm:col-span-2"><Input id={id+"-keywords"} name="keywords" defaultValue={article?.keywords??""} maxLength={300}/></Field>
+    <Field label="Ordem de exibição" htmlFor={id+"-order"} hint="Números menores aparecem primeiro."><Input id={id+"-order"} name="sortOrder" type="number" min={0} max={9999} step={1} defaultValue={article?.sortOrder??100} required/></Field>
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="featured" defaultChecked={article?.featured??false}/> Exibir entre os artigos recomendados</label>
+    <Field label="Conteúdo" htmlFor={id+"-body"} hint="Edite em Markdown e confira a prévia antes de publicar." required className="sm:col-span-2">
+      <HelpMarkdownEditor id={id+"-body"} value={body} onChange={setBody} disabled={pending}/>
     </Field>
     <div><Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar artigo"}</Button></div>
   </form>;
