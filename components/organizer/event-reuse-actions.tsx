@@ -1,7 +1,8 @@
 "use client";
+import { ControlButton } from "@/components/ui/controls";
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, BookmarkPlus } from "lucide-react";
+import { Copy, BookmarkPlus, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -9,7 +10,7 @@ import { TimePicker } from "@/components/ui/time-picker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { InvitationDesign } from "@/lib/invitation-design";
 
-export function EventReuseActions({ eventId, eventName, ticket, minDate, templateDesign }: { eventId: string; eventName: string; ticket: boolean; minDate: string; templateDesign?: InvitationDesign }) {
+export function EventReuseActions({ eventId, eventName, ticket, minDate, templateDesign, settings = false }: { eventId: string; eventName: string; ticket: boolean; minDate: string; templateDesign?: InvitationDesign; settings?: boolean }) {
   const router = useRouter(), [open, setOpen] = useState<"copy" | "template" | null>(null);
   const [name, setName] = useState(""), [date, setDate] = useState(""), [time, setTime] = useState("");
   const [nonce, setNonce] = useState(""), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
@@ -34,7 +35,7 @@ export function EventReuseActions({ eventId, eventName, ticket, minDate, templat
     finally { submitting.current = false; setBusy(false); }
   }
   return <div className="space-y-2">
-    <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => start("copy")}><Copy aria-hidden="true" />Duplicar evento</Button>{templateDesign && !ticket && <Button type="button" variant="outline" onClick={() => start("template")}><BookmarkPlus aria-hidden="true" />Salvar visual como modelo</Button>}</div>
+    {settings ? <div className="grid gap-2"><ControlButton type="button" className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border border-app-line px-3 py-2 text-left transition hover:bg-app-surface-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60" onClick={() => start("copy")} aria-label="Duplicar evento"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Copy aria-hidden="true" className="size-5"/></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Duplicar evento</span><span className="mt-0.5 block text-xs text-app-ink-muted">Crie um novo rascunho com os dados e o visual.</span></span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-app-ink-muted"/></ControlButton>{templateDesign && !ticket && <ControlButton type="button" className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border border-app-line px-3 py-2 text-left transition hover:bg-app-surface-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60" onClick={() => start("template")} aria-label="Salvar visual como modelo"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><BookmarkPlus aria-hidden="true" className="size-5"/></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Salvar visual como modelo</span><span className="mt-0.5 block text-xs text-app-ink-muted">Reutilize o design em outros convites.</span></span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-app-ink-muted"/></ControlButton>}</div> : <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => start("copy")}><Copy aria-hidden="true" />Duplicar evento</Button>{templateDesign && !ticket && <Button type="button" variant="outline" onClick={() => start("template")}><BookmarkPlus aria-hidden="true" />Salvar visual como modelo</Button>}</div>}
     {!open && message && <p role="status" className="text-sm text-app-success-ink">{message}</p>}
     <Dialog open={Boolean(open)} onOpenChange={value => { if (!value && !busy) setOpen(null); }}>
       <DialogContent showCloseButton={!busy}>

@@ -11,6 +11,9 @@ import {
   Clock3,
   Copy,
   Mail,
+  Megaphone,
+  History,
+  ChevronRight,
   MapPin,
   Pencil,
   Printer,
@@ -69,6 +72,13 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
   const [deleting, setDeleting] = useState(false);
   const [guestListKey, setGuestListKey] = useState(0);
   const detailsRequestId = useRef(0);
+  useEffect(() => {
+    if (!organizer) return;
+    const openActions = () => { if (window.location.hash === "#event-overview-actions") setAdjustmentsOpen(true); };
+    openActions();
+    window.addEventListener("hashchange", openActions);
+    return () => window.removeEventListener("hashchange", openActions);
+  }, [organizer]);
 
   const loadDetails = useCallback(async () => {
     const requestId = ++detailsRequestId.current;
@@ -241,7 +251,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
             publicInvitationHref={publicInvitationHref}
             basePath={basePath}
             onSettings={() => setAdjustmentsOpen(true)}
-          >{guestSection}{organizerActions}</PublishedEventOverview>
+          >{guestSection}</PublishedEventOverview>
         ) : <>
         <section
           aria-labelledby="event-title"
@@ -410,7 +420,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
       </Button>}
 
       <Dialog onOpenChange={setAdjustmentsOpen} open={adjustmentsOpen}>
-        <DialogContent className="max-h-[min(90dvh,36rem)] w-[calc(100%-1.5rem)] max-w-md rounded-2xl p-5 sm:p-6">
+        <DialogContent className="max-h-[min(90dvh,48rem)] w-[calc(100%-1.5rem)] max-w-lg rounded-2xl p-4 sm:p-6">
           <DialogHeader>
             <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
               Gerenciar evento
@@ -419,19 +429,20 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
               Ajustes
             </DialogTitle>
             <DialogDescription>
-              {organizer && !publicationActive
-                ? "Edite as informações a qualquer momento. Publique o convite para liberar impressão e compartilhamento."
-                : "Edite os dados e controle as opções deste evento."}
+              {organizer ? "Gerencie a comunicação, os dados e as ações do evento." : "Edite os dados e controle as opções deste evento."}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            {organizer && publicationStatus !== "archived" && <Link href={`${basePath}/imprimir`} className="flex min-h-11 items-center gap-2 rounded-xl border border-app-line px-3 text-sm font-semibold"><Printer aria-hidden="true" className="size-4"/>Imprimir lista</Link>}
-            {organizer && publicationStatus !== "archived" && <div className="grid gap-2 rounded-xl border border-app-line p-3 text-sm">
-              <p className="font-semibold">Regras de presença</p>
-              <p>{event.allowRsvpChanges ? "Alteração de resposta ativa" : "Alteração de resposta desativada"}</p>
-              {event.rsvpDeadline && <p>Prazo: {formatDateTime(event.rsvpDeadline)}</p>}
-              {event.allowCompanions && <p>{event.maxCompanionsPerGuest == null ? "Acompanhantes permitidos" : `Até ${event.maxCompanionsPerGuest} acompanhante(s)`}</p>}
-            </div>}
+          {organizer ? <div className="grid min-w-0 gap-4">
+            <section className="space-y-2" aria-label="Comunicação">
+              <h3 className="text-sm font-semibold">Comunicação</h3>
+              {publicationStatus !== "archived" && <>
+                <Link href={`${basePath}/aviso`} className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border border-app-line px-3 py-2 text-left transition hover:bg-app-surface-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60" onClick={() => setAdjustmentsOpen(false)}><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Megaphone aria-hidden="true" className="size-5"/></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Enviar aviso</span><span className="mt-0.5 block text-xs text-app-ink-muted">Envie mensagens aos convidados.</span></span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-app-ink-muted"/></Link>
+                <ControlButton type="button" className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border border-app-line px-3 py-2 text-left transition hover:bg-app-surface-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60" onClick={() => { setAdjustmentsOpen(false); setEmailNotificationsOpen(true); }}><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Mail aria-hidden="true" className="size-5"/></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Notificações por e-mail</span><span className="mt-0.5 block text-xs text-app-ink-muted">Configure envios e mensagens automáticas.</span></span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-app-ink-muted"/></ControlButton>
+              </>}
+              <Link href={`${basePath}/emails`} className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border border-app-line px-3 py-2 text-left transition hover:bg-app-surface-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60" onClick={() => setAdjustmentsOpen(false)}><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><History aria-hidden="true" className="size-5"/></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Histórico de mensagens</span><span className="mt-0.5 block text-xs text-app-ink-muted">Acompanhe os e-mails enviados.</span></span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-app-ink-muted"/></Link>
+            </section>
+            {organizerActions}
+          </div> : <div className="grid gap-2">
             {!organizer && <ControlButton
               className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 px-4 text-left transition hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               onClick={() => {
@@ -507,7 +518,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
                 </span>
               </span>
             </ControlButton>}
-          </div>
+          </div>}
         </DialogContent>
       </Dialog>
 

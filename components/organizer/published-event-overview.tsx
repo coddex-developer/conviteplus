@@ -39,7 +39,7 @@ export function PublishedEventOverview({details:{event,stats},basePath,onSetting
     try{await navigator.clipboard.writeText(new URL(publicInvitationHref,window.location.origin).href);setCopied(true);toast.success("Link copiado!");}
     catch{toast.error("Não foi possível copiar o link. Confira as permissões do navegador.");}
   }
-  const labels={published:"Publicado",draft:"Rascunho",paused:"Despublicado",expired:"Expirado",archived:"Arquivado"};
+  const labels={published:"Ativo",draft:"Rascunho",paused:"Pausado",expired:"Expirado",archived:"Arquivado"};
   const address=[event.addressOfEvent,event.city,event.state].filter(Boolean).join(", ");
   const actionBase="min-h-11 min-w-0 justify-center gap-1.5 px-2 text-xs sm:px-4 sm:text-sm";
   const editClass=buttonVariants({variant:"outline",className:actionBase+" rounded-xl "+(published?"cp-event-primary":"cp-event-secondary")});
@@ -64,7 +64,7 @@ export function PublishedEventOverview({details:{event,stats},basePath,onSetting
       <div className="mb-1 flex justify-end gap-1" role="group" aria-label="Ações rápidas do convite">
         <Link className={iconClass} href={published&&publicInvitationHref?publicInvitationHref:`${basePath}/visualizar`} title="Visualizar convite" aria-label="Visualizar convite"><Eye aria-hidden="true" className="size-5"/></Link>
         {published&&publicInvitationHref&&<Button type="button" variant="ghost" className={iconClass+" p-0"} title={copied?"Link copiado":"Copiar link do convite"} aria-label={copied?"Link copiado":"Copiar link do convite"} onClick={()=>void copyLink()}>{copied?<Check aria-hidden="true" className="size-5"/>:<Link2 aria-hidden="true" className="size-5"/>}</Button>}
-        {!archived&&<Button type="button" variant="ghost" className={iconClass+" p-0"} title="Mais opções" aria-label="Mais opções" onClick={onSettings}><MoreHorizontal aria-hidden="true" className="size-5"/></Button>}
+        <Button id="event-overview-actions" type="button" variant="ghost" className={iconClass+" p-0"} title="Ajustes" aria-label="Mais opções" aria-haspopup="dialog" onClick={onSettings}><MoreHorizontal aria-hidden="true" className="size-5"/></Button>
       </div>
       <div className={`grid min-w-0 items-center gap-x-3 gap-y-3 sm:gap-x-6 ${event.image?"grid-cols-[clamp(64px,25vw,108px)_minmax(0,1fr)] sm:grid-cols-[minmax(112px,160px)_minmax(0,1fr)]":"grid-cols-[minmax(0,1fr)]"}`}>
         {event.image&&<div role="img" aria-label="Capa do convite" className="aspect-square min-w-0 w-full rounded-xl border-2 border-white/85 bg-white/10 bg-contain bg-center bg-no-repeat shadow-md sm:row-span-2 sm:self-start sm:rounded-2xl" style={{backgroundImage:`url(${JSON.stringify(event.image)})`}}/>}
