@@ -3,6 +3,7 @@ import type { JSONContent } from "@tiptap/core";
 // The version prefix distinguishes visual documents from existing Markdown templates.
 export const EMAIL_DOCUMENT_PREFIX = "conviteplus-email:v1:";
 export const EMAIL_BODY_LIMIT = 10000;
+export const EMAIL_DOCUMENT_STORAGE_LIMIT = 60000;
 export const EMAIL_FOOTER = "Você está recebendo este e-mail porque está associado a um evento no ConvitePlus. Para gerenciar suas preferências de notificações, acesse sua área de convidado.";
 export const EMAIL_LINK_VARIABLES = ["link_convite", "link_dashboard"] as const;
 const names = new Set(["nome_convidado", "nome_evento", "data_evento", "horario_evento", "local_evento", "prazo_confirmacao", "link_convite", "link_dashboard", "nome_organizador", "contato_organizador"]);
@@ -13,7 +14,7 @@ const textNode = (text: string): JSONContent => ({ type: "text", text });
 
 export function safeEmailUrl(value: string, allowVariable = false): boolean {
   if (allowVariable && linkTokens.has(value)) return true;
-  if (!/^https?:\/\//i.test(value) || /[\s<>"'\\]/.test(value)) return false;
+  if (!/^https?:\/\//i.test(value) || /[\s<>"'\\{}]/.test(value)) return false;
   try {
     const url = new URL(value);
     return Boolean(url.hostname && !url.username && !url.password && ["https:", "http:"].includes(url.protocol));
@@ -56,10 +57,10 @@ export function isVisualEmailBody(body: string) {
 }
 
 export function decodeEmailDocument(body: string): JSONContent | null {
-  if (!isVisualEmailBody(body) || body.length > EMAIL_BODY_LIMIT) return null;
+  if (!isVisualEmailBody(body) || body.length > EMAIL_DOCUMENT_STORAGE_LIMIT) return null;
   try {
     const parsed: JSONContent = JSON.parse(body.slice(EMAIL_DOCUMENT_PREFIX.length));
-    return validateNode(parsed, ["doc"], 0) ? parsed : null;
+    return validateNode(parsed, ["doc"], 0) && renderEmailDocument(parsed).text.length <= EMAIL_BODY_LIMIT ? parsed : null;
   } catch { return null; }
 }
 
