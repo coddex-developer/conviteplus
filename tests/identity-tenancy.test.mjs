@@ -439,6 +439,8 @@ test("gift reservation notifies the event owner only after a successful identifi
   const notices = [];
   const emails = [];
   let available = true;
+  let publicationActive = true;
+  class BillingError extends Error {}
   let deadline = new Date(Date.now() + 3600000);
   const accountId = new ObjectId(owner.userId);
   const designModule = await loadSource("lib/invitation-design.ts", {});
@@ -449,7 +451,10 @@ test("gift reservation notifies the event owner only after a successful identifi
     "@/lib/gift-list": { giftIdSchema: loadPackage("zod").z.string(), hasAvailableGift: {}, readGiftList: async () => [] },
     "@/lib/guest-auth": { getGuestSessionIdentity: async () => ({ accountId: String(accountId) }) },
     "@/lib/individual-invitations": { resolveInvitation: async () => ({ kind: "legacy" }), invitationMayUseEmail: () => true },
-    "@/lib/billing": { isEventPublicationActive: async () => true },
+    "@/lib/billing": { BillingError, isEventPublicationActive: async () => true, requireGuestCapacity: async (id, session, seats) => {
+      assert.equal(id, ownEventId); assert.equal(session.fixtureTransaction, true); assert.equal(seats, 0);
+      if (!publicationActive) throw new BillingError("Publicação expirada");
+    } },
     "@/lib/invitation-design": designModule,
     "@/lib/rsvp-change-notification": { recordRSVPChanges: async input => notices.push(input) },
     "@/lib/gift-reservation-email": { sendGiftReservationEmail: async input => emails.push(input) },
@@ -476,6 +481,9 @@ test("gift reservation notifies the event owner only after a successful identifi
   assert.equal(notices[0].changes[0].field, "giftReserved");
   assert.equal(notices[0].guestName, "Convidado identificado");
   assert.equal(emails[0].giftName, "Jogo de jantar");
+  publicationActive = false;
+  assert.equal((await reserve()).status, 409);
+  publicationActive = true;
   available = false;
   assert.equal((await reserve()).status, 409);
   deadline = new Date(Date.now() - 1000);
@@ -2124,17 +2132,18 @@ test("package publication debits the configured credit cost across compatible ba
   savedPublications.length = 0;
   const grant = await billing.activateEventPublication(orgId, eventId, session, "package");
   assert.equal(grant.kind, "package");
-  assert.equal(grant.validUntil, null); // Prepaid publication rights do not expire by time.
   assert.ok(grant.activatedAt instanceof Date);
+  assert.equal(grant.validUntil.getTime() - grant.activatedAt.getTime(), 30 * 86400000);
   assert.equal(grant.chargeId, charges[0]._id);
   assert.deepEqual([...consumed.values()], [1, 1]);
   assert.equal(savedPublications.length, 1);
   assert.equal(savedPublications[0].creditsConsumed, 2);
+  assert.equal(savedPublications[0].validUntil.getTime(), grant.validUntil.getTime());
   assert.equal(savedPublications[0].creditAllocations.length, 2);
   assert.ok(ledgers.some((entry) => entry.kind === "credit_consumed" && entry.metadata.creditsConsumed === 2));
 });
 
-test("prepaid publication rights ignore dates but require approved charges; monthly rights expire", async () => {
+test("prepaid publication rights expire after their validity but legacy grants without a deadline remain active; monthly rights expire", async () => {
   const orgId = new ObjectId(owner.organizationId);
   let chargeApproved = true;
   const billing = await loadSource("lib/billing.ts", {
@@ -2170,8 +2179,12 @@ test("prepaid publication rights ignore dates but require approved charges; mont
       validUntil: new Date(Date.now() - 1000),
     },
   });
-  assert.equal(expiredPackage, true);
+  assert.equal(expiredPackage, false);
+  const activePackage = { organizationId: orgId, billingGrant: { kind: "package", chargeId: new ObjectId(), peoplePerEvent: 100, mode: "test", status: "active", validUntil: new Date(Date.now() + 86400000) } };
+  assert.equal(await billing.isEventPublicationActive(activePackage), true);
+  assert.equal(await billing.isEventPublicationActive({ ...activePackage, billingGrant: { ...activePackage.billingGrant, validUntil: null } }), true);
   chargeApproved = false;
+  assert.equal(await billing.isEventPublicationActive(activePackage), false);
   assert.equal(await billing.isEventPublicationActive({ organizationId: orgId, billingGrant: { kind: "package", chargeId: new ObjectId(), peoplePerEvent: 100, mode: "test", status: "active" } }), false);
 
   const expiredMonthly = await billing.isEventPublicationActive({
@@ -2213,9 +2226,12 @@ test("billing cron reconciles pending orders and records the active mode in the 
   const synced = [];
   const ledger = [];
   let orderFilter;
+  const right = { _id: new ObjectId(), eventId: new ObjectId(ownEventId), organizationId: new ObjectId(owner.organizationId), chargeId: new ObjectId(), mode: "test", validUntil: new Date(0) };
+  const expiredRights = [], expiredEvents = [];
   const chain = (rows) => ({ lean: async () => rows });
   const { GET } = await loadSource("app/api/cron/billing/route.ts", {
     "@/lib/mongodb": async () => {},
+    "@/lib/db-transaction": { withDbTransaction: async work => work({ fixtureTransaction: true }) },
     "@/lib/mercado-pago": { mercadoPagoActiveMode: async () => "test" },
     "@/lib/mercado-pago-payment-sync": { syncMercadoPagoPayment: async (order) => { synced.push(String(order._id)); return true; } },
     "@/lib/checkout-closure": {closeUnpaidCheckout:async()=>assert.fail("Ordinary orders use normal reconciliation")},
@@ -2225,8 +2241,11 @@ test("billing cron reconciles pending orders and records the active mode in the 
       find: () => chain([{ _id: "s1", organizationId: owner.organizationId, expiresAt: new Date(0) }]),
       updateOne: async () => ({ modifiedCount: 1 }),
     },
-    "@/models/EventPublicationDB": { find: () => chain([]) },
-    "@/models/EventDB": {},
+    "@/models/EventPublicationDB": {
+      find: filter => filter.kind === "package" ? { sort: () => ({ limit: () => chain([right]) }) } : chain([]),
+      updateOne: async (filter, update, options) => { assert.equal(options.session.fixtureTransaction, true); expiredRights.push({filter,update}); return {modifiedCount:1}; },
+    },
+    "@/models/EventDB": { updateOne: async (filter, update, options) => { assert.equal(options.session.fixtureTransaction, true); expiredEvents.push({filter,update}); return {modifiedCount:1}; } },
     "@/models/BillingLedgerDB": { create: async (rows) => { ledger.push(...rows); } },
     "@/models/CheckoutChargeDB": { countDocuments: async () => 0, exists: async () => null },
     "@/models/CheckoutOrderDB": {
@@ -2241,7 +2260,13 @@ test("billing cron reconciles pending orders and records the active mode in the 
   const ok = await GET(new NextRequest(origin + "/api/cron/billing", { headers: { authorization: "Bearer cron-secret-0123456789" } }));
   const body = await ok.json();
   assert.deepEqual(synced, ["o1", "o2"]);
+  assert.equal(ok.status, 200);
   assert.equal(body.ordersChecked, 2);
+  assert.equal(body.packageRightsExpired, 1);
+  assert.equal(expiredRights[0].filter.validUntil, right.validUntil);
+  assert.equal(expiredEvents[0].filter["billingGrant.validUntil"], right.validUntil);
+  assert.equal(expiredEvents[0].update.$set.published, false);
+  assert.equal(ledger.at(-1).metadata.reason, "publication_expired");
   assert.ok(orderFilter.paymentState.$in.includes("expired"));
   assert.equal(ledger[0].mode, "test");
 });
