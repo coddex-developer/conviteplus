@@ -1132,7 +1132,7 @@ export function InvitationStudio({
               <>
                   <div className="studio-tab-panel">
                     <StudioVisualSelectors design={draft.design} onChange={design => update({ design })} />
-                    {<StudioExperienceSelectors design={draft.design} onChange={design => {
+                    {<StudioExperienceSelectors design={draft.design} eventDate={draft.dateOfEvent} eventTime={draft.timeOfEvent} onChange={design => {
                       update({ design });
                     }} />}
                     {<div className="grid min-w-0 gap-3">
