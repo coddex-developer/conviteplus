@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, BookmarkPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,22 +13,25 @@ export function EventReuseActions({ eventId, eventName, ticket, minDate, templat
   const router = useRouter(), [open, setOpen] = useState<"copy" | "template" | null>(null);
   const [name, setName] = useState(""), [date, setDate] = useState(""), [time, setTime] = useState("");
   const [nonce, setNonce] = useState(""), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
+  const submitting = useRef(false);
   function start(kind: "copy" | "template") {
     setName(kind === "copy" ? `${eventName} — nova edição`.slice(0, 120) : eventName.slice(0, 100));
     setDate(""); setTime(""); setNonce(crypto.randomUUID()); setMessage(""); setOpen(kind);
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setMessage("");
+    event.preventDefault();
+    if (submitting.current || !open) return;
+    submitting.current = true; setBusy(true); setMessage("");
     try {
       const response = await fetch(open === "copy" ? `/api/organizador/eventos/${eventId}/duplicar` : "/api/organizador/modelos", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(open === "copy" ? { eventName: name, dateOfEvent: date, timeOfEvent: time, nonce } : { name, design: templateDesign }),
       });
       const result = await response.json() as { id?: string; message?: string };
       if (!response.ok || !result.id) throw new Error(result.message ?? "Não foi possível salvar. Tente novamente.");
-      if (open === "copy") router.push(`/organizador/eventos/${result.id}/${ticket ? "ingressos" : "editar"}`);
+      if (open === "copy") { router.push(`/organizador/eventos/${result.id}/${ticket ? "ingressos" : "editar"}`); return; }
       else { setOpen(null); setMessage("Modelo salvo. Você pode escolhê-lo no estúdio ao preparar outro convite."); }
     } catch (error) { setMessage(error instanceof Error ? error.message : "Não foi possível salvar. Tente novamente."); }
-    finally { setBusy(false); }
+    finally { submitting.current = false; setBusy(false); }
   }
   return <div className="space-y-2">
     <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => start("copy")}><Copy aria-hidden="true" />Duplicar evento</Button>{templateDesign && !ticket && <Button type="button" variant="outline" onClick={() => start("template")}><BookmarkPlus aria-hidden="true" />Salvar visual como modelo</Button>}</div>
