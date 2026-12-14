@@ -17,6 +17,8 @@ test("published organizer pilot reads real scoped attendance and preserves actio
   await expect(attendance.getByText("Total de pessoas confirmadas").locator("..")).toContainText("3");
   await expect(attendance.getByText("Acompanhantes", { exact: true }).locator("..")).toContainText("2");
   await expect(attendance.getByText("Confirmados", { exact: true }).locator("..")).toContainText("1");
+  await expect(page.getByRole("link", { name: "Visualizar convite", exact: true })).toHaveAttribute("target", "_blank");
+  await expect(page.getByRole("link", { name: "Visualizar convite", exact: true })).toHaveAttribute("rel", "noopener noreferrer");
   const publicHref = await page.getByRole("link", { name: "Visualizar convite", exact: true }).getAttribute("href");
   const publicUrl = new URL(publicHref!, "http://127.0.0.1:3100");
   expect(publicUrl.pathname).toBe(`/convite/${eventId}`);
