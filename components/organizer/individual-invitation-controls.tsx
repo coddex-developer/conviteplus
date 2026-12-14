@@ -2,7 +2,7 @@
 "use client";
 import {useConfirmAction} from "@/components/ui/use-confirm-action";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { organizerWhatsAppUrl } from "@/lib/phone";
@@ -10,6 +10,7 @@ import { Field, Input } from "@/components/ui/field";
 
 export function IndividualInvitationControls({ eventId, guestId, linked = false, phone = "" }: { eventId: string; guestId: string; linked?: boolean; phone?: string }) {
  const {confirmAction,confirmationDialog}=useConfirmAction();
+  const fieldId = useId();
   const [link, setLink] = useState("");
   const [pending, setPending] = useState(false);
   const [email,setEmail]=useState("");
@@ -47,11 +48,11 @@ export function IndividualInvitationControls({ eventId, guestId, linked = false,
     <details className="text-sm">
       <summary className="cursor-pointer font-medium text-app-brand-ink">Convite individual</summary>
       <form onSubmit={issue} className="mt-3 grid gap-3 sm:grid-cols-[1fr_8rem]">
-        <Field htmlFor={`email-${guestId}`} label={linked ? "E-mail verificado da conta" : "E-mail do convidado (opcional)"} required={linked}>
-          <Input id={`email-${guestId}`} name="email" type="email" required={linked} maxLength={254} value={email} onChange={event=>setEmail(event.target.value)} />
+        <Field htmlFor={`email-${fieldId}`} label={linked ? "E-mail verificado da conta" : "E-mail do convidado (opcional)"} required={linked}>
+          <Input id={`email-${fieldId}`} name="email" type="email" required={linked} maxLength={254} value={email} onChange={event=>setEmail(event.target.value)} />
         </Field>
-        <Field htmlFor={`days-${guestId}`} label="Validade em dias" required>
-          <Input id={`days-${guestId}`} name="days" type="number" min={1} max={!email.trim() && !linked ? 7 : 90} key={!email.trim() && !linked ? "private" : "bound"} defaultValue={!email.trim() && !linked ? 7 : 30} required />
+        <Field htmlFor={`days-${fieldId}`} label="Validade em dias" required>
+          <Input id={`days-${fieldId}`} name="days" type="number" min={1} max={!email.trim() && !linked ? 7 : 90} key={!email.trim() && !linked ? "private" : "bound"} defaultValue={!email.trim() && !linked ? 7 : 30} required />
         </Field>
         <p className="text-app-ink-muted sm:col-span-2">{linked ? "Use o e-mail verificado da conta vinculada." : "Sem e-mail, o convidado informa o próprio endereço ao confirmar. O link é pessoal e vale até 7 dias."} Gerar outro link invalida o anterior.</p>
         <div className="flex flex-wrap gap-2 sm:col-span-2">
@@ -63,8 +64,8 @@ export function IndividualInvitationControls({ eventId, guestId, linked = false,
         </div>
       </form>
       {link && <div className="mt-3">
-        <Field htmlFor={`link-${guestId}`} label="Link individual para compartilhar">
-          <Input id={`link-${guestId}`} value={link} readOnly onFocus={(event) => event.currentTarget.select()} />
+        <Field htmlFor={`link-${fieldId}`} label="Link individual para compartilhar">
+          <Input id={`link-${fieldId}`} value={link} readOnly onFocus={(event) => event.currentTarget.select()} />
         </Field>
         <Button type="button" size="sm" variant="outline" className="mt-2"
           onClick={() => void navigator.clipboard.writeText(link).then(() => toast.success("Link copiado"), () => toast.error("Selecione e copie o endereço no campo acima."))}>Copiar link</Button>
