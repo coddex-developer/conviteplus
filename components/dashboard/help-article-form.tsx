@@ -6,6 +6,7 @@ import { useId, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field, Input, Select } from "@/components/ui/field";
 import { HelpMarkdownEditor } from "@/components/help/help-markdown-editor";
+import { ControlInput } from "@/components/ui/controls";
 import { Button } from "@/components/ui/button";
 import { helpCategories, type HelpArticle } from "@/lib/help-articles";
 
@@ -51,7 +52,7 @@ export function HelpArticleForm({ article }: { article?: HelpArticle }) {
     <Field label="Resumo" htmlFor={id + "-summary"} required className="sm:col-span-2"><Input id={id + "-summary"} name="summary" defaultValue={article?.summary} required minLength={10} maxLength={250} /></Field>
     <Field label="Palavras-chave" htmlFor={id+"-keywords"} hint="Inclua termos e sinônimos de pesquisa." className="sm:col-span-2"><Input id={id+"-keywords"} name="keywords" defaultValue={article?.keywords??""} maxLength={300}/></Field>
     <Field label="Ordem de exibição" htmlFor={id+"-order"} hint="Números menores aparecem primeiro."><Input id={id+"-order"} name="sortOrder" type="number" min={0} max={9999} step={1} defaultValue={article?.sortOrder??100} required/></Field>
-    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="featured" defaultChecked={article?.featured??false}/> Exibir entre os artigos recomendados</label>
+    <label className="flex items-center gap-2 text-sm"><ControlInput type="checkbox" name="featured" defaultChecked={article?.featured??false}/> Exibir entre os artigos recomendados</label>
     <Field label="Conteúdo" htmlFor={id+"-body"} hint="Edite em Markdown e confira a prévia antes de publicar." required className="sm:col-span-2">
       <HelpMarkdownEditor id={id+"-body"} value={body} onChange={setBody} disabled={pending}/>
     </Field>
