@@ -27,14 +27,14 @@ import { ClosedInvitation } from "@/components/closed-invitation";
 import { confirmationDeadlinePassed } from "@/lib/invitation-visibility";
 import { InvitationOpening } from "@/components/invitation-opening";
 import { InvitationAppearance } from "@/components/invitation-appearance";
-import { GiftListHeaderArt, GuestGiftList, PreviewGiftList } from "@/components/gift-list";
+import { InvitationGiftDialog } from "@/components/invitation-gift-dialog";
 import { InvitationAmbientBackground } from "@/components/invitation-ambient-background";
 import { ConfirmationEffect } from "@/components/confirmation-effect";
 import { DEFAULT_INVITATION_DESIGN, invitationReadableInk, INVITATION_FONT_OPTIONS, type InvitationDesign } from "@/lib/invitation-design";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { themedInvitationFonts } from "@/lib/themed-invitation-fonts";
 import { invitationFontVariables } from "@/lib/invitation-fonts";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 export type InvitationViewEvent = {
   invitationDesign?: InvitationDesign | null;
   _id: string;
@@ -421,21 +421,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
   const openingKey = `${id}-${invitationDesign.opening}`;
   const openingVisible = !(previewMode && effectRun > 0) && invitationDesign.opening !== "none" && openedKey !== openingKey;
   const canViewGifts = invitationDesign.giftsEnabled && !closed && (previewMode || Boolean(invitationToken) || dashboardMode);
-  const giftColors = invitationDesign.colors;
   const hasSupport = !previewMode && Boolean(organizerWhatsAppUrl(event.publicContactPhone));
-  const giftTheme = {
-    "--app-canvas": giftColors.background,
-    "--app-surface": giftColors.card,
-    "--app-surface-muted": `color-mix(in srgb, ${giftColors.card} 92%, ${giftColors.text})`,
-    "--app-ink": giftColors.text,
-    "--app-ink-muted": `color-mix(in srgb, ${giftColors.text} 82%, ${giftColors.card})`,
-    "--app-line": `color-mix(in srgb, ${giftColors.text} 19%, ${giftColors.card})`,
-    "--app-line-strong": `color-mix(in srgb, ${giftColors.text} 35%, ${giftColors.card})`,
-    "--app-brand": giftColors.button,
-    "--app-brand-ink": giftColors.text,
-    "--app-brand-soft": `color-mix(in srgb, ${giftColors.button} 12%, ${giftColors.card})`,
-    "--app-ring": giftColors.button,
-  } as React.CSSProperties;
   return (
     <PreserveInvitationTheme><Dialog open={giftsOpen && canViewGifts} onOpenChange={setGiftsOpen}>
     <Container
@@ -656,16 +642,7 @@ export function InvitationView({ id: routeId, invitationToken = "", loginReturnT
         </div>
 
         {canViewGifts && giftsOpen && (
-          <DialogContent style={giftTheme} className="invitation-gift-dialog sm:max-w-2xl" showCloseButton>
-            <DialogHeader className="relative isolate overflow-hidden rounded-app-xl bg-app-brand-soft p-4 pr-28 sm:pr-40">
-              <GiftListHeaderArt />
-              <DialogTitle className="relative text-xl">Lista de presentes</DialogTitle>
-              <DialogDescription className="relative">{previewMode ? "Prévia da lista. Nenhuma reserva será realizada." : "Escolha um presente e surpreenda os anfitriões."}</DialogDescription>
-            </DialogHeader>
-            {previewMode
-              ? <PreviewGiftList items={event.previewGifts ?? []} embedded />
-              : <GuestGiftList eventId={event._id} token={invitationToken} responded={success} embedded />}
-          </DialogContent>
+          <InvitationGiftDialog colors={invitationDesign.colors} previewMode={previewMode} previewGifts={event.previewGifts} eventId={event._id} invitationToken={invitationToken} success={success} />
         )}
 
         {invitationDesign.opening==="christmas-star"&&!openingVisible&&<div className="cp-xmas-replay"><InvitationButton type="button" onClick={()=>{setOpenedKey("");window.scrollTo({top:0,behavior:"auto"});}}>↻ Ver a abertura de novo</InvitationButton></div>}
