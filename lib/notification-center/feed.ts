@@ -42,7 +42,7 @@ const responseTitle = {
 };
 const activityTitle = {
   $switch: { branches: [
-    { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $eq: ["$change.field", "accountLinked"] } } } }, 0] }, then: "Convidado vinculado" },
+    { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $eq: ["$$change.field", "accountLinked"] } } } }, 0] }, then: "Convidado vinculado" },
     { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $in: ["$$change.field", ["giftReserved", "giftReleased"]] } } } }, 0] }, then: "Lista de presentes atualizada" },
     { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $and: [{ $eq: ["$$change.field", "status"] }, { $eq: ["$$change.to", "declined"] }] } } } }, 0] }, then: "Participação atualizada" },
     { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $and: [{ $eq: ["$$change.field", "status"] }, { $eq: ["$$change.to", "confirmed"] }] } } } }, 0] }, then: "Presença confirmada" },
