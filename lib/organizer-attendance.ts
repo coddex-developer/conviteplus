@@ -10,7 +10,8 @@ import { invitationDesignForClient } from "@/lib/invitation-design";
 import { flushNotificationDeliveriesSoon } from "@/lib/notification-center/flush";
 
 type Scope = { userId: Types.ObjectId; organizationId: Types.ObjectId };
-type GuestInput = { name: string; phone: string | null; status: GuestStatus };
+type GuestInput = { name: string; phone: string | null; status: GuestStatus; companionCount?: number; childCompanionCount?: number; assistedChannel?: "phone" | "whatsapp" | "person" | "other" | null; assistedNote?: string; answers?: Record<string,string> };
+export class AssistedGuestError extends Error {}
 
 function scopeFilter(scope: Scope, id: string) {
   return { _id: id, organizationId: scope.organizationId };
@@ -49,7 +50,7 @@ export async function organizerGuestPage(scope: Scope, id: string, before?: stri
 
 export async function saveOrganizerGuest(scope: Scope, eventId: string, guest: GuestInput, guestId?: string) {
   return withDbTransaction(async (session) => {
-    const event = await EventDB.exists({ ...scopeFilter(scope, eventId), archivedAt: null }).session(session);
+    const event = await EventDB.findOne({ ...scopeFilter(scope, eventId), archivedAt: null, ticketingMode: { $ne: true } }).select("allowCompanions maxCompanionsPerGuest invitationPublished invitationDraft").session(session);
     if (!event) return null;
 
     const row = guestId
@@ -61,6 +62,32 @@ export async function saveOrganizerGuest(scope: Scope, eventId: string, guest: G
     if (!row.accountId) {
       row.status = guest.status;
       if (guest.status !== "confirmed") { row.companionCount = 0; row.childCompanionCount = 0; }
+      else {
+        const count = guest.companionCount ?? row.companionCount ?? 0;
+        const children = guest.childCompanionCount ?? Math.min(row.childCompanionCount ?? 0, count);
+        if ((!event.allowCompanions && count > 0) || (event.maxCompanionsPerGuest != null && count > event.maxCompanionsPerGuest) || children > count) throw new AssistedGuestError("Confira os limites de acompanhantes deste evento.");
+        row.companionCount = count;
+        row.childCompanionCount = children;
+      }
+      if (guest.status === "pending") {
+        row.assistedChannel = null;
+        row.assistedAt = null;
+      } else if (guest.assistedChannel) {
+        row.assistedChannel = guest.assistedChannel;
+        row.assistedAt = new Date();
+      }
+      if (guest.assistedNote !== undefined) row.assistedNote = guest.assistedNote;
+      if (guest.answers !== undefined) {
+        const questions = invitationDesignForClient(event.invitationPublished ?? event.invitationDraft)?.questions ?? [];
+        const answers: Record<string,string> = {};
+        for (const question of questions) {
+          const answer = guest.answers[question.id]?.trim();
+          if (!answer) continue;
+          if (question.type === "choice" && !question.options.includes(answer)) throw new AssistedGuestError("Escolha uma resposta válida para: " + question.prompt);
+          answers[question.id] = answer;
+        }
+        row.answers = answers;
+      }
     }
     await requireGuestCapacity(event._id, session, row.status === "declined" ? 0 : 1 + (row.status === "confirmed" ? row.companionCount ?? 0 : 0), row._id);
     await row.save({ session });
