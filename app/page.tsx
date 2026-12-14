@@ -3,22 +3,29 @@ import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Check, MessageCircle, Users, Gift, ChevronDown } from "lucide-react";
-import { BrandLogo } from "@/components/brand-logo";
+import { HomeBrand } from "@/components/home/home-brand";
 import { HomeAnalytics } from "@/components/home-analytics";
 import { PublicAccountAccess } from "@/components/public-account-access";
 import { HomeMotion } from "@/components/home/home-motion";
 import { HomePlans } from "@/components/home/home-plans";
-import { publicSiteOrigin, homeTitle, homeDescription } from "@/lib/public-site-seo";
+import { publicSiteOrigin, homeDescription } from "@/lib/public-site-seo";
 import "./styles/home-sales.css";
 
-const origin = publicSiteOrigin();
-export const metadata: Metadata = {
+import { readBrandSettings } from "@/lib/brand-logo";
+import { DEFAULT_BRAND_NAME } from "@/lib/brand-presentation";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const origin=publicSiteOrigin();
+  let name=DEFAULT_BRAND_NAME;try{name=(await readBrandSettings()).presentation.name??name;}catch{/* Keep fallback available. */}
+  const homeTitle="Convites digitais interativos com confirmação de presença | "+name;
+  return {
   title: homeTitle, description: homeDescription,
   ...(origin ? { metadataBase: new URL(origin), alternates: { canonical: "/" } } : {}),
-  openGraph: { title: homeTitle, description: homeDescription, type: "website", locale: "pt_BR", siteName: "ConvitePlus", ...(origin ? { url: origin, images: [{ url: origin + "/images/logo.png", alt: "ConvitePlus" }] } : {}) },
+  openGraph: { title: homeTitle, description: homeDescription, type: "website", locale: "pt_BR", siteName: name, ...(origin ? { url: origin, images: [{ url: origin + "/images/logo.png", alt: name }] } : {}) },
   twitter: { card: "summary", title: homeTitle, description: homeDescription },
   robots: { index: true, follow: true },
-};
+  };
+}
 
 
 const weddingPreview = "/images/home/wedding-invitation-preview.avif";
@@ -44,9 +51,6 @@ const questions = [
 function CreateLink({ children = "Criar meu convite" }: { children?: string }) {
   return <Link href="/entrar" data-home-cta="create" className="cp-home-primary">{children}<ArrowUpRight size={19} aria-hidden="true"/></Link>;
 }
-function Brand() {
-  return <Link href="/" className="cp-home-brand" aria-label="Página inicial"><BrandLogo alt="" width={180} height={72} className="cp-home-brand-image"/></Link>;
-}
 function Gallery() {
   return <div className="cps-model-stack" aria-label="Inspirações de convites digitais">
     {examples.map(item => <article key={item.theme} className="cps-model-card" data-model-theme={item.theme}>
@@ -66,7 +70,7 @@ export default function Home() {
   return <main className="cp-home cp-sales">
     <a href="#inicio" className="cp-home-skip">Pular para o conteúdo</a>
     <header className="cp-home-header"><div className="cp-home-nav">
-      <Brand/>
+      <HomeBrand/>
       <div className="cp-home-header-actions"><PublicAccountAccess/></div>
     </div></header>
     <section id="inicio" className="cp-home-hero cps-hero" data-motion="false" aria-labelledby="home-title">
@@ -110,7 +114,7 @@ export default function Home() {
     <Suspense fallback={null}><HomePlans/></Suspense>
     <section id="faq" className="cp-home-section cp-home-faq"><div className="cp-home-wrap cp-faq-grid"><div><p className="cp-home-kicker">Perguntas frequentes</p><h2 className="cp-home-heading">Tudo claro para começar.</h2></div><div className="cp-faq-list">{questions.map(({q,a})=><details key={q}><summary>{q}<ChevronDown size={19} aria-hidden="true"/></summary><p>{a}</p></details>)}</div></div></section>
     <section id="organizador" className="cp-home-final cps-final"><div className="cp-home-wrap"><div className="cps-final-content"><div className="cps-final-photo" data-sales-image><Image src="/invite-assets/festa.jpg" alt="" fill sizes="100vw"/></div><div className="cps-final-copy"><h2 className="cp-home-heading">Menos preocupação.<br/>Mais celebração.</h2><p className="cp-home-lead">O seu próximo evento começa aqui.</p><CreateLink>Criar meu convite agora</CreateLink></div></div></div></section>
-    <footer className="cp-home-footer"><div className="cp-home-wrap"><Brand/><nav aria-label="Rodapé"><Link href="/entrar">Organizador</Link><Link href="/convidado/entrar">Recebi um convite</Link><Link href="/privacidade">Privacidade</Link></nav></div></footer>
+    <footer className="cp-home-footer"><div className="cp-home-wrap"><HomeBrand/><nav aria-label="Rodapé"><Link href="/entrar">Organizador</Link><Link href="/convidado/entrar">Recebi um convite</Link><Link href="/privacidade">Privacidade</Link></nav></div></footer>
     <HomeAnalytics measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}/>
   </main>;
 }
