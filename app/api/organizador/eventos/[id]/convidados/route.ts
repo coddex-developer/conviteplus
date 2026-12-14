@@ -5,7 +5,7 @@ import { EventPlanLimitError } from "@/lib/billing";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getOrganizerScope, organizerAuthorizationError } from "@/lib/organizer-auth";
-import { AssistedGuestError, removeOrganizerGuest, saveOrganizerGuest } from "@/lib/organizer-attendance";
+import { AssistedGuestError, removeOrganizerGuest, saveOrganizerGuest, setOrganizerGuestArrival } from "@/lib/organizer-attendance";
 import { PhoneSchema } from "@/lib/phone";
 
 const Guest = z.object({
@@ -52,6 +52,22 @@ async function handlePOST(request: NextRequest, context: Context) {
 }
 
 async function handlePATCH(request: NextRequest, context: Context) {
+  const data = await request.clone().json().catch(() => null);
+  if (data && typeof data === "object" && "arrived" in data) {
+    try {
+      const scope = await getOrganizerScope(request);
+      if (!scope) return organizerAuthorizationError();
+      const { id } = await context.params;
+      const guestId = request.nextUrl.searchParams.get("convidado");
+      const arrival = z.object({ arrived: z.boolean() }).strict().safeParse(data);
+      if (!arrival.success || !guestId || !mongoose.isObjectIdOrHexString(id) || !mongoose.isObjectIdOrHexString(guestId)) return NextResponse.json({ message: "Confira o convidado." }, { status: 400 });
+      const result = await setOrganizerGuestArrival(scope, id, guestId, arrival.data.arrived);
+      return result ? NextResponse.json(result) : NextResponse.json({ message: "Convidado não encontrado ou sem presença confirmada." }, { status: 409 });
+    } catch (error) {
+      if (error instanceof EventPlanLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
+      return NextResponse.json({ message: "Não foi possível registrar a chegada." }, { status: 500 });
+    }
+  }
   return save(request, context, true);
 }
 
