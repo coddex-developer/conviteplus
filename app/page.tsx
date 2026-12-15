@@ -81,7 +81,6 @@ export default function Home() {
       <div className="cps-editorial-cover"><Image src="/invite-assets/casal.jpg" alt="" fill priority sizes="100vw"/></div>
       <div className="cp-home-wrap cp-hero-grid">
         <div className="cp-hero-copy">
-          <p className="cp-home-kicker">Celebrações começam aqui</p>
           <h1 id="home-title">Momentos únicos.<br/><em>Convites à altura.</em></h1>
           <p className="cp-home-lead">Transforme a expectativa em experiência. Crie convites digitais interativos, compartilhe o link e acompanhe as confirmações em um só lugar.</p>
           <div className="cp-home-actions"><CreateLink>Começar gratuitamente</CreateLink><a href="#modelos" className="cp-home-secondary">Explorar convites <ArrowDown size={17} aria-hidden="true"/></a></div>
