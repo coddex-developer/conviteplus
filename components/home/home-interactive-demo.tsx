@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ControlButton } from "@/components/ui/controls";
 import { Check, Heart, Users, CalendarDays, MapPin, ArrowUpRight } from "lucide-react";
 
 const choices = [
@@ -27,7 +28,7 @@ export function HomeInteractiveDemo() {
           <div className="cps-demo-event"><span><CalendarDays size={15} aria-hidden="true"/> 12 de junho de 2027</span><span><MapPin size={15} aria-hidden="true"/> Local ilustrativo</span></div>
           <p>Você vem?</p>
           <div className="cps-demo-options" role="group" aria-label="Resposta de demonstração">
-            {choices.map(choice=><button type="button" key={choice.id} aria-pressed={reply===choice.id} onClick={()=>setReply(choice.id)}>{choice.label}{reply===choice.id&&<Check size={16} aria-hidden="true"/>}</button>)}
+            {choices.map(choice=><ControlButton type="button" key={choice.id} aria-pressed={reply===choice.id} onClick={()=>setReply(choice.id)}>{choice.label}{reply===choice.id&&<Check size={16} aria-hidden="true"/>}</ControlButton>)}
           </div>
         </div>
         <div className="cps-demo-dashboard">
@@ -37,7 +38,7 @@ export function HomeInteractiveDemo() {
             <div><span>Não vão</span><strong>{reply==="no"?1:0}</strong></div>
           </div>
           <p className="cps-demo-feedback" aria-live="polite">{reply===null?"Aguardando sua resposta":reply==="yes"?"Presença confirmada!":"Resposta de ausência registrada."}</p>
-          <button type="button" className="cps-demo-reset" onClick={()=>setReply(null)} disabled={reply===null}>Reiniciar demonstração</button>
+          <ControlButton type="button" className="cps-demo-reset" onClick={()=>setReply(null)} disabled={reply===null}>Reiniciar demonstração</ControlButton>
         </div>
       </div>
     </div>
