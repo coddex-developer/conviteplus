@@ -18,6 +18,7 @@ export function HomeMotion() {
     let frame=0;
     let observer:IntersectionObserver|null=null;
     const selector=".cp-step,.cp-home-offer-card,.cps-solutions-list article,.cps-demo-dashboard,.cps-photo";
+    // Layout reads run on resize/content changes, never for every scroll frame.
     function layout(){
       // Use the measured header, including the floating inset, not a fixed desktop guess.
       const headerHeight=Math.ceil(header!.getBoundingClientRect().height);
@@ -28,7 +29,8 @@ export function HomeMotion() {
       stack!.dataset.stack=String(!media.matches&&tallest>0&&viewport>=top+tallest+Math.max(0,cards.length-1)*5+20);
     }
     function scroll(){
-      root!.dataset.scrolled=String(window.scrollY>12);
+      const next=String(window.scrollY>12);
+      if(root!.dataset.scrolled!==next)root!.dataset.scrolled=next;
     }
     function schedule(){
       if(frame)return;
@@ -71,19 +73,21 @@ export function HomeMotion() {
     const resize=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;
     resize?.observe(header);
     cards.forEach(card=>resize?.observe(card));
-    window.addEventListener("scroll",schedule,{passive:true});
+    window.addEventListener("scroll",scroll,{passive:true});
     window.addEventListener("resize",schedule);
     window.visualViewport?.addEventListener("resize",schedule);
-    media.addEventListener("change",preferenceChanged);
+    if(media.addEventListener)media.addEventListener("change",preferenceChanged);
+    else media.addListener(preferenceChanged);
     scroll();
     preferenceChanged();
     layout();
     return ()=>{
       observer?.disconnect();mutations.disconnect();resize?.disconnect();
-      window.removeEventListener("scroll",schedule);
+      window.removeEventListener("scroll",scroll);
       window.removeEventListener("resize",schedule);
       window.visualViewport?.removeEventListener("resize",schedule);
-      media.removeEventListener("change",preferenceChanged);
+      if(media.removeEventListener)media.removeEventListener("change",preferenceChanged);
+      else media.removeListener(preferenceChanged);
       if(frame)window.cancelAnimationFrame(frame);
       delete root.dataset.scrolled;delete stack.dataset.stack;
       root.style.removeProperty("--cps-stack-top");
