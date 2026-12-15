@@ -50,7 +50,7 @@ async function handlePOST(request: NextRequest) {
       const identity = await suspendedIdentity(request.cookies, input.role);
       if (!identity) return NextResponse.json({ message: "Sessão de atendimento expirada. Entre novamente." }, { status: 401, headers });
       const scope = { requesterRole: identity.role, requesterId: identity.id };
-      if (input.action === "session_consult") return consultTickets(scope);
+      if (input.action === "session_consult") return await consultTickets(scope);
       const ticket = await createSupportTicketForAccount({ ...scope, organizationId: null, requesterName: identity.name.trim().slice(0, 150), subject: input.subject, message: input.message }, true);
       if (!ticket) return NextResponse.json({ message: "Atendimento indisponível. Confira a situação da conta." }, { status: 403, headers });
       after(() => sendSupportEmail(ticket, "opened"));
@@ -71,7 +71,7 @@ async function handlePOST(request: NextRequest) {
     if (!verification.ok) return NextResponse.json({ message: verification.message }, { status: 401, headers });
     if (!account) return NextResponse.json({ message: "Atendimento exclusivo indisponível. Se o acesso foi liberado, entre pelo login normal." }, { status: 403, headers });
     const scope = { requesterRole: input.role, requesterId: account._id };
-    if (input.action === "consult") return consultTickets(scope);
+    if (input.action === "consult") return await consultTickets(scope);
     const ticket = await createSupportTicketForAccount({ ...scope, organizationId: null,
       requesterName: account.name?.trim().slice(0, 150), subject: "Revisão de suspensão de conta",
       message: input.message }, true);
