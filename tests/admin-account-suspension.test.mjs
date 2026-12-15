@@ -91,7 +91,7 @@ for (const kind of ["organizer", "guest"]) {
     assert.equal(reactivated.status, 200);
     assert.equal((await reactivated.json()).active, true);
     assert.equal(audits[1].action, kind + ".reactivate");
-    assert.equal(revocations.length, 1);
+    assert.equal(revocations.length, 2);
     assert.equal(saves, 2);
     assert.deepEqual(notices.map(n => n.active), [false, true]);
     assert.ok(notices.every(n => n.email === "teste@example.com"));
