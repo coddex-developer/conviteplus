@@ -81,7 +81,7 @@ test("admin operational lists and settings remain accessible in both themes", as
   const routes = [
     ["configuracoes","Configurações"], ["configuracoes/email","E-mail e SMTP"],
     ["configuracoes/ingressos","Ingressos"], ["logs","Auditoria"],
-    ["webhooks","Webhooks"], ["documentacao","Artigos da Central de Ajuda"],
+    ["webhooks","Webhooks"], ["documentacao","Central de Ajuda"],
     ["ingressos?fila=reembolsos#pedidos","ConvitePlus Ingressos"],
   ];
   for (const theme of ["light","dark"] as const) {
@@ -129,4 +129,44 @@ test("shared header uses compact mobile search and a non-modal persistent theme 
   await expect(picker).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
+
+
+test("help articles keep titles and compact actions inside the card at every viewport", async ({ page }, info) => {
+  test.setTimeout(90000);
+  const title = "Como criar meu primeiro evento";
+  await page.goto("/admin/documentacao?busca=destinat%C3%A1rio+definidos");
+  const list = page.getByTestId("help-article-list");
+  const article = list.locator("article").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(article).toHaveCount(1);
+  const edit = article.getByRole("button", { name: "Editar " + title, exact: true });
+  await expect(edit).toBeVisible();
+  await expect(edit).not.toContainText(title);
+  await expect(article.getByRole("link", { name: "Visualizar " + title + " (nova aba)" })).toHaveAttribute("href", "/ajuda/criar-meu-evento");
+  for (const width of (info.project.name === "desktop" ? [768, 1440] : [320, 375, 390, 414])) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => article.evaluate(row => {
+      const bounds = row.getBoundingClientRect();
+      const heading = row.querySelector("h2")?.getBoundingClientRect();
+      return Boolean(heading && heading.width >= 100 && Array.from(row.querySelectorAll("button, a")).every(action => {
+        const rect = action.getBoundingClientRect();
+        return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
+      }) && document.documentElement.scrollWidth <= innerWidth + 1);
+    })).toBe(true);
+    await page.screenshot({ path: info.outputPath("help-articles-" + width + ".png"), fullPage: true, animations: "disabled" });
+  }
+  await edit.click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Editar artigo" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByLabel("Título", { exact: true })).toHaveValue(title);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await article.getByRole("button", { name: "Mais opções de " + title }).click();
+  await expect(page.getByRole("button", { name: "Remover destaque" })).toBeVisible();
+  await page.getByRole("button", { name: "Arquivar artigo", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Arquivar artigo?" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("navigation", { name: "Situação dos artigos" }).getByRole("link", { name: "Publicados" }).click();
+  await expect(page).toHaveURL(/estado=published/);
+  await expect(article).toBeVisible();
 });
