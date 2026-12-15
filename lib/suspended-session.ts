@@ -1,6 +1,6 @@
 import type { NextRequest, NextResponse } from "next/server";
 import type { Types } from "mongoose";
-import { issueSession, endSession, readSession } from "@/lib/session";
+import { issueSession, endSession, readSession, clearSessionCookie } from "@/lib/session";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import UserDB from "@/models/UserDB";
 
@@ -10,6 +10,7 @@ export const suspendedPath = (role: SuspendedRole) => role === "guest" ? "/convi
 const supportRole = (role: SuspendedRole): "guest_support" | "organizer_support" => role === "guest" ? "guest_support" : "organizer_support";
 
 export async function issueSuspendedSession(response: NextResponse, role: SuspendedRole, id: string | Types.ObjectId) {
+  clearSessionCookie(response, role);
   return issueSession(response, supportRole(role), id);
 }
 
