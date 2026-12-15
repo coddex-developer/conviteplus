@@ -6,7 +6,6 @@ import { getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
 import { sendAccountAccessEmail } from "@/lib/account-access-email";
 import { recordAudit } from "@/lib/audit";
 import { revokeSubjectSessions } from "@/lib/session";
-import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import UserDB from "@/models/UserDB";
 
 const UpdateAccess = z.object({
@@ -67,58 +66,8 @@ async function handlePATCH(request: NextRequest, { params }: { params: Promise<{
   }
 }
 
-async function handleDELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const actor = await getAdminSession(request);
-    if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
-    const { id } = await params;
-    if (!mongoose.isObjectIdOrHexString(id)) {
-      return NextResponse.json({ message: "Organizador inválido." }, { status: 400 });
-    }
-
-    const session = await mongoose.startSession();
-    try {
-      const result = await session.withTransaction(async () => {
-        const organizer = await UserDB.findOne({ _id: id, role: "organizer" }).session(session);
-        if (!organizer) return { status: 404 as const };
-        const memberships = await OrganizationMemberDB
-          .find({ userId: organizer._id, role: "owner" })
-          .select("organizationId")
-          .session(session)
-          .lean();
-        for (const membership of memberships) {
-          const anotherOwner = await OrganizationMemberDB.exists({
-            organizationId: membership.organizationId,
-            role: "owner",
-            userId: { $ne: organizer._id },
-          }).session(session);
-          if (!anotherOwner) return { status: 409 as const };
-        }
-        await recordAudit({
-          actorId: actor.id,
-          role: "admin",
-          resourceId: organizer._id,
-          action: "organizer.delete",
-          reason: "Conta removida pelo administrador",
-        }, session);
-        await OrganizationMemberDB.deleteMany({ userId: organizer._id }, { session });
-        await revokeSubjectSessions("organizer", organizer._id, session);
-        await UserDB.deleteOne({ _id: organizer._id }, { session });
-        return { status: 200 as const };
-      });
-      if (result.status === 404) return NextResponse.json({ message: "Organizador não encontrado." }, { status: 404 });
-      if (result.status === 409) return NextResponse.json({ message: "Este organizador é o único proprietário de uma organização. Transfira a propriedade antes de excluir." }, { status: 409 });
-      return NextResponse.json({ deleted: true });
-    } finally {
-      await session.endSession();
-    }
-  } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
-      return NextResponse.json({ message: "Este e-mail já está cadastrado." }, { status: 409 });
-    }
-    logApiError("/api/admin/organizadores/[id]");
-    return NextResponse.json({ message: "Não foi possível excluir o organizador." }, { status: 500 });
-  }
+async function handleDELETE() {
+  return NextResponse.json({ message: "A exclusão administrativa de contas está desabilitada." }, { status: 403 });
 }
 
 export const PATCH = withApiContract({
