@@ -47,6 +47,7 @@ const bundledInvitationArtwork = new Set([
   "/invite-assets/infantil/galinha-pintadinha-quintal.webp",
   "/invite-assets/infantil/galinha-pintadinha-bolo.svg",
   "/invite-assets/infantil/galinha-pintadinha-bolo.webp",
+  "/invite-assets/infantil/spider-man-aventura.webp",
   "/invite-assets/colecao/arco-palaciano.svg",
   "/invite-assets/colecao/jardim-botanico.svg",
   "/invite-assets/colecao/colo-de-nuvem.svg",

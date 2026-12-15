@@ -50,6 +50,7 @@ import {
   getInvitationTemplate,
   invitationContrastRatio,
   pintadinhaPortrait,
+  hasFixedChildThemeArt,
   invitationDesignForClient,
   invitationDesignSchema,
   type InvitationDesign,
@@ -148,7 +149,7 @@ export function InvitationStudio({
 
   const occasion = OCCASION_CATALOG.find(({ id }) => id === draft.design.occasion) ?? OCCASION_CATALOG[0];
   const template = getInvitationTemplate(draft.design.template);
-  const fixedThemeArt = template.theme === "Galinha Pintadinha";
+  const fixedThemeArt = hasFixedChildThemeArt(template);
   const themedPortrait = pintadinhaPortrait(template, draft.image);
   const visibleTemplates = useMemo(
     () => studioCatalogTemplates(catalogFilter, draft.design.occasion, draft.templateSelected ? draft.design.template : null),
@@ -1003,13 +1004,13 @@ export function InvitationStudio({
               <>
                 <section className="studio-details-panel">
                   <ControlInput ref={fileRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} />
-                  {fixedThemeArt && <p className="text-sm text-app-ink-muted">A capa da Galinha Pintadinha permanece em largura total. A foto opcional aparece centralizada, em uma moldura circular própria acima do título.</p>}
+                  {fixedThemeArt && <p className="text-sm text-app-ink-muted">A capa do tema {template.theme} permanece em largura total. A foto opcional aparece centralizada, em uma moldura circular própria acima do título.</p>}
                   {draft.localCoverPending && !isLocalCover(draft.image) ? (
                     <p role="alert" className="rounded-xl bg-app-danger-soft p-3 text-sm">A imagem local não está disponível neste navegador. Escolha a foto novamente ou selecione uma da biblioteca.</p>
                   ) : (
                     <div className="grid gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={fixedThemeArt ? (themedPortrait || template.photo) : (draft.image || template.photo)} alt={fixedThemeArt ? (themedPortrait ? "Foto da criança selecionada" : "Arte fixa do tema Galinha Pintadinha") : "Imagem selecionada para o convite"} className="mx-auto block max-h-72 w-full max-w-sm rounded-app-xl bg-app-surface-muted object-contain" />
+                      <img src={fixedThemeArt ? (themedPortrait || template.photo) : (draft.image || template.photo)} alt={fixedThemeArt ? (themedPortrait ? "Foto da criança selecionada" : `Arte fixa do tema ${template.theme}`) : "Imagem selecionada para o convite"} className="mx-auto block max-h-72 w-full max-w-sm rounded-app-xl bg-app-surface-muted object-contain" />
                       {(!fixedThemeArt || themedPortrait) && <Button type="button" variant="outline" onClick={() => setCropFile(cropOriginal.current ?? (fixedThemeArt ? (themedPortrait || template.photo) : (draft.image || template.photo)))}><Pencil />Ajustar recorte</Button>}
                     </div>
                   )}

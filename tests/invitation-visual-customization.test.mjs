@@ -16,7 +16,7 @@ test("all catalog templates and palettes validate; accent ink stays readable", (
 });
 
 test("all supported template, palette, effect and opening combinations preserve serialized design", () => {
-  assert.equal(d.INVITATION_TEMPLATE_CATALOG.length, 47);
+  assert.equal(d.INVITATION_TEMPLATE_CATALOG.length, 48);
   const openings = d.INVITATION_OPENINGS;
   let checked = 0;
   for (const template of d.INVITATION_TEMPLATE_CATALOG) {
@@ -34,7 +34,7 @@ test("all supported template, palette, effect and opening combinations preserve 
       }
     }
   }
-  assert.equal(checked, 47 * Object.keys(d.INVITATION_PALETTES).length * d.INVITATION_EFFECTS.length * openings.length);
+  assert.equal(checked, 48 * Object.keys(d.INVITATION_PALETTES).length * d.INVITATION_EFFECTS.length * openings.length);
 });
 test("legacy template identifiers remain readable with original defaults", () => {
   const mappings = {classic: ["casamento", "mel"], celebration: ["aniversario", "coral"], garden: ["cha-de-bebe", "salvia"]};
@@ -161,4 +161,18 @@ test("Pintadinha portrait never replaces the character artwork, including legacy
     assert.ok(template.photo.endsWith(".webp"));
   }
   assert.equal(d.pintadinhaPortrait(d.getInvitationTemplate("classic"), "https://example.test/child.jpg"), null);
+});
+
+test("Spider-Man uses a fixed illustration and editable boys invitation", () => {
+  const id = "spider-man-aventura";
+  const model = d.getInvitationTemplate(id);
+  assert.equal(model.theme, "Homem-Aranha");
+  assert.equal(model.occasion, "festa-infantil");
+  assert.ok(d.studioCatalogTemplates("infantil-menino", "festa-infantil").some(t => t.id === id));
+  assert.ok(!d.studioCatalogTemplates("infantil-menina", "festa-infantil").some(t => t.id === id));
+  assert.equal(d.hasFixedChildThemeArt(model), true);
+  assert.equal(d.pintadinhaPortrait(model, model.photo), null);
+  assert.equal(d.pintadinhaPortrait(model, "https://example.com/portrait.jpg"), "https://example.com/portrait.jpg");
+  const updated = {...d.designForTemplate(d.DEFAULT_INVITATION_DESIGN,id),ageValue:6,ageUnit:"years",message:"Uma aventura especial!"};
+  assert.deepEqual(d.invitationDesignForClient(JSON.parse(JSON.stringify(updated))),updated);
 });

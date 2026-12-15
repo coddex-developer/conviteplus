@@ -63,7 +63,8 @@ export function TemplateGallery({
       {visible.map((item) => {
         const active = selected === item.id;
         const example = (OCCASION_CATALOG.find(occasion => occasion.id === item.occasion) ?? OCCASION_CATALOG[0]);
-        const themedChild = item.theme === "Galinha Pintadinha";
+        const spiderMan = item.id === "spider-man-aventura";
+        const themedChild = item.theme === "Galinha Pintadinha" || spiderMan;
         return (
           <article className="studio-template-card" data-selected={active ? "true" : undefined} key={item.id}>
             <ControlButton
@@ -73,8 +74,8 @@ export function TemplateGallery({
               type="button"
             >
               <TemplateThumbnail><InvitationAppearance
-                design={{ ...designForTemplate(DEFAULT_INVITATION_DESIGN, item.id), subtitle: themedChild ? "" : example.label, ...(themedChild ? { ageValue: item.id === "galinha-pintadinha-quintal" ? 1 : 2, ageUnit: "years" as const } : {}), message: themedChild ? "Venha brincar e festejar com a turma!" : example.example.message, dateDisplay: "date" }}
-                event={{ eventName: themedChild ? "Valentina" : item.occasion === "casamento" ? "Lia & Caio" : example.example.title, dateOfEvent: example.example.date, timeOfEvent: example.example.time, addressOfEvent: example.example.venue, city: "Brasília", state: "DF" }}
+                design={{ ...designForTemplate(DEFAULT_INVITATION_DESIGN, item.id), subtitle: themedChild ? "" : example.label, ...(themedChild ? { ageValue: spiderMan ? 6 : item.id === "galinha-pintadinha-quintal" ? 1 : 2, ageUnit: "years" as const } : {}), message: spiderMan ? "Venha comemorar comigo esse dia especial!" : themedChild ? "Venha brincar e festejar com a turma!" : example.example.message, dateDisplay: "date" }}
+                event={{ eventName: spiderMan ? "Gabriel" : themedChild ? "Valentina" : item.occasion === "casamento" ? "Lia & Caio" : example.example.title, dateOfEvent: example.example.date, timeOfEvent: example.example.time, addressOfEvent: example.example.venue, city: "Brasília", state: "DF" }}
                 catalogThumbnail
               /></TemplateThumbnail>
               <div className="studio-template-meta flex items-center justify-between gap-2 px-1">

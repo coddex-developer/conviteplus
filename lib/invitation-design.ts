@@ -50,6 +50,7 @@ export const INVITATION_TEMPLATE_IDS = [
   "fazendinha-musical",
   "galinha-pintadinha-quintal",
   "galinha-pintadinha-bolo",
+  "spider-man-aventura",
   "onda-de-seda-v2",
   "retrato-em-arco-v2",
   "votos-editoriais-v2",
@@ -113,6 +114,7 @@ export const INVITATION_PALETTES: Record<string, InvitationColors> = {
   fazendinha: { background: "#ffe7ad", card: "#fff9dd", text: "#583a25", button: "#a34632" },
   pintadinhaQuintal: { background: "#c8ecff", card: "#edf9ff", text: "#183776", button: "#c41468" },
   pintadinhaBolo: { background: "#c4e8ff", card: "#fff5e4", text: "#25245f", button: "#5630a0" },
+  spiderMan: { background: "#172b56", card: "#214579", text: "#ffffff", button: "#bc1531" },
   natal: { background: "#f5d5ae", card: "#fff0d8", text: "#85251f", button: "#345422" },
 };
 
@@ -133,7 +135,7 @@ export type InvitationTemplateDefinition = {
   dateDisplay?: "date" | "countdown" | "both";
   childAudience?: readonly ("menino" | "menina")[];
   theme?: string;
-  collectionEdition?: "pintadinha-quintal" | "pintadinha-bolo" | "cinema" | "arch" | "editorial" | "botanical" | "collage" | "cloud" | "nursery" | "storybook" | "duet" | "letter" | "worlds";
+  collectionEdition?: "spider-man-aventura" | "pintadinha-quintal" | "pintadinha-bolo" | "cinema" | "arch" | "editorial" | "botanical" | "collage" | "cloud" | "nursery" | "storybook" | "duet" | "letter" | "worlds";
   replaces?: InvitationTemplateId;
   modelTitleFont?: Exclude<(typeof INVITATION_FONTS)[number], "model">;
   modelBodyFont?: Exclude<(typeof INVITATION_FONTS)[number], "model">;
@@ -191,6 +193,7 @@ export const INVITATION_TEMPLATE_CATALOG: InvitationTemplateDefinition[] = [
   { id: "fazendinha-musical", label: "Fazendinha Musical", occasion: "festa-infantil", layout: "varal", palette: "fazendinha", photo: "/invite-assets/infantil/fazendinha-musical.svg", effect: "confetti", ornament: "none", coverShape: "plain", opening: "balloons", backgroundMotion: "none", dateDisplay: "both", childAudience: ["menino", "menina"], modelTitleFont: "montserrat", modelBodyFont: "outfit" },
   { id: "galinha-pintadinha-quintal", label: "Quintal da Festa", theme: "Galinha Pintadinha", occasion: "festa-infantil", layout: "nuvem", palette: "pintadinhaQuintal", photo: "/invite-assets/infantil/galinha-pintadinha-quintal.webp", effect: "confetti", ornament: "none", coverShape: "plain", opening: "none", backgroundMotion: "none", dateDisplay: "date", childAudience: ["menina"], collectionEdition: "pintadinha-quintal", modelTitleFont: "outfit", modelBodyFont: "outfit" },
   { id: "galinha-pintadinha-bolo", label: "Festa do Bolo", theme: "Galinha Pintadinha", occasion: "festa-infantil", layout: "festa", palette: "pintadinhaBolo", photo: "/invite-assets/infantil/galinha-pintadinha-bolo.webp", effect: "premium-confetti", ornament: "none", coverShape: "plain", opening: "none", backgroundMotion: "none", dateDisplay: "date", childAudience: ["menina"], collectionEdition: "pintadinha-bolo", modelTitleFont: "montserrat", modelBodyFont: "outfit" },
+  { id: "spider-man-aventura", label: "Aventura na Cidade", theme: "Homem-Aranha", occasion: "festa-infantil", layout: "festa", palette: "spiderMan", photo: "/invite-assets/infantil/spider-man-aventura.webp", effect: "confetti", ornament: "none", coverShape: "plain", opening: "none", backgroundMotion: "none", dateDisplay: "date", childAudience: ["menino"], collectionEdition: "spider-man-aventura", modelTitleFont: "outfit", modelBodyFont: "outfit" },
   { id: "onda-de-seda-v2", label: "Onda de seda", occasion: "casamento", layout: "curva", palette: "cinema", photo: "/invite-assets/casal.jpg", effect: "hearts", ornament: "none", coverShape: "wave", collectionEdition: "cinema", replaces: "onda-de-seda", modelTitleFont: "dancing", modelBodyFont: "outfit" },
   { id: "retrato-em-arco-v2", label: "Retrato em arco", occasion: "casamento", layout: "arco", palette: "champagne", photo: "/invite-assets/colecao/arco-palaciano.svg", effect: "petals", ornament: "none", coverShape: "arch", collectionEdition: "arch", replaces: "retrato-em-arco", modelTitleFont: "cormorant", modelBodyFont: "lora" },
   { id: "votos-editoriais-v2", label: "Votos editoriais", occasion: "casamento", layout: "margem", palette: "papel", photo: "/invite-assets/casal.jpg", effect: "none", ornament: "none", coverShape: "plain", collectionEdition: "editorial", replaces: "votos-editoriais", modelTitleFont: "playfair", modelBodyFont: "outfit" },
@@ -331,8 +334,13 @@ export function getInvitationTemplate(id: InvitationTemplateId): InvitationTempl
  * organizer's optional portrait. Old drafts may still contain a bundled SVG
  * or WebP in the event image field; none of these is a child portrait.
  */
+export function hasFixedChildThemeArt(template: InvitationTemplateDefinition): boolean {
+  return template.theme === "Galinha Pintadinha" || template.id === "spider-man-aventura";
+}
+
+// Keep the existing helper exported for compatibility with current callers/tests.
 export function pintadinhaPortrait(template: InvitationTemplateDefinition, image?: string | null): string | null {
-  if (template.theme !== "Galinha Pintadinha" || !image || image.startsWith("/invite-assets/")) return null;
+  if (!hasFixedChildThemeArt(template) || !image || image.startsWith("/invite-assets/")) return null;
   return image;
 }
 
