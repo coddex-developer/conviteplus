@@ -17,7 +17,9 @@ export function HomeMotion() {
     const cards=Array.from(stack.querySelectorAll<HTMLElement>(".cps-model-card"));
     let frame=0;
     let observer:IntersectionObserver|null=null;
-    const selector=".cp-step,.cp-home-offer-card,.cps-solutions-list article,.cps-demo-dashboard,.cps-photo";
+    const sideSelector=".cp-step,.cp-home-offer-card,.cps-solutions-list article,.cps-demo-dashboard,.cps-photo";
+    const fadeSelector=".cps-demo-real-preview,.cps-demo-response,.cps-final-photo,.cps-model-preview";
+    const selector=sideSelector+","+fadeSelector;
     // Layout reads run on resize/content changes, never for every scroll frame.
     function layout(){
       // Use the measured header, including the floating inset, not a fixed desktop guess.
@@ -42,7 +44,7 @@ export function HomeMotion() {
         if(media.matches||!observer){seen.add(element);return;}
         // Only animate a card when it first enters the viewport. It is visible otherwise.
         if(element.getBoundingClientRect().top<window.innerHeight){seen.add(element);return;}
-        element.dataset.cpsSide=index%2===0?"left":"right";
+        element.dataset.cpsSide=element.matches(sideSelector)?(index%2===0?"left":"right"):"fade";
         pending.add(element);
         observer.observe(element);
       });
@@ -63,7 +65,7 @@ export function HomeMotion() {
             seen.add(element);
             element.dataset.cpsEnter="true";
           }
-        },{threshold:.08});
+        },{threshold:.18});
       }
       register();
       schedule();
