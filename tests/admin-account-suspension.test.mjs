@@ -64,12 +64,19 @@ for (const kind of ["organizer", "guest"]) {
     vi.doMock("@/models/IndividualInvitationDB",()=>({default:{}}));
     vi.doMock("@/models/ParticipationRequestDB",()=>({default:{}}));
     vi.doMock("@/models/RSVPDB",()=>({default:{}}));
-    const { PATCH } = kind === "guest" ? await import("@/app/api/admin/convidados/[id]/route") : await import("@/app/api/admin/organizadores/[id]/route");
+    const { PATCH, DELETE } = kind === "guest" ? await import("@/app/api/admin/convidados/[id]/route") : await import("@/app/api/admin/organizadores/[id]/route");
     const send = body => PATCH(new NextRequest("https://example.test/api/admin/account", {
       method: "PATCH", headers: { origin: "https://example.test", "content-type": "application/json" }, body: JSON.stringify(body),
     }), { params: Promise.resolve({ id: accountId }) });
     assert.equal((await send({ active: false, reason: "Violação das regras" })).status, 401);
     actor = { id: "admin" };
+    const deletion = await DELETE(new NextRequest("https://example.test/api/admin/account", {
+      method: "DELETE", headers: { origin: "https://example.test" },
+    }), { params: Promise.resolve({ id: accountId }) });
+    assert.equal(deletion.status, 403);
+    assert.equal(saves, 0);
+    assert.equal(audits.length, 0);
+    assert.equal(revocations.length, 0);
     assert.equal((await send({ active: false, reason: " " })).status, 400);
     assert.equal(saves, 0);
     const suspended = await send({ active: false, reason: "Violação das regras" });
@@ -84,7 +91,7 @@ for (const kind of ["organizer", "guest"]) {
     assert.equal(reactivated.status, 200);
     assert.equal((await reactivated.json()).active, true);
     assert.equal(audits[1].action, kind + ".reactivate");
-    assert.equal(revocations.length, 1);
+    assert.equal(revocations.length, 2);
     assert.equal(saves, 2);
     assert.deepEqual(notices.map(n => n.active), [false, true]);
     assert.ok(notices.every(n => n.email === "teste@example.com"));

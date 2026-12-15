@@ -14,6 +14,7 @@ import OrganizationDB from "@/models/OrganizationDB";
 import OrganizationMemberDB from "@/models/OrganizationMemberDB";
 import UserDB from "@/models/UserDB";
 import { withDbTransaction } from "@/lib/db-transaction";
+import { issueSuspendedSession } from "@/lib/suspended-session";
 
 const Login = z.object({
   email: z.email().trim().toLowerCase().max(254),
@@ -46,7 +47,7 @@ async function handlePOST(request: NextRequest) {
     const result = await withDbTransaction(async (session) => {
       const now = new Date();
       let user = await UserDB.findOne({ role: "organizer", login: email }).session(session);
-      if (user && user.active === false) return { kind: "suspended" as const };
+      if (user && user.active === false) return { kind: "suspended" as const, user };
 
       if (!user) {
         const localName = email.split("@")[0]?.replace(/[._-]+/g, " ").trim();
@@ -121,7 +122,9 @@ async function handlePOST(request: NextRequest) {
     });
 
     if (result.kind === "suspended") {
-      return NextResponse.json({ code: "account_suspended", message: "Esta conta de organizador está suspensa." }, { status: 403 });
+      const response = NextResponse.json({ code: "account_suspended", message: "Esta conta de organizador está suspensa." }, { status: 403 });
+      if (result.user.emailVerifiedAt) await issueSuspendedSession(response, "organizer", result.user._id);
+      return response;
     }
 
     const response = NextResponse.json({
