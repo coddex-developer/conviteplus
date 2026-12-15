@@ -324,7 +324,7 @@
     position:sticky;top:calc(var(--cps-stack-top) + var(--cps-card-offset));
   }
   .cp-sales.cps-editorial .cps-model-stack[data-stack=true]{padding-bottom:26px}
-  .cp-sales.cps-editorial [data-cps-enter=true]{animation:cps-side-reveal .7s cubic-bezier(.22,1,.36,1) both}
+  .cp-sales.cps-editorial [data-cps-enter=true]{animation:cps-side-reveal .7s cubic-bezier(.22,1,.36,1)}
   .cp-sales.cps-editorial [data-cps-side=left]{--cps-enter-x:clamp(-52px,-5vw,-18px)}
   .cp-sales.cps-editorial [data-cps-side=right]{--cps-enter-x:clamp(18px,5vw,52px)}
   @keyframes cps-side-reveal{
