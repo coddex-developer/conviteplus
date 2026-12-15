@@ -1,4 +1,6 @@
 import { ticketValue } from "@/lib/ticketing/settings";
+import { featureEnabled } from "@/lib/feature-flags";
+import { invitationDesignForClient } from "@/lib/invitation-design";
 import { Suspense } from "react";
 import { AppPage } from "@/components/ui/app-surfaces";
 import { PageHeader } from "@/components/ui/page-header";
@@ -28,7 +30,13 @@ async function OrganizerEventDetail({ params }: Props) {
     return <AppPage as="section" className="space-y-6"><PageHeader title={event.eventName} description="Acompanhe a preparação, as inscrições e as entradas." /><EventNextSteps input={data.journey} /><TicketEventDashboard eventId={id} organizationId={String(scope.organizationId)} /><OrganizerEventOverviewActions data={data} /></AppPage>;
   }
   const data = await organizerEventReport(id);
-  return <EventDetailClient eventId={id} organizer publicationStatus={publicationStatus} publicInvitationHref={publicationStatus === "published" ? `/convite/${encodeURIComponent(id)}?token=${encodeURIComponent(createInvitationToken(id))}` : undefined} organizerIntro={publicationStatus === "published" || publicationStatus === "archived" ? undefined : <EventNextSteps input={data.journey} />} organizerActions={<OrganizerEventOverviewActions data={data} settings />} />;
+  const organizerGuestOptions = {
+    allowCompanions: event.allowCompanions === true,
+    maxCompanionsPerGuest: event.maxCompanionsPerGuest ?? null,
+    questions: invitationDesignForClient(event.invitationPublished ?? event.invitationDraft)?.questions ?? [],
+    invitationsEnabled: !event.archivedAt && await featureEnabled("individualInvitations"),
+  };
+  return <EventDetailClient eventId={id} organizer organizerGuestOptions={organizerGuestOptions} publicationStatus={publicationStatus} publicInvitationHref={publicationStatus === "published" ? `/convite/${encodeURIComponent(id)}?token=${encodeURIComponent(createInvitationToken(id))}` : undefined} organizerIntro={publicationStatus === "published" || publicationStatus === "archived" ? undefined : <EventNextSteps input={data.journey} />} organizerActions={<OrganizerEventOverviewActions data={data} settings />} />;
 }
 
 export default function Page({ params }: Props) {
