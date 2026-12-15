@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { IndividualInvitationControls } from "@/components/organizer/individual-invitation-controls";
 import { Button } from "@/components/ui/button";
@@ -20,9 +20,12 @@ const channels = { phone: "Ligação", whatsapp: "WhatsApp", person: "Pessoalmen
 type Channel = keyof typeof channels;
 type GuestRow = { id: string; name: string; phone: string; status: GuestStatus; companionCount: number; childCompanionCount?: number; linked: boolean; assistedChannel?: Channel | null; assistedAt?: string | null; assistedNote?: string; respondedOnline?: boolean; checkedInAt?: string | null; answers?: Record<string, string> };
 
-function GuestForm({ eventId, row, allowCompanions, maxCompanionsPerGuest, questions, invitationsEnabled }: { eventId: string; row?: GuestRow; allowCompanions: boolean; maxCompanionsPerGuest: number | null; questions: Question[]; invitationsEnabled: boolean }) {
+export type OrganizerGuestFormOptions = { allowCompanions: boolean; maxCompanionsPerGuest: number | null; questions: Question[]; invitationsEnabled: boolean };
+
+export function OrganizerGuestForm({ eventId, row, allowCompanions, maxCompanionsPerGuest, questions, invitationsEnabled, onSaved }: OrganizerGuestFormOptions & { eventId: string; row?: GuestRow; onSaved?: () => void }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  const saving = useRef(false);
   const [status,setStatus]=useState<GuestStatus>(row?.status ?? "pending");
   const [added,setAdded]=useState<{id:string;name:string;phone:string}|null>(null);
   const prefix = useId();
@@ -30,8 +33,10 @@ function GuestForm({ eventId, row, allowCompanions, maxCompanionsPerGuest, quest
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving.current) return;
     const form = event.currentTarget;
     const data = new FormData(form);
+    saving.current = true;
     setPending(true);
     try {
       const response = await fetch(endpoint, {
@@ -49,10 +54,12 @@ function GuestForm({ eventId, row, allowCompanions, maxCompanionsPerGuest, quest
       if (!response.ok) throw new Error(result.message ?? "Não foi possível salvar.");
       if (!row) { if(result.id)setAdded({id:result.id,name:String(data.get("name")),phone:String(data.get("phone")??"")}); form.reset(); setStatus("pending"); }
       toast.success(row ? "Convidado atualizado" : "Convidado adicionado");
+      onSaved?.();
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível salvar.");
     } finally {
+      saving.current = false;
       setPending(false);
     }
   }
@@ -167,7 +174,7 @@ export function OrganizerGuests({ eventId, guests, archived, invitationsEnabled,
       {!archived && (
         <details className="rounded-[1.75rem] border border-app-line bg-app-surface p-5 shadow-app-xs">
           <summary className="cursor-pointer font-heading font-semibold"><span className="inline-flex items-center gap-2"><UserRoundPlus className="size-4" aria-hidden="true"/> Adicionar convidado</span></summary>
-          <div className="mt-4"><GuestForm eventId={eventId} questions={questions} allowCompanions={allowCompanions} maxCompanionsPerGuest={maxCompanionsPerGuest} invitationsEnabled={invitationsEnabled}/></div>
+          <div className="mt-4"><OrganizerGuestForm eventId={eventId} questions={questions} allowCompanions={allowCompanions} maxCompanionsPerGuest={maxCompanionsPerGuest} invitationsEnabled={invitationsEnabled}/></div>
         </details>
       )}
       {guests.length > 0 && (
@@ -198,7 +205,7 @@ export function OrganizerGuests({ eventId, guests, archived, invitationsEnabled,
               {!archived && (
                 <details>
                   <summary className="cursor-pointer text-sm font-medium text-app-brand-ink">{row.linked?"Editar dados":"Registrar presença / editar"}</summary>
-                  <div className="mt-4"><GuestForm eventId={eventId} row={row} questions={questions} allowCompanions={allowCompanions} maxCompanionsPerGuest={maxCompanionsPerGuest} invitationsEnabled={invitationsEnabled}/></div>
+                  <div className="mt-4"><OrganizerGuestForm eventId={eventId} row={row} questions={questions} allowCompanions={allowCompanions} maxCompanionsPerGuest={maxCompanionsPerGuest} invitationsEnabled={invitationsEnabled}/></div>
                 </details>
               )}
               {invitationsEnabled && <IndividualInvitationControls eventId={eventId} guestId={row.id} phone={row.phone} linked={row.linked}/>}

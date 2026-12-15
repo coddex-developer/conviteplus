@@ -171,7 +171,7 @@ jobs:
           if [ "$FULL_BROWSER_SUITE" = "true" ]; then
             npx playwright test
           else
-            npx playwright test tests/browser/security-headers.spec.ts tests/browser/security-authorization.spec.ts tests/browser/admin-mfa-login.spec.ts tests/browser/organizer-financial-mfa.spec.ts tests/browser/guest-purchase-gate.spec.ts tests/browser/studio-private-draft.spec.ts tests/browser/guest-notifications-api.spec.ts
+            npx playwright test tests/browser/security-headers.spec.ts tests/browser/security-authorization.spec.ts tests/browser/admin-mfa-login.spec.ts tests/browser/organizer-financial-mfa.spec.ts tests/browser/guest-purchase-gate.spec.ts tests/browser/studio-private-draft.spec.ts tests/browser/guest-notifications-api.spec.ts tests/browser/organizer-guest-form.spec.ts
           fi
         env:
           FULL_BROWSER_SUITE: ${{ github.event_name == 'workflow_dispatch' }}

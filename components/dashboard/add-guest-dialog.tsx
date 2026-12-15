@@ -13,6 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { BrazilianPhoneInput } from "@/components/ui/brazilian-phone-input";
 import { toast } from "sonner";
+import Link from "next/link";
+import { OrganizerGuestForm, type OrganizerGuestFormOptions } from "@/components/organizer/organizer-guests";
 
 type Props = {
   eventId: string;
@@ -20,14 +22,28 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   onAdded: () => void;
   organizer?: boolean;
+  organizerGuestOptions?: OrganizerGuestFormOptions;
 };
 
-export function AddGuestDialog({
+export function AddGuestDialog(props: Props) {
+  if (!props.organizer) return <AdminAddGuestDialog {...props} />;
+  return <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+    <DialogContent className="sm:max-w-lg">
+      <DialogHeader>
+        <DialogTitle>Adicionar convidado</DialogTitle>
+        <DialogDescription>Cadastre a pessoa e, se desejar, registre a resposta recebida.</DialogDescription>
+      </DialogHeader>
+      {props.organizerGuestOptions ? <OrganizerGuestForm eventId={props.eventId} {...props.organizerGuestOptions} onSaved={props.onAdded} /> : <Link href={`/organizador/eventos/${props.eventId}/convidados`} onClick={() => props.onOpenChange(false)} className="text-app-brand-ink underline">Abrir cadastro de convidados</Link>}
+      <Button type="button" variant="outline" onClick={() => props.onOpenChange(false)}>Fechar</Button>
+    </DialogContent>
+  </Dialog>;
+}
+
+function AdminAddGuestDialog({
   eventId,
   open,
   onOpenChange,
   onAdded,
-  organizer = false,
 }: Props) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -38,13 +54,11 @@ export function AddGuestDialog({
     setSaving(true);
     try {
       const response = await fetch(
-        organizer
-          ? `/api/organizador/eventos/${eventId}/convidados`
-          : `/api/dashboard/events/${eventId}/guests`,
+        `/api/dashboard/events/${eventId}/guests`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(organizer ? { name, phone: phone.trim() || null, status: "pending" } : { name, phone }),
+          body: JSON.stringify({ name, phone }),
         },
       );
       const data = (await response.json()) as { message?: string };
@@ -80,7 +94,7 @@ export function AddGuestDialog({
             Adicionar convidado
           </DialogTitle>
           <DialogDescription>
-            {organizer ? "O convidado entra como pendente, sem precisar de uma conta. Na lista de convidados, você pode registrar sua resposta ou gerar um link individual, se disponível." : "O convidado será incluído como pendente. O telefone é um dado de contato, não uma forma de autenticação."}
+            O convidado será incluído como pendente. O telefone é um dado de contato, não uma forma de autenticação.
           </DialogDescription>
         </DialogHeader>
 
@@ -96,13 +110,13 @@ export function AddGuestDialog({
             />
           </label>
           <label className="block space-y-2 text-sm font-medium">
-            {organizer ? "Telefone / WhatsApp (opcional)" : "Telefone com DDD"}
+            Telefone com DDD
             <BrazilianPhoneInput
               autoComplete="tel"
               className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
               onChange={setPhone}
               placeholder="(11) 99999-9999"
-              required={!organizer}
+              required
               value={phone}
             />
           </label>
