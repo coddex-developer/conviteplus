@@ -1,5 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { suspendedIdentity, suspendedPath } from "@/lib/suspended-session";
 import { GuestDashboardShell } from "@/components/guest/guest-dashboard-shell";
 import { getGuestAccount, guestAccountForClient } from "@/lib/guest-account";
 import { getGuestSessionFromCookies } from "@/lib/guest-auth";
@@ -15,7 +17,10 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
 
 async function GuestShell({ children }: { children: ReactNode }) {
   const session = await getGuestSessionFromCookies();
-  if (!session) redirect("/convidado/entrar");
+  if (!session) {
+    if (await suspendedIdentity(await cookies(), "guest")) redirect(suspendedPath("guest"));
+    redirect("/convidado/entrar");
+  }
 
   const account = await getGuestAccount(session.accountId);
   if (!account) redirect("/convidado/entrar");
