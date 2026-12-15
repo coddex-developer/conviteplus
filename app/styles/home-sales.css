@@ -327,13 +327,8 @@
     position:sticky;top:calc(var(--cps-stack-top) + var(--cps-card-offset));
   }
   .cp-sales.cps-editorial .cps-model-stack[data-stack=true]{padding-bottom:26px}
-  .cp-sales.cps-editorial [data-cps-enter=true]{animation:cps-side-reveal 1.25s cubic-bezier(.25,.7,.25,1) .24s backwards}
   .cp-sales.cps-editorial [data-cps-side=left]{--cps-enter-x:clamp(-52px,-5vw,-18px)}
   .cp-sales.cps-editorial [data-cps-side=right]{--cps-enter-x:clamp(18px,5vw,52px)}
-  @keyframes cps-side-reveal{
-    from{translate:var(--cps-enter-x,0px) 0;opacity:.78}
-    to{translate:0 0;opacity:1}
-  }
 }
 @media(max-width:480px){
   .cp-sales.cps-editorial[data-scrolled=true] .cp-home-header{width:calc(100% - 12px);border-radius:19px}
@@ -348,9 +343,21 @@
 
 /* Soft visual entrances without translating headings or body text. */
 @media(prefers-reduced-motion:no-preference){
-  .cp-sales.cps-editorial [data-cps-enter=true][data-cps-side=fade]{
-    animation:cps-soft-fade 1.35s cubic-bezier(.25,.7,.25,1) .24s backwards;
-  }
-  @keyframes cps-soft-fade{from{opacity:.76}to{opacity:1}}
   .cp-sales.cps-editorial .cps-demo-options button{transition:background-color .35s ease,color .35s ease,border-color .35s ease}
+}
+
+/* Prepare offscreen, then transition to the final position without restarting a keyframe.
+   Use transform independently of the hover translate and retain the final style. */
+@media(prefers-reduced-motion:no-preference){
+  .cp-sales.cps-editorial [data-cps-enter=pending]{
+    transform:translate3d(var(--cps-enter-x,0px),0,0);
+    opacity:.78;
+  }
+  .cp-sales.cps-editorial [data-cps-enter=true]{
+    transform:none;opacity:1;
+    transition:transform 1.25s cubic-bezier(.22,.61,.36,1) .10s,opacity 1.25s ease-out .10s,box-shadow .3s ease,translate .3s ease;
+  }
+  .cp-sales.cps-editorial [data-cps-enter=pending][data-cps-side=fade]{transform:none;opacity:.76}
+  .cp-sales.cps-editorial [data-cps-enter=pending]:focus-within,
+  .cp-sales.cps-editorial [data-cps-enter=true]:focus-within{transform:none;opacity:1;transition:none}
 }

@@ -43,8 +43,10 @@ export function HomeMotion() {
         if(seen.has(element)||pending.has(element))return;
         if(media.matches||!observer){seen.add(element);return;}
         // Only animate a card when it first enters the viewport. It is visible otherwise.
-        if(element.getBoundingClientRect().top<window.innerHeight){seen.add(element);return;}
+        if(element.getBoundingClientRect().top<window.innerHeight+48){seen.add(element);return;}
         element.dataset.cpsSide=element.matches(sideSelector)?(index%2===0?"left":"right"):"fade";
+        // Prepare the initial offset while still offscreen; never snap a visible card backwards.
+        element.dataset.cpsEnter="pending";
         pending.add(element);
         observer.observe(element);
       });
@@ -65,12 +67,16 @@ export function HomeMotion() {
             seen.add(element);
             element.dataset.cpsEnter="true";
           }
-        },{threshold:.18});
+        },{threshold:0,rootMargin:"0px 0px 24px 0px"});
       }
       register();
       schedule();
     }
-    const mutations=new MutationObserver(()=>{register();schedule();});
+    const mutations=new MutationObserver(records=>{
+      // Counter text updates must not trigger expensive gallery measurements.
+      if(!records.some(record=>Array.from(record.addedNodes).some(node=>node.nodeType===Node.ELEMENT_NODE)))return;
+      register();schedule();
+    });
     mutations.observe(root,{childList:true,subtree:true});
     const resize=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;
     resize?.observe(header);
