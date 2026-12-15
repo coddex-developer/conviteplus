@@ -137,13 +137,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
           <EmptyState title="Nenhum artigo neste filtro" description="Tente outro assunto ou remova os filtros." />
         ) : (
           <div data-testid="help-article-list" className="min-w-0 space-y-2 lg:space-y-0 lg:overflow-hidden lg:rounded-app-lg lg:border lg:border-app-line lg:bg-app-surface">
-            <div aria-hidden="true" className="hidden gap-4 border-b border-app-line bg-app-surface-muted px-4 py-3 text-xs font-semibold text-app-ink-muted lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.1fr)_minmax(0,0.8fr)_auto]">
+            <div aria-hidden="true" className="hidden gap-4 border-b border-app-line bg-app-surface-muted px-4 py-3 text-xs font-semibold text-app-ink-muted lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.1fr)_minmax(0,0.8fr)_9rem]">
               <span>Artigo</span><span>Categoria</span><span>Situação</span><span className="min-w-36 text-right">Ações</span>
             </div>
             <ul className="min-w-0 space-y-2 lg:divide-y lg:divide-app-line lg:space-y-0">
               {visible.map(article => (
                 <li key={article.slug} className="min-w-0">
-                  <article className="grid min-w-0 grid-cols-1 gap-2 rounded-app-lg border border-app-line bg-app-surface p-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.1fr)_minmax(0,0.8fr)_auto] lg:items-center lg:gap-4 lg:rounded-none lg:border-0 lg:px-4">
+                  <article className="grid min-w-0 grid-cols-1 gap-2 rounded-app-lg border border-app-line bg-app-surface p-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.1fr)_minmax(0,0.8fr)_9rem] lg:items-center lg:gap-4 lg:rounded-none lg:border-0 lg:px-4">
                     <div className="flex min-w-0 items-start gap-3">
                       <div className="grid size-10 shrink-0 place-items-center rounded-app-md bg-app-brand-soft text-app-brand-ink">
                         <FileText className="size-5" aria-hidden="true" />
