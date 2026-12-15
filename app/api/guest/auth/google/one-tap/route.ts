@@ -7,6 +7,7 @@ import { safeGuestReturnTo } from "@/lib/guest-login";
 import { googleProfilePicture } from "@/lib/google-profile";
 import dbConnect from "@/lib/mongodb";
 import { issueSession } from "@/lib/session";
+import { issueSuspendedSession } from "@/lib/suspended-session";
 import { sendGuestWelcomeEmail } from "@/lib/guest-email";
 import GuestAccountDB from "@/models/GuestAccountDB";
 
@@ -58,7 +59,9 @@ async function handlePOST(request: NextRequest) {
     await dbConnect();
     let account = await GuestAccountDB.findOne({ googleSub: identity.sub }).select("+googleSub");
     if (account?.active === false) {
-      return NextResponse.json({ code: "account_suspended", message: "Esta conta está suspensa." }, { status: 403 });
+      const response = NextResponse.json({ code: "account_suspended", message: "Esta conta está suspensa." }, { status: 403 });
+      if (account.emailVerified === true) await issueSuspendedSession(response, "guest", String(account._id));
+      return response;
     }
     let created = false;
     if (!account) {
@@ -68,7 +71,9 @@ async function handlePOST(request: NextRequest) {
       const emailAccount = await GuestAccountDB.findOne({ email: email.data, emailVerified: true })
         .select("+googleSub");
       if (emailAccount?.active === false) {
-        return NextResponse.json({ code: "account_suspended", message: "Esta conta está suspensa." }, { status: 403 });
+        const response = NextResponse.json({ code: "account_suspended", message: "Esta conta está suspensa." }, { status: 403 });
+        if (!emailAccount.googleSub || emailAccount.googleSub === identity.sub) await issueSuspendedSession(response, "guest", String(emailAccount._id));
+        return response;
       }
       if (emailAccount?.googleSub && emailAccount.googleSub !== identity.sub) {
         return NextResponse.json({ message: "Este e-mail já está vinculado a outra conta Google." }, { status: 409 });
