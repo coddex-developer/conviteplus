@@ -2,113 +2,93 @@
 
 import { useEffect, useRef } from "react";
 
-/** Optional, progressively enhanced motion. Nothing is pinned and all copy stays in the DOM. */
+/** Native scroll enhancement; headings and body copy never translate or start hidden. */
 export function HomeMotion() {
   const anchor=useRef<HTMLDivElement>(null);
-  const introPlayed=useRef(false);
   useEffect(()=>{
-    const homeElement=anchor.current?.closest<HTMLElement>(".cp-home");
-    const heroElement=homeElement?.querySelector<HTMLElement>(".cp-home-hero");
-    if(!homeElement||!heroElement)return;
-    // Capture non-null DOM elements for asynchronous GSAP callbacks.
-    const root:HTMLElement=homeElement;
-    const hero:HTMLElement=heroElement;
+    const root=anchor.current?.closest<HTMLElement>(".cp-home");
+    const header=root?.querySelector<HTMLElement>(".cp-home-header");
+    const hero=root?.querySelector<HTMLElement>(".cp-home-hero");
+    const stack=root?.querySelector<HTMLElement>(".cps-model-stack");
+    if(!root||!header||!hero||!stack)return;
     const media=window.matchMedia("(prefers-reduced-motion: reduce)");
-    let disposed=false,generation=0;
-    let teardown:(()=>void)|undefined;
-    function stop(){
-      generation++;
-      teardown?.();
-      teardown=undefined;
-      hero.setAttribute("data-motion","false");
+    const seen=new WeakSet<HTMLElement>();
+    const pending=new Set<HTMLElement>();
+    const cards=Array.from(stack.querySelectorAll<HTMLElement>(".cps-model-card"));
+    let frame=0;
+    let observer:IntersectionObserver|null=null;
+    const selector=".cp-step,.cp-home-offer-card,.cps-solutions-list article,.cps-demo-dashboard,.cps-photo";
+    function layout(){
+      // Use the measured header, including the floating inset, not a fixed desktop guess.
+      const headerHeight=Math.ceil(header!.getBoundingClientRect().height);
+      const top=headerHeight+22;
+      root!.style.setProperty("--cps-stack-top",top+"px");
+      const tallest=Math.max(0,...cards.map(card=>Math.ceil(card.getBoundingClientRect().height)));
+      const viewport=window.visualViewport?.height??window.innerHeight;
+      stack!.dataset.stack=String(!media.matches&&tallest>0&&viewport>=top+tallest+Math.max(0,cards.length-1)*5+20);
     }
-    function start(){
-      if(disposed||media.matches)return;
-      const attempt=++generation;
-      void Promise.all([import("gsap"),import("gsap/ScrollTrigger")]).then(([{gsap},{ScrollTrigger}])=>{
-        if(disposed||media.matches||generation!==attempt)return;
-        gsap.registerPlugin(ScrollTrigger);
-        const context=gsap.context(()=>{},root);
-        teardown=()=>context.revert();
-        const seen=new WeakSet<Element>();
-        let frame=0;
-        function revealNew(){
-          root.querySelectorAll<HTMLElement>(".cp-home-section .cp-home-heading,.cp-home-section .cp-home-lead,.cp-category-media,.cp-step,.cp-home-offer-card,.cp-faq-list details,.cp-final-card > img,.cp-home-final .cp-home-heading,.cp-home-footer .cp-home-wrap,[data-sales-image],[data-sales-reveal]").forEach((element)=>{
-            if(seen.has(element))return;
+    function scroll(){
+      root!.dataset.scrolled=String(window.scrollY>12);
+    }
+    function schedule(){
+      if(frame)return;
+      frame=window.requestAnimationFrame(()=>{frame=0;scroll();layout();});
+    }
+    function register(){
+      root!.querySelectorAll<HTMLElement>(selector).forEach((element,index)=>{
+        if(seen.has(element)||pending.has(element))return;
+        if(media.matches||!observer){seen.add(element);return;}
+        // Only animate a card when it first enters the viewport. It is visible otherwise.
+        if(element.getBoundingClientRect().top<window.innerHeight){seen.add(element);return;}
+        element.dataset.cpsSide=index%2===0?"left":"right";
+        pending.add(element);
+        observer.observe(element);
+      });
+    }
+    function preferenceChanged(){
+      observer?.disconnect();
+      observer=null;
+      pending.clear();
+      root!.querySelectorAll<HTMLElement>("[data-cps-enter]").forEach(element=>delete element.dataset.cpsEnter);
+      hero!.dataset.motion=String(!media.matches);
+      if(!media.matches&&typeof IntersectionObserver!=="undefined"){
+        observer=new IntersectionObserver(entries=>{
+          for(const entry of entries){
+            if(!entry.isIntersecting)continue;
+            const element=entry.target as HTMLElement;
+            observer?.unobserve(element);
+            pending.delete(element);
             seen.add(element);
-            const picture=element.matches(".cp-category-media,.cp-step-image,.cp-final-card > img,[data-sales-image]");
-            // Never hide server-rendered content while waiting for scripts or a distant trigger.
-            gsap.fromTo(element,picture?{clipPath:"inset(0% 0% 12% 0%)",opacity:.85}:{y:18,opacity:.35},{
-              ...(picture?{clipPath:"inset(0% 0% 0% 0%)",opacity:1}:{y:0,opacity:1}),
-              duration:picture ? .95 : .65,ease:picture?"power3.out":"power2.out",immediateRender:false,
-              clearProps:picture?"clipPath,opacity":"transform,opacity",
-              scrollTrigger:{trigger:element,start:"top 90%",once:true},
-            });
-          });
-        }
-        context.add(()=>{
-          if(!introPlayed.current){
-            introPlayed.current=true;
-            const intro=gsap.timeline({defaults:{ease:"power2.out"}});
-            intro.fromTo(".cp-hero-copy .cp-home-kicker",{opacity:0,y:12},{opacity:1,y:0,duration:.5,clearProps:"transform,opacity"})
-              .fromTo(".cp-hero-copy h1",{opacity:.4,y:14},{opacity:1,y:0,duration:.65,clearProps:"transform,opacity"},"<.12")
-
-              .fromTo(".cp-hero-copy .cp-home-lead,.cp-hero-copy .cp-home-actions,.cp-hero-note",{opacity:.3,y:12},{opacity:1,y:0,stagger:.12,duration:.6,clearProps:"transform,opacity"},"<.25");
+            element.dataset.cpsEnter="true";
           }
-          // Each image moves inside its clipped frame, leaving native scrolling intact.
-          root.querySelectorAll<HTMLElement>(".cps-hero-bg,.cps-photo,.cps-model-backdrop").forEach((frame)=>{
-            const image=frame.querySelector("img");
-            if(!image)return;
-            const card=frame.closest(".cps-model-card");
-            const trigger=card??frame;
-            gsap.fromTo(image,{scale:1.12,yPercent:-3},{scale:1.12,yPercent:3,ease:"none",immediateRender:false,
-              scrollTrigger:{trigger,start:"top bottom",end:"bottom top",scrub:.65}});
-          });
-          root.querySelectorAll<HTMLElement>(".cps-model-card").forEach((card)=>{
-            const copy=card.querySelector(".cps-model-copy");
-            const preview=card.querySelector(".cps-model-preview");
-            if(copy&&preview){
-              gsap.fromTo([copy,preview],{y:20,opacity:.65},{y:0,opacity:1,duration:.8,stagger:.12,ease:"power3.out",immediateRender:false,clearProps:"transform,opacity",
-                scrollTrigger:{trigger:card,start:"top 85%",once:true}});
-            }
-          });
-          const visual=root.querySelector(".cps-hero-visual");
-          if(visual&&hero.getBoundingClientRect().bottom>0&&hero.getBoundingClientRect().top<window.innerHeight){
-            gsap.fromTo(visual,{y:18,opacity:.72},{y:0,opacity:1,duration:1.05,ease:"power3.out",clearProps:"transform,opacity"});
-          }
-          const photo=root.querySelector(".cp-hero-photo");
-          if(photo)gsap.to(photo,{y:16,ease:"none",scrollTrigger:{trigger:hero,start:"top top",end:"bottom top",scrub:.65}});
-          revealNew();
-          const finalPhoto=root.querySelector(".cps-final-photo img");
-          if(finalPhoto)gsap.fromTo(finalPhoto,{scale:1.06},{scale:1.15,ease:"none",scrollTrigger:{trigger:finalPhoto,start:"top bottom",end:"bottom top",scrub:.7}});
-        });
-        function refresh(){
-          if(frame)return;
-          frame=window.requestAnimationFrame(()=>{frame=0;ScrollTrigger.refresh();});
-        }
-        // Offers may arrive through Suspense after the first layout.
-        const mutations=new MutationObserver(()=>{context.add(revealNew);refresh();});
-        mutations.observe(root,{childList:true,subtree:true});
-        const resize=typeof ResizeObserver!=="undefined"?new ResizeObserver(refresh):null;
-        resize?.observe(root);
-        window.addEventListener("resize",refresh);
-        hero.setAttribute("data-motion","true");
-        refresh();
-        teardown=()=>{
-          mutations.disconnect();resize?.disconnect();window.removeEventListener("resize",refresh);
-          if(frame)window.cancelAnimationFrame(frame);
-          context.revert();
-        };
-      }).catch(()=>{if(!disposed&&generation===attempt)stop();});
+        },{threshold:.08});
+      }
+      register();
+      schedule();
     }
-    function preferenceChanged(){stop();start();}
-    if(media.addEventListener)media.addEventListener("change",preferenceChanged);
-    else media.addListener(preferenceChanged);
-    start();
+    const mutations=new MutationObserver(()=>{register();schedule();});
+    mutations.observe(root,{childList:true,subtree:true});
+    const resize=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;
+    resize?.observe(header);
+    cards.forEach(card=>resize?.observe(card));
+    window.addEventListener("scroll",schedule,{passive:true});
+    window.addEventListener("resize",schedule);
+    window.visualViewport?.addEventListener("resize",schedule);
+    media.addEventListener("change",preferenceChanged);
+    scroll();
+    preferenceChanged();
+    layout();
     return ()=>{
-      disposed=true;stop();
-      if(media.removeEventListener)media.removeEventListener("change",preferenceChanged);
-      else media.removeListener(preferenceChanged);
+      observer?.disconnect();mutations.disconnect();resize?.disconnect();
+      window.removeEventListener("scroll",schedule);
+      window.removeEventListener("resize",schedule);
+      window.visualViewport?.removeEventListener("resize",schedule);
+      media.removeEventListener("change",preferenceChanged);
+      if(frame)window.cancelAnimationFrame(frame);
+      delete root.dataset.scrolled;delete stack.dataset.stack;
+      root.style.removeProperty("--cps-stack-top");
+      hero.dataset.motion="false";
+      root.querySelectorAll<HTMLElement>("[data-cps-enter],[data-cps-side]").forEach(element=>{delete element.dataset.cpsEnter;delete element.dataset.cpsSide;});
     };
   },[]);
   return <div ref={anchor} hidden aria-hidden="true"/>;
