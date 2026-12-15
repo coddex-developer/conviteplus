@@ -8,6 +8,7 @@ import { HomeBrand } from "@/components/home/home-brand";
 import { HomeAnalytics } from "@/components/home-analytics";
 import { PublicAccountAccess } from "@/components/public-account-access";
 import { HomeMotion } from "@/components/home/home-motion";
+import { HomeInteractiveDemo } from "@/components/home/home-interactive-demo";
 import { HomePlans } from "@/components/home/home-plans";
 import { publicSiteOrigin, homeDescription } from "@/lib/public-site-seo";
 import "./styles/home-sales.css";
@@ -108,6 +109,7 @@ export default function Home() {
         </div>
       </div>
     </div></section>
+    <HomeInteractiveDemo/>
     <section id="modelos" className="cp-home-section cps-gallery"><div className="cp-home-wrap cps-section-intro">
       <p className="cp-home-kicker">Um estilo para cada momento</p><h2 className="cp-home-heading">Cada ocasião merece uma história.</h2><p className="cp-home-lead">Explore possibilidades e encontre um estilo que combina com a sua celebração.</p>
     </div><div className="cp-home-wrap"><Gallery/></div>
