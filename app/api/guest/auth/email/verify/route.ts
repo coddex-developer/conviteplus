@@ -11,6 +11,7 @@ import dbConnect from "@/lib/mongodb";
 import GuestAccountDB from "@/models/GuestAccountDB";
 import { NextRequest, NextResponse } from "next/server";
 import { issueSession } from "@/lib/session";
+import { issueSuspendedSession } from "@/lib/suspended-session";
 import * as z from "zod";
 
 const VerifyOtpSchema = z.object({
@@ -63,10 +64,9 @@ async function handlePOST(request: NextRequest) {
     const created = !account;
 
     if (account?.active === false) {
-      return NextResponse.json(
-        { code: "account_suspended", message: "Esta conta está suspensa. Entre em contato com o suporte." },
-        { status: 403 },
-      );
+      const response = NextResponse.json({ code: "account_suspended", message: "Esta conta está suspensa." }, { status: 403 });
+      if (account.emailVerified === true) await issueSuspendedSession(response, "guest", String(account._id));
+      return response;
     }
     if (account && account.emailVerified !== true) {
       return NextResponse.json(
