@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { cookies } from "next/headers";
+import { suspendedIdentity, suspendedPath } from "@/lib/suspended-session";
 import { getBillingEntitlements } from "@/lib/billing";
 import { getOrganizerPageScope } from "@/lib/organizer-auth";
 import { getOrganizerEvent } from "@/lib/organizer-events";
@@ -10,7 +12,10 @@ export const getOrganizerBillingSummary = cache((organizationId: string) =>
 
 export async function requireOrganizerPage() {
   const scope = await getOrganizerPageScope();
-  if (!scope) redirect("/entrar");
+  if (!scope) {
+    if (await suspendedIdentity(await cookies(), "organizer")) redirect(suspendedPath("organizer"));
+    redirect("/entrar");
+  }
   return scope;
 }
 
