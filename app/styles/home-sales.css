@@ -89,14 +89,7 @@
 .cp-sales .cps-model-invite-copy strong{font-family:Georgia,serif;font-weight:500;font-size:clamp(15px,2vw,23px);line-height:1.05}
 .cp-sales .cps-model-invite-copy>span{font-size:clamp(8px,1vw,10px);color:var(--model-tint)}
 .cp-sales .cps-model-invite-copy .cps-model-invite-rsvp{background:var(--model-tint);color:var(--model-bg);border-radius:999px;padding:4px 8px;font-weight:700;line-height:1.2}
-@media(min-height:520px) and (prefers-reduced-motion:no-preference){
-  .cp-sales .cps-hero[data-motion=true] ~ .cps-gallery .cps-model-card{position:sticky;top:calc(16px + env(safe-area-inset-top,0px));}
-  .cp-sales .cps-hero[data-motion=true] ~ .cps-gallery .cps-model-card:nth-child(2){top:calc(24px + env(safe-area-inset-top,0px))}
-  .cp-sales .cps-hero[data-motion=true] ~ .cps-gallery .cps-model-card:nth-child(3){top:calc(32px + env(safe-area-inset-top,0px))}
-  .cp-sales .cps-hero[data-motion=true] ~ .cps-gallery .cps-model-card:nth-child(4){top:calc(40px + env(safe-area-inset-top,0px))}
-  .cp-sales .cps-hero[data-motion=true] ~ .cps-gallery .cps-model-card:nth-child(5){top:calc(48px + env(safe-area-inset-top,0px))}
-  .cp-sales .cps-hero[data-motion=true] ~ .cps-gallery .cps-model-card:nth-child(6){top:calc(56px + env(safe-area-inset-top,0px))}
-}
+
 @media(max-width:480px){.cp-sales .cps-model-card{grid-template-columns:minmax(0,1fr) minmax(0,.9fr);min-height:280px;border-radius:21px;padding:16px;gap:10px}.cp-sales .cps-model-copy h3{font-size:clamp(20px,6.2vw,29px)}.cp-sales .cps-model-screenshot,.cp-sales .cps-model-invite{width:min(100%,144px);border-width:3px;border-radius:12px}.cp-sales .cps-model-invite-copy{gap:6px;padding:6px}.cp-sales .cps-model-invite-copy .cps-model-invite-rsvp{padding:4px 5px}}
 @media(prefers-reduced-motion:reduce){.cp-sales .cps-model-card{position:relative;top:auto}}
 
@@ -144,13 +137,7 @@
 .cp-sales .cps-model-copy h3{font-size:clamp(24px,4.5vw,55px)}
 .cp-sales .cps-final-content{border-radius:clamp(22px,3vw,38px);min-height:clamp(340px,38vw,500px)}
 .cp-sales .cps-final-content::before{background:linear-gradient(90deg,#21132bef,#21132bbd 48%,#21132b25)}
-/* Keep the gallery stack below the sticky header; short screens use normal flow. */
-@media(min-height:740px) and (min-width:801px) and (prefers-reduced-motion:no-preference){
-  .cp-sales .cps-hero[data-motion=true] ~ .cps-gallery .cps-model-card:nth-child(n){top:calc(104px + env(safe-area-inset-top,0px))}
-}
-@media(max-height:739px),(max-width:800px){
-  .cp-sales .cps-hero[data-motion=true] ~ .cps-gallery .cps-model-card:nth-child(n){position:relative;top:auto}
-}
+
 @media(max-width:800px){
   .cp-sales .cps-hero .cp-hero-grid{gap:24px}
   .cp-sales .cps-hero-bg{inset:0 6% 6% 0}
@@ -296,3 +283,62 @@
 @media(max-width:800px){.cp-sales .cps-demo-grid{grid-template-columns:minmax(0,1fr)}.cp-sales .cps-demo-stage{width:min(100%,520px);margin:auto}}
 @media(max-width:420px){.cp-sales .cps-demo-stage{gap:7px}.cp-sales .cps-demo-invite{transform:none;border-width:4px;padding:17px 7px;gap:10px}.cp-sales .cps-demo-dashboard{padding:11px;transform:translateY(12px)}.cp-sales .cps-demo-dashboard-top>svg{display:none}.cp-sales .cps-demo-dashboard-top>span{flex-wrap:wrap}}
 @media(prefers-reduced-motion:no-preference){.cp-sales .cps-demo-options button{transition:background .2s ease,color .2s ease,border-color .2s ease}}
+
+/* Native motion and floating glass navigation, scoped to the home route. */
+.cp-sales.cps-editorial{
+  --cps-stack-top:110px;
+  overflow-x:clip;
+}
+.cp-sales.cps-editorial .cp-home-header{
+  top:0;width:100%;margin-inline:auto;
+  border:1px solid transparent;border-bottom-color:#e8e0ef;
+  border-radius:0;background:#fff;
+  transition:width .32s cubic-bezier(.22,1,.36,1),border-radius .32s cubic-bezier(.22,1,.36,1),background-color .25s,border-color .25s,box-shadow .25s;
+}
+.cp-sales.cps-editorial[data-scrolled=true] .cp-home-header{
+  top:8px;width:min(calc(100% - 24px),1320px);border-radius:24px;
+  background:rgba(255,255,255,.88);
+  border-color:rgba(211,195,228,.65);
+  box-shadow:0 10px 36px #28163d22,0 1px 4px #28163d12;
+}
+@supports((backdrop-filter:blur(16px)) or (-webkit-backdrop-filter:blur(16px))){
+  .cp-sales.cps-editorial[data-scrolled=true] .cp-home-header{
+    background:rgba(255,255,255,.76);
+    -webkit-backdrop-filter:blur(18px) saturate(145%);
+    backdrop-filter:blur(18px) saturate(145%);
+  }
+}
+.cp-sales.cps-editorial section[id]{scroll-margin-top:var(--cps-stack-top)}
+.cp-sales.cps-editorial .cps-gallery,
+.cp-sales.cps-editorial .cps-gallery>.cp-home-wrap,
+.cp-sales.cps-editorial .cps-model-stack{overflow:visible}
+.cp-sales.cps-editorial .cps-model-stack{display:grid;position:relative;align-items:start}
+.cp-sales.cps-editorial .cps-model-card{position:relative;top:auto;--cps-card-offset:0px}
+.cp-sales.cps-editorial .cps-model-card:nth-child(2){--cps-card-offset:5px}
+.cp-sales.cps-editorial .cps-model-card:nth-child(3){--cps-card-offset:10px}
+.cp-sales.cps-editorial .cps-model-card:nth-child(4){--cps-card-offset:15px}
+.cp-sales.cps-editorial .cps-model-card:nth-child(5){--cps-card-offset:20px}
+.cp-sales.cps-editorial .cps-model-card:nth-child(6){--cps-card-offset:25px}
+@media(prefers-reduced-motion:no-preference){
+  .cp-sales.cps-editorial .cps-model-stack[data-stack=true] .cps-model-card{
+    position:sticky;top:calc(var(--cps-stack-top) + var(--cps-card-offset));
+  }
+  .cp-sales.cps-editorial .cps-model-stack[data-stack=true]{padding-bottom:26px}
+  .cp-sales.cps-editorial [data-cps-enter=true]{animation:cps-side-reveal .7s cubic-bezier(.22,1,.36,1)}
+  .cp-sales.cps-editorial [data-cps-side=left]{--cps-enter-x:clamp(-52px,-5vw,-18px)}
+  .cp-sales.cps-editorial [data-cps-side=right]{--cps-enter-x:clamp(18px,5vw,52px)}
+  @keyframes cps-side-reveal{
+    from{translate:var(--cps-enter-x,0px) 0;opacity:.72}
+    to{translate:0 0;opacity:1}
+  }
+}
+@media(max-width:480px){
+  .cp-sales.cps-editorial[data-scrolled=true] .cp-home-header{width:calc(100% - 12px);border-radius:19px}
+  .cp-sales.cps-editorial[data-scrolled=true] .cp-home-nav{padding-inline:10px}
+  .cp-sales.cps-editorial [data-cps-side=left]{--cps-enter-x:-18px}
+  .cp-sales.cps-editorial [data-cps-side=right]{--cps-enter-x:18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .cp-sales.cps-editorial .cp-home-header{transition:none}
+  .cp-sales.cps-editorial .cps-model-card{position:relative;top:auto}
+}
