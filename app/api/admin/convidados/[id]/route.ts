@@ -46,7 +46,7 @@ async function handlePATCH(request: NextRequest, { params }: { params: Promise<{
         if (data.data.phone !== undefined) account.phone = data.data.phone ?? undefined;
         if (data.data.active !== undefined && accessChanged) {
           account.active = data.data.active;
-          if (!account.active) await revokeSubjectSessions("guest", account._id, session);
+          await revokeSubjectSessions("guest", account._id, session);
         }
         await account.save({ session });
         await recordAudit({
