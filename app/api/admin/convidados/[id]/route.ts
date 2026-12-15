@@ -7,11 +7,7 @@ import { sendAccountAccessEmail } from "@/lib/account-access-email";
 import { recordAudit } from "@/lib/audit";
 import { PhoneSchema } from "@/lib/phone";
 import { revokeSubjectSessions } from "@/lib/session";
-import GiftItemDB from "@/models/GiftItemDB";
 import GuestAccountDB from "@/models/GuestAccountDB";
-import IndividualInvitationDB from "@/models/IndividualInvitationDB";
-import ParticipationRequestDB from "@/models/ParticipationRequestDB";
-import RSVPDB from "@/models/RSVPDB";
 
 const UpdateGuest = z.object({
   name: z.string().trim().min(2).max(100).optional(),
@@ -77,43 +73,8 @@ async function handlePATCH(request: NextRequest, { params }: { params: Promise<{
   }
 }
 
-async function handleDELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const actor = await getAdminSession(request);
-    if (!actor) return NextResponse.json({ message: "Acesso não autorizado" }, { status: 401 });
-    const { id } = await params;
-    if (!mongoose.isObjectIdOrHexString(id)) return NextResponse.json({ message: "Convidado inválido." }, { status: 400 });
-    const session = await mongoose.startSession();
-    try {
-      const deleted = await session.withTransaction(async () => {
-        const account = await GuestAccountDB.findById(id).select("_id").session(session);
-        if (!account) return false;
-        const rsvps = await RSVPDB.find({ accountId: account._id }).select("_id").session(session).lean();
-        await IndividualInvitationDB.deleteMany({ guestId: { $in: rsvps.map((row) => row._id) } }, { session });
-        await RSVPDB.deleteMany({ accountId: account._id }, { session });
-        await ParticipationRequestDB.deleteMany({ accountId: account._id }, { session });
-        await GiftItemDB.updateMany({}, { $pull: { reservations: { accountId: account._id }, receivedFrom: { accountId: account._id } } }, { session });
-        await revokeSubjectSessions("guest", account._id, session);
-        await recordAudit({
-          actorId: actor.id,
-          role: "admin",
-          resourceId: account._id,
-          action: "guest.delete",
-          reason: "Conta removida pelo administrador",
-        }, session);
-        await GuestAccountDB.deleteOne({ _id: account._id }, { session });
-        return true;
-      });
-      return deleted
-        ? NextResponse.json({ deleted: true })
-        : NextResponse.json({ message: "Convidado não encontrado." }, { status: 404 });
-    } finally {
-      await session.endSession();
-    }
-  } catch  {
-    logApiError("/api/admin/convidados/[id]");
-    return NextResponse.json({ message: "Não foi possível excluir o convidado." }, { status: 500 });
-  }
+async function handleDELETE() {
+  return NextResponse.json({ message: "A exclusão administrativa de contas está desabilitada." }, { status: 403 });
 }
 
 export const PATCH = withApiContract({
