@@ -110,6 +110,6 @@ export function HomeMotion() {
       if(media.removeEventListener)media.removeEventListener("change",preferenceChanged);
       else media.removeListener(preferenceChanged);
     };
-  },[];
+  },[]);
   return <div ref={anchor} hidden aria-hidden="true"/>;
 }
