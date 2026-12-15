@@ -39,7 +39,7 @@ async function handlePATCH(request: NextRequest, { params }: { params: Promise<{
         if (email !== undefined && email !== organizer.login) { organizer.login = email; organizer.emailVerifiedAt = null; }
         if (active !== undefined && accessChanged) {
           organizer.active = active;
-          if (!active) await revokeSubjectSessions("organizer", organizer._id, session);
+          await revokeSubjectSessions("organizer", organizer._id, session);
         }
         await organizer.save({ session });
         await recordAudit({
