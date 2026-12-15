@@ -46,7 +46,7 @@ export function HomeMotion() {
           loops.push({animation,trigger});
         };
         function revealNew(){
-          root.querySelectorAll<HTMLElement>(".cp-home-section .cp-home-heading,.cp-home-section .cp-home-lead,.cp-category-media,.cp-step-image,.cp-home-offer-card,.cp-faq-list details,.cp-final-card > img,.cp-home-final .cp-home-heading,.cp-home-footer .cp-home-wrap,[data-sales-image],[data-sales-reveal]").forEach((element)=>{
+          root.querySelectorAll<HTMLElement>(".cp-home-section .cp-home-heading,.cp-home-section .cp-home-lead,.cp-category-media,.cp-step,.cp-home-offer-card,.cp-faq-list details,.cp-final-card > img,.cp-home-final .cp-home-heading,.cp-home-footer .cp-home-wrap,[data-sales-image],[data-sales-reveal]").forEach((element)=>{
             if(seen.has(element))return;
             seen.add(element);
             const picture=element.matches(".cp-category-media,.cp-step-image,.cp-final-card > img,[data-sales-image]");
@@ -67,6 +67,27 @@ export function HomeMotion() {
               .fromTo(".cp-hero-copy h1",{opacity:.4,y:14},{opacity:1,y:0,duration:.65,clearProps:"transform,opacity"},"<.12")
 
               .fromTo(".cp-hero-copy .cp-home-lead,.cp-hero-copy .cp-home-actions,.cp-hero-note",{opacity:.3,y:12},{opacity:1,y:0,stagger:.12,duration:.6,clearProps:"transform,opacity"},"<.25");
+          }
+          // Each image moves inside its clipped frame, leaving native scrolling intact.
+          root.querySelectorAll<HTMLElement>(".cps-hero-bg,.cps-photo,.cps-model-backdrop").forEach((frame)=>{
+            const image=frame.querySelector("img");
+            if(!image)return;
+            const card=frame.closest(".cps-model-card");
+            const trigger=card??frame;
+            gsap.fromTo(image,{scale:1.12,yPercent:-3},{scale:1.12,yPercent:3,ease:"none",immediateRender:false,
+              scrollTrigger:{trigger,start:"top bottom",end:"bottom top",scrub:.65}});
+          });
+          root.querySelectorAll<HTMLElement>(".cps-model-card").forEach((card)=>{
+            const copy=card.querySelector(".cps-model-copy");
+            const preview=card.querySelector(".cps-model-preview");
+            if(copy&&preview){
+              gsap.fromTo([copy,preview],{y:20,opacity:.65},{y:0,opacity:1,duration:.8,stagger:.12,ease:"power3.out",immediateRender:false,clearProps:"transform,opacity",
+                scrollTrigger:{trigger:card,start:"top 85%",once:true}});
+            }
+          });
+          const visual=root.querySelector(".cps-hero-visual");
+          if(visual&&hero.getBoundingClientRect().bottom>0&&hero.getBoundingClientRect().top<window.innerHeight){
+            gsap.fromTo(visual,{y:18,opacity:.72},{y:0,opacity:1,duration:1.05,ease:"power3.out",clearProps:"transform,opacity"});
           }
           const salesPhone=root.querySelector(".cps-phone");
           if(salesPhone)loop(hero,gsap.to(salesPhone,{rotation:1.5,duration:3.2,ease:"sine.inOut",repeat:-1,yoyo:true,paused:true}));

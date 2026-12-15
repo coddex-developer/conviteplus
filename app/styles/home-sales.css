@@ -115,3 +115,63 @@
   .cp-sales .cp-home-header-actions>div{flex-wrap:nowrap}
 }
 @media(max-width:360px){.cp-sales .cp-home-nav{padding-inline:10px;gap:6px}.cp-sales .cp-home-brand-image{max-width:30vw}.cp-sales .cp-home-brand-name{font-size:14px}}
+
+/* Cinematic public landing page: isolated from all authenticated routes. */
+.cp-sales .cps-hero{
+  position:relative;isolation:isolate;
+  background:radial-gradient(ellipse at 90% 18%,#e9d7fc 0%,transparent 48%),radial-gradient(ellipse at 0% 100%,#f1e6fc 0%,transparent 45%),#fbf8fe;
+  padding-block:clamp(44px,7vw,104px) clamp(22px,4vw,42px);
+}
+.cp-sales .cps-hero .cp-hero-grid{gap:clamp(28px,5vw,80px);align-items:center}
+.cp-sales .cp-hero-copy h1{font-size:clamp(2.4rem,5.5vw,5.2rem);letter-spacing:-.065em;text-wrap:balance}
+.cp-sales .cp-hero-copy .cp-home-kicker{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border:1px solid #d9c5ed;border-radius:999px;background:#ffffff80}
+.cp-sales .cp-hero-copy .cp-home-kicker::before{content:"";width:7px;height:7px;border-radius:50%;background:#8144bd;flex:none}
+.cp-sales .cps-hero-bg{inset:0 7% 6% 0;border-radius:clamp(24px,4vw,44px);box-shadow:0 28px 70px #34174725;isolation:isolate}
+.cp-sales .cps-hero-bg::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(155deg,#ffffff12,transparent 35%,#2c183a35)}
+.cp-sales .cps-phone{border-color:#30253a;box-shadow:0 26px 55px #25153160,0 0 0 1px #ffffff50}
+.cp-sales .cps-hero-badge{gap:10px;padding:14px 16px;box-shadow:0 14px 40px #2e1c4325}
+.cp-sales .cps-benefit-line{padding-block:20px 0;border-top:1px solid #dbcce9}
+.cp-sales .cps-section-intro .cp-home-heading{font-size:clamp(2rem,4.1vw,3.8rem);line-height:1.08;letter-spacing:-.05em;text-wrap:balance}
+.cp-sales .cps-section-intro{margin-bottom:clamp(28px,5vw,62px)}
+.cp-sales .cps-photo{border-radius:clamp(20px,3vw,36px);box-shadow:0 20px 55px #30243b17}
+.cp-sales .cps-solutions-list article{padding:18px 0;align-items:flex-start}
+.cp-sales .cps-solutions-list article>svg{box-sizing:content-box;padding:10px;border-radius:14px;background:#f2e9fc}
+.cp-sales .cps-gallery{background:radial-gradient(ellipse at 50% 0%,#eee2fa,transparent 42%),#f8f4fc}
+.cp-sales .cps-model-stack{max-width:1000px;gap:clamp(18px,3vw,32px)}
+.cp-sales .cps-model-card{min-height:clamp(320px,42vw,470px);border-radius:clamp(22px,3vw,36px);box-shadow:0 18px 42px #21172c30}
+.cp-sales .cps-model-card::before{background:linear-gradient(90deg,var(--model-bg) 0%,color-mix(in srgb,var(--model-bg) 93%,transparent) 36%,color-mix(in srgb,var(--model-bg) 65%,transparent) 70%,color-mix(in srgb,var(--model-bg) 42%,transparent) 100%)}
+.cp-sales .cps-model-screenshot,.cp-sales .cps-model-invite{width:min(100%,205px)}
+.cp-sales .cps-model-copy h3{font-size:clamp(24px,4.5vw,55px)}
+.cp-sales .cps-final-content{border-radius:clamp(22px,3vw,38px);min-height:clamp(340px,38vw,500px)}
+.cp-sales .cps-final-content::before{background:linear-gradient(90deg,#21132bef,#21132bbd 48%,#21132b25)}
+/* Keep the gallery stack below the sticky header; short screens use normal flow. */
+@media(min-height:740px) and (min-width:801px) and (prefers-reduced-motion:no-preference){
+  .cp-sales .cps-hero[data-motion=true] ~ .cps-gallery .cps-model-card:nth-child(n){top:calc(104px + env(safe-area-inset-top,0px))}
+}
+@media(max-height:739px),(max-width:800px){
+  .cp-sales .cps-hero[data-motion=true] ~ .cps-gallery .cps-model-card:nth-child(n){position:relative;top:auto}
+}
+@media(max-width:800px){
+  .cp-sales .cps-hero .cp-hero-grid{gap:24px}
+  .cp-sales .cps-hero-bg{inset:0 6% 6% 0}
+  .cp-sales .cps-hero-badge{padding:10px}
+  .cp-sales .cps-model-card{min-height:300px}
+}
+@media(max-width:480px){
+  .cp-sales .cp-hero-copy h1{font-size:clamp(2.15rem,9vw,3rem);text-wrap:initial}
+  .cp-sales .cps-section-intro .cp-home-heading{font-size:clamp(1.8rem,7.5vw,2.4rem);text-wrap:initial}
+  .cp-sales .cps-model-card{min-height:280px}
+  .cp-sales .cps-model-copy h3{font-size:clamp(20px,6.2vw,29px)}
+  .cp-sales .cps-model-screenshot,.cp-sales .cps-model-invite{width:min(100%,144px)}
+  .cp-sales .cps-solutions-list article>svg{padding:7px}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .cp-sales .cp-home-primary,.cp-sales .cp-home-secondary{transition:background .2s ease,box-shadow .25s ease,translate .25s ease}
+  .cp-sales .cp-home-primary:hover,.cp-sales .cp-home-secondary:hover{translate:0 -2px}
+  .cp-sales .cp-home-primary:hover{box-shadow:0 12px 26px #7138b83b}
+  .cp-sales .cp-step{transition:translate .3s ease,box-shadow .3s ease}
+  .cp-sales .cp-step:hover{translate:0 -5px;box-shadow:0 16px 32px #30243b12}
+}
+@media(prefers-reduced-motion:reduce){
+  .cp-sales :is(.cps-hero-bg,.cps-photo,.cps-model-backdrop,.cps-final-photo) img{transform:none!important}
+}
