@@ -109,7 +109,7 @@ export default function Home() {
         </div>
       </div>
     </div></section>
-    <HomeInteractiveDemo/>
+    <HomeInteractiveDemo previewSrc={weddingPreview}/>
     <section id="modelos" className="cp-home-section cps-gallery"><div className="cp-home-wrap cps-section-intro">
       <p className="cp-home-kicker">Um estilo para cada momento</p><h2 className="cp-home-heading">Cada ocasião merece uma história.</h2><p className="cp-home-lead">Explore possibilidades e encontre um estilo que combina com a sua celebração.</p>
     </div><div className="cp-home-wrap"><Gallery/></div>
