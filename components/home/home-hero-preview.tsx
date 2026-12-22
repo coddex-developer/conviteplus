@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ControlButton } from "@/components/ui/controls";
 import Image from "next/image";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { InvitationAppearance } from "@/components/invitation-appearance";
@@ -54,7 +55,7 @@ function Phone({ slide, weddingPreview, demo = false }: { slide: number; wedding
     {models.map((model, index) => {
       if (demo && slide !== index) return null;
       return <div key={model.label} className="cps-hero-slide" data-active={slide === index} aria-hidden="true" inert
-        style={{ backgroundColor: "design" in model ? model.design.colors.card : "#29231e" }}>
+        style={{ backgroundColor: "design" in model ? model.design.colors.card : "inherit" }}>
         {"design" in model ? <FittedInvitation model={model}/> :
           <Image src={weddingPreview} alt="" fill sizes="280px" priority={!demo} unoptimized/>}
       </div>;
@@ -68,9 +69,9 @@ export function DemoPhone({ previewSrc }: { previewSrc: string }) {
   return <>
     <Phone slide={slide} weddingPreview={previewSrc} demo/>
     <div className="cps-demo-switch">
-      <button type="button" aria-label="Modelo anterior" onClick={() => move(-1)}><ChevronLeft size={18}/></button>
+      <ControlButton type="button" aria-label="Modelo anterior" onClick={() => move(-1)}><ChevronLeft size={18}/></ControlButton>
       <span aria-live="polite">{models[slide].label}</span>
-      <button type="button" aria-label="Próximo modelo" onClick={() => move(1)}><ChevronRight size={18}/></button>
+      <ControlButton type="button" aria-label="Próximo modelo" onClick={() => move(1)}><ChevronRight size={18}/></ControlButton>
     </div>
   </>;
 }
