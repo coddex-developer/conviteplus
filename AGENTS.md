@@ -25,7 +25,7 @@ Continue the current user request without reporting immediately. Routine debuggi
 
 Retain qualifying friction even if it is later fixed or worked around; record the final outcome during the reporting pass.
 
-Before the final response, run one reporting pass. If candidates remain, from this file's directory run `npx --no-install next internal agent-feedback-instructions` once without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
+Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
 
@@ -94,3 +94,11 @@ Antes de concluir, revisar o diff, verificar duplicações/código morto e execu
 - Se uma PR estiver desatualizada, compare semanticamente cada alteração útil com a master, inclusive quando o código tiver sido reescrito. Se houver algo realmente faltante, proponha somente a mudança necessária sobre a base atual, sem mesclar código antigo integralmente. Se estiver superada, recomende encerramento com referência à implementação que a substituiu. Não encerrar ou apagar trabalho de terceiros, PRs ou branches sem autorização aplicável; preserve histórico e trabalho exclusivo.
 - O orquestrador consolida o inventário e coordena integração e encerramento das PRs autorizadas. Os especialistas informam sobreposição e pendências; nenhum especialista integra autonomamente. Antes do merge, confira a base, o diff e o SHA atual, conflitos, verificações e aprovação aplicável. Depois, confirme integração, atualize as referências e informe separadamente o estado da publicação. Atualizações de dependências (Dependabot) exigem análise de compatibilidade e não devem ser mescladas em lote às cegas.
 - Toda entrega deve indicar PRs abertas relacionadas, se ainda são necessárias e qual é o próximo passo. Não deixe a fila acumular trabalho já entregue por outra via; prefira um registro rastreável existente a novas PRs ou documentos redundantes.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
