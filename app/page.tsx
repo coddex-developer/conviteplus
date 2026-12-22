@@ -9,7 +9,6 @@ import { HomeAnalytics } from "@/components/home-analytics";
 import { PublicAccountAccess } from "@/components/public-account-access";
 import { HomeMotion } from "@/components/home/home-motion";
 import { HomeInteractiveDemo } from "@/components/home/home-interactive-demo";
-import { HomePlans } from "@/components/home/home-plans";
 import { publicSiteOrigin, homeDescription } from "@/lib/public-site-seo";
 import "./styles/home-sales.css";
 
@@ -69,8 +68,14 @@ function Gallery() {
     </article>)}
   </div>;
 }
+async function DynamicMetadataMarker() {
+  await connection();
+  return null;
+}
+
 export default function Home() {
   return <main className="cp-home cp-sales cps-editorial">
+    <Suspense fallback={null}><DynamicMetadataMarker/></Suspense>
     <a href="#inicio" className="cp-home-skip">Pular para o conteúdo</a>
     <header className="cp-home-header"><div className="cp-home-nav">
       <HomeBrand/>
@@ -117,7 +122,6 @@ export default function Home() {
       <div className="cps-section-intro"><p className="cp-home-kicker">Simples de verdade</p><h2 className="cp-home-heading">Da ideia ao grande dia.</h2></div>
       <div className="cp-step-grid">{steps.map((step,index)=><article key={step.title} className="cp-step"><Image src={step.image} alt="" width={560} height={340} unoptimized className="cp-step-image"/><div className="cp-step-content"><span className="cp-step-num">0{index+1}</span><h3>{step.title}</h3><p>{step.text}</p></div></article>)}</div>
     </div></section>
-    <Suspense fallback={null}><HomePlans/></Suspense>
     <section id="faq" className="cp-home-section cp-home-faq"><div className="cp-home-wrap cp-faq-grid"><div><p className="cp-home-kicker">Perguntas frequentes</p><h2 className="cp-home-heading">Tudo claro para começar.</h2></div><div className="cp-faq-list">{questions.map(({q,a})=><details key={q}><summary>{q}<ChevronDown size={19} aria-hidden="true"/></summary><p>{a}</p></details>)}</div></div></section>
     <section id="organizador" className="cp-home-final cps-final"><div className="cp-home-wrap"><div className="cps-final-content"><div className="cps-final-photo" data-sales-image><Image src="/invite-assets/festa.jpg" alt="" fill sizes="100vw"/></div><div className="cps-final-copy"><h2 className="cp-home-heading">O próximo grande momento<br/>começa com um convite.</h2><p className="cp-home-lead">O seu próximo evento começa aqui.</p><CreateLink>Criar meu convite agora</CreateLink></div></div></div></section>
     <footer className="cp-home-footer"><div className="cp-home-wrap"><HomeBrand/><nav aria-label="Rodapé"><Link href="/entrar">Organizador</Link><Link href="/convidado/entrar">Recebi um convite</Link><Link href="/privacidade">Privacidade</Link></nav></div></footer>
