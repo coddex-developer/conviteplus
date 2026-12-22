@@ -8,6 +8,7 @@ import { HomeBrand } from "@/components/home/home-brand";
 import { HomeAnalytics } from "@/components/home-analytics";
 import { PublicAccountAccess } from "@/components/public-account-access";
 import { HomeMotion } from "@/components/home/home-motion";
+import { HomeHeroPreview } from "@/components/home/home-hero-preview";
 import { HomeInteractiveDemo } from "@/components/home/home-interactive-demo";
 import { publicSiteOrigin, homeDescription } from "@/lib/public-site-seo";
 import "./styles/home-sales.css";
@@ -83,7 +84,7 @@ export default function Home() {
       <div className="cp-home-header-actions"><PublicAccountAccess/></div>
     </div></header>
     <section id="inicio" className="cp-home-hero cps-hero" data-motion="false" aria-labelledby="home-title">
-      <div className="cps-editorial-cover"><Image src="/invite-assets/casal.jpg" alt="" fill priority sizes="100vw"/></div>
+      <div className="cps-editorial-cover"><Image className="cps-cover-wedding" src="/invite-assets/casal.jpg" alt="" fill priority sizes="100vw"/><Image className="cps-cover-child" src="/invite-assets/infantil/galinha-pintadinha-quintal.webp" alt="" fill sizes="100vw"/></div>
       <div className="cp-home-wrap cp-hero-grid">
         <div className="cp-hero-copy">
           <h1 id="home-title">Momentos únicos.<br/><em>Convites à altura.</em></h1>
@@ -94,7 +95,7 @@ export default function Home() {
         </div>
         <div className="cps-hero-visual">
           <div className="cps-editorial-orbit" aria-hidden="true"/>
-          <div className="cps-phone cp-hero-photo"><Image src={weddingPreview} alt="Prévia de convite digital de casamento" fill sizes="(max-width: 800px) 170px, 280px" priority unoptimized/></div>
+          <HomeHeroPreview weddingPreview={weddingPreview}/>
           <div className="cps-hero-badge cp-hero-tag"><Check size={22} aria-hidden="true"/><div><strong>Presença confirmada</strong><small>Respostas em um só lugar</small></div></div>
           <span className="cps-visual-label">Prévia ilustrativa</span>
         </div>
