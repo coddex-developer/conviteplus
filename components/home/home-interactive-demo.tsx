@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ConfirmationEffect } from "@/components/confirmation-effect";
 import Image from "next/image";
 import { ControlButton } from "@/components/ui/controls";
 import { Check, Users, CircleHelp, X } from "lucide-react";
@@ -14,6 +15,7 @@ type Reply = typeof choices[number]["id"];
 
 export function HomeInteractiveDemo({ previewSrc }: { previewSrc: string }) {
   const [reply,setReply]=useState<Reply|null>(null);
+  const [celebration,setCelebration]=useState(0);
   const [progress,setProgress]=useState(0);
   const dashboard=useRef<HTMLDivElement>(null);
   useEffect(()=>{
@@ -70,12 +72,16 @@ export function HomeInteractiveDemo({ previewSrc }: { previewSrc: string }) {
         <p className="cps-demo-caption">Demonstração interativa com números ilustrativos. Nenhum dado é enviado.</p>
       </div>
       <div className="cps-demo-stage">
+        {reply==="yes" && <ConfirmationEffect effect="fireworks" color="currentColor" runKey={celebration} scoped/>}
         <div className="cps-demo-invite">
           <Image src={previewSrc} alt="Prévia do modelo de convite de casamento, igual à exibida na galeria" width={280} height={556} sizes="(max-width: 480px) 44vw, 260px" unoptimized className="cps-demo-real-preview"/>
           <div className="cps-demo-response">
             <p>Simule sua resposta</p>
             <div className="cps-demo-options" role="group" aria-label="Resposta de demonstração">
-              {choices.map(({id,label,Icon})=><ControlButton type="button" key={id} aria-pressed={reply===id} onClick={()=>setReply(id)}><Icon size={14} aria-hidden="true"/>{label}</ControlButton>)}
+              {choices.map(({id,label,Icon})=><ControlButton type="button" key={id} aria-pressed={reply===id} onClick={()=>{
+                setReply(id);
+                if(id==="yes") setCelebration(value=>value+1);
+              }}><Icon size={14} aria-hidden="true"/>{label}</ControlButton>)}
             </div>
           </div>
         </div>
