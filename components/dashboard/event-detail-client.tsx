@@ -1,4 +1,6 @@
 "use client";
+import { invitationMessage } from "@/lib/invitation-share";
+import { copyTextToClipboard } from "@/lib/clipboard";
 
 import { BackLink } from "@/components/ui/back-link";
 import { ControlButton } from "@/components/ui/controls";
@@ -166,8 +168,8 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
       const url = data.path
         ? new URL(data.path, window.location.origin).href
         : `${window.location.origin}/convite/${eventId}?token=${encodeURIComponent(data.token!)}`;
-      await navigator.clipboard.writeText(url);
-      toast.success("Link do convite copiado", {
+      if (!await copyTextToClipboard(invitationMessage(url))) throw new Error("Confira as permissões da área de transferência do navegador.");
+      toast.success("Mensagem e link copiados", {
         description: "Agora é só enviar para seus convidados.",
       });
     } catch (error) {

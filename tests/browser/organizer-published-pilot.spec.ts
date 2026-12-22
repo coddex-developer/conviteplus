@@ -24,12 +24,10 @@ test("published organizer pilot reads real scoped attendance and preserves actio
   expect(publicUrl.pathname).toBe(`/convite/${eventId}`);
   expect(publicUrl.searchParams.get("token")).toMatch(/^[A-Za-z0-9_-]{43}$/);
   await expect(page.getByRole("link", { name: "Editar evento", exact: true })).toHaveAttribute("href", base + "/editar");
-  await page.getByRole("button", { name: "Mais opções", exact: true }).click();
   await page.getByRole("button", { name: "Copiar link do convite", exact: true }).click();
   await expect.poll(() => copied.length).toBe(1);
-  expect(new URL(copied[0]).pathname).toBe(`/convite/${eventId}`);
-  expect(new URL(copied[0]).searchParams.get("token")).toMatch(/^[A-Za-z0-9_-]{43}$/);
-  expect(publicUrl.searchParams.get("token")).toBe(new URL(copied[0]).searchParams.get("token"));
+  expect(copied[0]).toContain("me avise se você poderá participar");
+  expect(copied[0].split("\n\n").at(-1)).toBe(publicUrl.href);
   await expect(page.getByText("Publicação e regras de presença", { exact: true })).toBeVisible();
   await expect(page.getByText("Alteração de resposta ativa", { exact: true })).toBeVisible();
   await expect(page.getByText("Até 2 acompanhante(s)", { exact: true })).toBeVisible();

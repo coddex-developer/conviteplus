@@ -4,6 +4,8 @@ import { PageSpinner } from "@/components/ui/page-spinner";
 import { publicTicketDestination } from "@/lib/ticketing/public-destination";
 import InvitationClient from "./invitation-client";
 
+export { invitationMetadata as generateMetadata } from "@/lib/invitation-metadata";
+
 async function Content({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const destination = await publicTicketDestination(id);

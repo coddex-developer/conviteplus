@@ -17,9 +17,9 @@ const geistMono = Geist_Mono({
 // Metadados globais de identidade visual e SEO.
 export const metadata: Metadata = {
   icons: {
-    icon: '/api/public/brand-logo?variant=icon',
-    apple: '/api/public/brand-logo?variant=icon',
-    shortcut: '/api/public/brand-logo?variant=icon'
+    icon: '/api/public/brand-logo?variant=icon&v=2',
+    apple: '/api/public/brand-logo?variant=icon&v=2',
+    shortcut: '/api/public/brand-logo?variant=icon&v=2'
   },
   appleWebApp: { capable: true, title: "ConvitePlus", statusBarStyle: "default" },
   title: "ConvitePlus | Eventos para celebrar",

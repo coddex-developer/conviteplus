@@ -1,5 +1,7 @@
 
 "use client";
+import { invitationMessage } from "@/lib/invitation-share";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import {useConfirmAction} from "@/components/ui/use-confirm-action";
 
 import { useId, useState, type FormEvent } from "react";
@@ -68,7 +70,7 @@ export function IndividualInvitationControls({ eventId, guestId, linked = false,
           <Input id={`link-${fieldId}`} value={link} readOnly onFocus={(event) => event.currentTarget.select()} />
         </Field>
         <Button type="button" size="sm" variant="outline" className="mt-2"
-          onClick={() => void navigator.clipboard.writeText(link).then(() => toast.success("Link copiado"), () => toast.error("Selecione e copie o endereço no campo acima."))}>Copiar link</Button>
+          onClick={() => void copyTextToClipboard(invitationMessage(link)).then(copied => copied ? toast.success("Mensagem e link copiados") : toast.error("Selecione e copie o endereço no campo acima."))}>Copiar link</Button>
         {whatsapp && <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex min-h-11 items-center font-medium text-app-brand-ink underline">Enviar pelo WhatsApp</a>}
         {expiresAt && <p className="mt-1 text-xs text-app-ink-muted">Válido até {new Date(expiresAt).toLocaleDateString("pt-BR")}. Compartilhe somente com o destinatário.</p>}
       </div>}

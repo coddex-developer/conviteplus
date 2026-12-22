@@ -1,4 +1,6 @@
 "use client";
+import { invitationMessage } from "@/lib/invitation-share";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -36,8 +38,13 @@ export function PublishedEventOverview({details:{event,stats},basePath,onSetting
   const remaining=expires===null?0:Math.max(0,Math.ceil((expires-now)/60000));
   async function copyLink(){
     if(!published||!publicInvitationHref||(expires!==null&&expires<=Date.now()))return;
-    try{await navigator.clipboard.writeText(new URL(publicInvitationHref,window.location.origin).href);setCopied(true);toast.success("Link copiado!");}
-    catch{toast.error("Não foi possível copiar o link. Confira as permissões do navegador.");}
+    const url = new URL(publicInvitationHref, window.location.origin).href;
+    if (!await copyTextToClipboard(invitationMessage(url))) {
+      toast.error("Não foi possível copiar o link. Confira as permissões do navegador.");
+      return;
+    }
+    setCopied(true);
+    toast.success("Mensagem e link copiados");
   }
   const labels={published:"Ativo",draft:"Rascunho",paused:"Pausado",expired:"Expirado",archived:"Arquivado"};
   const address=[event.addressOfEvent,event.city,event.state].filter(Boolean).join(", ");
