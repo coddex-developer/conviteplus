@@ -12,6 +12,9 @@ export function HomeMotion() {
     const stack=root?.querySelector<HTMLElement>(".cps-model-stack");
     if(!root||!header||!hero||!stack)return;
     const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+    // Older Safari releases lack CSS scroll timelines. Move only the background.
+    const cover=CSS.supports("animation-timeline:scroll()") ? null : hero.querySelector<HTMLElement>(".cps-editorial-cover");
+    let lastOffset=-1;
     const seen=new WeakSet<HTMLElement>();
     const pending=new Set<HTMLElement>();
     const cards=Array.from(stack.querySelectorAll<HTMLElement>(".cps-model-card"));
@@ -33,6 +36,13 @@ export function HomeMotion() {
     function scroll(){
       const next=String(window.scrollY>12);
       if(root!.dataset.scrolled!==next)root!.dataset.scrolled=next;
+      if(cover){
+        const offset=media.matches ? 0 : Math.min(30,Math.max(0,window.scrollY)*.05);
+        if(offset!==lastOffset){
+          cover.style.transform=offset ? "translate3d(0,"+offset+"px,0) scale("+(1+offset/280)+")" : "";
+          lastOffset=offset;
+        }
+      }
     }
     function schedule(){
       if(frame)return;
@@ -98,6 +108,7 @@ export function HomeMotion() {
       if(media.removeEventListener)media.removeEventListener("change",preferenceChanged);
       else media.removeListener(preferenceChanged);
       if(frame)window.cancelAnimationFrame(frame);
+      cover?.style.removeProperty("transform");
       delete root.dataset.scrolled;delete stack.dataset.stack;
       root.style.removeProperty("--cps-stack-top");
       hero.dataset.motion="false";

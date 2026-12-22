@@ -42,7 +42,12 @@
 .cp-home-offer-card ul{display:grid;gap:8px;margin:4px 0 8px;flex:1;padding:12px 0 0;border-top:1px solid #ffffff20;list-style:none}.cp-home-offer-card li{display:flex;gap:8px;font-size:13px;line-height:1.45;color:#e9def4}.cp-home-offer-card li svg{color:#d8a9ff;flex-shrink:0}.cp-home-offer-card .cp-home-primary{width:100%;margin-top:auto}
 .cp-home-notice{font-size:14px;line-height:1.55;padding:14px;border:1px solid #ffffff29;border-radius:12px;background:#ffffff07;margin-top:14px;color:#c1cee7}.cp-home-notice a{text-decoration:underline}
 
-.cp-faq-grid{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:40px;align-items:start}.cp-faq-list{display:grid;gap:10px}.cp-faq-list details{border:1px solid #e1d1ed;background:#fff;border-radius:15px;padding:0 18px}.cp-faq-list summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-size:16px;list-style:none;min-height:58px;padding:12px 0}.cp-faq-list summary::-webkit-details-marker{display:none}.cp-faq-list summary span{font-size:25px;color:#7334b5}.cp-faq-list details[open] summary span{transform:rotate(45deg)}.cp-faq-list details p{font-size:15px;line-height:1.65;color:#584b66;margin:0 0 16px}
+.cp-faq-grid{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:40px;align-items:start}.cp-faq-list{display:grid;gap:10px}.cp-faq-item{border:1px solid #e1d1ed;background:#fff;border-radius:15px;padding:0 18px}
+.cp-faq-trigger{cursor:pointer;display:flex;width:100%;text-align:left;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-size:16px;min-height:58px;padding:12px 0}
+.cp-faq-trigger:focus-visible{outline:2px solid #7538b5;outline-offset:2px;border-radius:6px}
+.cp-faq-panel{height:var(--accordion-panel-height);overflow:hidden;transition:height .32s ease,opacity .25s ease}
+.cp-faq-panel[data-starting-style],.cp-faq-panel[data-ending-style]{height:0;opacity:0}
+.cp-faq-panel p{font-size:15px;line-height:1.65;color:#584b66;padding-bottom:16px}
 .cp-home-final{padding:clamp(48px,7vw,94px) 0;background:#1b1028}.cp-final-card{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:22px;align-items:center;border:1px solid #edbaff65;border-radius:28px;padding:clamp(25px,5vw,58px);background:linear-gradient(125deg,#573070,#321c49);overflow:hidden}.cp-final-card .cp-home-primary{margin-top:26px}.cp-final-card>img{width:100%;height:auto;min-width:0}
 .cp-home-login{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;margin-top:30px}.cp-home-login .cp-home-kicker{width:100%;justify-content:center;margin:0}
 .cp-home-footer{border-top:1px solid var(--home-line);padding:28px 0}.cp-home-footer .cp-home-wrap{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:17px}.cp-home-footer p,.cp-home-footer nav{font-size:13px;color:#d4c3e4}.cp-home-footer nav{display:flex;flex-wrap:wrap;gap:14px}.cp-home-footer a:hover{text-decoration:underline}
@@ -73,7 +78,6 @@
 .cp-home-offer-card .cp-home-primary{margin-top:auto}
 .cp-footer-message{display:flex;align-items:center;gap:8px}.cp-footer-bounce{display:inline-block;flex:none;color:#ffdaa0;font-size:21px;line-height:1}
 .cp-home-primary svg,.cp-home-secondary svg,.cp-home-header-cta svg{transition:transform .25s}
-.cp-faq-list summary span{transition:transform .25s}
 @media(min-width:1024px){
   .cp-home-offers[data-group-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:clamp(22px,3vw,38px)}
   .cp-home-offers[data-group-count="2"] .cp-home-offer-title{min-height:60px}
@@ -99,8 +103,8 @@
   .cp-home-motion-control{display:none}
   .cp-home .cp-hero-photo,.cp-home .cp-hero-glint,.cp-home .cp-hero-aura,.cp-home .cp-hero-tag,.cp-home .cp-footer-bounce{transform:none!important}
   .cp-home .cp-hero-script,.cp-home .cp-category-media,.cp-home .cp-step-image,.cp-home .cp-final-card>img{clip-path:none!important}
-  .cp-home .cp-home-heading,.cp-home .cp-home-lead,.cp-home .cp-category-media,.cp-home .cp-step-image,.cp-home .cp-final-card>img,.cp-home .cp-home-offer-card,.cp-home .cp-faq-list details{opacity:1!important;transform:none!important}
-  .cp-home .cp-category-photo,.cp-home .cp-step,.cp-home .cp-home-offer-card,.cp-home .cp-faq-list summary span,.cp-home .cp-home-primary svg{transition:none}
+  .cp-home .cp-home-heading,.cp-home .cp-home-lead,.cp-home .cp-category-media,.cp-home .cp-step-image,.cp-home .cp-final-card>img,.cp-home .cp-home-offer-card{opacity:1!important;transform:none!important}
+  .cp-home .cp-category-photo,.cp-home .cp-step,.cp-home .cp-home-offer-card,.cp-home .cp-home-primary svg{transition:none}
 }
 
 /* Keep the handwritten title within narrow viewports, without scaling raster artwork. */

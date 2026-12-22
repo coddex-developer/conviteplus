@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { InvitationAppearance } from "@/components/invitation-appearance";
-import { DEFAULT_INVITATION_DESIGN, designForTemplate } from "@/lib/invitation-design";
+import { DEFAULT_INVITATION_DESIGN, INVITATION_PALETTES, designForTemplate } from "@/lib/invitation-design";
 
-const childDesign = { ...designForTemplate(DEFAULT_INVITATION_DESIGN, "galinha-pintadinha-quintal"), subtitle: "", ageValue: 1, ageUnit: "years" as const, message: "Venha brincar e festejar com a turma!", dateDisplay: "date" as const };
+const childDesign = { ...designForTemplate(DEFAULT_INVITATION_DESIGN, "galinha-pintadinha-quintal"), colors: INVITATION_PALETTES.rosa, subtitle: "", ageValue: 1, ageUnit: "years" as const, message: "Venha brincar e festejar com a turma!", dateDisplay: "date" as const };
 const childEvent = { eventName: "Valentina", dateOfEvent: "2027-08-22", timeOfEvent: "15:00", addressOfEvent: "Espaço de festas", city: "Brasília", state: "DF" };
 
 export function HomeHeroPreview({ weddingPreview }: { weddingPreview: string }) {
@@ -35,8 +35,8 @@ export function HomeHeroPreview({ weddingPreview }: { weddingPreview: string }) 
     }, 8000);
     return () => window.clearInterval(timer);
   }, []);
-  return <div className="cps-phone cp-hero-photo" aria-label={slide === 0 ? "Prévia de convite de casamento" : "Prévia do convite infantil Galinha Pintadinha"}>
+  return <div className="cps-phone cp-hero-photo" role="img" aria-label={slide === 0 ? "Prévia de convite de casamento" : "Prévia do convite infantil Galinha Pintadinha"}>
     <div className="cps-hero-slide" data-active={slide === 0}><Image src={weddingPreview} alt="" fill sizes="(max-width: 800px) 170px, 280px" priority unoptimized/></div>
-    <div ref={frame} className="cps-hero-slide cps-hero-invitation" data-active={slide === 1} aria-hidden="true"><div ref={sheet} className="cps-hero-sheet"><InvitationAppearance design={childDesign} event={childEvent} catalogThumbnail /></div></div>
+    <div ref={frame} className="cps-hero-slide cps-hero-invitation" data-active={slide === 1} aria-hidden="true" inert><div ref={sheet} className="cps-hero-sheet"><InvitationAppearance design={childDesign} event={childEvent} catalogThumbnail /></div></div>
   </div>;
 }
