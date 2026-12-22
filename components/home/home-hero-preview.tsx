@@ -14,7 +14,7 @@ function sample(id: InvitationTemplateId, eventName: string, dateOfEvent: string
     label: template.label, photo: template.photo,
     design: {
       ...design, colors: id === "galinha-pintadinha-quintal" ? INVITATION_PALETTES.rosa : design.colors,
-      subtitle: ageValue ? "" : "Minha formatura", ageValue, ageUnit: "years" as const,
+      subtitle: "", ageValue, ageUnit: "years" as const,
       message, dateDisplay: "date" as const,
     },
     event: { eventName, dateOfEvent, timeOfEvent: ageValue ? "15:00" : "20:00", addressOfEvent, city: "Brasília", state: "DF" },
@@ -24,8 +24,9 @@ function sample(id: InvitationTemplateId, eventName: string, dateOfEvent: string
 const models = [
   { label: "Casamento", photo: "/invite-assets/casal.jpg" },
   sample("galinha-pintadinha-quintal", "Valentina", "2027-08-22", "Espaço de festas", "Venha brincar e festejar com a turma!", 1),
-  sample("carta-dourada", "Mariana", "2027-12-11", "Salão Imperial", "Venha celebrar essa conquista comigo!"),
+  sample("noite-de-halloween", "Halloween", "2027-10-31", "Mansão da Lua", "Vista sua fantasia e venha se arrepiar!"),
   sample("princesa-real", "Helena", "2027-09-05", "Jardim Real", "O reino inteiro espera por você!", 5),
+  sample("boteco-brasileiro", "Boteco do Rafa", "2027-11-13", "Quintal do Rafa", "Petiscos, samba e bons amigos!"),
   sample("fazendinha-musical", "Bento", "2027-10-10", "Sítio Girassol", "Vai ter música e muita brincadeira!", 3),
 ];
 
