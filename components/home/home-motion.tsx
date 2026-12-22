@@ -44,7 +44,8 @@ export function HomeMotion() {
         if(media.matches||!observer){seen.add(element);return;}
         // Only animate a card when it first enters the viewport. It is visible otherwise.
         if(element.getBoundingClientRect().top<window.innerHeight+48){seen.add(element);return;}
-        element.dataset.cpsSide=element.matches(sideSelector)?(index%2===0?"left":"right"):"fade";
+        const stepIndex=element.classList.contains("cp-step") ? Array.from(element.parentElement?.children ?? []).indexOf(element) : index;
+        element.dataset.cpsSide=element.matches(sideSelector)?(stepIndex%2===0?"left":"right"):"fade";
         // Prepare the initial offset while still offscreen; never snap a visible card backwards.
         element.dataset.cpsEnter="pending";
         pending.add(element);
