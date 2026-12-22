@@ -85,8 +85,7 @@ export default function Home() {
       <div className="cp-home-header-actions"><PublicAccountAccess/></div>
     </div></header>
     <section id="inicio" className="cp-home-hero cps-hero" data-motion="false" aria-labelledby="home-title">
-      <div className="cps-editorial-cover"><Image className="cps-cover-wedding" src="/invite-assets/casal.jpg" alt="" fill priority sizes="100vw"/><Image className="cps-cover-child" src="/invite-assets/infantil/galinha-pintadinha-quintal.webp" alt="" fill sizes="100vw"/></div>
-      <div className="cp-home-wrap cp-hero-grid">
+      <HomeHeroPreview weddingPreview={weddingPreview}>
         <div className="cp-hero-copy">
           <h1 id="home-title">Momentos únicos.<br/><em>Convites à altura.</em></h1>
           <p className="cp-home-lead">Transforme a expectativa em experiência. Crie convites digitais interativos, compartilhe o link e acompanhe as confirmações em um só lugar.</p>
@@ -94,13 +93,7 @@ export default function Home() {
           <p className="cp-hero-note"><Check size={17} aria-hidden="true"/> Crie e visualize grátis. Escolha como publicar depois.</p>
           <HomeMotion/>
         </div>
-        <div className="cps-hero-visual">
-          <div className="cps-editorial-orbit" aria-hidden="true"/>
-          <HomeHeroPreview weddingPreview={weddingPreview}/>
-          <div className="cps-hero-badge cp-hero-tag"><Check size={22} aria-hidden="true"/><div><strong>Presença confirmada</strong><small>Respostas em um só lugar</small></div></div>
-          <span className="cps-visual-label">Prévia ilustrativa</span>
-        </div>
-      </div>
+      </HomeHeroPreview>
       <div className="cp-home-wrap cps-editorial-bottom"><a href="#solucoes" className="cps-editorial-discover"><ArrowDown size={18} aria-hidden="true"/> Descubra a experiência</a><span>Crie. Compartilhe. Celebre.</span></div>
     </section>
     <div className="cps-editorial-ribbon"><div className="cp-home-wrap cps-benefit-line"><span><Check size={16}/> Sem precisar de designer</span><span><Check size={16}/> Compartilhamento por link</span><span><Check size={16}/> Confirmação de presença</span></div></div>
