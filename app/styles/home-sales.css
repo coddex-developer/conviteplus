@@ -361,3 +361,32 @@
   .cp-sales.cps-editorial [data-cps-enter=pending]:focus-within,
   .cp-sales.cps-editorial [data-cps-enter=true]:focus-within{transform:none;opacity:1;transition:none}
 }
+
+/* Compact steps with readable text over the existing artwork. */
+.cp-sales.cps-editorial .cp-step-grid{gap:16px}
+.cp-sales.cps-editorial .cp-step{position:relative;min-height:235px;isolation:isolate;background:#30213e;border:1px solid #ffffff50;box-shadow:0 14px 30px #28163d18}
+.cp-sales.cps-editorial .cp-step::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(31,19,47,.95),rgba(45,27,64,.72) 55%,rgba(53,35,77,.35));pointer-events:none}
+.cp-sales.cps-editorial .cp-step-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;background:#6c5181}
+.cp-sales.cps-editorial .cp-step-content{padding:24px;max-width:30ch}
+.cp-sales.cps-editorial .cp-step-num{color:#e4c9ff}
+.cp-sales.cps-editorial .cp-step h3,.cp-sales.cps-editorial .cp-step p{color:#fff}
+.cp-sales.cps-editorial .cp-step p{font-size:14px;line-height:1.5}
+@media(max-width:800px){.cp-sales.cps-editorial .cp-step{min-height:180px}}
+
+/* The hero uses real invitation designs and changes the scenery in sync. */
+.cp-sales .cps-editorial-cover img{transition:opacity 1.2s ease}
+.cp-sales .cps-editorial-cover .cps-cover-child{opacity:0}
+.cp-sales .cps-hero[data-hero-slide="1"] .cps-cover-child{opacity:1}
+.cp-sales .cps-hero-slide{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease;pointer-events:none;overflow:hidden}
+.cp-sales .cps-hero-slide[data-active=true]{opacity:1}
+.cp-sales .cps-hero-invitation{background:#edf9ff}
+.cp-sales .cps-hero-sheet{position:absolute;top:50%;left:50%;width:390px;transform:translate(-50%,-50%) scale(var(--home-preview-scale,.5));transform-origin:center}
+.cp-sales .cps-hero-sheet>.invitation-appearance{width:100%;max-width:none;min-width:0;margin:0}
+@media(prefers-reduced-motion:reduce){.cp-sales .cps-editorial-cover img,.cp-sales .cps-hero-slide{transition:none}}
+
+/* Keep the interactive example balanced on wider screens. */
+@media(min-width:801px){
+  .cp-sales .cps-demo-copy .cp-home-heading{font-size:clamp(2.5rem,4vw,4.2rem)}
+  .cp-sales .cps-demo-real-preview,.cp-sales .cps-demo-response{width:min(100%,210px)}
+  .cp-sales .cps-demo-stage{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+}
