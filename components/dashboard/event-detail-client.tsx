@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AddGuestDialog } from "@/components/dashboard/add-guest-dialog";
+import type { OrganizerGuestFormOptions } from "@/components/organizer/organizer-guests";
 import { EventEmailNotificationsDialog } from "@/components/dashboard/event-email-notifications-dialog";
 import { EventFormDialog } from "@/components/dashboard/event-form-dialog";
 import { EventSettingsDialog } from "@/components/dashboard/event-settings-dialog";
@@ -48,7 +49,7 @@ import { PublishedEventOverview } from "@/components/organizer/published-event-o
 import { PublicationToggle } from "@/components/organizer/publication-toggle";
 import type { EffectivePublicationStatus } from "@/lib/event-publication-status";
 
-type Props = { eventId: string; organizer?: boolean; publicationStatus?: EffectivePublicationStatus; organizerIntro?: ReactNode; organizerActions?: ReactNode; publicInvitationHref?: string };
+type Props = { eventId: string; organizer?: boolean; publicationStatus?: EffectivePublicationStatus; organizerIntro?: ReactNode; organizerActions?: ReactNode; publicInvitationHref?: string; organizerGuestOptions?: OrganizerGuestFormOptions };
 
 const statusBadges: Record<EffectivePublicationStatus, { label: string; tone: string; dot: string }> = {
   published: { label: "Publicado", tone: "bg-app-success/10 text-app-success-ink", dot: "bg-app-success" },
@@ -58,7 +59,7 @@ const statusBadges: Record<EffectivePublicationStatus, { label: string; tone: st
   archived: { label: "Arquivado", tone: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
 };
 
-export function EventDetailClient({ eventId, organizer = false, publicationStatus, organizerIntro, organizerActions, publicInvitationHref }: Props) {
+export function EventDetailClient({ eventId, organizer = false, publicationStatus, organizerIntro, organizerActions, publicInvitationHref, organizerGuestOptions }: Props) {
   // No admin o estado segue o campo `published`; no organizador vem calculado no servidor.
   const publicationActive = !organizer || publicationStatus === "published";
   const router = useRouter();
@@ -561,6 +562,7 @@ export function EventDetailClient({ eventId, organizer = false, publicationStatu
           onOpenChange={setGuestOpen}
           open={guestOpen}
           organizer={organizer}
+          organizerGuestOptions={organizerGuestOptions}
         />
       )}
       {!organizer && <AlertDialog onOpenChange={setDeleteOpen} open={deleteOpen}>
