@@ -4,25 +4,25 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Check } from "lucide-react";
 import { InvitationAppearance } from "@/components/invitation-appearance";
-import { DEFAULT_INVITATION_DESIGN, INVITATION_PALETTES, designForTemplate, getInvitationTemplate, type InvitationTemplateId } from "@/lib/invitation-design";
+import { DEFAULT_INVITATION_DESIGN, designForTemplate, getInvitationTemplate, type InvitationTemplateId } from "@/lib/invitation-design";
 
-function sample(id: InvitationTemplateId, eventName: string, dateOfEvent: string, addressOfEvent: string, message: string, ageValue?: number) {
+function sample(id: InvitationTemplateId, eventName: string, dateOfEvent: string, addressOfEvent: string, message: string, ageValue?: number, image?: string) {
   const template = getInvitationTemplate(id);
   const design = designForTemplate(DEFAULT_INVITATION_DESIGN, id);
   return {
     label: template.label, photo: template.photo,
     design: {
-      ...design, colors: id === "galinha-pintadinha-quintal" ? INVITATION_PALETTES.rosa : design.colors,
+      ...design,
       subtitle: "", ageValue, ageUnit: "years" as const,
       message, dateDisplay: "date" as const,
     },
-    event: { eventName, dateOfEvent, timeOfEvent: ageValue ? "15:00" : "20:00", addressOfEvent, city: "Brasília", state: "DF" },
+    event: { eventName, image, dateOfEvent, timeOfEvent: ageValue ? "15:00" : "20:00", addressOfEvent, city: "Brasília", state: "DF" },
   };
 }
 
 const models = [
   { label: "Casamento", photo: "/invite-assets/casal.jpg" },
-  sample("galinha-pintadinha-quintal", "Valentina", "2027-08-22", "Espaço de festas", "Venha brincar e festejar com a turma!", 1),
+  sample("galinha-pintadinha-bolo", "Valentina", "2027-08-22", "Espaço de festas", "Venha brincar e festejar com a turma!", 1, "/images/home/valentina.webp"),
   sample("noite-de-halloween", "Halloween", "2027-10-31", "Mansão da Lua", "Vista sua fantasia e venha se arrepiar!"),
   sample("princesa-real", "Helena", "2027-09-05", "Jardim Real", "O reino inteiro espera por você!", 5),
   sample("boteco-brasileiro", "Boteco do Rafa", "2027-11-13", "Quintal do Rafa", "Petiscos, samba e bons amigos!"),
