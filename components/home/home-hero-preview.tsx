@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ControlButton } from "@/components/ui/controls";
 import Image from "next/image";
-import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { Check } from "lucide-react";
 import { InvitationAppearance } from "@/components/invitation-appearance";
 import { DEFAULT_INVITATION_DESIGN, INVITATION_PALETTES, designForTemplate, getInvitationTemplate, type InvitationTemplateId } from "@/lib/invitation-design";
 
@@ -51,30 +50,16 @@ function FittedInvitation({ model }: { model: ReturnType<typeof sample> }) {
   </div>;
 }
 
-function Phone({ slide, weddingPreview, demo = false }: { slide: number; weddingPreview: string; demo?: boolean }) {
-  return <div className={demo ? "cps-demo-real-preview" : "cps-phone cp-hero-photo"} role="img" aria-label={`Prévia de convite — ${models[slide].label}`}>
+function Phone({ slide, weddingPreview }: { slide: number; weddingPreview: string }) {
+  return <div className="cps-phone cp-hero-photo" role="img" aria-label={`Prévia de convite — ${models[slide].label}`}>
     {models.map((model, index) => {
-      if (demo && slide !== index) return null;
       return <div key={model.label} className="cps-hero-slide" data-active={slide === index} aria-hidden="true" inert
         style={{ backgroundColor: "design" in model ? model.design.colors.card : "inherit" }}>
         {"design" in model ? <FittedInvitation model={model}/> :
-          <Image src={weddingPreview} alt="" fill sizes="280px" priority={!demo} unoptimized/>}
+          <Image src={weddingPreview} alt="" fill sizes="280px" priority unoptimized/>}
       </div>;
     })}
   </div>;
-}
-
-export function DemoPhone({ previewSrc }: { previewSrc: string }) {
-  const [slide, setSlide] = useState(0);
-  const move = (delta: number) => setSlide(i => (i + delta + models.length) % models.length);
-  return <>
-    <Phone slide={slide} weddingPreview={previewSrc} demo/>
-    <div className="cps-demo-switch">
-      <ControlButton type="button" aria-label="Modelo anterior" onClick={() => move(-1)}><ChevronLeft size={18}/></ControlButton>
-      <span aria-live="polite">{models[slide].label}</span>
-      <ControlButton type="button" aria-label="Próximo modelo" onClick={() => move(1)}><ChevronRight size={18}/></ControlButton>
-    </div>
-  </>;
 }
 
 export function HomeHeroPreview({ weddingPreview, children }: { weddingPreview: string; children: ReactNode }) {

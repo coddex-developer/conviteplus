@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DemoPhone } from "./home-hero-preview";
+import Image from "next/image";
 import { ControlButton } from "@/components/ui/controls";
 import { Check, Users, CircleHelp, X } from "lucide-react";
 
@@ -71,7 +71,7 @@ export function HomeInteractiveDemo({ previewSrc }: { previewSrc: string }) {
       </div>
       <div className="cps-demo-stage">
         <div className="cps-demo-invite">
-          <DemoPhone previewSrc={previewSrc}/>
+          <Image src={previewSrc} alt="Prévia do modelo de convite de casamento, igual à exibida na galeria" width={280} height={556} sizes="(max-width: 480px) 44vw, 260px" unoptimized className="cps-demo-real-preview"/>
           <div className="cps-demo-response">
             <p>Simule sua resposta</p>
             <div className="cps-demo-options" role="group" aria-label="Resposta de demonstração">
