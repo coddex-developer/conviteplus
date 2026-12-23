@@ -5,7 +5,7 @@ import { ChevronRight, type LucideIcon } from "lucide-react";
 
 const artwork = {
   organizer: { src: "/images/dashboard/calendar.svg", width: 106, height: 109 },
-  guest: { src: "/images/dashboard/envelope.webp", width: 108, height: 87 },
+  guest: { src: "/images/dashboard/guest-welcome.svg", width: 168, height: 160 },
 } as const;
 
 export function DashboardWelcome({ role, name, children }: { role: keyof typeof artwork; name?: string | null; children?: ReactNode }) {

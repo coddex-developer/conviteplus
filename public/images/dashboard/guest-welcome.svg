@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="160" viewBox="0 0 168 160" fill="none">
+  <defs>
+    <linearGradient id="box" x2=".4" y2="1">
+      <stop stop-color="#ada1ff"/><stop offset=".55" stop-color="#8763ed"/><stop offset="1" stop-color="#6141ce"/>
+    </linearGradient>
+    <linearGradient id="lid" x2="0" y2="1">
+      <stop stop-color="#ebdeff"/><stop offset=".26" stop-color="#c2adff"/><stop offset="1" stop-color="#9365f2"/>
+    </linearGradient>
+    <linearGradient id="silk" x2=".85" y2=".35">
+      <stop stop-color="#ff993a"/><stop offset=".46" stop-color="#ffed96"/><stop offset="1" stop-color="#ffad36"/>
+    </linearGradient>
+    <linearGradient id="bow" x2=".3" y2="1">
+      <stop stop-color="#fff4b2"/><stop offset=".48" stop-color="#ffce59"/><stop offset="1" stop-color="#f78129"/>
+    </linearGradient>
+    <path id="spark" d="M0-13Q1-2 11 0Q1 2 0 13Q-1 2-11 0Q-1-2 0-13"/>
+  </defs>
+  <circle cx="84" cy="80" r="65" fill="white" opacity=".38"/>
+  <ellipse cx="88" cy="146" rx="48" ry="6" fill="#4934a9" opacity=".12"/>
+  <g transform="rotate(-9 84 84)">
+    <rect x="33" y="70" width="102" height="70" rx="12" fill="url(#box)"/>
+    <path d="M109 76H135V128Q135 140 123 140H109Z" fill="#4226b5" opacity=".4"/>
+    <path d="M65 73H84V140H65Z" fill="url(#silk)"/>
+    <path d="M33 77H135V88H33Z" fill="#351883" opacity=".22"/>
+    <path d="M79 57C49 60 26 51 38 28C49 8 72 33 79 57Z" fill="url(#bow)"/>
+    <path d="M73 54C50 54 40 48 45 39C51 30 65 43 73 54Z" fill="#e77a28"/>
+    <path d="M79 56C79 27 113 6 121 28C132 54 106 60 79 56Z" fill="url(#bow)"/>
+    <path d="M87 53C98 37 113 29 115 41Q117 55 87 53Z" fill="#db702b"/>
+    <rect x="67" y="43" width="24" height="19" rx="9" fill="url(#silk)"/>
+    <rect x="26" y="55" width="116" height="27" rx="8" fill="url(#lid)"/>
+    <path d="M109 55H134Q142 55 142 63V74Q142 82 134 82H109Z" fill="#6538c4" opacity=".46"/>
+    <rect x="63" y="55" width="23" height="27" rx="2" fill="url(#silk)"/>
+    <path d="M33 59H56M92 59H105" stroke="#fff" opacity=".6" stroke-width="3" stroke-linecap="round"/>
+    <path d="M84 55Q107 66 102 93" stroke="#fff5c0" stroke-width="2.5"/>
+    <g transform="rotate(18 103 103)">
+      <rect x="89" y="88" width="29" height="35" rx="6" fill="#452191" opacity=".23"/>
+      <rect x="89" y="85" width="29" height="35" rx="6" fill="#fffaf1"/>
+      <circle cx="103.5" cy="90" r="2" fill="#dba35e"/>
+      <path d="M103 113C99 110 91 104 95 99Q99 95 103 100Q108 95 112 99C116 104 108 110 103 113" fill="#f45479"/>
+    </g>
+  </g>
+  <use href="#spark" x="18" y="43" fill="#ff9d35"/>
+  <use href="#spark" x="139" y="24" fill="#8a56df"/>
+  <use href="#spark" x="153" y="107" fill="#ffb52e"/>
+  <path d="M13 106l7-6M71 18l-3-8" stroke="#ef75a7" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="28" cy="128" r="4" fill="#6e83ef"/>
+  <circle cx="154" cy="62" r="4" fill="#ef75a7"/>
+</svg>
