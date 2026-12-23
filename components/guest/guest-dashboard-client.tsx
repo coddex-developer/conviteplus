@@ -160,6 +160,7 @@ function GuestHighlights({ name }: { name?: string | null }) {
   const [promo, setPromo] = useState(false);
   const [paused, setPaused] = useState(false);
   const [hover, setHover] = useState(false);
+  const [background, setBackground] = useState(false);
   const start = useRef<number | null>(null);
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -169,12 +170,11 @@ function GuestHighlights({ name }: { name?: string | null }) {
     return () => media.removeEventListener("change", sync);
   }, []);
   useEffect(() => {
-    if (paused || hover) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) setPromo(value => !value);
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [paused, hover]);
+    const sync = () => setBackground(document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
   function select(value: boolean) {
     setPromo(value);
     setPaused(true);
@@ -193,8 +193,14 @@ function GuestHighlights({ name }: { name?: string | null }) {
       <div inert={!promo}><InvitationPromo /></div>
     </div>
     <div className="flex items-center justify-center text-app-brand-ink">
-      {["Boas-vindas", "Criar convite"].map((label, i) => <button key={label} type="button" className="grid size-9 place-items-center" aria-label={label} aria-pressed={promo === Boolean(i)} onClick={() => select(Boolean(i))}>
-        <span className={promo === Boolean(i) ? "h-2 w-6 rounded-full bg-app-brand" : "size-2 rounded-full bg-app-ink-muted opacity-50"} />
+      {["Boas-vindas", "Criar convite"].map((label, i) => <button key={label} type="button" className="grid h-10 w-12 place-items-center" aria-label={label} aria-pressed={promo === Boolean(i)} onClick={() => select(Boolean(i))}>
+        {promo === Boolean(i) ? (
+          <span aria-hidden="true" className="block h-2 w-10 overflow-hidden rounded-full bg-app-brand-soft">
+            <span className={styles.progress}
+              style={{ animationPlayState: paused || hover || background ? "paused" : "running" }}
+              onAnimationEnd={() => setPromo(value => !value)} />
+          </span>
+        ) : <span aria-hidden="true" className="size-2 rounded-full bg-app-ink-muted opacity-50" />}
       </button>)}
       <button type="button" className="grid size-9 place-items-center" aria-label={paused ? "Retomar carrossel" : "Pausar carrossel"} onClick={() => setPaused(!paused)}>{paused ? <Play size={15} /> : <Pause size={15} />}</button>
     </div>

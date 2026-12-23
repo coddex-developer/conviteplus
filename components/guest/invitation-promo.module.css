@@ -38,3 +38,24 @@
 }
 @keyframes floatMail { 50% { transform: translateY(-3px) rotate(-9deg); } }
 @keyframes gleam { from { transform: translateX(-100%); } 48%, to { transform: translateX(100%); } }
+
+/* The fill itself drives the slide change, keeping pauses in sync. */
+.progress {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--app-brand);
+  border-radius: inherit;
+  transform-origin: left center;
+  animation: fillSlide 5s linear both;
+}
+@keyframes fillSlide {
+  from { transform: scaleX(.08); }
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress { animation-name: staticSlide; }
+}
+@keyframes staticSlide {
+  from, to { transform: scaleX(1); }
+}
