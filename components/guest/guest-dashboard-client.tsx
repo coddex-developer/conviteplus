@@ -1,6 +1,7 @@
 "use client";
 import { ControlButton, ControlInput, ControlSelect } from "@/components/ui/controls";
 import styles from "./invitation-promo.module.css";
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -450,7 +451,7 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
         <DashboardMetric label="Meus convites" value={ordered.length} href="/convidado/convites" icon={Mail} tone="lilac" />
         {ticketingEnabled ? <DashboardMetric label="Meus ingressos" value={<span className="text-sm sm:text-base">Abrir carteira</span>} href="/convidado/ingressos" icon={Ticket} tone="green" /> : <DashboardMetric label="Presença confirmada" value={ordered.filter(item => item.status === "confirmed").length} href="/convidado/convites?status=confirmed" icon={CircleCheck} tone="green" />}
       </section>
-    </> : <PageHeader title="Meus convites" description="Consulte seus eventos e respostas." />}
+    </> : <PageHeader title="Meus convites" description={data.responses.length ? "Consulte seus eventos e respostas." : undefined} />}
     {googleErrorMessage && <p className="rounded-xl border border-app-warning bg-app-warning-soft p-4 text-sm text-app-warning-ink" role="alert">{googleErrorMessage}</p>}
 
     {view === "overview" ? <>
@@ -459,7 +460,19 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
       {!data.responses.length && <AppSurface className="p-5">Sua agenda está livre. Abra o link recebido para responder ao primeiro convite.</AppSurface>}
 
 
-    </> : <section aria-label="Seus eventos" className="space-y-3" id="my-events">
+    </> : data.responses.length === 0 ? (
+      <section id="my-events" aria-labelledby="empty-invitations" className="overflow-hidden rounded-3xl border border-app-line bg-app-surface text-center shadow-sm">
+        <div aria-hidden="true" className="relative grid h-28 place-items-center overflow-hidden bg-linear-to-br from-app-brand-soft to-app-accent-soft">
+          <span className="absolute h-24 w-56 rounded-full bg-white/50 blur-xl" />
+          <Image src="/images/dashboard/envelope.webp" alt="" width={108} height={87} className="relative -rotate-6 drop-shadow-md" />
+        </div>
+        <div className="space-y-3 p-5 sm:p-7">
+          <h2 id="empty-invitations" className="font-heading text-lg font-semibold">Você ainda não participa de nenhum evento</h2>
+          <p className="mx-auto max-w-sm text-sm leading-6 text-app-ink-muted">Quando receber um convite, abra o link e responda com o e-mail desta conta. O evento aparecerá aqui.</p>
+          <Link href="/convidado/ajuda" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-app-brand px-4 text-sm font-semibold text-app-brand-fg">Como acessar um convite <ChevronRight aria-hidden="true" size={16} /></Link>
+        </div>
+      </section>
+    ) : <section aria-label="Seus eventos" className="space-y-3" id="my-events">
       <form key={currentList + ":" + resetKey} className="space-y-2" onSubmit={event => {
         event.preventDefault();
         const values = new FormData(event.currentTarget);
@@ -537,7 +550,7 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
         <span role="status">{visible.length} {visible.length === 1 ? "convite encontrado" : "convites encontrados"}</span>
         {!expanded && (active > 0 || searchQuery) && <Link href="/convidado/convites" className="inline-flex min-h-11 items-center font-semibold text-app-brand-ink">Limpar filtros</Link>}
       </div>
-      {visible.length ? cards(visible) : <AppSurface className="p-5">{data.responses.length ? "Nenhum convite nesta seleção. Tente mudar os filtros." : <Link href="/ajuda">Seus convites aparecerão aqui. Saiba como acessar um convite.</Link>}</AppSurface>}
+      {visible.length ? cards(visible) : <AppSurface className="p-5">Nenhum convite nesta seleção. Tente mudar os filtros.</AppSurface>}
 
     </section>}
 
