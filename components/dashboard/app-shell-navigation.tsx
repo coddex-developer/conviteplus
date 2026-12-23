@@ -32,7 +32,7 @@ export function shellNavigation(role: AppRole, flags: { ticketingEnabled?: boole
     ];
     return {
       home: "/convidado", title: "Área do convidado", groups: [{ label: "Seu painel", items }],
-      quickLinks: items.filter(item => ["/convidado", "/convidado/convites", "/convidado/conta"].includes(item.href)),
+      quickLinks: items.filter(item => ["/convidado", "/convidado/convites", "/convidado/ingressos", "/convidado/conta"].includes(item.href)),
       accountLinks: [link("/convidado/conta", "Minha conta", UserRound), link("/convidado/conta/seguranca", "Privacidade e segurança", ShieldCheck), link("/convidado/ajuda", "Ajuda e atendimento", LifeBuoy)],
       logoutEndpoint: "/api/guest/auth/session", loginHref: "/convidado/entrar",
     };

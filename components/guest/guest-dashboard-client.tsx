@@ -415,8 +415,7 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
         <DashboardMetric label="Meus convites" value={ordered.length} href="/convidado/convites" icon={Mail} tone="lilac" />
         {ticketingEnabled ? <DashboardMetric label="Meus ingressos" value={<span className="text-sm sm:text-base">Abrir carteira</span>} href="/convidado/ingressos" icon={Ticket} tone="green" /> : <DashboardMetric label="Presença confirmada" value={ordered.filter(item => item.status === "confirmed").length} href="/convidado/convites?status=confirmed" icon={CircleCheck} tone="green" />}
       </section>
-    </> : <PageHeader title="Meus convites" description="Consulte seus eventos e respostas."
-      actions={ticketingEnabled ? <Link href="/convidado/ingressos" className="inline-flex min-h-11 items-center rounded-xl border border-app-line bg-app-surface px-4 text-sm font-semibold">Meus ingressos</Link> : undefined} />}
+    </> : <PageHeader title="Meus convites" description="Consulte seus eventos e respostas." />}
     {googleErrorMessage && <p className="rounded-xl border border-app-warning bg-app-warning-soft p-4 text-sm text-app-warning-ink" role="alert">{googleErrorMessage}</p>}
 
     {view === "overview" ? <>
@@ -441,7 +440,7 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
         router.replace(guestListHref(params.get("q") ?? "", guestEventFilter(status), params), { scroll: false });
       }}>
         <button type="submit" hidden>Buscar</button>
-        <div className="grid grid-cols-3 rounded-xl border border-app-line bg-app-surface p-1">
+        <div data-guest-tabs className="grid grid-cols-3 rounded-xl border border-app-line bg-app-surface p-1">
           {([["all", "Todos", Mail], ["pending", "Pendentes", Clock], ["confirmed", "Confirmados", CircleCheck]] as const).map(([key, label, Icon]) =>
             <button type="submit" data-status={key} key={key} aria-pressed={responseFilter === key && !answer} className="flex min-h-11 flex-col items-center justify-center rounded-lg text-xs font-semibold text-app-ink-muted aria-pressed:bg-app-brand aria-pressed:text-app-brand-fg"><Icon aria-hidden="true" className="size-4" />{label}</button>)}
         </div>

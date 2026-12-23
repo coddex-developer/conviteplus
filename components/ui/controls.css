@@ -23,3 +23,49 @@
 @media (prefers-reduced-motion:reduce) { .cp-control-button,.cp-control-input { transition:none; } }
 
 .cp-control-error { display:block; color:var(--app-danger-ink); font-size:.875rem; margin-top:.375rem; }
+
+/* The option list lives in a portal outside the invitation filters. */
+.cp-control-select-popup[data-guest-filter] {
+  border-color: var(--app-line);
+  border-radius: 1rem;
+  max-width: calc(100vw - 2rem);
+  transform-origin: var(--transform-origin, top center);
+  overflow-wrap: anywhere;
+}
+[data-guest-filter] .cp-control-select-option[data-selected] {
+  background: var(--app-brand-soft);
+  color: var(--app-brand-ink);
+}
+#guest-options .cp-control-select[aria-expanded="true"] {
+  box-shadow: 0 0 0 3px var(--app-brand-soft);
+  border-color: var(--app-brand);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #guest-options:not([hidden]), [data-guest-tabs] button[aria-pressed="true"] svg {
+    animation: guest-filter-reveal 220ms ease-out;
+  }
+  #guest-options .cp-control-select, [data-guest-filter] .cp-control-select-option {
+    transition: background-color 150ms, color 150ms, border-color 160ms, box-shadow 160ms;
+  }
+  #guest-options .cp-control-select svg { transition: transform 220ms ease; }
+  #guest-options .cp-control-select[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .cp-control-select-popup[data-guest-filter] {
+    transition: opacity 160ms ease, transform 210ms cubic-bezier(.2,.8,.3,1);
+  }
+  .cp-control-select-popup[data-guest-filter]:is([data-starting-style],[data-ending-style]) {
+    opacity: 0;
+    transform: scale(.96) translateY(-4px);
+  }
+  [data-guest-filter] .cp-control-select-option[data-selected] svg {
+    animation: guest-check-in 240ms ease-out;
+  }
+}
+@keyframes guest-filter-reveal {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes guest-check-in {
+  from { transform: scale(.5); opacity: 0; }
+  65% { transform: scale(1.16); }
+  to { transform: scale(1); opacity: 1; }
+}
