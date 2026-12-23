@@ -1,0 +1,31 @@
+.promo {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  padding: clamp(16px, 4vw, 28px);
+  border-radius: 24px;
+  color: #203b78;
+  background: radial-gradient(circle at 82% 45%, #fff 0%, transparent 23%), linear-gradient(115deg,#f0e7ff,#ffe5f1 55%,#dfe9ff);
+}
+.art {
+  position: absolute;
+  inset: 12% 3% 12% auto;
+  width: min(29%, 190px);
+  background: url('/images/dashboard/envelope.webp') center / contain no-repeat;
+  color: #9560cd;
+  transform: rotate(-9deg);
+  filter: drop-shadow(0 12px 10px #7133a22b);
+}
+.art svg { position: absolute; top: 5%; right: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .promo[data-visible="true"] .art { animation: floatMail 4s ease-in-out infinite; }
+  .promo[data-visible="true"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(112deg,transparent 39%,#ffffff70,transparent 61%);
+    animation: gleam 10s ease-in-out infinite;
+  }
+}
+@keyframes floatMail { 50% { transform: translateY(-3px) rotate(-9deg); } }
+@keyframes gleam { from { transform: translateX(-100%); } 19%, to { transform: translateX(100%); } }

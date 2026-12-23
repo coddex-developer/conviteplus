@@ -12,7 +12,7 @@ import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
 export function GuestAccountPage({ security = false }: { security?: boolean }) {
   const { account, openSettings } = useGuestSettings();
   return (
-    <AppPage className="space-y-5">
+    <AppPage className="space-y-5 pt-2 pb-12">
       <PageHeader eyebrow={security ? "Acesso e privacidade" : "Perfil"} title={security ? "Segurança da conta" : "Minha conta"} description={security ? "Confirme seu e-mail, revise o acesso e encerre sessões em outros dispositivos." : "Revise os dados usados nos seus convites. O telefone é opcional."} />
       <AppSurface className="space-y-5 p-5 sm:p-6" aria-labelledby="guest-account-data">
         <h2 id="guest-account-data" className="font-heading text-lg font-semibold">{security ? "Como você entra na conta" : "Dados de contato"}</h2>

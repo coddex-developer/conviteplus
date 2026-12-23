@@ -30,6 +30,7 @@ export function safeGuestReturnTo(value: string | string[] | undefined) {
 
 export function safeOrganizerReturnTo(value: string | string[] | undefined) {
   const next = safeGuestReturnTo(value);
+  if (next === "/organizador/eventos/novo?modalidade=convite") return next;
   const [path, query] = next.split("?", 2);
   if (path === "/organizador/assinatura/ofertas") {
     const params = new URLSearchParams(query);
