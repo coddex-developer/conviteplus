@@ -4,11 +4,13 @@ import mongoose from "mongoose";
 import nextServer from "next/server.js";
 import { securityModuleLoader } from "../helpers/security-module-loader.mjs";
 import { contractTestDependencies } from "../helpers/api-contract.mjs";
+import * as httpRoute from "../../shared/http/route.mjs";
 const { NextRequest } = nextServer;
 const origin = "https://conviteplus.test";
 const load = securityModuleLoader({
   "lib/mongodb.ts": { default: async () => mongoose, __esModule: true },
   "shared/http/contract.ts": contractTestDependencies(),
+  "@/shared/http/route.mjs": httpRoute,
 });
 const model = name => load("models/" + name + ".ts").default;
 const { totpAtStep } = load("lib/admin-totp.ts");
