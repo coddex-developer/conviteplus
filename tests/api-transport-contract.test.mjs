@@ -199,3 +199,28 @@ test("HEAD has no error body, methods are enforced, and invalid security policy 
   assert.throws(() => contract({ ...base, origin: "none" }, () => Response.json({})), /same-origin/);
   assert.throws(() => contract({ ...base, rate: "none", reason: "none" }, () => Response.json({})), /reason/);
 });
+
+test("JSON boundaries reject unsafe structure and active destinations before execution", async () => {
+  const { readBoundedJson } = await import("../shared/http/route.mjs");
+  const { readSmallJson } = await import("../lib/ticketing/request-body");
+  const contract = createApiContract({ consumeRate: async () => true });
+  let calls = 0;
+  const post = contract({ ...base, body: { type: "json", maxBytes: 2048 } }, async req => {
+    calls++;
+    return Response.json(await req.json());
+  });
+  for (const body of [
+    '{"answers":[{"$eq":"test"}]}', '{"a.b":1}', '{"a":{"__proto__":true}}',
+    '{"constructor":{}}', '{"prototype":1}', '{"a\\u0000b":1}', '{"\\u0024set":{}}',
+    '{"button":{"href":" JaVa\\tScript:test"}}', '{"locationUrl":"data:text/html,test"}',
+    '{"href":"\\u0001javascript:test"}', '{"attrs":{"src":"data:image/svg+xml,test"}}', "[".repeat(50)+"0"+"]".repeat(50),
+  ]) {
+    assert.equal((await post(request(body))).status, 400);
+    await assert.rejects(readBoundedJson(request(body), 2048), { code: "INVALID_BODY" });
+    assert.equal(await readSmallJson(request(body)), null);
+  }
+  assert.equal(calls, 0);
+  const valid = { name: "D'Ávila", text: "SELECT R$ 50 < 100", password: "$abc.'<>", url: "https://example.org/a.b" };
+  assert.deepEqual(await (await post(request(valid))).json(), valid);
+  assert.equal(calls, 1);
+});

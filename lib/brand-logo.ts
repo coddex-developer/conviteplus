@@ -46,14 +46,23 @@ export async function readBrandSource(url:string){
   if(!response.ok||!response.body||Number(response.headers.get("content-length")??0)>675000)throw Error("Não foi possível recuperar a imagem.");
   const reader=response.body.getReader(),chunks:Uint8Array[]=[];let size=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>675000){await reader.cancel();throw Error("Imagem muito grande.");}chunks.push(value);}}finally{reader.releaseLock();}
-  return Buffer.concat(chunks);
+  const { sanitizeImage } = await import("@/lib/image-sanitizer");
+  return (await sanitizeImage(Buffer.concat(chunks), "image/png", 675_000, "png")).bytes;
+}
+
+export async function prepareBrandLogo(data: unknown) {
+  const { sanitizeImage, InvalidImageError } = await import("@/lib/image-sanitizer");
+  if (!validBrandLogoData(data)) throw new InvalidImageError("Imagem inválida.");
+  const clean = await sanitizeImage(Buffer.from(data.split(",")[1], "base64"), "image/png", 675_000, "png");
+  const sanitizedData = "data:image/png;base64," + clean.bytes.toString("base64");
+  return { bytes: clean.bytes, upload: () => uploadSanitizedBrandLogo(sanitizedData) };
 }
 
 export async function uploadBrandLogo(data: string) {
-  if (!validBrandLogoData(data)) throw new Error("Imagem inválida.");
-  const { sanitizeImage } = await import("@/lib/image-sanitizer");
-  const clean = await sanitizeImage(Buffer.from(data.split(",")[1], "base64"), "image/png", 675_000, "png");
-  const sanitizedData = "data:image/png;base64," + clean.bytes.toString("base64");
+  return (await prepareBrandLogo(data)).upload();
+}
+
+async function uploadSanitizedBrandLogo(sanitizedData: string) {
   const { cloudName, apiKey, apiSecret } = await getCloudinaryCredentials();
   if (!cloudName || !apiKey || !apiSecret) throw new Error("Configure o Cloudinary antes de enviar uma logo.");
   const publicId = "conviteplus/branding/" + randomUUID();

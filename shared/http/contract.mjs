@@ -1,3 +1,4 @@
+import { parseInputJson } from "./input.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { isSameOriginMutation } from "./route.mjs";
@@ -77,7 +78,7 @@ export async function readContractBody(request, policy) {
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   if (policy.type === "json") {
-    try { JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
+    try { parseInputJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
     catch { throw new BoundaryError(400); }
   }
   return bytes;
