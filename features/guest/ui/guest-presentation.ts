@@ -1,6 +1,6 @@
 import { parseEventDateTime } from "@/lib/timezone";
 type DatedEvent = { dateOfEvent?: string; timeOfEvent?: string };
-type Response = { _id: string; status: string; event: DatedEvent & { eventName: string; rsvpDeadline?: string | null; deadlinePassed?: boolean } };
+type Response = { _id: string; status: string; event: DatedEvent & { eventName: string; rsvpDeadline?: string | null; deadlinePassed?: boolean; allowRsvpChanges?: boolean } };
 export const guestEventFilters = ["all", "upcoming", "pending", "confirmed", "past"] as const;
 export type GuestEventFilter = typeof guestEventFilters[number];
 export function guestEventFilter(value: string | null): GuestEventFilter {
@@ -13,7 +13,7 @@ export function guestEventTime(event: DatedEvent): number {
   return parseEventDateTime(event.dateOfEvent!, time!)?.getTime() ?? Number.POSITIVE_INFINITY;
 }
 export function needsGuestResponse(row: Response, now: number): boolean {
-  return ["pending", "maybe"].includes(row.status) && !row.event.deadlinePassed &&
+  return (row.status === "pending" || (row.status === "maybe" && row.event.allowRsvpChanges !== false)) && !row.event.deadlinePassed &&
     (!row.event.rsvpDeadline || Date.parse(row.event.rsvpDeadline) > now) && guestEventTime(row.event) >= now;
 }
 export function sortGuestEvents<T extends Response>(rows: T[], now: number): T[] {
@@ -25,10 +25,14 @@ export function sortGuestEvents<T extends Response>(rows: T[], now: number): T[]
     return Number.isNaN(difference) || difference === 0 ? a._id.localeCompare(b._id) : difference;
   });
 }
+export function activeGuestInvitation(row: Response, now: number) {
+  return !row.event.deadlinePassed && (!row.event.rsvpDeadline || Date.parse(row.event.rsvpDeadline) > now)
+    && guestEventTime(row.event) >= now;
+}
 export function guestEventMatches(row: Response, filter: GuestEventFilter, now: number): boolean {
   return filter === "all" || filter === "pending" && needsGuestResponse(row, now) ||
     filter === "confirmed" && row.status === "confirmed" ||
-    filter === "upcoming" && guestEventTime(row.event) >= now || filter === "past" && guestEventTime(row.event) < now;
+    filter === "upcoming" && activeGuestInvitation(row, now) || filter === "past" && !activeGuestInvitation(row, now);
 }
 export function guestFilterHref(path: string, query: string, status: GuestEventFilter): string {
   const params = new URLSearchParams();

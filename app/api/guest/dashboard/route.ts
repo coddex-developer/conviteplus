@@ -1,3 +1,5 @@
+import { parseEventDateTime } from "@/lib/timezone";
+import { creditPublicationWithinValidity } from "@/lib/credit-publication-validity";
 import { readGuestDashboardCursor, encodeGuestCursor, guestCursorFilter, guestPagePosition } from "@/features/guest/server/list-pagination";
 import { confirmationDeadlinePassed, closedInvitationSummary } from "@/lib/invitation-visibility";
 import {
@@ -71,14 +73,20 @@ const handle=defineRoute<NextRequest,{subject:string}>({
         ...requests.map((application) => String(application.eventId)),
       ]),
     ];
-    const events = await EventDB.find({ _id: { $in: eventIds } })
+    const events = await EventDB.find({ _id: { $in: eventIds }, archivedAt: null })
       .select(
         "organizationId billingGrant eventName image dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice published allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline",
       )
       .lean();
+    const expired = new Map<string, ReturnType<typeof closedInvitationSummary>>();
     const activeEvents = [];
     for (const event of events) {
-      if (event.published !== false && await isEventPublicationActive(event)) activeEvents.push(event);
+      if (event.published === false) continue;
+      const grant = event.billingGrant;
+      if (grant?.status === "expired" || (grant?.kind === "package" &&
+          (!grant.status || grant.status === "active") && !creditPublicationWithinValidity(grant.validUntil))) {
+        expired.set(String(event._id), closedInvitationSummary(event));
+      } else if (await isEventPublicationActive(event)) activeEvents.push(event);
     }
     const eventById = new Map(activeEvents.map((event) => [String(event._id), event]));
 
@@ -88,7 +96,10 @@ const handle=defineRoute<NextRequest,{subject:string}>({
       nextCursor,
       responses: responses.flatMap((response) => {
         const event = eventById.get(String(response.eventId));
-        if (!event) return [];
+        const summary = expired.get(String(response.eventId));
+        const display = event ? (confirmationDeadlinePassed(event.rsvpDeadline) ? closedInvitationSummary(event) : event)
+          : summary ? { ...summary, expired: true } : null;
+        if (!display) return [];
         return [
           {
             _id: String(response._id),
@@ -97,7 +108,7 @@ const handle=defineRoute<NextRequest,{subject:string}>({
             status: response.status,
             companionCount: response.companionCount,
             childCompanionCount: response.childCompanionCount ?? 0,
-            event: confirmationDeadlinePassed(event.rsvpDeadline) ? closedInvitationSummary(event) : event,
+            event: display,
           },
         ];
       }),
@@ -110,7 +121,7 @@ const handle=defineRoute<NextRequest,{subject:string}>({
             eventId: String(application.eventId),
             status: application.status,
             updatedAt: application.updatedAt,
-            event: { eventName: event.eventName, published: event.published !== false },
+            event: { eventName: event.eventName, published: event.published !== false, closed: confirmationDeadlinePassed(event.rsvpDeadline) || (parseEventDateTime(event.dateOfEvent ?? "", event.timeOfEvent || "23:59")?.getTime() ?? Infinity) < Date.now() },
           },
         ];
       }),

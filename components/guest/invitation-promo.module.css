@@ -1,31 +1,40 @@
+.track {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  overflow: hidden;
+  border-radius: 24px;
+  touch-action: pan-y pinch-zoom;
+}
+.track > div { grid-area: 1 / 1; display: grid; min-width: 0; }
+.track > div:last-child { transform: translateX(100%); }
+.track[data-promo="true"] > div:first-child { transform: translateX(-100%); }
+.track[data-promo="true"] > div:last-child { transform: translateX(0); }
 .promo {
   position: relative;
   display: block;
   overflow: hidden;
   padding: clamp(16px, 4vw, 28px);
   border-radius: 24px;
-  color: #203b78;
-  background: radial-gradient(circle at 82% 45%, #fff 0%, transparent 23%), linear-gradient(115deg,#f0e7ff,#ffe5f1 55%,#dfe9ff);
+  color: #fff9e9;
+  background: radial-gradient(circle at 83% 43%,#268b82,transparent 34%),linear-gradient(115deg,#063533,#095750 68%,#126962);
 }
 .art {
   position: absolute;
   inset: 12% 3% 12% auto;
   width: min(29%, 190px);
-  background: url('/images/dashboard/envelope.webp') center / contain no-repeat;
-  color: #9560cd;
   transform: rotate(-9deg);
   filter: drop-shadow(0 12px 10px #7133a22b);
 }
-.art svg { position: absolute; top: 5%; right: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .promo[data-visible="true"] .art { animation: floatMail 4s ease-in-out infinite; }
+  .track > div { transition: transform .42s ease; }
+  .promo[data-visible="true"] .art { animation: floatMail 2.2s ease-in-out infinite; }
   .promo[data-visible="true"]::before {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(112deg,transparent 39%,#ffffff70,transparent 61%);
-    animation: gleam 10s ease-in-out infinite;
+    background: linear-gradient(112deg,transparent 39%,#ffffff35,transparent 61%);
+    animation: gleam 2.8s ease-in-out infinite;
   }
 }
 @keyframes floatMail { 50% { transform: translateY(-3px) rotate(-9deg); } }
-@keyframes gleam { from { transform: translateX(-100%); } 19%, to { transform: translateX(100%); } }
+@keyframes gleam { from { transform: translateX(-100%); } 48%, to { transform: translateX(100%); } }
