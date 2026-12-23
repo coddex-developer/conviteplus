@@ -19,6 +19,17 @@
   background: radial-gradient(circle at 83% 43%,#268b82,transparent 34%),linear-gradient(115deg,#063533,#095750 68%,#126962);
 }
 .art {
+  --coral-light: #ffdfb8;
+  --coral-mid: #ff8565;
+  --coral-shadow: #c83a43;
+  --gold-light: #fffce2;
+  --gold-mid: #ffda79;
+  --gold-shadow: #ea883c;
+  --string: #fff0be;
+  --gold-knot: #ef9845;
+  --coral-knot: #e9554b;
+  --sparkle: #fff3c5;
+  --bow: #ff9974;
   position: absolute;
   inset: 12% 3% 12% auto;
   width: min(29%, 190px);
@@ -60,8 +71,26 @@
   from, to { transform: scaleX(1); }
 }
 
-.agendaArt { position: relative; }
+.agendaArt {
+  --header-start: #a58aff;
+  --header-end: #5360de;
+  --shadow: #5945ad;
+  --back: #aaaaf0;
+  --paper: #fff;
+  --outline: #cecafa;
+  --ring: #373294;
+  --heart: #fb6587;
+  --sparkle: #ffbc48;
+  --dot-pink: #fc88a3;
+  --dot-purple: #9080ee;
+  position: relative;
+}
 @media (prefers-reduced-motion: no-preference) {
   .agendaArt { animation: agendaFloat 4s ease-in-out infinite; }
 }
 @keyframes agendaFloat { 50% { transform: translateY(-4px); } }
+
+.promoAction {
+  background: #ffda85;
+  color: #093d39;
+}

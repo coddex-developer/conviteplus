@@ -1,15 +1,16 @@
 "use client";
+import guestStyles from "./guest-actions.module.css";
 import { ControlButton, ControlInput, ControlSelect } from "@/components/ui/controls";
-import styles from "./invitation-promo.module.css";
+import { EmptyAgenda, GuestHighlights } from "./guest-highlights";
+import { DatePicker } from "@/components/ui/date-picker";
 import Image from "next/image";
-import { pastedInvitation } from "@/features/guest/ui/pasted-invitation";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  CalendarDays, MapPin, Link2, ChevronDown, LogOut, Trash2,
+  CalendarDays, MapPin, LogOut, Trash2,
   ChevronRight,
-  Clock, SlidersHorizontal, Play, Pause,
+  Clock, SlidersHorizontal,
   Mail,
   Ticket,
   CircleCheck,
@@ -25,8 +26,8 @@ import { useGuestSettings } from "@/components/guest/contexts/GuestSettingsConte
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
 import { PageHeader } from "@/components/ui/page-header";
-import { DashboardWelcome, DashboardMetric } from "@/components/dashboard/dashboard-welcome";
-import { activeGuestInvitation, guestEventFilter, guestEventMatches, guestEventTime, guestListHref, needsGuestResponse, sortGuestEvents } from "@/features/guest/ui/guest-presentation";
+import { DashboardMetric } from "@/components/dashboard/dashboard-welcome";
+import { activeGuestInvitation, guestEventFilter, guestEventMatches, guestEventTime, guestFilterDate, guestListHref, needsGuestResponse, sortGuestEvents } from "@/features/guest/ui/guest-presentation";
 
 type GuestResponse = {
   _id: string;
@@ -77,21 +78,12 @@ const badge = {
 
 function FilterDate({ name, label, initial }: { name: string; label: string; initial: string }) {
   const [value, setValue] = useState(initial);
-  return <label className="block min-w-0 space-y-1.5">
-    <span>{label}</span>
-    <span className="relative flex min-h-11 min-w-0 items-center gap-1.5 overflow-hidden rounded-xl border border-app-line bg-app-surface-muted px-2 text-xs focus-within:ring-2 focus-within:ring-app-brand">
-      <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink" />
-      <span aria-hidden="true" className="truncate tabular-nums">{value ? value.split("-").reverse().join("/") : "Sem limite"}</span>
-      <input type="date" name={name} aria-label={label} value={value} onChange={event => setValue(event.currentTarget.value)}
-        onClick={event => {
-          const input = event.currentTarget;
-          if (input.showPicker) {
-            try { input.showPicker(); event.preventDefault(); } catch { /* Native activation remains available. */ }
-          }
-        }}
-        style={{ position: "absolute", inset: 0, width: "100%", minWidth: 0, maxWidth: "100%", height: "100%", padding: 0, opacity: 0, cursor: "pointer", fontSize: 16 }} />
-    </span>
-  </label>;
+  const id = "guest-filter-" + name;
+  return <div className="min-w-0 space-y-1.5">
+    <label htmlFor={id} className="block">{label}</label>
+    <DatePicker id={id} name={name} label={label} compact placeholder="Sem limite"
+      value={value} onChange={setValue} className="!min-h-11 !rounded-xl !border-app-line !bg-app-surface-muted !text-xs" />
+  </div>;
 }
 
 const filterSelect = "w-full min-w-0 !rounded-xl !border-app-line !bg-app-surface-muted !text-sm !font-medium focus-visible:ring-2 [&>span:first-child]:truncate [&>span:last-child]:text-app-brand-ink";
@@ -119,154 +111,10 @@ function InvitationCard({ row, href, now, remove }: { row: GuestResponse; href: 
   </>;
   return <div className="flex min-w-0 items-center rounded-2xl border border-app-line bg-app-surface shadow-sm transition-colors hover:border-app-brand">
     {hidden ? <div className={className}>{content}</div> : <Link href={href} className={className}>{content}<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink" /></Link>}
-    {remove && <button type="button" onClick={remove} aria-label={"Remover convite de " + event.eventName} title="Remover convite" className="mr-1 grid size-11 shrink-0 place-items-center rounded-xl text-app-ink-muted hover:bg-app-danger-soft hover:text-app-danger-ink">
+    {remove && <ControlButton type="button" onClick={remove} aria-label={"Remover convite de " + event.eventName} title="Remover convite" className="mr-1 grid size-11 shrink-0 place-items-center rounded-xl text-app-ink-muted hover:bg-app-danger-soft hover:text-app-danger-ink">
       {row.historyOnly ? <Trash2 size={17} aria-hidden="true" /> : <LogOut size={17} aria-hidden="true" />}
-    </button>}
+    </ControlButton>}
   </div>;
-}
-
-function InvitationPromo() {
-  const ref = useRef<HTMLAnchorElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    if (!ref.current || !("IntersectionObserver" in window)) return;
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-  return <Link ref={ref} prefetch={false} href={"/entrar?next=" + encodeURIComponent("/organizador/eventos/novo?modalidade=convite")} className={styles.promo} data-visible={visible}>
-    <span aria-hidden="true" className={styles.art}><svg viewBox="0 0 180 180" width="100%" height="100%" aria-hidden="true">
-      <defs>
-        <radialGradient id="coral" cx=".32" cy=".25" r=".77"><stop stopColor="#ffdfb8"/><stop offset=".45" stopColor="#ff8565"/><stop offset="1" stopColor="#c83a43"/></radialGradient>
-        <radialGradient id="gold" cx=".32" cy=".25" r=".8"><stop stopColor="#fffce2"/><stop offset=".5" stopColor="#ffda79"/><stop offset="1" stopColor="#ea883c"/></radialGradient>
-      </defs>
-      <g fill="none" stroke="#fff0be" strokeWidth="1.6"><path d="M44 106Q86 135 89 167M132 103Q100 125 89 167M91 76Q77 116 89 167"/></g>
-      <g transform="rotate(19 130 76)"><ellipse cx="130" cy="76" rx="31" ry="40" fill="url(#gold)"/><path fill="#ef9845" d="M130 114l-5 7h10z"/></g>
-      <g transform="rotate(-19 46 79)"><ellipse cx="46" cy="79" rx="32" ry="41" fill="url(#coral)"/><path fill="#e9554b" d="M46 118l-5 7h10z"/></g>
-      <ellipse cx="88" cy="49" rx="35" ry="44" fill="url(#gold)"/>
-      <path d="M66 38Q70 23 81 21M24 70Q24 58 34 55" fill="none" stroke="white" strokeLinecap="round" strokeWidth="6" opacity=".68"/>
-      <path fill="#fff3c5" d="M21 4l3 11 10 3-10 3-3 11-3-11-10-3 10-3zm122 118 3 10 10 3-10 3-3 10-3-10-10-3 10-3z"/>
-      <path fill="#ff9974" d="M90 155q-29-20-24 0 3 8 24 3 26 8 23-6-4-11-23 3"/>
-    </svg></span>
-    <span className="relative block max-w-[68%] space-y-2">
-      <strong className="block font-heading text-lg leading-tight sm:text-xl">Sua vez de celebrar!</strong>
-      <span className="block text-sm">Crie um convite digital para a sua festa.</span>
-      <span className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-[#ffda85] px-3 text-sm font-semibold text-[#093d39]">Criar meu convite <ChevronRight aria-hidden="true" className="size-4" /></span>
-    </span>
-  </Link>;
-}
-
-
-function EmptyAgenda() {
-  const [expanded, setExpanded] = useState(false);
-  const [error, setError] = useState("");
-  const router = useRouter();
-  return <section aria-labelledby="agenda-title" className="overflow-hidden rounded-3xl border border-app-line bg-app-surface p-4 text-center shadow-sm sm:p-6">
-    <div aria-hidden="true" className="relative mx-auto grid h-24 w-44 place-items-center">
-      <span className="absolute inset-3 rounded-full bg-app-brand-soft blur-xl" />
-      <svg viewBox="0 0 160 100" width="152" height="95" className={styles.agendaArt}>
-        <defs>
-          <linearGradient id="agenda-top" x2="1" y2=".5"><stop stopColor="#a58aff" /><stop offset="1" stopColor="#5360de" /></linearGradient>
-        </defs>
-        <ellipse cx="80" cy="88" rx="42" ry="5" fill="#5945ad" opacity=".13" />
-        <g transform="rotate(-7 80 52)">
-          <rect x="42" y="21" width="76" height="66" rx="12" fill="#aaaaf0" />
-          <rect x="42" y="17" width="76" height="65" rx="12" fill="#fff" stroke="#cecafa" />
-          <path d="M42 39V29Q42 17 54 17H106Q118 17 118 29V39Z" fill="url(#agenda-top)" />
-          <path d="M60 12V26M100 12V26" stroke="#373294" strokeWidth="7" strokeLinecap="round" />
-          <path d="M80 73C74 67 59 58 67 49Q73 43 80 51Q87 43 93 49C101 58 86 68 80 73" fill="#fb6587" />
-        </g>
-        <path fill="#ffbc48" d="M26 24l3 10 9 3-9 3-3 10-3-10-9-3 9-3zm106 29 3 9 8 3-8 3-3 9-3-9-8-3 8-3z" />
-        <circle cx="130" cy="27" r="4" fill="#fc88a3" /><circle cx="29" cy="71" r="3" fill="#9080ee" />
-      </svg>
-    </div>
-    <h2 id="agenda-title" className="mt-2 font-heading text-lg font-semibold">Sua agenda está livre!</h2>
-    <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-app-ink-muted">Quando você confirmar presença, seus próximos eventos aparecerão aqui.</p>
-    <button type="button" aria-expanded={expanded} aria-controls="agenda-link" onClick={() => setExpanded(!expanded)}
-      className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-app-brand-ink hover:bg-app-brand-soft">
-      <Link2 aria-hidden="true" size={17} />Recebeu um convite?
-      <ChevronDown aria-hidden="true" size={16} className={expanded ? "rotate-180 motion-safe:transition-transform" : "motion-safe:transition-transform"} />
-    </button>
-    <div id="agenda-link" inert={!expanded} aria-hidden={!expanded} className="grid motion-safe:transition-[grid-template-rows] motion-safe:duration-300" style={{ gridTemplateRows: expanded ? "1fr" : "0fr" }}>
-      <div className="min-h-0 overflow-hidden">
-        <form className="mx-auto mt-2 max-w-lg space-y-3 border-t border-app-line px-1 pt-4 pb-1 text-left" onSubmit={event => {
-          event.preventDefault();
-          const value = String(new FormData(event.currentTarget).get("invitation") ?? "");
-          const path = pastedInvitation(value, window.location.origin);
-          if (!path) {
-            setError("Cole um único link completo de convite do ConvitePlus. Você também pode colar a mensagem recebida.");
-            return;
-          }
-          router.push(path);
-        }}>
-          <label htmlFor="agenda-address" className="block text-sm font-semibold">Link ou mensagem do convite</label>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <textarea id="agenda-address" name="invitation" rows={2} maxLength={4096} autoComplete="off" spellCheck={false} autoCapitalize="none"
-              placeholder="Cole aqui o que você recebeu" aria-invalid={!!error} aria-describedby={error ? "agenda-error" : undefined}
-              onChange={() => setError("")} className="min-w-0 flex-1 resize-none rounded-xl border border-app-line bg-app-surface p-3 text-base focus-visible:outline-app-brand" />
-            <button type="submit" className="min-h-11 rounded-xl bg-app-brand px-4 text-sm font-semibold text-app-brand-fg">Abrir convite</button>
-          </div>
-          {error && <p role="alert" id="agenda-error" className="text-sm text-app-danger-ink">{error}</p>}
-          <ol className="list-decimal space-y-1 pl-5 text-sm leading-5 text-app-ink-muted marker:font-semibold">
-            <li>Cole o link acima ou abra a mensagem original.</li>
-            <li>Se precisar entrar, use o e-mail desta conta.</li>
-            <li>Responda ao convite para acompanhar o evento.</li>
-          </ol>
-        </form>
-      </div>
-    </div>
-  </section>;
-}
-
-function GuestHighlights({ name }: { name?: string | null }) {
-  const [promo, setPromo] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const [hover, setHover] = useState(false);
-  const [background, setBackground] = useState(false);
-  const start = useRef<number | null>(null);
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => setPaused(media.matches);
-    sync();
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, []);
-  useEffect(() => {
-    const sync = () => setBackground(document.hidden);
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => document.removeEventListener("visibilitychange", sync);
-  }, []);
-  function select(value: boolean) {
-    setPromo(value);
-    setPaused(true);
-  }
-  return <section aria-label="Destaques" aria-roledescription="carrossel" className="min-w-0">
-    <div className={styles.track} data-promo={promo}
-      onFocusCapture={() => setPaused(true)}
-      onPointerEnter={e => { if (e.pointerType === "mouse") setHover(true); }}
-      onPointerLeave={() => setHover(false)}
-      onTouchStart={e => { start.current = e.touches[0].clientX; }}
-      onTouchEnd={e => {
-        if (start.current !== null && Math.abs(e.changedTouches[0].clientX - start.current) > 45) select(!promo);
-        start.current = null;
-      }}>
-      <div inert={promo}><DashboardWelcome role="guest" name={name} /></div>
-      <div inert={!promo}><InvitationPromo /></div>
-    </div>
-    <div className="flex items-center justify-center text-app-brand-ink">
-      {["Boas-vindas", "Criar convite"].map((label, i) => <button key={label} type="button" className="grid h-10 w-12 place-items-center" aria-label={label} aria-pressed={promo === Boolean(i)} onClick={() => select(Boolean(i))}>
-        {promo === Boolean(i) ? (
-          <span aria-hidden="true" className="block h-2 w-10 overflow-hidden rounded-full bg-app-brand-soft">
-            <span className={styles.progress}
-              style={{ animationPlayState: paused || hover || background ? "paused" : "running" }}
-              onAnimationEnd={() => setPromo(value => !value)} />
-          </span>
-        ) : <span aria-hidden="true" className="size-2 rounded-full bg-app-ink-muted opacity-50" />}
-      </button>)}
-      <button type="button" className="grid size-9 place-items-center" aria-label={paused ? "Retomar carrossel" : "Pausar carrossel"} onClick={() => setPaused(!paused)}>{paused ? <Play size={15} /> : <Pause size={15} />}</button>
-    </div>
-  </section>;
 }
 
 export function GuestDashboardClient({ view = "overview", ticketingEnabled = false }: { view?: "overview" | "events"; ticketingEnabled?: boolean } = {}) {
@@ -415,8 +263,8 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
 
   const [expanded, setExpanded] = useState(false);
   const city = searchParams.get("city") ?? "";
-  const from = searchParams.get("from") ?? "";
-  const until = searchParams.get("until") ?? "";
+  const from = guestFilterDate(searchParams.get("from"));
+  const until = guestFilterDate(searchParams.get("until"));
   const answer = searchParams.get("answer") ?? "";
   const alphabetical = searchParams.get("order") === "name";
   const cities = useMemo(() => {
@@ -555,15 +403,15 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
         setExpanded(false);
         router.replace(guestListHref(params.get("q") ?? "", guestEventFilter(status), params), { scroll: false });
       }}>
-        <button type="submit" hidden>Buscar</button>
+        <ControlButton type="submit" hidden>Buscar</ControlButton>
         <div data-guest-tabs className="grid grid-cols-3 rounded-xl border border-app-line bg-app-surface p-1">
           {([["all", "Todos", Mail], ["pending", "Pendentes", Clock], ["confirmed", "Confirmados", CircleCheck]] as const).map(([key, label, Icon]) =>
-            <button type="submit" data-status={key} key={key} aria-pressed={responseFilter === key && !answer} className="flex min-h-11 flex-col items-center justify-center rounded-lg text-xs font-semibold text-app-ink-muted aria-pressed:bg-app-brand aria-pressed:text-app-brand-fg"><Icon aria-hidden="true" className="size-4" />{label}</button>)}
+            <ControlButton type="submit" data-status={key} key={key} aria-pressed={responseFilter === key && !answer} className="flex min-h-11 flex-col items-center justify-center rounded-lg text-xs font-semibold text-app-ink-muted aria-pressed:bg-app-brand aria-pressed:text-app-brand-fg"><Icon aria-hidden="true" className="size-4" />{label}</ControlButton>)}
         </div>
         <div className="flex gap-2">
           <label className="min-w-0 flex-1"><span className="sr-only">Buscar convite</span><ControlInput name="q" defaultValue={searchQuery} maxLength={100} type="search" enterKeyHint="search" placeholder="Buscar convite…" className="min-h-11 w-full rounded-xl border border-app-line bg-app-surface px-3" /></label>
-          <button type="submit" aria-label="Pesquisar" className="grid size-11 place-items-center rounded-xl border border-app-line bg-app-surface"><Search className="size-4" /></button>
-          <button type="button" aria-expanded={expanded} aria-controls="guest-options" onClick={() => setExpanded(!expanded)} className="flex min-h-11 items-center gap-1 rounded-xl border border-app-line bg-app-surface px-3 text-sm font-semibold"><SlidersHorizontal aria-hidden="true" className="size-4" />Filtros{active > 0 && ` (${active})`}</button>
+          <ControlButton type="submit" aria-label="Pesquisar" className="grid size-11 place-items-center rounded-xl border border-app-line bg-app-surface"><Search className="size-4" /></ControlButton>
+          <ControlButton type="button" aria-expanded={expanded} aria-controls="guest-options" onClick={() => setExpanded(!expanded)} className="flex min-h-11 items-center gap-1 rounded-xl border border-app-line bg-app-surface px-3 text-sm font-semibold"><SlidersHorizontal aria-hidden="true" className="size-4" />Filtros{active > 0 && ` (${active})`}</ControlButton>
         </div>
         <div id="guest-options" hidden={!expanded}>
           <div className="space-y-3 rounded-2xl border border-app-line bg-app-surface p-3 text-sm shadow-sm sm:p-4">
@@ -608,8 +456,8 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 border-t border-app-line pt-3">
-              <button type="button" onClick={() => { setResetKey(key => key + 1); router.replace("/convidado/convites", { scroll: false }); }} className="min-h-11 rounded-xl px-3 font-semibold text-app-brand-ink">Limpar</button>
-              <button type="submit" className="min-h-11 flex-1 rounded-xl bg-app-brand px-3 font-semibold text-app-brand-fg">Aplicar filtros</button>
+              <ControlButton type="button" onClick={() => { setResetKey(key => key + 1); router.replace("/convidado/convites", { scroll: false }); }} className="min-h-11 rounded-xl px-3 font-semibold text-app-brand-ink">Limpar</ControlButton>
+              <ControlButton type="submit" className="min-h-11 flex-1 rounded-xl bg-app-brand px-3 font-semibold text-app-brand-fg">Aplicar filtros</ControlButton>
             </div>
           </div>
         </div>
@@ -633,8 +481,8 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
       <p className="mt-2 text-sm text-app-ink-muted">O evento e seus ingressos não serão alterados.</p>
       {leaveError && <p role="alert" className="mt-3 text-sm text-app-danger-ink">{leaveError}</p>}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <button type="button" className="min-h-11 rounded-xl border border-app-line px-4 text-sm font-semibold" disabled={leaving} onClick={() => dialog.current?.close()}>Cancelar</button>
-        <button type="button" className="min-h-11 rounded-xl bg-[#ad293d] px-4 text-sm font-semibold text-white" disabled={leaving || !target} onClick={() => void removeInvitation()}>{leaving ? "Removendo…" : target?.historyOnly ? "Remover da lista" : "Sair do evento"}</button>
+        <ControlButton type="button" className="min-h-11 rounded-xl border border-app-line px-4 text-sm font-semibold" disabled={leaving} onClick={() => dialog.current?.close()}>Cancelar</ControlButton>
+        <ControlButton type="button" className={guestStyles.removeInvitation + " min-h-11 rounded-xl px-4 text-sm font-semibold text-white"} disabled={leaving || !target} onClick={() => void removeInvitation()}>{leaving ? "Removendo…" : target?.historyOnly ? "Remover da lista" : "Sair do evento"}</ControlButton>
       </div>
     </dialog>}
     {requests.length > 0 && <section aria-labelledby="participation-title" className="space-y-3">

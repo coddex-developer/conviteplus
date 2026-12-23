@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { guestEventFilter, guestEventTime, needsGuestResponse, sortGuestEvents, groupWalletTickets, guestListReturnTo, ticketCatalogReturnTo } from "@/features/guest/ui/guest-presentation";
+import { guestFilterDate, guestListHref, guestEventFilter, guestEventTime, needsGuestResponse, sortGuestEvents, groupWalletTickets, guestListReturnTo, ticketCatalogReturnTo } from "@/features/guest/ui/guest-presentation";
 import { checkoutRequest, readCouponQuote } from "@/features/guest/ui/ticket-checkout-state";
 import { readGateAdmission } from "@/lib/ticketing/gate-client";
 
@@ -61,4 +61,12 @@ test("gate details require bounded presentation data and cannot turn an error in
   const data = { holderName: "Pessoa de teste", lotName: "Lote geral", ticketNumber: 2, checkedInAt: "2027-06-12T20:00:00Z", checkedInBy: "Operador de teste" };
   assert.deepEqual(readGateAdmission(data), data);
   for (const value of [null, { ...data, ticketNumber: 0 }, { ...data, ticketNumber: 11 }, { ...data, holderName: "" }, { ...data, checkedInAt: "invalid" }, { ...data, checkedInBy: "x".repeat(151) }]) assert.equal(readGateAdmission(value), null);
+});
+
+test("guest date filters preserve leap days and discard impossible calendar dates", () => {
+  assert.equal(guestFilterDate(null), "");
+  assert.equal(guestFilterDate("2026-02-31"), "");
+  assert.equal(guestFilterDate("2028-02-29"), "2028-02-29");
+  assert.equal(guestListHref("", "all", new URLSearchParams("from=2027-02-29&until=2028-02-29")),
+    "/convidado/convites?until=2028-02-29");
 });
