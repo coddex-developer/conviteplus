@@ -2,11 +2,12 @@
 import { ControlButton, ControlInput, ControlSelect } from "@/components/ui/controls";
 import styles from "./invitation-promo.module.css";
 import Image from "next/image";
+import { pastedInvitation } from "@/features/guest/ui/pasted-invitation";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  CalendarDays, MapPin, LogOut, Trash2,
+  CalendarDays, MapPin, Link2, ChevronDown, LogOut, Trash2,
   ChevronRight,
   Clock, SlidersHorizontal, Play, Pause,
   Mail,
@@ -155,6 +156,67 @@ function InvitationPromo() {
   </Link>;
 }
 
+
+function EmptyAgenda() {
+  const [expanded, setExpanded] = useState(false);
+  const [error, setError] = useState("");
+  const router = useRouter();
+  return <section aria-labelledby="agenda-title" className="overflow-hidden rounded-3xl border border-app-line bg-app-surface p-4 text-center shadow-sm sm:p-6">
+    <div aria-hidden="true" className="relative mx-auto grid h-24 w-44 place-items-center">
+      <span className="absolute inset-3 rounded-full bg-app-brand-soft blur-xl" />
+      <svg viewBox="0 0 160 100" width="152" height="95" className={styles.agendaArt}>
+        <defs>
+          <linearGradient id="agenda-top" x2="1" y2=".5"><stop stopColor="#a58aff" /><stop offset="1" stopColor="#5360de" /></linearGradient>
+        </defs>
+        <ellipse cx="80" cy="88" rx="42" ry="5" fill="#5945ad" opacity=".13" />
+        <g transform="rotate(-7 80 52)">
+          <rect x="42" y="21" width="76" height="66" rx="12" fill="#aaaaf0" />
+          <rect x="42" y="17" width="76" height="65" rx="12" fill="#fff" stroke="#cecafa" />
+          <path d="M42 39V29Q42 17 54 17H106Q118 17 118 29V39Z" fill="url(#agenda-top)" />
+          <path d="M60 12V26M100 12V26" stroke="#373294" strokeWidth="7" strokeLinecap="round" />
+          <path d="M80 73C74 67 59 58 67 49Q73 43 80 51Q87 43 93 49C101 58 86 68 80 73" fill="#fb6587" />
+        </g>
+        <path fill="#ffbc48" d="M26 24l3 10 9 3-9 3-3 10-3-10-9-3 9-3zm106 29 3 9 8 3-8 3-3 9-3-9-8-3 8-3z" />
+        <circle cx="130" cy="27" r="4" fill="#fc88a3" /><circle cx="29" cy="71" r="3" fill="#9080ee" />
+      </svg>
+    </div>
+    <h2 id="agenda-title" className="mt-2 font-heading text-lg font-semibold">Sua agenda está livre!</h2>
+    <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-app-ink-muted">Quando você confirmar presença, seus próximos eventos aparecerão aqui.</p>
+    <button type="button" aria-expanded={expanded} aria-controls="agenda-link" onClick={() => setExpanded(!expanded)}
+      className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-app-brand-ink hover:bg-app-brand-soft">
+      <Link2 aria-hidden="true" size={17} />Recebeu um convite?
+      <ChevronDown aria-hidden="true" size={16} className={expanded ? "rotate-180 motion-safe:transition-transform" : "motion-safe:transition-transform"} />
+    </button>
+    <div id="agenda-link" inert={!expanded} aria-hidden={!expanded} className="grid motion-safe:transition-[grid-template-rows] motion-safe:duration-300" style={{ gridTemplateRows: expanded ? "1fr" : "0fr" }}>
+      <div className="min-h-0 overflow-hidden">
+        <form className="mx-auto mt-2 max-w-lg space-y-3 border-t border-app-line px-1 pt-4 pb-1 text-left" onSubmit={event => {
+          event.preventDefault();
+          const value = String(new FormData(event.currentTarget).get("invitation") ?? "");
+          const path = pastedInvitation(value, window.location.origin);
+          if (!path) {
+            setError("Cole um único link completo de convite do ConvitePlus. Você também pode colar a mensagem recebida.");
+            return;
+          }
+          router.push(path);
+        }}>
+          <label htmlFor="agenda-address" className="block text-sm font-semibold">Link ou mensagem do convite</label>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <textarea id="agenda-address" name="invitation" rows={2} maxLength={4096} autoComplete="off" spellCheck={false} autoCapitalize="none"
+              placeholder="Cole aqui o que você recebeu" aria-invalid={!!error} aria-describedby={error ? "agenda-error" : undefined}
+              onChange={() => setError("")} className="min-w-0 flex-1 resize-none rounded-xl border border-app-line bg-app-surface p-3 text-base focus-visible:outline-app-brand" />
+            <button type="submit" className="min-h-11 rounded-xl bg-app-brand px-4 text-sm font-semibold text-app-brand-fg">Abrir convite</button>
+          </div>
+          {error && <p role="alert" id="agenda-error" className="text-sm text-app-danger-ink">{error}</p>}
+          <ol className="list-decimal space-y-1 pl-5 text-sm leading-5 text-app-ink-muted marker:font-semibold">
+            <li>Cole o link acima ou abra a mensagem original.</li>
+            <li>Se precisar entrar, use o e-mail desta conta.</li>
+            <li>Responda ao convite para acompanhar o evento.</li>
+          </ol>
+        </form>
+      </div>
+    </div>
+  </section>;
+}
 
 function GuestHighlights({ name }: { name?: string | null }) {
   const [promo, setPromo] = useState(false);
@@ -463,7 +525,7 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
     {view === "overview" ? <>
       {group("Respostas pendentes", pending, "pending")}
       {group("Próximos eventos", upcoming, "upcoming")}
-      {!data.responses.length && <AppSurface className="p-5">Sua agenda está livre. Abra o link recebido para responder ao primeiro convite.</AppSurface>}
+      {!pending.length && !upcoming.length && <EmptyAgenda />}
 
 
     </> : data.responses.length === 0 ? (

@@ -59,3 +59,9 @@
 @keyframes staticSlide {
   from, to { transform: scaleX(1); }
 }
+
+.agendaArt { position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+  .agendaArt { animation: agendaFloat 4s ease-in-out infinite; }
+}
+@keyframes agendaFloat { 50% { transform: translateY(-4px); } }
