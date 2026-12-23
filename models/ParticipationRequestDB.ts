@@ -24,6 +24,7 @@ const ParticipationRequestSchema = new mongoose.Schema(
       default: "pending",
       required: true,
     },
+    hiddenByGuest: { type: Boolean, default: false },
     adminReadAt: { type: Date, default: null },
     guestReadAt: { type: Date, default: null },
     adminDismissedAt: { type: Date, default: null },
@@ -49,7 +50,7 @@ if (cachedModel && !cachedModel.schema.path("accountId")) {
 }
 if (
   cachedModel &&
-  (!cachedModel.schema.path("adminReadAt") ||
+  (!cachedModel.schema.path("hiddenByGuest") || !cachedModel.schema.path("adminReadAt") ||
     !cachedModel.schema.path("guestReadAt") ||
     !cachedModel.schema.path("requestedAt") ||
     !cachedModel.schema.path("adminDismissedAt") ||

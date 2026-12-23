@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  CalendarDays, MapPin,
+  CalendarDays, MapPin, LogOut, Trash2,
   ChevronRight,
   Clock, SlidersHorizontal, Play, Pause,
   Mail,
@@ -31,6 +31,7 @@ type GuestResponse = {
   eventId: string;
   name: string;
   status: GuestStatus;
+  historyOnly?: boolean;
   companionCount: number;
     childCompanionCount?: number;
   event: EventCore & { image: string; deadlinePassed?: boolean; expired?: boolean };
@@ -93,13 +94,13 @@ function FilterDate({ name, label, initial }: { name: string; label: string; ini
 
 const filterSelect = "w-full min-w-0 !rounded-xl !border-app-line !bg-app-surface-muted !text-sm !font-medium focus-visible:ring-2 [&>span:first-child]:truncate [&>span:last-child]:text-app-brand-ink";
 
-function InvitationCard({ row, href, now }: { row: GuestResponse; href: string; now: number }) {
+function InvitationCard({ row, href, now, remove }: { row: GuestResponse; href: string; now: number; remove?: () => void }) {
   const event = row.event;
   const hidden = event.deadlinePassed || confirmationDeadlinePassed(event.rsvpDeadline, now);
   const past = guestEventTime(event) < now;
   const locked = row.status !== "pending" && event.allowRsvpChanges === false;
   const image = !hidden && event.image || "/images/dashboard/envelope.webp";
-  const className = "flex min-w-0 items-center gap-3 rounded-2xl border border-app-line bg-app-surface p-3 shadow-sm transition-colors hover:border-app-brand";
+  const className = "flex min-w-0 flex-1 items-center gap-3 p-3";
   const content = <>
     <span aria-hidden="true" className="size-14 shrink-0 rounded-xl bg-app-surface-muted bg-cover bg-center min-[375px]:size-[72px]" style={{ backgroundImage: `url("${image}")` }} />
     <span className="min-w-0 flex-1 space-y-1">
@@ -114,7 +115,12 @@ function InvitationCard({ row, href, now }: { row: GuestResponse; href: string; 
       {(hidden || past || locked) && <span className="block text-xs text-app-ink-muted">{event.expired ? "Convite expirado" : past ? "Evento encerrado" : hidden ? "Prazo de resposta encerrado" : "Não é possível alterar a resposta."}</span>}
     </span>
   </>;
-  return hidden ? <div className={className}>{content}</div> : <Link href={href} className={className}>{content}<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink" /></Link>;
+  return <div className="flex min-w-0 items-center rounded-2xl border border-app-line bg-app-surface shadow-sm transition-colors hover:border-app-brand">
+    {hidden ? <div className={className}>{content}</div> : <Link href={href} className={className}>{content}<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink" /></Link>}
+    {remove && <button type="button" onClick={remove} aria-label={"Remover convite de " + event.eventName} title="Remover convite" className="mr-1 grid size-11 shrink-0 place-items-center rounded-xl text-app-ink-muted hover:bg-app-danger-soft hover:text-app-danger-ink">
+      {row.historyOnly ? <Trash2 size={17} aria-hidden="true" /> : <LogOut size={17} aria-hidden="true" />}
+    </button>}
+  </div>;
 }
 
 function InvitationPromo() {
@@ -272,6 +278,35 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
     return () => window.clearTimeout(timer);
   }, [refreshDashboard]);
 
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [target, setTarget] = useState<GuestResponse | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState("");
+
+  async function removeInvitation() {
+    if (!target || leaving) return;
+    setLeaving(true);
+    setLeaveError("");
+    try {
+      const params = new URLSearchParams({ response: target._id, mode: target.historyOnly ? "hide" : "leave" });
+      const response = await fetch(`/api/guest/events/${target.eventId}?${params}`, { method: "DELETE" });
+      const result = await response.json() as { message?: string };
+      if (!response.ok) throw new Error(result.message || "Não foi possível remover o convite.");
+      setData(previous => previous && ({
+        ...previous,
+        responses: previous.responses.filter(row => row._id !== target._id),
+        requests: previous.requests.filter(row => row.eventId !== target.eventId),
+      }));
+      dialog.current?.close();
+      toast.success(result.message || "Convite removido.");
+      router.refresh();
+    } catch (error) {
+      setLeaveError(error instanceof Error ? error.message : "Tente novamente.");
+    } finally {
+      setLeaving(false);
+    }
+  }
+
   async function cancelParticipationRequest(request: ParticipationRequest) {
     setCancellingRequestId(request._id);
     try {
@@ -396,7 +431,7 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
   const currentList = view === "overview" ? "/convidado/convites" : guestListHref(searchQuery, selectedFilter, new URLSearchParams(searchParams.toString()));
   const detailHref = (id: string) => `/convidado/convites/${id}?${new URLSearchParams({ returnTo: currentList })}`;
   const cards = (rows: GuestResponse[]) => <div className="grid gap-3 lg:grid-cols-2">
-    {rows.map(row => <InvitationCard key={row._id} row={row} now={now} href={detailHref(row.eventId)} />)}
+    {rows.map(row => <InvitationCard key={row._id} row={row} now={now} href={detailHref(row.eventId)} remove={view === "events" ? () => { setTarget(row); setLeaveError(""); dialog.current?.showModal(); } : undefined} />)}
   </div>;
   const group = (title: string, rows: GuestResponse[], status: "pending" | "upcoming" | "past") =>
     rows.length > 0 && <section className="space-y-2">
@@ -506,6 +541,21 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
 
     </section>}
 
+    {view === "events" && <dialog ref={dialog} aria-labelledby="remove-invitation-title" aria-describedby="remove-invitation-info"
+      onCancel={event => { if (leaving) event.preventDefault(); }} onClose={() => setTarget(null)}
+      className="fixed inset-0 m-auto w-[min(92vw,26rem)] rounded-3xl border border-app-line bg-app-surface p-5 text-app-ink shadow-xl backdrop:bg-black/45">
+      <h2 id="remove-invitation-title" className="font-heading text-lg font-semibold">{target?.historyOnly ? "Remover da lista?" : "Sair do evento?"}</h2>
+      <p className="mt-2 break-words font-semibold">{target?.event.eventName}</p>
+      <p id="remove-invitation-info" className="mt-2 text-sm leading-6 text-app-ink-muted">{target?.historyOnly
+        ? "O convite sai da sua lista. O registro de presença será preservado."
+        : "Você e seus acompanhantes sairão da lista de convidados. Suas reservas de presentes serão liberadas. Para voltar, talvez seja necessário um novo convite."}</p>
+      <p className="mt-2 text-sm text-app-ink-muted">O evento e seus ingressos não serão alterados.</p>
+      {leaveError && <p role="alert" className="mt-3 text-sm text-app-danger-ink">{leaveError}</p>}
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <button type="button" className="min-h-11 rounded-xl border border-app-line px-4 text-sm font-semibold" disabled={leaving} onClick={() => dialog.current?.close()}>Cancelar</button>
+        <button type="button" className="min-h-11 rounded-xl bg-[#ad293d] px-4 text-sm font-semibold text-white" disabled={leaving || !target} onClick={() => void removeInvitation()}>{leaving ? "Removendo…" : target?.historyOnly ? "Remover da lista" : "Sair do evento"}</button>
+      </div>
+    </dialog>}
     {requests.length > 0 && <section aria-labelledby="participation-title" className="space-y-3">
       <h2 id="participation-title" className="font-heading text-xl font-semibold">Pedidos de participação</h2><p className="text-sm text-app-ink-muted">Acompanhe a decisão do organizador. Solicitar participação ainda não confirma sua presença.</p>
       <AppSurface className="divide-y divide-app-line">{requests.map(request => <div key={request._id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0">{request.event.published ? <Link className="break-words font-semibold text-app-brand-ink" href={`/e/${request.eventId}`}>{request.event.eventName}</Link> : <p className="break-words font-semibold">{request.event.eventName}</p>}<p className="mt-1 text-sm text-app-ink-muted">{requestLabels[request.status]}</p></div>{request.status === "pending" && <ControlButton type="button" disabled={cancellingRequestId === request._id} onClick={() => void cancelParticipationRequest(request)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-app-line px-3 text-sm font-semibold text-app-danger-ink"><XCircle aria-hidden="true" className="size-4" />{cancellingRequestId === request._id ? "Cancelando…" : "Cancelar solicitação"}</ControlButton>}</div>)}</AppSurface>

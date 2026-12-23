@@ -35,6 +35,7 @@ const RSVPDBModelSchema = new mongoose.Schema(
       default: 0,
     },
     childCompanionCount: { type: Number, min: 0, default: 0 },
+    hiddenByGuest: { type: Boolean, default: false },
     checkedInAt: { type: Date, default: null },
     assistedChannel: { type: String, enum: ["phone", "whatsapp", "person", "other"], default: null },
     assistedAt: { type: Date, default: null },
@@ -66,7 +67,7 @@ RSVPDBModelSchema.index(
 RSVPDBModelSchema.index({ accountId: 1, createdAt: -1, _id: -1 }, { name: "account_createdAt_cursor" });
 
 const cachedModel = mongoose.models.RSVPDB;
-if (cachedModel && (!cachedModel.schema.path("accountId") || !cachedModel.schema.path("answers") || !cachedModel.schema.path("childCompanionCount") || !cachedModel.schema.path("guestResponseAt") || !cachedModel.schema.path("assistedChannel") || !cachedModel.schema.path("checkedInAt"))) {
+if (cachedModel && (!cachedModel.schema.path("accountId") || !cachedModel.schema.path("answers") || !cachedModel.schema.path("childCompanionCount") || !cachedModel.schema.path("guestResponseAt") || !cachedModel.schema.path("assistedChannel") || !cachedModel.schema.path("hiddenByGuest") || !cachedModel.schema.path("checkedInAt"))) {
   mongoose.deleteModel("RSVPDB");
 }
 

@@ -50,9 +50,9 @@ const handle=defineRoute<NextRequest,{subject:string}>({
 
     const lookup = { accountId: principal.subject };
     const [responseRows, requestRows] = await Promise.all([
-      cursor.responsesDone ? [] : RSVPDB.find({ ...lookup, ...guestCursorFilter("createdAt", cursor.responses) })
+      cursor.responsesDone ? [] : RSVPDB.find({ ...lookup, hiddenByGuest: { $ne: true }, ...guestCursorFilter("createdAt", cursor.responses) })
         .sort({ createdAt: -1, _id: -1 }).limit(pageSize + 1).lean(),
-      cursor.requestsDone ? [] : ParticipationRequestDB.find({ ...lookup, ...guestCursorFilter("updatedAt", cursor.requests) })
+      cursor.requestsDone ? [] : ParticipationRequestDB.find({ ...lookup, hiddenByGuest: { $ne: true }, ...guestCursorFilter("updatedAt", cursor.requests) })
         .sort({ updatedAt: -1, _id: -1 }).limit(pageSize + 1).lean(),
     ]);
     const responses = responseRows.slice(0, pageSize);
@@ -78,6 +78,7 @@ const handle=defineRoute<NextRequest,{subject:string}>({
         "organizationId billingGrant eventName image dateOfEvent timeOfEvent addressOfEvent city state locationUrl companionPolicy companionNotice published allowCompanions maxCompanionsPerGuest allowRsvpChanges allowOpenList rsvpDeadline",
       )
       .lean();
+    const started = new Set(events.filter(event => (parseEventDateTime(event.dateOfEvent ?? "", event.timeOfEvent || "23:59")?.getTime() ?? Infinity) <= Date.now()).map(event => String(event._id)));
     const expired = new Map<string, ReturnType<typeof closedInvitationSummary>>();
     const activeEvents = [];
     for (const event of events) {
@@ -108,6 +109,7 @@ const handle=defineRoute<NextRequest,{subject:string}>({
             status: response.status,
             companionCount: response.companionCount,
             childCompanionCount: response.childCompanionCount ?? 0,
+            historyOnly: Boolean(response.checkedInAt) || started.has(String(response.eventId)),
             event: display,
           },
         ];
