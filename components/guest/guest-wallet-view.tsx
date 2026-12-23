@@ -1,3 +1,4 @@
+import { ArrowRight, ArrowRightLeft, ChevronDown, History, Ticket } from "lucide-react";
 import Link from "next/link";
 import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
 import { PageHeader } from "@/components/ui/page-header";
@@ -22,7 +23,7 @@ function WalletTicket({ ticket, wallet }: { ticket: GuestWalletTicket; wallet: G
   return <TicketPass appearance={ticket.appearance} title={ticket.lotName || "Ingresso"} subtitle={`Ingresso ${ticket.seatNumber}${ticket.paid ? " · pedido de compra" : " · gratuito"}`} status={ticket.status}>
     {ticket.usable ? <>
       <TicketWalletActions eventId={ticket.eventId} ticketId={ticket.id} paid={ticket.paid} />
-      <details className="mt-4 border-t border-app-line pt-3"><summary className="min-h-11 cursor-pointer text-sm font-semibold">Informações, carteiras digitais e transferência</summary>
+      <details className="mt-4 border-t border-app-line pt-3"><summary className="min-h-11 cursor-pointer text-sm font-semibold">Detalhes e opções do ingresso</summary>
         <div className="mt-3 space-y-4">
           {ticket.showInformation && <>{ticket.lot && <RichTextHtmlRenderer value={ticket.lot.rich} fallback={ticket.lot.text} />}<RichTextHtmlRenderer value={ticket.description.rich} fallback={ticket.description.text} /><RichTextHtmlRenderer value={ticket.rules.rich} fallback={ticket.rules.text} /></>}
           <TicketInfoPrint title={ticket.printTitle} subtitle={ticket.subtitle ?? ""} information={ticket.printInformation} />
@@ -44,12 +45,11 @@ export function GuestWalletView({ wallet }: { wallet: GuestWallet }) {
   const groups = groupWalletTickets(wallet.tickets, Date.parse(wallet.generatedAt ?? "1970-01-01T00:00:00Z"));
   const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
   return <AppPage className="space-y-5 pt-2 pb-12" data-guest-journey="wallet">
-    <PageHeader title="Meus ingressos" description="Acompanhe pagamentos e abra seu ingresso na entrada."
-      actions={<Link href="/convidado" className="inline-flex min-h-11 items-center rounded-xl border border-app-line bg-app-surface px-4 text-sm font-semibold">Voltar ao início</Link>} />
+    <PageHeader title="Meus ingressos" />
     {!wallet.verified ? <AppSurface className="space-y-3 p-5"><h2 className="font-semibold">Confirme seu e-mail para abrir a carteira</h2><p className="text-sm text-app-ink-muted">A confirmação protege seus ingressos e pedidos.</p><Link href="/convidado/conta/seguranca" className="inline-flex min-h-11 items-center font-semibold text-app-brand-ink">Verificar meu e-mail</Link></AppSurface> : <>
       {pending.length > 0 && <section aria-labelledby="wallet-pending-title" className="space-y-3">
-        <h2 id="wallet-pending-title" className="font-heading text-xl font-semibold">Pagamentos e pedidos em andamento</h2>
-        <p className="text-sm text-app-ink-muted">Consulte o pedido existente antes de iniciar outra compra. A confirmação do pagamento vem do provedor.</p>
+        <h2 id="wallet-pending-title" className="font-heading text-xl font-semibold">Pedidos em andamento</h2>
+        <p className="text-sm text-app-ink-muted">Aguarde a confirmação do pagamento para usar o ingresso.</p>
         <div className="grid gap-3 lg:grid-cols-2">{pending.map(order => <AppSurface as="article" key={order._id} className="space-y-3 border-app-warning p-5">
           <div className="flex flex-wrap items-start justify-between gap-3"><h3 className="min-w-0 break-words font-semibold">{order.eventName || "Pedido de ingressos"}</h3><p className="font-semibold tabular-nums">{money(order.grossCents)}</p></div>
           <p className="text-sm font-medium text-app-warning-ink">{order.financialReview || order.status === "review" ? "Pagamento em análise" : order.status === "creating" ? "Preparando o pagamento" : "Pagamento ainda não confirmado"}</p>
@@ -59,16 +59,44 @@ export function GuestWalletView({ wallet }: { wallet: GuestWallet }) {
         </AppSurface>)}</div>
       </section>}
       {offers.length > 0 && <WalletWaitlists rows={offers} title="Vagas com prazo para confirmar" />}
-      <section aria-labelledby="wallet-tickets-title" className="space-y-5">
-        <div><h2 id="wallet-tickets-title" className="font-heading text-xl font-semibold">Ingressos por evento</h2><p className="mt-1 text-sm text-app-ink-muted">Próximos eventos aparecem primeiro. Um pagamento pendente ainda não libera a entrada.</p></div>
-        {!groups.length ? <AppSurface className="space-y-2 p-6"><h3 className="font-semibold">Você ainda não tem ingressos</h3><p className="text-sm text-app-ink-muted">Após a confirmação da inscrição ou do pagamento, os ingressos ficam disponíveis aqui.</p><Link href="/ingressos" className="inline-flex min-h-11 items-center text-sm font-semibold text-app-brand-ink">Encontrar um evento</Link></AppSurface> : groups.map(group => <section key={group.eventId} aria-labelledby={"wallet-event-" + group.eventId} className="space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-app-line bg-app-surface p-3 shadow-sm"><div><h3 id={"wallet-event-" + group.eventId} className="break-words font-heading text-lg font-semibold">{group.tickets[0].title}</h3>{group.tickets[0].subtitle && <p className="mt-1 text-sm text-app-ink-muted">{group.tickets[0].subtitle}</p>}</div><Link href={"/ingressos/" + group.eventId} className="inline-flex min-h-11 items-center text-sm font-semibold text-app-brand-ink">Ver evento</Link></div>
-          <div className="grid gap-3 sm:grid-cols-2">{group.tickets.map(ticket => <WalletTicket key={ticket.id} ticket={ticket} wallet={wallet} />)}</div>
+      {groups.length > 0 ? <section aria-label="Ingressos por evento" className="space-y-4">
+        {groups.map(group => <section key={group.eventId} aria-labelledby={"wallet-event-" + group.eventId} className="min-w-0 space-y-3 rounded-2xl border border-app-line bg-app-surface p-3 shadow-sm sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 px-1"><div className="min-w-0"><h3 id={"wallet-event-" + group.eventId} className="break-words font-heading text-base font-semibold">{group.tickets[0].title}</h3>{group.tickets[0].subtitle && <p className="mt-1 text-sm text-app-ink-muted">{group.tickets[0].subtitle}</p>}</div><Link href={"/ingressos/" + group.eventId} className="inline-flex min-h-11 items-center text-sm font-semibold text-app-brand-ink">Ver evento</Link></div>
+          <div className="grid gap-3 lg:grid-cols-2">{group.tickets.map(ticket => <WalletTicket key={ticket.id} ticket={ticket} wallet={wallet} />)}</div>
         </section>)}
-      </section>
+      </section> : pending.length === 0 && offers.length === 0 && waiting.length === 0 && (
+        <div className="overflow-hidden rounded-3xl border border-app-line bg-app-surface text-center shadow-sm">
+          <div aria-hidden="true" className="relative grid h-28 place-items-center overflow-hidden bg-linear-to-br from-app-brand-soft to-app-accent-soft">
+            <span className="absolute h-28 w-56 rounded-full bg-white/30 blur-xl" />
+            <span className="absolute h-14 w-24 translate-x-3 rotate-12 rounded-xl bg-[#9d8ae7] shadow-sm" />
+            <span className="relative flex h-14 w-24 -translate-x-2 -rotate-12 items-center justify-around rounded-xl bg-[#315bb5] text-white shadow-lg">
+              <Ticket className="size-7" /><span className="h-full border-l border-dashed border-white/60" /><span className="text-xs">✦</span>
+            </span>
+          </div>
+          <div className="space-y-3 p-5 sm:p-7">
+            <h2 className="font-heading text-lg font-semibold">Você ainda não tem ingressos</h2>
+            <p className="mx-auto max-w-sm text-sm leading-6 text-app-ink-muted">Quando sua inscrição ou pagamento for confirmado, seu ingresso aparecerá aqui.</p>
+            <Link href="/ingressos" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-app-brand px-4 text-sm font-semibold text-app-brand-fg">Encontrar um evento <ArrowRight aria-hidden="true" size={16} /></Link>
+          </div>
+        </div>
+      )}
       {waiting.length > 0 && <WalletWaitlists rows={waiting} title="Listas de espera" />}
-      <TicketOrderHistory rows={history} role="guest" canReconcile={wallet.canReconcile} />
-      {wallet.transfers && <details className="rounded-xl border border-app-line bg-app-surface p-4"><summary className="min-h-11 cursor-pointer text-sm font-semibold">Recebeu uma transferência de ingresso?</summary><TicketTransfer /></details>}
+      {(wallet.transfers || history.length > 0) && <div className="divide-y divide-app-line rounded-2xl border border-app-line bg-app-surface px-4">
+        {wallet.transfers && <details className="group">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            <ArrowRightLeft className="size-5 shrink-0 text-app-brand-ink" aria-hidden="true" />Receber transferência
+            <ChevronDown aria-hidden="true" className="ml-auto size-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="pb-4"><TicketTransfer /></div>
+        </details>}
+        {history.length > 0 && <details className="group">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            <History aria-hidden="true" className="size-5 shrink-0 text-app-brand-ink" />Histórico de compras ({history.length})
+            <ChevronDown aria-hidden="true" className="ml-auto size-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="pb-4"><TicketOrderHistory rows={history} role="guest" canReconcile={wallet.canReconcile} /></div>
+        </details>}
+      </div>}
     </>}
   </AppPage>;
 }

@@ -47,6 +47,8 @@ export function guestListHref(query: string, status: GuestEventFilter, filters: 
     const date = filters.get(key);
     if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) params.set(key, date);
   }
+  const period = filters.get("period");
+  if (period === "past" || period === "upcoming") params.set("period", period);
   const city = filters.get("city")?.trim().slice(0, 80);
   if (city) params.set("city", city);
   if (filters.get("order") === "name") params.set("order", "name");

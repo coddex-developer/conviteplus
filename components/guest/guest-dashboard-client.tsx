@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  CalendarDays,
+  CalendarDays, MapPin,
   ChevronRight,
   Clock, SlidersHorizontal, Play, Pause,
   Mail,
@@ -71,6 +71,27 @@ const badge = {
   maybe: "bg-app-brand-soft text-app-brand-ink",
   declined: "bg-app-danger-soft text-app-danger-ink",
 };
+
+function FilterDate({ name, label, initial }: { name: string; label: string; initial: string }) {
+  const [value, setValue] = useState(initial);
+  return <label className="block min-w-0 space-y-1.5">
+    <span>{label}</span>
+    <span className="relative flex min-h-11 min-w-0 items-center gap-1.5 overflow-hidden rounded-xl border border-app-line bg-app-surface-muted px-2 text-xs focus-within:ring-2 focus-within:ring-app-brand">
+      <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-app-brand-ink" />
+      <span aria-hidden="true" className="truncate tabular-nums">{value ? value.split("-").reverse().join("/") : "Sem limite"}</span>
+      <input type="date" name={name} aria-label={label} value={value} onChange={event => setValue(event.currentTarget.value)}
+        onClick={event => {
+          const input = event.currentTarget;
+          if (input.showPicker) {
+            try { input.showPicker(); event.preventDefault(); } catch { /* Native activation remains available. */ }
+          }
+        }}
+        style={{ position: "absolute", inset: 0, width: "100%", minWidth: 0, maxWidth: "100%", height: "100%", padding: 0, opacity: 0, cursor: "pointer", fontSize: 16 }} />
+    </span>
+  </label>;
+}
+
+const filterSelect = "w-full min-w-0 !rounded-xl !border-app-line !bg-app-surface-muted !text-sm !font-medium focus-visible:ring-2 [&>span:first-child]:truncate [&>span:last-child]:text-app-brand-ink";
 
 function InvitationCard({ row, href, now }: { row: GuestResponse; href: string; now: number }) {
   const event = row.event;
@@ -186,6 +207,10 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
   const [cancellingRequestId, setCancellingRequestId] = useState("");
   const searchQuery = (searchParams.get("q") ?? "").slice(0, 100);
   const selectedFilter = guestEventFilter(searchParams.get("status"));
+  const [resetKey, setResetKey] = useState(0);
+  const responseFilter = selectedFilter === "pending" || selectedFilter === "confirmed" ? selectedFilter : "all";
+  const range = searchParams.get("period") ?? selectedFilter;
+  const period = range === "upcoming" || range === "past" ? range : "all";
 
   const loadDashboard = useCallback(async () => {
     dashboardRequest.current?.abort();
@@ -290,15 +315,24 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
   const until = searchParams.get("until") ?? "";
   const answer = searchParams.get("answer") ?? "";
   const alphabetical = searchParams.get("order") === "name";
+  const cities = useMemo(() => {
+    if (view !== "events" || !data) return [];
+    const names = new Map<string, string>();
+    for (const { event } of data.responses) {
+      const name = event.city?.trim();
+      if (name && !event.deadlinePassed && !confirmationDeadlinePassed(event.rsvpDeadline, now)) names.set(name.toLocaleLowerCase("pt-BR"), name);
+    }
+    return [...names.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [data, view, now]);
   const visible = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase("pt-BR");
     if (!data) return [];
     if (view === "overview") return sortGuestEvents(data.responses.filter(row => activeGuestInvitation(row, now)), now);
     const rows = sortGuestEvents(data.responses, now).filter((item) =>
       (!answer || item.status === answer) &&
-      (!city || (!item.event.deadlinePassed && !confirmationDeadlinePassed(item.event.rsvpDeadline, now) && (item.event.city ?? "").toLocaleLowerCase("pt-BR").includes(city.toLocaleLowerCase("pt-BR")))) &&
+      (!city || (!item.event.deadlinePassed && !confirmationDeadlinePassed(item.event.rsvpDeadline, now) && (item.event.city ?? "").trim().toLocaleLowerCase("pt-BR") === city.toLocaleLowerCase("pt-BR"))) &&
       (!from || item.event.dateOfEvent >= from) && (!until || item.event.dateOfEvent <= until) &&
-      guestEventMatches(item, selectedFilter, now) && (item.event.deadlinePassed || confirmationDeadlinePassed(item.event.rsvpDeadline, now) ? [item.event.eventName] : [
+      guestEventMatches(item, responseFilter, now) && guestEventMatches(item, period, now) && (item.event.deadlinePassed || confirmationDeadlinePassed(item.event.rsvpDeadline, now) ? [item.event.eventName] : [
         item.event.eventName,
         item.event.addressOfEvent,
         item.event.city,
@@ -310,7 +344,7 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
         .includes(query),
     );
     return alphabetical ? rows.sort((a, b) => a.event.eventName.localeCompare(b.event.eventName, "pt-BR")) : rows;
-  }, [view, data, searchQuery, selectedFilter, now, answer, city, from, until, alphabetical]);
+  }, [view, data, searchQuery, responseFilter, period, now, answer, city, from, until, alphabetical]);
 
   if (loading) {
     return <PageSpinner label={loadedCount ? `Carregando seus convites: ${loadedCount} encontrados` : "Carregando painel do convidado"} />;
@@ -372,7 +406,7 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
       </div>
       {cards(rows.slice(0, 3))}
     </section>;
-  const active = [city, from, until, answer, alphabetical, selectedFilter !== "all"].filter(Boolean).length;
+  const active = [city, from, until, answer, alphabetical, responseFilter !== "all", period !== "all"].filter(Boolean).length;
 
   return <AppPage className="space-y-5 pt-2 pb-12 sm:space-y-7" data-guest-journey={view}>
     {view === "overview" ? <>
@@ -392,25 +426,24 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
 
 
     </> : <section aria-label="Seus eventos" className="space-y-3" id="my-events">
-      <form key={currentList} className="space-y-2" onSubmit={event => {
+      <form key={currentList + ":" + resetKey} className="space-y-2" onSubmit={event => {
         event.preventDefault();
         const values = new FormData(event.currentTarget);
         const params = new URLSearchParams();
         values.forEach((value, key) => params.set(key, String(value)));
-        let status = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("data-status");
-        if (status) params.delete("answer");
-        if (params.get("answer") && ["pending", "confirmed"].includes(params.get("status") ?? "")) status = "all";
+        const status = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("data-status") ?? params.get("status");
+        if (status === "maybe" || status === "declined") params.set("answer", status);
         if (params.get("from") && params.get("until") && params.get("from")! > params.get("until")!) {
           toast.error("A data inicial deve vir antes da data final.");
           return;
         }
         setExpanded(false);
-        router.replace(guestListHref(params.get("q") ?? "", guestEventFilter(status ?? params.get("status")), params), { scroll: false });
+        router.replace(guestListHref(params.get("q") ?? "", guestEventFilter(status), params), { scroll: false });
       }}>
         <button type="submit" hidden>Buscar</button>
         <div className="grid grid-cols-3 rounded-xl border border-app-line bg-app-surface p-1">
           {([["all", "Todos", Mail], ["pending", "Pendentes", Clock], ["confirmed", "Confirmados", CircleCheck]] as const).map(([key, label, Icon]) =>
-            <button type="submit" data-status={key} key={key} aria-pressed={selectedFilter === key && !answer} className="flex min-h-11 flex-col items-center justify-center rounded-lg text-xs font-semibold text-app-ink-muted aria-pressed:bg-app-brand aria-pressed:text-app-brand-fg"><Icon aria-hidden="true" className="size-4" />{label}</button>)}
+            <button type="submit" data-status={key} key={key} aria-pressed={responseFilter === key && !answer} className="flex min-h-11 flex-col items-center justify-center rounded-lg text-xs font-semibold text-app-ink-muted aria-pressed:bg-app-brand aria-pressed:text-app-brand-fg"><Icon aria-hidden="true" className="size-4" />{label}</button>)}
         </div>
         <div className="flex gap-2">
           <label className="min-w-0 flex-1"><span className="sr-only">Buscar convite</span><ControlInput name="q" defaultValue={searchQuery} maxLength={100} type="search" enterKeyHint="search" placeholder="Buscar convite…" className="min-h-11 w-full rounded-xl border border-app-line bg-app-surface px-3" /></label>
@@ -418,20 +451,57 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
           <button type="button" aria-expanded={expanded} aria-controls="guest-options" onClick={() => setExpanded(!expanded)} className="flex min-h-11 items-center gap-1 rounded-xl border border-app-line bg-app-surface px-3 text-sm font-semibold"><SlidersHorizontal aria-hidden="true" className="size-4" />Filtros{active > 0 && ` (${active})`}</button>
         </div>
         <div id="guest-options" hidden={!expanded}>
-          <div className="grid gap-3 rounded-2xl border border-app-line bg-app-surface p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            <label>Mostrar<ControlSelect name="status" defaultValue={selectedFilter} className="min-h-11 w-full"><option value="all">Todos os convites</option><option value="upcoming">Próximos eventos</option><option value="pending">Respostas pendentes</option><option value="confirmed">Presença confirmada</option><option value="past">Anteriores e expirados</option></ControlSelect></label>
-            <label>Outras respostas<ControlSelect name="answer" defaultValue={answer} className="min-h-11 w-full"><option value="">Qualquer</option><option value="maybe">Talvez</option><option value="declined">Não vou</option></ControlSelect></label>
-            <label>Cidade<ControlInput name="city" defaultValue={city} maxLength={80} className="min-h-11 w-full" /></label>
-            <label>De<ControlInput type="date" name="from" defaultValue={from} className="min-h-11 w-full min-w-0" /></label>
-            <label>Até<ControlInput type="date" name="until" defaultValue={until} className="min-h-11 w-full min-w-0" /></label>
-            <label>Ordenar por<ControlSelect name="order" defaultValue={alphabetical ? "name" : ""} className="min-h-11 w-full"><option value="">Data</option><option value="name">Nome</option></ControlSelect></label>
-            <button type="submit" className="min-h-11 rounded-xl bg-app-brand font-semibold text-app-brand-fg">Aplicar filtros</button>
+          <div className="space-y-3 rounded-2xl border border-app-line bg-app-surface p-3 text-sm shadow-sm sm:p-4">
+            <p className="text-sm text-app-ink-muted">Todos os filtros são opcionais. Você pode escolher só um.</p>
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="min-w-0 space-y-1.5">
+                <label htmlFor="guest-answer" className="font-medium">Minha resposta</label>
+                <ControlSelect id="guest-answer" name="status" defaultValue={answer || responseFilter} className={filterSelect}>
+                  <option value="all">Todas as respostas</option>
+                  <option value="pending">Pendentes</option>
+                  <option value="confirmed">Vou</option>
+                  <option value="maybe">Talvez</option>
+                  <option value="declined">Não vou</option>
+                </ControlSelect>
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <label htmlFor="guest-period" className="font-medium">Eventos</label>
+                <ControlSelect id="guest-period" name="period" defaultValue={period} className={filterSelect}>
+                  <option value="all">Todos os períodos</option>
+                  <option value="upcoming">Próximos eventos</option>
+                  <option value="past">Anteriores e expirados</option>
+                </ControlSelect>
+              </div>
+              {(cities.length > 0 || city) && <div className="min-w-0 space-y-1.5">
+                <label htmlFor="guest-city" className="flex items-center gap-1 font-medium"><MapPin className="size-4 text-app-brand-ink" aria-hidden="true" />Cidade</label>
+                <ControlSelect id="guest-city" name="city" defaultValue={city} className={filterSelect}>
+                  <option value="">Todas as cidades</option>
+                  {cities.map(value => <option key={value} value={value}>{value}</option>)}
+                  {city && !cities.includes(city) && <option value={city}>Cidade indisponível</option>}
+                </ControlSelect>
+              </div>}
+              <div className="grid min-w-0 grid-cols-2 gap-2">
+                <FilterDate name="from" label="De" initial={from} />
+                <FilterDate name="until" label="Até" initial={until} />
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <label htmlFor="guest-order" className="font-medium">Ordenar por</label>
+                <ControlSelect id="guest-order" name="order" defaultValue={alphabetical ? "name" : ""} className={filterSelect}>
+                  <option value="">Data do evento</option>
+                  <option value="name">Nome de A a Z</option>
+                </ControlSelect>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-app-line pt-3">
+              <button type="button" onClick={() => { setResetKey(key => key + 1); router.replace("/convidado/convites", { scroll: false }); }} className="min-h-11 rounded-xl px-3 font-semibold text-app-brand-ink">Limpar</button>
+              <button type="submit" className="min-h-11 flex-1 rounded-xl bg-app-brand px-3 font-semibold text-app-brand-fg">Aplicar filtros</button>
+            </div>
           </div>
         </div>
       </form>
       <div className="flex items-center justify-between text-xs text-app-ink-muted">
         <span role="status">{visible.length} {visible.length === 1 ? "convite encontrado" : "convites encontrados"}</span>
-        {(active > 0 || searchQuery) && <Link href="/convidado/convites" className="inline-flex min-h-11 items-center font-semibold text-app-brand-ink">Limpar filtros</Link>}
+        {!expanded && (active > 0 || searchQuery) && <Link href="/convidado/convites" className="inline-flex min-h-11 items-center font-semibold text-app-brand-ink">Limpar filtros</Link>}
       </div>
       {visible.length ? cards(visible) : <AppSurface className="p-5">{data.responses.length ? "Nenhum convite nesta seleção. Tente mudar os filtros." : <Link href="/ajuda">Seus convites aparecerão aqui. Saiba como acessar um convite.</Link>}</AppSurface>}
 
