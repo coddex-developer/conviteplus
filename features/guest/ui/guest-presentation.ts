@@ -40,12 +40,15 @@ export function guestFilterHref(path: string, query: string, status: GuestEventF
   if (status !== "all") params.set("status", status);
   return path + (params.size ? "?" + params.toString() : "");
 }
+export function guestFilterDate(value: string | null): string {
+  return value && parseEventDateTime(value, "12:00") ? value : "";
+}
 export function guestListHref(query: string, status: GuestEventFilter, filters: URLSearchParams) {
   const base = guestFilterHref("/convidado/convites", query, status);
   const params = new URLSearchParams(base.split("?")[1]);
   for (const key of ["from", "until"]) {
-    const date = filters.get(key);
-    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) params.set(key, date);
+    const date = guestFilterDate(filters.get(key));
+    if (date) params.set(key, date);
   }
   const period = filters.get("period");
   if (period === "past" || period === "upcoming") params.set("period", period);

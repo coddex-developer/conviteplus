@@ -1,3 +1,4 @@
+import guestStyles from "./guest-actions.module.css";
 import { ArrowRight, ArrowRightLeft, ChevronDown, History, Ticket } from "lucide-react";
 import Link from "next/link";
 import { AppPage, AppSurface } from "@/components/ui/app-surfaces";
@@ -68,8 +69,8 @@ export function GuestWalletView({ wallet }: { wallet: GuestWallet }) {
         <div className="overflow-hidden rounded-3xl border border-app-line bg-app-surface text-center shadow-sm">
           <div aria-hidden="true" className="relative grid h-28 place-items-center overflow-hidden bg-linear-to-br from-app-brand-soft to-app-accent-soft">
             <span className="absolute h-28 w-56 rounded-full bg-white/30 blur-xl" />
-            <span className="absolute h-14 w-24 translate-x-3 rotate-12 rounded-xl bg-[#9d8ae7] shadow-sm" />
-            <span className="relative flex h-14 w-24 -translate-x-2 -rotate-12 items-center justify-around rounded-xl bg-[#315bb5] text-white shadow-lg">
+            <span className={guestStyles.ticketBack + " absolute h-14 w-24 translate-x-3 rotate-12 rounded-xl shadow-sm"} />
+            <span className={guestStyles.ticketFront + " relative flex h-14 w-24 -translate-x-2 -rotate-12 items-center justify-around rounded-xl text-white shadow-lg"}>
               <Ticket className="size-7" /><span className="h-full border-l border-dashed border-white/60" /><span className="text-xs">✦</span>
             </span>
           </div>
