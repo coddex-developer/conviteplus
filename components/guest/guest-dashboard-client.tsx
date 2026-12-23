@@ -462,9 +462,9 @@ export function GuestDashboardClient({ view = "overview", ticketingEnabled = fal
 
     </> : data.responses.length === 0 ? (
       <section id="my-events" aria-labelledby="empty-invitations" className="overflow-hidden rounded-3xl border border-app-line bg-app-surface text-center shadow-sm">
-        <div aria-hidden="true" className="relative grid h-28 place-items-center overflow-hidden bg-linear-to-br from-app-brand-soft to-app-accent-soft">
+        <div aria-hidden="true" className="relative grid h-32 place-items-center overflow-hidden bg-linear-to-br from-app-brand-soft to-app-accent-soft">
           <span className="absolute h-24 w-56 rounded-full bg-white/50 blur-xl" />
-          <Image src="/images/dashboard/envelope.webp" alt="" width={108} height={87} className="relative -rotate-6 drop-shadow-md" />
+          <Image unoptimized src="/images/dashboard/guest-invitation.svg" alt="" width={240} height={128} className="relative h-full w-auto max-w-full object-contain" />
         </div>
         <div className="space-y-3 p-5 sm:p-7">
           <h2 id="empty-invitations" className="font-heading text-lg font-semibold">Você ainda não participa de nenhum evento</h2>
