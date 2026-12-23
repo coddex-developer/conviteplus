@@ -81,7 +81,7 @@ function FilterDate({ name, label, initial }: { name: string; label: string; ini
   const id = "guest-filter-" + name;
   return <div className="min-w-0 space-y-1.5">
     <label htmlFor={id} className="block">{label}</label>
-    <DatePicker id={id} name={name} label={label} compact placeholder="Sem limite"
+    <DatePicker id={id} name={name} label={label} compact topLayer placeholder="Sem limite"
       value={value} onChange={setValue} className="!min-h-11 !rounded-xl !border-app-line !bg-app-surface-muted !text-xs" />
   </div>;
 }
