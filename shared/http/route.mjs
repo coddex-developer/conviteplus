@@ -1,3 +1,4 @@
+import { parseInputJson } from "./input.mjs";
 import {randomUUID} from "node:crypto";
 
 const errors=Object.freeze({
@@ -57,7 +58,7 @@ export async function readBoundedJson(request,maxBytes){
    text+=decoder.decode(value,{stream:true});
   }
   if(length!==null&&Number(length)!==size)fail("INVALID_BODY");
-  return JSON.parse(text+decoder.decode());
+  return parseInputJson(text+decoder.decode());
  }catch(error){
   void reader.cancel().catch(()=>{});
   if(error instanceof RouteError)throw error;

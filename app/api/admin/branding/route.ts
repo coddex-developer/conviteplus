@@ -3,7 +3,8 @@ import {renderBrand} from "@/lib/brand-render";
 import { withApiContract, logApiError } from "@/shared/http/contract";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession , getFreshAdminSession } from "@/lib/admin-auth";
-import { MAX_BRAND_LOGO_DATA_LENGTH, readBrandSettings, readBrandSource, uploadBrandLogo, validBrandLogoData } from "@/lib/brand-logo";
+import { InvalidImageError } from "@/lib/image-sanitizer";
+import { MAX_BRAND_LOGO_DATA_LENGTH, prepareBrandLogo, readBrandSettings, readBrandSource, uploadBrandLogo } from "@/lib/brand-logo";
 import { withDbTransaction } from "@/lib/db-transaction";
 import { recordAudit } from "@/lib/audit";
 import AdminSettingsDB from "@/models/AdminSettingsDB";
@@ -39,18 +40,23 @@ async function handlePATCH(request: NextRequest) {
     const input = parsed as Record<string, unknown>;
     const reset=input.reset===true&&Object.keys(input).length===1;
     const hasLogo=Object.hasOwn(input,"logo"),hasPresentation=Object.hasOwn(input,"presentation"),parsedPresentation=presentationSchema.safeParse(input.presentation);
-    if(!reset&&(!Object.keys(input).every(k=>k==="logo"||k==="presentation")||(!hasLogo&&!hasPresentation)||(hasLogo&&!validBrandLogoData(input.logo))||(hasPresentation&&!parsedPresentation.success)))return NextResponse.json({message:"Imagem ou ajustes inválidos."},{status:400,headers});
+    if(!reset&&(!Object.keys(input).every(k=>k==="logo"||k==="presentation")||(!hasLogo&&!hasPresentation)||(hasPresentation&&!parsedPresentation.success)))return NextResponse.json({message:"Imagem ou ajustes inválidos."},{status:400,headers});
     let original="",full="",icon="",email="",presentation={...defaults};
     if(!reset){
       try{
+        const logo = hasLogo ? await prepareBrandLogo(input.logo).catch(error => {
+          if (error instanceof InvalidImageError) return null;
+          throw error;
+        }) : null;
+        if (hasLogo && !logo) return NextResponse.json({ message: "Imagem inválida." }, { status: 400, headers });
         const s=await readBrandSettings();presentation=parsedPresentation.success?{...s.presentation,...parsedPresentation.data}:s.presentation;
         const imageKeys=["shape","size","fit","zoom","x","y","radius","background"] as const;
         if(!hasLogo&&imageKeys.every(key=>presentation[key]===s.presentation[key])){
           original=s.original;full=s.full;icon=s.icon;email=s.email;
         }else{
-        const bytes=hasLogo?Buffer.from((input.logo as string).split(",")[1],"base64"):await readBrandSource(s.original);
+        const bytes = logo?.bytes ?? await readBrandSource(s.original);
         const images=await renderBrand(bytes,presentation);
-        original=hasLogo?await uploadBrandLogo(input.logo as string):s.original;
+        original = logo ? await logo.upload() : s.original;
         [full,icon,email]=await Promise.all([uploadBrandLogo(images.full),uploadBrandLogo(images.icon),uploadBrandLogo(images.email)]); }
       }catch{logApiError("/api/admin/branding");return NextResponse.json({message:"Não foi possível preparar a logo. Confira a imagem e o Cloudinary."},{status:502,headers});}
     }
