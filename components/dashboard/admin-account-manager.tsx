@@ -4,7 +4,7 @@ import { ControlTextarea } from "@/components/ui/controls";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Ban, ShieldCheck, Trash2 } from "lucide-react";
+import { Ban, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import {
@@ -30,7 +30,6 @@ type Props = {
 export function AdminAccountManager(props: Props) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const [accessOpen, setAccessOpen] = useState(false);
   const [accessReason, setAccessReason] = useState("");
   const [active, setActive] = useState(props.active);
@@ -89,23 +88,6 @@ export function AdminAccountManager(props: Props) {
     } finally { setPending(false); }
   }
 
-  async function remove() {
-    setPending(true);
-    try {
-      const response = await fetch(base, { method: "DELETE" });
-      const result = await response.json() as { message?: string };
-      if (!response.ok) throw new Error(result.message ?? "Não foi possível excluir.");
-      toast.success("Conta excluída");
-      router.push(`/admin/${props.kind === "organizer" ? "organizadores" : "convidados"}`);
-      router.refresh();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível excluir.");
-      setDeleteOpen(false);
-    } finally {
-      setPending(false);
-    }
-  }
-
   return <>
     <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
       <Field htmlFor={`account-name-${props.id}`} label="Nome" required>
@@ -138,11 +120,6 @@ export function AdminAccountManager(props: Props) {
         {active ? <Ban /> : <ShieldCheck />}{active ? "Suspender conta" : "Reativar conta"}
       </Button>
     </section>
-    <section className="space-y-3 border-t border-app-line pt-5">
-      <h3 className="font-heading text-lg font-semibold">Exclusão definitiva</h3>
-      <p className="text-sm text-app-ink-muted">Excluir é diferente de suspender e não pode ser desfeito.</p>
-      <Button disabled={pending} onClick={() => setDeleteOpen(true)} type="button" variant="destructive"><Trash2 />Excluir conta</Button>
-    </section>
     <AlertDialog open={accessOpen} onOpenChange={open => { if (!pending) { setAccessOpen(open); if (!open) setAccessReason(""); } }}>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -159,21 +136,6 @@ export function AdminAccountManager(props: Props) {
           <AlertDialogAction type="button" variant={active ? "destructive" : "default"} disabled={pending || accessReason.trim().length < 5} onClick={event => { event.preventDefault(); void changeAccess(); }}>
             {pending ? "Processando…" : active ? "Confirmar suspensão" : "Confirmar reativação"}
           </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-    <AlertDialog onOpenChange={setDeleteOpen} open={deleteOpen}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Excluir esta conta?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {props.kind === "guest" ? "As sessões, respostas e pedidos vinculados ao convidado também serão removidos." : "A conta e seus vínculos de organização serão removidos. As organizações com histórico continuarão protegidas."}
-            Esta ação não pode ser desfeita.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancelar</AlertDialogCancel>
-          <AlertDialogAction disabled={pending} onClick={(event) => { event.preventDefault(); void remove(); }}>Excluir definitivamente</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

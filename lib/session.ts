@@ -5,8 +5,8 @@ import dbConnect from "@/lib/mongodb";
 import SessionDB from "@/models/SessionDB";
 import { ADMIN_SESSION_SECONDS } from "@/lib/admin-session-policy";
 
-type SessionRole = "admin" | "organizer" | "guest";
-const SESSION_SECONDS = { admin: ADMIN_SESSION_SECONDS, organizer: 8 * 60 * 60, guest: 8 * 60 * 60 } as const;
+type SessionRole = "admin" | "organizer" | "guest" | "organizer_support" | "guest_support";
+const SESSION_SECONDS = { admin: ADMIN_SESSION_SECONDS, organizer: 8 * 60 * 60, guest: 8 * 60 * 60, organizer_support: 60 * 60, guest_support: 60 * 60 } as const;
 
 function tokenHash(token: string | undefined) {
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
@@ -85,5 +85,5 @@ export async function revokeSubjectSessions(
   session?: ClientSession,
 ) {
   await dbConnect();
-  return SessionDB.deleteMany({ role, subjectId }, { session });
+  return SessionDB.deleteMany({ role: role === "guest" || role === "organizer" ? { $in: [role, `${role}_support`] } : role, subjectId }, { session });
 }

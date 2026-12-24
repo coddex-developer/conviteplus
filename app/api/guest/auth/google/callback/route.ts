@@ -13,6 +13,7 @@ import UserDB from "@/models/UserDB";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { issueSession } from "@/lib/session";
+import { issueSuspendedSession } from "@/lib/suspended-session";
 import { authenticateGoogleOrganizer } from "@/lib/organizer-google";
 import { googleProfileName, googleProfilePicture } from "@/lib/google-profile";
 import * as z from "zod";
@@ -212,9 +213,11 @@ async function handleGET(request: NextRequest) {
       });
       if (!scope) {
         const authoritative = email.data.endsWith("@gmail.com") || (typeof identity.hd === "string" && identity.hd.toLowerCase() === email.data.split("@")[1]);
-        const suspended = await UserDB.exists({ role: "organizer", login: email.data, active: false,
+        const suspended = await UserDB.exists({ role: "organizer", login: email.data, active: false, emailVerifiedAt: { $type: "date" },
           $or: [{ googleSub: identity.sub }, ...(authoritative ? [{ googleSub: { $exists: false } }, { googleSub: null }] : [])] });
-        return fail(request, suspended ? "account_suspended" : "organizer_account", mode);
+        const response = fail(request, suspended ? "account_suspended" : "organizer_account", mode);
+        if (suspended) await issueSuspendedSession(response, "organizer", suspended._id);
+        return response;
       }
       const response = redirectTo(request, safeOrganizerReturnTo(stateFlow.nextPath), true);
       await issueSession(response, "organizer", scope.userId, scope.organizationId);
@@ -225,7 +228,9 @@ async function handleGET(request: NextRequest) {
       googleSub: identity.sub,
     }).select("+googleSub");
     if (mode !== "link" && existingGoogleAccount?.active === false) {
-      return fail(request, "account_suspended", mode);
+      const response = fail(request, "account_suspended", mode);
+      if (existingGoogleAccount.emailVerified === true) await issueSuspendedSession(response, "guest", String(existingGoogleAccount._id));
+      return response;
     }
     let account = existingGoogleAccount;
     let accountCreated = false;
@@ -270,7 +275,9 @@ async function handleGET(request: NextRequest) {
         emailVerified: true,
       }).select("+googleSub");
       if (emailAccount?.active === false) {
-        return fail(request, "account_suspended", mode);
+        const response = fail(request, "account_suspended", mode);
+        if (!emailAccount.googleSub || emailAccount.googleSub === identity.sub) await issueSuspendedSession(response, "guest", String(emailAccount._id));
+        return response;
       }
       if (emailAccount) {
         if (emailAccount.googleSub && emailAccount.googleSub !== identity.sub) {
