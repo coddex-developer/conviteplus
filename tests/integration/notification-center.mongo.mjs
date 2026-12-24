@@ -93,7 +93,7 @@ test("notification center Mongo: scoped pagination/search, durable state and new
     ]);
     const rsvpId = makeId();
     await Rsvp.collection.insertMany([
-      { _id: rsvpId, eventId: eventA, accountId: guestA, name: "Ana", status: "confirmed", guestResponseAt: base, createdAt: base },
+      { _id: rsvpId, eventId: eventA, accountId: guestA, name: "Ana", status: "confirmed", companionCount: 1, guestResponseAt: base, createdAt: base },
       { _id: makeId(), eventId: eventB, accountId: guestB, name: "Segredo", status: "confirmed", guestResponseAt: base, createdAt: base },
     ]);
 
@@ -107,13 +107,18 @@ test("notification center Mongo: scoped pagination/search, durable state and new
     assert.equal(older.pagination.total, 1, "unread filter searches beyond the first page");
     assert.match(older.items[0].id, new RegExp(String(olderChange)));
     const titleSearch = await list(organizer, query({ q: "Presença confirmada", pageSize: 50 }));
-    assert.equal(titleSearch.pagination.total, 25, "search matches the title actually displayed");
+    assert.equal(titleSearch.pagination.total, 25, "previous titles remain searchable");
+    assert.equal((await list(organizer, query({ q: "confirmou presença" }))).pagination.total, 25);
+    assert.equal(older.items[0].title, "Evento Alfa");
+    assert.equal(older.items[0].description, "Leitura antiga confirmou presença.");
+    assert.equal(older.items[0].symbol, "confirmed");
     assert.equal((await list(organizer, query({ q: ".*" }))).pagination.total, 0, "search treats regex syntax literally");
     assert.equal((await list(organizer, query({ q: "secreto" }))).pagination.total, 0, "search never expands organization scope");
     assert.equal((await list(organizer, query({ category: "billing" }))).pagination.total, 1, "provider test and production modes stay isolated");
     assert.equal((await list(organizer, query({ category: "support" }))).pagination.total, 1, "same organization does not grant another requester's conversations");
     const legacyFeed = await list(admin, query({ category: "requests" }));
     assert.equal(legacyFeed.items.length, 1); assert.equal(legacyFeed.items[0].eventId, String(legacy), "admin event feed stays legacy-only");
+    assert.equal(legacyFeed.items[0].description, "Legado pediu para participar do evento.");
     const guestFeed = await list(guest, query());
     assert.equal(guestFeed.pagination.total, 2); assert.equal(guestFeed.counts.unread, 1, "outgoing pending request is not an unread response");
     assert.equal(guestFeed.items.find(item => item.category === "requests").canMarkUnread, false);
@@ -155,6 +160,9 @@ test("notification center Mongo: scoped pagination/search, durable state and new
     assert.equal(newMessage.archivedAt, null, "archiving an older message cannot hide the new response");
     await assert.rejects(mutate(organizer, [supportNotice.id], "read"), error => error.code === "NOT_FOUND", "stale tabs cannot mark newer responses read");
     const guestRsvp = guestFeed.items.find(item => item.category === "activity");
+    assert.equal(guestRsvp.title, "Evento Alfa");
+    assert.equal(guestRsvp.description, "Você confirmou presença com 1 acompanhante.");
+    assert.deepEqual(guestRsvp.details, [{ label: "Data do evento", value: "01/01/2027" }]);
     await mutate(guest, [guestRsvp.id], "read");
     const originalResponseAt = (await Rsvp.findById(rsvpId).lean()).guestResponseAt;
     assert.equal(originalResponseAt.getTime(), base.getTime());
@@ -167,6 +175,22 @@ test("notification center Mongo: scoped pagination/search, durable state and new
     assert.notEqual(repeatedRequest.id, originalRequest.id, "a re-submitted request cannot inherit an earlier archived occurrence");
     assert.equal(repeatedRequest.archivedAt, null);
     await assert.rejects(mutate(organizer, [originalRequest.id], "read"), error => error.code === "NOT_FOUND");
+    await Rsvp.collection.updateOne({ _id: rsvpId }, { $set: { status: "declined" } });
+    const declined = (await list(guest, query({ q: "não vai" }))).items[0];
+    assert.equal(declined.symbol, "declined");
+    assert.equal(declined.description, "Você informou que não vai ao evento.");
+    await Change.collection.insertOne({ _id: makeId(), eventId: eventA, guestName: "Maria",
+      changes: [{ field: "giftReserved", from: "—", to: "Liquidificador" }], createdAt: base });
+    const gift = (await list(organizer, query({ q: "Liquidificador" }))).items[0];
+    assert.equal(gift.symbol, "gift");
+    assert.equal(gift.description, "Maria reservou o presente “Liquidificador”.");
+    assert.equal((await list(otherOrganizer, query({ q: "Liquidificador" }))).pagination.total, 0);
+    await Change.collection.insertMany([
+      { _id: makeId(), eventId: eventA, guestName: "Lia", changes: [{ field: "giftReleased", from: "—", to: 123 }], createdAt: base },
+      { _id: makeId(), eventId: eventA, guestName: "José", changes: [{ field: "accountLinked", from: "—", to: "Sim" }, { field: "status", from: "pending", to: "confirmed" }], createdAt: base },
+    ]);
+    assert.equal((await list(organizer, query({ q: "123" }))).items[0].symbol, "gift");
+    assert.equal((await list(organizer, query({ q: "Convidado vinculado" }))).items[0].description, "José confirmou presença.");
   } finally {
     await mongoose.connection.dropDatabase(); await mongoose.disconnect();
   }

@@ -10,6 +10,7 @@ export type NotificationItem = {
   id: string;
   category: NotificationCategory;
   tone: NotificationTone;
+  symbol?: "declined" | "confirmed" | "gift" | "maybe";
   title: string;
   description: string;
   createdAt: string;

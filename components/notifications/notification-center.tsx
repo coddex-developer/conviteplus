@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import Link from "next/link";
-import { Archive, Bell, CheckCheck, ChevronLeft, ChevronRight, Inbox, Mail, RefreshCw, SearchX, Settings2 } from "lucide-react";
+import { Archive, Bell, CheckCheck, Ellipsis, Search, X, ChevronLeft, ChevronRight, Inbox, Mail, RefreshCw, SearchX, Settings2 } from "lucide-react";
 import { toast } from "sonner";
+import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ControlButton } from "@/components/ui/controls";
 import { useConfirmAction } from "@/components/ui/use-confirm-action";
 import type { NotificationCategory, NotificationFilter, NotificationItem, NotificationMutationAction, NotificationRole } from "@/lib/notification-center/types";
@@ -16,8 +17,10 @@ import { broadcastNotifications, notificationRequest } from "./notification-util
 import { useNotificationFeed } from "./use-notification-feed";
 import styles from "./notification-center.module.css";
 
-type Props = { role: NotificationRole; compact?: boolean; initialCategory?: NotificationCategory | "all"; initialFilter?: NotificationFilter; initialPreferencesOpen?: boolean; onNavigate?: () => void };
-export function NotificationCenter({ role, compact = false, initialCategory = "all", initialFilter = "all", initialPreferencesOpen = false, onNavigate }: Props) {
+type Props = { role: NotificationRole; compact?: boolean; closeRef?: Ref<HTMLButtonElement>; initialCategory?: NotificationCategory | "all"; initialFilter?: NotificationFilter; initialPreferencesOpen?: boolean; onNavigate?: () => void };
+export function NotificationCenter({ role, compact = false, closeRef, initialCategory = "all", initialFilter = "all", initialPreferencesOpen = false, onNavigate }: Props) {
+  const [searchOpen, setSearchOpen] = useState(false), [more, setMore] = useState(false);
+  const options = useRef<HTMLButtonElement>(null);
   const [category, setCategory] = useState(initialCategory), [filter, setFilter] = useState(initialFilter);
   const [search, setSearch] = useState(""), [query, setQuery] = useState(""), [page, setPage] = useState(1);
   const [selected, setSelected] = useState<NotificationItem | null>(null);
@@ -64,7 +67,7 @@ export function NotificationCenter({ role, compact = false, initialCategory = "a
   }
   function select(item: NotificationItem, trigger: HTMLButtonElement) {
     if (busyRef.current) return;
-    lastTrigger.current = trigger; setSelected(item);
+    setMore(false); lastTrigger.current = trigger; setSelected(item);
     // Opening the bell never marks the feed as read. Only the chosen detail does.
     if (item.canMarkUnread && !item.readAt) void mutate("read", [item], true);
   }
@@ -84,17 +87,37 @@ export function NotificationCenter({ role, compact = false, initialCategory = "a
   const unreadPage = data?.items.filter(item => item.canMarkUnread && !item.readAt) ?? [];
   const filtered = category !== "all" || Boolean(query);
   return <section className={`${styles.center} ${compact ? styles.compact : ""}`} data-notification-center data-selected={Boolean(selected)} aria-label={compact ? "Caixa de notificações" : "Central de notificações"}>
-    {!compact && <header className={styles.header}>
-      <div><p className={styles.eyebrow}><span className={styles.dot} aria-hidden="true" />Seu radar de novidades</p><h1 className={styles.title}>Central de notificações</h1><p className={styles.subtitle}>Cada atualização no seu lugar. Acompanhe o que acontece e cuide do que precisa de você.</p></div>
-      <div className={styles.headerActions}><ControlButton type="button" className={styles.action} onClick={() => setSettingsOpen(true)} aria-label="Preferências de notificações"><Settings2 size={17} aria-hidden="true" /><span className={styles.headerLabel}>Preferências</span></ControlButton></div>
-    </header>}
+    <header className={compact ? styles.drawerHeader : styles.header}>
+      {compact ? <>
+        <DialogTitle className={styles.drawerTitle}>Notificações</DialogTitle>
+        <DialogDescription className="sr-only">Abra um aviso para ler os detalhes.</DialogDescription>
+      </> : <h1 className={styles.title}>Central de notificações</h1>}
+      <div className={styles.headerActions}>
+        {(!compact || !selected) && <>
+          <ControlButton type="button" className={styles.iconButton} aria-label={searchOpen ? "Fechar busca" : "Buscar notificações"} aria-expanded={searchOpen}
+            onClick={() => {
+              setSelected(null); setMore(false); setSearchOpen(!searchOpen);
+              if (searchOpen) { setSearch(""); setQuery(""); setPage(1); }
+            }}><Search size={20} aria-hidden="true" /></ControlButton>
+          <ControlButton ref={options} type="button" className={styles.iconButton} aria-label="Mais opções de notificações" aria-expanded={more}
+            onClick={() => { setSelected(null); setMore(!more); }}><Ellipsis size={22} aria-hidden="true" /></ControlButton>
+          {!compact && <ControlButton type="button" className={styles.iconButton} onClick={() => setSettingsOpen(true)} aria-label="Preferências de notificações"><Settings2 size={19} aria-hidden="true" /></ControlButton>}
+        </>}
+        {compact && <ControlButton ref={closeRef} type="button" className={styles.iconButton} aria-label="Fechar notificações" onClick={onNavigate}><X size={21} aria-hidden="true" /></ControlButton>}
+      </div>
+    </header>
+    <div className={compact ? styles.drawerBody : undefined}>
     <div className={styles.layout}>
       <div className={styles.inbox} ref={listHeading} tabIndex={-1}>
-        <NotificationFilters filter={filter} category={category} search={search} counts={data?.counts} onSearch={value => { setSearch(value); setSelected(null); }} onCategory={value => { setCategory(value); setPage(1); setSelected(null); }} onFilter={value => { setFilter(value); setPage(1); setSelected(null); }} />
-        <div className={styles.listCaption}>
-          <span aria-live="polite">{loading ? "Atualizando…" : error ? "Atualização indisponível" : `${data?.pagination.total ?? 0} ${data?.pagination.total === 1 ? "notificação" : "notificações"}${filtered ? " encontradas" : ""}`}</span>
-          <ControlButton type="button" className={styles.textButton} disabled={busy || loading || Boolean(error) || !unreadPage.length} onClick={() => { void mutate("read", unreadPage); }}><CheckCheck size={15} aria-hidden="true" />Marcar página como lida</ControlButton>
-        </div>
+        <NotificationFilters filter={filter} category={category} search={search} counts={data?.counts}
+          searchOpen={searchOpen} more={more} onPreferences={compact ? () => setSettingsOpen(true) : undefined}
+          onMarkRead={busy || loading || error || !unreadPage.length || search.trim() !== query ? undefined : () => {
+            setMore(false); options.current?.focus(); void mutate("read", unreadPage);
+          }}
+          onSearch={value => { setSearch(value); setSelected(null); }}
+          onCategory={value => { setCategory(value); setPage(1); setSelected(null); }}
+          onFilter={value => { setFilter(value); setPage(1); setSelected(null); setMore(false); listHeading.current?.focus(); }} />
+        <span className="sr-only" aria-live="polite">{!loading && !error && data ? `${data.pagination.total} ${data.pagination.total === 1 ? "notificação" : "notificações"}` : ""}</span>
         {error ? <div className={styles.error} role="alert"><p>{error}</p><ControlButton type="button" className={styles.textButton} onClick={refresh}><RefreshCw size={15} aria-hidden="true" />Tentar novamente</ControlButton></div>
           : loading ? <div role="status" aria-label="Carregando notificações" className="py-2"><span className="sr-only">Carregando notificações</span>{[1, 2, 3, 4].map(key => <div key={key} className={styles.skeleton} />)}</div>
           : data?.items.length ? <NotificationList items={data.items} now={data.serverTime} grouped={grouped} selectedId={selected?.id} busy={busy} onSelect={select} />
@@ -107,7 +130,7 @@ export function NotificationCenter({ role, compact = false, initialCategory = "a
       </div>
       <NotificationDetail item={selected} busy={busy} onBack={back} onAction={(action, items) => { void mutate(action, items); }} onDecision={(item, decision) => { void decide(item, decision); }} onNavigate={onNavigate} />
     </div>
-    {compact && <div className="px-5 py-3"><ControlButton type="button" className={styles.textButton} onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden="true" />Preferências de notificações</ControlButton></div>}
+    </div>
     {!compact && role === "admin" && <Link className={styles.footerLink} href="/admin/notificacoes/emails"><Mail size={16} aria-hidden="true" />Consultar histórico de e-mails enviados</Link>}
     {settingsOpen && <NotificationPreferencesDialog role={role} open onOpenChange={setSettingsOpen} onSaved={preferences => setGrouped(preferences.groupByEvent)} />}
     {confirmationDialog}
