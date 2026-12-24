@@ -27,12 +27,16 @@ function setSessionCookie(response: NextResponse, role: SessionRole, token: stri
   });
 }
 
+export function verifiedEmailHash(email: string) {
+  return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+}
+
 export async function issueSession(
   response: NextResponse,
   role: SessionRole,
   subjectId: string | Types.ObjectId,
   organizationId?: string | Types.ObjectId,
-  security?: { session?: ClientSession; credentialVersion?: string; mfaVersion?: string; financialMfaVersion?: string; financialMfaVerifiedAt?: Date; authenticatedAt: Date; expiresAt?: Date },
+  security?: { session?: ClientSession; verifiedEmail?: string; previousOrganizationId?: Types.ObjectId; credentialVersion?: string; mfaVersion?: string; financialMfaVersion?: string; financialMfaVerifiedAt?: Date; authenticatedAt: Date; expiresAt?: Date },
 ) {
   await dbConnect();
   const token = randomBytes(32).toString("base64url");
@@ -45,6 +49,10 @@ export async function issueSession(
     organizationId,
     expiresAt,
     authenticatedAt,
+    ...(role === "guest" && security?.verifiedEmail ? {
+      verifiedEmailHash: verifiedEmailHash(security.verifiedEmail),
+      previousOrganizationId: security.previousOrganizationId,
+    } : {}),
     ...(role === "admin" && security ? { credentialVersion: security.credentialVersion, mfaVersion: security.mfaVersion } : {}),
     ...(role === "organizer" && security ? { financialMfaVersion: security.financialMfaVersion, financialMfaVerifiedAt: security.financialMfaVerifiedAt } : {}),
   };
@@ -61,8 +69,8 @@ export async function readSession(
   if (!hash) return null;
   await dbConnect();
   return SessionDB.findOne({ tokenHash: hash, role, expiresAt: { $gt: new Date() } })
-    .select("_id subjectId organizationId +credentialVersion +mfaVersion +financialMfaVersion financialMfaVerifiedAt authenticatedAt createdAt expiresAt")
-    .lean<{ _id: Types.ObjectId; subjectId: Types.ObjectId; organizationId?: Types.ObjectId; credentialVersion?: string; mfaVersion?: string; financialMfaVersion?: string; financialMfaVerifiedAt?: Date; authenticatedAt?: Date; createdAt?: Date; expiresAt: Date }>();
+    .select("_id subjectId organizationId +verifiedEmailHash previousOrganizationId +credentialVersion +mfaVersion +financialMfaVersion financialMfaVerifiedAt authenticatedAt createdAt expiresAt")
+    .lean<{ _id: Types.ObjectId; subjectId: Types.ObjectId; organizationId?: Types.ObjectId; verifiedEmailHash?: string; previousOrganizationId?: Types.ObjectId; credentialVersion?: string; mfaVersion?: string; financialMfaVersion?: string; financialMfaVerifiedAt?: Date; authenticatedAt?: Date; createdAt?: Date; expiresAt: Date }>();
 }
 
 export function clearSessionCookie(response: NextResponse, role: SessionRole) {

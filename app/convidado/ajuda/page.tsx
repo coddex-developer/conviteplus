@@ -32,7 +32,7 @@ async function GuestSupportPage({ searchParams }: SupportPageProps) {
   }
 
   return (
-    <GuestDashboardShell account={guestAccountForClient(account)}>
+    <GuestDashboardShell subjectId={String(account._id)} account={guestAccountForClient(account)}>
       {accountNeedsMigration(account) ? (
         <section className="mx-auto max-w-3xl space-y-4 p-6">
           <PageHeader eyebrow="Suporte" title="Ajuda e atendimento" description="Recupere o acesso e encontre respostas rápidas." />

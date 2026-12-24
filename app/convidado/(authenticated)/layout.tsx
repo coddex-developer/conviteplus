@@ -20,5 +20,5 @@ async function GuestShell({ children }: { children: ReactNode }) {
   const account = await getGuestAccount(session.accountId);
   if (!account) redirect("/convidado/entrar");
 
-  return <GuestDashboardShell account={guestAccountForClient(account)}>{children}</GuestDashboardShell>;
+  return <GuestDashboardShell subjectId={String(account._id)} account={guestAccountForClient(account)}>{children}</GuestDashboardShell>;
 }

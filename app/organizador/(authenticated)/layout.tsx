@@ -1,4 +1,6 @@
 import { AppThemeBoundary } from "@/components/ui/app-theme-server";
+import { ProfileProvider } from "@/components/profile-switch";
+import { hasLinkedProfile } from "@/lib/profile-switch";
 import { Suspense, type ReactNode } from "react";
 import { OrganizerDashboardShell } from "@/components/organizer/organizer-header";
 import { BillingLiveRefresh } from "@/components/organizer/billing-live-refresh";
@@ -41,11 +43,12 @@ async function OrganizerShell({ children }: { children: ReactNode }) {
   }
   const expiry = billing.subscription?.expiresAt;
   return (
-    <AppThemeBoundary><OrganizerDashboardShell organization={organization?.name ?? "Organização"} availableCredits={billing.availableCredits} profile={{name:user?.name ?? "Organizador", email:user?.login ?? "", picture:await resolveProfilePicture("organizer",user)}} activePlan={active ? billing.subscription?.planName ?? null : null} planValidity={active && expiry ? formatDateTimeInTimeZone(expiry).replace(", ", " às ") : null} canBuyPlans={canBuyPlans} canBuyCredits={canBuyCredits} ticketingEnabled={ticketing === "true"} canReceive={Boolean(owner)}>
+    <AppThemeBoundary><ProfileProvider role="organizer" subjectId={String(scope.userId)} linked={user?.login ? await hasLinkedProfile("organizer", user.login) : false}>
+    <OrganizerDashboardShell organization={organization?.name ?? "Organização"} availableCredits={billing.availableCredits} profile={{name:user?.name ?? "Organizador", email:user?.login ?? "", picture:await resolveProfilePicture("organizer",user)}} activePlan={active ? billing.subscription?.planName ?? null : null} planValidity={active && expiry ? formatDateTimeInTimeZone(expiry).replace(", ", " às ") : null} canBuyPlans={canBuyPlans} canBuyCredits={canBuyCredits} ticketingEnabled={ticketing === "true"} canReceive={Boolean(owner)}>
       <BillingLiveRefresh key={String(scope.organizationId)} initialVersion={organizerBillingVersion(billing)} />
       <SubscriptionReminder hasCredits={billing.availableCredits > 0} organizationId={String(scope.organizationId)} planName={subscription?.planName ?? null} expiresAt={subscription?.expiresAt?.toISOString() ?? null} status={billing.subscriptionStatus} recurring={Boolean(subscription?.providerSubscriptionId) && billing.subscriptionStatus === "active"} />
       {children}
-    </OrganizerDashboardShell></AppThemeBoundary>
+    </OrganizerDashboardShell></ProfileProvider></AppThemeBoundary>
   );
 }
 

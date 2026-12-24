@@ -104,7 +104,7 @@ async function handlePOST(request: NextRequest) {
       next: safeGuestReturnTo(parsed.data.next),
       name: account.name || "Convidado",
     }, { headers: { "Cache-Control": "no-store" } });
-    await issueSession(response, "guest", String(account._id));
+    await issueSession(response, "guest", String(account._id), undefined, { authenticatedAt: new Date(), verifiedEmail: googleEmailIsAuthoritative(email.data, identity.hd) ? email.data : undefined });
     return response;
   } catch {
     logApiError("/api/guest/auth/google/one-tap");

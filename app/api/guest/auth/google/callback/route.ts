@@ -321,7 +321,7 @@ async function handleGET(request: NextRequest) {
         ? "/convidado?google=linked"
         : safeGuestReturnTo(stateFlow.nextPath);
     const response = redirectTo(request, destination, true);
-    if (mode !== "link") await issueSession(response, "guest", String(account._id));
+    if (mode !== "link") await issueSession(response, "guest", String(account._id), undefined, { authenticatedAt: new Date(), verifiedEmail: googleEmailIsAuthoritative(email.data, identity.hd) ? email.data : undefined });
     return response;
   } catch {
     logApiError("/api/guest/auth/google/callback:" + stage);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useCreateInvitation } from "@/components/profile-switch";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, Link2, Pause, Play } from "lucide-react";
 import { ControlButton, ControlTextarea } from "@/components/ui/controls";
@@ -10,7 +10,8 @@ import { pastedInvitation } from "@/features/guest/ui/pasted-invitation";
 import styles from "./invitation-promo.module.css";
 
 function InvitationPromo() {
-  const ref = useRef<HTMLAnchorElement>(null);
+  const create = useCreateInvitation();
+  const ref = useRef<HTMLButtonElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!ref.current || !("IntersectionObserver" in window)) return;
@@ -18,7 +19,7 @@ function InvitationPromo() {
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, []);
-  return <Link ref={ref} prefetch={false} href={"/entrar?next=" + encodeURIComponent("/organizador/eventos/novo?modalidade=convite")} className={styles.promo} data-visible={visible}>
+  return <ControlButton ref={ref} type="button" onClick={create} className={styles.promo + " w-full text-left"} data-visible={visible}>
     <span aria-hidden="true" className={styles.art}><svg viewBox="0 0 180 180" width="100%" height="100%" aria-hidden="true">
       <defs>
         <radialGradient id="coral" cx=".32" cy=".25" r=".77"><stop stopColor="var(--coral-light)"/><stop offset=".45" stopColor="var(--coral-mid)"/><stop offset="1" stopColor="var(--coral-shadow)"/></radialGradient>
@@ -37,7 +38,7 @@ function InvitationPromo() {
       <span className="block text-sm">Crie um convite digital para a sua festa.</span>
       <span className={styles.promoAction + " inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold"}>Criar meu convite <ChevronRight aria-hidden="true" className="size-4" /></span>
     </span>
-  </Link>;
+  </ControlButton>;
 }
 
 

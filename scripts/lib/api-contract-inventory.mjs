@@ -115,7 +115,7 @@ export function apiOpenApi(routes) {
     if (row.route === "/api/rsvp/[eventId]/invitation") return [{ invitationToken: [] }];
     if (row.route === "/api/rsvp/[eventId]/presentes" && op.method === "GET") return [...sessions(["guest"]), { invitationToken: [] }];
     if (row.route === "/api/rsvp/[eventId]" && op.method === "POST") return [...sessions(["guest"]), {}];
-    if (row.route === "/api/atendimento") return sessions(["organizer", "guest"]);
+    if (row.route === "/api/atendimento" || row.route === "/api/profile/switch") return sessions(["organizer", "guest"]);
     if (row.route.startsWith("/api/notification-center")) return sessions(["admin", "organizer", "guest"]);
     if (["private", "delegated"].includes(op.kind) && op.role) return sessions(op.role === "support" ? ["admin", "organizer", "guest"] : [op.role]);
     return [];
