@@ -16,7 +16,7 @@ export function NotificationDetail({ item, busy, onBack, onAction, onDecision, o
   useEffect(() => { if (itemId) heading.current?.focus({ preventScroll: false }); }, [itemId]);
   if (!item) return <aside className={`${styles.detail} ${styles.detailEmpty}`}>
     <span className={styles.emptyIcon}><Bell size={30} strokeWidth={1.3} aria-hidden="true" /></span>
-    <h2>Um lugar para cada novidade</h2>
+    <h2>Detalhes da notificação</h2>
     <p>Selecione uma notificação para ver os detalhes e as próximas ações.</p>
   </aside>;
   const unread = item.canMarkUnread && !item.readAt;
@@ -26,10 +26,10 @@ export function NotificationDetail({ item, busy, onBack, onAction, onDecision, o
       <span className={styles.detailCategory}>{categoryLabels[item.category]}</span>
       <ControlButton type="button" className={styles.iconButton} aria-label="Fechar detalhes" onClick={onBack}><X size={17} aria-hidden="true" /></ControlButton>
     </div>
-    <NotificationIcon tone={item.tone} size={21} />
+    <NotificationIcon tone={item.tone} symbol={item.symbol} size={21} />
     <h2 ref={heading} tabIndex={-1} className={styles.detailTitle}>{item.title}</h2>
     <p className={styles.detailDescription}>{item.description}</p>
-    <p className={styles.detailTime}><Clock3 size={13} aria-hidden="true" /><time dateTime={item.createdAt}>{noticeDate(item.createdAt)}</time></p>
+    <p className={styles.detailTime}><Clock3 size={13} aria-hidden="true" /><time dateTime={item.createdAt}>Recebida em {noticeDate(item.createdAt)}</time></p>
     {item.details.length > 0 && <dl className={styles.detailFields}>{item.details.map((detail, index) => <div className={styles.detailField} key={`${detail.label}-${index}`}><dt>{detail.label}</dt><dd>{detail.value}</dd></div>)}</dl>}
     {item.decision && !item.archivedAt && <section className={styles.decision} aria-label="Responder solicitação">
       <p>Este pedido aguarda sua decisão. Ao aprovar, a pessoa poderá participar do evento.</p>

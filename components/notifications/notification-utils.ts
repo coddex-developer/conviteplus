@@ -7,24 +7,29 @@ export const notificationPaths: Record<NotificationRole, string> = {
   admin: "/admin/notificacoes", organizer: "/organizador/notificacoes", guest: "/convidado/notificacoes",
 };
 const zone = "America/Sao_Paulo";
-const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
-const longFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: zone, day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const dateFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: zone, day: "2-digit", month: "2-digit", year: "numeric" });
+const timeFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-export function validNoticeDate(value: string) { const date = new Date(value); return Number.isFinite(date.getTime()) ? date : null; }
-export function noticeDate(value: string) { const date = validNoticeDate(value); return date ? longFormat.format(date) : "Data indisponível"; }
+export function validNoticeDate(value: string) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+export function noticeDate(value: string) {
+  const date = validNoticeDate(value);
+  return date ? `${dateFormat.format(date)} às ${timeFormat.format(date)}` : "Data indisponível";
+}
 export function noticeDay(value: string, now: string) {
   const date = validNoticeDate(value), today = validNoticeDate(now);
-  if (!date) return { key: "unknown", label: "Anteriores" };
-  const key = dayFormat.format(date);
-  if (today && key === dayFormat.format(today)) return { key, label: "Hoje" };
-  if (today && key === dayFormat.format(new Date(today.getTime() - 86_400_000))) return { key, label: "Ontem" };
-  return { key, label: new Intl.DateTimeFormat("pt-BR", { timeZone: zone, day: "numeric", month: "long", ...(today?.getFullYear() !== date.getFullYear() ? { year: "numeric" } as const : {}) }).format(date) };
+  if (!date) return { key: "unknown", label: "Data indisponível" };
+  const stamp = dateFormat.format(date);
+  const key = stamp.split("/").reverse().join("-");
+  if (today && stamp === dateFormat.format(today)) return { key, label: "Hoje · " + stamp };
+  if (today && stamp === dateFormat.format(new Date(today.getTime() - 86_400_000))) return { key, label: "Ontem · " + stamp };
+  return { key, label: stamp };
 }
-export function noticeTime(value: string, now: string) {
-  const date = validNoticeDate(value), today = validNoticeDate(now);
-  if (!date) return "";
-  if (today && dayFormat.format(date) === dayFormat.format(today)) return new Intl.DateTimeFormat("pt-BR", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(date);
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: zone, day: "2-digit", month: "short" }).format(date);
+export function noticeTime(value: string) {
+  const date = validNoticeDate(value);
+  return date ? timeFormat.format(date) : "";
 }
 
 export function broadcastNotifications(role: NotificationRole) {

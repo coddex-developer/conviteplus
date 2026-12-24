@@ -3,7 +3,8 @@ import dbConnect from "@/lib/mongodb";
 import { mercadoPagoActiveMode } from "@/lib/mercado-pago";
 import { formatBrl } from "@/lib/billing-display";
 import { supportPath } from "@/lib/support-display";
-import { dateStringInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
+import { formatEventDate } from "@/lib/date-format";
+import { dateStringInTimeZone, DEFAULT_TIME_ZONE, parseEventDateTime } from "@/lib/timezone";
 import { RouteError } from "@/shared/http/route";
 import EventDB from "@/models/EventDB";
 import ParticipationRequestDB from "@/models/ParticipationRequestDB";
@@ -21,7 +22,8 @@ type Stage = PipelineStage;
 type RawNotice = {
   id: string; source: Source; sourceId: string; category: NotificationItem["category"];
   createdAt: Date; readAt: Date | null; archivedAt: Date | null; important: boolean;
-  canMarkUnread: boolean; title: string; actorName?: string; eventId?: string;
+  summary?: { text: string; symbol?: NotificationItem["symbol"] };
+  canMarkUnread: boolean; title?: string; actorName?: string; eventId?: string;
   eventName?: string; dateOfEvent?: string; eventPublished?: boolean; eventArchived?: Date | null;
   status?: string; subject?: string; amountCents?: number; planName?: string;
   changes?: { field: string; from: string | number; to: string | number }[];
@@ -33,26 +35,58 @@ const labels: Record<string, string> = {
   accountLinked: "Vinculação da conta", giftReserved: "Presente reservado", giftReleased: "Reserva liberada", confirmed: "Vai participar", maybe: "Talvez",
   declined: "Não vai participar", pending: "Aguardando resposta", approved: "Aprovado", rejected: "Recusado",
 };
-const responseTitle = {
+// Search and display share the same text before pagination. Keep older titles
+// as search aliases for users who remember the previous wording.
+const summary = (alias: string, text: unknown, symbol?: NotificationItem["symbol"]) =>
+  ({ alias, text, ...(symbol ? { symbol } : {}) });
+const withName = (...parts: unknown[]) => ({ $concat: [fallback("$guestName", "Um convidado"), ...parts] });
+const responseSummary = {
   $switch: { branches: [
-    { case: { $eq: ["$status", "confirmed"] }, then: "Presença confirmada" },
-    { case: { $eq: ["$status", "maybe"] }, then: "Resposta registrada: talvez" },
-    { case: { $eq: ["$status", "declined"] }, then: "Resposta registrada: não vou" },
-  ], default: "Resposta registrada" },
+    { case: { $eq: ["$status", "confirmed"] }, then: summary("Presença confirmada", {
+      $cond: [{ $gt: [fallback("$companionCount", 0), 0] },
+        { $concat: ["Você confirmou presença com ", { $toString: "$companionCount" }, { $cond: [{ $eq: ["$companionCount", 1] }, " acompanhante.", " acompanhantes."] }] },
+        "Você confirmou presença."],
+    }, "confirmed") },
+    { case: { $eq: ["$status", "maybe"] }, then: summary("Resposta registrada: talvez", "Você respondeu que talvez participe.", "maybe") },
+    { case: { $eq: ["$status", "declined"] }, then: summary("Resposta registrada: não vou", "Você informou que não vai ao evento.", "declined") },
+  ], default: summary("Resposta registrada", "Sua resposta foi registrada.") },
 };
-const activityTitle = {
-  $switch: { branches: [
-    { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $eq: ["$$change.field", "accountLinked"] } } } }, 0] }, then: "Convidado vinculado" },
-    { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $in: ["$$change.field", ["giftReserved", "giftReleased"]] } } } }, 0] }, then: "Lista de presentes atualizada" },
-    { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $and: [{ $eq: ["$$change.field", "status"] }, { $eq: ["$$change.to", "declined"] }] } } } }, 0] }, then: "Participação atualizada" },
-    { case: { $gt: [{ $size: { $filter: { input: fallback("$changes", []), as: "change", cond: { $and: [{ $eq: ["$$change.field", "status"] }, { $eq: ["$$change.to", "confirmed"] }] } } } }, 0] }, then: "Presença confirmada" },
-  ], default: "Atualização de convidado" },
+const changeValue = (field: string) => ({
+  $let: {
+    vars: { entry: { $arrayElemAt: [{ $filter: { input: fallback("$changes", []), as: "change", cond: { $eq: ["$$change.field", field] } } }, 0] } },
+    in: "$$entry.to",
+  },
+});
+const hasChange = (field: string) => ({ $in: [field, fallback("$changes.field", [])] });
+const giftName = (field: "giftReserved" | "giftReleased") => ({
+  $convert: { input: changeValue(field), to: "string", onNull: "Presente", onError: "Presente" },
+});
+const activitySummary = {
+  $let: {
+    vars: { status: changeValue("status") },
+    in: { $switch: { branches: [
+      { case: hasChange("giftReserved"), then: summary("Lista de presentes atualizada", withName(" reservou o presente “", giftName("giftReserved"), "”."), "gift") },
+      { case: hasChange("giftReleased"), then: summary("Lista de presentes atualizada", withName(" cancelou a reserva de “", giftName("giftReleased"), "”."), "gift") },
+      { case: { $eq: ["$$status", "confirmed"] }, then: summary("Presença confirmada", withName(" confirmou presença."), "confirmed") },
+      { case: { $eq: ["$$status", "declined"] }, then: summary("Participação atualizada", withName(" informou que não vai ao evento."), "declined") },
+      { case: { $eq: ["$$status", "maybe"] }, then: summary("Atualização de convidado", withName(" respondeu que talvez participe."), "maybe") },
+      { case: hasChange("accountLinked"), then: summary("Convidado vinculado", withName(" vinculou a conta ao convite.")) },
+      { case: hasChange("companionCount"), then: summary("Atualização de convidado", withName(" alterou o número de acompanhantes.")) },
+      { case: hasChange("childCompanionCount"), then: summary("Atualização de convidado", withName(" alterou o número de crianças.")) },
+    ], default: summary("Atualização de convidado", withName(" atualizou os dados do convite.")) } },
+  },
 };
-const requestTitle = (guest: boolean) => ({
+const requestSummary = (guest: boolean) => ({
   $switch: { branches: [
-    { case: { $eq: ["$status", "approved"] }, then: guest ? "Seu pedido foi aprovado" : "Pedido aprovado" },
-    { case: { $eq: ["$status", "rejected"] }, then: guest ? "Seu pedido não foi aprovado" : "Pedido recusado" },
-  ], default: guest ? "Pedido aguardando resposta" : "Nova solicitação de participação" },
+    { case: { $eq: ["$status", "approved"] }, then: guest
+      ? summary("Seu pedido foi aprovado", "Seu pedido de participação foi aprovado.")
+      : summary("Pedido aprovado", { $concat: ["O pedido de ", fallback("$guestName", "participação"), " foi aprovado."] }) },
+    { case: { $eq: ["$status", "rejected"] }, then: guest
+      ? summary("Seu pedido não foi aprovado", "Seu pedido de participação foi recusado.")
+      : summary("Pedido recusado", { $concat: ["O pedido de ", fallback("$guestName", "participação"), " foi recusado."] }) },
+  ], default: guest
+    ? summary("Pedido aguardando resposta", "Seu pedido aguarda a resposta do organizador.")
+    : summary("Nova solicitação de participação", withName(" pediu para participar do evento.")) },
 });
 
 function eventLookup(): Stage[] {
@@ -84,7 +118,7 @@ async function sourcePipeline(principal: NotificationPrincipal, ids?: readonly s
     { $project: {
       _id: 0, source: literal("request"), sourceId: { $toString: "$_id" }, category: literal("requests"),
       ...eventProjection, actorName: fallback("$guestName", "Convidado"), status: 1,
-      title: requestTitle(guest), createdAt: guest ? fallback("$updatedAt", "$createdAt") : fallback("$requestedAt", "$createdAt"),
+      summary: requestSummary(guest), createdAt: guest ? fallback("$updatedAt", "$createdAt") : fallback("$requestedAt", "$createdAt"),
       readAt: guest ? fallback("$guestReadAt", null) : admin ? fallback("$adminReadAt", null) : literal(null),
       archivedAt: guest ? fallback("$guestDismissedAt", null) : admin ? fallback("$adminDismissedAt", null) : literal(null),
       important: guest ? { $in: ["$status", ["approved", "rejected"]] } : { $eq: ["$status", "pending"] },
@@ -98,7 +132,8 @@ async function sourcePipeline(principal: NotificationPrincipal, ids?: readonly s
     { $project: {
       _id: 0, source: literal("change"), sourceId: { $toString: "$_id" }, category: literal("activity"),
       ...eventProjection, actorName: "$guestName", changes: 1, createdAt: 1,
-      title: activityTitle,
+      summary: activitySummary,
+      linkedAlias: { $cond: [hasChange("accountLinked"), "Convidado vinculado", null] },
       readAt: admin ? fallback("$readAt", null) : fallback("$organizerReadAt", null),
       archivedAt: admin ? fallback("$dismissedAt", null) : literal(null), important: literal(false), canMarkUnread: literal(true),
     } },
@@ -107,7 +142,7 @@ async function sourcePipeline(principal: NotificationPrincipal, ids?: readonly s
     { $match: { ...accountScope, guestResponseAt: { $type: "date" }, ...onlySourceIds("rsvp") } }, ...eventLookup(),
     { $project: {
       _id: 0, source: literal("rsvp"), sourceId: { $toString: "$_id" }, category: literal("activity"),
-      ...eventProjection, status: 1, createdAt: "$guestResponseAt", title: responseTitle,
+      ...eventProjection, status: 1, createdAt: "$guestResponseAt", summary: responseSummary,
       readAt: fallback("$guestResponseReadAt", null), archivedAt: fallback("$guestResponseDismissedAt", null),
       important: literal(false), canMarkUnread: literal(true),
     } },
@@ -163,15 +198,13 @@ const asIso = (date: Date | null | undefined) => date ? new Date(date).toISOStri
 
 function toItem(row: RawNotice, principal: NotificationPrincipal): NotificationItem {
   const guest = principal.role === "guest", admin = principal.role === "admin";
-  let title = row.title;
+  const title = row.eventName || row.title || "Atualização do evento";
   let tone: NotificationItem["tone"] = row.source === "request" ? "request" : row.source === "billing" ? "billing" : row.source === "support" ? "support" : "activity";
   let href: string | undefined, actionLabel = "Ver detalhes";
-  let description = row.eventName ?? "";
+  let description = row.summary?.text || row.title || "";
   const details: NotificationItem["details"] = [];
-  if (row.eventName) details.push({ label: "Evento", value: row.eventName });
-  if (row.dateOfEvent) details.push({ label: "Data do evento", value: row.dateOfEvent });
+  if (row.dateOfEvent && parseEventDateTime(row.dateOfEvent, "12:00")) details.push({ label: "Data do evento", value: formatEventDate(row.dateOfEvent) });
   if (row.source === "request") {
-    if (!guest) description = `${row.actorName || "Convidado"} · ${row.eventName}`;
     if (row.status === "approved") tone = "success";
     if (row.status === "rejected") tone = "warning";
     details.push({ label: "Situação", value: labels[row.status ?? "pending"] ?? "Pendente" });
@@ -184,16 +217,15 @@ function toItem(row: RawNotice, principal: NotificationPrincipal): NotificationI
     }
   } else if (row.source === "change") {
     const changes = row.changes ?? [];
-    const confirmed = changes.some(change => change.field === "status" && change.to === "confirmed");
-    const declined = changes.some(change => change.field === "status" && change.to === "declined");
-    const gift = changes.some(change => ["giftReserved", "giftReleased"].includes(change.field));
-    if (confirmed) { title = "Presença confirmada"; tone = "success"; }
-    if (declined) { title = "Participação atualizada"; tone = "warning"; }
+    const gift = row.summary?.symbol === "gift";
     const linked = changes.some(change => change.field === "accountLinked");
-    if (gift) title = "Lista de presentes atualizada";
-    if (linked) { title = "Convidado vinculado"; tone = "success"; }
-    description = `${row.actorName || "Convidado"} · ${row.eventName}`;
-    for (const change of changes) details.push({ label: labels[change.field] ?? change.field, value: `${readableValue(change.field, change.from)} → ${readableValue(change.field, change.to)}` });
+    if (row.summary?.symbol === "confirmed" || (linked && !row.summary?.symbol)) tone = "success";
+    if (row.summary?.symbol === "declined") tone = "warning";
+    for (const change of changes) {
+      const value = readableValue(change.field, change.to);
+      const previous = readableValue(change.field, change.from);
+      details.push({ label: labels[change.field] ?? change.field, value: previous && previous !== "—" ? `${previous} → ${value}` : value });
+    }
     href = admin ? `/admin/notificacoes/historico/change/${row.sourceId}` : `/organizador/eventos/${row.eventId}/${gift ? "presentes" : linked ? "convidados" : "confirmacoes"}`;
     actionLabel = gift ? "Ver presentes" : "Ver convidado";
   } else if (row.source === "rsvp") {
@@ -210,7 +242,7 @@ function toItem(row: RawNotice, principal: NotificationPrincipal): NotificationI
     href = supportPath(principal.role, row.sourceId); actionLabel = "Abrir conversa";
   }
   return {
-    id: row.id, category: row.category, tone, title, description,
+    id: row.id, category: row.category, tone, symbol: row.summary?.symbol, title, description,
     createdAt: new Date(row.createdAt).toISOString(), readAt: asIso(row.readAt), archivedAt: asIso(row.archivedAt),
     important: row.important, canMarkUnread: row.canMarkUnread, eventId: row.eventId, eventName: row.eventName,
     href, actionLabel, details,
@@ -232,7 +264,7 @@ export async function listNotificationFeed(principal: NotificationPrincipal, que
   if (query.category !== "all") match.category = query.category;
   if (query.q) {
     const literalSearch = query.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    match.$or = ["title", "actorName", "eventName", "subject", "planName"].map(field => ({ [field]: { $regex: literalSearch, $options: "i" } }));
+    match.$or = ["title", "summary.text", "summary.alias", "linkedAlias", "actorName", "eventName", "subject", "planName"].map(field => ({ [field]: { $regex: literalSearch, $options: "i" } }));
   }
   // Count and page in Mongo: no hidden cap, no client filtering of one fetched page.
   pipeline.push({ $facet: {
