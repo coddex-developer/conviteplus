@@ -8,6 +8,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Menu, Search, UserRound
 import { toast } from "sonner";
 import { BrandLogo, BrandName } from "@/components/brand-logo";
 import { ControlButton } from "@/components/ui/controls";
+import { ProfileOptions, ProfileTransition } from "@/components/profile-switch";
 import { ThemeMenu } from "@/components/ui/app-theme";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AppShellSearch } from "./app-shell-search";
@@ -151,7 +152,7 @@ export function AppShell({ role, navigation, children, notifications, profile, o
     }
   }
 
-  return <div data-app-shell={role} className="app-scope min-h-dvh bg-app-canvas text-app-ink lg:flex">
+  return <div data-app-shell={role} className={`app-scope min-h-dvh bg-app-canvas text-app-ink lg:flex ${role !== "admin" ? "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200" : ""}`}>
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:rounded-app-md focus:bg-app-surface focus:p-3">Ir para o conteúdo</a>
     <aside data-shell-sidebar className={`sticky top-3 ml-3 hidden h-[calc(100dvh-1.5rem)] shrink-0 flex-col overflow-hidden rounded-[1.5rem] border border-app-line bg-app-surface lg:flex print:hidden ${compact ? "w-20" : "w-64"}`}>
       <div className="flex min-h-16 shrink-0 items-center gap-2 border-b border-app-line px-3">
@@ -217,11 +218,13 @@ export function AppShell({ role, navigation, children, notifications, profile, o
     <Dialog open={isOpen("account")} onOpenChange={next => !next && close()}>
       <DialogContent finalFocus={accountButton} onClick={closeOnLink}><DialogHeader><DialogTitle>Seu perfil</DialogTitle><DialogDescription>Gerencie sua conta na plataforma.</DialogDescription></DialogHeader>
         <div className="flex items-center gap-3 rounded-app-xl bg-app-surface-muted p-4"><Avatar profile={profile} large /><div className="min-w-0"><p className="break-words font-heading text-lg font-semibold">{profile.name}</p>{profile.email && <p className="break-all text-xs text-app-ink-muted">{profile.email}</p>}</div></div>
+        {role !== "admin" && <ProfileOptions close={close} />}
         {accountSummary}
         <nav aria-label="Opções da conta" className="space-y-1">{navigation.accountLinks.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={close} className="flex min-h-11 items-center gap-3 rounded-app-lg px-3 py-2 text-sm font-medium hover:bg-app-surface-muted"><Icon aria-hidden="true" className="size-5 shrink-0" />{label}</Link>)}</nav>
         <ControlButton type="button" disabled={loggingOut} onClick={() => void logout()} className="flex min-h-11 items-center justify-center gap-2 rounded-app-lg border border-app-line px-4 py-2 text-sm font-medium disabled:opacity-60"><LogOut aria-hidden="true" className="size-5" />{loggingOut ? "Saindo…" : "Sair da conta"}</ControlButton>
       </DialogContent>
     </Dialog>
+    {role !== "admin" && <ProfileTransition avatar={<Avatar profile={profile} large />} />}
     <AppShellSearch key={pathname} navigation={navigation} open={isOpen("search")} onOpenChange={next => next ? openSearch() : close()} restoreFocus={() => searchReturnFocus.current?.isConnected ? searchReturnFocus.current : searchButton.current} />
   </div>;
 }

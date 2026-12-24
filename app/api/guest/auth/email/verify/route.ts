@@ -93,7 +93,7 @@ async function handlePOST(request: NextRequest) {
       created,
       account: accountForClient(account),
     });
-    await issueSession(response, "guest", String(account._id));
+    await issueSession(response, "guest", String(account._id), undefined, { authenticatedAt: new Date(), verifiedEmail: normalized });
     return response;
   } catch (error) {
     if (

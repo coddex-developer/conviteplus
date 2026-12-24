@@ -293,7 +293,7 @@ async function handlePOST(request: NextRequest, { params }: RouteContext) {
       { message: preserveAssisted ? "Conta vinculada. A resposta registrada pelo organizador foi mantida." : "Resposta registrada", responseId: String(response._id), status: response.status, companionCount: response.companionCount ?? 0, childCompanionCount: response.childCompanionCount ?? 0 },
       { status: existing ? 200 : 201 },
     );
-    if (!identity) await issueSession(responseJson, "guest", accountId);
+    if (!identity) await issueSession(responseJson, "guest", accountId, undefined, { authenticatedAt: new Date(), verifiedEmail: account.email });
     return responseJson;
   } catch (error) {
     if (error instanceof BillingError) {
