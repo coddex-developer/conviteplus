@@ -67,7 +67,7 @@ export function HomeInteractiveDemo({ previewSrc }: { previewSrc: string }) {
     <div className="cp-home-wrap cps-demo-grid">
       <div className="cps-demo-copy">
         <p className="cp-home-kicker">Experimente agora</p>
-        <h2 id="demo-title" className="cp-home-heading">Um toque.<br/>Uma confirmação.</h2>
+        <h2 id="demo-title" className="cp-home-heading">Um toque.<br/><em>Uma confirmação.</em></h2>
         <p className="cp-home-lead">Veja como é simples responder a um convite digital. O organizador acompanha as respostas no painel.</p>
         <p className="cps-demo-caption">Demonstração interativa com números ilustrativos. Nenhum dado é enviado.</p>
       </div>
@@ -98,3 +98,4 @@ export function HomeInteractiveDemo({ previewSrc }: { previewSrc: string }) {
     </div>
   </section>;
 }
+
